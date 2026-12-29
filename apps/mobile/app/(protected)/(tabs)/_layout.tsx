@@ -51,24 +51,6 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="content"
-        options={{
-          title: 'Library',
-          tabBarIcon: ({ color, size }) => (
-            <TabIcon color={color} name="photo.on.rectangle" size={size} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="generate"
-        options={{
-          title: 'Create',
-          tabBarIcon: ({ color, size }) => (
-            <TabIcon color={color} name="plus.circle.fill" size={size + 5} />
-          ),
-        }}
-      />
-      <Tabs.Screen
         name="schedule"
         options={{
           title: 'Calendar',
@@ -79,11 +61,20 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="settings"
+        name="generate"
         options={{
-          title: 'Account',
+          title: 'Create',
           tabBarIcon: ({ color, size }) => (
-            <TabIcon color={color} name="person.crop.circle" size={size} />
+            <TabIcon color={color} name="plus.circle" size={size} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="more"
+        options={{
+          title: 'More',
+          tabBarIcon: ({ color, size }) => (
+            <TabIcon color={color} name="ellipsis" size={size} />
           ),
         }}
       />

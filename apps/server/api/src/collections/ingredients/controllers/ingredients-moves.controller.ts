@@ -1,6 +1,7 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { MoveIngredientsToBrandDto } from '@api/collections/ingredients/dto/move-ingredients-to-brand.dto';
 import { IngredientBrandMoveService } from '@api/collections/ingredients/services/ingredient-brand-move.service';
+import { toAssetManager } from '@api/collections/ingredients/utils/ingredient-manage-access.util';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
@@ -89,10 +90,7 @@ export class IngredientsMovesController {
         scopes: user.scopes,
         userId: user.userId,
       },
-      editor: {
-        brandId: user.brandId,
-        userIds: [user.userId, user.id],
-      },
+      editor: toAssetManager(user),
       ids: moveDto.ids,
       organizationId: user.organizationId,
       targetBrandId: moveDto.targetBrandId,

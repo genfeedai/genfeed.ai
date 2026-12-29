@@ -15,6 +15,7 @@ import {
   AnyMemberWrite,
   RolesDecorator,
 } from '@api/helpers/decorators/roles/roles.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -74,6 +75,7 @@ export class ContextsController {
    */
   @TenantReadPolicy('selected')
   @Get()
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findAll(
     @Req() req: Request,
@@ -99,6 +101,7 @@ export class ContextsController {
    */
   @TenantReadPolicy('selected')
   @Get(':contextId')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findOne(
     @Req() req: Request,
@@ -272,6 +275,7 @@ export class ContextsController {
    */
   @TenantReadPolicy('selected')
   @Get(':contextId/stats')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getStats(
     @Param('contextId') contextId: string,

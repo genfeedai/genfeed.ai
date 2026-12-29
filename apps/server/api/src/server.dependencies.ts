@@ -1,5 +1,6 @@
 import type { ByokProvider } from '@genfeedai/contracts';
 import type {
+  AnalyticsCollectionFailure,
   AnalyticsPersistenceContext,
   BreakoutPublicationSourceInput,
   BreakoutPublicationSourceV1,
@@ -101,6 +102,24 @@ export interface ServerTwitterAnalytics {
     tweetIds: string[],
     accessToken: string,
   ): Promise<Map<string, unknown>>;
+}
+
+/** Where the numbers of a captured reply go: to its comment. */
+export interface ServerCapturedReplyAnalytics {
+  record(
+    reply: ServerCapturedReplyRef & { credentialId: string },
+    analytics: unknown,
+  ): Promise<void>;
+  recordFailure(
+    reply: ServerCapturedReplyRef,
+    failure: AnalyticsCollectionFailure,
+  ): Promise<void>;
+}
+
+export interface ServerCapturedReplyRef {
+  brandId: string;
+  id: string;
+  organizationId: string;
 }
 
 export interface ServerYouTubeAnalytics {

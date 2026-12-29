@@ -16,7 +16,7 @@ import {
 } from '@data/app-products.data';
 import { BEST_LISTS } from '@data/best-lists.data';
 import { competitors } from '@data/competitors.data';
-import { FAQ_CATEGORIES } from '@data/faq.data';
+import { buildFaqCategories } from '@data/faq.data';
 import { integrations } from '@data/integrations.data';
 import {
   buildMcpChannelPage,
@@ -26,6 +26,7 @@ import {
   MCP_SCHEDULE_DESCRIPTION,
   MCP_SCHEDULE_PATH,
 } from '@data/mcp-schedule.data';
+import type { ModelPrices } from '@data/model-prices';
 import { getPresetPages } from '@data/presets.data';
 import { products } from '@data/products.data';
 import { useCases } from '@data/use-cases.data';
@@ -438,6 +439,7 @@ function renderModelSection(
 
 export function buildLlmsFull(
   models: readonly PublicModelCatalogItem[] | null,
+  prices: ModelPrices,
 ): string {
   const s: string[] = [];
 
@@ -680,7 +682,7 @@ export function buildLlmsFull(
   s.push('## FAQ');
   s.push('');
 
-  for (const cat of FAQ_CATEGORIES) {
+  for (const cat of buildFaqCategories(prices)) {
     s.push(`### ${cat.category}`);
     s.push('');
     for (const q of cat.questions) {

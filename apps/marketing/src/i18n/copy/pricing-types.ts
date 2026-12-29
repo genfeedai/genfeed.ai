@@ -13,20 +13,14 @@ export type ScanLimitToken = {
 export interface PricingTokens {
   /** Number formatted for the page language. */
   fmt: (value: number) => string;
-  /** Markup on provider price that generation is billed at, in percent. */
-  generationMarkupPercent: number;
   /** Dollar amount formatted for the page language. */
   usd: (value: number) => string;
   apiRateCreator: number;
   apiRateFree: number;
-  apiRateScale: number;
-  apiRateTeam: number;
   creatorCredits: number;
   creatorName: string;
   creatorPrice: number;
   doneWithYouMonthlyPrice: number;
-  imageMaxCredits: number;
-  imageMinCredits: number;
   /** The Pro launch promotion, or null once it is retired. */
   launch: {
     launchPrice: number;
@@ -129,7 +123,8 @@ export interface PricingPageCopy {
   };
   doneWithYou: {
     cta: string;
-    includes: readonly string[];
+    /** What the retainer gives, its minimum term and what is billed on top. */
+    facts: readonly [string, string, string];
     name: string;
   };
   faq: { items: readonly PricingFaqEntry[]; title: string };
@@ -145,16 +140,20 @@ export interface PricingPageCopy {
     creditsRange: (credits: number, maxCredits?: number) => string;
     labels: readonly [string, string, string, string, string, string];
     note: string;
+    /** Stands in for a price the API did not give. */
+    priceInStudio: string;
     pricedByLength: string;
     title: string;
   };
   /** `null` keeps the features the pricing package words. */
-  planFeatures: Record<PricingPlanTier, readonly string[]> | null;
+  planFeatures: Record<
+    Exclude<PricingPlanTier, 'team' | 'scale'>,
+    readonly string[]
+  > | null;
   planCtas: Record<PricingPlanTier, string> | null;
   plans: {
     creditsIncluded: (credits: number) => string;
     customCreditTerms: string;
-    enterpriseLink: string;
     from: string;
     getStarted: string;
     launchBadge: string;
@@ -164,7 +163,8 @@ export interface PricingPageCopy {
     paygName: string;
     perMonth: string;
     topUpFrom: string;
-    retainer: string;
+    /** Seat count of a plan; `null` is unlimited. */
+    seats: (count: number | null) => string;
   };
   title: string;
 }

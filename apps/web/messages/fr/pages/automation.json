@@ -495,7 +495,9 @@
     "statsCancelled": "Annulées",
     "statsFailed": "Échouées",
     "statsDegraded": "Les statistiques peuvent être obsolètes ; nouvelle tentative en cours.",
-    "paginationLabel": "exécutions"
+    "paginationLabel": "exécutions",
+    "runningNow": "En cours",
+    "pastRuns": "Terminées"
   },
   "workflowRun": {
     "bindingPreview": "L'aperçu de la liaison liste encore : {slots} — les valeurs du formulaire les rempliront à l'envoi.",
@@ -549,9 +551,6 @@
     },
     "detail": {
       "loadingEditor": "Chargement de l'éditeur…"
-    },
-    "executions": {
-      "viewDetails": "Voir les détails"
     },
     "library": {
       "autopilot": "Agent",
@@ -641,6 +640,7 @@
       "notFound": "Exécution introuvable",
       "notFoundDescription": "Cette exécution n’existe pas ou a été supprimée.",
       "steps": "Étapes",
+      "noStepsRan": "Aucune étape n’a été exécutée.",
       "noSteps": "Aucune étape enregistrée pour le moment",
       "stoppedAt": "Cette exécution s’est arrêtée à {step}",
       "failed": "Cette exécution a échoué",
@@ -654,9 +654,7 @@
       "currentStep": "Étape en cours",
       "timeLeft": "Temps restant",
       "stepDetails": "Détails",
-      "output": "Résultat",
       "model": "Modèle",
-      "provider": "Fournisseur",
       "retries": "{count, plural, one {# nouvelle tentative} other {# nouvelles tentatives}}",
       "statusSkipped": "Ignorée",
       "cancel": "Annuler l’exécution",
@@ -675,7 +673,40 @@
       "approve": "Approuver",
       "reject": "Rejeter",
       "approvalFailed": "Votre décision n’a pas pu être enregistrée. Réessayez.",
-      "panelTabs": "Sections de l’exécution"
+      "panelTabs": "Sections de l’exécution",
+      "workflow": "Workflow",
+      "text": "Texte",
+      "prompt": "Prompt",
+      "inputs": "Données de départ",
+      "references": "Références",
+      "format": "Format",
+      "length": "Durée",
+      "copyText": "Copier {label}",
+      "showAll": "Tout afficher",
+      "showLess": "Afficher moins",
+      "useInPost": "Utiliser dans une publication",
+      "download": "Télécharger",
+      "openInLibrary": "Ouvrir dans la bibliothèque",
+      "outputDeleted": "Ce résultat a été supprimé de la bibliothèque.",
+      "outputUnavailable": "Ce résultat n’a pas pu être chargé.",
+      "outputFailed": "Ce résultat n’a pas pu être créé.",
+      "outputProcessing": "Ce résultat est encore en cours de création.",
+      "emptyRunning": "Les résultats apparaissent ici au fil des étapes.",
+      "emptyWaiting": "Les résultats apparaîtront ici une fois votre décision prise sur l’étape ci-dessus.",
+      "emptyCancelled": "Cette exécution a été annulée avant de créer quoi que ce soit.",
+      "emptyFailed": "Cette exécution s’est arrêtée avant de créer quoi que ce soit.",
+      "emptyCompleted": "Cette exécution s’est terminée sans enregistrer de résultat.",
+      "stepWaiting": "Attend l’étape précédente.",
+      "stepRunning": "En cours.",
+      "stepAwaitingApproval": "Attend votre décision.",
+      "stepNotStarted": "Non exécutée, car l’exécution s’est terminée avant.",
+      "stepInterrupted": "Arrêtée avant la fin.",
+      "stepFailed": "Échec, donc aucun résultat.",
+      "stepFinishedLate": "Terminée alors que l’exécution était déjà finie.",
+      "cancelled": "Cette exécution a été annulée. Le motif n’a pas été enregistré.",
+      "cancelledByPerson": "Cette exécution a été annulée par une personne.",
+      "cancelledNotStarted": "Cette exécution a été annulée, car elle n’a pas démarré à temps.",
+      "cancelledNotAllowed": "Cette exécution a été annulée, car cette fonctionnalité n’est pas disponible pour votre organisation."
     },
     "runConfirm": {
       "title": "Exécuter maintenant ?",
@@ -702,8 +733,9 @@
       "day": "Jour",
       "week": "Semaine",
       "month": "Mois",
-      "runs": "Historique des exécutions",
-      "schedules": "Planifications"
+      "runs": "Liste",
+      "schedules": "Planifications",
+      "calendar": "Calendrier"
     },
     "new": {
       "label": "Nouveau",
@@ -732,6 +764,15 @@
       "showPaused": "Voir celles en pause",
       "truncated": "Cette période contient trop d’exécutions pour toutes les afficher. Les plus anciennes manquent.",
       "schedulesFailed": "Certaines planifications n’ont pas pu être chargées. Des exécutions à venir peuvent manquer."
+    },
+    "planned": {
+      "title": "Prévues",
+      "description": "Les planifications lancent ces exécutions.",
+      "all": "Toutes les planifications"
+    },
+    "runs": {
+      "title": "Exécutions",
+      "description": "Chaque exécution correspond à un passage d’un workflow."
     }
   }
 }

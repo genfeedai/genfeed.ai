@@ -1,95 +1,93 @@
-import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { InProcessRedisService } from '@libs/redis/in-process-redis.service';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 describe('InProcessRedisService', () => {
   let service: InProcessRedisService;
+  let received: unknown[];
 
-  const mockConfigService = {
-    get: vi.fn<(key: string) => string | undefined>(),
+  const collect = (message: unknown) => {
+    received.push(message);
   };
 
-  const mockLoggerService: MockLogger = createMockLogger();
-
   beforeEach(() => {
-    vi.clearAllMocks();
-    service = new InProcessRedisService(mockConfigService, mockLoggerService);
-  });
-
-  it('logs the in-process driver on init without connecting anywhere', async () => {
-    await service.onModuleInit();
-
-    expect(mockLoggerService.log).toHaveBeenCalledWith(
-      expect.stringContaining('Redis driver "in-process"'),
-      expect.objectContaining({ service: 'InProcessRedisService' }),
+    received = [];
+    service = new InProcessRedisService(
+      { get: () => undefined },
+      createMockLogger(),
     );
   });
 
-  it('delivers published messages to subscribed handlers', async () => {
-    const handler = vi.fn();
-    await service.subscribe('channel-a', handler);
+  it('delivers a message to every subscriber of its channel only', async () => {
+    await service.subscribe('channel-a', collect);
+    await service.subscribe('channel-a', collect);
+    await service.subscribe('channel-b', () => collect('wrong channel'));
 
     await service.publish('channel-a', { value: 1 });
 
-    expect(handler).toHaveBeenCalledWith({ value: 1 });
+    expect(received).toEqual([{ value: 1 }, { value: 1 }]);
   });
 
-  it('emits the raw JSON payload for message listeners', async () => {
-    const listener = vi.fn();
-    service.on('message', listener);
+  it('gives each subscriber its own copy, as a broker would', async () => {
+    const message = { value: 1 };
+    await service.subscribe('channel-a', (copy) => {
+      (copy as { value: number }).value = 99;
+    });
+    await service.subscribe('channel-a', collect);
+
+    await service.publish('channel-a', message);
+
+    expect(received).toEqual([{ value: 1 }]);
+    expect(message).toEqual({ value: 1 });
+  });
+
+  it('gives message listeners the channel and the raw JSON', async () => {
+    service.on('message', (channel, payload) => collect([channel, payload]));
 
     await service.publish('channel-a', { value: 2 });
 
-    expect(listener).toHaveBeenCalledWith(
-      'channel-a',
-      JSON.stringify({ value: 2 }),
-    );
+    expect(received).toEqual([['channel-a', '{"value":2}']]);
   });
 
   it('keeps delivering when one subscriber throws', async () => {
-    const failing = vi.fn(() => {
+    await service.subscribe('channel-a', () => {
       throw new Error('subscriber exploded');
     });
-    const healthy = vi.fn();
-    await service.subscribe('channel-a', failing);
-    await service.subscribe('channel-a', healthy);
+    await service.subscribe('channel-a', collect);
 
     await service.publish('channel-a', { value: 3 });
 
-    expect(failing).toHaveBeenCalledOnce();
-    expect(healthy).toHaveBeenCalledWith({ value: 3 });
-    expect(mockLoggerService.error).toHaveBeenCalledWith(
-      expect.stringContaining('In-process subscriber for channel-a threw'),
-      expect.any(Error),
-      expect.objectContaining({ service: 'InProcessRedisService' }),
-    );
+    expect(received).toEqual([{ value: 3 }]);
   });
 
-  it('supports subscribing without a handler', async () => {
-    await expect(service.subscribe('channel-b')).resolves.toBeUndefined();
-    await expect(
-      service.publish('channel-b', { value: 4 }),
-    ).resolves.toBeUndefined();
+  it('keeps earlier subscribers when a channel is opened without a handler', async () => {
+    await service.subscribe('channel-a', collect);
+    await service.subscribe('channel-a');
+
+    await service.publish('channel-a', { value: 4 });
+
+    expect(received).toEqual([{ value: 4 }]);
   });
 
-  it('stops delivery after unsubscribe', async () => {
-    const handler = vi.fn();
-    await service.subscribe('channel-a', handler);
+  it('stops delivery after unsubscribe, on that channel only', async () => {
+    await service.subscribe('channel-a', collect);
+    await service.subscribe('channel-b', collect);
     await service.unsubscribe('channel-a');
 
     await service.publish('channel-a', { value: 5 });
+    await service.publish('channel-b', { value: 6 });
 
-    expect(handler).not.toHaveBeenCalled();
+    expect(received).toEqual([{ value: 6 }]);
   });
 
-  it('clears handlers on module destroy', async () => {
-    const handler = vi.fn();
-    await service.subscribe('channel-a', handler);
-
+  it('starts without a broker and delivers nothing after shutdown', async () => {
+    await service.onModuleInit();
+    await service.subscribe('channel-a', collect);
     await service.onModuleDestroy();
-    await service.publish('channel-a', { value: 6 });
 
-    expect(handler).not.toHaveBeenCalled();
+    await service.publish('channel-a', { value: 7 });
+
+    expect(received).toEqual([]);
   });
 
   it('never exposes a raw redis client', () => {

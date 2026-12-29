@@ -210,6 +210,7 @@
     "videoNeeded": "{platforms} benötigt ein Video, bevor veröffentlicht oder geplant werden kann.",
     "mediaRequired": "Hängen Sie Medien an, bevor Sie diesen Beitrag veröffentlichen oder planen.",
     "videoRequired": "Hängen Sie ein Video an, bevor Sie diesen Beitrag veröffentlichen oder planen.",
+    "youtubeImagesOff": "YouTube-Bildbeiträge sind deaktiviert, bis Google sie für Genfeed freigibt. Hängen Sie stattdessen ein Video an.",
     "editorsHeading": "Oder im eigenen Editor schreiben",
     "article": "Artikel",
     "articleHint": "Langform · Blog oder Text",
@@ -2129,5 +2130,15 @@
     "voices": "{count, plural, one {Stimme} other {Stimmen}}",
     "winners": "{count, plural, one {Gewinner} other {Gewinner}}",
     "workflows": "{count, plural, one {Workflow} other {Workflows}}"
+  },
+  "mediaAccess": {
+    "failed": "Der Zugriff konnte nicht geändert werden. Versuchen Sie es erneut.",
+    "label": "Wer kann das sehen",
+    "options": {
+      "BRAND": "Alle mit Zugriff auf diese Marke",
+      "ORGANIZATION": "Alle in der Organisation",
+      "PUBLIC": "Jeder",
+      "USER": "Nur ich"
+    }
   }
 }

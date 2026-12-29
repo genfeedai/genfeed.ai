@@ -1,4 +1,5 @@
 import { BrandRemixSourceResolverService } from '@api/collections/content-runs/services/brand-remix-source-resolver.service';
+import { BRAND_WORK_SCOPES } from '@api/collections/ingredients/utils/media-sharing.util';
 import { scopedWhere } from '@api/index';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { MediaUrlService } from '@api/services/media-urls/media-url.service';
@@ -106,7 +107,7 @@ export class BrandRemixSceneSourceService {
         brandId,
         id: assetId,
         category: 'VIDEO' as const,
-        scope: 'USER' as const,
+        scope: { in: BRAND_WORK_SCOPES },
         status: {
           in: ['UPLOADED' as const, 'GENERATED' as const, 'VALIDATED' as const],
         },

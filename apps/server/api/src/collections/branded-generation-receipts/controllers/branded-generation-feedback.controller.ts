@@ -1,4 +1,5 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -59,6 +60,7 @@ export class BrandedGenerationFeedbackController {
 
   @TenantReadPolicy('owner')
   @Get('generation-feedback/summary')
+  @ApiKeyReadAccess()
   @Header('Cache-Control', 'private,no-store')
   @Header('Vary', 'Cookie,Authorization')
   async summary(
@@ -75,6 +77,7 @@ export class BrandedGenerationFeedbackController {
 
   @TenantReadPolicy('owner')
   @Get('generation-receipts/:receiptId/feedback')
+  @ApiKeyReadAccess()
   @Header('Cache-Control', 'private,no-store')
   @Header('Vary', 'Cookie,Authorization')
   async get(

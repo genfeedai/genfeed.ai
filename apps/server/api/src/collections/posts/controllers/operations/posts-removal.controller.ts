@@ -1,5 +1,6 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
+import { toAssetManager } from '@api/collections/ingredients/utils/ingredient-manage-access.util';
 import { DeletePostDto } from '@api/collections/posts/dto/delete-post.dto';
 import {
   type PostRemovalResult,
@@ -62,7 +63,7 @@ export class PostsRemovalController {
               toWorkflowSchedulePrincipal(user),
             )
           : undefined,
-      editor: { brandId: user.brandId, userId: user.userId },
+      editor: toAssetManager(user),
       includeMedia: dto.includeMedia === true,
       organizationId: user.organizationId.toString(),
       postId,

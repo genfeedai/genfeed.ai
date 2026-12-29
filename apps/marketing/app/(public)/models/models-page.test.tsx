@@ -91,7 +91,7 @@ describe('getPublicModels', () => {
 
     expect(fetch).toHaveBeenCalledWith(
       'https://api.genfeed.test/v1/public/models?limit=100&page=1',
-      { next: { revalidate: 3600 } },
+      { next: { revalidate: 600 } },
     );
     expect(models).toEqual([
       expect.objectContaining({

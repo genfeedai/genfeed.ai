@@ -2,12 +2,9 @@ import { SubscriptionTier } from '@genfeedai/contracts';
 import { videoRetentionDays } from '@genfeedai/contracts/constants';
 import {
   CREATOR_API_RATE_LIMIT,
-  DEFAULT_GENERATION_MARGIN_MULTIPLIER,
   FREE_API_RATE_LIMIT,
   getLaunchPrice,
   getPlanByTier,
-  IMAGE_CREDIT_COSTS,
-  multiplierToMarkupPercent,
   ONBOARDING_STARTER_PACK,
   PAYG_CREDITS_PER_USD,
   PAYG_MIN_PURCHASE_USD,
@@ -16,8 +13,6 @@ import {
   PLAN_POSTS_PER_DAY_RANGE,
   PRO_LAUNCH_PROMOTION,
   RESEARCH_SCAN_LIMITS,
-  SCALE_API_RATE_LIMIT,
-  TEAM_API_RATE_LIMIT,
   TEAM_CLIENT_WORKSPACE_LIMIT,
   TEAM_SEAT_LIMIT,
 } from '@genfeedai/pricing';
@@ -63,18 +58,11 @@ export function getPricingTokens(locale: MarketingLocale): PricingTokens {
   return {
     apiRateCreator: CREATOR_API_RATE_LIMIT,
     apiRateFree: FREE_API_RATE_LIMIT,
-    apiRateScale: SCALE_API_RATE_LIMIT,
-    apiRateTeam: TEAM_API_RATE_LIMIT,
     creatorCredits: getPlanByTier('creator').includedCredits ?? 0,
     creatorName: PLAN_COPY.creator.name,
     creatorPrice: getPlanByTier('creator').price ?? 0,
     doneWithYouMonthlyPrice: serviceOffering.startingMonthlyPrice,
     fmt: (value) => number.format(value),
-    generationMarkupPercent: multiplierToMarkupPercent(
-      DEFAULT_GENERATION_MARGIN_MULTIPLIER,
-    ),
-    imageMaxCredits: IMAGE_CREDIT_COSTS.image1kTo2k.maxCredits,
-    imageMinCredits: IMAGE_CREDIT_COSTS.image1kTo2k.minCredits,
     launch:
       PRO_LAUNCH_PROMOTION === null || launchPrice === null
         ? null

@@ -189,6 +189,7 @@ export class ApiKeysController {
   }
 
   @Get()
+  @ApiKeyReadAccess()
   @ApiOperation({ summary: 'List all API keys for the current user' })
   @ApiResponse({
     description: 'List of API keys',
@@ -230,6 +231,7 @@ export class ApiKeysController {
   }
 
   @Get(':apiKeyId')
+  @ApiKeyReadAccess()
   @ApiOperation({ summary: 'Get a specific API key' })
   @ApiResponse({
     description: 'API key details',

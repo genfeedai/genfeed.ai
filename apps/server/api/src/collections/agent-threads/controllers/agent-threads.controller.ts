@@ -28,6 +28,7 @@ import { TeammateMentionsService } from '@api/collections/mentions/services/team
 import { UsersService } from '@api/collections/users/services/users.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -68,7 +69,6 @@ import {
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 
-/** Thread-list page size when the client does not ask for one. */
 const DEFAULT_THREADS_PAGE_SIZE = 50;
 
 @WithoutBrandLimit('own-conversation')
@@ -89,6 +89,7 @@ export class AgentThreadsController {
 
   @TenantReadPolicy('owner')
   @Get()
+  @ApiKeyReadAccess()
   @ApiOperation({
     summary:
       'List user agent threads (optional brand scope for single-brand workspace chat)',
@@ -111,21 +112,17 @@ export class AgentThreadsController {
         buildAgentThreadActor(user, organizationId, dbUserId),
         owner,
       );
-      const parsedStatus = Object.values(AgentThreadStatus).includes(
-        status as AgentThreadStatus,
-      )
-        ? (status as AgentThreadStatus)
-        : undefined;
-      // Brand selected → hard filter to that brand. Brand cleared → full org.
-      const brandId = brand?.trim() ? brand.trim() : undefined;
-      // Entry-point filter (`agent`, `proactive`).
-      const threadSource = source?.trim() ? source.trim() : undefined;
+      const parsedStatus = Object.values(AgentThreadStatus).find(
+        (value) => value === status,
+      );
       const threads = await this.agentThreadsService.getUserThreads(
         dbUserId,
         organizationId,
         parsedStatus,
-        brandId,
-        threadSource,
+        // Brand selected → hard filter to that brand. Brand cleared → full org.
+        brand?.trim() || undefined,
+        // Entry-point filter (`agent`, `proactive`).
+        source?.trim() || undefined,
         resolvePageWindow(pagination, DEFAULT_THREADS_PAGE_SIZE),
         {
           kind: parseAgentThreadKind(kind),
@@ -147,6 +144,7 @@ export class AgentThreadsController {
   }
 
   @Get(':threadId/messages')
+  @ApiKeyReadAccess()
   @DesktopKeyActsIn('thread')
   @ApiOperation({ summary: 'Get messages for a thread' })
   async getMessages(
@@ -191,6 +189,7 @@ export class AgentThreadsController {
 
   @TenantReadPolicy('selected')
   @Get(':threadId/messages/:messageId/artifact-references')
+  @ApiKeyReadAccess()
   @ApiOperation({
     summary: 'Resolve canonical artifact references for a thread message',
   })
@@ -231,6 +230,7 @@ export class AgentThreadsController {
 
   @TenantReadPolicy('selected')
   @Get(':threadId/messages/:messageId')
+  @ApiKeyReadAccess()
   @ApiOperation({ summary: 'Get a single thread message' })
   async getMessage(
     @Req() req: Request,
@@ -265,6 +265,7 @@ export class AgentThreadsController {
 
   @TenantReadPolicy('selected')
   @Get(':threadId')
+  @ApiKeyReadAccess()
   @DesktopKeyActsIn('thread')
   @ApiOperation({ summary: 'Get thread by ID' })
   async getThread(

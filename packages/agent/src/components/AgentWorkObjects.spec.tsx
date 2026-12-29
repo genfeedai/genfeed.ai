@@ -14,7 +14,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import(
@@ -40,6 +40,40 @@ const sources: AgentWorkObjectCollection = {
   ],
 };
 
+interface WorkRequest {
+  at: number;
+  sessionId: string;
+  signal: AbortSignal;
+  threadId: string;
+}
+
+/** The API's work-object routes, with every read recorded as it arrives. */
+function createApi(
+  read: (threadId: string) => Promise<AgentWorkObjectCollection>,
+  change?: (
+    payload: AgentWorkObjectActionPayload,
+  ) => Promise<AgentWorkObjectCollection>,
+) {
+  const requests: WorkRequest[] = [];
+  const openedAt = Date.now();
+  const api = {
+    actOnWorkObject: (
+      _threadId: string,
+      _objectId: string,
+      payload: AgentWorkObjectActionPayload,
+    ) => change?.(payload),
+    getWorkObjects: (
+      threadId: string,
+      sessionId: string,
+      signal: AbortSignal,
+    ) => {
+      requests.push({ at: Date.now() - openedAt, sessionId, signal, threadId });
+      return read(threadId);
+    },
+  } as unknown as AgentApiService;
+  return { api, requests };
+}
+
 beforeEach(() => {
   useAgentChatStore.setState({
     activeThreadId: 'thread-1',
@@ -53,12 +87,8 @@ beforeEach(() => {
 
 describe('session work context', () => {
   it('links persisted sources directly to scoped Library, with human media context', async () => {
-    const getWorkObjects = vi.fn().mockResolvedValue(sources);
-    render(
-      <AgentWorkObjects
-        apiService={{ getWorkObjects } as unknown as AgentApiService}
-      />,
-    );
+    const { api, requests } = createApi(async () => sources);
+    render(<AgentWorkObjects apiService={api} />);
     const link = await screen.findByRole('link', {
       name: 'Interview source Video 42s',
     });
@@ -66,58 +96,62 @@ describe('session work context', () => {
       'href',
       '/acme/brand/library/assets?type=video&asset=source-1',
     );
-    expect(getWorkObjects).toHaveBeenCalledWith(
-      'thread-1',
-      expect.any(String),
-      expect.any(AbortSignal),
-    );
-    expect(sessionStorage.getItem('agent-work-session:thread-1')).toBeTruthy();
+    const session = sessionStorage.getItem('agent-work-session:thread-1');
+    expect(session).toBeTruthy();
+    expect(requests).toMatchObject([
+      { sessionId: session, threadId: 'thread-1' },
+    ]);
   });
 
   it('rejects a late collection from the previous thread', async () => {
-    let resolveFirst: ((value: AgentWorkObjectCollection) => void) | undefined;
-    const getWorkObjects = vi
-      .fn()
-      .mockImplementationOnce(
-        () =>
-          new Promise<AgentWorkObjectCollection>((resolve) => {
-            resolveFirst = resolve;
+    let answerFirst: (value: AgentWorkObjectCollection) => void = () => {};
+    const { api } = createApi((threadId) =>
+      threadId === 'thread-1'
+        ? new Promise((resolve) => {
+            answerFirst = resolve;
+          })
+        : Promise.resolve({
+            sessionAssets: [
+              { ...sources.sessionAssets[0], title: 'Second thread source' },
+            ],
+            workObjects: [],
           }),
-      )
-      .mockResolvedValue({ workObjects: [], sessionAssets: [] });
-    render(
-      <AgentWorkObjects
-        apiService={{ getWorkObjects } as unknown as AgentApiService}
-      />,
     );
-    await act(async () =>
-      useAgentChatStore.setState({ activeThreadId: 'thread-2' }),
-    );
-    await waitFor(() => expect(getWorkObjects).toHaveBeenCalledTimes(2));
-    await act(async () => resolveFirst?.(sources));
+    render(<AgentWorkObjects apiService={api} />);
+    act(() => useAgentChatStore.setState({ activeThreadId: 'thread-2' }));
+    await screen.findByRole('link', { name: /Second thread source/ });
+
+    await act(async () => answerFirst(sources));
+
     expect(screen.queryByText(/Interview source/)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: /Second thread source/ }),
+    ).toBeInTheDocument();
   });
 
   it('keeps generate locked when loading failed and retries the current session', async () => {
-    const getWorkObjects = vi
-      .fn()
-      .mockRejectedValueOnce(new Error('offline'))
-      .mockResolvedValue(sources);
-    render(
-      <AgentWorkObjects
-        apiService={{ getWorkObjects } as unknown as AgentApiService}
-      />,
-    );
-    fireEvent.click(
-      await screen.findByRole('button', {
-        name: 'Could not load your work. Retry',
-      }),
-    );
+    let isOffline = true;
+    const { api, requests } = createApi(async () => {
+      if (isOffline) throw new Error('offline');
+      return sources;
+    });
+    render(<AgentWorkObjects apiService={api} />);
+    const retry = await screen.findByRole('button', {
+      name: 'Could not load your work. Retry',
+    });
+    expect(
+      useAgentWorkObjectGateStore.getState().threads['thread-1'].blocked,
+    ).toBe(true);
+
+    isOffline = false;
+    fireEvent.click(retry);
+
     await screen.findByRole('link', { name: /Interview source/ });
-    expect(getWorkObjects).toHaveBeenCalledTimes(2);
-    expect(getWorkObjects.mock.calls[0]?.[1]).toBe(
-      getWorkObjects.mock.calls[1]?.[1],
-    );
+    expect(retry).not.toBeInTheDocument();
+    expect(
+      useAgentWorkObjectGateStore.getState().threads['thread-1'].blocked,
+    ).toBe(false);
+    expect(new Set(requests.map(({ sessionId }) => sessionId)).size).toBe(1);
   });
 });
 
@@ -156,30 +190,18 @@ it('refetches after concurrent view and edit finish, ignoring stale poll and mut
       { ...second, body: 'Saved script', revision: 2 },
     ],
   };
-  let resolveView: ((value: AgentWorkObjectCollection) => void) | undefined;
-  let resolveEdit: ((value: AgentWorkObjectCollection) => void) | undefined;
-  const getWorkObjects = vi
-    .fn()
-    .mockResolvedValueOnce(initial)
-    .mockResolvedValue(saved);
-  const actOnWorkObject = vi.fn(
-    (
-      _threadId: string,
-      _objectId: string,
-      payload: AgentWorkObjectActionPayload,
-    ) =>
-      new Promise<AgentWorkObjectCollection>((resolve) => {
-        if (payload.action === 'view') resolveView = resolve;
-        if (payload.action === 'edit') resolveEdit = resolve;
+  let answerView: (value: AgentWorkObjectCollection) => void = () => {};
+  let answerEdit: (value: AgentWorkObjectCollection) => void = () => {};
+  let stored = initial;
+  const { api, requests } = createApi(
+    async () => stored,
+    ({ action }) =>
+      new Promise((resolve) => {
+        if (action === 'view') answerView = resolve;
+        if (action === 'edit') answerEdit = resolve;
       }),
   );
-  render(
-    <AgentWorkObjects
-      apiService={
-        { getWorkObjects, actOnWorkObject } as unknown as AgentApiService
-      }
-    />,
-  );
+  render(<AgentWorkObjects apiService={api} />);
   await screen.findByLabelText('Script');
   fireEvent.click(
     screen.getAllByRole('button', { name: 'I have viewed this draft' })[0],
@@ -201,10 +223,17 @@ it('refetches after concurrent view and edit finish, ignoring stale poll and mut
       ],
     }),
   );
-  expect(getWorkObjects).toHaveBeenCalledTimes(1);
-  await act(async () => resolveEdit?.(saved));
-  await act(async () => resolveView?.(initial));
-  await waitFor(() => expect(getWorkObjects).toHaveBeenCalledTimes(2));
+  // Nothing is read while a change is on its way: the answer would be stale.
+  expect(requests).toHaveLength(1);
+  stored = saved;
+  await act(async () => answerEdit(saved));
+  await act(async () => answerView(initial));
+
+  await waitFor(() =>
+    expect(
+      screen.getAllByRole('button', { name: 'I have viewed this draft' }),
+    ).toHaveLength(1),
+  );
   expect(screen.getByLabelText('Script')).toHaveValue('Saved script');
 });
 
@@ -250,74 +279,68 @@ function reviewingCollection(): AgentWorkObjectCollection {
   };
 }
 
-it('backs off failed reviews to a bounded delay without abandoning polling and cleans up', async () => {
-  vi.useFakeTimers();
-  const getWorkObjects = vi
-    .fn()
-    .mockResolvedValueOnce(reviewingCollection())
-    .mockRejectedValue(new Error('offline'));
-  const view = render(
-    <AgentWorkObjects
-      apiService={{ getWorkObjects } as unknown as AgentApiService}
-    />,
-  );
-  try {
-    await act(async () => undefined);
-    expect(getWorkObjects).toHaveBeenCalledTimes(2);
-    for (const delay of [3000, 6000, 12000, 24000, 30000, 30000, 30000]) {
-      const calls = getWorkObjects.mock.calls.length;
-      await act(async () => vi.advanceTimersByTimeAsync(delay - 1));
-      expect(getWorkObjects).toHaveBeenCalledTimes(calls);
-      await act(async () => vi.advanceTimersByTimeAsync(1));
-      expect(getWorkObjects).toHaveBeenCalledTimes(calls + 1);
-    }
-    const signal = getWorkObjects.mock.calls.at(-1)?.[2] as AbortSignal;
-    view.unmount();
-    expect(signal.aborted).toBe(true);
-    const calls = getWorkObjects.mock.calls.length;
-    await act(async () => vi.advanceTimersByTimeAsync(60000));
-    expect(getWorkObjects).toHaveBeenCalledTimes(calls);
-  } finally {
-    view.unmount();
-    vi.useRealTimers();
-  }
-});
+describe('waiting for a review', () => {
+  let isOffline = false;
+  const read = async () => {
+    if (isOffline) throw new Error('offline');
+    return reviewingCollection();
+  };
+  const pass = (ms: number) =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
 
-it('resets review polling delay after success and when switching threads', async () => {
-  vi.useFakeTimers();
-  const result = reviewingCollection();
-  const getWorkObjects = vi
-    .fn()
-    .mockResolvedValueOnce(result)
-    .mockRejectedValueOnce(new Error('offline'))
-    .mockRejectedValueOnce(new Error('offline'))
-    .mockResolvedValue(result);
-  const view = render(
-    <AgentWorkObjects
-      apiService={{ getWorkObjects } as unknown as AgentApiService}
-    />,
-  );
-  try {
-    await act(async () => undefined);
-    await act(async () => vi.advanceTimersByTimeAsync(3000));
-    expect(getWorkObjects).toHaveBeenCalledTimes(3);
-    await act(async () => vi.advanceTimersByTimeAsync(6000));
-    expect(getWorkObjects).toHaveBeenCalledTimes(4);
-    await act(async () => vi.advanceTimersByTimeAsync(1500));
-    expect(getWorkObjects).toHaveBeenCalledTimes(5);
-    getWorkObjects.mockRejectedValueOnce(new Error('offline'));
-    await act(async () => vi.advanceTimersByTimeAsync(1500));
-    await act(async () =>
-      useAgentChatStore.setState({ activeThreadId: 'thread-2' }),
-    );
-    const calls = getWorkObjects.mock.calls.length;
-    expect(getWorkObjects.mock.calls.at(-1)?.[0]).toBe('thread-2');
-    await act(async () => vi.advanceTimersByTimeAsync(1499));
-    expect(getWorkObjects).toHaveBeenCalledTimes(calls);
-    await act(async () => vi.advanceTimersByTimeAsync(1));
-    expect(getWorkObjects).toHaveBeenCalledTimes(calls + 1);
-  } finally {
-    view.unmount();
+  beforeEach(() => {
+    vi.useFakeTimers();
+    isOffline = false;
+  });
+  afterEach(() => {
     vi.useRealTimers();
-  }
+  });
+
+  it('asks less and less often while the server is away, never gives up, and stops when closed', async () => {
+    const { api, requests } = createApi(async () => {
+      const answer = read();
+      isOffline = true;
+      return answer;
+    });
+    const view = render(<AgentWorkObjects apiService={api} />);
+    await pass(0);
+
+    await pass(105_000);
+    expect(requests.map(({ at }) => at)).toEqual([
+      0, 0, 3_000, 9_000, 21_000, 45_000, 75_000, 105_000,
+    ]);
+
+    view.unmount();
+    expect(requests.at(-1)?.signal.aborted).toBe(true);
+    await pass(60_000);
+    expect(requests).toHaveLength(8);
+  });
+
+  it('asks at the normal pace again after an answer, and in another thread', async () => {
+    const { api, requests } = createApi(read);
+    render(<AgentWorkObjects apiService={api} />);
+    await pass(0);
+    isOffline = true;
+    await pass(4_500);
+    isOffline = false;
+    await pass(6_000);
+    await pass(1_500);
+    // Every 1.5 s, then 3 s and 6 s after failures, then 1.5 s again.
+    expect(requests.map(({ at }) => at)).toEqual([
+      0, 0, 1_500, 4_500, 10_500, 12_000,
+    ]);
+
+    isOffline = true;
+    await pass(1_500);
+    isOffline = false;
+    act(() => useAgentChatStore.setState({ activeThreadId: 'thread-2' }));
+    await pass(1_500);
+    expect(
+      requests
+        .filter(({ threadId }) => threadId === 'thread-2')
+        .map(({ at }) => at),
+    ).toEqual([13_500, 13_500, 15_000]);
+  });
 });

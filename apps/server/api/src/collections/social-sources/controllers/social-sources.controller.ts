@@ -11,6 +11,7 @@ import { SocialSourcesService } from '@api/collections/social-sources/services/s
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
 import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { BrandScopeQueryDto } from '@api/helpers/dto/brand-scope-query.dto';
@@ -51,6 +52,7 @@ export class SocialSourcesController {
   ) {}
 
   @Get('feed')
+  @ApiKeyReadAccess()
   getFeed(@CurrentUser() user: User, @Query() query: SocialSourcesQueryDto) {
     const context = resolveRequiredBrandRequestContext(user, query);
     return this.socialSourcesService.getFeed(context, query);
@@ -100,6 +102,7 @@ export class SocialSourcesController {
   }
 
   @Get()
+  @ApiKeyReadAccess()
   async findAll(
     @Req() request: Request,
     @CurrentUser() user: User,
@@ -126,6 +129,7 @@ export class SocialSourcesController {
   }
 
   @Get(':id')
+  @ApiKeyReadAccess()
   async findOne(
     @Req() request: Request,
     @CurrentUser() user: User,

@@ -1,4 +1,5 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -59,6 +60,7 @@ export class OpusProController {
   ) {}
 
   @Get('status')
+  @ApiKeyReadAccess()
   async getStatus(@CurrentUser() user: User): Promise<OpusProStatusResponse> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.loggerService.log(url);
@@ -91,6 +93,7 @@ export class OpusProController {
   }
 
   @Get('templates')
+  @ApiKeyReadAccess()
   async getTemplates(
     @CurrentUser() user: User,
   ): Promise<OpusProTemplatesResponse> {

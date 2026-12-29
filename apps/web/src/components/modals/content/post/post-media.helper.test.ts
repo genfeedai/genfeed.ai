@@ -12,6 +12,7 @@ import {
   getPostMediaRequirement,
   getUnmetPostMediaRequirements,
   isPostMediaRequirementMet,
+  isYoutubeImagePost,
   MAX_POST_MEDIA_ITEMS,
   mergePostMedia,
 } from './post-media.helper';
@@ -112,6 +113,20 @@ describe('getUnmetPostMediaRequirements', () => {
     expect(getUnmetPostMediaRequirements(platforms, attached)).toEqual(
       expected,
     );
+  });
+});
+
+describe('isYoutubeImagePost', () => {
+  const image = media('image-1', IngredientCategory.IMAGE);
+  const video = media('video-1', IngredientCategory.VIDEO);
+
+  it.each([
+    ['images on YouTube', [Platform.YOUTUBE, Platform.TWITTER], [image], true],
+    ['a video on YouTube', [Platform.YOUTUBE], [video], false],
+    ['nothing attached', [Platform.YOUTUBE], [], false],
+    ['images elsewhere', [Platform.INSTAGRAM], [image], false],
+  ])('%s: %s', (_label, platforms, attached, expected) => {
+    expect(isYoutubeImagePost(platforms, attached)).toBe(expected);
   });
 });
 

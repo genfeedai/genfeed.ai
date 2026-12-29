@@ -1036,6 +1036,7 @@
       "skipped": "{operation, select, import {Importation des publications existantes depuis {articleSubject} ignorée} other {{articleSubject} ignoré}}"
     },
     "post": {
+      "check_found": "Vérifiez cette publication avant sa mise en ligne",
       "manual": "Publiez-la manuellement",
       "ready": "Le contenu est prêt à être examiné",
       "transition": "{fromState, select, none {État de la publication modifié} other {Publication passée de {fromState} à {toState}}}",
@@ -1927,6 +1928,10 @@
     "loading": "Chargement… {count} pour l'instant",
     "noPreview": "Aucun aperçu",
     "videoBadge": "Vidéo"
+  },
+  "videoDeleted": {
+    "title": "Supprimé de la bibliothèque",
+    "description": "Restaurez-le depuis la corbeille dans les {days} jours pour le lire à nouveau ici."
   },
   "videoRetention": {
     "title": "Vidéo expirée",

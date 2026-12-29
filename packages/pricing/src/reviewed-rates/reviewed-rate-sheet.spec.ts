@@ -1,6 +1,5 @@
 import { ModelCategory, ModelLifecycle } from '@genfeedai/contracts';
 import {
-  FLUX_3_PROVIDER_COSTS,
   MODEL_KEYS,
   MODEL_PROVIDER_ASSOCIATIONS,
   UNIFIED_MODEL_CATALOG,
@@ -259,11 +258,19 @@ describe('reviewed rate sheet', () => {
       ).toEqual([]);
   });
 
-  it('keeps FLUX.3 in step with the Studio estimate constants', () => {
-    const entry = findReviewedRateSheetEntry(
-      'replicate',
-      'black-forest-labs/flux-3-image',
-    );
+  const flux3Costs = {
+    '768sq': 0.041,
+    '1k': 0.048,
+    '1.5k': 0.07,
+    '2k': 0.1,
+    '4k': 0.607,
+  };
+  it.each([
+    ['black-forest-labs/flux-3-image', flux3Costs],
+    ['black-forest-labs/flux-3-image-edit', flux3Costs],
+    ['alibaba/wan-3', { '480p': 0.05, '720p': 0.1, '1080p': 0.2 }],
+  ])('prices %s at what Replicate charges', (endpoint, costs) => {
+    const entry = findReviewedRateSheetEntry('replicate', endpoint);
     expect(
       Object.fromEntries(
         (entry?.rates ?? []).map((rate) => [
@@ -271,7 +278,7 @@ describe('reviewed rate sheet', () => {
           rate.unitPriceUsd,
         ]),
       ),
-    ).toEqual(FLUX_3_PROVIDER_COSTS);
+    ).toEqual(costs);
   });
 
   it('covers every paid, non-retired catalog model with an entry or an explicit unpriced reason', () => {

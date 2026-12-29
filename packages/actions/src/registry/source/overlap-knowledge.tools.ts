@@ -18,6 +18,12 @@ const PROCESSING_STATE_ENUM = [
   'FAILED',
 ] as const;
 
+const BRAND_ID_PROPERTY = {
+  description:
+    'Brand whose Knowledge this acts in. Required when the session has no brand. Use an id from get_brands.',
+  type: 'string',
+} as const;
+
 /**
  * Brand Knowledge actions shared by the in-app Agent and the MCP server.
  * Every executor resolves the tenant and brand from the authenticated
@@ -32,6 +38,7 @@ export const OVERLAP_KNOWLEDGE_TOOLS: SourceTool[] = [
     name: 'search_knowledge',
     parameters: {
       properties: {
+        brandId: BRAND_ID_PROPERTY,
         cursor: {
           description:
             'nextCursor from the previous page of this same search; omit for the first page',
@@ -71,11 +78,6 @@ export const OVERLAP_KNOWLEDGE_TOOLS: SourceTool[] = [
           items: { enum: [...PURPOSE_ENUM], type: 'string' },
           type: 'array',
         },
-        brandId: {
-          description:
-            'Brand whose Knowledge to search. Required when the session has no brand. Use an id from get_brands.',
-          type: 'string',
-        },
         query: {
           description: 'What you need to know, phrased as a question or topic',
           type: 'string',
@@ -99,6 +101,7 @@ export const OVERLAP_KNOWLEDGE_TOOLS: SourceTool[] = [
     name: 'get_context_coverage',
     parameters: {
       properties: {
+        brandId: BRAND_ID_PROPERTY,
         purposes: {
           description:
             'Restrict the Knowledge rows to these purposes; omit for all purposes',
@@ -123,6 +126,7 @@ export const OVERLAP_KNOWLEDGE_TOOLS: SourceTool[] = [
     name: 'get_knowledge_sources',
     parameters: {
       properties: {
+        brandId: BRAND_ID_PROPERTY,
         limit: {
           description: 'Page size (1-100)',
           maximum: 100,
@@ -156,6 +160,7 @@ export const OVERLAP_KNOWLEDGE_TOOLS: SourceTool[] = [
     name: 'read_knowledge_source',
     parameters: {
       properties: {
+        brandId: BRAND_ID_PROPERTY,
         sourceId: { description: 'Knowledge source id', type: 'string' },
       },
       required: ['sourceId'],
@@ -172,6 +177,7 @@ export const OVERLAP_KNOWLEDGE_TOOLS: SourceTool[] = [
     name: 'capture_knowledge',
     parameters: {
       properties: {
+        brandId: BRAND_ID_PROPERTY,
         isTranscriptGenerationAllowed: {
           description: `When true, AUDIO/VIDEO capture may generate a transcript: ${SPEECH_TO_TEXT_PRICE_LABEL}`,
           type: 'boolean',
@@ -218,6 +224,7 @@ export const OVERLAP_KNOWLEDGE_TOOLS: SourceTool[] = [
     name: 'assign_knowledge_purpose',
     parameters: {
       properties: {
+        brandId: BRAND_ID_PROPERTY,
         isVisible: {
           description: 'False hides the source from every retrieval',
           type: 'boolean',
@@ -237,6 +244,7 @@ export const OVERLAP_KNOWLEDGE_TOOLS: SourceTool[] = [
     name: 'archive_knowledge_source',
     parameters: {
       properties: {
+        brandId: BRAND_ID_PROPERTY,
         sourceId: { description: 'Knowledge source id', type: 'string' },
       },
       required: ['sourceId'],
@@ -251,6 +259,7 @@ export const OVERLAP_KNOWLEDGE_TOOLS: SourceTool[] = [
     name: 'retry_knowledge_ingestion',
     parameters: {
       properties: {
+        brandId: BRAND_ID_PROPERTY,
         sourceId: { description: 'Knowledge source id', type: 'string' },
       },
       required: ['sourceId'],

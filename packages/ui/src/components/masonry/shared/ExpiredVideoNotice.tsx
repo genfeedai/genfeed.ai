@@ -1,11 +1,14 @@
 'use client';
 
-import { VIDEO_RETENTION_DAYS } from '@genfeedai/contracts/constants';
+import {
+  TRASH_RETENTION_DAYS,
+  VIDEO_RETENTION_DAYS,
+} from '@genfeedai/contracts/constants';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { useTranslations } from 'next-intl';
 import { Component, type ReactNode } from 'react';
 
-export interface ExpiredVideoNoticeProps {
+export interface VideoNoticeProps {
   ingredientId: string;
   className?: string;
 }
@@ -37,7 +40,7 @@ class QuietBoundary extends Component<
  * left out and the tile shows its placeholder alone.
  */
 export default function ExpiredVideoNotice(
-  props: ExpiredVideoNoticeProps,
+  props: VideoNoticeProps,
 ): React.ReactElement {
   return (
     <QuietBoundary>
@@ -46,12 +49,63 @@ export default function ExpiredVideoNotice(
   );
 }
 
+/** Shown in place of a video a member deleted from the Library. */
+export function DeletedVideoNotice(
+  props: VideoNoticeProps,
+): React.ReactElement {
+  return (
+    <QuietBoundary>
+      <DeletedVideoNoticeContent {...props} />
+    </QuietBoundary>
+  );
+}
+
 function ExpiredVideoNoticeContent({
   ingredientId,
   className,
-}: ExpiredVideoNoticeProps): React.ReactElement {
+}: VideoNoticeProps): React.ReactElement {
   const translate = useTranslations('common.videoRetention');
 
+  return (
+    <VideoNotice
+      className={className}
+      description={translate('description', {
+        payg: VIDEO_RETENTION_DAYS.PAYG,
+        subscriber: VIDEO_RETENTION_DAYS.SUBSCRIBER,
+      })}
+      testId={`video-expired-${ingredientId}`}
+      title={translate('title')}
+    />
+  );
+}
+
+function DeletedVideoNoticeContent({
+  ingredientId,
+  className,
+}: VideoNoticeProps): React.ReactElement {
+  const translate = useTranslations('common.videoDeleted');
+
+  return (
+    <VideoNotice
+      className={className}
+      description={translate('description', { days: TRASH_RETENTION_DAYS })}
+      testId={`video-deleted-${ingredientId}`}
+      title={translate('title')}
+    />
+  );
+}
+
+function VideoNotice({
+  className,
+  description,
+  testId,
+  title,
+}: {
+  className?: string;
+  description: string;
+  testId: string;
+  title: string;
+}): React.ReactElement {
   return (
     <div
       aria-live="polite"
@@ -59,16 +113,11 @@ function ExpiredVideoNoticeContent({
         'pointer-events-none absolute inset-x-3 bottom-3 rounded-lg bg-muted/90 px-3 py-2 text-center text-xs text-foreground/70 shadow-dropdown',
         className,
       )}
-      data-testid={`video-expired-${ingredientId}`}
+      data-testid={testId}
       role="status"
     >
-      <p className="font-medium text-foreground">{translate('title')}</p>
-      <p className="line-clamp-3">
-        {translate('description', {
-          payg: VIDEO_RETENTION_DAYS.PAYG,
-          subscriber: VIDEO_RETENTION_DAYS.SUBSCRIBER,
-        })}
-      </p>
+      <p className="font-medium text-foreground">{title}</p>
+      <p className="line-clamp-3">{description}</p>
     </div>
   );
 }

@@ -16,6 +16,7 @@ import {
 import { parseAuthorizationHeader } from '@libs/auth/authorization-header';
 import { LoggerService } from '@libs/logger/logger.service';
 import { ConfigService } from '@mcp/config/config.service';
+import { logMcpFailure } from '@mcp/services/mcp-failure-log.util';
 import type { McpPermissions } from '@mcp/services/mcp-permissions';
 import type { McpAuthContext } from '@mcp/shared/interfaces/mcp-request.interface';
 import { resolveApiBaseUrl } from '@mcp/shared/utils/api-url.util';
@@ -205,10 +206,7 @@ export class AuthService {
       this.identityInFlight.set(cacheKey, lookup);
       return await lookup;
     } catch (error: unknown) {
-      this.logger.error(
-        'Authentication check error:',
-        (error as Error)?.message,
-      );
+      logMcpFailure(this.logger, 'error', 'Authentication check error', error);
       return {
         error: 'Auth service temporarily unavailable',
         isUnavailable: true,
@@ -333,11 +331,19 @@ export class AuthService {
         (typeof errorObj?.message === 'string' &&
           TIMEOUT_ERROR_PATTERN.test(errorObj.message));
       if (isTimeout) {
-        this.logger.warn('Authentication check timed out', {
-          message: errorObj.message,
-        });
+        logMcpFailure(
+          this.logger,
+          'warn',
+          'Authentication check timed out',
+          error,
+        );
       } else {
-        this.logger.error('Authentication check error:', errorObj.message);
+        logMcpFailure(
+          this.logger,
+          'error',
+          'Authentication check error',
+          error,
+        );
       }
       return {
         error: 'Auth service temporarily unavailable',

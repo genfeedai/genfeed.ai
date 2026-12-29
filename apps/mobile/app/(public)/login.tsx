@@ -1,75 +1,81 @@
 import type { NativeThemeColors } from '@genfeedai/ui/semantic/mobile';
+import * as Apple from 'expo-apple-authentication';
+import { Image } from 'expo-image';
 import { Redirect, useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Image,
+  Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ActionButton } from '@/components/ActionButton';
+import { LegalLinks } from '@/components/LegalLinks';
 import { borderRadius } from '@/constants';
 import { useMobileAuth } from '@/contexts/auth-context';
 import { useMobileTheme } from '@/contexts/theme-context';
 import { useThemedStyles } from '@/hooks/use-themed-styles';
 
+type Method = 'apple' | 'email' | 'google';
+
 export default function Login() {
-  const { colors } = useMobileTheme();
+  const { colors, resolvedTheme } = useMobileTheme();
   const styles = useThemedStyles(createStyles);
-  const { isLoaded, isSignedIn, signInWithEmail, signInWithGoogle } =
-    useMobileAuth();
+  const {
+    isLoaded,
+    isSignedIn,
+    signInWithApple,
+    signInWithEmail,
+    signInWithGoogle,
+  } = useMobileAuth();
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
-  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+  const [isEmailOpen, setIsEmailOpen] = useState(false);
+  const [busy, setBusy] = useState<Method | null>(null);
+  const canSubmitEmail = Boolean(email && password) && busy === null;
 
   if (isSignedIn) return <Redirect href="/welcome" />;
-  const handleSignIn = async () => {
-    if (!isLoaded || isLoading) {
-      return;
-    }
 
+  async function run(method: Method, signIn: () => Promise<unknown>) {
+    if (!isLoaded || busy) return;
+    setBusy(method);
     try {
-      setIsLoading(true);
-      await signInWithEmail({ email, password });
-    } catch (err: unknown) {
-      const error = err as { errors?: { message: string }[]; message?: string };
-      Alert.alert(
-        'Sign in failed',
-        error.errors?.[0]?.message || error.message || 'An error occurred',
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const handleGoogleSignIn = async () => {
-    if (!isLoaded || isGoogleLoading || isLoading) return;
-    setIsGoogleLoading(true);
-    try {
-      await signInWithGoogle();
+      await signIn();
     } catch (error) {
-      Alert.alert(
-        'Google sign-in failed',
-        error instanceof Error ? error.message : 'Please try again.',
-      );
+      if (method === 'apple')
+        Alert.alert(
+          'Apple sign-in failed',
+          'Try again or use another sign-in method.',
+        );
+      else
+        Alert.alert(
+          'Sign in failed',
+          error instanceof Error ? error.message : 'Please try again.',
+        );
     } finally {
-      setIsGoogleLoading(false);
+      setBusy(null);
     }
-  };
+  }
+
+  function submitEmail() {
+    if (canSubmitEmail)
+      void run('email', () => signInWithEmail({ email, password }));
+  }
 
   return (
     <SafeAreaView style={styles.container}>
       <Pressable
         accessibilityLabel="Back"
         accessibilityRole="button"
-        disabled={isLoading || isGoogleLoading}
+        disabled={busy !== null}
         onPress={() =>
           router.canGoBack() ? router.back() : router.replace('/guest')
         }
@@ -81,170 +87,149 @@ export default function Login() {
           tintColor={colors.textPrimary}
         />
       </Pressable>
-      <View style={styles.content}>
-        <View style={styles.header}>
-          <Image
-            source={require('../../assets/images/icon.png')}
-            style={styles.logo}
-          />
-          <Text style={styles.title}>Genfeed</Text>
-          <Text style={styles.subtitle}>
-            Sign in or create an account with Google.
-          </Text>
-        </View>
-
-        <View style={styles.form}>
-          <Pressable
-            accessibilityRole="button"
-            disabled={isGoogleLoading || isLoading || !isLoaded}
-            onPress={handleGoogleSignIn}
-            style={[
-              styles.googleButton,
-              isGoogleLoading && styles.signInButtonDisabled,
-            ]}
-          >
-            {isGoogleLoading ? (
-              <ActivityIndicator
-                color={colors.primaryForeground}
-                size="small"
-              />
-            ) : (
-              <Text style={styles.googleButtonText}>Continue with Google</Text>
-            )}
-          </Pressable>
-
-          <View style={styles.divider}>
-            <View style={styles.dividerLine} />
-            <Text style={styles.dividerText}>or</Text>
-            <View style={styles.dividerLine} />
+      <ScrollView
+        automaticallyAdjustKeyboardInsets
+        contentContainerStyle={[
+          styles.content,
+          // Keeps the button above the keyboard.
+          isEmailOpen && { justifyContent: 'flex-start', paddingTop: 0 },
+        ]}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Text accessibilityRole="header" style={styles.title}>
+          Sign in or create an account
+        </Text>
+        {Platform.OS === 'ios' ? (
+          <View pointerEvents={busy ? 'none' : 'auto'}>
+            <Apple.AppleAuthenticationButton
+              buttonStyle={
+                resolvedTheme === 'dark'
+                  ? Apple.AppleAuthenticationButtonStyle.WHITE
+                  : Apple.AppleAuthenticationButtonStyle.BLACK
+              }
+              buttonType={Apple.AppleAuthenticationButtonType.CONTINUE}
+              cornerRadius={borderRadius.xxl}
+              onPress={() => void run('apple', signInWithApple)}
+              style={{ height: 50, width: '100%' }}
+            />
           </View>
-          <View style={styles.inputContainer}>
-            <Text style={styles.inputLabel}>Email</Text>
+        ) : null}
+        <Pressable
+          accessibilityLabel="Continue with Google"
+          accessibilityRole="button"
+          disabled={busy !== null || !isLoaded}
+          onPress={() => void run('google', signInWithGoogle)}
+          style={styles.googleButton}
+        >
+          {busy === 'google' ? (
+            <ActivityIndicator
+              color={colors.googleButtonForeground}
+              size="small"
+            />
+          ) : (
+            <>
+              <Image
+                source={require('../../assets/images/google-g.svg')}
+                style={{ height: 18, width: 18 }}
+              />
+              <Text style={styles.googleLabel}>Continue with Google</Text>
+            </>
+          )}
+        </Pressable>
+        {isEmailOpen ? (
+          <>
             <TextInput
+              accessibilityLabel="Email"
               autoCapitalize="none"
-              editable={!isLoading}
+              autoComplete="email"
+              autoFocus
+              editable={!busy}
               keyboardType="email-address"
               onChangeText={setEmail}
-              placeholder="Enter your email"
-              placeholderTextColor={colors.textSubtle}
+              placeholder="Email"
+              placeholderTextColor={colors.textMuted}
               style={styles.input}
               value={email}
             />
-          </View>
-
-          <View style={styles.inputContainer}>
-            <Text style={styles.inputLabel}>Password</Text>
             <TextInput
-              editable={!isLoading}
+              accessibilityLabel="Password"
+              autoComplete="current-password"
+              editable={!busy}
               onChangeText={setPassword}
-              placeholder="Enter your password"
-              placeholderTextColor={colors.textSubtle}
+              onSubmitEditing={submitEmail}
+              placeholder="Password"
+              placeholderTextColor={colors.textMuted}
+              returnKeyType="go"
               secureTextEntry
               style={styles.input}
               value={password}
             />
-          </View>
-
+            <View style={{ flexDirection: 'row' }}>
+              <ActionButton
+                isDisabled={!canSubmitEmail}
+                isLoading={busy === 'email'}
+                label="Sign in"
+                onPress={submitEmail}
+              />
+            </View>
+          </>
+        ) : (
           <Pressable
             accessibilityRole="button"
-            disabled={isGoogleLoading || isLoading || !email || !password}
-            onPress={handleSignIn}
-            style={[
-              styles.signInButton,
-
-              isLoading && styles.signInButtonDisabled,
-            ]}
+            disabled={busy !== null}
+            onPress={() => setIsEmailOpen(true)}
+            style={styles.emailLink}
           >
-            {isLoading ? (
-              <ActivityIndicator color={colors.textPrimary} size="small" />
-            ) : (
-              <Text style={styles.signInButtonText}>Sign In</Text>
-            )}
+            <Text style={styles.emailLabel}>Sign in with email</Text>
           </Pressable>
-        </View>
-      </View>
+        )}
+        <LegalLinks />
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
 const createStyles = (colors: NativeThemeColors) =>
   StyleSheet.create({
-    logo: { width: 64, height: 64, borderRadius: 16, marginBottom: 16 },
     back: { alignSelf: 'flex-start', padding: 12 },
     container: { backgroundColor: colors.bgPrimary, flex: 1 },
-    content: { flex: 1, justifyContent: 'center', padding: 24 },
-    form: {
-      gap: 16,
-    },
-    divider: {
+    content: { flexGrow: 1, gap: 12, justifyContent: 'center', padding: 24 },
+    emailLabel: { color: colors.textMuted, fontSize: 16, fontWeight: '500' },
+    emailLink: {
       alignItems: 'center',
-      flexDirection: 'row',
-      gap: 12,
-    },
-    dividerLine: {
-      backgroundColor: colors.bgBorder,
-      flex: 1,
-      height: 1,
-    },
-    dividerText: {
-      color: colors.textMuted,
-      fontSize: 12,
-      fontWeight: '500',
+      justifyContent: 'center',
+      minHeight: 48,
     },
     googleButton: {
       alignItems: 'center',
-      backgroundColor: colors.primary,
-      borderColor: colors.bgBorder,
-      borderRadius: 12,
+      backgroundColor: colors.googleButton,
+      borderColor: colors.googleButtonBorder,
+      borderRadius: borderRadius.xxl,
       borderWidth: 1,
-      paddingVertical: 14,
+      flexDirection: 'row',
+      gap: 12,
+      height: 50,
+      justifyContent: 'center',
     },
-    googleButtonText: {
-      color: colors.primaryForeground,
-      fontSize: 16,
-      fontWeight: '600',
+    googleLabel: {
+      color: colors.googleButtonForeground,
+      fontSize: 19,
+      fontWeight: '500',
     },
-    header: { alignItems: 'center', marginBottom: 32 },
     input: {
       backgroundColor: colors.bgTertiary,
       borderColor: colors.bgBorder,
-      borderRadius: borderRadius.xl,
+      borderRadius: borderRadius.xxl,
       borderWidth: 1,
       color: colors.textPrimary,
       fontSize: 16,
-      padding: 14,
-    },
-    inputContainer: {
-      gap: 6,
-    },
-    inputLabel: {
-      color: colors.textMuted,
-      fontSize: 14,
-      fontWeight: '500',
-    },
-    signInButton: {
-      alignItems: 'center',
-      backgroundColor: colors.bgTertiary,
-      borderRadius: borderRadius.xxl,
-      marginTop: 8,
-      paddingVertical: 14,
-    },
-    signInButtonDisabled: {
-      opacity: 0.6,
-    },
-    signInButtonText: {
-      color: colors.textPrimary,
-      fontSize: 16,
-      fontWeight: '600',
-    },
-    subtitle: {
-      color: colors.textMuted,
-      fontSize: 16,
+      height: 50,
+      paddingHorizontal: 14,
     },
     title: {
       color: colors.textPrimary,
-      fontSize: 28,
-      fontWeight: 'bold',
-      marginBottom: 8,
+      fontSize: 26,
+      fontWeight: '700',
+      marginBottom: 16,
     },
   });

@@ -1,17 +1,19 @@
 import { getAppSignUpUrl } from '@data/app-links';
 import { BOOKING_HREF } from '@data/booking.data';
+import type { ModelPrices } from '@data/model-prices';
 import { getStandaloneRelatedLinks } from '@data/related-links.data';
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  SubscriptionTier,
+} from '@genfeedai/contracts';
 import type { PlanTier } from '@genfeedai/pricing';
 import {
-  AVATAR_CREDIT_COSTS,
   formatPrice,
   getLaunchPrice,
   getPlanByTier,
   getPlanLabel,
-  IMAGE_CREDIT_COSTS,
-  VIDEO_CREDIT_COSTS,
-  VOICE_CREDIT_COSTS,
+  TIER_PLAN_ENTITLEMENTS,
   type websitePlans,
 } from '@genfeedai/pricing';
 import { cn } from '@helpers/formatting/cn/cn.util';
@@ -30,6 +32,7 @@ import {
   TableRow,
 } from '@ui/primitives/table';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
+import { Heading } from '@ui/typography/heading';
 import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
 import AgentFirstActions from '@web-components/buttons/agent-first-actions/AgentFirstActions';
@@ -56,6 +59,7 @@ import {
 import { localizeHref } from '@website-src/i18n/marketing-locales';
 import { CircleCheck } from 'lucide-react';
 import Link from 'next/link';
+import type { ReactElement } from 'react';
 import {
   buildPricingCompareRows,
   COMPARE_CHECKMARK,
@@ -63,22 +67,24 @@ import {
 } from './pricing-compare.data';
 
 /**
- * Two rows of three. The first is for one person: Pay As You Go, Creator and
- * Pro (featured). The second is for teams: Team, Scale (with the Enterprise
- * call under it) and the done-with-you service, sold on a call. Names
- * resolve from @genfeedai/pricing.
+ * The page asks one question: Pay As You Go, Creator or Pro (featured). Team,
+ * Scale and the done-with-you service sit below as small boxes, so they read as
+ * a footnote for teams rather than three more choices. The compare table holds
+ * their details. Names resolve from @genfeedai/pricing.
  */
 const SOLO_PLAN_ORDER = ['creator', 'pro'] as const satisfies PlanTier[];
 const TEAM_PLAN_ORDER = ['team', 'scale'] as const satisfies PlanTier[];
 
-/** Self-serve subscription tiers that carry a card on this page. */
-type CardTier =
-  | (typeof SOLO_PLAN_ORDER)[number]
-  | (typeof TEAM_PLAN_ORDER)[number];
+/** Self-serve subscription tiers that carry a full card on this page. */
+type CardTier = (typeof SOLO_PLAN_ORDER)[number];
+
+const TEAM_SEATS = {
+  scale: TIER_PLAN_ENTITLEMENTS[SubscriptionTier.SCALE].seatLimit,
+  team: TIER_PLAN_ENTITLEMENTS[SubscriptionTier.TEAM].seatLimit,
+};
 
 /** Pay As You Go has no monthly fee; `formatPrice(0)` would read "Free". */
 const PAYG_MONTHLY_PRICE = '$0';
-const ENTERPRISE_HREF = getPlanByTier('enterprise').ctaHref;
 
 const ENGLISH_PLANS_COPY = getPricingCopy(DEFAULT_MARKETING_LOCALE).plans;
 
@@ -86,39 +92,34 @@ const ENGLISH_PLANS_COPY = getPricingCopy(DEFAULT_MARKETING_LOCALE).plans;
 const PRICING_PLAN_CLICK = 'pricing_plan_click';
 const FEATURED_TIER: PlanTier = 'pro';
 
-interface OutputCostRow {
-  /** Absent when the price depends on the length of the output. */
-  credits?: number;
-  /** Upper bound when the output's price depends on how it is rendered. */
-  maxCredits?: number;
-  /** Position of the row's label in `copy.outputs.labels`. */
-  labelIndex: 0 | 1 | 2 | 3 | 4 | 5;
-}
+/** The model prices of `copy.outputs.labels`, in order. */
+const OUTPUT_PRICES = [
+  'image1kTo2k',
+  'image4k',
+  'video8s',
+  'avatar4s',
+  'voice1kCharacters',
+] as const satisfies (keyof ModelPrices)[];
 
-const OUTPUT_COSTS: OutputCostRow[] = [
-  {
-    credits: IMAGE_CREDIT_COSTS.image1kTo2k.minCredits,
-    labelIndex: 0,
-    maxCredits: IMAGE_CREDIT_COSTS.image1kTo2k.maxCredits,
-  },
-  { credits: IMAGE_CREDIT_COSTS.image4k, labelIndex: 1 },
-  {
-    credits: VIDEO_CREDIT_COSTS.video8s.minCredits,
-    labelIndex: 2,
-    maxCredits: VIDEO_CREDIT_COSTS.video8s.maxCredits,
-  },
-  {
-    credits: AVATAR_CREDIT_COSTS.avatar4s.minCredits,
-    labelIndex: 3,
-    maxCredits: AVATAR_CREDIT_COSTS.avatar4s.maxCredits,
-  },
-  {
-    credits: VOICE_CREDIT_COSTS.voice1kCharacters.minCredits,
-    labelIndex: 4,
-    maxCredits: VOICE_CREDIT_COSTS.voice1kCharacters.maxCredits,
-  },
-  { labelIndex: 5 },
-];
+function getOutputCosts(
+  prices: ModelPrices,
+  copy: PricingPageCopy['outputs'],
+): string[] {
+  return [
+    ...OUTPUT_PRICES.map((output) => {
+      const price = prices[output];
+      return price === null
+        ? copy.priceInStudio
+        : copy.creditsRange(
+            price.minCredits,
+            price.maxCredits === price.minCredits
+              ? undefined
+              : price.maxCredits,
+          );
+    }),
+    copy.pricedByLength,
+  ];
+}
 
 /**
  * The single line under the price. It says one thing only: how many credits the
@@ -153,11 +154,7 @@ function getCardFeatures(
   copy: PricingPageCopy,
 ): string[] {
   const features =
-    plan.tier === 'payg' ||
-    plan.tier === 'creator' ||
-    plan.tier === 'pro' ||
-    plan.tier === 'team' ||
-    plan.tier === 'scale'
+    plan.tier === 'payg' || plan.tier === 'creator' || plan.tier === 'pro'
       ? (copy.planFeatures?.[plan.tier] ?? plan.features)
       : plan.features;
 
@@ -166,7 +163,7 @@ function getCardFeatures(
     : [getPriceQualifier(plan, copy.plans), ...features];
 }
 
-/** Bullets under a card's price; every card in both rows uses the same list. */
+/** Bullets under a full card's price. */
 function FeatureList({ features }: { features: readonly string[] }) {
   return (
     <ul className="mb-auto space-y-3">
@@ -186,11 +183,9 @@ const CARD_CLASS = 'relative gsap-card flex min-w-0 flex-col p-6 sm:p-6';
 
 function SubscriptionCard({
   copy,
-  locale,
   tier,
 }: {
   copy: PricingPageCopy;
-  locale: MarketingLocale;
   tier: CardTier;
 }) {
   const plan = getPlanByTier(tier);
@@ -248,23 +243,72 @@ function SubscriptionCard({
           {copy.planCtas?.[tier] || plan.cta || copy.plans.getStarted}
         </a>
       </ButtonTracked>
+    </NeuralGridItem>
+  );
+}
 
-      {tier === 'scale' && ENTERPRISE_HREF ? (
-        <Link
-          className="mt-3 text-center text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-          href={localizeHref(ENTERPRISE_HREF, locale)}
+/** A small box for a team offer: name, price, a line of facts and its button. */
+function CompactPlan({
+  children,
+  facts,
+  from,
+  name,
+  perMonth,
+  plan,
+  price,
+}: {
+  /** The link the button renders. */
+  children: ReactElement;
+  facts: readonly string[];
+  /** Word before a starting price, e.g. "From". */
+  from?: string;
+  name: string;
+  perMonth: string;
+  /** Plan named in the click event. */
+  plan: string;
+  price: number | null;
+}) {
+  return (
+    <NeuralGridItem
+      padding="sm"
+      className="gsap-card flex min-w-0 flex-col justify-between gap-3 p-5"
+      aria-label={name}
+    >
+      <div className="flex items-baseline justify-between gap-3">
+        <Heading as="h3" size="sm">
+          {name}
+        </Heading>
+        <Text className="whitespace-nowrap" color="muted" size="sm">
+          {from ? `${from} ` : null}
+          <span className="font-semibold tabular-nums text-foreground">
+            {formatPrice(price)}
+          </span>
+          {perMonth}
+        </Text>
+      </div>
+      <div className="flex items-center justify-between gap-4">
+        <MetaLine items={[...facts]} />
+        <ButtonTracked
+          asChild
+          className="shrink-0"
+          size={ButtonSize.SM}
+          trackingData={{ plan }}
+          trackingName={PRICING_PLAN_CLICK}
+          variant={ButtonVariant.SECONDARY}
         >
-          {copy.plans.enterpriseLink}
-        </Link>
-      ) : null}
+          {children}
+        </ButtonTracked>
+      </div>
     </NeuralGridItem>
   );
 }
 
 export default function PricingContent({
   locale = DEFAULT_MARKETING_LOCALE,
+  prices,
 }: {
   locale?: MarketingLocale;
+  prices: ModelPrices;
 }) {
   const paygSignUpHref = getAppSignUpUrl('?plan=payg');
   const copy = getPricingCopy(locale);
@@ -334,62 +378,48 @@ export default function PricingContent({
             </NeuralGridItem>
 
             {SOLO_PLAN_ORDER.map((tier) => (
-              <SubscriptionCard
-                copy={copy}
-                key={tier}
-                locale={locale}
-                tier={tier}
-              />
+              <SubscriptionCard copy={copy} key={tier} tier={tier} />
             ))}
           </NeuralGrid>
         </WebSection>
 
         <WebSection maxWidth="full" py="sm" className="pt-0 md:pt-0">
           <NeuralGrid columns={3} className="gsap-grid md:grid-cols-3">
-            {TEAM_PLAN_ORDER.map((tier) => (
-              <SubscriptionCard
-                copy={copy}
-                key={tier}
-                locale={locale}
-                tier={tier}
-              />
-            ))}
+            {TEAM_PLAN_ORDER.map((tier) => {
+              const plan = getPlanByTier(tier);
+              return (
+                <CompactPlan
+                  facts={[
+                    getPriceQualifier(plan, copy.plans),
+                    copy.plans.seats(TEAM_SEATS[tier]),
+                  ]}
+                  key={tier}
+                  name={getPlanLabel(tier)}
+                  perMonth={copy.plans.perMonth}
+                  plan={tier}
+                  price={plan.price}
+                >
+                  <a
+                    href={plan.ctaHref || BOOKING_HREF}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {copy.planCtas?.[tier] || plan.cta || copy.plans.getStarted}
+                  </a>
+                </CompactPlan>
+              );
+            })}
 
-            <NeuralGridItem
-              padding="lg"
-              className={CARD_CLASS}
-              title={copy.doneWithYou.name}
-              aria-label={copy.doneWithYou.name}
+            <CompactPlan
+              facts={copy.doneWithYou.facts}
+              from={copy.plans.from}
+              name={copy.doneWithYou.name}
+              perMonth={copy.plans.perMonth}
+              plan="done_with_you"
+              price={serviceOffering.startingMonthlyPrice}
             >
-              <div className="absolute right-6 top-6">
-                <Badge variant="outline">{copy.plans.retainer}</Badge>
-              </div>
-
-              <div className="mb-6 flex items-baseline gap-1.5 whitespace-nowrap">
-                <Text color="muted" size="sm">
-                  {copy.plans.from}
-                </Text>
-                <span className="text-4xl font-semibold tracking-tight tabular-nums xl:text-5xl">
-                  {formatPrice(serviceOffering.startingMonthlyPrice)}
-                </span>
-                <Text color="muted" size="sm" weight="medium">
-                  {copy.plans.perMonth}
-                </Text>
-              </div>
-
-              <FeatureList features={copy.doneWithYou.includes} />
-
-              <ButtonTracked
-                asChild
-                className="mt-8 w-full justify-center"
-                size={ButtonSize.PUBLIC}
-                trackingData={{ plan: 'done_with_you' }}
-                trackingName={PRICING_PLAN_CLICK}
-                variant={ButtonVariant.SECONDARY}
-              >
-                <Link href={BOOKING_HREF}>{copy.doneWithYou.cta}</Link>
-              </ButtonTracked>
-            </NeuralGridItem>
+              <Link href={BOOKING_HREF}>{copy.doneWithYou.cta}</Link>
+            </CompactPlan>
           </NeuralGrid>
         </WebSection>
 
@@ -448,19 +478,17 @@ export default function PricingContent({
 
           <GridFrame>
             <GridFrameRow columns={3}>
-              {OUTPUT_COSTS.map((row) => (
+              {getOutputCosts(prices, copy.outputs).map((cost, index) => (
                 <GridFrameCell
-                  key={row.labelIndex}
+                  key={copy.outputs.labels[index]}
                   className="flex items-baseline justify-between gap-4 px-5 py-4"
                   padding="none"
                 >
                   <Text color="muted" size="sm">
-                    {copy.outputs.labels[row.labelIndex]}
+                    {copy.outputs.labels[index]}
                   </Text>
                   <Text className="tabular-nums" size="sm" weight="semibold">
-                    {row.credits === undefined
-                      ? copy.outputs.pricedByLength
-                      : copy.outputs.creditsRange(row.credits, row.maxCredits)}
+                    {cost}
                   </Text>
                 </GridFrameCell>
               ))}

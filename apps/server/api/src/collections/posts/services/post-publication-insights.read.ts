@@ -13,6 +13,18 @@ import {
   normalizeExtensionPublication,
 } from '@api/collections/posts/services/post-publication-capture.util';
 import { publicationInsightLookupKind } from '@api/collections/posts/services/post-publication-insight-lookup.util';
+import {
+  capturedCommentWhere,
+  countCapturedReplies,
+  findCapturedReplies,
+  latestCommentSamples,
+  newestFirst,
+  PUBLICATION_SELECT,
+  type PublicationLookup,
+  type PublicationRecord,
+  type PublicationSample,
+} from '@api/collections/posts/services/post-publication-insights.comments';
+import { mergedPageReads } from '@api/helpers/utils/merged-page/merged-page.util';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-result';
@@ -30,7 +42,7 @@ import type {
   PublicationInsightsQuery,
   PublicationInsightsScope,
 } from '@genfeedai/contracts/interfaces/content/publication-insights.interface';
-import { type Post, type PostAnalytics, Prisma } from '@genfeedai/prisma';
+import { type PostAnalytics, Prisma } from '@genfeedai/prisma';
 import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
 import { brandLimitSql } from '@libs/prisma/brand-limit.sql';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
@@ -84,7 +96,7 @@ async function assertBrand(
 function lookupIdentity(
   platform: ExtensionPublicationPlatform,
   pageUrl: string,
-): Prisma.PostWhereInput[] {
+): PublicationLookup {
   const publicationKind = publicationInsightLookupKind(platform, pageUrl);
   const normalized = normalizeExtensionPublication({
     platform,
@@ -123,37 +135,47 @@ function lookupIdentity(
     aliases.add(`https://youtube.com/watch/?v=${normalized.externalId}`);
     aliases.add(`https://www.youtube.com/watch/?v=${normalized.externalId}`);
   }
-  const identities: Prisma.PostWhereInput[] = [
-    { url: { in: [...aliases] } },
-    {
-      source: 'extension',
-      targetSettings: {
-        path: ['extensionCapture', 'contextUrl'],
-        equals: normalized.url,
-      },
-    },
-  ];
-  if (normalized.externalId)
-    identities.push({ externalId: normalized.externalId });
-  return identities;
+  return {
+    contextUrl: normalized.url,
+    externalId: normalized.externalId,
+    urls: [...aliases],
+  };
 }
 
-function publicationWhere(
+/** The same publications, as captured posts and as captured replies. */
+function publicationFilters(
   query: PublicationInsightsQuery,
   scope: PublicationInsightsScope,
-): Prisma.PostWhereInput {
+): {
+  comments: Prisma.SocialMessageWhereInput | null;
+  posts: Prisma.PostWhereInput;
+} {
   if (query.brandId !== scope.brandId)
     throw new ForbiddenException(
       'Publication query brand must match its scope',
     );
   assertPlatformAvailable(query.platform);
   const filters: Prisma.PostWhereInput[] = [];
+  let lookup: PublicationLookup | null = null;
   if (query.pageUrl) {
     if (!query.platform)
       throw new BadRequestException(
         'Platform is required for publication URL lookup',
       );
-    filters.push({ OR: lookupIdentity(query.platform, query.pageUrl) });
+    lookup = lookupIdentity(query.platform, query.pageUrl);
+    filters.push({
+      OR: [
+        { url: { in: lookup.urls } },
+        {
+          source: 'extension',
+          targetSettings: {
+            path: ['extensionCapture', 'contextUrl'],
+            equals: lookup.contextUrl,
+          },
+        },
+        ...(lookup.externalId ? [{ externalId: lookup.externalId }] : []),
+      ],
+    });
   }
   if (query.externalId && !query.platform)
     throw new BadRequestException(
@@ -189,24 +211,34 @@ function publicationWhere(
       source: 'extension',
       targetSettings: { path: ['extensionCapture', 'version'], equals: 1 },
     });
-  return scopedWhere(scope.organizationId, {
+  const platform = query.platform ?? {
+    in: withoutHiddenYoutube(platformSchema.options, (option) => option),
+  };
+  const comments = capturedCommentWhere(query, scope, {
+    lookup,
+    platform,
+    publishedFrom,
+    publishedTo,
+  });
+  const posts = scopedWhere(scope.organizationId, {
     brandId: scope.brandId,
     isDeleted: false,
+    // A captured reply a comment has replaced is read as that comment.
+    replacedByMessageId: null,
     brand: { organizationId: scope.organizationId, isDeleted: false },
     targetExecutionState: TargetExecutionState.PUBLISHED,
-    platform: query.platform ?? {
-      in: withoutHiddenYoutube(platformSchema.options, (platform) => platform),
-    },
+    platform,
     ...(query.source ? { source: query.source } : {}),
     ...(query.credentialId ? { credentialId: { in: query.credentialId } } : {}),
     ...(query.externalId ? { externalId: query.externalId } : {}),
     AND: [...filters, NOT_PROVIDER_DRAFT_WHERE],
   });
+  return { comments, posts };
 }
 
 async function latestSamples(
   prisma: PrismaService,
-  posts: Post[],
+  posts: PublicationRecord[],
   scope: PublicationInsightsScope,
 ): Promise<PostAnalytics[]> {
   if (!posts.length) return [];
@@ -247,7 +279,7 @@ function metric(
 }
 
 function sampleProjection(
-  row: PostAnalytics | undefined,
+  row: PublicationSample | undefined,
 ): PublicationInsightSample | null {
   if (!row) return null;
   const parsed = z
@@ -310,9 +342,9 @@ function safeMessage(
 }
 
 function projectPublication(
-  post: Post,
+  post: PublicationRecord,
   credentials: InsightCredential[],
-  samples: PostAnalytics[],
+  samples: PublicationSample[],
   scope: PublicationInsightsScope,
 ): PublicationInsight {
   const platform = platformSchema.parse(post.platform);
@@ -351,7 +383,8 @@ function projectPublication(
       );
   const latestSample = sampleProjection(
     samples.find(
-      (sample) => sample.postId === post.id && sample.platform === mapped,
+      (sample) =>
+        sample.publicationId === post.id && sample.platform === mapped,
     ),
   );
   let collectionState =
@@ -409,7 +442,7 @@ function projectPublication(
 
 async function projectPage(
   prisma: PrismaService,
-  posts: Post[],
+  posts: PublicationRecord[],
   scope: PublicationInsightsScope,
 ): Promise<PublicationInsight[]> {
   if (!posts.length) return [];
@@ -429,7 +462,22 @@ async function projectPage(
     }),
     select: credentialSelect,
   });
-  const samples = await latestSamples(prisma, posts, scope);
+  const [postSamples, commentSamples] = await Promise.all([
+    latestSamples(
+      prisma,
+      posts.filter((post) => !post.isComment),
+      scope,
+    ),
+    latestCommentSamples(
+      prisma,
+      posts.flatMap((post) => (post.isComment ? [post.id] : [])),
+      scope,
+    ),
+  ]);
+  const samples = [
+    ...postSamples.map((row) => ({ ...row, publicationId: row.postId })),
+    ...commentSamples,
+  ];
   return posts.map((post) =>
     projectPublication(post, credentials, samples, scope),
   );
@@ -451,26 +499,45 @@ export async function listPublicationInsights(
     limit > 100
   )
     throw new BadRequestException('Invalid publication pagination');
-  const where = publicationWhere(query, scope);
+  const filters = publicationFilters(query, scope);
   const pageWhere = scopedWhere(scope.organizationId, {
-    ...where,
+    ...filters.posts,
     brandId: scope.brandId,
     isDeleted: false,
   });
-  const [totalDocs, posts] = await Promise.all([
+  // A page holds the newest posts and captured replies together.
+  const [postTotal, replyTotal] = await Promise.all([
     prisma.post.count({ where: pageWhere }),
+    countCapturedReplies(prisma, scope, filters.comments),
+  ]);
+  const reads = mergedPageReads(
+    { skip: (page - 1) * limit, take: limit },
+    postTotal,
+    replyTotal,
+  );
+  const [posts, replies] = await Promise.all([
     prisma.post.findMany({
-      where: pageWhere,
-      take: limit,
-      skip: (page - 1) * limit,
+      where: scopedWhere(scope.organizationId, pageWhere),
+      select: PUBLICATION_SELECT,
+      skip: reads.first.skip,
+      take: reads.first.take,
       orderBy: [
         { publicationDate: { sort: 'desc', nulls: 'last' } },
         { createdAt: 'desc' },
         { id: 'asc' },
       ],
     }),
+    findCapturedReplies(prisma, scope, filters.comments, reads.second),
   ]);
-  const docs = await projectPage(prisma, posts, scope);
+  const totalDocs = postTotal + replyTotal;
+  const docs = await projectPage(
+    prisma,
+    newestFirst([...posts, ...replies]).slice(
+      reads.merged.skip,
+      reads.merged.skip + limit,
+    ),
+    scope,
+  );
   const totalPages = Math.ceil(totalDocs / limit);
   return {
     docs,
@@ -492,15 +559,37 @@ export async function findPublicationInsight(
   scope: PublicationInsightsScope,
 ): Promise<PublicationInsight | null> {
   await assertBrand(prisma, scope);
+  const filters = publicationFilters({ brandId: scope.brandId }, scope);
   const post = await prisma.post.findFirst({
+    select: PUBLICATION_SELECT,
     where: scopedWhere(scope.organizationId, {
-      ...publicationWhere({ brandId: scope.brandId }, scope),
+      ...filters.posts,
       id: postId,
       brandId: scope.brandId,
       isDeleted: false,
     }),
   });
-  if (!post) return null;
-  const docs = await projectPage(prisma, [post], scope);
+  // An open panel can still hold the id of the post a comment has replaced.
+  const replaced = post
+    ? null
+    : await prisma.post.findFirst({
+        select: { replacedByMessageId: true },
+        where: scopedWhere(scope.organizationId, {
+          brandId: scope.brandId,
+          id: postId,
+          isDeleted: undefined,
+          replacedByMessageId: { not: null },
+        }),
+      });
+  const [publication] = post
+    ? [post]
+    : await findCapturedReplies(
+        prisma,
+        scope,
+        { ...filters.comments, id: replaced?.replacedByMessageId ?? postId },
+        { take: 1 },
+      );
+  if (!publication) return null;
+  const docs = await projectPage(prisma, [publication], scope);
   return docs[0];
 }

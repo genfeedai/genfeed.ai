@@ -141,6 +141,7 @@ export class WorkflowWebhookManagementController {
 
   @TenantReadPolicy('owner')
   @Get(':workflowId/webhook')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getWebhookInfo(
     @Param('workflowId') workflowId: string,

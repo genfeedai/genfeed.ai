@@ -7,6 +7,7 @@ import { PublishApprovalHistoryService } from '@api/collections/review-inbox/ser
 import { ReviewInboxService } from '@api/collections/review-inbox/services/review-inbox.service';
 import { ReviewInboxDecisionService } from '@api/collections/review-inbox/services/review-inbox-decision.service';
 import { ScheduledReleaseBatchApprovalService } from '@api/collections/review-inbox/services/scheduled-release-batch-approval.service';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -64,6 +65,7 @@ export class ReviewInboxController {
 
   @TenantReadPolicy('selected')
   @Get()
+  @ApiKeyReadAccess()
   @ApiOperation({
     summary: 'List pending workflow review gates and MCP approvals',
   })
@@ -91,6 +93,7 @@ export class ReviewInboxController {
 
   @TenantReadPolicy('selected')
   @Get('count')
+  @ApiKeyReadAccess()
   @ApiOperation({
     summary: 'How many drafts and requests wait for a decision',
   })
@@ -113,6 +116,7 @@ export class ReviewInboxController {
 
   @TenantReadPolicy('selected')
   @Get('history')
+  @ApiKeyReadAccess()
   @ApiOperation({
     summary: 'List the latest publish approvals and how each was given',
   })
@@ -140,6 +144,7 @@ export class ReviewInboxController {
 
   @TenantReadPolicy('selected')
   @Get('batches/:approvalId')
+  @ApiKeyReadAccess()
   @ApiOperation({
     summary:
       'Every post of a scheduled release batch an MCP client asked to schedule, for review before approving',

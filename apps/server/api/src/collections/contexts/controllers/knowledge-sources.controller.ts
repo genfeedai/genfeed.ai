@@ -14,6 +14,7 @@ import { KnowledgeRecordsService } from '@api/collections/contexts/services/know
 import { KnowledgeRefreshService } from '@api/collections/contexts/services/knowledge-refresh.service';
 import { resolveKnowledgeActor } from '@api/collections/contexts/utils/knowledge-actor.util';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -43,10 +44,23 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiHeader, ApiQuery } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiHeader,
+  ApiQuery,
+  type ApiQueryOptions,
+} from '@nestjs/swagger';
 import type { Request } from 'express';
 
 const KNOWLEDGE_SOURCE_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$/;
+
+const BRAND_QUERY: ApiQueryOptions = {
+  name: 'brandId',
+  required: false,
+  type: String,
+  description:
+    'Selected brand in the authenticated organization; omit for organization scope',
+};
 
 @AutoSwagger()
 @ApiBearerAuth()
@@ -70,13 +84,7 @@ export class KnowledgeSourcesController {
     description:
       'Stable capture identity reused for retries; changing its payload returns 409.',
   })
-  @ApiQuery({
-    name: 'brandId',
-    required: false,
-    type: String,
-    description:
-      'Selected brand in the authenticated organization; omit for organization scope',
-  })
+  @ApiQuery(BRAND_QUERY)
   async create(
     @Req() request: Request,
     @CurrentUser() user: AuthenticatedUser,
@@ -107,13 +115,8 @@ export class KnowledgeSourcesController {
 
   @TenantReadPolicy('selected')
   @Get()
-  @ApiQuery({
-    name: 'brandId',
-    required: false,
-    type: String,
-    description:
-      'Selected brand in the authenticated organization; omit for organization scope',
-  })
+  @ApiKeyReadAccess()
+  @ApiQuery(BRAND_QUERY)
   async list(
     @Req() request: Request,
     @CurrentUser() user: AuthenticatedUser,
@@ -133,13 +136,8 @@ export class KnowledgeSourcesController {
 
   @TenantReadPolicy('selected')
   @Get('eligible-versions')
-  @ApiQuery({
-    name: 'brandId',
-    required: false,
-    type: String,
-    description:
-      'Selected brand in the authenticated organization; omit for organization scope',
-  })
+  @ApiKeyReadAccess()
+  @ApiQuery(BRAND_QUERY)
   async eligible(
     @Req() request: Request,
     @CurrentUser() user: AuthenticatedUser,
@@ -159,13 +157,8 @@ export class KnowledgeSourcesController {
 
   @TenantReadPolicy('selected')
   @Get(':sourceId')
-  @ApiQuery({
-    name: 'brandId',
-    required: false,
-    type: String,
-    description:
-      'Selected brand in the authenticated organization; omit for organization scope',
-  })
+  @ApiKeyReadAccess()
+  @ApiQuery(BRAND_QUERY)
   async find(
     @Req() request: Request,
     @CurrentUser() user: AuthenticatedUser,
@@ -184,13 +177,7 @@ export class KnowledgeSourcesController {
 
   @Patch(':sourceId')
   @RequiredScopes(ApiKeyScope.ADMIN)
-  @ApiQuery({
-    name: 'brandId',
-    required: false,
-    type: String,
-    description:
-      'Selected brand in the authenticated organization; omit for organization scope',
-  })
+  @ApiQuery(BRAND_QUERY)
   async update(
     @Req() request: Request,
     @CurrentUser() user: AuthenticatedUser,
@@ -208,13 +195,7 @@ export class KnowledgeSourcesController {
 
   @Delete(':sourceId')
   @RequiredScopes(ApiKeyScope.ADMIN)
-  @ApiQuery({
-    name: 'brandId',
-    required: false,
-    type: String,
-    description:
-      'Selected brand in the authenticated organization; omit for organization scope',
-  })
+  @ApiQuery(BRAND_QUERY)
   async remove(
     @Req() request: Request,
     @CurrentUser() user: AuthenticatedUser,
@@ -232,13 +213,7 @@ export class KnowledgeSourcesController {
 
   @Post(':sourceId/versions')
   @RequiredScopes(ApiKeyScope.ADMIN)
-  @ApiQuery({
-    name: 'brandId',
-    required: false,
-    type: String,
-    description:
-      'Selected brand in the authenticated organization; omit for organization scope',
-  })
+  @ApiQuery(BRAND_QUERY)
   async version(
     @Req() request: Request,
     @CurrentUser() user: AuthenticatedUser,
@@ -324,13 +299,7 @@ export class KnowledgeSourcesController {
 
   @Post(':sourceId/retry')
   @RequiredScopes(ApiKeyScope.ADMIN)
-  @ApiQuery({
-    name: 'brandId',
-    required: false,
-    type: String,
-    description:
-      'Selected brand in the authenticated organization; omit for organization scope',
-  })
+  @ApiQuery(BRAND_QUERY)
   async retry(
     @Req() request: Request,
     @CurrentUser() user: AuthenticatedUser,
@@ -353,13 +322,8 @@ export class KnowledgeSourcesController {
 
   @TenantReadPolicy('selected')
   @Get(':sourceId/versions')
-  @ApiQuery({
-    name: 'brandId',
-    required: false,
-    type: String,
-    description:
-      'Selected brand in the authenticated organization; omit for organization scope',
-  })
+  @ApiKeyReadAccess()
+  @ApiQuery(BRAND_QUERY)
   async versions(
     @Req() request: Request,
     @CurrentUser() user: AuthenticatedUser,
@@ -381,13 +345,8 @@ export class KnowledgeSourcesController {
 
   @TenantReadPolicy('selected')
   @Get(':sourceId/versions/:versionId')
-  @ApiQuery({
-    name: 'brandId',
-    required: false,
-    type: String,
-    description:
-      'Selected brand in the authenticated organization; omit for organization scope',
-  })
+  @ApiKeyReadAccess()
+  @ApiQuery(BRAND_QUERY)
   async receipt(
     @Req() request: Request,
     @CurrentUser() user: AuthenticatedUser,
@@ -408,13 +367,7 @@ export class KnowledgeSourcesController {
 
   @Post(':sourceId/versions/:versionId/processing')
   @RequiredScopes(ApiKeyScope.ADMIN)
-  @ApiQuery({
-    name: 'brandId',
-    required: false,
-    type: String,
-    description:
-      'Selected brand in the authenticated organization; omit for organization scope',
-  })
+  @ApiQuery(BRAND_QUERY)
   async processing(
     @Req() request: Request,
     @CurrentUser() user: AuthenticatedUser,
@@ -437,13 +390,7 @@ export class KnowledgeSourcesController {
 
   @Post(':sourceId/versions/:versionId/eligibility')
   @RequiredScopes(ApiKeyScope.ADMIN)
-  @ApiQuery({
-    name: 'brandId',
-    required: false,
-    type: String,
-    description:
-      'Selected brand in the authenticated organization; omit for organization scope',
-  })
+  @ApiQuery(BRAND_QUERY)
   async eligibility(
     @Req() request: Request,
     @CurrentUser() user: AuthenticatedUser,
@@ -466,13 +413,7 @@ export class KnowledgeSourcesController {
 
   @Post(':sourceId/versions/:versionId/verify')
   @RequiredScopes(ApiKeyScope.ADMIN)
-  @ApiQuery({
-    name: 'brandId',
-    required: false,
-    type: String,
-    description:
-      'Selected brand in the authenticated organization; omit for organization scope',
-  })
+  @ApiQuery(BRAND_QUERY)
   async verify(
     @Req() request: Request,
     @CurrentUser() user: AuthenticatedUser,

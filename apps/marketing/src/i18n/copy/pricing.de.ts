@@ -96,10 +96,8 @@ export const buildPricingCopyDe: PricingCopyBuilder = (t) => {
     },
     doneWithYou: {
       cta: 'Gespräch buchen',
-      includes: [
+      facts: [
         'Täglich neue Inhalte',
-        'Wöchentlicher Recap-Call',
-        'Monatliche KPI-Auswertung',
         '3 Monate Mindestlaufzeit',
         'Nutzung und Werbung extra',
       ],
@@ -182,7 +180,8 @@ export const buildPricingCopyDe: PricingCopyBuilder = (t) => {
         'Sprachaufnahme (1.000 Zeichen)',
         'Artikel / SEO-Beitrag',
       ],
-      note: `Die Bildpreise gelten für FLUX.3, die Videopreise für MiniMax H3 in 768P und 2K ohne Referenzvideo. Andere Modelle werden je Modell zum Preis des Anbieters plus ${t.generationMarkupPercent} % berechnet, und Studio zeigt vor dem Start die genauen Credits an.`,
+      note: 'Die Bildpreise gelten für FLUX.3, die Videopreise für MiniMax H3 in 768P und 2K ohne Referenzvideo. Jedes Modell hat seinen eigenen Preis in Credits, und Studio zeigt ihn vor dem Generieren an.',
+      priceInStudio: 'In Studio',
       pricedByLength: 'Nach Länge berechnet',
       title: 'Was Ergebnisse kosten',
     },
@@ -217,26 +216,10 @@ export const buildPricingCopyDe: PricingCopyBuilder = (t) => {
         'Agent-Modell frei wählbar',
         'Eigener Schlüssel',
       ],
-      scale: [
-        `Trend-Scans und Scans von Wettbewerber-Anzeigen: jeweils ${scanLimit(t.scans.scale)}`,
-        `Alles aus ${t.teamName}`,
-        'Unbegrenzte Plätze und Kunden-Workspaces',
-        'Training des Markenmodells',
-        `${t.fmt(t.apiRateScale)} API-Anfragen/Min.`,
-      ],
-      team: [
-        `Trend-Scans und Scans von Wettbewerber-Anzeigen: jeweils ${scanLimit(t.scans.team)}`,
-        `Alles aus ${t.proName}`,
-        `${t.fmt(t.teamSeats)} Plätze`,
-        `${t.fmt(t.teamWorkspaces)} Kunden-Workspaces`,
-        `${t.fmt(t.apiRateTeam)} API-Anfragen/Min.`,
-      ],
     },
     plans: {
       creditsIncluded: (credits) => `${t.fmt(credits)} Credits inklusive`,
       customCreditTerms: 'Individuelle Credit-Konditionen',
-      enterpriseLink:
-        'Individuelle Konditionen? Sprechen Sie mit uns über Enterprise',
       from: 'Ab',
       getStarted: 'Starten',
       launchBadge: 'Einführungspreis',
@@ -246,7 +229,8 @@ export const buildPricingCopyDe: PricingCopyBuilder = (t) => {
       paygName: payg,
       perMonth: '/Monat',
       topUpFrom: `Aufladen ab ${t.usd(t.paygMinPurchase)}`,
-      retainer: 'Retainer',
+      seats: (count) =>
+        count === null ? 'Unbegrenzte Plätze' : `${t.fmt(count)} Plätze`,
     },
     title: 'Preise',
   };

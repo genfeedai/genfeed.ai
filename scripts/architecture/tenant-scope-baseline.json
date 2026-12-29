@@ -297,22 +297,6 @@
       "reason": "unresolved-where"
     },
     {
-      "delegate": "sourcePost",
-      "file": "apps/server/api/src/collections/source-posts/services/source-posts.service.ts",
-      "fingerprint": "d055508d08434b5d0775",
-      "method": "count",
-      "model": "SourcePost",
-      "reason": "unresolved-where"
-    },
-    {
-      "delegate": "sourcePost",
-      "file": "apps/server/api/src/collections/source-posts/services/source-posts.service.ts",
-      "fingerprint": "eced151be88a143695a8",
-      "method": "findMany",
-      "model": "SourcePost",
-      "reason": "unresolved-where"
-    },
-    {
       "delegate": "streak",
       "file": "apps/server/api/src/collections/streaks/services/streaks.service.ts",
       "fingerprint": "f0ce6919b381a5c64506",

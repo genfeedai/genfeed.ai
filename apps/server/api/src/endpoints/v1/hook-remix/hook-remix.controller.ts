@@ -7,6 +7,7 @@ import {
 import { HookRemixService } from '@api/endpoints/v1/hook-remix/hook-remix.service';
 import { settleHookRemixCredits } from '@api/endpoints/v1/hook-remix/hook-remix-credit-settlement.util';
 import { HookRemixCreditsGuard } from '@api/endpoints/v1/hook-remix/hook-remix-credits.guard';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -103,6 +104,7 @@ export class HookRemixController {
   }
 
   @Get(':jobId')
+  @ApiKeyReadAccess()
   @ApiOperation({ summary: 'Get a hook remix job' })
   async getJob(@Param('jobId') jobId: string, @CurrentUser() user: User) {
     try {

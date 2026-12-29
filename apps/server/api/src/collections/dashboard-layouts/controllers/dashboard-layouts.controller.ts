@@ -2,6 +2,7 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { UpsertDashboardLayoutDto } from '@api/collections/dashboard-layouts/dto/upsert-dashboard-layout.dto';
 import { DashboardLayoutsService } from '@api/collections/dashboard-layouts/services/dashboard-layouts.service';
 import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -44,6 +45,7 @@ export class DashboardLayoutsController {
 
   @TenantReadPolicy('selected')
   @Get()
+  @ApiKeyReadAccess()
   // Without the Nest Swagger CLI plugin, @nestjs/swagger can't see that
   // `pageKey` is a TS-optional (`?`) handler param, so it defaults the
   // generated spec to `required: true` — wrong, since findForPage falls back

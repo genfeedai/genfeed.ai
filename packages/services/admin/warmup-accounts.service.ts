@@ -1,4 +1,7 @@
 import type {
+  IContentPreview,
+  IContentPreviewExtendRequest,
+  IContentPreviewMintRequest,
   IWarmupAccount,
   IWarmupAccountCreateRequest,
   IWarmupPrepareRequest,
@@ -112,5 +115,39 @@ export class AdminWarmupAccountsService extends HTTPBaseService {
       { signal },
     );
     return deserializeResource<IWarmupAccount>(response.data);
+  }
+
+  /** The only response that carries the link's address. */
+  async createPrivateLink(
+    id: string,
+    data: IContentPreviewMintRequest,
+  ): Promise<IContentPreview> {
+    const response = await this.instance.post<JsonApiResponseDocument>(
+      `/${id}/previews`,
+      data,
+    );
+    return deserializeResource<IContentPreview>(response.data);
+  }
+
+  async revokePrivateLink(
+    id: string,
+    previewId: string,
+  ): Promise<IContentPreview> {
+    const response = await this.instance.post<JsonApiResponseDocument>(
+      `/${id}/previews/${previewId}/revoke`,
+    );
+    return deserializeResource<IContentPreview>(response.data);
+  }
+
+  async extendPrivateLink(
+    id: string,
+    previewId: string,
+    data: IContentPreviewExtendRequest,
+  ): Promise<IContentPreview> {
+    const response = await this.instance.post<JsonApiResponseDocument>(
+      `/${id}/previews/${previewId}/extend`,
+      data,
+    );
+    return deserializeResource<IContentPreview>(response.data);
   }
 }

@@ -1,8 +1,8 @@
 import type { CreateVideoDto } from '@api/collections/videos/dto/create-video.dto';
 import {
   compileSubmittedAdPreset,
-  pendingAdDialogue,
   resolveAdPresetBriefReferences,
+  uncheckedAdDialogue,
 } from '@api/collections/videos/services/ad-preset-submit.util';
 import { MINIMAX_H3_MODEL_KEY } from '@genfeedai/contracts/api-types/contracts/video-generation-capability-profile.contract';
 import {
@@ -161,9 +161,8 @@ describe('ad preset submit', () => {
   );
 });
 
-describe('pending ad dialogue check (#7927)', () => {
-  const adPreset = (dialogue: string, isDialogueCheckEnabled?: boolean) => ({
-    isDialogueCheckEnabled,
+describe('the script kept for a check by hand', () => {
+  const adPreset = (dialogue: string) => ({
     params: {
       aspectRatio: '9:16',
       dialogue,
@@ -177,27 +176,46 @@ describe('pending ad dialogue check (#7927)', () => {
   it.each([
     ['locked audio and a script', ['audio-1'], adPreset('Try this.'), true],
     ['no audio reference', [], adPreset('Try this.'), false],
-    ['the check turned off', ['audio-1'], adPreset('Try this.', false), false],
     ['a blank script', ['audio-1'], adPreset('   '), false],
     ['no ad preset', ['audio-1'], undefined, false],
   ])(
-    'checks the take only with %s',
-    (_name, audioReferences, preset, isChecked) => {
-      expect(pendingAdDialogue({ adPreset: preset, audioReferences })).toEqual(
-        isChecked ? { script: 'Try this.', status: 'pending' } : undefined,
+    'keeps the script only with %s',
+    (_name, audioReferences, preset, isKept) => {
+      expect(
+        uncheckedAdDialogue({ adPreset: preset, audioReferences }),
+      ).toEqual(
+        isKept
+          ? {
+              reasonCode: 'not_requested',
+              script: 'Try this.',
+              status: 'not_checked',
+            }
+          : undefined,
       );
     },
   );
 
+  it('accepts a preset without audio that leaves the dialogue out', () => {
+    const { params, presetId } = adPreset('');
+    const { dialogue: _dialogue, ...withoutDialogue } = params;
+    expect(
+      uncheckedAdDialogue({
+        adPreset: { params: withoutDialogue, presetId } as never,
+        audioReferences: [],
+      }),
+    ).toBeUndefined();
+  });
+
   it('keeps the script verbatim', () => {
     expect(
-      pendingAdDialogue({
+      uncheckedAdDialogue({
         adPreset: adPreset('  Try this.\nKeep "every" word  '),
         audioReferences: ['audio-1'],
       }),
     ).toEqual({
+      reasonCode: 'not_requested',
       script: '  Try this.\nKeep "every" word  ',
-      status: 'pending',
+      status: 'not_checked',
     });
   });
 });

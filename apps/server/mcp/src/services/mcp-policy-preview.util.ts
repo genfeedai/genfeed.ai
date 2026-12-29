@@ -1,5 +1,6 @@
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import type { SchedulerClient } from '@mcp/services/client/scheduler.client';
+import { logMcpFailure } from '@mcp/services/mcp-failure-log.util';
 import {
   confirmationRequiredToolResult,
   type McpPolicyPreview,
@@ -76,7 +77,12 @@ export async function previewPolicyHolds(
     }
     return undefined;
   } catch (error: unknown) {
-    logger.warn('Could not preview the brand Policy holds', error);
+    logMcpFailure(
+      logger,
+      'warn',
+      'Could not preview the brand Policy holds',
+      error,
+    );
     return { kind: 'unavailable' };
   }
 }

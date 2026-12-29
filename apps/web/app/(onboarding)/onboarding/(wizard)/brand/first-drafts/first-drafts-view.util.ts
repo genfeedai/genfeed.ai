@@ -9,7 +9,7 @@ import type {
   FirstDraftsUnderstood,
 } from '@/features/onboarding/props/first-drafts.props';
 
-const RESUMABLE_PHASES: readonly FirstDraftsPhase[] = ['channels', 'desktop'];
+const RESUMABLE_PHASES: readonly FirstDraftsPhase[] = ['channels', 'publish'];
 
 /** The onboarding view this session last saved, if it can be read. */
 export function readStoredView(storageKey: string): unknown {

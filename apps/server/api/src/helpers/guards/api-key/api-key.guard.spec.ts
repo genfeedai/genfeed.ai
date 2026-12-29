@@ -2,7 +2,10 @@ import { AuthWhoamiController } from '@api/auth/controllers/auth-whoami.controll
 import { AgentLocalTurnsController } from '@api/collections/agent-threads/controllers/agent-local-turns.controller';
 import type { ApiKeyDocument } from '@api/collections/api-keys/schemas/api-key.schema';
 import { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
-import { ApiKeyAuthGuard } from '@api/helpers/guards/api-key/api-key.guard';
+import {
+  API_KEY_ROUTE_ACCESS_KEY,
+  ApiKeyAuthGuard,
+} from '@api/helpers/guards/api-key/api-key.guard';
 import { createMockExecutionContext } from '@api-test/mocks/controller.mocks';
 import { mockRequest as buildMockRequest } from '@api-test/mocks/service.mocks';
 import {
@@ -91,7 +94,10 @@ describe('ApiKeyAuthGuard', () => {
 
     const mockReflector = {
       get: vi.fn(),
-      getAllAndOverride: vi.fn(),
+      // A route marked `@ApiKeyReadAccess()` unless a test says otherwise.
+      getAllAndOverride: vi.fn((key: string) =>
+        key === API_KEY_ROUTE_ACCESS_KEY ? 'read' : undefined,
+      ),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -416,7 +422,6 @@ describe('ApiKeyAuthGuard', () => {
         limit: 60,
         retryAfterSeconds: 0,
       });
-      vi.spyOn(reflector, 'getAllAndOverride').mockReturnValue(null);
       vi.spyOn(apiKeysService, 'updateLastUsed').mockResolvedValue(undefined);
       vi.spyOn(apiKeysService, 'canSwitchOrganizations').mockReturnValue(true);
       vi.spyOn(
@@ -462,7 +467,6 @@ describe('ApiKeyAuthGuard', () => {
         limit: 60,
         retryAfterSeconds: 0,
       });
-      vi.spyOn(reflector, 'getAllAndOverride').mockReturnValue(null);
       vi.spyOn(apiKeysService, 'updateLastUsed').mockResolvedValue(undefined);
       vi.spyOn(apiKeysService, 'resolveValidDefaultBrandId').mockResolvedValue(
         mockValidatedDefaultBrandId,
@@ -495,7 +499,12 @@ describe('ApiKeyAuthGuard', () => {
         retryAfterSeconds: 0,
       });
       vi.spyOn(reflector, 'getAllAndOverride').mockImplementation(
-        (key: unknown) => (key === 'mcpOperatorAccess' ? true : undefined),
+        (key: unknown) =>
+          key === 'mcpOperatorAccess'
+            ? true
+            : key === API_KEY_ROUTE_ACCESS_KEY
+              ? 'read'
+              : undefined,
       );
       vi.spyOn(apiKeysService, 'updateLastUsed').mockResolvedValue(undefined);
 
@@ -518,7 +527,6 @@ describe('ApiKeyAuthGuard', () => {
         limit: 60,
         retryAfterSeconds: 0,
       });
-      vi.spyOn(reflector, 'getAllAndOverride').mockReturnValue(null);
       vi.spyOn(apiKeysService, 'updateLastUsed').mockResolvedValue(undefined);
 
       const result = await guard.canActivate(mockContext);
@@ -540,7 +548,6 @@ describe('ApiKeyAuthGuard', () => {
         limit: 60,
         retryAfterSeconds: 0,
       });
-      vi.spyOn(reflector, 'getAllAndOverride').mockReturnValue(null);
       vi.spyOn(apiKeysService, 'updateLastUsed').mockResolvedValue(undefined);
 
       const result = await guard.canActivate(mockContext);
@@ -563,7 +570,6 @@ describe('ApiKeyAuthGuard', () => {
         limit: 60,
         retryAfterSeconds: 0,
       });
-      vi.spyOn(reflector, 'getAllAndOverride').mockReturnValue(null);
       vi.spyOn(apiKeysService, 'updateLastUsed').mockResolvedValue(undefined);
 
       const result = await guard.canActivate(mockContext);

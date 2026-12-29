@@ -9,6 +9,8 @@ import { UpdateTagDto } from '@api/collections/tags/dto/update-tag.dto';
 import type { TagDocument } from '@api/collections/tags/schemas/tag.schema';
 import { TagsService } from '@api/collections/tags/services/tags.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
+import { InheritedRouteAccess } from '@api/helpers/decorators/scopes/inherited-route-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -61,6 +63,11 @@ const TAG_SORT_FIELDS: readonly string[] = [
 
 @AutoSwagger()
 @Controller('tags')
+@InheritedRouteAccess({
+  findAll: ApiKeyReadAccess(),
+  findOne: ApiKeyReadAccess(),
+  patch: RequiredScopes(ApiKeyScope.ADMIN),
+})
 export class TagsController extends BaseCRUDController<
   TagDocument,
   CreateTagDto,
@@ -88,6 +95,7 @@ export class TagsController extends BaseCRUDController<
    */
   @TenantReadPolicy('selected')
   @Get('library')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findLibrary(
     @Req() request: Request,

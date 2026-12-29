@@ -1,6 +1,6 @@
 import type { AssetScope } from '@genfeedai/contracts';
 
-type ScopeSelectorVariant = 'default' | 'panel' | 'segmented';
+type ScopeSelectorVariant = 'default' | 'panel';
 
 export interface ScopeSelectorProps {
   value: AssetScope;

@@ -67,6 +67,7 @@ export class WorkflowBuilderController {
   ) {}
 
   @Get('nodes/registry')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   getNodeRegistry(): {
     data: {
@@ -83,6 +84,7 @@ export class WorkflowBuilderController {
   }
 
   @Get('nodes/:nodeType')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   getNodeDefinition(@Param('nodeType') nodeType: string): {
     data: NodeDefinition | null;
@@ -191,6 +193,7 @@ export class WorkflowBuilderController {
 
   @TenantReadPolicy('selected')
   @Get(':workflowId/interface')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getWorkflowInterface(
     @Param('workflowId') workflowId: string,

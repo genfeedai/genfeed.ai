@@ -43,7 +43,7 @@ describe('App Routes Export Components', () => {
   });
 
   it('exports default content component', () => {
-    expectDefaultComponentExport('app/(protected)/(tabs)/content.tsx');
+    expectDefaultComponentExport('app/(protected)/library.tsx');
   });
 
   it('exports default analytics component', () => {
@@ -51,7 +51,7 @@ describe('App Routes Export Components', () => {
   });
 
   it('exports default settings component', () => {
-    expectDefaultComponentExport('app/(protected)/(tabs)/settings.tsx');
+    expectDefaultComponentExport('app/(protected)/(tabs)/more.tsx');
   });
 
   it.each([

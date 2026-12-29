@@ -1,96 +1,72 @@
+import { AnalyticsBatch } from '@api/analytics/analytics-batch';
 import type { TwitterAnalyticsCollectionInput } from '@api/analytics/analytics-collection-action.types';
-import { analyticsCollectionAuthorizationFixture } from '@api/analytics/analytics-collection-authorization.fixture';
-import { learningHash } from '@api/collections/content-learning/services/learning-operation.service';
 import {
-  learningPublicationFinalizationVersionV1,
-  learningPublicationPostVersionV1,
-} from '@api/collections/content-learning/services/learning-publication-source.helper';
+  createAnalyticsCollectionWorld,
+  createPublicationSource,
+  createRevocableAuthorization,
+} from '@api/analytics/services/analytics-collection.world.testing';
+import { AnalyticsTwitterCollectionService } from '@api/analytics/services/analytics-twitter-collection.service';
 import type {
-  ServerCredentialStore,
-  ServerLogger,
-  ServerPostAnalytics,
+  ServerCapturedReplyAnalytics,
   ServerTwitterAnalytics,
 } from '@api/server.dependencies';
 import { CredentialPlatform, Platform } from '@genfeedai/contracts';
-import type { ServerAnalyticsCollectionState } from '@genfeedai/contracts/interfaces';
-import type { LearningPublicationSourceV1 } from '@genfeedai/contracts/interfaces/analytics/outlier-persistence.interface';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
-import { AnalyticsBatch } from '../analytics-batch';
-import { AnalyticsTwitterCollectionService } from './analytics-twitter-collection.service';
 
-function createHarness(analytics = new Map<string, unknown>()) {
-  vi.spyOn(EncryptionUtil, 'decrypt').mockImplementation((value) => value);
-  const collectionState = {
-    markFailed: vi.fn().mockResolvedValue(undefined),
-    markFailedBatch: vi.fn().mockResolvedValue(undefined),
-    markFailedTargets: vi.fn().mockResolvedValue(undefined),
-    markMissing: vi.fn().mockResolvedValue(undefined),
-    markReady: vi.fn().mockResolvedValue(undefined),
-    markReadyBatch: vi.fn().mockResolvedValue(undefined),
-  } satisfies ServerAnalyticsCollectionState;
-  const postAnalytics = {
-    processInstagramAnalytics: vi.fn().mockResolvedValue(undefined),
-    processLinkedInAnalytics: vi.fn().mockResolvedValue(undefined),
-    processMastodonAnalytics: vi.fn().mockResolvedValue(undefined),
-    processRedditAnalytics: vi.fn().mockResolvedValue(undefined),
-    processPinterestAnalytics: vi.fn().mockResolvedValue(undefined),
-    processTikTokAnalytics: vi.fn().mockResolvedValue(undefined),
-    processYouTubeAnalytics: vi.fn().mockResolvedValue(undefined),
+vi.unmock('@genfeedai/prisma');
 
-    prepareLearningObservation: vi
-      .fn<ServerPostAnalytics['prepareLearningObservation']>()
-      .mockResolvedValue(null),
-    processTwitterAnalytics: vi.fn().mockResolvedValue(undefined),
-  } satisfies ServerPostAnalytics;
-  const twitter = {
-    refreshToken: vi.fn().mockResolvedValue({ accessToken: 'rotated' }),
-    getMediaAnalyticsBatch: vi.fn().mockResolvedValue(analytics),
-    getValidCredential: vi
-      .fn<ServerTwitterAnalytics['getValidCredential']>()
-      .mockResolvedValue({ accessToken: 'fresh-access-token' }),
-  } satisfies ServerTwitterAnalytics;
-  const credentials = {
-    findAll: vi.fn(),
-    findBrandAccounts: vi.fn(),
-    findConnectedAccounts: vi.fn(),
-    findOne: vi.fn(),
-    mergeWarmupSignals: vi.fn(),
-    patch: vi.fn(),
-    resolveBrandAccount: vi.fn().mockResolvedValue({
-      accessToken: 'access-token',
-      id: 'credential-1',
-    }),
-  } satisfies ServerCredentialStore;
-  const logger = {
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } satisfies ServerLogger;
-  const accountSnapshots = {
-    upsertDailySnapshot: vi.fn().mockResolvedValue(undefined),
+const NOW = new Date('2026-09-30T12:00:00.000Z');
+const METRICS = {
+  bookmarks: 1,
+  comments: 2,
+  followersCount: 840,
+  likes: 5,
+  retweets: 3,
+  views: 42,
+};
+
+const failWith = (values: Record<string, unknown>) =>
+  Object.assign(new Error('Request failed'), values);
+
+function createWorld() {
+  const world = createAnalyticsCollectionWorld();
+  world.addPost('post-1', { platform: CredentialPlatform.TWITTER });
+  world.addAccount('cred-1', 'TWITTER');
+
+  /** What was asked of X. */
+  const reads: unknown[][] = [];
+  const refreshes: unknown[][] = [];
+  const x = {
+    accessToken: EncryptionUtil.encrypt('token-1') as string | null,
+    answer: async (): Promise<Map<string, unknown>> =>
+      new Map([['tweet-1', METRICS]]),
+    refresh: async (): Promise<string | null> =>
+      EncryptionUtil.encrypt('token-2'),
+  };
+  const twitter: ServerTwitterAnalytics = {
+    getMediaAnalyticsBatch: async (tweetIds, accessToken) => {
+      reads.push([tweetIds, accessToken]);
+      return x.answer();
+    },
+    getValidCredential: async () => ({ accessToken: x.accessToken }),
+    refreshToken: async (...request) => {
+      refreshes.push(request);
+      return { accessToken: await x.refresh() };
+    },
   };
   const service = new AnalyticsTwitterCollectionService(
     twitter,
-    postAnalytics,
-    credentials,
-    collectionState,
-    logger,
-    accountSnapshots as never,
+    world.postAnalytics,
+    world.credentials,
+    world.collectionState,
+    world.logger,
+    world.accountSnapshots,
   );
-  return {
-    accountSnapshots,
-    collectionState,
-    credentials,
-    postAnalytics,
-    service,
-    twitter,
-  };
-}
-
-function input(): TwitterAnalyticsCollectionInput {
-  return {
+  const input = (
+    values: Partial<TwitterAnalyticsCollectionInput> = {},
+  ): TwitterAnalyticsCollectionInput => ({
     attemptKey: 'attempt-1',
-    credentialId: 'credential-1',
+    credentialId: 'cred-1',
     posts: [
       {
         brandId: 'brand-1',
@@ -99,234 +75,271 @@ function input(): TwitterAnalyticsCollectionInput {
         organizationId: 'org-1',
       },
     ],
+    ...values,
+  });
+  const access = createRevocableAuthorization();
+  return {
+    ...world,
+    access,
+    collect: (values?: Partial<TwitterAnalyticsCollectionInput>) =>
+      service.collect(input(values), access.authorization),
+    collectReply: (replies: ServerCapturedReplyAnalytics) =>
+      service.collectReply(input(), replies, access.authorization),
+    input,
+    reads,
+    refreshes,
+    x,
   };
 }
 
 describe('AnalyticsTwitterCollectionService', () => {
-  afterEach(() => vi.restoreAllMocks());
-
-  it('propagates native denial before private account reads or provider dispatch', async () => {
-    const h = createHarness();
-    const denied = new Error('key_revoked');
-    const authorization = {
-      ...analyticsCollectionAuthorizationFixture,
-      admit: vi.fn(async () => {
-        throw denied;
-      }),
-    };
-    await expect(h.service.collect(input(), authorization)).rejects.toBe(
-      denied,
-    );
-    expect(h.credentials.resolveBrandAccount).not.toHaveBeenCalled();
-    expect(h.twitter.getValidCredential).not.toHaveBeenCalled();
-    expect(h.twitter.getMediaAnalyticsBatch).not.toHaveBeenCalled();
-    expect(h.collectionState.markFailedBatch).not.toHaveBeenCalled();
-    expect(h.collectionState.markReadyBatch).not.toHaveBeenCalled();
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
   });
 
-  it('holds collected data when authority is revoked during the provider await', async () => {
-    const h = createHarness();
-    const denied = new Error('membership_revoked');
-    let revoked = false;
-    const authorization = {
-      ...analyticsCollectionAuthorizationFixture,
-      admit: vi.fn(async () => {
-        if (revoked) throw denied;
-      }),
-    };
-    h.twitter.getMediaAnalyticsBatch.mockImplementation(async () => {
-      revoked = true;
-      return new Map([['tweet-1', { views: 42 }]]);
-    });
-    await expect(h.service.collect(input(), authorization)).rejects.toBe(
-      denied,
-    );
-    expect(h.twitter.getMediaAnalyticsBatch).toHaveBeenCalledOnce();
-    expect(h.postAnalytics.processTwitterAnalytics).not.toHaveBeenCalled();
-    expect(h.collectionState.markFailedBatch).not.toHaveBeenCalled();
-    expect(h.collectionState.markReadyBatch).not.toHaveBeenCalled();
-    expect(h.accountSnapshots.upsertDailySnapshot).not.toHaveBeenCalled();
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
-  it.each(['read', 'refresh'])(
-    'stops recovery if brand access is revoked during %s',
-    async (stage) => {
-      const h = createHarness();
-      const denied = new Error('brand_revoked');
-      let revoked = false;
-      const authorization = {
-        ...analyticsCollectionAuthorizationFixture,
-        admit: vi.fn(async (brandId?: string) => {
-          if (revoked && brandId === 'brand-1') throw denied;
-        }),
-      };
-      h.twitter.getMediaAnalyticsBatch.mockImplementationOnce(async () => {
-        revoked = stage === 'read';
-        throw Object.assign(new Error('Unauthorized'), { code: 401 });
-      });
-      h.twitter.refreshToken.mockImplementationOnce(async () => {
-        revoked = true;
-        return { accessToken: 'rotated' };
-      });
-      await expect(h.service.collect(input(), authorization)).rejects.toBe(
-        denied,
-      );
-      expect(h.twitter.refreshToken).toHaveBeenCalledTimes(
-        stage === 'read' ? 0 : 1,
-      );
-      expect(h.twitter.getMediaAnalyticsBatch).toHaveBeenCalledOnce();
-      expect(h.collectionState.markFailedBatch).not.toHaveBeenCalled();
-    },
-  );
+  it("stores the post's metrics and follower count, read with the account's own token", async () => {
+    const world = createWorld();
 
-  it('refreshes a rejected user token once and saves only the successful read', async () => {
-    const h = createHarness(new Map([['tweet-1', { views: 42 }]]));
-    h.twitter.getMediaAnalyticsBatch.mockRejectedValueOnce({ code: 401 });
-    await h.service.collect(input(), analyticsCollectionAuthorizationFixture);
-    expect(h.twitter.refreshToken).toHaveBeenCalledWith(
-      'org-1',
-      'brand-1',
-      'credential-1',
-    );
-    expect(h.twitter.getMediaAnalyticsBatch).toHaveBeenLastCalledWith(
-      ['tweet-1'],
-      'rotated',
-    );
-    expect(h.postAnalytics.processTwitterAnalytics).toHaveBeenCalledOnce();
-    expect(h.collectionState.markFailedBatch).not.toHaveBeenCalled();
-  });
-
-  it.each([401, 403])(
-    'bounds failed authorization recovery for %s',
-    async (code) => {
-      const h = createHarness();
-      const failure = Object.assign(new Error('refused'), { code });
-      h.twitter.getMediaAnalyticsBatch.mockRejectedValue(failure);
-      await expect(
-        h.service.collect(input(), analyticsCollectionAuthorizationFixture),
-      ).rejects.toBe(failure);
-      expect(h.twitter.refreshToken).toHaveBeenCalledTimes(
-        code === 401 ? 1 : 0,
-      );
-      expect(h.postAnalytics.processTwitterAnalytics).not.toHaveBeenCalled();
-    },
-  );
-
-  it('collects and finalizes exactly one action item', async () => {
-    const harness = createHarness(
-      new Map([['tweet-1', { followersCount: 840, views: 42 }]]),
-    );
-
-    expect(
-      await harness.service.collect(
-        input(),
-        analyticsCollectionAuthorizationFixture,
-      ),
-    ).toEqual({
-      organizationId: 'org-1',
+    await expect(world.collect()).resolves.toEqual({
       brandId: 'brand-1',
-      credentialId: 'credential-1',
+      credentialId: 'cred-1',
+      organizationId: 'org-1',
     });
 
-    expect(harness.postAnalytics.processTwitterAnalytics).toHaveBeenCalledWith(
-      'post-1',
-      { followersCount: 840, views: 42 },
-      {
-        brandId: 'brand-1',
-        credentialId: 'credential-1',
-        learningObservation: {
-          receivedAt: expect.any(Date),
-          requestStartedAt: expect.any(Date),
-          sourceAttemptId: expect.any(String),
-        },
-        organizationId: 'org-1',
-      },
-      analyticsCollectionAuthorizationFixture,
-    );
-    expect(harness.accountSnapshots.upsertDailySnapshot).toHaveBeenCalledWith(
+    expect(world.reads).toEqual([[['tweet-1'], 'token-1']]);
+    expect(world.metrics()).toEqual([
       expect.objectContaining({
-        credentialId: 'credential-1',
+        credentialId: 'cred-1',
+        organizationId: 'org-1',
+        platform: 'TWITTER',
+        postId: 'post-1',
+        totalComments: 2,
+        totalLikes: 5,
+        totalSaves: 1,
+        totalShares: 3,
+        totalViews: 42,
+      }),
+    ]);
+    expect(world.post()).toMatchObject({
+      analyticsCollectionState: 'ready',
+    });
+    expect(world.snapshots()).toEqual([
+      expect.objectContaining({
+        credentialId: 'cred-1',
         followers: 840,
         organizationId: 'org-1',
-        platform: CredentialPlatform.TWITTER,
-      }),
-    );
-    expect(harness.collectionState.markReadyBatch).toHaveBeenCalledWith([
-      expect.objectContaining({
-        id: 'post-1',
-        platform: CredentialPlatform.TWITTER,
+        platform: 'TWITTER',
       }),
     ]);
   });
 
-  it("reads metrics with the credential's fresh OAuth2 user token", async () => {
-    const harness = createHarness(new Map([['tweet-1', { views: 42 }]]));
-    const decrypt = vi.mocked(EncryptionUtil.decrypt);
-
-    await harness.service.collect(
-      input(),
-      analyticsCollectionAuthorizationFixture,
-    );
-
-    expect(harness.twitter.getValidCredential).toHaveBeenCalledWith(
-      'org-1',
-      'brand-1',
-      'credential-1',
-    );
-    expect(decrypt).toHaveBeenCalledWith('fresh-access-token');
-    expect(harness.twitter.getMediaAnalyticsBatch).toHaveBeenCalledWith(
-      ['tweet-1'],
-      'fresh-access-token',
-    );
-  });
-
-  it('fails before the provider read when the credential has no access token', async () => {
-    const harness = createHarness();
-    harness.twitter.getValidCredential.mockResolvedValue({ accessToken: null });
+  it('takes exactly one post per run and marks every post it was given', async () => {
+    const world = createWorld();
+    world.addPost('post-2', { platform: CredentialPlatform.TWITTER });
+    const [post] = world.input().posts;
 
     await expect(
-      harness.service.collect(input(), analyticsCollectionAuthorizationFixture),
-    ).rejects.toThrow('Twitter analytics credential missing accessToken');
+      world.collect({ posts: [post, { ...post, id: 'post-2' }] }),
+    ).rejects.toThrow('requires exactly one post');
 
-    expect(harness.twitter.getMediaAnalyticsBatch).not.toHaveBeenCalled();
-    expect(harness.collectionState.markFailedBatch).toHaveBeenCalled();
+    expect(world.reads).toEqual([]);
+    expect(world.post('post-2')).toMatchObject({
+      analyticsCollectionState: 'failed',
+    });
   });
 
-  it('records a retryable delayed outcome without failing when X returns no metrics for the post', async () => {
-    const harness = createHarness();
+  it.each([
+    ['another organization', { organizationId: 'org-2' }],
+    ['another brand', { brandId: 'brand-2' }],
+    ['another platform', { platform: 'INSTAGRAM' }],
+  ])('reads nothing with an account of %s', async (_name, values) => {
+    const world = createWorld();
+    world.addAccount('cred-2', 'TWITTER', values);
 
-    await expect(
-      harness.service.collect(input(), analyticsCollectionAuthorizationFixture),
-    ).resolves.toEqual({
-      organizationId: 'org-1',
-      brandId: 'brand-1',
-      credentialId: 'credential-1',
+    await expect(world.collect({ credentialId: 'cred-2' })).rejects.toThrow(
+      'Credential cred-2 not found',
+    );
+
+    expect(world.reads).toEqual([]);
+    expect(world.post()).toMatchObject({ analyticsCollectionState: 'failed' });
+  });
+
+  it('does not ask X without a token', async () => {
+    const world = createWorld();
+    world.x.accessToken = null;
+
+    await expect(world.collect()).rejects.toThrow(
+      'Twitter analytics credential missing accessToken',
+    );
+
+    expect(world.reads).toEqual([]);
+    expect(world.post()).toMatchObject({ analyticsCollectionState: 'failed' });
+  });
+
+  describe('a rejected token', () => {
+    it('is refreshed once and only the successful read is stored', async () => {
+      const world = createWorld();
+      world.x.answer = async () => {
+        if (world.reads.length === 1) throw failWith({ code: 401 });
+        return new Map([['tweet-1', METRICS]]);
+      };
+
+      await world.collect();
+
+      expect(world.refreshes).toEqual([['org-1', 'brand-1', 'cred-1']]);
+      expect(world.reads.map(([, token]) => token)).toEqual([
+        'token-1',
+        'token-2',
+      ]);
+      expect(world.metrics()).toHaveLength(1);
+      expect(world.post()).toMatchObject({ analyticsCollectionState: 'ready' });
     });
 
-    expect(harness.collectionState.markFailedBatch).toHaveBeenCalledWith(
-      [expect.objectContaining({ id: 'post-1' })],
-      expect.objectContaining({
+    it.each([
+      [401, 2, 1],
+      [403, 1, 0],
+    ])(
+      'gives up on a repeated %s after %s reads',
+      async (code, readCount, refreshCount) => {
+        const world = createWorld();
+        const refused = failWith({ code });
+        world.x.answer = async () => {
+          throw refused;
+        };
+
+        await expect(world.collect()).rejects.toBe(refused);
+
+        expect(world.reads).toHaveLength(readCount);
+        expect(world.refreshes).toHaveLength(refreshCount);
+        expect(world.metrics()).toEqual([]);
+      },
+    );
+
+    it('keeps the refusal when no new token can be had', async () => {
+      const world = createWorld();
+      const refused = failWith({ code: 401 });
+      world.x.answer = async () => {
+        throw refused;
+      };
+      world.x.refresh = async () => null;
+
+      await expect(world.collect()).rejects.toBe(refused);
+
+      expect(world.reads).toHaveLength(1);
+    });
+  });
+
+  describe('when access is taken away', () => {
+    it('touches nothing for an actor already refused', async () => {
+      const world = createWorld();
+      const denied = new Error('key_revoked');
+      world.access.revoke(denied);
+
+      await expect(world.collect()).rejects.toBe(denied);
+
+      expect(world.reads).toEqual([]);
+      expect(world.post()).toMatchObject({
+        analyticsCollectionState: 'pending',
+      });
+    });
+
+    it('stores nothing from a read during which access was lost', async () => {
+      const world = createWorld();
+      const denied = new Error('membership_revoked');
+      world.x.answer = async () => {
+        world.access.revoke(denied);
+        return new Map([['tweet-1', METRICS]]);
+      };
+
+      await expect(world.collect()).rejects.toBe(denied);
+
+      expect(world.metrics()).toEqual([]);
+      expect(world.snapshots()).toEqual([]);
+      expect(world.post()).toMatchObject({
+        analyticsCollectionState: 'pending',
+      });
+    });
+
+    it.each([
+      ['the refused read', 'read', 0],
+      ['the token refresh', 'refresh', 1],
+    ])(
+      'stops the recovery when brand access is lost during %s',
+      async (_name, stage, refreshCount) => {
+        const world = createWorld();
+        const denied = new Error('brand_revoked');
+        const revoke = () => world.access.revoke(denied, { brandOnly: true });
+        world.x.answer = async () => {
+          if (stage === 'read') revoke();
+          throw failWith({ code: 401 });
+        };
+        world.x.refresh = async () => {
+          revoke();
+          return EncryptionUtil.encrypt('token-2');
+        };
+
+        await expect(world.collect()).rejects.toBe(denied);
+
+        expect(world.refreshes).toHaveLength(refreshCount);
+        expect(world.reads).toHaveLength(1);
+        expect(world.post()).toMatchObject({
+          analyticsCollectionState: 'pending',
+        });
+      },
+    );
+  });
+
+  it('leaves a post X has no numbers for yet to be tried again, without a fault', async () => {
+    const world = createWorld();
+    world.x.answer = async () => new Map();
+
+    await expect(world.collect()).resolves.toMatchObject({
+      credentialId: 'cred-1',
+    });
+
+    expect(world.post()).toMatchObject({
+      analyticsCollectionError: expect.objectContaining({
         code: 'analytics.metrics_delayed',
         isRetryable: true,
       }),
-    );
-    expect(harness.accountSnapshots.upsertDailySnapshot).not.toHaveBeenCalled();
+      analyticsCollectionState: 'failed',
+    });
+    expect(world.metrics()).toEqual([]);
+    expect(world.snapshots()).toEqual([]);
   });
 
-  it('records the sighting when X says the post does not exist, without another read', async () => {
-    const batch = new AnalyticsBatch<unknown>();
-    batch.missingIds.add('tweet-1');
-    const h = createHarness(batch);
+  it('notes a post X says does not exist, and removes it on a later miss without another read', async () => {
+    const world = createWorld();
+    world.x.answer = async () => {
+      const batch = new AnalyticsBatch<unknown>();
+      batch.missingIds.add('tweet-1');
+      return batch;
+    };
 
-    await h.service.collect(input(), analyticsCollectionAuthorizationFixture);
+    await world.collect();
 
-    const [target, failure, isAccountReadable] =
-      h.collectionState.markMissing.mock.calls[0] ?? [];
-    expect(target).toMatchObject({ attemptKey: 'attempt-1', id: 'post-1' });
-    expect(failure).toMatchObject({ code: 'analytics.post_missing' });
-    await expect(isAccountReadable()).resolves.toBe(true);
-    expect(h.twitter.getMediaAnalyticsBatch).toHaveBeenCalledOnce();
-    expect(h.collectionState.markFailedBatch).not.toHaveBeenCalled();
+    expect(world.post()).toMatchObject({
+      analyticsCollectionError: expect.objectContaining({
+        code: 'analytics.post_missing',
+      }),
+      missingFromPlatformSince: NOW,
+      removedFromPlatformAt: null,
+    });
+
+    const nextDay = new Date(NOW.getTime() + 86_400_000);
+    vi.setSystemTime(nextDay);
+    Object.assign(world.post() ?? {}, {
+      analyticsCollectionAttemptKey: 'attempt-1',
+    });
+    await world.collect();
+
+    expect(world.post()).toMatchObject({ removedFromPlatformAt: nextDay });
+    expect(world.reads).toHaveLength(2);
   });
 
   it.each([
@@ -339,177 +352,186 @@ describe('AnalyticsTwitterCollectionService', () => {
       },
     ],
     ['a rate limit', { code: 429, rateLimit: { remaining: '0' } }],
-  ])('never takes %s for a missing post', async (_name, failure) => {
-    const h = createHarness();
-    h.twitter.getMediaAnalyticsBatch.mockRejectedValue(failure);
+  ])('never takes %s for a missing post', async (_name, values) => {
+    const world = createWorld();
+    const failure = failWith(values);
+    world.x.answer = async () => {
+      throw failure;
+    };
 
-    await expect(
-      h.service.collect(input(), analyticsCollectionAuthorizationFixture),
-    ).rejects.toBe(failure);
+    await expect(world.collect()).rejects.toBe(failure);
 
-    expect(h.collectionState.markMissing).not.toHaveBeenCalled();
-    expect(h.collectionState.markFailedBatch).toHaveBeenCalledOnce();
+    expect(world.post()).toMatchObject({
+      analyticsCollectionState: 'failed',
+      missingFromPlatformSince: null,
+    });
   });
 
-  it('still fails and records a retryable outcome when the provider request fails transiently', async () => {
-    const harness = createHarness();
-    const unavailable = Object.assign(new Error('X is down'), { status: 503 });
-    harness.twitter.getMediaAnalyticsBatch.mockRejectedValue(unavailable);
+  it('records an outage as a failure to retry', async () => {
+    const world = createWorld();
+    const unavailable = failWith({ status: 503 });
+    world.x.answer = async () => {
+      throw unavailable;
+    };
 
-    await expect(
-      harness.service.collect(input(), analyticsCollectionAuthorizationFixture),
-    ).rejects.toBe(unavailable);
+    await expect(world.collect()).rejects.toBe(unavailable);
 
-    expect(harness.collectionState.markFailedBatch).toHaveBeenCalledWith(
-      [expect.objectContaining({ id: 'post-1' })],
-      expect.objectContaining({
+    expect(world.post()).toMatchObject({
+      analyticsCollectionError: expect.objectContaining({
         code: 'analytics.provider_unavailable',
         isRetryable: true,
       }),
-    );
+    });
   });
 
-  it('rejects batch-shaped inputs at the action boundary', async () => {
-    const harness = createHarness();
-    const batch = input();
-    const post = batch.posts[0];
-    if (!post) {
-      throw new Error('test fixture requires a post');
+  it('marks the post failed and reports the error when storing its metrics fails', async () => {
+    const world = createWorld();
+    // The account is gone by the time the metrics are stored.
+    world.x.answer = async () => {
+      Object.assign(world.post() ?? {}, { credentialId: 'cred-other' });
+      return new Map([['tweet-1', METRICS]]);
+    };
+
+    await expect(world.collect()).rejects.toThrow('unambiguous credential');
+
+    expect(world.metrics()).toEqual([]);
+    expect(world.snapshots()).toEqual([]);
+    expect(world.post()).toMatchObject({ analyticsCollectionState: 'failed' });
+  });
+
+  describe('a captured reply', () => {
+    const REPLY = {
+      brandId: 'brand-1',
+      credentialId: 'cred-1',
+      id: 'post-1',
+      organizationId: 'org-1',
+    };
+    /** What was handed to the comment's own numbers. */
+    function createReplies() {
+      const stored: unknown[] = [];
+      const failed: unknown[] = [];
+      return {
+        failed,
+        record: async (...args: unknown[]) => {
+          stored.push(args);
+        },
+        recordFailure: async (...args: unknown[]) => {
+          failed.push(args);
+        },
+        stored,
+      };
     }
-    batch.posts.push({ ...post, id: 'post-2' });
 
-    await expect(
-      harness.service.collect(batch, analyticsCollectionAuthorizationFixture),
-    ).rejects.toThrow('requires exactly one post');
+    it('gives the numbers to the comment and leaves the posts alone', async () => {
+      const world = createWorld();
+      const replies = createReplies();
+
+      await expect(world.collectReply(replies)).resolves.toEqual({
+        brandId: 'brand-1',
+        credentialId: 'cred-1',
+        organizationId: 'org-1',
+      });
+
+      expect(replies.stored).toEqual([[REPLY, METRICS]]);
+      expect(replies.failed).toEqual([]);
+      expect(world.metrics()).toEqual([]);
+      expect(world.post()).toMatchObject({
+        analyticsCollectionState: 'pending',
+      });
+    });
+
+    it('plans another try when X has no numbers yet or refuses the read', async () => {
+      const world = createWorld();
+      const replies = createReplies();
+      world.x.answer = async () => new Map();
+      await world.collectReply(replies);
+      world.x.answer = async () => {
+        throw new Error('X is down');
+      };
+      await expect(world.collectReply(replies)).rejects.toThrow('X is down');
+
+      expect(replies.stored).toEqual([]);
+      expect(replies.failed).toEqual([
+        [REPLY, expect.objectContaining({ isRetryable: true })],
+        [REPLY, expect.objectContaining({ isRetryable: true })],
+      ]);
+    });
+
+    it('reads nothing once the caller lost its access', async () => {
+      const world = createWorld();
+      const replies = createReplies();
+      const denied = new Error('key_revoked');
+      world.access.revoke(denied);
+
+      await expect(world.collectReply(replies)).rejects.toBe(denied);
+      expect(world.reads).toEqual([]);
+      expect(replies.failed).toEqual([]);
+    });
   });
-});
 
-function collectionSource(
-  platform: Platform,
-  organizationId: string,
-  brandId: string,
-  credentialId: string,
-  postId: string,
-  externalId: string,
-): LearningPublicationSourceV1 {
-  const association = {
-    version: 1 as const,
-    organizationId,
-    brandId,
-    credentialId,
-    postId,
-    externalId,
-    platform,
-    approvalId: 'approval',
-    approvalOperationId: 'operation',
-    versionPinId: 'pin',
-    publishedAt: '2026-09-28T12:00:00.000Z',
-    contentDigest: `sha256:v1:${'a'.repeat(64)}`,
-    postSourceVersion: learningPublicationPostVersionV1({
-      organizationId,
-      brandId,
-      credentialId,
-      postId,
-      externalId,
-      platform,
-      publishedAt: '2026-09-28T12:00:00.000Z',
-      description: 'text',
-    }),
-  };
-  return {
-    ...association,
-    finalizationId: 'finalization',
-    finalizationVersion: learningPublicationFinalizationVersionV1(association),
-    approvalVersion: learningHash(['approval']),
-  };
-}
+  describe('content learning', () => {
+    const withLearning = async () =>
+      new Map([['tweet-1', { ...METRICS, learningMetrics: { metrics: {} } }]]);
 
-describe('C3 twitter canonical pre-provider observation transport', () => {
-  afterEach(() => {
-    vi.useRealTimers();
-    vi.restoreAllMocks();
-  });
-  it('prepares the exact resolved provider target before clocks/provider and carries the snapshot without rewriting metrics', async () => {
-    const metrics = { views: 42 },
-      h = createHarness(new Map([['tweet-1', metrics]])),
-      data = input();
-    const post = data.posts[0];
-    if (!post) throw new Error('Missing fixture post');
-    const source = collectionSource(
-      Platform.TWITTER,
-      post.organizationId,
-      post.brandId,
-      'credential-1',
-      post.id,
-      post.externalId,
-    );
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-09-30T11:59:59Z'));
-    const trace: string[] = [];
-    h.postAnalytics.prepareLearningObservation.mockImplementation(async () => {
-      trace.push('prepare');
-      vi.setSystemTime(new Date('2026-09-30T12:00:00Z'));
-      return source;
-    });
-    h.twitter.getMediaAnalyticsBatch.mockImplementation(async () => {
-      trace.push('provider');
-      vi.setSystemTime(new Date('2026-09-30T12:00:01Z'));
-      return new Map([[post.externalId, metrics]]);
-    });
-    h.postAnalytics.processTwitterAnalytics.mockImplementation(async () => {
-      trace.push('persist');
-    });
-    await h.service.collect(data, analyticsCollectionAuthorizationFixture);
-    expect(
-      h.postAnalytics.prepareLearningObservation,
-    ).toHaveBeenCalledExactlyOnceWith({
-      organizationId: post.organizationId,
-      brandId: post.brandId,
-      credentialId: 'credential-1',
-      postId: post.id,
-      platform: CredentialPlatform.TWITTER,
-      externalId: post.externalId,
-    });
-    expect(trace).toEqual(['prepare', 'provider', 'persist']);
-    expect(h.postAnalytics.processTwitterAnalytics).toHaveBeenCalledWith(
-      post.id,
-      metrics,
-      expect.objectContaining({
-        credentialId: 'credential-1',
-        learningObservation: expect.objectContaining({
+    it('records the publication proof taken before the read, with the read window', async () => {
+      const world = createWorld();
+      const source = createPublicationSource(Platform.TWITTER, 'tweet-1');
+      const prepared: unknown[] = [];
+      vi.spyOn(
+        world.postAnalytics,
+        'prepareLearningObservation',
+      ).mockImplementation(async (input) => {
+        prepared.push(input);
+        vi.setSystemTime(new Date('2026-09-30T12:00:01Z'));
+        return source;
+      });
+      world.x.answer = async () => {
+        vi.setSystemTime(new Date('2026-09-30T12:00:02Z'));
+        return withLearning();
+      };
+
+      await world.collect();
+
+      expect(prepared).toEqual([
+        {
+          brandId: 'brand-1',
+          credentialId: 'cred-1',
+          externalId: 'tweet-1',
+          organizationId: 'org-1',
+          platform: CredentialPlatform.TWITTER,
+          postId: 'post-1',
+        },
+      ]);
+      expect(world.observations).toEqual([
+        expect.objectContaining({
           publicationSource: source,
-          sourceAttemptId: expect.any(String),
-          requestStartedAt: expect.any(Date),
-          receivedAt: expect.any(Date),
+          receivedAt: new Date('2026-09-30T12:00:02Z'),
+          requestStartedAt: new Date('2026-09-30T12:00:01Z'),
         }),
-      }),
-      analyticsCollectionAuthorizationFixture,
-    );
-    expect(
-      h.postAnalytics.processTwitterAnalytics.mock.calls[0]?.[2]
-        ?.learningObservation,
-    ).toMatchObject({
-      requestStartedAt: new Date('2026-09-30T12:00:00Z'),
-      receivedAt: new Date('2026-09-30T12:00:01Z'),
+      ]);
     });
-    expect(h.twitter.getMediaAnalyticsBatch).toHaveBeenCalledOnce();
-  });
-  it('keeps ordinary analytics when preparation is null and omits source authority', async () => {
-    const h = createHarness(new Map([['tweet-1', { views: 42 }]]));
-    await h.service.collect(input(), analyticsCollectionAuthorizationFixture);
-    const context = h.postAnalytics.processTwitterAnalytics.mock.calls[0]?.[2];
-    expect(context?.learningObservation).not.toHaveProperty(
-      'publicationSource',
-    );
-  });
-  it('propagates preparation DB failure before provider IO', async () => {
-    const h = createHarness(),
-      error = new Error('preparation DB');
-    h.postAnalytics.prepareLearningObservation.mockRejectedValue(error);
-    await expect(
-      h.service.collect(input(), analyticsCollectionAuthorizationFixture),
-    ).rejects.toBe(error);
-    expect(h.twitter.getMediaAnalyticsBatch).not.toHaveBeenCalled();
-    expect(h.postAnalytics.processTwitterAnalytics).not.toHaveBeenCalled();
+
+    it('stores metrics without a learning record when there is no proof', async () => {
+      const world = createWorld();
+      world.x.answer = withLearning;
+
+      await world.collect();
+
+      expect(world.metrics()).toHaveLength(1);
+      expect(world.observations).toEqual([]);
+    });
+
+    it('does not ask X when preparing the proof fails', async () => {
+      const world = createWorld();
+      const failure = new Error('preparation DB');
+      vi.spyOn(
+        world.postAnalytics,
+        'prepareLearningObservation',
+      ).mockRejectedValue(failure);
+
+      await expect(world.collect()).rejects.toBe(failure);
+
+      expect(world.reads).toEqual([]);
+    });
   });
 });

@@ -3,6 +3,7 @@ import { AvatarsQueryDto } from '@api/collections/avatars/dto/avatars-query.dto'
 import { AvatarsService } from '@api/collections/avatars/services/avatars.service';
 import { type IngredientDocument } from '@api/collections/ingredients/schemas/ingredient.schema';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { brandOrUnbrandedClauses } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
@@ -66,6 +67,7 @@ export class AvatarsController {
   ) {}
 
   @Get('heygen/voices')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getHeygenVoices(
     @CurrentUser() user: User,
@@ -96,6 +98,7 @@ export class AvatarsController {
 
   // Get Hedra voices
   @Get('hedra/voices')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getHedraVoices(
     @CurrentUser() user: User,
@@ -126,6 +129,7 @@ export class AvatarsController {
 
   // Get ElevenLabs voices
   @Get('elevenlabs/voices')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getElevenlabsVoices(
     @CurrentUser() _user: User,
@@ -156,6 +160,7 @@ export class AvatarsController {
 
   // Get Hedra avatars
   @Get('hedra/avatars')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getHedraAvatars(
     @CurrentUser() user: User,
@@ -185,6 +190,7 @@ export class AvatarsController {
   }
 
   @Get()
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findAll(
     @Req() request: Request,

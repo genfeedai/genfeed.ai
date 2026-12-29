@@ -48,9 +48,11 @@ const HAPPYWAN_DETAIL: PublicModelDetail = {
   aspectRatios: ['16:9', '9:16', '1:1', '4:3', '3:4', '21:9'],
   capabilities: ['text-to-video', 'image-to-video'],
   category: 'video',
-  cost: 150,
-  costPerUnit: 30,
   costTier: 'medium',
+  creditRates: [
+    { creditsPerUnit: 12.5, unit: 'second', when: { resolution: '720p' } },
+    { creditsPerUnit: 31, unit: 'second', when: { resolution: '1080p' } },
+  ],
   defaultAspectRatio: '16:9',
   defaultDuration: 5,
   description:
@@ -64,116 +66,24 @@ const HAPPYWAN_DETAIL: PublicModelDetail = {
   isHighlighted: true,
   key: 'alibaba/happywan',
   label: 'HappyWan',
-  marginMultiplier: 1.5,
   maxOutputs: 4,
   maxReferences: 50,
-  minCost: 60,
-  priceHistory: [
-    {
-      billingUnit: 'second',
-      contractVersion: 'v1',
-      currency: 'USD',
-      endpoint: 'alibaba/happywan',
-      eventType: 'VERIFIED',
-      id: 'obs-rep',
-      isPromotion: false,
-      maxUnitPriceUsd: 0.2,
-      minUnitPriceUsd: 0.05,
-      observedAt: '2026-12-08T08:50:00Z',
-      promoDiscountPct: null,
-      promoEndsAt: null,
-      provider: 'replicate',
-      rates: [
-        {
-          component: 'output',
-          isPerOutput: true,
-          unit: 'second',
-          unitPriceUsd: 0.2,
-          when: { resolution: '1080p' },
-        },
-      ],
-      sourceUrl: 'https://replicate.com/alibaba/happywan',
-    },
-    {
-      billingUnit: 'second',
-      contractVersion: 'v2',
-      currency: 'USD',
-      endpoint: 'alibaba/happy-wan/text-to-video',
-      eventType: 'PROMO_DETECTED',
-      id: 'obs-fal',
-      isPromotion: true,
-      maxUnitPriceUsd: 0.1,
-      minUnitPriceUsd: 0.025,
-      observedAt: '2026-12-08T09:00:00Z',
-      promoDiscountPct: 50,
-      promoEndsAt: '2026-12-14T23:59:59Z',
-      provider: 'fal',
-      rates: [
-        {
-          component: 'output',
-          isPerOutput: true,
-          unit: 'second',
-          unitPriceUsd: 0.1,
-          when: { resolution: '1080p' },
-        },
-      ],
-      sourceUrl: 'https://fal.ai/models/alibaba/happy-wan/text-to-video',
-    },
-  ],
   pricingType: 'per-second',
   provider: 'replicate',
   providers: [
     {
-      billingUnit: 'second',
       endpoint: 'alibaba/happy-wan/text-to-video',
       id: 'offer-fal',
       isActive: true,
-      isCheapest: true,
       isPrimary: false,
-      isPromotionActive: true,
-      maxUnitPriceUsd: 0.2,
-      minUnitPriceUsd: 0.05,
-      priority: 1,
-      promoDiscountPct: 50,
-      promoEndsAt: '2026-12-14T23:59:59Z',
       provider: 'fal',
-      rates: [
-        {
-          component: 'output',
-          isPerOutput: true,
-          unit: 'second',
-          unitPriceUsd: 0.2,
-          when: { resolution: '1080p' },
-        },
-      ],
-      sourceUrl: 'https://fal.ai/models/alibaba/happy-wan/text-to-video',
-      verifiedAt: '2026-12-08T08:50:00Z',
     },
     {
-      billingUnit: 'second',
       endpoint: 'alibaba/happywan',
       id: 'offer-rep',
       isActive: true,
-      isCheapest: false,
       isPrimary: true,
-      isPromotionActive: false,
-      maxUnitPriceUsd: 0.2,
-      minUnitPriceUsd: 0.05,
-      priority: 0,
-      promoDiscountPct: null,
-      promoEndsAt: null,
       provider: 'replicate',
-      rates: [
-        {
-          component: 'output',
-          isPerOutput: true,
-          unit: 'second',
-          unitPriceUsd: 0.2,
-          when: { resolution: '1080p' },
-        },
-      ],
-      sourceUrl: 'https://replicate.com/alibaba/happywan',
-      verifiedAt: '2026-12-08T08:50:00Z',
     },
   ],
   qualityTier: 'high',
@@ -207,13 +117,11 @@ const MULTI_ENDPOINT_DETAIL: PublicModelDetail = {
       ...falOffer,
       endpoint: 'alibaba/happy-wan/image-to-video',
       id: 'offer-fal-i2v',
-      isCheapest: false,
     },
     {
       ...falOffer,
       endpoint: 'alibaba/happy-wan/reference-to-video',
       id: 'offer-fal-r2v',
-      isCheapest: false,
     },
     replicateOffer,
   ],
@@ -269,14 +177,7 @@ describe('/models/[slug] page', () => {
     });
     render(element);
 
-    const providerTabs = screen.getByRole('radiogroup', { name: 'Provider' });
-    expect(
-      [...providerTabs.querySelectorAll('[role="radio"]')].map(
-        (tab) => tab.textContent,
-      ),
-    ).toEqual(['fal.ai', 'Replicate']);
-
-    const table = screen.getByRole('table');
+    const table = screen.getByRole('table', { name: 'Providers' });
     const bodyRows = [...table.querySelectorAll('tbody tr')];
     expect(bodyRows).toHaveLength(2);
     expect(bodyRows[0]?.textContent).toContain('fal.ai');
@@ -290,7 +191,7 @@ describe('/models/[slug] page', () => {
     expect(bodyRows[1]?.textContent).toContain('Replicate');
   });
 
-  it('renders providers, promo status, price chart, and Share on X link', async () => {
+  it('shows what a customer pays in credits, the sections and the Share on X link', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(() =>
@@ -307,28 +208,15 @@ describe('/models/[slug] page', () => {
     const { container } = render(element);
 
     expect(screen.getByRole('heading', { name: 'HappyWan' })).toBeTruthy();
-    expect(screen.getByText('Best provider rate')).toBeTruthy();
-    expect(screen.getByText('Provider spread')).toBeTruthy();
-    expect(screen.getByText('Save 50% via fal.ai')).toBeTruthy();
-    expect(screen.getByText('-50% promo')).toBeTruthy();
-    expect(screen.queryByText(/Genfeed price/i)).toBeNull();
-    expect(screen.queryByText(/Genfeed customer/i)).toBeNull();
-    expect(screen.queryByText(/1\.5x/i)).toBeNull();
-    expect(container.querySelector('select')).toBeNull();
+    const prices = screen.getByRole('table', { name: 'Price in credits' });
     expect(
-      screen.getByRole('combobox', { name: 'Select pricing tier' }),
-    ).toBeTruthy();
-    expect(
-      screen.getByRole('combobox', { name: 'Select history range' }),
-    ).toBeTruthy();
-    expect(
-      screen.getByRole('img', { name: 'Model price variation chart' }),
-    ).toBeTruthy();
-    const chartDots = container.querySelectorAll('[data-chart-dot]');
-    expect(chartDots.length).toBeGreaterThan(0);
-    for (const dot of chartDots) {
-      expect(dot.className).toContain('rounded-full');
-    }
+      [...prices.querySelectorAll('tbody tr')].map((row) => row.textContent),
+    ).toEqual(['720p12.5 credits/second', '1080p31 credits/second']);
+    // No provider price, discount or margin next to the credit price.
+    expect(container.textContent).not.toMatch(
+      /\$\s?\d|\d\s?%|promo|margin|markup|provider (rate|spread)/i,
+    );
+    expect(screen.queryByRole('radio', { name: /Price history/i })).toBeNull();
 
     // Section tabs keep the page focused instead of one long scroll
     expect(screen.queryByText('Capabilities & specifications')).toBeNull();
@@ -340,12 +228,6 @@ describe('/models/[slug] page', () => {
       screen.getByText(
         'Cinematic tracking shot of a neon-lit rain alley in Tokyo',
       ),
-    ).toBeTruthy();
-    fireEvent.click(screen.getByRole('radio', { name: /Price history/i }));
-    expect(
-      screen.getByRole('heading', {
-        name: 'Detected price & promotion history',
-      }),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('radio', { name: 'Specs' }));
     expect(
@@ -359,5 +241,28 @@ describe('/models/[slug] page', () => {
     expect(shareLink.getAttribute('href')).toContain(
       encodeURIComponent('https://genfeed.ai/models/alibaba-happywan'),
     );
+  });
+
+  it('says so when a model has no price to list', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve({
+          json: () => Promise.resolve({ ...HAPPYWAN_DETAIL, creditRates: [] }),
+          ok: true,
+        }),
+      ),
+    );
+
+    render(
+      await ModelDetailPage({
+        params: Promise.resolve({ slug: 'alibaba-happywan' }),
+      }),
+    );
+
+    expect(
+      screen.getByText(/no fixed price per setting to list here/i),
+    ).toBeTruthy();
+    expect(screen.queryByText(/\d credits/)).toBeNull();
   });
 });

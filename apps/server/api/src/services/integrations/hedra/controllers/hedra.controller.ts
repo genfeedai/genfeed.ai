@@ -1,4 +1,5 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import {
@@ -40,6 +41,7 @@ export class HedraController {
   ) {}
 
   @Get('jobs/:jobId')
+  @ApiKeyReadAccess()
   async getJobStatus(
     @Param('jobId') jobId: string,
     @CurrentUser() user: User,
@@ -71,6 +73,7 @@ export class HedraController {
   }
 
   @Get('status')
+  @ApiKeyReadAccess()
   async getStatus(@CurrentUser() user: User): Promise<HedraStatusResponse> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.loggerService.log(url);

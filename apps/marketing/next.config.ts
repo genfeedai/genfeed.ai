@@ -6,6 +6,8 @@ import { createAppNextConfig } from '@genfeedai/next-config';
 import { christmasDefines } from './src/data/christmas-content';
 import {
   CREATOR_ARTICLE_MARKDOWN_REWRITES,
+  CREATOR_INVITE_HEADERS,
+  CREATOR_INVITE_MARKDOWN_REWRITES,
   CREATOR_PROFILE_REWRITES,
 } from './src/data/creator-routes';
 import { readGiftContent } from './src/data/gift-content';
@@ -52,6 +54,7 @@ const config = createAppNextConfig({
       source: '/(.*)',
     },
     ...gifts.headers,
+    ...CREATOR_INVITE_HEADERS,
     {
       // A buyer's private Christmas link: the page itself also says noindex,
       // but the catch-all above says `index`, so say it here too, and never
@@ -125,6 +128,7 @@ const config = createAppNextConfig({
         source: '/',
       },
       ...CREATOR_ARTICLE_MARKDOWN_REWRITES,
+      ...CREATOR_INVITE_MARKDOWN_REWRITES,
       ...CREATOR_PROFILE_REWRITES,
       ...gifts.rewrites,
       ...LOCALE_REWRITES,

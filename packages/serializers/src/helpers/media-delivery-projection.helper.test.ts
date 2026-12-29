@@ -379,6 +379,8 @@ describe('single-pass media inspection and copy-on-write projection', () => {
     };
     expect(inspectMediaResponse(plain, true)).toEqual({
       assetIds: [],
+      clipperFrames: [],
+      clipperIngredientIds: [],
       hasMediaNodes: false,
       hasSocialAvatars: false,
       ingredientIds: [],
@@ -399,6 +401,8 @@ describe('single-pass media inspection and copy-on-write projection', () => {
     };
     expect(inspectMediaResponse(mixed, true)).toEqual({
       assetIds: [assetId],
+      clipperFrames: [],
+      clipperIngredientIds: [],
       hasMediaNodes: true,
       hasSocialAvatars: true,
       ingredientIds: [id],
@@ -587,5 +591,23 @@ describe('Clipper media projection', () => {
     expect(deliver(clip(), [expired])).toMatchObject({
       data: { attributes: { storageExpiredAt, videoUrl: cutUrl } },
     });
+  });
+
+  it('says when the Library record of a source or a clip was deleted', () => {
+    const deliverDeleted = (response: unknown, ids: string[]) =>
+      projectMediaResponse(response, [preview], true, [], ids);
+
+    expect(inspectMediaResponse(clip(), true).clipperIngredientIds).toEqual([
+      id,
+    ]);
+    expect(deliverDeleted(project(), [id])).toMatchObject({
+      data: { attributes: { source: { isDeletedFromLibrary: true } } },
+    });
+    expect(deliverDeleted(clip(), [id])).toMatchObject({
+      data: { attributes: { isDeletedFromLibrary: true, videoUrl: cutUrl } },
+    });
+    expect(
+      JSON.stringify(deliverDeleted(clip(), [testId('ingredient', 9)])),
+    ).not.toContain('isDeletedFromLibrary');
   });
 });

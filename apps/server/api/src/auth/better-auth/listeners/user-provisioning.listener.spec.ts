@@ -1,432 +1,337 @@
-import type {
-  UserSetupResult,
-  UserSetupService,
-} from '@api/collections/users/services/user-setup.service';
-import type { UsersService } from '@api/collections/users/services/users.service';
+import { UserProvisioningListener } from '@api/auth/better-auth/listeners/user-provisioning.listener';
+import {
+  createUserSetupWorld,
+  type UserSetupWorld,
+} from '@api/collections/users/services/user-setup.world.testing';
+import { UsersService } from '@api/collections/users/services/users.service';
 import type { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import type { LifecycleEmailService } from '@api/services/lifecycle-emails/lifecycle-email.service';
 import type { SignupPrefillWorkflowService } from '@api/services/signup-prefill/signup-prefill-workflow.service';
-import { isSelfHostedDeployment } from '@genfeedai/config';
-import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
-import * as Sentry from '@sentry/nestjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import type { Row } from '@api/shared/testing/in-memory-tables';
+import { PlatformRole } from '@genfeedai/prisma';
 
-import { UserProvisioningListener } from './user-provisioning.listener';
+vi.unmock('@genfeedai/prisma');
+
+const outside = vi.hoisted(() => ({
+  isSelfHosted: false,
+  /** Errors reported to Sentry. */
+  captured: [] as unknown[],
+  /** The offline IP database. */
+  lookupSignupIpLocation: async (_ip: string): Promise<unknown> => null,
+}));
 
 vi.mock('@genfeedai/config', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@genfeedai/config')>()),
-  isSelfHostedDeployment: vi.fn(() => false),
+  isSelfHostedDeployment: () => outside.isSelfHosted,
 }));
-
 vi.mock('@sentry/nestjs', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@sentry/nestjs')>()),
-  captureException: vi.fn(),
+  captureException: (error: unknown) => outside.captured.push(error),
+}));
+vi.mock('@api/collections/users/utils/signup-ip-location.util', () => ({
+  lookupSignupIpLocation: (ip: string) => outside.lookupSignupIpLocation(ip),
 }));
 
-function buildSetupResult(): UserSetupResult {
-  return {
-    brand: { id: 'b_1' },
-    organization: { id: 'o_1', label: 'Acme Studio' },
-  } as unknown as UserSetupResult;
+const stalled = () => new Promise<void>(() => {});
+
+/** UsersService takes one advisory lock the sign-up tables do not know. */
+function withAdvisoryLocks(prisma: PrismaService): PrismaService {
+  return new Proxy(prisma, {
+    get: (target, name) => {
+      if (name === '$executeRaw') return async () => 0;
+      if (name !== '$transaction') return Reflect.get(target, name);
+      return (work: (tx: PrismaService) => Promise<unknown>) =>
+        target.$transaction((tx) =>
+          work(withAdvisoryLocks(tx as PrismaService)),
+        );
+    },
+  });
 }
 
-/**
- * Microtask turns yielded before asserting that the listener finished. With every
- * collaborator mocked the provisioning chain is pure microtask work — no timers,
- * no I/O — so a fixed drain is deterministic where a wall-clock race is not: the
- * assertion never consults the clock, and a busy CI runner can never report a
- * healthy listener as blocked. Sized far above the handful of turns the chain
- * actually needs so that adding an awaited step does not silently re-flake it.
- */
-const MICROTASK_DRAIN_TURNS = 50;
-
-/**
- * Yield the microtask queue a bounded number of times. Bounded by construction:
- * if the listener ever starts awaiting the background enqueue, this returns
- * anyway and the caller's assertion fails immediately instead of hanging.
- */
-async function drainMicrotasks(): Promise<void> {
-  for (let turn = 0; turn < MICROTASK_DRAIN_TURNS; turn += 1) {
-    await Promise.resolve();
-  }
+function createWorld() {
+  const setup: UserSetupWorld = createUserSetupWorld();
+  /** What reached the lifecycle mail queue, the prefill queue and the outbox. */
+  const lifecycle: string[] = [];
+  const prefills: Row[] = [];
+  const alerts: Row[] = [];
+  const queues = {
+    lifecycle: async (userId: string) => {
+      lifecycle.push(userId);
+    },
+    prefill: async (job: Row) => {
+      prefills.push(job);
+    },
+    alert: async (message: Row) => {
+      alerts.push(message);
+    },
+  };
+  const listener = new UserProvisioningListener(
+    setup.service,
+    {
+      scheduleSignupLifecycle: (userId: string) => queues.lifecycle(userId),
+    } as unknown as LifecycleEmailService,
+    {
+      enqueuePrefill: (job: Row) => queues.prefill(job),
+    } as unknown as SignupPrefillWorkflowService,
+    {
+      dispatch: (message: Row) => queues.alert(message),
+    } as unknown as ActivityRecorderService,
+    setup.logger,
+    new UsersService(withAdvisoryLocks(setup.prisma), setup.logger),
+  );
+  const addUser = (id: string, fields: Row = {}) =>
+    setup.seed('user', {
+      email: `${id}@example.com`,
+      id,
+      platformRole: 'USER',
+      ...fields,
+    });
+  return { ...setup, addUser, alerts, lifecycle, listener, prefills, queues };
 }
+
+type AlertPayload = Record<string, unknown>;
 
 describe('UserProvisioningListener', () => {
-  let userSetupService: { initializeUserResources: ReturnType<typeof vi.fn> };
-  let lifecycleEmailService: {
-    scheduleSignupLifecycle: ReturnType<typeof vi.fn>;
-  };
-  let signupPrefillQueueService: {
-    enqueuePrefill: ReturnType<typeof vi.fn>;
-  };
-  let notificationsService: {
-    dispatch: ReturnType<typeof vi.fn>;
-  };
-  let usersService: {
-    findSignupNetwork: ReturnType<typeof vi.fn>;
-    promoteFirstAccountToSuperAdmin: ReturnType<typeof vi.fn>;
-  };
-  let logger: MockLogger;
-  let listener: UserProvisioningListener;
+  let t: ReturnType<typeof createWorld>;
 
   beforeEach(() => {
-    userSetupService = {
-      initializeUserResources: vi.fn().mockResolvedValue(buildSetupResult()),
-    };
-    lifecycleEmailService = {
-      scheduleSignupLifecycle: vi.fn().mockResolvedValue(undefined),
-    };
-    signupPrefillQueueService = {
-      enqueuePrefill: vi.fn().mockResolvedValue(undefined),
-    };
-    notificationsService = {
-      dispatch: vi.fn().mockResolvedValue(undefined),
-    };
-    usersService = {
-      findSignupNetwork: vi.fn().mockResolvedValue(null),
-      promoteFirstAccountToSuperAdmin: vi.fn().mockResolvedValue(true),
-    };
-    logger = createMockLogger();
-
-    listener = new UserProvisioningListener(
-      userSetupService as unknown as UserSetupService,
-      lifecycleEmailService as unknown as LifecycleEmailService,
-      signupPrefillQueueService as unknown as SignupPrefillWorkflowService,
-      notificationsService as unknown as ActivityRecorderService,
-      logger,
-      usersService as unknown as UsersService,
-    );
+    outside.isSelfHosted = false;
+    outside.captured.length = 0;
+    outside.lookupSignupIpLocation = async () => null;
+    t = createWorld();
+    t.addUser('u_1');
   });
 
-  it('provisions resources for the newly created user', async () => {
-    await listener.handleUserCreated({
-      email: 'new@genfeed.ai',
+  const signUp = (fields: Record<string, unknown> = {}) =>
+    t.listener.handleUserCreated({
+      email: 'vincent@acme.com',
       userId: 'u_1',
+      ...fields,
     });
 
-    expect(userSetupService.initializeUserResources).toHaveBeenCalledWith(
-      'u_1',
-      undefined,
-      { email: 'new@genfeed.ai' },
-    );
-    expect(lifecycleEmailService.scheduleSignupLifecycle).toHaveBeenCalledWith(
-      'u_1',
-    );
-    expect(logger.log).toHaveBeenCalledTimes(1);
-    expect(logger.error).not.toHaveBeenCalled();
-    await vi.waitFor(() =>
-      expect(notificationsService.dispatch).toHaveBeenCalledTimes(1),
-    );
-    expect(notificationsService.dispatch).toHaveBeenCalledWith(
+  /** The alert goes out after sign-in has returned. */
+  const alertPayload = async (): Promise<AlertPayload> => {
+    await vi.waitFor(() => expect(t.alerts).toHaveLength(1));
+    const [{ messages }] = t.alerts as unknown as {
+      messages: { message: { payload: AlertPayload } }[];
+    }[];
+    return messages[0].message.payload;
+  };
+
+  it('gives the new user an organization, a brand and a membership', async () => {
+    await signUp();
+
+    const [organization] = t.rows('organization');
+    expect(t.rows('organization')).toHaveLength(1);
+    expect(organization.userId).toBe('u_1');
+    expect(t.rows('brand')).toEqual([
+      expect.objectContaining({ organizationId: organization.id }),
+    ]);
+    expect(t.rows('member')).toEqual([
       expect.objectContaining({
-        messages: [
-          expect.objectContaining({
-            message: expect.objectContaining({
-              action: 'user_notification',
-              payload: expect.objectContaining({
-                email: 'new@genfeed.ai',
-                id: 'u_1',
-              }),
-            }),
-          }),
-        ],
+        organizationId: organization.id,
+        userId: 'u_1',
       }),
-    );
+    ]);
+    expect(t.lifecycle).toEqual(['u_1']);
+  });
+
+  it('creates nothing twice when the sign-up is delivered again', async () => {
+    await signUp();
+    const first = t.counts();
+
+    await signUp();
+
+    expect(t.counts()).toEqual(first);
+  });
+
+  it('queues the brand prefill for the new brand with the sign-up email', async () => {
+    await signUp();
+
+    expect(t.prefills).toEqual([
+      {
+        brandId: t.rows('brand')[0].id,
+        email: 'vincent@acme.com',
+        organizationId: t.rows('organization')[0].id,
+        userId: 'u_1',
+      },
+    ]);
+  });
+
+  it('queues the prefill without an email when the sign-up carried none', async () => {
+    await signUp({ email: null });
+
+    expect(t.prefills).toEqual([
+      expect.objectContaining({ email: undefined, userId: 'u_1' }),
+    ]);
   });
 
   it('never promotes an account on Genfeed Cloud', async () => {
-    await listener.handleUserCreated({ email: 'a@example.com', userId: 'u_1' });
+    await signUp();
 
-    expect(usersService.promoteFirstAccountToSuperAdmin).not.toHaveBeenCalled();
+    expect(t.rows('user')[0].platformRole).toBe('USER');
   });
 
-  it('offers the new account for superadmin on a self-hosted install', async () => {
-    vi.mocked(isSelfHostedDeployment).mockReturnValueOnce(true);
+  it('makes the first account of a self-hosted install its superadmin', async () => {
+    outside.isSelfHosted = true;
+    // Prisma fills this column default; the earlier-account check filters on it.
+    t.rows('user')[0].isDefault = false;
+    t.addUser('u_later', {
+      createdAt: new Date(Date.now() + 60_000),
+      isDefault: false,
+    });
 
-    await listener.handleUserCreated({ email: 'a@example.com', userId: 'u_1' });
+    await signUp();
+    await t.listener.handleUserCreated({ email: null, userId: 'u_later' });
 
-    expect(usersService.promoteFirstAccountToSuperAdmin).toHaveBeenCalledWith(
-      'u_1',
-    );
+    expect(t.rows('user').map((user) => user.platformRole)).toEqual([
+      PlatformRole.SUPERADMIN,
+      'USER',
+    ]);
   });
 
   it('still provisions the account when the superadmin step fails', async () => {
-    vi.mocked(isSelfHostedDeployment).mockReturnValueOnce(true);
-    usersService.promoteFirstAccountToSuperAdmin.mockRejectedValueOnce(
-      new Error('db down'),
+    outside.isSelfHosted = true;
+    t.world.onQuery = (statement) => {
+      if (statement === 'user.update') throw new Error('db down');
+    };
+
+    await signUp();
+
+    expect(t.rows('member')).toHaveLength(1);
+    expect(t.messages()).toContain(
+      'UserProvisioningListener superadmin bootstrap skipped',
     );
-
-    await listener.handleUserCreated({ email: 'a@example.com', userId: 'u_1' });
-
-    expect(userSetupService.initializeUserResources).toHaveBeenCalledOnce();
   });
 
-  it('puts the provider name, picture and workspace name in the operator alert', async () => {
-    await listener.handleUserCreated({
-      avatar: 'https://lh3.googleusercontent.com/a/photo',
-      email: 'new@genfeed.ai',
-      name: 'Jane Doe',
-      userId: 'u_1',
-    });
+  it('lets sign-in through when provisioning fails, and sends nothing on', async () => {
+    t.world.onQuery = (statement) => {
+      if (statement === 'organization.create') throw new Error('db down');
+    };
+
+    await expect(signUp()).resolves.toBeUndefined();
+
+    expect(t.messages()).toContain('Failed to provision Better Auth user u_1');
+    expect([t.lifecycle, t.prefills, t.alerts]).toEqual([[], [], []]);
+  });
+
+  it('carries on when lifecycle mail cannot be scheduled', async () => {
+    t.queues.lifecycle = async () => {
+      throw new Error('queue down');
+    };
+
+    await signUp();
+
+    expect(t.prefills).toHaveLength(1);
+    expect(t.messages()).toContain(
+      'UserProvisioningListener lifecycle email scheduling skipped',
+    );
+    await alertPayload();
+  });
+
+  it('carries on when the prefill queue is down', async () => {
+    t.queues.prefill = async () => {
+      throw new Error('redis down');
+    };
+
+    await expect(signUp()).resolves.toBeUndefined();
 
     await vi.waitFor(() =>
-      expect(notificationsService.dispatch).toHaveBeenCalledTimes(1),
+      expect(t.messages()).toContain(
+        'UserProvisioningListener brand prefill scheduling skipped',
+      ),
     );
-    const dispatched = notificationsService.dispatch.mock.calls[0][0];
-    expect(dispatched.messages[0].message.payload).toEqual({
-      avatar: 'https://lh3.googleusercontent.com/a/photo',
-      email: 'new@genfeed.ai',
-      id: 'u_1',
-      name: 'Jane Doe',
-      organizationLabel: 'Acme Studio',
-    });
+    await alertPayload();
   });
 
-  it('leaves a non-https picture out of the operator alert', async () => {
-    await listener.handleUserCreated({
-      avatar: 'http://example.com/a.png',
-      email: 'new@genfeed.ai',
-      userId: 'u_1',
-    });
+  it('does not wait for a stalled prefill queue or operator alert', async () => {
+    t.queues.prefill = stalled;
+    t.queues.alert = stalled;
 
-    await vi.waitFor(() =>
-      expect(notificationsService.dispatch).toHaveBeenCalledTimes(1),
-    );
-    const dispatched = notificationsService.dispatch.mock.calls[0][0];
-    expect(dispatched.messages[0].message.payload.avatar).toBeUndefined();
+    // Waiting on either would run into the test timeout.
+    await expect(signUp()).resolves.toBeUndefined();
   });
 
-  it('leaves a picture without a host out of the operator alert', async () => {
-    await listener.handleUserCreated({
-      avatar: 'https://',
-      email: 'new@genfeed.ai',
-      userId: 'u_1',
-    });
-
-    await vi.waitFor(() =>
-      expect(notificationsService.dispatch).toHaveBeenCalledTimes(1),
-    );
-    const dispatched = notificationsService.dispatch.mock.calls[0][0];
-    expect(dispatched.messages[0].message.payload.avatar).toBeUndefined();
-  });
-
-  it('schedules the background brand prefill with the signup email', async () => {
-    await listener.handleUserCreated({
-      email: 'vincent@acme.com',
-      userId: 'u_1',
-    });
-
-    expect(signupPrefillQueueService.enqueuePrefill).toHaveBeenCalledWith({
-      brandId: 'b_1',
-      email: 'vincent@acme.com',
-      organizationId: 'o_1',
-      userId: 'u_1',
-    });
-  });
-
-  it('omits the email when the signup carried none', async () => {
-    await listener.handleUserCreated({ email: null, userId: 'u_1' });
-
-    expect(signupPrefillQueueService.enqueuePrefill).toHaveBeenCalledWith({
-      brandId: 'b_1',
-      email: undefined,
-      organizationId: 'o_1',
-      userId: 'u_1',
-    });
-  });
-
-  it('does not throw when provisioning fails — logs for ops instead', async () => {
-    userSetupService.initializeUserResources.mockRejectedValue(
-      new Error('db down'),
-    );
-
-    await expect(
-      listener.handleUserCreated({ email: null, userId: 'u_2' }),
-    ).resolves.toBeUndefined();
-
-    expect(logger.error).toHaveBeenCalledTimes(1);
-    expect(logger.log).not.toHaveBeenCalled();
-    expect(signupPrefillQueueService.enqueuePrefill).not.toHaveBeenCalled();
-  });
-
-  it('does not fail provisioning when lifecycle email scheduling fails', async () => {
-    lifecycleEmailService.scheduleSignupLifecycle.mockRejectedValue(
-      new Error('queue down'),
-    );
-
-    await expect(
-      listener.handleUserCreated({
-        email: 'new@genfeed.ai',
-        userId: 'u_3',
-      }),
-    ).resolves.toBeUndefined();
-
-    expect(logger.warn).toHaveBeenCalledTimes(1);
-    expect(logger.error).not.toHaveBeenCalled();
-  });
-
-  it('does not fail provisioning when the prefill queue is unavailable', async () => {
-    signupPrefillQueueService.enqueuePrefill.mockRejectedValue(
-      new Error('redis down'),
-    );
-
-    await expect(
-      listener.handleUserCreated({
-        email: 'new@genfeed.ai',
-        userId: 'u_4',
-      }),
-    ).resolves.toBeUndefined();
-
-    await vi.waitFor(() => expect(logger.warn).toHaveBeenCalledTimes(1));
-    expect(logger.error).not.toHaveBeenCalled();
-  });
-
-  it('does not wait for a stalled prefill enqueue', async () => {
-    signupPrefillQueueService.enqueuePrefill.mockReturnValue(
-      new Promise<void>(() => undefined),
-    );
-
-    let outcome: 'blocked on enqueue' | 'provisioned' = 'blocked on enqueue';
-    const handled = listener
-      .handleUserCreated({
-        email: 'new@genfeed.ai',
-        userId: 'u_5',
-      })
-      .then(() => {
-        outcome = 'provisioned';
+  describe('operator signup alert', () => {
+    it('is sent once, with the provider name, picture and workspace name', async () => {
+      await signUp({
+        avatar: 'https://lh3.googleusercontent.com/a/photo',
+        name: 'Jane Doe',
       });
 
-    await drainMicrotasks();
-
-    // The stall path was genuinely exercised, and the listener settled anyway.
-    expect(signupPrefillQueueService.enqueuePrefill).toHaveBeenCalledTimes(1);
-    expect(outcome).toBe('provisioned');
-    await handled;
-  });
-
-  describe('operator signup notification (genfeedai/genfeed.ai#4969)', () => {
-    it('notifies the operator exactly once for a newly provisioned user', async () => {
-      await listener.handleUserCreated({
-        email: 'vincent@genfeed.ai',
-        userId: 'u_6',
+      await expect(alertPayload()).resolves.toEqual({
+        avatar: 'https://lh3.googleusercontent.com/a/photo',
+        email: 'vincent@acme.com',
+        id: 'u_1',
+        location: undefined,
+        name: 'Jane Doe',
+        organizationLabel: t.rows('organization')[0].label,
       });
-
-      await vi.waitFor(() =>
-        expect(notificationsService.dispatch).toHaveBeenCalledTimes(1),
-      );
-      expect(notificationsService.dispatch).toHaveBeenCalledWith(
+      expect(t.alerts).toEqual([
         expect.objectContaining({
-          messages: [
-            expect.objectContaining({
-              message: expect.objectContaining({
-                action: 'user_notification',
-                payload: expect.objectContaining({
-                  email: 'vincent@genfeed.ai',
-                  id: 'u_6',
-                }),
-              }),
-            }),
-          ],
+          deduplicationKey: 'message.user-created/u_1',
+          topic: 'operator.alerts',
         }),
-      );
+      ]);
     });
 
-    it('puts the signup city, region and country in the operator alert', async () => {
-      usersService.findSignupNetwork.mockResolvedValue({
-        id: 'u_10',
-        ipAddress: '203.0.113.9',
-        location: { city: 'Lisbon', country: 'Portugal', region: 'Lisbon' },
-      });
+    it.each(['http://example.com/a.png', 'https://', 'not a url'])(
+      'leaves out the picture %s',
+      async (avatar) => {
+        await signUp({ avatar });
 
-      await listener.handleUserCreated({
-        email: 'new@genfeed.ai',
-        userId: 'u_10',
-      });
-
-      await vi.waitFor(() =>
-        expect(notificationsService.dispatch).toHaveBeenCalledTimes(1),
-      );
-      expect(usersService.findSignupNetwork).toHaveBeenCalledWith('u_10');
-      const payload =
-        notificationsService.dispatch.mock.calls[0][0].messages[0].message
-          .payload;
-      expect(payload.location).toBe('Lisbon, Portugal');
-    });
-
-    it('still sends the alert without a location when the lookup fails', async () => {
-      usersService.findSignupNetwork.mockRejectedValue(new Error('no mmdb'));
-
-      await listener.handleUserCreated({
-        email: 'new@genfeed.ai',
-        userId: 'u_11',
-      });
-
-      await vi.waitFor(() =>
-        expect(notificationsService.dispatch).toHaveBeenCalledTimes(1),
-      );
-      const payload =
-        notificationsService.dispatch.mock.calls[0][0].messages[0].message
-          .payload;
-      expect(payload.location).toBeUndefined();
-      expect(logger.warn).toHaveBeenCalledTimes(1);
-    });
-
-    it('is skipped when the handler never provisions a user (replay-safe: no separate debounce needed)', async () => {
-      userSetupService.initializeUserResources.mockRejectedValueOnce(
-        new Error('db down'),
-      );
-
-      await listener.handleUserCreated({ email: null, userId: 'u_7' });
-
-      expect(notificationsService.dispatch).not.toHaveBeenCalled();
-    });
-
-    it('does not fail provisioning when the operator notifier fails, and reports it to Sentry', async () => {
-      notificationsService.dispatch.mockRejectedValue(
-        new Error('redis publish failed'),
-      );
-
-      await expect(
-        listener.handleUserCreated({
-          email: 'new@genfeed.ai',
-          userId: 'u_8',
-        }),
-      ).resolves.toBeUndefined();
-
-      await vi.waitFor(() =>
-        expect(notificationsService.dispatch).toHaveBeenCalledTimes(1),
-      );
-      await vi.waitFor(() => expect(logger.error).toHaveBeenCalledTimes(1));
-      expect(logger.error).toHaveBeenCalledWith(
-        expect.stringContaining('operator signup alert failed'),
-        expect.objectContaining({ userId: 'u_8' }),
-      );
-      expect(Sentry.captureException).toHaveBeenCalledTimes(1);
-    });
-
-    it('does not wait for a stalled operator notification (genfeedai/genfeed.ai#5313)', async () => {
-      notificationsService.dispatch.mockReturnValue(
-        new Promise<void>(() => undefined),
-      );
-
-      let outcome: 'blocked on notify' | 'provisioned' = 'blocked on notify';
-      const handled = listener
-        .handleUserCreated({
-          email: 'new@genfeed.ai',
-          userId: 'u_9',
-        })
-        .then(() => {
-          outcome = 'provisioned';
+        await expect(alertPayload()).resolves.toMatchObject({
+          avatar: undefined,
         });
+      },
+    );
 
-      await drainMicrotasks();
+    it('names the city, region and country of the sign-up address', async () => {
+      Object.assign(t.rows('user')[0], { signupIpAddress: '203.0.113.9' });
+      outside.lookupSignupIpLocation = async (ip) =>
+        ip === '203.0.113.9'
+          ? { city: 'Lisbon', country: 'Portugal', region: 'Lisbon' }
+          : null;
 
-      // The stall path was genuinely exercised, and the listener settled anyway.
-      await vi.waitFor(() =>
-        expect(notificationsService.dispatch).toHaveBeenCalledTimes(1),
+      await signUp();
+
+      await expect(alertPayload()).resolves.toMatchObject({
+        location: 'Lisbon, Portugal',
+      });
+    });
+
+    it('goes out without a location when the user cannot be read', async () => {
+      t.world.onQuery = (statement, args) => {
+        if (
+          statement === 'user.findFirst' &&
+          (args.select as Row | undefined)?.signupIpAddress
+        )
+          throw new Error('no connection');
+      };
+
+      await signUp();
+
+      await expect(alertPayload()).resolves.toMatchObject({
+        location: undefined,
+      });
+      expect(t.messages()).toContain(
+        'UserProvisioningListener signup location unavailable',
       );
-      expect(outcome).toBe('provisioned');
-      await handled;
+    });
+
+    it('is reported to Sentry when it cannot be sent', async () => {
+      const failure = new Error('redis publish failed');
+      t.queues.alert = async () => {
+        throw failure;
+      };
+
+      await expect(signUp()).resolves.toBeUndefined();
+
+      await vi.waitFor(() => expect(outside.captured).toEqual([failure]));
+      expect(t.messages()).toContain(
+        'UserProvisioningListener operator signup alert failed',
+      );
     });
   });
 });

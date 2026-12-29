@@ -1,4 +1,5 @@
 import { Cache } from '@api/helpers/decorators/cache/cache.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { QueueService } from '@api/queues/core/queue.service';
 import {
@@ -51,6 +52,7 @@ export class QueueDiagnosticsController {
   ) {}
 
   @Get('capability')
+  @ApiKeyReadAccess()
   @Cache({
     keyGenerator: () => 'queues:capability',
     tags: ['queues'],

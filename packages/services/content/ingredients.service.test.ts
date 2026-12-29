@@ -1,4 +1,5 @@
 import {
+  AssetScope,
   IngredientCategory,
   IngredientLineageDirection,
   TagBulkAction,
@@ -459,6 +460,24 @@ describe('IngredientsService', () => {
         id: 'upload_1',
         s3Key: 'uploads/x.png',
         uploadUrl: 'https://s3/upload',
+      });
+    });
+
+    it('getPresignedUploadUrl passes on who can see the upload', async () => {
+      http.post.mockResolvedValue(
+        axiosResponse(resourceDocument({}, { id: 'upload_2' })),
+      );
+
+      await service.getPresignedUploadUrl(
+        'x.png',
+        'image/png',
+        'IMAGE',
+        2048,
+        AssetScope.USER,
+      );
+
+      expect(http.post.mock.calls[0]?.[1]).toMatchObject({
+        scope: AssetScope.USER,
       });
     });
 

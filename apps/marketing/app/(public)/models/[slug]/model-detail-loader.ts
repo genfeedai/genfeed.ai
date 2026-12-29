@@ -18,7 +18,7 @@ function isPublicModelDetail(value: unknown): value is PublicModelDetail {
     typeof record.category === 'string' &&
     typeof record.provider === 'string' &&
     Array.isArray(record.providers) &&
-    Array.isArray(record.priceHistory)
+    Array.isArray(record.creditRates)
   );
 }
 
@@ -30,9 +30,8 @@ function synthesizeFromCatalogItem(
     aspectRatios: item.aspectRatios,
     capabilities: item.capabilities,
     category: item.category,
-    cost: 0,
-    costPerUnit: null,
     ...(item.costTier ? { costTier: item.costTier } : {}),
+    creditRates: item.creditRates,
     ...(item.defaultAspectRatio
       ? { defaultAspectRatio: item.defaultAspectRatio }
       : {}),
@@ -49,30 +48,16 @@ function synthesizeFromCatalogItem(
     isHighlighted: item.isHighlighted,
     key: item.key,
     label: item.label,
-    marginMultiplier: 1.5,
     ...(item.maxOutputs !== undefined ? { maxOutputs: item.maxOutputs } : {}),
-    minCost: null,
-    priceHistory: [],
     pricingType: item.durations.length > 0 ? 'per-second' : 'flat',
     provider: item.provider,
     providers: [
       {
-        billingUnit: item.durations.length > 0 ? 'second' : 'output',
         endpoint: item.key,
         id: `catalog-${item.id}`,
         isActive: true,
-        isCheapest: true,
         isPrimary: true,
-        isPromotionActive: false,
-        maxUnitPriceUsd: null,
-        minUnitPriceUsd: null,
-        priority: 0,
-        promoDiscountPct: null,
-        promoEndsAt: null,
         provider: item.provider,
-        rates: [],
-        sourceUrl: null,
-        verifiedAt: null,
       },
     ],
     ...(item.qualityTier ? { qualityTier: item.qualityTier } : {}),
@@ -84,8 +69,8 @@ function synthesizeFromCatalogItem(
 }
 
 /**
- * Load one public model detail document (metadata, multi-provider offers,
- * active promos, and price history) from the live public API. Falls back to
+ * Load one public model detail document (metadata, credit prices and the
+ * providers that serve it) from the live public API. Falls back to
  * the cached public catalog list when the detail endpoint is not yet deployed
  * or transiently unavailable so known model slugs remain reachable.
  */

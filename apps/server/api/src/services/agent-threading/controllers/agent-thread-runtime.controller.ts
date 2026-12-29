@@ -5,6 +5,7 @@ import { AgentThreadAccessService } from '@api/collections/agent-threads/service
 import { AgentThreadsService } from '@api/collections/agent-threads/services/agent-threads.service';
 import { UsersService } from '@api/collections/users/services/users.service';
 import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -71,6 +72,7 @@ export class AgentThreadRuntimeController {
   @WithoutBrandLimit('own-conversation')
   @TenantReadPolicy('mutating')
   @Get(':threadId/snapshot')
+  @ApiKeyReadAccess()
   @ApiOperation({ summary: 'Get the current projected thread snapshot' })
   async getSnapshot(
     @Param('threadId') threadId: string,
@@ -117,6 +119,7 @@ export class AgentThreadRuntimeController {
 
   @TenantReadPolicy('mutating')
   @Get(':threadId/work-objects')
+  @ApiKeyReadAccess()
   async getWorkObjects(
     @Param('threadId') threadId: string,
     @Query('sessionId') sessionId: string,
@@ -201,6 +204,7 @@ export class AgentThreadRuntimeController {
   @WithoutBrandLimit('own-conversation')
   @TenantReadPolicy('owner')
   @Get(':threadId/events')
+  @ApiKeyReadAccess()
   @ApiOperation({ summary: 'Get ordered persisted thread events' })
   async listEvents(
     @Param('threadId') threadId: string,
@@ -466,13 +470,12 @@ export class AgentThreadRuntimeController {
   }
 
   private resolveOrganizationId(user: User): string {
-    const organization = user.organizationId;
-    if (!organization) {
+    if (!user.organizationId) {
       throw new UnauthorizedException(
         'Invalid organization context. Please sign in again.',
       );
     }
-    return organization;
+    return user.organizationId;
   }
 
   private async resolveDatabaseUserId(user: User): Promise<string> {
@@ -481,14 +484,13 @@ export class AgentThreadRuntimeController {
       return metadataUserId;
     }
 
-    const userId = user.id;
-    if (!userId) {
+    if (!user.id) {
       throw new UnauthorizedException(
         'Missing user identity. Please sign in again.',
       );
     }
 
-    const dbUser = await this.usersService.findOne({ id: userId }, []);
+    const dbUser = await this.usersService.findOne({ id: user.id }, []);
     if (!dbUser?.id) {
       throw new UnauthorizedException('User account not found');
     }

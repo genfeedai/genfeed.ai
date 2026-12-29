@@ -285,10 +285,9 @@ function realService(sim: Simulation, world: World): Sweep {
     new ScheduledPostXBilling(
       logger,
       new XPostingBillingGate({
-        checkOrganizationCreditsAvailable: async () => true,
+        getOrganizationCreditsBalance: async () => 1000,
       } as never),
       {
-        checkOrganizationCreditsAvailable: async () => true,
         deductCreditsFromOrganization: async () => undefined,
       } as never,
       prismaDouble(sim, world) as never,

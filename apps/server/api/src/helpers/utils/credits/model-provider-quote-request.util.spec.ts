@@ -27,6 +27,50 @@ function conditionalProfile() {
   });
 }
 describe('shared provider billable dimension normalization', () => {
+  describe('a price for leaving the resolution out', () => {
+    const credits = (resolutions: string[], resolution?: string) => {
+      const profile = billableProfile({
+        provider: 'replicate',
+        rateVersion: 'test-v1',
+        requiredSelectorKeys: ['resolution'],
+        reviewedPricing: {
+          currency: 'USD',
+          rates: resolutions.map((name) => ({
+            component: 'output',
+            isPerOutput: true,
+            unit: 'second',
+            unitPriceUsd: name === '720p' ? 0.2 : 0.1,
+            when: { resolution: name },
+          })),
+          reviewStatus: 'approved',
+          sourceUrl: 'https://replicate.com/owner/video',
+          verifiedAt: '2026-12-01T00:00:00.000Z',
+          version: 'test-v1',
+        },
+      });
+      const providerInput = { duration: 5, ...(resolution && { resolution }) };
+      const quote = quoteModelBillablePricing(
+        profile,
+        normalizeModelProviderQuoteRequest(profile, profile.key, {
+          providerInput,
+        }),
+        1,
+        '2026-12-29T00:00:00.000Z',
+        { input: providerInput, kind: 'dispatch' },
+      );
+      return quote.status === 'priced' ? quote.snapshot.credits : quote.status;
+    };
+
+    it('is charged only when the request names no resolution', () => {
+      expect(credits(['720p', 'unset'])).toBe(50);
+      expect(credits(['720p', 'unset'], '720p')).toBe(100);
+    });
+
+    it('is never assumed when the provider states none', () => {
+      expect(credits(['720p', '480p'])).toBe('unresolved');
+    });
+  });
+
   function nativeProfile() {
     return billableProfile({
       provider: 'fal',

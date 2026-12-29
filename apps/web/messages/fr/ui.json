@@ -210,6 +210,7 @@
     "videoNeeded": "{platforms} nécessite une vidéo avant de pouvoir être publié ou programmé.",
     "mediaRequired": "Joignez un média avant de publier ou de programmer cette publication.",
     "videoRequired": "Joignez une vidéo avant de publier ou de programmer cette publication.",
+    "youtubeImagesOff": "Les publications d'images sur YouTube sont désactivées jusqu'à ce que Google les ouvre à Genfeed. Joignez plutôt une vidéo.",
     "editorsHeading": "Ou rédigez dans son propre éditeur",
     "article": "Article",
     "articleHint": "Format long · blog ou texte",
@@ -2129,5 +2130,15 @@
     "voices": "{count, plural, one {voix} other {voix}}",
     "winners": "{count, plural, one {gagnant} other {gagnants}}",
     "workflows": "{count, plural, one {workflow} other {workflows}}"
+  },
+  "mediaAccess": {
+    "failed": "Impossible de modifier l’accès. Réessayez.",
+    "label": "Qui peut voir ceci",
+    "options": {
+      "BRAND": "Toute l’équipe de cette marque",
+      "ORGANIZATION": "Toute l’organisation",
+      "PUBLIC": "Tout le monde",
+      "USER": "Moi uniquement"
+    }
   }
 }

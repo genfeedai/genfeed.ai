@@ -209,18 +209,13 @@ export class ImageUpscaleService {
               modelCategory: ModelCategory.IMAGE_UPSCALE,
               prompt: '',
               references: [imageUrl],
-              ...({
-                enhance_model: imageEditDto.enhanceModel || 'Low Resolution V2',
-                face_enhancement: imageEditDto.faceEnhancement !== false,
-                face_enhancement_creativity:
-                  imageEditDto.faceEnhancementCreativity ?? 0.5,
-                face_enhancement_strength:
-                  imageEditDto.faceEnhancementStrength ?? 0.8,
-                output_format: imageEditDto.outputFormat || 'jpg',
-                subject_detection:
-                  imageEditDto.subjectDetection || 'Foreground',
-                upscale_factor: imageEditDto.upscaleFactor || '4x',
-              } as Record<string, unknown>),
+              enhanceModel: imageEditDto.enhanceModel,
+              faceEnhancement: imageEditDto.faceEnhancement,
+              faceEnhancementCreativity: imageEditDto.faceEnhancementCreativity,
+              faceEnhancementStrength: imageEditDto.faceEnhancementStrength,
+              outputFormat: imageEditDto.outputFormat,
+              subjectDetection: imageEditDto.subjectDetection,
+              upscaleFactor: imageEditDto.upscaleFactor,
             },
             user.organizationId,
           );

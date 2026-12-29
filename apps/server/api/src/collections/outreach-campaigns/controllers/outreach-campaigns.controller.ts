@@ -5,8 +5,10 @@ import type { OutreachCampaignsQueryDto } from '@api/collections/outreach-campai
 import { UpdateOutreachCampaignDto } from '@api/collections/outreach-campaigns/dto/update-outreach-campaign.dto';
 import type { OutreachCampaignDocument } from '@api/collections/outreach-campaigns/schemas/outreach-campaign.schema';
 import { OutreachCampaignsService } from '@api/collections/outreach-campaigns/services/outreach-campaigns.service';
+import { toWorkflowSchedulePrincipal } from '@api/collections/workflows/utils/workflow-schedule-actor.util';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import { InheritedRouteAccess } from '@api/helpers/decorators/scopes/inherited-route-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -38,6 +40,10 @@ import type { Request } from 'express';
 @AutoSwagger()
 @OrganizationModule('messages')
 @Controller('outreach-campaigns')
+@InheritedRouteAccess({
+  findAll: RequiredScopes(ApiKeyScope.ADMIN),
+  patch: RequiredScopes(ApiKeyScope.ADMIN),
+})
 export class OutreachCampaignsController extends BaseCRUDController<
   OutreachCampaignDocument,
   CreateOutreachCampaignDto,
@@ -112,6 +118,7 @@ export class OutreachCampaignsController extends BaseCRUDController<
 
   @TenantReadPolicy('selected')
   @Get(':id')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiOperation({ summary: 'Find a single campaign by ID' })
   async findOne(
     @Req() request: Request,
@@ -193,6 +200,7 @@ export class OutreachCampaignsController extends BaseCRUDController<
         id,
         user.organizationId,
         user.brandId,
+        toWorkflowSchedulePrincipal(user),
       );
       return serializeSingle(request, OutreachCampaignSerializer, data);
     }
@@ -250,6 +258,7 @@ export class OutreachCampaignsController extends BaseCRUDController<
    */
   @TenantReadPolicy('selected')
   @Get(':id/analytics')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiOperation({ summary: 'Get campaign analytics' })
   @ApiResponse({ description: 'Returns campaign analytics', status: 200 })
   async getAnalytics(

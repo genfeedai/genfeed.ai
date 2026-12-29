@@ -1,3 +1,4 @@
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 /**
  * User Stripe Controller
@@ -180,6 +181,7 @@ export class UserStripeController {
   }
 
   @Get('portal')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiOperation({ summary: 'Get billing portal URL for user' })
   @ApiResponse({ description: 'Portal URL returned', status: 200 })
   @ApiResponse({ description: 'User or subscription not found', status: 404 })
@@ -252,6 +254,7 @@ export class UserStripeController {
   }
 
   @Get('subscription')
+  @ApiKeyReadAccess()
   @ApiOperation({ summary: 'Get user subscription status' })
   @ApiResponse({ description: 'Subscription status returned', status: 200 })
   @ApiResponse({ description: 'User not found', status: 404 })

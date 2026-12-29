@@ -1,3 +1,4 @@
+import type { SourcePostMetrics } from '@genfeedai/contracts/interfaces';
 import type { SourcePostPublicationInput } from '@helpers/content/source-post-publication.helper';
 
 export interface CollectedCommentInput {
@@ -9,10 +10,20 @@ export interface CollectedCommentInput {
   post: SourcePostPublicationInput & {
     authorAvatarUrl?: string | null;
     authorDisplayName?: string | null;
+    authorFollowersCount?: number | null;
     authorHandle?: string | null;
     authorId?: string | null;
+    collectedAt?: Date;
+    contentType: string;
     externalId: string;
+    hashtags?: string[];
+    mediaUrls?: string[];
+    metrics?: SourcePostMetrics;
     publishedAt?: Date | null;
+    raw?: Record<string, unknown>;
     sourceUrl?: string | null;
+    thumbnailUrl?: string | null;
   };
+  /** The source whose feed it was collected for. */
+  sourceId: string;
 }

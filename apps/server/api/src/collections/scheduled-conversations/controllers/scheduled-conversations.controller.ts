@@ -11,6 +11,7 @@ import {
 } from '@api/collections/workflows/utils/workflow-schedule-actor.util';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
@@ -67,6 +68,7 @@ export class ScheduledConversationsController {
 
   @TenantReadPolicy('selected')
   @Get()
+  @ApiKeyReadAccess()
   @ApiOperation({ summary: "List a brand's scheduled conversations" })
   @ApiQuery({
     description: 'Defaults to the session brand',
@@ -95,6 +97,7 @@ export class ScheduledConversationsController {
 
   @TenantReadPolicy('selected')
   @Get(':id')
+  @ApiKeyReadAccess()
   @ApiOperation({ summary: 'Get a scheduled conversation' })
   async findOne(
     @Req() request: Request,

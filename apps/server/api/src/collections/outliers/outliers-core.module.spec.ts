@@ -2,6 +2,7 @@ import { AnalyticsProviderCollectionService } from '@api/analytics/services/anal
 import { AnalyticsSocialCollectionService } from '@api/analytics/services/analytics-social-collection.service';
 import { AnalyticsTwitterCollectionService } from '@api/analytics/services/analytics-twitter-collection.service';
 import { AnalyticsYouTubeCollectionService } from '@api/analytics/services/analytics-youtube-collection.service';
+import { CapturedReplyAnalyticsService } from '@api/analytics/services/captured-reply-analytics.service';
 import { PostAnalyticsCollectionStateService } from '@api/analytics/services/post-analytics-collection-state.service';
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { ContentLearningCoreModule } from '@api/collections/content-learning/content-learning-core.module';
@@ -31,6 +32,7 @@ describe('Outlier core dependency injection', () => {
           AnalyticsProviderCollectionService,
           AnalyticsSocialCollectionService,
           AnalyticsTwitterCollectionService,
+          CapturedReplyAnalyticsService,
           AnalyticsYouTubeCollectionService,
           AnalyticsSyncService,
           WorkflowExecutionQueueService,

@@ -5,6 +5,7 @@ import { RoleEntity } from '@api/collections/roles/entities/role.entity';
 import { RolesService } from '@api/collections/roles/services/roles.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
@@ -69,6 +70,7 @@ export class RolesController {
   }
 
   @Get()
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findAll(@Req() request: Request, @Query() _query: BaseQueryDto) {
     try {
@@ -97,6 +99,7 @@ export class RolesController {
   }
 
   @Get(':roleId')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findOne(@Req() request: Request, @Param('roleId') roleId: string) {
     try {

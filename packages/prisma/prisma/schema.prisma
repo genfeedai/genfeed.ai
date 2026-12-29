@@ -675,6 +675,7 @@ enum SocialWarmupSignalSource {
 // ═══════════════════════════════════════════════════════════════
 
 model User {
+  deletionRequestedAt      DateTime?
   marketplaceRequests MarketplacePurchaseRequest[] @relation("marketplace_requester")
   marketplaceDecisions MarketplacePurchaseRequest[] @relation("marketplace_decider")
   dailyCoach AnalyticsDailyCoach?
@@ -3491,6 +3492,11 @@ learningCheckpoints ContentLearningCheckpoint[]
   // Brand Policy rules (#7339) this draft broke at its last unattended
   // evaluation, shown on its review item. Empty when it broke none.
   policyViolations               Json               @default("[]")
+  // What the free look at this post's media and text found (PostCheckResult),
+  // and the `updatedAt` it covers. The sweep reads posts that changed since on
+  // the partial index posts_quality_check_due_idx, which is SQL-only.
+  qualityCheck                   Json?
+  qualityCheckedAt               DateTime?
   publishApprovalId              String?            @unique(map: "posts_publishApprovalId_key")
   publishApproval                PublishApproval?   @relation("active_publish_approval", fields: [publishApprovalId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   publishApprovals               PublishApproval[]  @relation("post_publish_approvals")
@@ -3507,6 +3513,10 @@ learningCheckpoints ContentLearningCheckpoint[]
   seoScore                       Float?
   seoBreakdown                   Json?
   isDeleted                      Boolean            @default(false)
+  /// The comment that replaces this reply, and when the reply was hidden because
+  /// of it. An undo restores only rows with `replacedAt`.
+  replacedByMessageId  String?
+  replacedAt           DateTime?
   createdAt                      DateTime           @default(now())
   updatedAt                      DateTime           @updatedAt
 
@@ -6121,6 +6131,7 @@ model SocialMessage {
 
   botActivities BotActivity[]
   analytics     SocialMessageAnalytics[]
+  nativeActions SourcePostNativeAction[]
 
   @@unique([id, organizationId], map: "social_messages_id_organizationId_key")
   /// One comment can be outbound for one brand and inbound for another of the
@@ -6666,8 +6677,8 @@ model Workflow {
 
   // Denormalized for the partial unique constraint that enforces at-most-one
   // default recurring workflow per (brand, org, contentType). NULL for every
-  // non-default-recurring workflow. Set by `DefaultRecurringContentService`
-  // on creation; enforced by the DB-level partial unique index
+  // non-default-recurring workflow. No code sets it any more: only workflows
+  // made before #14734 carry it. Enforced by the DB-level partial unique index
   // `workflows_default_recurring_brand_org_type_uidx` (see migration
   // 20260629202231). Prisma cannot express partial unique indexes in schema.prisma,
   // so the index lives only in the migration; this field documents its purpose.
@@ -7278,6 +7289,9 @@ model SocialSource {
   lastSyncStatus     String?
   lastSyncError      String?
   lastPostExternalId String?
+  /// How far the comments on this account's own native X posts were read, and the
+  /// windows still to read. Null until the first inbox sync.
+  commentSync        Json?
   metadata           Json         @default("{}")
   isDeleted          Boolean      @default(false)
   createdAt          DateTime     @default(now())
@@ -7328,6 +7342,10 @@ model SourcePost {
   collectedAt          DateTime     @default(now())
   raw                  Json         @default("{}")
   isDeleted            Boolean      @default(false)
+  /// The comment that replaces this reply, and when the reply was hidden because
+  /// of it. An undo restores only rows with `replacedAt`.
+  replacedByMessageId  String?
+  replacedAt           DateTime?
   createdAt            DateTime     @default(now())
   updatedAt            DateTime     @updatedAt
 
@@ -11523,8 +11541,12 @@ model SourcePostNativeAction {
   id String @id @default(cuid())
   organizationId String
   brandId String
-  postId String
-  post SourcePost @relation(fields: [postId, organizationId, brandId], references: [id, organizationId, brandId], onDelete: Restrict, onUpdate: Cascade, map: "source_post_native_actions_post_scope_fkey")
+  /// What the action answers: a collected post, or a comment. Exactly one is set
+  /// (check constraint "source_post_native_actions_one_target_check").
+  postId String?
+  post SourcePost? @relation(fields: [postId, organizationId, brandId], references: [id, organizationId, brandId], onDelete: Restrict, onUpdate: Cascade, map: "source_post_native_actions_post_scope_fkey")
+  messageId String?
+  comment SocialMessage? @relation(fields: [messageId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "source_post_native_actions_message_scope_fkey")
   credentialId String
   credential Credential @relation(fields: [credentialId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "source_post_native_actions_credential_org_fkey")
   userId String
@@ -11541,6 +11563,7 @@ model SourcePostNativeAction {
 
   @@unique([organizationId, brandId, idempotencyKey], map: "source_post_native_actions_scope_key")
   @@index([organizationId, brandId, postId, isDeleted], map: "source_post_native_actions_scope_post_idx")
+  @@index([messageId, organizationId], map: "source_post_native_actions_message_idx")
   @@map("source_post_native_actions")
 }
 

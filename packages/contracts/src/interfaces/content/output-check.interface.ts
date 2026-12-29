@@ -67,8 +67,8 @@ export interface OutputFileVerdict {
   checks: OutputFileCheck[];
   /**
    * The file is plainly unusable: it does not open, is blank, black, silent or
-   * frozen from start to end, misses a planned shot or its sound, or is a voice
-   * that misses words of its script.
+   * frozen from start to end, misses a planned shot or its sound, or its speech
+   * misses words of its script.
    */
   isBroken: boolean;
   state: OutputCheckState;

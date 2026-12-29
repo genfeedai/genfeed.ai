@@ -210,6 +210,7 @@
     "videoNeeded": "{platforms} necesita un vídeo antes de poder publicarse o programarse.",
     "mediaRequired": "Adjunta un medio antes de publicar o programar esta publicación.",
     "videoRequired": "Adjunta un vídeo antes de publicar o programar esta publicación.",
+    "youtubeImagesOff": "Las publicaciones con imágenes en YouTube están desactivadas hasta que Google las habilite para Genfeed. Adjunta un vídeo en su lugar.",
     "editorsHeading": "O escribe en su propio editor",
     "article": "Artículo",
     "articleHint": "Formato largo · blog o texto",
@@ -2129,5 +2130,15 @@
     "voices": "{count, plural, one {voz} other {voces}}",
     "winners": "{count, plural, one {ganador} other {ganadores}}",
     "workflows": "{count, plural, one {workflow} other {workflows}}"
+  },
+  "mediaAccess": {
+    "failed": "No se pudo cambiar quién puede ver esto. Inténtalo de nuevo.",
+    "label": "Quién puede ver esto",
+    "options": {
+      "BRAND": "Todos en esta marca",
+      "ORGANIZATION": "Todos en la organización",
+      "PUBLIC": "Cualquiera",
+      "USER": "Solo yo"
+    }
   }
 }

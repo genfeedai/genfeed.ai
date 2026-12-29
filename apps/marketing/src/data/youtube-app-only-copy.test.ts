@@ -31,6 +31,7 @@ import {
   MCP_CHANNEL_SLUGS,
 } from './mcp-channels.data';
 import * as mcpSchedule from './mcp-schedule.data';
+import { NO_MODEL_PRICES } from './model-prices';
 import { products } from './products.data';
 import { getLandingRelatedLinks } from './related-links.data';
 import { useCases } from './use-cases.data';
@@ -215,7 +216,10 @@ describe.runIf(IS_YOUTUBE_APP_ONLY)('YouTube stays in the Genfeed app', () => {
   });
 
   it('is never named with an outside caller in the llms files', () => {
-    const lines = `${buildLlmsIndex()}\n${buildLlmsFull(null)}`.split('\n');
+    const lines =
+      `${buildLlmsIndex()}\n${buildLlmsFull(null, NO_MODEL_PRICES)}`.split(
+        '\n',
+      );
 
     expect(lines.some((line) => /youtube/i.test(line))).toBe(true);
     expect(
@@ -228,7 +232,7 @@ describe.runIf(IS_YOUTUBE_APP_ONLY)('YouTube stays in the Genfeed app', () => {
   });
 
   it('is marked app-only in every entry of the llms files', () => {
-    const files = [buildLlmsIndex(), buildLlmsFull(null)];
+    const files = [buildLlmsIndex(), buildLlmsFull(null, NO_MODEL_PRICES)];
     const integration = files[1]
       ?.split(/^(?=#{2,3} )/m)
       .find((section) => section.startsWith('### YouTube\n'));
@@ -250,7 +254,10 @@ describe.runIf(IS_YOUTUBE_APP_ONLY)('YouTube stays in the Genfeed app', () => {
   });
 
   it('is excluded where the llms files say agents publish to channels', () => {
-    for (const file of [buildLlmsIndex(), buildLlmsFull(null)]) {
+    for (const file of [
+      buildLlmsIndex(),
+      buildLlmsFull(null, NO_MODEL_PRICES),
+    ]) {
       expect(
         file
           .split('\n')

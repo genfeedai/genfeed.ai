@@ -2,10 +2,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import {
-  findNewUnscopedReadRoutes,
-  runApiKeyRouteScopeCheck,
-} from './check-api-key-route-scopes';
+import { runApiKeyRouteScopeCheck } from './check-api-key-route-scopes';
+
+const CONTROLLER = 'apps/server/api/src/things/things.controller.ts';
 
 const rootDirs: string[] = [];
 
@@ -15,294 +14,126 @@ afterEach(() => {
   }
 });
 
-function fixture(files: Record<string, string>): string {
+function check(content: string) {
   const rootDir = mkdtempSync(path.join(tmpdir(), 'api-key-route-scopes-'));
   rootDirs.push(rootDir);
+  const absolutePath = path.join(rootDir, CONTROLLER);
+  mkdirSync(path.dirname(absolutePath), { recursive: true });
+  writeFileSync(absolutePath, content);
 
-  for (const [file, content] of Object.entries(files)) {
-    const absolutePath = path.join(rootDir, file);
-    mkdirSync(path.dirname(absolutePath), { recursive: true });
-    writeFileSync(absolutePath, content);
-  }
-
-  return rootDir;
+  return runApiKeyRouteScopeCheck({ rootDir });
 }
 
-const CONTROLLER = 'apps/server/api/src/things/things.controller.ts';
+function undeclaredNames(content: string): string[] {
+  return check(content).undeclaredRoutes.map((route) => route.name);
+}
 
-describe('API-key route scope ratchet', () => {
-  it('flags every mutating handler that names no scope', () => {
-    const rootDir = fixture({
-      [CONTROLLER]: `
+describe('API-key route declarations', () => {
+  it.each([
+    'All',
+    'Delete',
+    'Get',
+    'Head',
+    'Options',
+    'Patch',
+    'Post',
+    'Put',
+    'Sse',
+  ])('fails a @%s() handler that declares nothing', (method) => {
+    const result = check(
+      `@Controller('things')\nexport class ThingsController {\n  @${method}() handle() {}\n}\n`,
+    );
+
+    expect(result.routeCount).toBe(1);
+    expect(result.undeclaredRoutes).toEqual([
+      { file: CONTROLLER, line: 3, name: 'ThingsController.handle' },
+    ]);
+  });
+
+  it.each([
+    '@RequiredScopes(ApiKeyScope.IMAGES_READ)',
+    '@LibraryReadScopes()',
+    '@BrandReadScopes()',
+    '@ApiKeyReadAccess()',
+    '@Public()',
+  ])('accepts %s on the handler or on the class', (decorator) => {
+    expect(
+      undeclaredNames(`
         @Controller('things')
         export class ThingsController {
+          @Get() ${decorator} list() {}
+        }
+
+        @Controller('others')
+        ${decorator}
+        export class OthersController {
           @Get() list() {}
-          @Post() create() {}
-          @Put(':id') replace() {}
-          @Patch(':id') update() {}
-          @Delete(':id') remove() {}
         }
-      `,
-    });
-
-    const result = runApiKeyRouteScopeCheck({ baseline: [], rootDir });
-
-    expect(result.mutatingRouteCount).toBe(4);
-    expect(result.violations.map((violation) => violation.kind)).toEqual([
-      'new-unscoped-route',
-      'new-unscoped-route',
-      'new-unscoped-route',
-      'new-unscoped-route',
-    ]);
-    expect(result.unscopedRoutes.map((route) => route.key)).toEqual([
-      `${CONTROLLER}::ThingsController.create`,
-      `${CONTROLLER}::ThingsController.remove`,
-      `${CONTROLLER}::ThingsController.replace`,
-      `${CONTROLLER}::ThingsController.update`,
-    ]);
-  });
-
-  it('accepts a scope on the handler, a scope on the class and an explicit read marker', () => {
-    const rootDir = fixture({
-      [CONTROLLER]: `
-        @Controller('things')
-        export class ThingsController {
-          @Post()
-          @RequiredScopes(ApiKeyScope.IMAGES_CREATE)
-          create() {}
-
-          @Post('preview')
-          @ApiKeyReadAccess()
-          preview() {}
-        }
-
-        @Controller('admin-things')
-        @RequiredScopes(ApiKeyScope.ADMIN)
-        export class AdminThingsController {
-          @Delete(':id') remove() {}
-        }
-      `,
-    });
-
-    const result = runApiKeyRouteScopeCheck({ baseline: [], rootDir });
-
-    expect(result.mutatingRouteCount).toBe(3);
-    expect(result.violations).toEqual([]);
-  });
-
-  it('accepts a baselined handler and fails the day it gains a scope', () => {
-    const key = `${CONTROLLER}::ThingsController.create`;
-    const unscoped = fixture({
-      [CONTROLLER]: `
-        @Controller('things')
-        export class ThingsController {
-          @Post() create() {}
-        }
-      `,
-    });
-    const scoped = fixture({
-      [CONTROLLER]: `
-        @Controller('things')
-        export class ThingsController {
-          @Post()
-          @RequiredScopes(ApiKeyScope.IMAGES_CREATE)
-          create() {}
-        }
-      `,
-    });
-
-    expect(
-      runApiKeyRouteScopeCheck({ baseline: [key], rootDir: unscoped })
-        .violations,
+      `),
     ).toEqual([]);
+  });
+
+  it('flags only the handler that declares nothing', () => {
     expect(
-      runApiKeyRouteScopeCheck({ baseline: [key], rootDir: scoped }).violations,
+      undeclaredNames(`
+        @Controller('things')
+        export class ThingsController {
+          @Public() @Post('hook') receive() {}
+          @RequiredScopes(ApiKeyScope.IMAGES_READ) @Get() list() {}
+          @Get('export') exportAll() {}
+        }
+      `),
+    ).toEqual(['ThingsController.exportAll']);
+  });
+
+  it('does not accept @RequiredScopes() without a scope', () => {
+    expect(
+      undeclaredNames(`
+        @Controller('things')
+        export class ThingsController {
+          @Get() @RequiredScopes() list() {}
+        }
+
+        @Controller('others')
+        @RequiredScopes()
+        export class OthersController {
+          @Get() list() {}
+        }
+      `),
+    ).toEqual(['ThingsController.list', 'OthersController.list']);
+  });
+
+  it('does not accept @Public() when the key guard runs at either level', () => {
+    expect(
+      undeclaredNames(`
+        @Controller('same')
+        export class SameLevelController {
+          @Public() @UseGuards(ApiKeyAuthGuard) @Post() keyed() {}
+        }
+
+        @Controller('class-guard')
+        @UseGuards(OtherGuard, ApiKeyAuthGuard)
+        export class ClassGuardController {
+          @Public() @Post() keyed() {}
+        }
+
+        @Controller('class-public')
+        @Public()
+        export class ClassPublicController {
+          @UseGuards(ApiKeyAuthGuard) @Post() keyed() {}
+          @Post('open') open() {}
+        }
+      `),
     ).toEqual([
-      {
-        entry: key,
-        kind: 'stale-baseline-entry',
-        message: expect.stringContaining('only shrinks'),
-      },
+      'SameLevelController.keyed',
+      'ClassGuardController.keyed',
+      'ClassPublicController.keyed',
     ]);
   });
 
   it('ignores classes that are not controllers', () => {
-    const rootDir = fixture({
-      [CONTROLLER]: `
-        export class Helper {
-          @Post() create() {}
-        }
-      `,
-    });
-
     expect(
-      runApiKeyRouteScopeCheck({ baseline: [], rootDir }).mutatingRouteCount,
+      check('export class Helper {\n  @Post() create() {}\n}\n').routeCount,
     ).toBe(0);
-  });
-  describe('@Public() routes', () => {
-    it('skips a handler marked public and still flags its unmarked neighbours', () => {
-      const rootDir = fixture({
-        [CONTROLLER]: `
-          @Controller('things')
-          export class ThingsController {
-            @Public()
-            @Post('hook') receive() {}
-            @Post() create() {}
-            @Delete(':id') remove() {}
-          }
-        `,
-      });
-
-      const result = runApiKeyRouteScopeCheck({ baseline: [], rootDir });
-
-      expect(result.mutatingRouteCount).toBe(3);
-      expect(result.unscopedRoutes.map((route) => route.key)).toEqual([
-        `${CONTROLLER}::ThingsController.create`,
-        `${CONTROLLER}::ThingsController.remove`,
-      ]);
-    });
-
-    it('skips every handler of a public controller', () => {
-      const rootDir = fixture({
-        [CONTROLLER]: `
-          @Controller('hooks')
-          @Public()
-          export class HooksController {
-            @Post() receive() {}
-            @Patch(':id') update() {}
-          }
-        `,
-      });
-
-      const result = runApiKeyRouteScopeCheck({ baseline: [], rootDir });
-
-      expect(result.mutatingRouteCount).toBe(2);
-      expect(result.violations).toEqual([]);
-    });
-
-    it('does not skip a public route that also runs the API-key guard', () => {
-      const rootDir = fixture({
-        [CONTROLLER]: `
-          @Controller('things')
-          export class ThingsController {
-            @Public()
-            @UseGuards(ApiKeyAuthGuard)
-            @Post('keyed') keyed() {}
-            @Public()
-            @Post('open') open() {}
-          }
-
-          @Controller('keyed')
-          @Public()
-          @UseGuards(AdminApiKeyGuard, ApiKeyAuthGuard)
-          export class KeyedController {
-            @Post() create() {}
-          }
-        `,
-      });
-
-      const result = runApiKeyRouteScopeCheck({ baseline: [], rootDir });
-
-      expect(result.unscopedRoutes.map((route) => route.key)).toEqual([
-        `${CONTROLLER}::KeyedController.create`,
-        `${CONTROLLER}::ThingsController.keyed`,
-      ]);
-    });
-
-    it('fails a baseline entry for a route that is now public', () => {
-      const rootDir = fixture({
-        [CONTROLLER]: `
-          @Controller('hooks')
-          export class HooksController {
-            @Public()
-            @Post() receive() {}
-          }
-        `,
-      });
-      const key = `${CONTROLLER}::HooksController.receive`;
-
-      expect(
-        runApiKeyRouteScopeCheck({ baseline: [key], rootDir }).violations,
-      ).toEqual([
-        {
-          entry: key,
-          kind: 'stale-baseline-entry',
-          message: expect.stringContaining('only shrinks'),
-        },
-      ]);
-    });
-  });
-
-  describe('read routes', () => {
-    const OLD = `
-      @Controller('things')
-      export class ThingsController {
-        @Get() list() {}
-        @Get(':id')
-        @RequiredScopes(ApiKeyScope.IMAGES_READ)
-        read() {}
-      }
-    `;
-    const newReads = (
-      content: string,
-      base: string | null,
-      renames?: ReadonlyMap<string, string>,
-    ) =>
-      findNewUnscopedReadRoutes({
-        readBase: (file) =>
-          file === (renames ? 'old.controller.ts' : CONTROLLER) ? base : null,
-        renames,
-        rootDir: fixture({ [CONTROLLER]: content }),
-      }).map((route) => route.key.split('::')[1]);
-
-    it('leaves a read the base already had without a scope', () => {
-      expect(newReads(OLD, OLD)).toEqual([]);
-    });
-
-    it.each(['Get', 'Head', 'Sse', 'All'])(
-      'fails a new @%s() handler that names no scope',
-      (method) => {
-        const added = OLD.replace(
-          '@Get() list() {}',
-          `@Get() list() {}\n@${method}('export') exportAll() {}`,
-        );
-
-        expect(newReads(added, OLD)).toEqual(['ThingsController.exportAll']);
-      },
-    );
-
-    it('fails a read that loses its scope', () => {
-      const unscoped = OLD.replace(
-        '@RequiredScopes(ApiKeyScope.IMAGES_READ)',
-        '',
-      );
-
-      expect(newReads(unscoped, OLD)).toEqual(['ThingsController.read']);
-    });
-
-    it('fails every unscoped read of a new controller', () => {
-      expect(newReads(OLD, null)).toEqual(['ThingsController.list']);
-    });
-
-    it('follows a controller to its new path', () => {
-      expect(
-        newReads(OLD, OLD, new Map([['old.controller.ts', CONTROLLER]])),
-      ).toEqual([]);
-    });
-
-    it.each([
-      '@RequiredScopes(ApiKeyScope.IMAGES_READ)',
-      '@LibraryReadScopes()',
-      '@BrandReadScopes()',
-      '@ApiKeyReadAccess()',
-      '@Public()',
-    ])('accepts a new read marked %s', (decorator) => {
-      const added = OLD.replace(
-        '@Get() list() {}',
-        `@Get() list() {}\n@Get('export') ${decorator} exportAll() {}`,
-      );
-
-      expect(newReads(added, OLD)).toEqual([]);
-    });
   });
 });

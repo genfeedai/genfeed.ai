@@ -43,6 +43,7 @@ export class TrendsAnalyticsController {
 
   @TenantReadPolicy('selected')
   @Get('videos')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   @ApiOperation({
     operationId: 'TrendsController.getViralVideos',
@@ -173,6 +174,7 @@ export class TrendsAnalyticsController {
   }
 
   @Get('leaderboard')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   @ApiOperation({
     operationId: 'TrendsController.getViralLeaderboard',
@@ -199,6 +201,7 @@ export class TrendsAnalyticsController {
 
   @TenantReadPolicy('selected')
   @Get('hashtags')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   @ApiOperation({
     operationId: 'TrendsController.getTrendingHashtags',
@@ -244,6 +247,7 @@ export class TrendsAnalyticsController {
 
   @TenantReadPolicy('selected')
   @Get('sounds')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   @ApiOperation({
     operationId: 'TrendsController.getTrendingSounds',

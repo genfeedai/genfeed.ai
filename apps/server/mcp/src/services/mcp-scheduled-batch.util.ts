@@ -7,8 +7,11 @@ import {
 } from '@genfeedai/contracts/interfaces';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import type { SchedulerClient } from '@mcp/services/client/scheduler.client';
+import { requiresMcpAgentConfirmation } from '@mcp/services/mcp-approval-gate.util';
+import { logMcpFailure } from '@mcp/services/mcp-failure-log.util';
 import type { McpApprovalResource } from '@mcp/shared/interfaces/approval.interface';
 import { mcpToolErrorResult } from '@mcp/tools/mcp-tool-error';
+import { createReleasePayload } from '@mcp/tools/scheduler.tool';
 
 export type PreparedScheduledBatch =
   | {
@@ -128,9 +131,40 @@ function missingReleaseResult(): PreparedScheduledBatch {
   };
 }
 
-/** {@link prepareScheduledBatch} for a tool call; any other call passes through untouched. */
+/**
+ * A release the person is about to be asked about is checked by the API's own
+ * rules first, so the question never covers one that cannot be created
+ * (#11425). A confirmed call is not checked again: creating it applies them.
+ */
+async function prepareSingleRelease(
+  scheduler: Pick<SchedulerClient, 'validateScheduledRelease'>,
+  args: Record<string, unknown>,
+): Promise<PreparedScheduledBatch> {
+  const message = await scheduler.validateScheduledRelease(
+    createReleasePayload(args),
+  );
+  if (message === null) return { args, invalid: [], kind: 'ready' };
+  return {
+    kind: 'rejected',
+    result: mcpToolErrorResult({
+      code: 'validation_failed',
+      errors: [{ field: 'release', message }],
+      message: `Nothing was scheduled: ${message} Fix the release and call again before asking the person to confirm.`,
+    }),
+  };
+}
+
+/**
+ * Checks the releases of a tool call before anything is asked or queued; any
+ * other call passes through untouched.
+ */
 export async function prepareToolBatch(
-  client: { scheduler: Pick<SchedulerClient, 'validateScheduledReleaseBatch'> },
+  client: {
+    scheduler: Pick<
+      SchedulerClient,
+      'validateScheduledRelease' | 'validateScheduledReleaseBatch'
+    >;
+  },
   name: string,
   args: Record<string, unknown> | undefined,
 ): Promise<PreparedScheduledBatch> {
@@ -142,7 +176,12 @@ export async function prepareToolBatch(
     return missingReleaseResult();
   }
   if (!readScheduledReleaseBatch(name, args)) {
-    return { args: args ?? {}, invalid: [], kind: 'ready' };
+    return name === SCHEDULED_RELEASE_TOOL_NAME &&
+      args !== undefined &&
+      args.confirmed !== true &&
+      requiresMcpAgentConfirmation(name, args)
+      ? prepareSingleRelease(client.scheduler, args)
+      : { args: args ?? {}, invalid: [], kind: 'ready' };
   }
   return prepareScheduledBatch(client.scheduler, args ?? {});
 }
@@ -181,7 +220,12 @@ export async function batchPendingFor(
   try {
     return await buildBatchPending(client.scheduler, releases, invalid);
   } catch (error: unknown) {
-    logger.warn('Could not preview the scheduled release batch', error);
+    logMcpFailure(
+      logger,
+      'warn',
+      'Could not preview the scheduled release batch',
+      error,
+    );
     return {
       invalid,
       isApprovableHere: false,

@@ -1,4 +1,5 @@
 import { stringifyJsonLd } from '@data/json-ld';
+import type { ModelPrices } from '@data/model-prices';
 import { metadata } from '@helpers/media/metadata/metadata.helper';
 import { getFaqCategories, getFaqPageCopy } from '@website-src/i18n/copy/faq';
 import {
@@ -55,12 +56,15 @@ export function buildFaqMetadata(
   };
 }
 
-export function buildFaqJsonLd(locale: MarketingLocale): string {
+export function buildFaqJsonLd(
+  locale: MarketingLocale,
+  prices: ModelPrices,
+): string {
   return stringifyJsonLd({
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
     inLanguage: locale,
-    mainEntity: getFaqCategories(locale).flatMap((category) =>
+    mainEntity: getFaqCategories(locale, prices).flatMap((category) =>
       category.questions.map((item) => ({
         '@type': 'Question',
         acceptedAnswer: {

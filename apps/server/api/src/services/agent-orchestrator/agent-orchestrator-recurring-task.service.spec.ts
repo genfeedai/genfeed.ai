@@ -1,4 +1,5 @@
 import { AgentOrchestratorRecurringTaskService } from '@api/services/agent-orchestrator/agent-orchestrator-recurring-task.service';
+import { AgentMessageRole } from '@genfeedai/contracts';
 
 interface CreatedWorkflow {
   prompt?: unknown;
@@ -6,8 +7,8 @@ interface CreatedWorkflow {
   styleNotes?: unknown;
 }
 
-/** The real service over an in-memory runtime binding. */
-function setup() {
+/** The real service over an in-memory runtime binding and conversation. */
+function setup(history: { content: string; role: string }[] = []) {
   let binding: Record<string, unknown> | null = null;
   const created: CreatedWorkflow[] = [];
   const questions: string[] = [];
@@ -17,7 +18,10 @@ function setup() {
       {},
       {},
       { findOne: async () => null, updateThreadMetadata: async () => null },
-      { addMessage: async () => undefined },
+      {
+        addMessage: async () => undefined,
+        getRecentMessages: async () => history,
+      },
       { getOrganizationCreditsBalance: async () => 100 },
       {
         executeTool: async (_name: string, params: CreatedWorkflow) => {
@@ -90,5 +94,50 @@ describe('AgentOrchestratorRecurringTaskService', () => {
 
     await expect(say('Thanks, what should I post today?')).resolves.toBe(false);
     expect(created).toHaveLength(1);
+  });
+
+  it.each([
+    'Create a content agent for our brand that writes a daily post',
+    'Hire an agent to make a post every day',
+    'I want an X agent. 7 posts a week, no daily videos',
+    'Use save_content_agent: one daily post on X',
+  ])(
+    'leaves a request for a content agent to the chat: %s',
+    async (request) => {
+      const { created, questions, say } = setup();
+
+      await expect(say(request)).resolves.toBe(false);
+      expect(questions).toEqual([]);
+      expect(created).toEqual([]);
+    },
+  );
+
+  it('leaves the cadence answer to the chat while an agent is set up', async () => {
+    const { questions, say } = setup([
+      {
+        content:
+          'Help me hire an agent to create recurring content for this brand. Then save it with save_content_agent.',
+        role: AgentMessageRole.USER,
+      },
+      {
+        content: 'What should it publish, where, and how often?',
+        role: AgentMessageRole.ASSISTANT,
+      },
+    ]);
+
+    await expect(say('A daily post on X')).resolves.toBe(false);
+    expect(questions).toEqual([]);
+  });
+
+  it('still sets up an automation when only the assistant spoke of agents', async () => {
+    const { questions, say } = setup([
+      {
+        content: 'You can also hire an agent for this.',
+        role: AgentMessageRole.ASSISTANT,
+      },
+    ]);
+
+    await expect(say('Make a post every day at 5pm')).resolves.toBe(true);
+    expect(questions).toEqual(['Define the recurring brief']);
   });
 });

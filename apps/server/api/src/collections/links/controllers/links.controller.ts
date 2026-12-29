@@ -5,6 +5,8 @@ import { UpdateLinkDto } from '@api/collections/links/dto/update-link.dto';
 import type { LinkDocument } from '@api/collections/links/schemas/link.schema';
 import { LinksService } from '@api/collections/links/services/links.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
+import { InheritedRouteAccess } from '@api/helpers/decorators/scopes/inherited-route-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -37,6 +39,10 @@ import type { Request } from 'express';
 
 @AutoSwagger()
 @Controller('links')
+@InheritedRouteAccess({
+  findAll: ApiKeyReadAccess(),
+  findOne: ApiKeyReadAccess(),
+})
 export class LinksController extends BaseCRUDController<
   LinkDocument,
   CreateLinkDto,

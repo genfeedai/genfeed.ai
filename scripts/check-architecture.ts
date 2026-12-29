@@ -210,7 +210,7 @@ const checks = [
       'run',
       'scripts/architecture/check-api-key-route-scopes.ts',
     ],
-    name: 'API-key route scope ratchet (#9129)',
+    name: 'API-key route declarations (#9200)',
   },
   {
     command: [

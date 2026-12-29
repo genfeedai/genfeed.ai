@@ -109,12 +109,16 @@ function MockSwitch({
 function MockTextInput({
   accessibilityLabel,
   onChangeText,
+  onSubmitEditing,
+  returnKeyType,
   secureTextEntry,
   style: _style,
   value,
   ...props
 }: PrimitiveProps & {
   onChangeText?: (value: string) => void;
+  onSubmitEditing?: () => void;
+  returnKeyType?: string;
   secureTextEntry?: boolean;
   value?: string;
 }) {
@@ -124,6 +128,10 @@ function MockTextInput({
     onChange: (event: Event) => {
       const target = event.target as HTMLInputElement;
       onChangeText?.(target.value);
+    },
+    enterKeyHint: returnKeyType,
+    onKeyDown: (event: KeyboardEvent) => {
+      if (event.key === 'Enter') onSubmitEditing?.();
     },
     type: secureTextEntry ? 'password' : 'text',
     value,
@@ -140,8 +148,15 @@ class MockAnimatedValue {
 
 const MockView = MockDiv;
 const MockText = MockSpan;
-function MockScrollView({ children }: PrimitiveProps) {
-  return React.createElement('div', null, children);
+function MockScrollView({
+  automaticallyAdjustKeyboardInsets,
+  children,
+}: PrimitiveProps & { automaticallyAdjustKeyboardInsets?: boolean }) {
+  return React.createElement(
+    'div',
+    { 'data-scrolls-for-keyboard': automaticallyAdjustKeyboardInsets },
+    children,
+  );
 }
 const MockSafeAreaView = MockDiv;
 const MockImage = MockImg;
@@ -401,4 +416,17 @@ vi.mock('react-native-safe-area-context', () => ({ SafeAreaView: 'div' }));
 vi.mock('expo-video', () => ({
   VideoView: MockDiv,
   useVideoPlayer: () => ({ pause: vi.fn() }),
+}));
+
+vi.mock('expo-apple-authentication', () => ({
+  AppleAuthenticationButton: ({ onPress }: { onPress: () => void }) =>
+    React.createElement(
+      'button',
+      { onClick: onPress, type: 'button' },
+      'Continue with Apple',
+    ),
+  AppleAuthenticationButtonStyle: { WHITE: 0, BLACK: 2 },
+  AppleAuthenticationButtonType: { CONTINUE: 1 },
+  signInAsync: vi.fn(),
+  AppleAuthenticationScope: { EMAIL: 0, FULL_NAME: 1 },
 }));

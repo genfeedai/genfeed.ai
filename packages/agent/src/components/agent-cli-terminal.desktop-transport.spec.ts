@@ -1,81 +1,117 @@
 import { createDesktopTerminalTransport } from '@genfeedai/agent/components/agent-cli-terminal.desktop-transport';
+import { createReadableTerminal } from '@genfeedai/agent/components/agent-cli-terminal.testing';
+import type { TerminalSessionDto } from '@genfeedai/agent/stores/agent-chat.store';
 import type {
   IDesktopTerminalDataEvent,
   IDesktopTerminalExitEvent,
   IGenfeedDesktopBridge,
 } from '@genfeedai/contracts/desktop';
-import type { Terminal as XtermTerminal } from '@xterm/xterm';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
+
+interface DesktopProcess {
+  input: string;
+  options: unknown;
+  size?: [number, number];
+}
+
+/** The Desktop app: it runs the processes and streams what they print. */
+function createDesktop() {
+  const running = new Map<string, DesktopProcess>();
+  const dataListeners = new Set<(event: IDesktopTerminalDataEvent) => void>();
+  const exitListeners = new Set<(event: IDesktopTerminalExitEvent) => void>();
+  const desktop = {
+    bridge: {
+      terminal: {
+        create: async (options: { kind: string }) => {
+          if (desktop.refusal) throw new Error(desktop.refusal);
+          const id = `pty-${running.size + 1}`;
+          running.set(id, { input: '', options });
+          return {
+            command: options.kind,
+            createdAt: '2026-09-25T00:00:00.000Z',
+            cwd: '/Users/me',
+            id,
+            kind: options.kind,
+            pid: 42,
+          };
+        },
+        kill: async (id: string) => {
+          running.delete(id);
+        },
+        onData: (listener: (event: IDesktopTerminalDataEvent) => void) => {
+          dataListeners.add(listener);
+          return () => dataListeners.delete(listener);
+        },
+        onExit: (listener: (event: IDesktopTerminalExitEvent) => void) => {
+          exitListeners.add(listener);
+          return () => exitListeners.delete(listener);
+        },
+        resize: async (id: string, cols: number, rows: number) => {
+          const process = running.get(id);
+          if (process) process.size = [cols, rows];
+        },
+        write: async (id: string, data: string) => {
+          const process = running.get(id);
+          if (process) process.input += data;
+        },
+      },
+    } as unknown as IGenfeedDesktopBridge,
+    exit: (event: IDesktopTerminalExitEvent) => {
+      for (const listener of exitListeners) listener(event);
+    },
+    print: (sessionId: string, data: string) => {
+      for (const listener of dataListeners) listener({ data, sessionId });
+    },
+    refusal: null as string | null,
+    running,
+  };
+  return desktop;
+}
 
 function setup() {
-  let dataListener: ((event: IDesktopTerminalDataEvent) => void) | null = null;
-  let exitListener: ((event: IDesktopTerminalExitEvent) => void) | null = null;
-  const terminalBridge = {
-    create: vi.fn().mockResolvedValue({
-      command: 'claude',
-      createdAt: '2026-09-25T00:00:00.000Z',
-      cwd: '/Users/me',
-      id: 'pty-1',
-      kind: 'claude',
-      pid: 42,
-    }),
-    kill: vi.fn().mockResolvedValue(undefined),
-    onData: vi.fn((callback: (event: IDesktopTerminalDataEvent) => void) => {
-      dataListener = callback;
-      return () => {
-        dataListener = null;
-      };
-    }),
-    onExit: vi.fn((callback: (event: IDesktopTerminalExitEvent) => void) => {
-      exitListener = callback;
-      return () => {
-        exitListener = null;
-      };
-    }),
-    resize: vi.fn().mockResolvedValue(undefined),
-    write: vi.fn().mockResolvedValue(undefined),
-  };
-  const terminal = {
-    clear: vi.fn(),
-    focus: vi.fn(),
-    write: vi.fn(),
-    writeln: vi.fn(),
-  };
+  const desktop = createDesktop();
+  const { isFocused, readScreen, terminal } = createReadableTerminal();
   const sessionIdRef = { current: null as string | null };
-  const onSessionCreated = vi.fn();
-  const setStatus = vi.fn();
+  const view = {
+    sessions: [] as TerminalSessionDto[],
+    status: '',
+  };
   const { dispose, transport } = createDesktopTerminalTransport({
-    bridge: { terminal: terminalBridge } as unknown as IGenfeedDesktopBridge,
-    fitAndSyncSize: vi.fn(),
-    onSessionAttached: vi.fn(),
-    onSessionCreated,
+    bridge: desktop.bridge,
+    fitAndSyncSize: () => undefined,
+    onSessionAttached: () => undefined,
+    onSessionCreated: (session) => {
+      view.sessions.push(session);
+    },
     sessionIdRef,
-    setStatus,
-    terminal: terminal as unknown as XtermTerminal,
+    setStatus: (status) => {
+      view.status = status;
+    },
+    terminal,
   });
 
   return {
+    desktop,
     dispose,
-    emitData: (event: IDesktopTerminalDataEvent) => dataListener?.(event),
-    emitExit: (event: IDesktopTerminalExitEvent) => exitListener?.(event),
-    hasListeners: () => dataListener !== null || exitListener !== null,
-    onSessionCreated,
+    isFocused,
+    readScreen,
     sessionIdRef,
-    setStatus,
-    terminal,
-    terminalBridge,
     transport,
+    view,
   };
 }
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
 describe('createDesktopTerminalTransport', () => {
-  it('creates PTYs through the bridge and streams their output', async () => {
-    const context = setup();
+  it('waits for the user to pick a program', () => {
+    expect(setup().transport.autoStartsSessions).toBe(false);
+  });
 
-    expect(context.transport.autoStartsSessions).toBe(false);
-    context.transport.create({
+  it('starts the picked program on this computer and shows its session', async () => {
+    const { desktop, isFocused, sessionIdRef, transport, view } = setup();
+
+    transport.create({
       cols: 100,
       cwd: '~/work',
       kind: 'claude',
@@ -84,60 +120,108 @@ describe('createDesktopTerminalTransport', () => {
     });
     await flush();
 
-    expect(context.terminalBridge.create).toHaveBeenCalledWith({
+    expect(desktop.running.get('pty-1')?.options).toEqual({
       cols: 100,
       cwd: '~/work',
       kind: 'claude',
       rows: 30,
     });
-    expect(context.onSessionCreated).toHaveBeenCalledWith({
-      createdAt: '2026-09-25T00:00:00.000Z',
-      cwd: '/Users/me',
-      id: 'pty-1',
-      kind: 'claude',
-      threadId: 'thread-1',
+    expect(view).toEqual({
+      sessions: [
+        {
+          createdAt: '2026-09-25T00:00:00.000Z',
+          cwd: '/Users/me',
+          id: 'pty-1',
+          kind: 'claude',
+          threadId: 'thread-1',
+        },
+      ],
+      status: 'claude - /Users/me',
     });
-    expect(context.sessionIdRef.current).toBe('pty-1');
+    expect(sessionIdRef.current).toBe('pty-1');
+    expect(isFocused()).toBe(true);
+  });
 
-    context.emitData({ data: 'hello', sessionId: 'pty-1' });
-    context.emitData({ data: 'ignored', sessionId: 'pty-other' });
-    expect(context.terminal.write).toHaveBeenCalledTimes(1);
-    expect(context.terminal.write).toHaveBeenCalledWith('hello');
+  it('shows only the output of the open session and sends it what the user types', async () => {
+    const { desktop, readScreen, transport } = setup();
+    transport.create({ kind: 'shell' });
+    await flush();
 
-    context.transport.write({ data: 'ls\r', sessionId: 'pty-1' });
-    context.transport.resize({ cols: 80, rows: 24, sessionId: 'pty-1' });
-    expect(context.terminalBridge.write).toHaveBeenCalledWith('pty-1', 'ls\r');
-    expect(context.terminalBridge.resize).toHaveBeenCalledWith('pty-1', 80, 24);
+    desktop.print('pty-other', 'ignored');
+    desktop.print('pty-1', 'hello');
+    transport.write({ data: 'ls\r', sessionId: 'pty-1' });
+    transport.resize({ cols: 80, rows: 24, sessionId: 'pty-1' });
 
-    context.emitExit({ exitCode: 0, sessionId: 'pty-1' });
-    expect(context.sessionIdRef.current).toBeNull();
-    expect(context.setStatus).toHaveBeenLastCalledWith('exited with code 0');
+    expect(await readScreen()).toEqual(['hello']);
+    expect(desktop.running.get('pty-1')).toMatchObject({
+      input: 'ls\r',
+      size: [80, 24],
+    });
+  });
+
+  it('says when the program ended, and that its session is gone', async () => {
+    const { desktop, readScreen, sessionIdRef, transport, view } = setup();
+    transport.create({ kind: 'shell' });
+    await flush();
+
+    desktop.exit({ exitCode: 3, sessionId: 'pty-other' });
+    expect(sessionIdRef.current).toBe('pty-1');
+
+    desktop.exit({ exitCode: 0, sessionId: 'pty-1' });
+    expect(view.status).toBe('exited with code 0');
+    expect(sessionIdRef.current).toBeNull();
+    expect(await readScreen()).toEqual(['[process exited: 0]']);
+
+    transport.attach('pty-1');
+    expect(view.status).toBe('session ended');
+  });
+
+  it('clears the screen when the user goes back to an earlier session', async () => {
+    const { desktop, readScreen, sessionIdRef, transport, view } = setup();
+    transport.create({ kind: 'shell' });
+    await flush();
+    transport.create({ kind: 'codex' });
+    await flush();
+    desktop.print('pty-2', 'codex output\r\n');
+    await readScreen();
+
+    transport.attach('pty-1');
+
+    expect(sessionIdRef.current).toBe('pty-1');
+    expect(view.status).toBe('shell - /Users/me');
+    expect(await readScreen()).toEqual([
+      '[reattached — earlier output is not replayed]',
+    ]);
   });
 
   it('shows why a terminal could not start (e.g. the user declined)', async () => {
-    const context = setup();
-    context.terminalBridge.create.mockRejectedValueOnce(
-      new Error(
-        "Error invoking remote method 'desktop:terminal:create': Error: Terminal access was not allowed.",
-      ),
-    );
+    const { desktop, readScreen, transport, view } = setup();
+    desktop.refusal =
+      "Error invoking remote method 'desktop:terminal:create': Error: Terminal access was not allowed.";
 
-    context.transport.create({ kind: 'shell' });
+    transport.create({ kind: 'shell' });
     await flush();
 
-    expect(context.setStatus).toHaveBeenLastCalledWith(
-      'Terminal access was not allowed.',
-    );
+    expect(view).toEqual({
+      sessions: [],
+      status: 'Terminal access was not allowed.',
+    });
+    expect(await readScreen()).toEqual(['Terminal access was not allowed.']);
   });
 
-  it('kills its PTYs and unsubscribes on dispose', async () => {
-    const context = setup();
-    context.transport.create({ kind: 'shell' });
+  it('leaves no program running and prints nothing once it is closed', async () => {
+    const { desktop, dispose, readScreen, transport, view } = setup();
+    transport.create({ kind: 'shell' });
+    await flush();
+    transport.create({ kind: 'codex' });
     await flush();
 
-    context.dispose();
+    dispose();
+    desktop.print('pty-2', 'late output');
+    desktop.exit({ exitCode: 1, sessionId: 'pty-2' });
 
-    expect(context.terminalBridge.kill).toHaveBeenCalledWith('pty-1');
-    expect(context.hasListeners()).toBe(false);
+    expect([...desktop.running.keys()]).toEqual([]);
+    expect(await readScreen()).toEqual([]);
+    expect(view.status).toBe('codex - /Users/me');
   });
 });

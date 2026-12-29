@@ -5,6 +5,8 @@ import { UpdateAdWatchedAdvertiserDto } from '@api/collections/ad-watched-advert
 import type { AdWatchedAdvertiserDocument } from '@api/collections/ad-watched-advertisers/schemas/ad-watched-advertiser.schema';
 import { AdWatchedAdvertisersService } from '@api/collections/ad-watched-advertisers/services/ad-watched-advertisers.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
+import { InheritedRouteAccess } from '@api/helpers/decorators/scopes/inherited-route-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -39,6 +41,10 @@ import type { Request } from 'express';
 @Controller('ad-watched-advertisers')
 @UseGuards(RolesGuard)
 @OrganizationModule('discovery')
+@InheritedRouteAccess({
+  findAll: ApiKeyReadAccess(),
+  findOne: ApiKeyReadAccess(),
+})
 export class AdWatchedAdvertisersController extends BaseCRUDController<
   AdWatchedAdvertiserDocument,
   CreateAdWatchedAdvertiserDto,

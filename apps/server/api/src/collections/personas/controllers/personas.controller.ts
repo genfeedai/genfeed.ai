@@ -27,6 +27,7 @@ import { composeCharacterSheetPrompt } from '@api/endpoints/ai-actions/prompts/c
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { ValidationException } from '@api/exceptions/validation.exception';
 import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
+import { InheritedRouteAccess } from '@api/helpers/decorators/scopes/inherited-route-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -71,6 +72,10 @@ import type { Request } from 'express';
 @AutoSwagger()
 @Controller('personas')
 @UseGuards(RolesGuard)
+@InheritedRouteAccess({
+  create: RequiredScopes(ApiKeyScope.ADMIN),
+  findOne: ApiKeyReadAccess(),
+})
 export class PersonasController extends BaseCRUDController<
   PersonaDocument,
   CreatePersonaDto,
@@ -99,6 +104,7 @@ export class PersonasController extends BaseCRUDController<
 
   /** Binds the concrete query DTO so `?allBrands=true` is parsed, and narrows an organization-wide read to the caller's brands. */
   @Get()
+  @ApiKeyReadAccess()
   override async findAll(
     @Req() request: Request,
     @CurrentUser() user: User,
@@ -132,6 +138,7 @@ export class PersonasController extends BaseCRUDController<
 
   @TenantReadPolicy('selected')
   @Get('mentions')
+  @ApiKeyReadAccess()
   async getMentions(
     @CurrentUser() user: User,
     @Query('q') q?: string,
@@ -448,11 +455,8 @@ export class PersonasController extends BaseCRUDController<
   }
 
   /**
-   * Overrides the generic PATCH route to fold in member assignment: when
-   * `memberIds` is present in the body, apply the assignment (replaces the
-   * persona's assigned members) using the same service logic the former
-   * `POST /personas/:id/assign` route used, then delegate the rest of the
-   * update (ownership check, remaining fields) to the base PATCH flow.
+   * `memberIds` in the body replaces the persona's assigned members; the base
+   * PATCH flow does the rest (ownership check, remaining fields).
    */
   @Patch(':id')
   @RequiredScopes(...API_KEY_BRAND_EDIT_SCOPES)
@@ -470,8 +474,7 @@ export class PersonasController extends BaseCRUDController<
         'organizationId',
       );
       const memberIds = validatePersonaMemberIds(updateDto.memberIds);
-      // Applied directly here (not via the generic field patch) because
-      // assignedMembers is a relation set, not a plain scalar update.
+      // A relation set, so the generic field patch cannot write it.
       await this.personasService.assignMembers(personaId, memberIds, orgId);
     }
 

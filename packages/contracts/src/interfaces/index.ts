@@ -1,5 +1,6 @@
 export * from './admin/announcements.interface';
 export * from './admin/community.interface';
+export * from './admin/content-preview.interface';
 export * from './admin/credit-holds.interface';
 export * from './admin/email-performance.interface';
 export * from './admin/event-orders-report.interface';
@@ -202,6 +203,7 @@ export * from './content/newsletter-status.interface';
 export * from './content/output-check.interface';
 export * from './content/persona.interface';
 export * from './content/post.interface';
+export * from './content/post-check.interface';
 export * from './content/post-draft-generation.interface';
 export * from './content/post-follow-up.interface';
 export * from './content/post-platform-edit.interface';

@@ -85,7 +85,7 @@ export const createScopeBoundaryApp = traced(
         const [method, path] = route.split(' ');
         const url = path.replace(/:\w+/g, () => testId('record'));
         const response = await request(app.getHttpServer())
-          [method === 'POST' ? 'post' : 'get'](url)
+          [method.toLowerCase() as 'delete' | 'get' | 'patch' | 'post'](url)
           .set('Authorization', 'Bearer gf_test_key');
         const { message } = response.body as { message?: unknown };
         if (response.status === 401 && message === 'Insufficient permissions') {

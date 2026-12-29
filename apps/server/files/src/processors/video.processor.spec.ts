@@ -1,2028 +1,927 @@
-import os from 'node:os';
-import path from 'node:path';
 import { VideoProcessor } from '@files/processors/video.processor';
 import { ChannelVideoJobService } from '@files/services/channel-video/channel-video-job.service';
-import { VideoCompletionPublisherService } from '@files/services/video-completion/video-completion-publisher.service';
+import type { ClipperReferenceFrameExtractionService } from '@files/services/clipper-reference-frames/clipper-reference-frame-extraction.service';
+import type {
+  HookRemixJobData,
+  HookRemixResult,
+} from '@files/services/hook-remix/hook-remix.interfaces';
+import type { HookRemixService } from '@files/services/hook-remix/hook-remix.service';
 import { VideoMergeJobService } from '@files/services/video-merge/video-merge-job.service';
-import type { VideoJobData } from '@files/shared/interfaces/job.interface';
-import { VideoTransition } from '@genfeedai/contracts';
+import type { YtDlpService } from '@files/services/ytdlp/ytdlp.service';
+import type {
+  JobResult,
+  VideoJobData,
+} from '@files/shared/interfaces/job.interface';
 import {
-  FILE_JOB_TYPES as JOB_TYPES,
-  type FileJobType as JobType,
-} from '@genfeedai/contracts/queue';
-import { RedisService } from '@libs/redis/redis.service';
-import { Test, type TestingModule } from '@nestjs/testing';
+  createMediaWorld,
+  createVideoJob,
+  type MediaWorld,
+} from '@files/shared/testing/media-world.testing';
+import { FILE_JOB_TYPES as JOB_TYPES } from '@genfeedai/contracts/queue';
 import type { Job } from 'bullmq';
-import type { Mock } from 'vitest';
 
-// Mock fs module
-vi.mock('fs', () => {
-  const fsMock = {
-    existsSync: vi.fn().mockReturnValue(true),
-    mkdirSync: vi.fn(),
-    statSync: vi.fn().mockReturnValue({ size: 4096 }),
-    writeFileSync: vi.fn(),
-  };
-  // `font-file.util` reads the default export (`import fs from 'node:fs'`).
-  return { ...fsMock, default: fsMock };
-});
+const SOURCE = { s3Key: 'ingredients/videos/source' };
+const SRT = '1\n00:00:00,000 --> 00:00:05,000\nHello';
+const YOUTUBE_URL = 'https://www.youtube.com/watch?v=test';
+const REMOTE_URL = 'https://media.example.test/library-video.mp4';
+const TEN_GIGABYTES = 10 * 1024 * 1024 * 1024;
 
-// Mock services
-class MockFFmpegService {
-  constructorName = 'MockFFmpegService';
-  loggerService = {} as unknown;
-  binaryValidationService = {} as unknown;
-  resizeVideo = vi.fn().mockResolvedValue(undefined);
-  getTempPath = vi.fn((type: string, id: string) => `/tmp/${type}-${id}`);
-  cleanupTempFiles = vi.fn();
-  removeTempDir = vi.fn();
-  executeFFmpeg = vi.fn();
-  validateBinary = vi.fn();
-  getFFmpegVersion = vi.fn();
-  checkFFmpegAvailability = vi.fn();
-  processVideo = vi.fn();
-  extractThumbnail = vi.fn();
-  getVideoInfo = vi.fn();
-  convertFormat = vi.fn();
-  mergeVideos = vi.fn().mockResolvedValue(undefined);
-  mergeVideosWithMusic = vi.fn().mockResolvedValue(undefined);
-  mergeVideosWithTransitions = vi.fn().mockResolvedValue(undefined);
-  addWatermark = vi.fn();
-  trimVideoToDuration = vi.fn().mockResolvedValue(undefined);
-  compressVideo = vi.fn();
-  convertForChannel = vi.fn().mockResolvedValue('output.mp4');
-  adjustVolume = vi.fn();
-  addSubtitle = vi.fn();
-  generatePreview = vi.fn();
-  extractAudio = vi.fn();
-  replaceAudio = vi.fn();
-  rotateVideo = vi.fn();
-  cropVideo = vi.fn();
-  speedUpVideo = vi.fn();
-  slowDownVideo = vi.fn();
-  reverseVideo = vi.fn().mockResolvedValue(undefined);
-  fadeInOut = vi.fn();
-  addTextOverlay = vi.fn().mockResolvedValue(undefined);
-  blurVideo = vi.fn();
-  sharpenVideo = vi.fn();
-  adjustBrightness = vi.fn();
-  adjustContrast = vi.fn();
-  mirrorVideo = vi.fn().mockResolvedValue(undefined);
-  repostVariantVideo = vi.fn().mockResolvedValue(undefined);
-  convertToPortrait = vi.fn().mockResolvedValue(undefined);
-  convertToGif = vi.fn().mockResolvedValue(undefined);
-  addCaptions = vi.fn().mockResolvedValue(undefined);
-  convertVideoToAudio = vi.fn().mockResolvedValue(undefined);
-  getVideoMetadata = vi.fn().mockResolvedValue({
-    codec: 'h264',
-    duration: 10,
-    format: { duration: '10' },
-    fps: 30,
-    height: 1080,
-    streams: [],
-    width: 1920,
-  });
-  probe = vi.fn().mockResolvedValue({
-    format: { duration: '10', size: '1024' },
-    streams: [{ codec_type: 'video', height: 1080, width: 1920 }],
-  });
-}
-
-class MockS3Service {
-  deleteFile = vi.fn().mockResolvedValue(undefined);
-  uploadFile = vi.fn().mockResolvedValue(undefined);
-  downloadFile = vi.fn().mockResolvedValue(undefined);
-  downloadFromUrl = vi.fn().mockResolvedValue(undefined);
-  generateS3Key = vi.fn((type: string, id: string) => `${type}/${id}.mp4`);
-  generateRunScopedKey = vi.fn(
-    (scope: string, keyPath: string) => `${scope}/${keyPath}`,
-  );
-  getPublicUrl = vi.fn((key: string) => `https://s3.amazonaws.com/${key}`);
-}
-
-class MockWebSocketService {
-  emitProgress = vi.fn();
-  emitSuccess = vi.fn();
-  emitError = vi.fn();
-}
-
-class MockLoggerService {
-  log = vi.fn();
-  error = vi.fn();
-  warn = vi.fn();
-  debug = vi.fn();
-}
-
-// Helper to create job data
-const createMockJobData = (
-  overrides: Partial<VideoJobData> = {},
-): VideoJobData => ({
-  createdAt: new Date(),
-  id: 'job-data-123',
-  ingredientId: 'test-ingredient-123',
-  metadata: {
-    websocketUrl: 'ws://localhost',
-    ...overrides.metadata,
+/** Every job type that turns one video into another file, and what it stores. */
+const ENCODES = [
+  {
+    folder: 'videos',
+    name: JOB_TYPES.RESIZE_VIDEO,
+    params: { height: 1080, width: 1920 },
+    stored: 'resize(clip, 1920x1080)',
+    temp: 'resize',
+    type: 'video/mp4',
   },
-  organizationId: 'org-123',
-  params: {
-    height: 1080,
-    s3Key: 'input/video.mp4',
-    width: 1920,
-    ...overrides.params,
+  {
+    folder: 'videos',
+    name: JOB_TYPES.ADD_CAPTIONS,
+    params: { captionContent: 'Hi' },
+    stored: 'captions(clip, srt="Hi")',
+    temp: 'captions',
+    type: 'video/mp4',
   },
-  room: 'test-room',
-  type: JOB_TYPES.RESIZE_VIDEO as JobType,
-  userId: 'user-123',
-  ...overrides,
-});
+  {
+    folder: 'gifs',
+    name: JOB_TYPES.VIDEO_TO_GIF,
+    params: { fps: 15, width: 480 },
+    stored: 'gif(clip, fps=15, width=480)',
+    temp: 'gif',
+    type: 'image/gif',
+  },
+  {
+    folder: 'videos',
+    name: JOB_TYPES.REVERSE_VIDEO,
+    params: {},
+    stored: 'reverse(clip)',
+    temp: 'reverse',
+    type: 'video/mp4',
+  },
+  {
+    folder: 'videos',
+    name: JOB_TYPES.MIRROR_VIDEO,
+    params: {},
+    stored: 'mirror(clip)',
+    temp: 'mirror',
+    type: 'video/mp4',
+  },
+  {
+    folder: 'videos',
+    name: JOB_TYPES.REPOST_VARIANT_VIDEO,
+    params: { isMirrored: true, speed: 1.1, trimStartSeconds: 2, zoom: 1.05 },
+    stored:
+      'variant(clip, isMirrored=true, speed=1.1, trimStartSeconds=2, zoom=1.05)',
+    temp: 'repost-variant',
+    type: 'video/mp4',
+  },
+  {
+    folder: 'videos',
+    name: JOB_TYPES.ADD_TEXT_OVERLAY,
+    params: { position: 'top', text: 'Hello World' },
+    stored: 'overlay(clip, "Hello World", montserrat-bold.ttf, top)',
+    temp: 'overlay',
+    type: 'video/mp4',
+  },
+  {
+    folder: 'videos',
+    name: JOB_TYPES.CONVERT_TO_PORTRAIT,
+    params: { framingMode: 'contain-blur', height: 1280, width: 720 },
+    stored: 'portrait(clip, 720x1280, contain-blur)',
+    temp: 'portrait',
+    type: 'video/mp4',
+  },
+] as const;
 
-// Helper to create mock job
-const createMockJob = <T = VideoJobData>(
-  name: string,
-  data: T,
-  id = 'job-123',
-  overrides: Partial<Job<T>> = {},
-): Job<T> =>
-  ({
-    attemptsMade: 0,
-    data,
-    id,
-    name,
-    opts: { attempts: 3 },
-    ...overrides,
-  }) as unknown as Job<T>;
+/** The jobs whose finished state reaches the API through the completion queue. */
+const REPORTED = [
+  JOB_TYPES.RESIZE_VIDEO,
+  JOB_TYPES.REVERSE_VIDEO,
+  JOB_TYPES.MIRROR_VIDEO,
+  JOB_TYPES.REPOST_VARIANT_VIDEO,
+  JOB_TYPES.ADD_TEXT_OVERLAY,
+  JOB_TYPES.CONVERT_FOR_CHANNEL,
+] as const;
+
+const CHANNEL_TARGET = {
+  audioBitrate: 128_000,
+  maxVideoBitrate: 20_000_000,
+  maxWidth: 1920,
+};
 
 describe('VideoProcessor', () => {
+  let world: MediaWorld;
   let processor: VideoProcessor;
-  let clipperReferenceFrameExtractionService: {
-    extract: ReturnType<typeof vi.fn>;
-  };
-  let hookRemixService: {
-    processHookRemix: ReturnType<typeof vi.fn>;
-  };
-  let ffmpegService: MockFFmpegService;
-  let s3Service: MockS3Service;
-  let webSocketService: MockWebSocketService;
-  let loggerService: MockLoggerService;
-  let redisService: RedisService;
-  let completionPublisher: { publish: Mock };
-  const ytDlpService = {
-    downloadVideo: vi.fn().mockResolvedValue('/tmp/audio-test/input.mp4'),
-  };
+  let hookRemixes: HookRemixJobData[];
+  let hookRemixResult: HookRemixResult;
+  let youtubeLimits: Array<number | undefined>;
 
-  beforeEach(async () => {
-    ffmpegService = new MockFFmpegService();
-    s3Service = new MockS3Service();
-    webSocketService = new MockWebSocketService();
-    loggerService = new MockLoggerService();
+  const run = (job: Job<VideoJobData>) =>
+    processor.process(job) as Promise<JobResult>;
+  /** The object a job stored for its own ingredient. */
+  const output = (job: Job<VideoJobData>, folder = 'videos') =>
+    world.storedFiles()[`ingredients/${folder}/${job.data.ingredientId}`];
 
-    hookRemixService = {
-      processHookRemix: vi.fn().mockResolvedValue({ success: true }),
-    };
+  beforeEach(() => {
+    world = createMediaWorld();
+    world.store(SOURCE.s3Key, 'clip');
+    world.web.set(REMOTE_URL, 'remote clip');
+    world.web.set(YOUTUBE_URL, 'youtube clip');
+    hookRemixes = [];
+    hookRemixResult = { success: true };
+    youtubeLimits = [];
 
-    const mockRedisService = {
-      publish: vi.fn().mockResolvedValue(1),
-      subscribe: vi.fn(),
-    };
-
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        {
-          provide: 'FFmpegService',
-          useValue: ffmpegService,
-        },
-        {
-          provide: 'S3Service',
-          useValue: s3Service,
-        },
-        {
-          provide: 'WebSocketService',
-          useValue: webSocketService,
-        },
-        {
-          provide: RedisService,
-          useValue: mockRedisService,
-        },
-      ],
-    }).compile();
-
-    redisService = module.get(RedisService);
-    completionPublisher = { publish: vi.fn().mockResolvedValue(undefined) };
-
-    const videoMergeJobService = new VideoMergeJobService(
-      ffmpegService as unknown as never,
-      s3Service as unknown as never,
-      webSocketService as unknown as never,
-      redisService,
-      loggerService as unknown as never,
-    );
-    clipperReferenceFrameExtractionService = {
-      extract: vi.fn().mockResolvedValue({
-        candidates: [],
-        diagnostics: [],
-        schemaVersion: 1,
-        selectedCandidateId: null,
-        status: 'unavailable',
-      }),
-    };
-
-    // VideoProcessor constructor order: FFmpegService, HookRemixService,
-    // VideoMergeJobService, S3Service, WebSocketService,
-    // VideoCompletionPublisherService, LoggerService, reference extraction, YtDlpService,
-    // ChannelVideoJobService
-    const publisher = Object.assign(
-      new VideoCompletionPublisherService(
-        {} as never,
-        loggerService as unknown as never,
-      ),
-      completionPublisher,
-    );
+    const { completions, ffmpeg, logger, redis, s3, websocket } =
+      world.services;
     processor = new VideoProcessor(
-      ffmpegService as unknown as never,
-      hookRemixService as unknown as never,
-      videoMergeJobService,
-      s3Service as unknown as never,
-      webSocketService as unknown as never,
-      publisher,
-      loggerService as unknown as never,
-      clipperReferenceFrameExtractionService as never,
-      ytDlpService as never,
-      new ChannelVideoJobService(
-        ffmpegService as unknown as never,
-        s3Service as unknown as never,
-        webSocketService as unknown as never,
-        publisher,
-        loggerService as unknown as never,
-      ),
+      ffmpeg,
+      {
+        processHookRemix: async (data: HookRemixJobData) => {
+          hookRemixes.push(data);
+          return hookRemixResult;
+        },
+      } as unknown as HookRemixService,
+      new VideoMergeJobService(ffmpeg, s3, websocket, redis, logger),
+      s3,
+      websocket,
+      completions,
+      logger,
+      {
+        extract: async (input: unknown) => ({ requested: input }),
+      } as unknown as ClipperReferenceFrameExtractionService,
+      {
+        downloadVideo: async (
+          url: string,
+          destination: string,
+          options?: { maxDurationSeconds?: number },
+        ) => {
+          youtubeLimits.push(options?.maxDurationSeconds);
+          await s3.downloadFromUrl(url, destination);
+          return destination;
+        },
+      } as unknown as YtDlpService,
+      new ChannelVideoJobService(ffmpeg, s3, websocket, completions, logger),
     );
   });
 
   afterEach(() => {
-    vi.clearAllMocks();
+    world.removeTempDirectories();
   });
 
-  // ==========================================================================
-  // Initialization
-  // ==========================================================================
-  describe('initialization', () => {
-    it('should be defined', () => {
-      expect(processor).toBeDefined();
-    });
+  describe.each(ENCODES)(
+    '$name',
+    ({ folder, name, params, stored, temp, type }) => {
+      const createJob = (options?: Parameters<typeof createVideoJob>[2]) =>
+        createVideoJob(name, { ...SOURCE, ...params }, options);
 
-    it('should have all required dependencies', () => {
-      expect(ffmpegService).toBeDefined();
-      expect(s3Service).toBeDefined();
-      expect(webSocketService).toBeDefined();
-      expect(loggerService).toBeDefined();
-      expect(redisService).toBeDefined();
-    });
-  });
+      it('stores the encoded file and tells the browser where it is', async () => {
+        const job = createJob();
+        const key = `ingredients/${folder}/${job.data.ingredientId}`;
 
-  // ==========================================================================
-  // process() - Job Router
-  // ==========================================================================
-  describe('process', () => {
-    it('should route MERGE_VIDEOS job correctly', async () => {
-      const data = createMockJobData({
-        params: { sourceIds: ['id1', 'id2'] },
+        const result = await run(job);
+
+        expect(result).toMatchObject({ s3Key: key, success: true });
+        expect(output(job, folder)).toBe(stored);
+        expect(world.storedType(key)).toBe(type);
+        expect(world.noticesOf('success')).toEqual([
+          {
+            kind: 'success',
+            message: {
+              ingredientId: job.data.ingredientId,
+              s3Key: key,
+              url: `https://cdn.test/${key}`,
+            },
+            path: job.data.metadata.websocketUrl,
+            room: 'room-1',
+            userId: 'user-1',
+          },
+        ]);
+        expect(world.noticesOf('progress')).toMatchObject([
+          { message: { percent: 50 }, room: 'room-1', userId: 'user-1' },
+        ]);
       });
-      const job = createMockJob(JOB_TYPES.MERGE_VIDEOS, data);
 
-      await processor.process(job);
+      it('leaves the output on disk for the API to upload, without the input', async () => {
+        const job = createJob();
 
-      expect(loggerService.log).toHaveBeenCalledWith(
-        expect.stringContaining('Processing video job'),
-      );
-    });
+        const result = await run(job);
 
-    it('should route RESIZE_VIDEO job correctly', async () => {
-      const job = createMockJob(JOB_TYPES.RESIZE_VIDEO, createMockJobData());
-
-      await processor.process(job);
-
-      expect(ffmpegService.resizeVideo).toHaveBeenCalled();
-    });
-
-    it('should route ADD_CAPTIONS job correctly', async () => {
-      const data = createMockJobData({
-        params: { captionContent: 'Test captions' },
-      });
-      const job = createMockJob(
-        JOB_TYPES.ADD_CAPTIONS,
-        data,
-        'raw-cut-caption-clip-1',
-      );
-
-      await processor.process(job);
-
-      expect(ffmpegService.addCaptions).toHaveBeenCalled();
-    });
-
-    it('should route VIDEO_TO_GIF job correctly', async () => {
-      const job = createMockJob(JOB_TYPES.VIDEO_TO_GIF, createMockJobData());
-
-      await processor.process(job);
-
-      expect(ffmpegService.convertToGif).toHaveBeenCalled();
-    });
-
-    it('should route REVERSE_VIDEO job correctly', async () => {
-      const job = createMockJob(JOB_TYPES.REVERSE_VIDEO, createMockJobData());
-
-      await processor.process(job);
-
-      expect(ffmpegService.reverseVideo).toHaveBeenCalled();
-    });
-
-    it('should route MIRROR_VIDEO job correctly', async () => {
-      const job = createMockJob(JOB_TYPES.MIRROR_VIDEO, createMockJobData());
-
-      await processor.process(job);
-
-      expect(ffmpegService.mirrorVideo).toHaveBeenCalled();
-    });
-
-    it('should route TRIM_VIDEO job correctly', async () => {
-      const data = createMockJobData({
-        params: { endTime: 10, startTime: 0 },
-      });
-      const job = createMockJob(JOB_TYPES.TRIM_VIDEO, data);
-
-      await processor.process(job);
-
-      expect(ffmpegService.trimVideoToDuration).toHaveBeenCalled();
-    });
-
-    it('should route ADD_TEXT_OVERLAY job correctly', async () => {
-      const data = createMockJobData({ params: { text: 'Hello' } });
-      const job = createMockJob(JOB_TYPES.ADD_TEXT_OVERLAY, data);
-
-      await processor.process(job);
-
-      expect(ffmpegService.addTextOverlay).toHaveBeenCalled();
-    });
-
-    it('should route CONVERT_TO_PORTRAIT job correctly', async () => {
-      const job = createMockJob(
-        JOB_TYPES.CONVERT_TO_PORTRAIT,
-        createMockJobData(),
-      );
-
-      await processor.process(job);
-
-      expect(ffmpegService.convertToPortrait).toHaveBeenCalled();
-    });
-
-    it('should route VIDEO_TO_AUDIO job correctly', async () => {
-      const job = createMockJob(JOB_TYPES.VIDEO_TO_AUDIO, createMockJobData());
-
-      await processor.process(job);
-
-      expect(ffmpegService.convertVideoToAudio).toHaveBeenCalled();
-    });
-
-    it('should route EXTRACT_REFERENCE_FRAMES job correctly', async () => {
-      const data = createMockJobData({
-        params: {
-          inputPath: 'https://www.youtube.com/watch?v=test',
-          timestamps: [10],
-        },
-      });
-      const job = createMockJob(JOB_TYPES.EXTRACT_REFERENCE_FRAMES, data);
-
-      await processor.process(job);
-
-      expect(
-        clipperReferenceFrameExtractionService.extract,
-      ).toHaveBeenCalledWith({
-        organizationId: 'org-123',
-        projectId: 'test-ingredient-123',
-        sourceUrl: 'https://www.youtube.com/watch?v=test',
-        timestamps: [10],
-      });
-    });
-
-    it.each(['extract-frames', 'get-video-metadata'])(
-      'fails a queued %s job without running it',
-      async (name) => {
-        const job = createMockJob(name, createMockJobData());
-
-        await expect(processor.process(job)).rejects.toThrow(
-          `Unknown video job type: ${name}`,
+        const file = folder === 'gifs' ? 'output.gif' : 'output.mp4';
+        expect(world.filesLeft(temp, job.data.ingredientId)).toEqual([file]);
+        expect(result.outputPath).toMatch(
+          new RegExp(`${temp}/${job.data.ingredientId}/${file}$`),
         );
-        expect(s3Service.downloadFile).not.toHaveBeenCalled();
-      },
-    );
-
-    it('should throw error for unknown job type', async () => {
-      const job = createMockJob('UNKNOWN_JOB_TYPE', createMockJobData());
-
-      await expect(processor.process(job)).rejects.toThrow(
-        'Unknown video job type: UNKNOWN_JOB_TYPE',
-      );
-    });
-  });
-
-  // ==========================================================================
-  // handleResize
-  // ==========================================================================
-  describe('handleResize', () => {
-    const mockJobData = createMockJobData();
-    const mockJob = createMockJob(JOB_TYPES.RESIZE_VIDEO, mockJobData);
-
-    it('should handle resize job successfully', async () => {
-      const result = await processor.handleResize(mockJob);
-
-      expect(result).toBeDefined();
-      expect(result.success).toBe(true);
-      expect(s3Service.downloadFile).toHaveBeenCalled();
-      expect(ffmpegService.resizeVideo).toHaveBeenCalled();
-      expect(s3Service.uploadFile).toHaveBeenCalled();
-      expect(webSocketService.emitSuccess).toHaveBeenCalled();
-      expect(completionPublisher.publish).toHaveBeenCalledWith(
-        expect.objectContaining({
-          ingredientId: mockJobData.ingredientId,
-          status: 'completed',
-        }),
-      );
-    });
-
-    it('should download from URL when inputPath provided', async () => {
-      const data = createMockJobData({
-        params: {
-          inputPath: 'https://example.com/video.mp4',
-          s3Key: undefined,
-        },
       });
-      const job = createMockJob(JOB_TYPES.RESIZE_VIDEO, data);
 
-      await processor.handleResize(job);
+      it('reads the source from its address when it has no stored key', async () => {
+        const job = createVideoJob(name, { ...params, inputPath: REMOTE_URL });
 
-      expect(s3Service.downloadFromUrl).toHaveBeenCalled();
-    });
+        await run(job);
 
-    it('should handle errors during resize', async () => {
-      const error = new Error('Resize failed');
-      s3Service.downloadFile.mockRejectedValue(error);
-      const finalJob = createMockJob(
-        JOB_TYPES.RESIZE_VIDEO,
-        mockJobData,
-        'job-123',
-        { attemptsMade: 2 },
-      );
-
-      await expect(processor.handleResize(finalJob)).rejects.toThrow(
-        'Resize failed',
-      );
-
-      expect(webSocketService.emitError).toHaveBeenCalled();
-      expect(completionPublisher.publish).toHaveBeenCalledTimes(1);
-      expect(completionPublisher.publish).toHaveBeenCalledWith(
-        expect.objectContaining({
-          error: 'Resize failed',
-          ingredientId: mockJobData.ingredientId,
-          status: 'failed',
-        }),
-      );
-    });
-
-    it('does not publish a failed completion before retries are exhausted', async () => {
-      s3Service.downloadFile.mockRejectedValue(new Error('Resize failed'));
-
-      await expect(processor.handleResize(mockJob)).rejects.toThrow(
-        'Resize failed',
-      );
-
-      expect(completionPublisher.publish).not.toHaveBeenCalled();
-    });
-
-    it('should emit progress updates during processing', async () => {
-      ffmpegService.resizeVideo.mockImplementation(
-        (_input, _output, _width, _height, onProgress) => {
-          if (onProgress) {
-            onProgress({ percent: 50 });
-          }
-          return Promise.resolve();
-        },
-      );
-
-      await processor.handleResize(mockJob);
-
-      expect(webSocketService.emitProgress).toHaveBeenCalled();
-    });
-
-    it('should cleanup temp files after processing', async () => {
-      await processor.handleResize(mockJob);
-
-      expect(ffmpegService.cleanupTempFiles).toHaveBeenCalledWith(
-        `/tmp/resize-${mockJobData.ingredientId}/input.mp4`,
-      );
-    });
-
-    it('should use default dimensions when not provided', async () => {
-      const data = createMockJobData({
-        params: { height: undefined, s3Key: 'test.mp4', width: undefined },
+        expect(output(job, folder)).toBe(stored.replace('clip', 'remote clip'));
       });
-      const job = createMockJob(JOB_TYPES.RESIZE_VIDEO, data);
 
-      await processor.handleResize(job);
+      it('stores nothing and reports the error when the encode fails', async () => {
+        const job = createJob();
+        world.fail('encode', 'ffmpeg died');
 
-      expect(ffmpegService.resizeVideo).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.any(String),
-        1080,
-        1920,
-        expect.any(Function),
-      );
-    });
-  });
+        await expect(run(job)).rejects.toThrow('ffmpeg died');
 
-  // ==========================================================================
-  // channel conversion
-  // ==========================================================================
-  describe('channel conversion', () => {
-    const channelVideoTarget = {
-      audioBitrate: 128_000,
-      maxVideoBitrate: 20_000_000,
-      maxWidth: 1920,
+        expect(output(job, folder)).toBeUndefined();
+        expect(world.filesLeft(temp, job.data.ingredientId)).toEqual([]);
+        expect(world.noticesOf('success')).toEqual([]);
+        expect(world.noticesOf('error')).toEqual([
+          {
+            kind: 'error',
+            message: 'ffmpeg died',
+            path: job.data.metadata.websocketUrl,
+            room: 'room-1',
+            userId: 'user-1',
+          },
+        ]);
+      });
+    },
+  );
+
+  it('shows half way when ffmpeg reports progress without a percentage', async () => {
+    world.progress = {
+      bitrate: '900k',
+      fps: 25,
+      frames: 100,
+      q: 28,
+      size: '1kB',
+      speed: '1x',
+      time: '00:00:05',
     };
 
-    it('encodes to the requested limits and stores the copy', async () => {
-      const data = createMockJobData({
-        params: { channelVideoTarget, s3Key: 'ingredients/videos/source' },
-      });
+    await run(createVideoJob(JOB_TYPES.RESIZE_VIDEO, SOURCE));
 
-      const result = await processor.process(
-        createMockJob(JOB_TYPES.CONVERT_FOR_CHANNEL, data),
-      );
-
-      expect(ffmpegService.convertForChannel).toHaveBeenCalledWith(
-        expect.stringContaining('input.mp4'),
-        expect.stringContaining('output.mp4'),
-        channelVideoTarget,
-        expect.any(Function),
-      );
-      expect(result).toMatchObject({ success: true });
-      expect(s3Service.uploadFile).toHaveBeenCalled();
-    });
-
-    it('fails without storing anything when the encode fails', async () => {
-      ffmpegService.convertForChannel.mockRejectedValueOnce(
-        new Error('encode failed'),
-      );
-      const data = createMockJobData({
-        params: { channelVideoTarget, s3Key: 'ingredients/videos/source' },
-      });
-
-      await expect(
-        processor.process(createMockJob(JOB_TYPES.CONVERT_FOR_CHANNEL, data)),
-      ).rejects.toThrow('encode failed');
-      expect(s3Service.uploadFile).not.toHaveBeenCalled();
-    });
+    expect(world.noticesOf('progress')).toMatchObject([
+      { message: { frames: 100, percent: 50, time: '00:00:05' } },
+    ]);
   });
 
-  // ==========================================================================
-  // handleMerge
-  // ==========================================================================
-  describe('handleMerge', () => {
-    const mockJobData = createMockJobData({
-      params: {
-        sourceIds: ['source1', 'source2', 'source3'],
-      },
-    });
-    const mockJob = createMockJob(JOB_TYPES.MERGE_VIDEOS, mockJobData);
+  it.each([
+    [JOB_TYPES.RESIZE_VIDEO, 'resize(clip, 1080x1920)'],
+    [JOB_TYPES.CONVERT_TO_PORTRAIT, 'portrait(clip, 1080x1920)'],
+    [
+      JOB_TYPES.ADD_TEXT_OVERLAY,
+      'overlay(clip, "", montserrat-bold.ttf, bottom)',
+    ],
+  ])('%s falls back to its defaults', async (name, stored) => {
+    const job = createVideoJob(name, SOURCE);
 
-    it('should merge videos successfully', async () => {
-      const result = await processor.handleMerge(mockJob);
+    await run(job);
 
-      expect(result).toBeDefined();
-      expect(result.success).toBe(true);
-      expect(s3Service.downloadFile).toHaveBeenCalledTimes(3);
-      expect(ffmpegService.mergeVideos).toHaveBeenCalled();
-      expect(s3Service.uploadFile).toHaveBeenCalled();
-      expect(webSocketService.emitSuccess).toHaveBeenCalled();
-    });
-
-    it('should merge videos with music when music param provided', async () => {
-      const data = createMockJobData({
-        params: {
-          isMuteVideoAudio: true,
-          music: 'music-id',
-          musicVolume: 0.1,
-          sourceIds: ['source1', 'source2'],
-        },
-      });
-      const job = createMockJob(JOB_TYPES.MERGE_VIDEOS, data);
-
-      await processor.handleMerge(job);
-
-      expect(s3Service.downloadFile).toHaveBeenCalledTimes(3); // 2 videos + 1 music
-      expect(ffmpegService.mergeVideosWithMusic).toHaveBeenCalled();
-    });
-
-    it('should merge videos with transitions when transition param provided', async () => {
-      const data = createMockJobData({
-        params: {
-          sourceIds: ['source1', 'source2'],
-          transition: VideoTransition.FADE,
-          transitionDuration: 0.5,
-        },
-      });
-      const job = createMockJob(JOB_TYPES.MERGE_VIDEOS, data);
-
-      await processor.handleMerge(job);
-
-      expect(ffmpegService.mergeVideosWithTransitions).toHaveBeenCalled();
-    });
-
-    it('should not use transition when set to none', async () => {
-      const data = createMockJobData({
-        params: {
-          sourceIds: ['source1', 'source2'],
-          transition: VideoTransition.NONE,
-        },
-      });
-      const job = createMockJob(JOB_TYPES.MERGE_VIDEOS, data);
-
-      await processor.handleMerge(job);
-
-      expect(ffmpegService.mergeVideos).toHaveBeenCalled();
-      expect(ffmpegService.mergeVideosWithTransitions).not.toHaveBeenCalled();
-    });
-
-    it('should resize after merge when isResizeEnabled is true', async () => {
-      const data = createMockJobData({
-        params: {
-          height: 1920,
-          isResizeEnabled: true,
-          sourceIds: ['source1', 'source2'],
-          width: 1080,
-        },
-      });
-      const job = createMockJob(JOB_TYPES.MERGE_VIDEOS, data);
-
-      await processor.handleMerge(job);
-
-      expect(ffmpegService.convertToPortrait).toHaveBeenCalled();
-    });
-
-    it('should handle music download failure gracefully', async () => {
-      const data = createMockJobData({
-        params: {
-          music: 'music-id',
-          sourceIds: ['source1', 'source2'],
-        },
-      });
-      const job = createMockJob(JOB_TYPES.MERGE_VIDEOS, data);
-
-      // First 2 calls for videos succeed, 3rd for music fails
-      s3Service.downloadFile
-        .mockResolvedValueOnce(undefined)
-        .mockResolvedValueOnce(undefined)
-        .mockRejectedValueOnce(new Error('Music not found'));
-
-      await processor.handleMerge(job);
-
-      // Should continue with merge without music
-      expect(ffmpegService.mergeVideos).toHaveBeenCalled();
-      expect(ffmpegService.mergeVideosWithMusic).not.toHaveBeenCalled();
-    });
-
-    it('should handle merge errors', async () => {
-      const error = new Error('Merge failed');
-      ffmpegService.mergeVideos.mockRejectedValue(error);
-
-      await expect(processor.handleMerge(mockJob)).rejects.toThrow(
-        'Merge failed',
-      );
-
-      expect(webSocketService.emitError).toHaveBeenCalled();
-      expect(redisService.publish).toHaveBeenCalledWith(
-        'background-task-update',
-        expect.objectContaining({
-          status: 'failed',
-        }),
-      );
-    });
-
-    it('should emit background task updates', async () => {
-      await processor.handleMerge(mockJob);
-
-      expect(redisService.publish).toHaveBeenCalledWith(
-        'background-task-update',
-        expect.objectContaining({
-          status: 'processing',
-        }),
-      );
-      expect(redisService.publish).toHaveBeenCalledWith(
-        'background-task-update',
-        expect.objectContaining({
-          status: 'completed',
-        }),
-      );
-    });
-
-    it('should skip background task updates when no userId', async () => {
-      const data = createMockJobData({
-        userId: undefined as unknown as string,
-        params: { sourceIds: ['source1'] },
-      });
-      const job = createMockJob(JOB_TYPES.MERGE_VIDEOS, data);
-
-      await processor.handleMerge(job);
-
-      // Should not emit background task updates
-      expect(redisService.publish).not.toHaveBeenCalledWith(
-        'background-task-update',
-        expect.anything(),
-      );
-    });
+    expect(output(job)).toBe(stored);
   });
 
-  // ==========================================================================
-  // handleAddCaptions
-  // ==========================================================================
-  describe('handleAddCaptions', () => {
-    it('should add captions successfully', async () => {
-      const data = createMockJobData({
-        params: { captionContent: '1\n00:00:00,000 --> 00:00:05,000\nHello' },
-      });
-      const job = createMockJob(
-        JOB_TYPES.ADD_CAPTIONS,
-        data,
-        'raw-cut-caption-clip-1',
-      );
-
-      const result = await processor.handleAddCaptions(job);
-
-      expect(result.success).toBe(true);
-      expect(result).toEqual(
-        expect.objectContaining({
-          jobId: 'raw-cut-caption-clip-1',
-          jobType: JOB_TYPES.ADD_CAPTIONS,
-          url: expect.any(String),
-        }),
-      );
-      expect(ffmpegService.addCaptions).toHaveBeenCalled();
-      expect(webSocketService.emitSuccess).toHaveBeenCalled();
-      expect(completionPublisher.publish).toHaveBeenCalledWith(
-        expect.objectContaining({
-          ingredientId: data.ingredientId,
-          result: expect.objectContaining({
-            jobId: 'raw-cut-caption-clip-1',
-            jobType: JOB_TYPES.ADD_CAPTIONS,
-          }),
-          status: 'completed',
-        }),
-      );
+  it.each([
+    ['poppins-bold', 'poppins-bold.ttf'],
+    ['../../etc/passwd', 'montserrat-bold.ttf'],
+  ])('renders overlay text for font %s in %s', async (fontFamily, file) => {
+    const job = createVideoJob(JOB_TYPES.ADD_TEXT_OVERLAY, {
+      ...SOURCE,
+      fontFamily,
+      text: 'Hi',
     });
 
-    it('reports the size of the captioned file it uploaded', async () => {
-      const data = createMockJobData({
-        params: { captionContent: '1\n00:00:00,000 --> 00:00:05,000\nHello' },
-      });
+    await run(job);
 
-      const result = await processor.handleAddCaptions(
-        createMockJob(JOB_TYPES.ADD_CAPTIONS, data, 'captions-1'),
-      );
-
-      expect(result.size).toBe(4096);
-    });
-
-    it('mutes the captioned output when asked', async () => {
-      const data = createMockJobData({
-        params: {
-          captionContent: '1\n00:00:00,000 --> 00:00:05,000\nHello',
-          isMuteVideoAudio: true,
-        },
-      });
-
-      await processor.handleAddCaptions(
-        createMockJob(JOB_TYPES.ADD_CAPTIONS, data, 'captions-1'),
-      );
-
-      expect(ffmpegService.addCaptions).toHaveBeenCalledWith(
-        expect.stringContaining('input.mp4'),
-        expect.stringContaining('output.mp4'),
-        expect.stringContaining('captions.srt'),
-        expect.any(Function),
-        { muteVideoAudio: true },
-      );
-    });
-
-    it('only strips audio when muting without captions', async () => {
-      const data = createMockJobData({
-        params: { captionContent: '', isMuteVideoAudio: true },
-      });
-
-      await processor.handleAddCaptions(
-        createMockJob(JOB_TYPES.ADD_CAPTIONS, data, 'captions-1'),
-      );
-
-      expect(ffmpegService.addCaptions).toHaveBeenCalledWith(
-        expect.stringContaining('input.mp4'),
-        expect.stringContaining('output.mp4'),
-        undefined,
-        expect.any(Function),
-        { muteVideoAudio: true },
-      );
-    });
-
-    it('should handle caption errors', async () => {
-      const data = createMockJobData({ params: { captionContent: '' } });
-      const job = createMockJob(
-        JOB_TYPES.ADD_CAPTIONS,
-        data,
-        'raw-cut-caption-clip-1',
-        { attemptsMade: 2 },
-      );
-      ffmpegService.addCaptions.mockRejectedValue(new Error('Caption failed'));
-
-      await expect(processor.handleAddCaptions(job)).rejects.toThrow();
-      expect(webSocketService.emitError).toHaveBeenCalled();
-      expect(completionPublisher.publish).toHaveBeenCalledWith(
-        expect.objectContaining({
-          ingredientId: data.ingredientId,
-          result: expect.objectContaining({
-            jobId: 'raw-cut-caption-clip-1',
-            jobType: JOB_TYPES.ADD_CAPTIONS,
-          }),
-          status: 'failed',
-        }),
-      );
-    });
-
-    it('does not publish a failed completion before retries are exhausted', async () => {
-      const data = createMockJobData({ params: { captionContent: '' } });
-      const job = createMockJob(
-        JOB_TYPES.ADD_CAPTIONS,
-        data,
-        'raw-cut-caption-clip-1',
-      );
-      ffmpegService.addCaptions.mockRejectedValue(new Error('Caption failed'));
-
-      await expect(processor.handleAddCaptions(job)).rejects.toThrow();
-
-      expect(completionPublisher.publish).not.toHaveBeenCalledWith(
-        expect.objectContaining({ status: 'failed' }),
-      );
-    });
-
-    it('does not publish ordinary ingredient caption jobs as raw-cut completions', async () => {
-      const data = createMockJobData({
-        params: { captionContent: '1\n00:00:00,000 --> 00:00:05,000\nHello' },
-      });
-      const job = createMockJob(JOB_TYPES.ADD_CAPTIONS, data);
-
-      await processor.handleAddCaptions(job);
-
-      expect(completionPublisher.publish).not.toHaveBeenCalledWith(
-        expect.anything(),
-      );
-    });
+    expect(output(job)).toBe(`overlay(clip, "Hi", ${file}, bottom)`);
   });
 
-  // ==========================================================================
-  // handleVideoToGif
-  // ==========================================================================
-  describe('handleVideoToGif', () => {
-    it('should convert video to gif successfully', async () => {
-      const data = createMockJobData({
-        params: { fps: 15, width: 480 },
-      });
-      const job = createMockJob(JOB_TYPES.VIDEO_TO_GIF, data);
+  describe.each(REPORTED)('completion of %s (#10881)', (name) => {
+    const params = { ...SOURCE, channelVideoTarget: CHANNEL_TARGET };
 
-      const result = await processor.handleVideoToGif(job);
+    it('is queued for the API with the stored file', async () => {
+      const job = createVideoJob(name, params);
+      const key = `ingredients/videos/${job.data.ingredientId}`;
 
-      expect(result.success).toBe(true);
-      expect(ffmpegService.convertToGif).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.any(String),
-        { fps: 15, width: 480 },
-        expect.any(Function),
-      );
-      expect(s3Service.generateS3Key).toHaveBeenCalledWith(
-        'gifs',
-        expect.any(String),
-      );
-      expect(s3Service.uploadFile).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.any(String),
-        'image/gif',
-      );
-    });
+      const result = await run(job);
 
-    it('should handle gif conversion errors', async () => {
-      const job = createMockJob(JOB_TYPES.VIDEO_TO_GIF, createMockJobData());
-      ffmpegService.convertToGif.mockRejectedValue(new Error('GIF failed'));
-
-      await expect(processor.handleVideoToGif(job)).rejects.toThrow(
-        'GIF failed',
-      );
-      expect(webSocketService.emitError).toHaveBeenCalled();
-    });
-  });
-
-  // ==========================================================================
-  // handleReverse
-  // ==========================================================================
-  describe('handleReverse', () => {
-    it('should reverse video successfully', async () => {
-      const job = createMockJob(JOB_TYPES.REVERSE_VIDEO, createMockJobData());
-
-      const result = await processor.handleReverse(job);
-
-      expect(result.success).toBe(true);
-      expect(ffmpegService.reverseVideo).toHaveBeenCalled();
-      expect(ffmpegService.cleanupTempFiles).toHaveBeenCalledWith(
-        expect.stringMatching(/reverse-.*\/input\.mp4$/),
-      );
-    });
-
-    it('should handle reverse errors', async () => {
-      const job = createMockJob(JOB_TYPES.REVERSE_VIDEO, createMockJobData());
-      ffmpegService.reverseVideo.mockRejectedValue(new Error('Reverse failed'));
-
-      await expect(processor.handleReverse(job)).rejects.toThrow(
-        'Reverse failed',
-      );
-    });
-  });
-
-  // ==========================================================================
-  // Durable completion of reverse, mirror and text overlay (#10881)
-  // ==========================================================================
-  describe.each([
-    {
-      handler: 'handleReverse',
-      mock: () => ffmpegService.reverseVideo,
-      type: JOB_TYPES.REVERSE_VIDEO,
-    },
-    {
-      handler: 'handleMirror',
-      mock: () => ffmpegService.mirrorVideo,
-      type: JOB_TYPES.MIRROR_VIDEO,
-    },
-    {
-      handler: 'handleTextOverlay',
-      mock: () => ffmpegService.addTextOverlay,
-      type: JOB_TYPES.ADD_TEXT_OVERLAY,
-    },
-  ] as const)('$handler queues its completion', ({ handler, mock, type }) => {
-    it('stores the completed event so an API restart cannot lose it', async () => {
-      const data = createMockJobData({ params: { text: 'Hi' } });
-
-      await processor[handler](createMockJob(type, data));
-
-      expect(completionPublisher.publish).toHaveBeenCalledTimes(1);
-      expect(completionPublisher.publish).toHaveBeenCalledWith(
-        expect.objectContaining({
-          ingredientId: data.ingredientId,
-          organizationId: data.organizationId,
-          result: expect.objectContaining({ s3Key: expect.any(String) }),
-          status: 'completed',
-          userId: data.userId,
-        }),
-      );
-    });
-
-    it('fails the job again when the completed event was not stored', async () => {
-      completionPublisher.publish.mockRejectedValueOnce(
-        new Error('redis down'),
-      );
-
-      await expect(
-        processor[handler](createMockJob(type, createMockJobData())),
-      ).rejects.toThrow('redis down');
-    });
-
-    it('queues one failed event, on the last attempt only', async () => {
-      const data = createMockJobData();
-      mock().mockRejectedValue(new Error('ffmpeg failed'));
-
-      await expect(
-        processor[handler](createMockJob(type, data)),
-      ).rejects.toThrow('ffmpeg failed');
-      expect(completionPublisher.publish).not.toHaveBeenCalled();
-
-      await expect(
-        processor[handler](
-          createMockJob(type, data, 'job-123', { attemptsMade: 2 }),
-        ),
-      ).rejects.toThrow('ffmpeg failed');
-      expect(completionPublisher.publish).toHaveBeenCalledTimes(1);
-      expect(completionPublisher.publish).toHaveBeenCalledWith(
-        expect.objectContaining({
-          error: 'ffmpeg failed',
-          ingredientId: data.ingredientId,
-          status: 'failed',
-        }),
-      );
-    });
-  });
-
-  // ==========================================================================
-  // handleMirror
-  // ==========================================================================
-  describe('handleMirror', () => {
-    it('should mirror video successfully', async () => {
-      const job = createMockJob(JOB_TYPES.MIRROR_VIDEO, createMockJobData());
-
-      const result = await processor.handleMirror(job);
-
-      expect(result.success).toBe(true);
-      expect(ffmpegService.mirrorVideo).toHaveBeenCalled();
-      expect(ffmpegService.cleanupTempFiles).toHaveBeenCalledWith(
-        expect.stringMatching(/mirror-.*\/input\.mp4$/),
-      );
-    });
-
-    it('should handle mirror errors', async () => {
-      const job = createMockJob(JOB_TYPES.MIRROR_VIDEO, createMockJobData());
-      ffmpegService.mirrorVideo.mockRejectedValue(new Error('Mirror failed'));
-
-      await expect(processor.handleMirror(job)).rejects.toThrow(
-        'Mirror failed',
-      );
-    });
-  });
-
-  describe('handleRepostVariant', () => {
-    it('passes the picked changes to the encode and cleans up', async () => {
-      const job = createMockJob(
-        JOB_TYPES.REPOST_VARIANT_VIDEO,
-        createMockJobData({
-          params: {
-            isMirrored: true,
-            speed: 1.1,
-            trimStartSeconds: 2,
-            zoom: 1.05,
+      expect(world.completions).toEqual([
+        {
+          error: undefined,
+          ingredientId: job.data.ingredientId,
+          organizationId: 'org-1',
+          result: {
+            ingredientId: job.data.ingredientId,
+            outputPath: result.outputPath,
+            s3Key: key,
+            url: `https://cdn.test/${key}`,
           },
-        }),
-      );
+          status: 'completed',
+          timestamp: expect.any(String),
+          userId: 'user-1',
+        },
+      ]);
+    });
 
-      const result = await processor.handleRepostVariant(job);
+    it('fails the job when it cannot be queued, so the job runs again', async () => {
+      world.fail('completion queue', 'redis down');
 
-      expect(result.success).toBe(true);
-      expect(ffmpegService.repostVariantVideo).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.any(String),
-        { isMirrored: true, speed: 1.1, trimStartSeconds: 2, zoom: 1.05 },
-        expect.any(Function),
-      );
-      expect(ffmpegService.cleanupTempFiles).toHaveBeenCalledWith(
-        expect.stringMatching(/repost-variant-.*\/input\.mp4$/),
+      await expect(run(createVideoJob(name, params))).rejects.toThrow(
+        'redis down',
       );
     });
 
-    it('fails the job when the encode fails', async () => {
-      const job = createMockJob(
-        JOB_TYPES.REPOST_VARIANT_VIDEO,
-        createMockJobData({ params: { isMirrored: true } }),
-      );
-      ffmpegService.repostVariantVideo.mockRejectedValue(
-        new Error('Pick at least one change'),
-      );
+    it('reports a failure on the last attempt only', async () => {
+      world.fail('encode', 'ffmpeg died');
 
-      await expect(processor.handleRepostVariant(job)).rejects.toThrow(
-        'Pick at least one change',
+      await expect(run(createVideoJob(name, params))).rejects.toThrow(
+        'ffmpeg died',
       );
+      expect(world.completions).toEqual([]);
+
+      const last = createVideoJob(name, params, { attemptsMade: 2 });
+      await expect(run(last)).rejects.toThrow('ffmpeg died');
+      expect(world.completions).toMatchObject([
+        {
+          error: 'ffmpeg died',
+          ingredientId: last.data.ingredientId,
+          organizationId: 'org-1',
+          status: 'failed',
+          userId: 'user-1',
+        },
+      ]);
     });
   });
 
-  // ==========================================================================
-  // output file lifetime
-  // ==========================================================================
-  describe('output file lifetime', () => {
-    // The API reads `outputPath` from the job result and uploads that file
-    // after the worker has returned, then deletes it. The worker must not
-    // remove the job directory first: the API upload failed with ENOENT.
-    const handlers = [
-      {
-        encode: 'resizeVideo',
-        handler: 'handleResize',
-        type: JOB_TYPES.RESIZE_VIDEO,
-      },
-      {
-        encode: 'reverseVideo',
-        handler: 'handleReverse',
-        type: JOB_TYPES.REVERSE_VIDEO,
-      },
-      {
-        encode: 'mirrorVideo',
-        handler: 'handleMirror',
-        type: JOB_TYPES.MIRROR_VIDEO,
-      },
-      {
-        encode: 'repostVariantVideo',
-        handler: 'handleRepostVariant',
-        type: JOB_TYPES.REPOST_VARIANT_VIDEO,
-      },
-      {
-        encode: 'convertToPortrait',
-        handler: 'handlePortraitConversion',
-        type: JOB_TYPES.CONVERT_TO_PORTRAIT,
-      },
-    ] as const;
+  it('keeps the original error when the failure cannot be queued either', async () => {
+    world.fail('encode', 'ffmpeg died');
+    world.fail('completion queue', 'redis down');
 
-    it.each(handlers)(
-      '$handler leaves output.mp4 on disk for the API upload and removes the input',
-      async ({ encode, handler, type }) => {
-        const realFs =
-          await vi.importActual<typeof import('node:fs')>('node:fs');
-        const dir = realFs.mkdtempSync(path.join(os.tmpdir(), 'output-life-'));
-        const input = path.join(dir, 'input.mp4');
-        const output = path.join(dir, 'output.mp4');
+    await expect(
+      run(createVideoJob(JOB_TYPES.RESIZE_VIDEO, SOURCE, { attemptsMade: 2 })),
+    ).rejects.toThrow('ffmpeg died');
 
-        ffmpegService.getTempPath.mockReturnValue(dir);
-        const writeInput = (_source: string, target: string): Promise<void> => {
-          realFs.writeFileSync(target, 'input');
-          return Promise.resolve();
-        };
-        s3Service.downloadFile.mockImplementation(writeInput);
-        s3Service.downloadFromUrl.mockImplementation(writeInput);
-        ffmpegService[encode].mockImplementation(
-          (_input: string, target: string) => {
-            realFs.writeFileSync(target, 'encoded');
-            return Promise.resolve();
-          },
-        );
-        // Same effect as the real `removeTempDir`: the whole job directory,
-        // output.mp4 included, is gone as soon as it is called.
-        ffmpegService.removeTempDir.mockImplementation(() => {
-          realFs.rmSync(dir, { force: true, recursive: true });
-        });
-        ffmpegService.cleanupTempFiles.mockImplementation(
-          (...files: string[]) => {
-            for (const file of files) {
-              realFs.rmSync(file, { force: true });
-            }
-            return Promise.resolve();
-          },
-        );
-
-        try {
-          const result = await processor[handler](
-            createMockJob(type, createMockJobData()),
-          );
-
-          expect(result.outputPath).toBe(output);
-          expect(realFs.existsSync(output)).toBe(true);
-          expect(realFs.existsSync(input)).toBe(false);
-        } finally {
-          realFs.rmSync(dir, { force: true, recursive: true });
-        }
-      },
+    expect(world.errors).toContain(
+      'Failed to queue video completion event: Error: redis down',
     );
   });
 
-  // ==========================================================================
-  // handleTrim
-  // ==========================================================================
-  describe('handleTrim', () => {
-    it('should trim video successfully', async () => {
-      const data = createMockJobData({
-        params: { endTime: 15, startTime: 5 },
+  describe('channel conversion', () => {
+    it('stores a copy within the requested limits and keeps nothing on disk', async () => {
+      const job = createVideoJob(JOB_TYPES.CONVERT_FOR_CHANNEL, {
+        ...SOURCE,
+        channelVideoTarget: CHANNEL_TARGET,
       });
-      const job = createMockJob(JOB_TYPES.TRIM_VIDEO, data);
 
-      const result = await processor.handleTrim(job);
+      await expect(run(job)).resolves.toMatchObject({ success: true });
 
-      expect(result.success).toBe(true);
-      expect(ffmpegService.trimVideoToDuration).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.any(String),
-        10, // duration = endTime - startTime
-        5,
-        expect.any(Function),
+      expect(output(job)).toBe(
+        'channel(clip, audioBitrate=128000, maxVideoBitrate=20000000, maxWidth=1920)',
       );
-      expect(completionPublisher.publish).toHaveBeenCalledWith(
-        expect.objectContaining({
-          result: expect.objectContaining({
+      expect(world.filesLeft('channel-video', job.data.ingredientId)).toEqual(
+        [],
+      );
+    });
+
+    it('stores nothing when the encode fails', async () => {
+      const job = createVideoJob(JOB_TYPES.CONVERT_FOR_CHANNEL, {
+        ...SOURCE,
+        channelVideoTarget: CHANNEL_TARGET,
+      });
+      world.fail('encode', 'encode failed');
+
+      await expect(run(job)).rejects.toThrow('encode failed');
+
+      expect(world.storedFiles()).toEqual({ [SOURCE.s3Key]: 'clip' });
+    });
+
+    it('refuses a job without target limits', async () => {
+      await expect(
+        run(createVideoJob(JOB_TYPES.CONVERT_FOR_CHANNEL, SOURCE)),
+      ).rejects.toThrow('no target limits');
+    });
+  });
+
+  it('hands a merge to the merge service', async () => {
+    world.store('ingredients/videos/first', 'first');
+    world.store('ingredients/videos/second', 'second');
+    const job = createVideoJob(JOB_TYPES.MERGE_VIDEOS, {
+      sourceIds: ['first', 'second'],
+    });
+
+    await expect(run(job)).resolves.toMatchObject({ success: true });
+
+    expect(output(job)).toBe('merge(first + second)');
+  });
+
+  describe('captions', () => {
+    const createJob = (
+      params: VideoJobData['params'],
+      options?: Parameters<typeof createVideoJob>[2],
+    ) =>
+      createVideoJob(JOB_TYPES.ADD_CAPTIONS, { ...SOURCE, ...params }, options);
+
+    it('reports the size of the captioned file, not of the input', async () => {
+      const job = createJob({ captionContent: SRT });
+
+      const result = await run(job);
+
+      expect(result).toMatchObject({
+        jobId: String(job.id),
+        jobType: JOB_TYPES.ADD_CAPTIONS,
+        url: `https://cdn.test/ingredients/videos/${job.data.ingredientId}`,
+      });
+      expect(result.size).toBe(output(job).length);
+    });
+
+    it('mutes the captioned file when asked', async () => {
+      const job = createJob({ captionContent: 'Hi', isMuteVideoAudio: true });
+
+      await run(job);
+
+      expect(output(job)).toBe('captions(clip, srt="Hi", muted)');
+    });
+
+    it('only strips the sound when muting without captions', async () => {
+      const job = createJob({ captionContent: '', isMuteVideoAudio: true });
+
+      await run(job);
+
+      expect(output(job)).toBe('captions(clip, muted)');
+    });
+  });
+
+  /**
+   * The clip pipeline waits for its three steps by job id. Other jobs of the
+   * same type must not look like one of them.
+   */
+  describe.each([
+    {
+      name: JOB_TYPES.ADD_CAPTIONS,
+      params: { captionContent: 'Hi' },
+    },
+    { name: JOB_TYPES.CONVERT_TO_PORTRAIT, params: {} },
+    { name: JOB_TYPES.CLIP_TRIM, params: { endTime: 40, startTime: 10 } },
+  ])('raw-cut step $name', ({ name, params }) => {
+    const id = `raw-cut-step-${name}`;
+    const createJob = (options: Parameters<typeof createVideoJob>[2]) =>
+      createVideoJob(name, { ...SOURCE, ...params }, options);
+
+    it('reports its completion under its own job id', async () => {
+      const job = createJob({ id });
+      const key = `ingredients/videos/${job.data.ingredientId}`;
+
+      await run(job);
+
+      expect(world.completions).toMatchObject([
+        {
+          ingredientId: job.data.ingredientId,
+          organizationId: 'org-1',
+          result: {
+            jobId: id,
+            jobType: name,
+            s3Key: key,
+            url: `https://cdn.test/${key}`,
+          },
+          status: 'completed',
+          userId: 'user-1',
+        },
+      ]);
+    });
+
+    it('reports a failure on the last attempt only', async () => {
+      world.fail('encode', 'ffmpeg died');
+
+      await expect(run(createJob({ id }))).rejects.toThrow('ffmpeg died');
+      expect(world.completions).toEqual([]);
+
+      const last = createJob({ attemptsMade: 2, id });
+      await expect(run(last)).rejects.toThrow('ffmpeg died');
+      expect(world.completions).toMatchObject([
+        {
+          error: 'ffmpeg died',
+          ingredientId: last.data.ingredientId,
+          result: { jobId: id, jobType: name },
+          status: 'failed',
+        },
+      ]);
+    });
+
+    it('stays silent about a failed job that is not a raw-cut step', async () => {
+      world.fail('encode', 'ffmpeg died');
+
+      await expect(run(createJob({ attemptsMade: 2 }))).rejects.toThrow(
+        'ffmpeg died',
+      );
+
+      expect(world.completions).toEqual([]);
+    });
+  });
+
+  it.each([JOB_TYPES.ADD_CAPTIONS, JOB_TYPES.CONVERT_TO_PORTRAIT])(
+    'does not report an ordinary %s job as a raw-cut step',
+    async (name) => {
+      await run(createVideoJob(name, { ...SOURCE, captionContent: 'Hi' }));
+
+      expect(world.completions).toEqual([]);
+    },
+  );
+
+  describe('trim', () => {
+    const createJob = (params: VideoJobData['params']) =>
+      createVideoJob(JOB_TYPES.TRIM_VIDEO, { ...SOURCE, ...params });
+
+    it('stores the asked range and reports it', async () => {
+      const job = createJob({ endTime: 15, startTime: 5 });
+      const key = `ingredients/videos/${job.data.ingredientId}`;
+
+      await expect(run(job)).resolves.toMatchObject({ s3Key: key });
+
+      expect(output(job)).toBe('trim(clip, 10s from 5s)');
+      expect(world.completions).toMatchObject([
+        {
+          result: {
             duration: 10,
             endTime: 15,
+            ingredientId: job.data.ingredientId,
+            s3Key: key,
             startTime: 5,
-          }),
+            url: `https://cdn.test/${key}`,
+          },
           status: 'completed',
-        }),
-      );
+        },
+      ]);
+      expect(world.filesLeft('trim', job.data.ingredientId)).toEqual([
+        'output.mp4',
+      ]);
     });
 
-    it('should throw error for duration less than 2 seconds', async () => {
-      const data = createMockJobData({
-        params: { endTime: 1, startTime: 0 },
-      });
-      const job = createMockJob(JOB_TYPES.TRIM_VIDEO, data);
+    it('starts at the beginning when no start is given', async () => {
+      const job = createJob({ endTime: 10 });
 
-      await expect(processor.handleTrim(job)).rejects.toThrow(
+      await run(job);
+
+      expect(output(job)).toBe('trim(clip, 10s from 0s)');
+    });
+
+    it.each([
+      [2, 'stored'],
+      [15, 'stored'],
+      [1, 'refused'],
+      [20, 'refused'],
+    ])('a %i second trim is %s', async (endTime, outcome) => {
+      const job = createJob({ endTime, startTime: 0 });
+
+      if (outcome === 'stored') {
+        await run(job);
+        expect(output(job)).toBe(`trim(clip, ${endTime}s from 0s)`);
+        return;
+      }
+      await expect(run(job)).rejects.toThrow(
         'Trim duration must be between 2 and 15 seconds',
       );
-    });
-
-    it('should throw error for duration more than 15 seconds', async () => {
-      const data = createMockJobData({
-        params: { endTime: 20, startTime: 0 },
-      });
-      const job = createMockJob(JOB_TYPES.TRIM_VIDEO, data);
-
-      await expect(processor.handleTrim(job)).rejects.toThrow(
-        'Trim duration must be between 2 and 15 seconds',
-      );
-    });
-
-    it('should use default startTime of 0 when not provided', async () => {
-      const data = createMockJobData({
-        params: { endTime: 10, startTime: undefined },
-      });
-      const job = createMockJob(JOB_TYPES.TRIM_VIDEO, data);
-
-      await processor.handleTrim(job);
-
-      expect(ffmpegService.trimVideoToDuration).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.any(String),
-        10,
-        0,
-        expect.any(Function),
-      );
+      expect(output(job)).toBeUndefined();
+      expect(world.noticesOf('error')).toHaveLength(1);
+      expect(world.filesLeft('trim', job.data.ingredientId)).toEqual([]);
     });
   });
 
-  // ==========================================================================
-  // handleClipTrim
-  // ==========================================================================
-  describe('handleClipTrim', () => {
-    it('should trim an out-of-range (30s) duration successfully and return url + s3Key', async () => {
-      const data = createMockJobData({
-        params: { endTime: 40, startTime: 10 },
+  describe('clip trim', () => {
+    it('cuts a range longer than an ordinary trim allows and keeps nothing on disk', async () => {
+      const job = createVideoJob(JOB_TYPES.CLIP_TRIM, {
+        ...SOURCE,
+        endTime: 40,
+        startTime: 10,
       });
-      const job = createMockJob(
-        JOB_TYPES.CLIP_TRIM,
-        data,
-        'raw-cut-trim-clip-1',
-      );
+      const key = `ingredients/videos/${job.data.ingredientId}`;
 
-      const result = await processor.handleClipTrim(job);
+      await expect(run(job)).resolves.toMatchObject({
+        jobId: String(job.id),
+        jobType: JOB_TYPES.CLIP_TRIM,
+        s3Key: key,
+        success: true,
+        url: `https://cdn.test/${key}`,
+      });
 
-      expect(result.success).toBe(true);
-      expect(result.s3Key).toBeDefined();
-      expect(result.url).toBeDefined();
-      expect(completionPublisher.publish).toHaveBeenCalledWith(
-        expect.objectContaining({
-          result: expect.objectContaining({
-            jobId: 'raw-cut-trim-clip-1',
-            jobType: JOB_TYPES.CLIP_TRIM,
-          }),
-          status: 'completed',
-        }),
-      );
-      expect(ffmpegService.trimVideoToDuration).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.any(String),
-        30, // duration = endTime - startTime
-        10,
-        expect.any(Function),
-      );
+      expect(output(job)).toBe('trim(clip, 30s from 10s)');
+      expect(world.completions).toMatchObject([
+        { result: { duration: 30, endTime: 40, startTime: 10 } },
+      ]);
+      expect(world.filesLeft('clip-trim', job.data.ingredientId)).toEqual([]);
     });
 
-    it('does not publish a failed trim completion before retries are exhausted', async () => {
-      const data = createMockJobData({
-        params: { endTime: 40, startTime: 10 },
+    it('reads the source from its address when it has no stored key', async () => {
+      const job = createVideoJob(JOB_TYPES.CLIP_TRIM, {
+        endTime: 40,
+        inputPath: REMOTE_URL,
+        startTime: 10,
       });
-      const job = createMockJob(
-        JOB_TYPES.CLIP_TRIM,
-        data,
-        'raw-cut-trim-clip-1',
-      );
-      ffmpegService.trimVideoToDuration.mockRejectedValueOnce(
-        new Error('Clip trim failed'),
-      );
 
-      await expect(processor.handleClipTrim(job)).rejects.toThrow();
+      await run(job);
 
-      expect(completionPublisher.publish).not.toHaveBeenCalledWith(
-        expect.objectContaining({ status: 'failed' }),
-      );
+      expect(output(job)).toBe('trim(remote clip, 30s from 10s)');
     });
 
-    it('should not throw the trim duration guard error for out-of-range durations', async () => {
-      const data = createMockJobData({
-        params: { endTime: 40, startTime: 10 },
+    it('tells the browser when the cut fails', async () => {
+      const job = createVideoJob(JOB_TYPES.CLIP_TRIM, {
+        ...SOURCE,
+        endTime: 9,
       });
-      const job = createMockJob(JOB_TYPES.CLIP_TRIM, data);
+      world.fail('encode', 'ffmpeg died');
 
-      const result = await processor.handleClipTrim(job);
+      await expect(run(job)).rejects.toThrow('ffmpeg died');
 
-      expect(result.success).toBe(true);
-    });
-
-    it('should download input and upload the trimmed output via mocked services', async () => {
-      const data = createMockJobData({
-        params: { endTime: 40, s3Key: 'source-video-key', startTime: 10 },
-      });
-      const job = createMockJob(JOB_TYPES.CLIP_TRIM, data);
-
-      await processor.handleClipTrim(job);
-
-      expect(s3Service.downloadFile).toHaveBeenCalled();
-      expect(s3Service.uploadFile).toHaveBeenCalled();
-      expect(s3Service.getPublicUrl).toHaveBeenCalled();
-    });
-
-    it('should download from URL when inputPath provided instead of s3Key', async () => {
-      const data = createMockJobData({
-        params: {
-          endTime: 40,
-          inputPath: 'https://example.com/video.mp4',
-          s3Key: undefined,
-          startTime: 10,
-        },
-      });
-      const job = createMockJob(JOB_TYPES.CLIP_TRIM, data);
-
-      await processor.handleClipTrim(job);
-
-      expect(s3Service.downloadFromUrl).toHaveBeenCalled();
-    });
-
-    it('should cleanup temp files after processing', async () => {
-      const data = createMockJobData({
-        params: { endTime: 40, startTime: 10 },
-      });
-      const job = createMockJob(JOB_TYPES.CLIP_TRIM, data);
-
-      await processor.handleClipTrim(job);
-
-      expect(ffmpegService.removeTempDir).toHaveBeenCalledWith(
-        'clip-trim',
-        data.ingredientId,
-      );
-    });
-
-    it('should handle errors during clip trim', async () => {
-      const data = createMockJobData({
-        params: { endTime: 40, startTime: 10 },
-      });
-      const job = createMockJob(
-        JOB_TYPES.CLIP_TRIM,
-        data,
-        'raw-cut-trim-clip-1',
-        { attemptsMade: 2 },
-      );
-      const error = new Error('Clip trim failed');
-      ffmpegService.trimVideoToDuration.mockRejectedValueOnce(error);
-
-      await expect(processor.handleClipTrim(job)).rejects.toThrow(
-        'Clip trim failed',
-      );
-      expect(webSocketService.emitError).toHaveBeenCalled();
-      expect(completionPublisher.publish).toHaveBeenCalledWith(
-        expect.objectContaining({
-          result: expect.objectContaining({
-            jobId: 'raw-cut-trim-clip-1',
-            jobType: JOB_TYPES.CLIP_TRIM,
-          }),
-          status: 'failed',
-        }),
-      );
+      expect(world.noticesOf('error')).toMatchObject([
+        { message: 'ffmpeg died', userId: 'user-1' },
+      ]);
+      expect(world.filesLeft('clip-trim', job.data.ingredientId)).toEqual([]);
     });
   });
 
-  // ==========================================================================
-  // handleTextOverlay
-  // ==========================================================================
-  describe('handleTextOverlay', () => {
-    it('should add text overlay successfully', async () => {
-      const data = createMockJobData({
-        params: { position: 'top', text: 'Hello World' },
+  describe('video to audio', () => {
+    const createJob = (params: VideoJobData['params']) =>
+      createVideoJob(JOB_TYPES.VIDEO_TO_AUDIO, params);
+    const audio = (job: Job<VideoJobData>) => output(job, 'audio');
+    /** Nothing but the source that was there before the job. */
+    const expectNothingStored = () =>
+      expect(world.storedFiles()).toEqual({ [SOURCE.s3Key]: 'clip' });
+
+    it('stores an mp3 and keeps nothing on disk', async () => {
+      const job = createJob(SOURCE);
+      const key = `ingredients/audio/${job.data.ingredientId}`;
+
+      await expect(run(job)).resolves.toMatchObject({
+        s3Key: key,
+        success: true,
+        url: `https://cdn.test/${key}`,
       });
-      const job = createMockJob(JOB_TYPES.ADD_TEXT_OVERLAY, data);
 
-      const result = await processor.handleTextOverlay(job);
-
-      expect(result.success).toBe(true);
-      expect(ffmpegService.addTextOverlay).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.any(String),
-        'Hello World',
-        {
-          fontFile: expect.stringContaining('montserrat-bold.ttf'),
-          position: 'top',
-        },
-        expect.any(Function),
+      expect(audio(job)).toBe(
+        'audio(clip, audioBitrate=128k, audioCodec=libmp3lame, format=mp3)',
       );
+      expect(world.storedType(key)).toBe('audio/mpeg');
+      expect(world.filesLeft('audio', job.data.ingredientId)).toEqual([]);
     });
 
-    it('should use default position when not provided', async () => {
-      const data = createMockJobData({
-        params: { text: 'Test' },
+    it('encodes with the audio settings the caller chose', async () => {
+      const job = createJob({
+        ...SOURCE,
+        audioBitrate: '256k',
+        audioCodec: 'aac',
+        audioFormat: 'm4a',
       });
-      const job = createMockJob(JOB_TYPES.ADD_TEXT_OVERLAY, data);
 
-      await processor.handleTextOverlay(job);
+      await run(job);
 
-      expect(ffmpegService.addTextOverlay).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.any(String),
-        'Test',
-        {
-          fontFile: expect.stringContaining('montserrat-bold.ttf'),
-          position: 'bottom',
-        },
-        expect.any(Function),
+      expect(audio(job)).toBe(
+        'audio(clip, audioBitrate=256k, audioCodec=aac, format=m4a)',
       );
     });
 
-    it('should render the overlay in the requested font', async () => {
-      const data = createMockJobData({
-        params: { fontFamily: 'poppins-bold', text: 'Hi' },
+    it('keeps a copy of a YouTube source and reports its length', async () => {
+      world.probes.set('youtube clip', { duration: '10' });
+      const job = createJob({ inputPath: YOUTUBE_URL });
+      const key = `ingredients/videos/${job.data.ingredientId}`;
+
+      await expect(run(job)).resolves.toMatchObject({
+        sourceDurationSeconds: 10,
+        sourceS3Key: key,
+        sourceUrl: `https://cdn.test/${key}`,
       });
-      const job = createMockJob(JOB_TYPES.ADD_TEXT_OVERLAY, data);
 
-      await processor.handleTextOverlay(job);
-
-      expect(ffmpegService.addTextOverlay).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.any(String),
-        'Hi',
-        expect.objectContaining({
-          fontFile: expect.stringContaining('poppins-bold.ttf'),
-        }),
-        expect.any(Function),
-      );
+      expect(output(job)).toBe('youtube clip');
+      expect(audio(job)).toContain('audio(youtube clip');
+      expect(youtubeLimits).toEqual([undefined]);
     });
 
-    it('should fall back to the default font for an unknown key', async () => {
-      const data = createMockJobData({
-        params: { fontFamily: '../../etc/passwd', text: 'Hi' },
-      });
-      const job = createMockJob(JOB_TYPES.ADD_TEXT_OVERLAY, data);
+    it('keeps a copy of a remote source under a key of its own when asked', async () => {
+      const job = createJob({ inputPath: REMOTE_URL, materializeSource: true });
 
-      await processor.handleTextOverlay(job);
+      const { sourceS3Key = '', sourceUrl } = await run(job);
 
-      expect(ffmpegService.addTextOverlay).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.any(String),
-        'Hi',
-        expect.objectContaining({
-          fontFile: expect.stringContaining('montserrat-bold.ttf'),
-        }),
-        expect.any(Function),
-      );
-    });
-
-    it('should handle empty text', async () => {
-      const data = createMockJobData({
-        params: { text: undefined },
-      });
-      const job = createMockJob(JOB_TYPES.ADD_TEXT_OVERLAY, data);
-
-      await processor.handleTextOverlay(job);
-
-      expect(ffmpegService.addTextOverlay).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.any(String),
-        '',
-        expect.any(Object),
-        expect.any(Function),
-      );
-    });
-  });
-
-  // ==========================================================================
-  // handlePortraitConversion
-  // ==========================================================================
-  describe('handlePortraitConversion', () => {
-    it('should convert to portrait successfully', async () => {
-      const data = createMockJobData({
-        params: { height: 1920, width: 1080 },
-      });
-      const job = createMockJob(JOB_TYPES.CONVERT_TO_PORTRAIT, data);
-
-      const result = await processor.handlePortraitConversion(job);
-
-      expect(result.success).toBe(true);
-      expect(ffmpegService.convertToPortrait).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.any(String),
-        { height: 1920, width: 1080 },
-        expect.any(Function),
-        undefined,
-      );
-    });
-
-    it('should use default dimensions when not provided', async () => {
-      const data = createMockJobData({
-        params: { height: undefined, width: undefined },
-      });
-      const job = createMockJob(JOB_TYPES.CONVERT_TO_PORTRAIT, data);
-
-      await processor.handlePortraitConversion(job);
-
-      expect(ffmpegService.convertToPortrait).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.any(String),
-        { height: 1920, width: 1080 },
-        expect.any(Function),
-        undefined,
-      );
-    });
-
-    it('publishes deterministic raw-cut portrait completion metadata', async () => {
-      const data = createMockJobData({
-        params: {
-          framingMode: 'contain-blur',
-          height: 1920,
-          width: 1080,
-        },
-      });
-      const job = createMockJob(
-        JOB_TYPES.CONVERT_TO_PORTRAIT,
-        data,
-        'raw-cut-frame-clip-1',
-      );
-
-      await processor.handlePortraitConversion(job);
-
-      expect(ffmpegService.convertToPortrait).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.any(String),
-        { height: 1920, width: 1080 },
-        expect.any(Function),
-        'contain-blur',
-      );
-      expect(completionPublisher.publish).toHaveBeenCalledWith(
-        expect.objectContaining({
-          result: expect.objectContaining({
-            jobId: 'raw-cut-frame-clip-1',
-            jobType: JOB_TYPES.CONVERT_TO_PORTRAIT,
-          }),
-          status: 'completed',
-        }),
-      );
-    });
-
-    it('should handle portrait conversion errors', async () => {
-      const job = createMockJob(
-        JOB_TYPES.CONVERT_TO_PORTRAIT,
-        createMockJobData(),
-      );
-      ffmpegService.convertToPortrait.mockRejectedValue(
-        new Error('Portrait failed'),
-      );
-
-      await expect(processor.handlePortraitConversion(job)).rejects.toThrow(
-        'Portrait failed',
-      );
-      expect(webSocketService.emitError).toHaveBeenCalled();
-    });
-  });
-
-  // ==========================================================================
-  // handleVideoToAudio
-  // ==========================================================================
-  describe('handleVideoToAudio', () => {
-    it('should convert video to audio successfully', async () => {
-      const job = createMockJob(JOB_TYPES.VIDEO_TO_AUDIO, createMockJobData());
-
-      const result = await processor.handleVideoToAudio(job);
-
-      expect(result.success).toBe(true);
-      expect(result.url).toBeDefined();
-      expect(ffmpegService.convertVideoToAudio).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.any(String),
-        {
-          audioBitrate: '128k',
-          audioCodec: 'libmp3lame',
-          format: 'mp3',
-        },
-      );
-      expect(s3Service.generateS3Key).toHaveBeenCalledWith(
-        'audio',
-        expect.any(String),
-      );
-      expect(s3Service.uploadFile).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.any(String),
-        'audio/mpeg',
-      );
-    });
-
-    it('materializes a YouTube source before extracting audio', async () => {
-      const data = createMockJobData({
-        params: {
-          inputPath: 'https://www.youtube.com/watch?v=test',
-          s3Key: undefined,
-        },
-      });
-      const job = createMockJob(JOB_TYPES.VIDEO_TO_AUDIO, data);
-
-      const result = await processor.handleVideoToAudio(job);
-
-      expect(ytDlpService.downloadVideo).toHaveBeenCalledWith(
-        data.params.inputPath,
-        expect.stringContaining('input.mp4'),
-      );
-      expect(result).toEqual(
-        expect.objectContaining({
-          sourceDurationSeconds: 10,
-          sourceS3Key: expect.any(String),
-          sourceUrl: expect.stringContaining('https://'),
-        }),
-      );
-      expect(s3Service.downloadFromUrl).not.toHaveBeenCalled();
-    });
-
-    it('stores a remote non-YouTube source when the caller asks to materialize it', async () => {
-      const data = createMockJobData({
-        params: {
-          inputPath: 'https://media.argil.test/videos/library-video.mp4',
-          materializeSource: true,
-          s3Key: undefined,
-        },
-      });
-      const job = createMockJob(JOB_TYPES.VIDEO_TO_AUDIO, data);
-
-      const result = await processor.handleVideoToAudio(job);
-
-      expect(s3Service.downloadFromUrl).toHaveBeenCalledWith(
-        'https://media.argil.test/videos/library-video.mp4',
-        expect.stringContaining('input.mp4'),
-        10 * 1024 * 1024 * 1024,
-      );
-      expect(s3Service.uploadFile).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.stringContaining('input.mp4'),
-        'video/mp4',
-      );
-      expect(result).toEqual(
-        expect.objectContaining({
-          sourceS3Key: expect.any(String),
-          sourceUrl: expect.stringContaining('https://'),
-        }),
-      );
-      expect(ytDlpService.downloadVideo).not.toHaveBeenCalled();
-    });
-
-    it('fails an oversized materialization before upload or audio conversion and cleans scratch files', async () => {
-      s3Service.downloadFromUrl.mockRejectedValueOnce(
-        new Error('Media download exceeds size limit'),
-      );
-      const job = createMockJob(
-        JOB_TYPES.VIDEO_TO_AUDIO,
-        createMockJobData({
-          params: {
-            inputPath: 'https://media.example.com/source.mp4',
-            materializeSource: true,
-            s3Key: undefined,
-          },
-        }),
-      );
-      await expect(processor.handleVideoToAudio(job)).rejects.toThrow(
-        'size limit',
-      );
-      expect(s3Service.uploadFile).not.toHaveBeenCalled();
-      expect(ffmpegService.convertVideoToAudio).not.toHaveBeenCalled();
-      expect(ffmpegService.removeTempDir).toHaveBeenCalled();
-      expect(webSocketService.emitError).toHaveBeenCalled();
-    });
-
-    it('never touches the Library asset key when a materialized run fails', async () => {
-      ffmpegService.convertVideoToAudio.mockRejectedValueOnce(
-        new Error('Audio extraction failed'),
-      );
-      const job = createMockJob(
-        JOB_TYPES.VIDEO_TO_AUDIO,
-        createMockJobData({
-          params: {
-            inputPath: 'https://media.argil.test/videos/library-video.mp4',
-            materializeSource: true,
-            s3Key: undefined,
-          },
-        }),
-      );
-
-      await expect(processor.handleVideoToAudio(job)).rejects.toThrow(
-        'Audio extraction failed',
-      );
-
-      const ownedKey = 'videos/test-ingredient-123.mp4';
-      expect(s3Service.uploadFile).not.toHaveBeenCalledWith(
-        ownedKey,
-        expect.anything(),
-        expect.anything(),
-      );
-      expect(s3Service.deleteFile).not.toHaveBeenCalledWith(ownedKey);
-      expect(s3Service.deleteFile).toHaveBeenCalledWith(
-        expect.stringMatching(
-          /^clipper-sources\/org-123\/test-ingredient-123\/[\w-]+\/source\.mp4$/,
+      expect(sourceS3Key).toMatch(
+        new RegExp(
+          `^clipper-sources/org-1/${job.data.ingredientId}/[\\w-]{36}/source\\.mp4$`,
         ),
       );
+      expect(sourceUrl).toBe(`https://cdn.test/${sourceS3Key}`);
+      expect(world.storedFiles()[sourceS3Key]).toBe('remote clip');
+      // `ingredients/videos/<id>` may be the user's own Library asset.
+      expect(output(job)).toBeUndefined();
+      expect(world.fetched).toEqual([
+        { maxBytes: TEN_GIGABYTES, url: REMOTE_URL },
+      ]);
     });
 
-    it('does not store a remote source unless asked to', async () => {
-      const job = createMockJob(
-        JOB_TYPES.VIDEO_TO_AUDIO,
-        createMockJobData({
-          params: {
-            inputPath: 'https://media.argil.test/videos/library-video.mp4',
-            s3Key: undefined,
-          },
-        }),
-      );
+    it('keeps no copy of a remote source unless asked', async () => {
+      const job = createJob({ inputPath: REMOTE_URL });
 
-      const result = await processor.handleVideoToAudio(job);
+      const result = await run(job);
 
       expect(result.sourceS3Key).toBeUndefined();
-      expect(s3Service.uploadFile).not.toHaveBeenCalledWith(
-        expect.any(String),
-        expect.any(String),
-        'video/mp4',
-      );
+      expect(Object.keys(world.storedFiles())).toEqual([
+        SOURCE.s3Key,
+        `ingredients/audio/${job.data.ingredientId}`,
+      ]);
     });
 
-    it('rejects a YouTube source beyond the six-hour policy before upload', async () => {
-      ffmpegService.getVideoMetadata.mockResolvedValueOnce({
-        codec: 'h264',
-        duration: 6 * 60 * 60 + 1,
-        format: { duration: String(6 * 60 * 60 + 1) },
-        fps: 30,
-        height: 720,
-        streams: [],
-        width: 1280,
-      });
-      const job = createMockJob(
-        JOB_TYPES.VIDEO_TO_AUDIO,
-        createMockJobData({
-          params: {
-            inputPath: 'https://youtu.be/too-long',
-            s3Key: undefined,
-          },
-        }),
-      );
+    it('stores nothing when the download is refused', async () => {
+      world.fail('download', 'Media download exceeds size limit');
+      const job = createJob({ inputPath: REMOTE_URL, materializeSource: true });
 
-      await expect(processor.handleVideoToAudio(job)).rejects.toThrow(
+      await expect(run(job)).rejects.toThrow('size limit');
+
+      expectNothingStored();
+      expect(world.filesLeft('audio', job.data.ingredientId)).toEqual([]);
+      expect(world.noticesOf('error')).toMatchObject([
+        { message: 'Media download exceeds size limit' },
+      ]);
+    });
+
+    it('refuses a YouTube source longer than six hours', async () => {
+      world.probes.set('youtube clip', { duration: String(6 * 60 * 60 + 1) });
+
+      await expect(run(createJob({ inputPath: YOUTUBE_URL }))).rejects.toThrow(
         'Clip sources may be up to 6 hours long.',
       );
-      expect(s3Service.uploadFile).not.toHaveBeenCalled();
-      expect(ffmpegService.convertVideoToAudio).not.toHaveBeenCalled();
+
+      expectNothingStored();
     });
 
-    it('refuses a YouTube source over the limit the caller set, before upload', async () => {
-      ffmpegService.getVideoMetadata.mockResolvedValueOnce({
-        codec: 'h264',
-        duration: 61 * 60,
-        format: { duration: String(61 * 60) },
-        fps: 30,
-        height: 720,
-        streams: [],
-        width: 1280,
-      });
-      const job = createMockJob(
-        JOB_TYPES.VIDEO_TO_AUDIO,
-        createMockJobData({
-          params: {
-            inputPath: 'https://youtu.be/over-the-free-limit',
-            maxDurationSeconds: 60 * 60,
-            s3Key: undefined,
-          },
-        }),
-      );
+    it('refuses a YouTube source over the limit the caller set', async () => {
+      world.probes.set('youtube clip', { duration: String(61 * 60) });
 
-      await expect(processor.handleVideoToAudio(job)).rejects.toThrow(
+      await expect(
+        run(createJob({ inputPath: YOUTUBE_URL, maxDurationSeconds: 60 * 60 })),
+      ).rejects.toThrow(
         'This video is longer than 60 minutes. Pick a shorter one.',
       );
-      expect(s3Service.uploadFile).not.toHaveBeenCalled();
+
+      expectNothingStored();
+      // The downloader gets the limit too, and can refuse before it downloads.
+      expect(youtubeLimits).toEqual([60 * 60]);
     });
 
     it.each([
       ['over the limit', String(61 * 60)],
       ['of unreadable length', undefined],
-    ])(
-      'refuses a stored upload %s before extracting audio',
-      async (_name, duration) => {
-        ffmpegService.getVideoMetadata.mockResolvedValueOnce({
-          codec: 'h264',
-          duration: 0,
-          format: { duration },
-          fps: 30,
-          height: 720,
-          streams: [],
-          width: 1280,
-        } as never);
-        const job = createMockJob(
-          JOB_TYPES.VIDEO_TO_AUDIO,
-          createMockJobData({
-            params: {
-              maxDurationSeconds: 60 * 60,
-              s3Key: 'ingredients/videos/upload-1',
-            },
-          }),
-        );
+    ])('refuses a stored upload %s', async (_name, duration) => {
+      world.probes.set('clip', { duration });
 
-        await expect(processor.handleVideoToAudio(job)).rejects.toThrow(
-          'This video is longer than 60 minutes. Pick a shorter one.',
-        );
-        expect(ffmpegService.convertVideoToAudio).not.toHaveBeenCalled();
+      await expect(
+        run(createJob({ ...SOURCE, maxDurationSeconds: 60 * 60 })),
+      ).rejects.toThrow(
+        'This video is longer than 60 minutes. Pick a shorter one.',
+      );
+
+      expectNothingStored();
+    });
+
+    it('takes a stored upload that is exactly as long as the limit', async () => {
+      world.probes.set('clip', { duration: String(60 * 60) });
+      const job = createJob({ ...SOURCE, maxDurationSeconds: 60 * 60 });
+
+      await run(job);
+
+      expect(audio(job)).toContain('audio(clip');
+    });
+
+    it.each([
+      ['YouTube', { inputPath: YOUTUBE_URL }],
+      ['remote', { inputPath: REMOTE_URL, materializeSource: true }],
+    ])(
+      'deletes its copy of a %s source when the audio cannot be made',
+      async (_name, params) => {
+        world.fail('encode', 'Audio extraction failed');
+        const job = createJob(params);
+
+        await expect(run(job)).rejects.toThrow('Audio extraction failed');
+
+        expectNothingStored();
+        expect(world.filesLeft('audio', job.data.ingredientId)).toEqual([]);
       },
     );
 
-    it('deletes uploaded source and local files when audio extraction fails', async () => {
-      ffmpegService.convertVideoToAudio.mockRejectedValueOnce(
-        new Error('Audio extraction failed'),
-      );
-      const job = createMockJob(
-        JOB_TYPES.VIDEO_TO_AUDIO,
-        createMockJobData({
-          params: {
-            inputPath: 'https://youtu.be/extraction-failure',
-            s3Key: undefined,
-          },
-        }),
-      );
+    it("leaves the user's own Library video alone when a remote run fails", async () => {
+      world.fail('encode', 'Audio extraction failed');
+      const job = createJob({ inputPath: REMOTE_URL, materializeSource: true });
+      const ownKey = `ingredients/videos/${job.data.ingredientId}`;
+      world.store(ownKey, 'my own video');
 
-      await expect(processor.handleVideoToAudio(job)).rejects.toThrow(
-        'Audio extraction failed',
-      );
+      await expect(run(job)).rejects.toThrow('Audio extraction failed');
 
-      expect(s3Service.deleteFile).toHaveBeenCalledWith(
-        'videos/test-ingredient-123.mp4',
-      );
-      expect(ffmpegService.removeTempDir).toHaveBeenCalledWith(
-        'audio',
-        expect.any(String),
-      );
-    });
-
-    it('preserves the extraction failure when orphan cleanup also fails', async () => {
-      ffmpegService.convertVideoToAudio.mockRejectedValueOnce(
-        new Error('Audio extraction failed'),
-      );
-      s3Service.deleteFile.mockRejectedValueOnce(new Error('S3 unavailable'));
-      const job = createMockJob(
-        JOB_TYPES.VIDEO_TO_AUDIO,
-        createMockJobData({
-          params: {
-            inputPath: 'https://youtu.be/cleanup-failure',
-            s3Key: undefined,
-          },
-        }),
-      );
-
-      await expect(processor.handleVideoToAudio(job)).rejects.toThrow(
-        'Audio extraction failed',
-      );
-      expect(loggerService.error).toHaveBeenCalledWith(
-        expect.stringContaining('Failed to delete orphaned YouTube source'),
-      );
-    });
-
-    it('should use custom audio options when provided', async () => {
-      const data = createMockJobData({
-        params: {
-          audioBitrate: '256k',
-          audioCodec: 'aac',
-          audioFormat: 'm4a',
-        },
+      expect(world.storedFiles()).toEqual({
+        [ownKey]: 'my own video',
+        [SOURCE.s3Key]: 'clip',
       });
-      const job = createMockJob(JOB_TYPES.VIDEO_TO_AUDIO, data);
+    });
 
-      await processor.handleVideoToAudio(job);
+    it('keeps the original error when its copy cannot be deleted', async () => {
+      world.fail('encode', 'Audio extraction failed');
+      world.fail('delete', 'S3 unavailable');
+      const job = createJob({ inputPath: YOUTUBE_URL });
 
-      expect(ffmpegService.convertVideoToAudio).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.any(String),
-        {
-          audioBitrate: '256k',
-          audioCodec: 'aac',
-          format: 'm4a',
-        },
+      await expect(run(job)).rejects.toThrow('Audio extraction failed');
+
+      expect(world.errors).toContain(
+        `Failed to delete orphaned YouTube source ingredients/videos/${job.data.ingredientId}: S3 unavailable`,
       );
     });
   });
 
-  // ==========================================================================
-  // Edge Cases
-  // ==========================================================================
-  describe('Edge Cases', () => {
-    it('should handle download from URL when s3Key is not provided', async () => {
-      const data = createMockJobData({
-        params: {
-          inputPath: 'https://example.com/video.mp4',
-          s3Key: undefined,
+  it('asks for reference frames of the project source and returns them', async () => {
+    const job = createVideoJob(JOB_TYPES.EXTRACT_REFERENCE_FRAMES, {
+      inputPath: YOUTUBE_URL,
+      timestamps: [10],
+    });
+
+    await expect(run(job)).resolves.toEqual({
+      referenceFrames: {
+        requested: {
+          organizationId: 'org-1',
+          projectId: job.data.ingredientId,
+          sourceStorageKey: undefined,
+          sourceUrl: YOUTUBE_URL,
+          timestamps: [10],
         },
-      });
-      const job = createMockJob(JOB_TYPES.REVERSE_VIDEO, data);
-
-      await processor.handleReverse(job);
-
-      expect(s3Service.downloadFromUrl).toHaveBeenCalled();
-      expect(s3Service.downloadFile).not.toHaveBeenCalled();
-    });
-
-    it('should handle progress callback with default percent', async () => {
-      ffmpegService.resizeVideo.mockImplementation(
-        (_input, _output, _w, _h, onProgress) => {
-          // Progress without percent
-          onProgress?.({ frames: 100, time: '00:00:05' });
-          return Promise.resolve();
-        },
-      );
-
-      const job = createMockJob(JOB_TYPES.RESIZE_VIDEO, createMockJobData());
-
-      await processor.handleResize(job);
-
-      expect(webSocketService.emitProgress).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.objectContaining({ percent: 50 }),
-        expect.any(String),
-        expect.any(String),
-      );
-    });
-
-    it('fails a finished job whose completion event was not stored, so it runs again', async () => {
-      completionPublisher.publish.mockRejectedValueOnce(
-        new Error('Redis error'),
-      );
-
-      const job = createMockJob(JOB_TYPES.RESIZE_VIDEO, createMockJobData());
-
-      await expect(processor.handleResize(job)).rejects.toThrow('Redis error');
-    });
-
-    it('keeps the original error when a failure event cannot be stored', async () => {
-      ffmpegService.resizeVideo.mockRejectedValueOnce(new Error('ffmpeg died'));
-      completionPublisher.publish.mockRejectedValueOnce(
-        new Error('Redis error'),
-      );
-
-      const job = createMockJob(
-        JOB_TYPES.RESIZE_VIDEO,
-        createMockJobData(),
-        'job-123',
-        { attemptsMade: 2 },
-      );
-
-      await expect(processor.handleResize(job)).rejects.toThrow('ffmpeg died');
-      expect(loggerService.error).toHaveBeenCalledWith(
-        expect.stringContaining('Failed to queue video completion event'),
-      );
-    });
-  });
-
-  // ==========================================================================
-  // Terminal failure is published on the final attempt only
-  // ==========================================================================
-  describe('terminal failure publishing', () => {
-    const cases: Array<{
-      arrange: () => void;
-      jobType: JobType;
-      name: string;
-      run: (job: Job<VideoJobData>) => Promise<unknown>;
-      data: VideoJobData;
-    }> = [
-      {
-        arrange: () =>
-          hookRemixService.processHookRemix.mockRejectedValue(
-            new Error('ffprobe failed'),
-          ),
-        data: createMockJobData(),
-        jobType: JOB_TYPES.HOOK_REMIX as JobType,
-        name: 'handleHookRemix',
-        run: (job) => processor.handleHookRemix(job),
       },
-    ];
-
-    describe.each(cases)('$name', ({ arrange, data, jobType, run }) => {
-      it('rethrows without publishing a failed completion on a non-final attempt', async () => {
-        arrange();
-        const job = createMockJob(jobType, data);
-
-        await expect(run(job)).rejects.toThrow('ffprobe failed');
-
-        expect(completionPublisher.publish).not.toHaveBeenCalled();
-      });
-
-      it('publishes the failed completion once on the final attempt and rethrows', async () => {
-        arrange();
-        const job = createMockJob(jobType, data, 'job-123', {
-          attemptsMade: 2,
-        });
-
-        await expect(run(job)).rejects.toThrow('ffprobe failed');
-
-        expect(completionPublisher.publish).toHaveBeenCalledTimes(1);
-        expect(completionPublisher.publish).toHaveBeenCalledWith(
-          expect.objectContaining({
-            error: 'ffprobe failed',
-            ingredientId: data.ingredientId,
-            status: 'failed',
-          }),
-        );
-      });
+      success: true,
     });
   });
+
+  describe('hook remix', () => {
+    const params = {
+      duration: 4,
+      inputPath: 'https://cdn.test/cta.mp4',
+      s3Key: 'brand-1',
+      videoPath: YOUTUBE_URL,
+    };
+
+    it('remixes the hook for the owner and returns the stored file', async () => {
+      hookRemixResult = {
+        duration: 12,
+        height: 1920,
+        s3Key: 'remixes/1.mp4',
+        s3Url: 'https://cdn.test/remixes/1.mp4',
+        size: 2048,
+        success: true,
+        width: 1080,
+      };
+      const job = createVideoJob(JOB_TYPES.HOOK_REMIX, params);
+
+      await expect(run(job)).resolves.toEqual({
+        duration: 12,
+        height: 1920,
+        outputPath: 'https://cdn.test/remixes/1.mp4',
+        s3Key: 'remixes/1.mp4',
+        size: 2048,
+        success: true,
+        width: 1080,
+      });
+
+      expect(hookRemixes).toEqual([
+        {
+          brandId: 'brand-1',
+          ctaVideoUrl: 'https://cdn.test/cta.mp4',
+          hookDurationSeconds: 4,
+          jobId: job.data.ingredientId,
+          organizationId: 'org-1',
+          userId: 'user-1',
+          youtubeUrl: YOUTUBE_URL,
+        },
+      ]);
+    });
+
+    it('reports a failed remix on the last attempt only', async () => {
+      hookRemixResult = { error: 'ffprobe failed', success: false };
+
+      await expect(
+        run(createVideoJob(JOB_TYPES.HOOK_REMIX, params)),
+      ).rejects.toThrow('ffprobe failed');
+      expect(world.completions).toEqual([]);
+
+      const last = createVideoJob(JOB_TYPES.HOOK_REMIX, params, {
+        attemptsMade: 2,
+      });
+      await expect(run(last)).rejects.toThrow('ffprobe failed');
+      expect(world.completions).toMatchObject([
+        {
+          error: 'ffprobe failed',
+          ingredientId: last.data.ingredientId,
+          status: 'failed',
+        },
+      ]);
+    });
+  });
+
+  it.each(['extract-frames', 'get-video-metadata', 'UNKNOWN_JOB_TYPE'])(
+    'fails a queued %s job without touching any file',
+    async (name) => {
+      const job = Object.assign(
+        createVideoJob(JOB_TYPES.RESIZE_VIDEO, SOURCE),
+        { name },
+      );
+
+      await expect(run(job)).rejects.toThrow(`Unknown video job type: ${name}`);
+
+      expect(world.storedFiles()).toEqual({ [SOURCE.s3Key]: 'clip' });
+    },
+  );
 });

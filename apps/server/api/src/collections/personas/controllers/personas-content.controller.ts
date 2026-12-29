@@ -3,6 +3,7 @@ import { GeneratePersonaContentPlanDto } from '@api/collections/personas/dto/gen
 import { PublishPersonaContentDto } from '@api/collections/personas/dto/publish-persona-content.dto';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -157,6 +158,7 @@ export class PersonasContentController {
 
   @TenantReadPolicy('selected')
   @Get(':id/posts')
+  @ApiKeyReadAccess()
   async getPersonaPosts(
     @Req() request: Request,
     @Param('id') id: string,

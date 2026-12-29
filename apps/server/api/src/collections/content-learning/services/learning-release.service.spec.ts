@@ -1,463 +1,631 @@
-import type { LearningDependencyService } from '@api/collections/content-learning/services/learning-dependency.service';
-import { learningHash } from '@api/collections/content-learning/services/learning-operation.service';
-import { LearningReleaseService } from '@api/collections/content-learning/services/learning-release.service';
-import type {
-  LearningDependencyKindV1,
-  LearningDependencyRefV1,
-} from '@genfeedai/contracts/interfaces/analytics/content-learning.interface';
 import {
-  type ContentLearningRun,
-  type ContentLearningSharedPolicy,
-  type Prisma,
-  toPrismaJson,
-} from '@genfeedai/prisma';
-import { asPrismaService } from '@libs/prisma/prisma.mock';
-import { describe, expect, it, vi } from 'vitest';
+  createLineageWorld,
+  ORG,
+  OTHER_ORG,
+} from '@api/collections/content-learning/services/learning-lineage.world.testing';
+import { LearningReleaseService } from '@api/collections/content-learning/services/learning-release.service';
+import type { Row } from '@api/shared/testing/in-memory-tables';
 
-vi.mock('@api/shared/modules/prisma/prisma.service', () => ({
-  PrismaService: class {},
-}));
+vi.unmock('@genfeedai/prisma');
 
-function fixture() {
-  const report: Pick<
-    ContentLearningRun,
-    'id' | 'configHash' | 'synthetic' | 'report'
-  > = {
-    id: 'report',
-    configHash: 'run-version',
+const DAY = 24 * 60 * 60 * 1000;
+const PASSED = { onlineGatePassed: true, status: 'passed', synthetic: false };
+
+const input = {
+  actorId: 'admin-1',
+  artifactIds: ['policy-a', 'policy-b'],
+  organizationId: ORG,
+  reportId: 'run-1',
+  requestId: 'create-1',
+};
+
+/** A passed evaluation and two policies, each traced back to its data. */
+async function createWorld() {
+  const world = createLineageWorld();
+  const { link, tables } = world;
+  tables.insert('contentLearningDataset', {
+    id: 'dataset-1',
+    manifestHash: 'dataset-hash',
+    status: 'ready',
+  });
+  const run = tables.insert('contentLearningRun', {
+    configHash: 'run-hash',
+    id: 'run-1',
+    report: PASSED,
+    status: 'completed',
     synthetic: false,
-    report: { status: 'not-passed', synthetic: false },
-  };
-  const policies: Array<
-    Pick<
-      ContentLearningSharedPolicy,
-      'id' | 'cell' | 'version' | 'synthetic' | 'validity'
-    >
-  > = [
-    {
-      id: 'B',
-      cell: 'cell-B',
-      version: 2,
-      synthetic: false,
-      validity: 'valid',
-    },
-    {
-      id: 'A',
-      cell: 'cell-A',
-      version: 1,
-      synthetic: false,
-      validity: 'valid',
-    },
-  ];
-  let release:
-    | (Prisma.ContentLearningReleaseUncheckedCreateInput & {
-        id: string;
-        revision: number;
-      })
-    | null = null;
-  const receipts: Array<
-    Prisma.ContentLearningOperationUncheckedCreateInput & { id: string }
-  > = [];
-  const tx = {
-    $queryRaw: vi.fn().mockResolvedValue([]),
-    contentLearningRun: {
-      findFirst: vi.fn().mockImplementation((): typeof report | null => report),
-    },
-    contentLearningSharedPolicy: {
-      findMany: vi.fn().mockImplementation(() => policies),
-    },
-    contentLearningOperation: {
-      findFirst: vi
-        .fn()
-        .mockImplementation(
-          ({ where }: { where: Prisma.ContentLearningOperationWhereInput }) =>
-            receipts.find(
-              (row) =>
-                row.organizationId === where.organizationId &&
-                row.actorId === where.actorId &&
-                row.requestId === where.requestId &&
-                row.scope === where.scope,
-            ) ?? null,
-        ),
-      create: vi
-        .fn()
-        .mockImplementation(
-          ({
-            data,
-          }: {
-            data: Prisma.ContentLearningOperationUncheckedCreateInput;
-          }) => {
-            const receipt = { ...data, id: `operation-${receipts.length}` };
-            receipts.push(receipt);
-            return receipt;
-          },
-        ),
-    },
-    contentLearningRelease: {
-      create: vi
-        .fn()
-        .mockImplementation(
-          ({
-            data,
-          }: {
-            data: Prisma.ContentLearningReleaseUncheckedCreateInput;
-          }) => {
-            release = { ...data, id: 'release', revision: 0 };
-            return release;
-          },
-        ),
-    },
-  };
-  const root = {
-    $transaction: vi
-      .fn()
-      .mockImplementation((apply: (client: typeof tx) => Promise<unknown>) =>
-        apply(tx),
-      ),
-    contentLearningRun: { findFirst: vi.fn() },
-    contentLearningSharedPolicy: { findMany: vi.fn() },
-    contentLearningOperation: { findFirst: vi.fn(), create: vi.fn() },
-    contentLearningRelease: { create: vi.fn() },
-  };
-  const dependencies = {
-    valid: vi.fn().mockResolvedValue(true),
-    resolve: vi.fn().mockImplementation(
-      async (
-        kind: LearningDependencyKindV1,
-        id: string,
-        organizationId: string | null,
-        _client: Prisma.TransactionClient,
-      ): Promise<LearningDependencyRefV1> => ({
-        kind,
-        id,
-        organizationId,
-        version:
-          kind === 'run'
-            ? report.configHash
-            : kind === 'release'
-              ? String(release?.revision)
-              : String(policies.find((row) => row.id === id)?.version),
-      }),
-    ),
-    link: vi.fn().mockResolvedValue(undefined),
-  };
-  const input: Parameters<LearningReleaseService['create']>[0] = {
-    actorId: 'actor',
-    organizationId: 'org',
-    artifactIds: ['A', 'B'],
-    reportId: 'report',
-    requestId: 'request',
-  };
-  const service = new LearningReleaseService(
-    asPrismaService(root),
-    dependencies as unknown as LearningDependencyService,
+    type: 'evaluate',
+  });
+  await link(
+    { id: 'rl-reward-v1-experimental', kind: 'config' },
+    { id: 'dataset-1', kind: 'dataset' },
   );
-  return {
-    service,
-    root,
-    tx,
-    dependencies,
-    report,
-    policies,
-    input,
-    receipts,
-    release: () => release,
+  await link(
+    { id: 'dataset-1', kind: 'dataset' },
+    { id: 'run-1', kind: 'run' },
+  );
+  const addPolicy = async (id: string, cell: string, version: number) => {
+    const policy = tables.insert('contentLearningSharedPolicy', {
+      cell,
+      id,
+      synthetic: false,
+      validity: 'valid',
+      version,
+    });
+    await link({ id: 'run-1', kind: 'run' }, { id, kind: 'shared-policy' });
+    return policy;
   };
-}
-function expectRootUnused(f: ReturnType<typeof fixture>) {
-  expect(f.root.contentLearningRun.findFirst).not.toHaveBeenCalled();
-  expect(f.root.contentLearningSharedPolicy.findMany).not.toHaveBeenCalled();
-  expect(f.root.contentLearningOperation.findFirst).not.toHaveBeenCalled();
-  expect(f.root.contentLearningOperation.create).not.toHaveBeenCalled();
-  expect(f.root.contentLearningRelease.create).not.toHaveBeenCalled();
-  expect(f.tx).not.toHaveProperty('$transaction');
-}
-function expectNoWrites(f: ReturnType<typeof fixture>) {
-  expect(f.tx.contentLearningRelease.create).not.toHaveBeenCalled();
-  expect(f.tx.contentLearningOperation.create).not.toHaveBeenCalled();
-  expect(f.dependencies.link).not.toHaveBeenCalled();
+  const policy = await addPolicy('policy-a', 'cell-a', 1);
+  await addPolicy('policy-b', 'cell-b', 2);
+  const service = new LearningReleaseService(world.prisma, world.dependencies);
+  const releases = () => tables.table('contentLearningRelease');
+  let requests = 0;
+
+  return {
+    ...world,
+    policy,
+    releases,
+    run,
+    service,
+    operations: () => tables.table('contentLearningOperation'),
+    /** A new candidate; returns its stored row. */
+    candidate: async (artifactIds = input.artifactIds): Promise<Row> => {
+      requests += 1;
+      await service.create({
+        ...input,
+        artifactIds,
+        requestId: `candidate-${requests}`,
+      });
+      return releases()[releases().length - 1];
+    },
+    control: (release: Row, action: string, change: Row = {}) => {
+      requests += 1;
+      return service.control({
+        action,
+        actorId: 'admin-1',
+        expectedRevision: Number(release.revision),
+        id: String(release.id),
+        organizationId: ORG,
+        reason: 'Weekly review',
+        requestId: `control-${requests}`,
+        ...change,
+      });
+    },
+  };
 }
 
-describe('LearningReleaseService shared create entry', () => {
-  it('C1 fences first and preserves global source order, salt, hash and administrative receipt', async () => {
-    const f = fixture();
-    const control = vi.spyOn(f.service, 'control');
-    const receive = vi.spyOn(f.service, 'receive');
-    const operation = await f.service.create(f.input);
-    expect(operation).toBe(f.receipts[0]);
-    expect(f.root.$transaction).toHaveBeenCalledTimes(1);
-    expect(f.tx.$queryRaw.mock.calls[0][0].join('')).toBe(
-      'SELECT pg_advisory_xact_lock_shared(5728, 1)::text',
-    );
-    expect(f.tx.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
-      f.tx.contentLearningRun.findFirst.mock.invocationCallOrder[0],
-    );
-    expect(f.tx.contentLearningRun.findFirst).toHaveBeenCalledWith({
-      where: {
-        id: 'report',
-        type: 'evaluate',
-        status: 'completed',
-        isDeleted: false,
-      },
-      select: { id: true, synthetic: true },
-    });
-    expect(f.tx.contentLearningSharedPolicy.findMany).toHaveBeenCalledWith({
-      where: { id: { in: ['A', 'B'] }, isDeleted: false },
-      select: {
-        cell: true,
-        id: true,
-        synthetic: true,
-        validity: true,
-        version: true,
-      },
-    });
-    expect(f.dependencies.valid).toHaveBeenCalledWith(
-      'run',
-      'report',
-      f.tx,
-      null,
-    );
-    expect(
-      f.tx.contentLearningRun.findFirst.mock.invocationCallOrder[0],
-    ).toBeLessThan(
-      f.tx.contentLearningSharedPolicy.findMany.mock.invocationCallOrder[0],
-    );
-    expect(
-      f.tx.contentLearningSharedPolicy.findMany.mock.invocationCallOrder[0],
-    ).toBeLessThan(f.dependencies.valid.mock.invocationCallOrder[0]);
-    expect(f.dependencies.valid.mock.invocationCallOrder[0]).toBeLessThan(
-      f.tx.contentLearningOperation.findFirst.mock.invocationCallOrder[0],
-    );
-    expect(f.input.artifactIds).toEqual(['A', 'B']);
-    const data = f.tx.contentLearningRelease.create.mock.calls[0][0].data;
-    expect(data).toEqual({
-      manifest: toPrismaJson([
-        { cell: 'cell-B', policyId: 'B', version: 2 },
-        { cell: 'cell-A', policyId: 'A', version: 1 },
-      ]),
-      reviewId: 'actor',
-      reportId: 'report',
+type World = Awaited<ReturnType<typeof createWorld>>;
+
+/** Takes a release through its stages, a week apart. */
+async function promote(world: World, release: Row, until: string) {
+  for (const stage of ['canary', 'limited', 'stable']) {
+    vi.setSystemTime(Date.now() + 7 * DAY);
+    await world.control(release, stage);
+    if (stage === until) return release;
+  }
+  throw new Error(`Unknown stage ${until}`);
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-10-01T12:00:00Z'));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('creating a release', () => {
+  it('stores a candidate with its policies, sources and receipt', async () => {
+    const world = await createWorld();
+
+    const receipt = await world.service.create(input);
+
+    const [release] = world.releases();
+    expect(release).toMatchObject({
+      activeCells: [],
+      manifest: [
+        { cell: 'cell-a', policyId: 'policy-a', version: 1 },
+        { cell: 'cell-b', policyId: 'policy-b', version: 2 },
+      ],
       recipientSalt: expect.stringMatching(/^[a-f0-9]{64}$/),
+      reportId: 'run-1',
+      reviewId: 'admin-1',
+      stage: 'candidate',
       synthetic: false,
     });
-    expect(data).not.toHaveProperty('stage');
-    expect(data).not.toHaveProperty('activeCells');
-    expect(f.release()?.recipientSalt).toBe(data.recipientSalt);
-    expect(f.dependencies.link.mock.calls).toEqual([
-      [
-        f.tx,
-        {
-          kind: 'run',
-          id: 'report',
-          organizationId: null,
-          version: 'run-version',
-        },
-        { kind: 'release', id: 'release', organizationId: null, version: '0' },
-      ],
-      [
-        f.tx,
-        { kind: 'shared-policy', id: 'B', organizationId: null, version: '2' },
-        { kind: 'release', id: 'release', organizationId: null, version: '0' },
-      ],
-      [
-        f.tx,
-        { kind: 'shared-policy', id: 'A', organizationId: null, version: '1' },
-        { kind: 'release', id: 'release', organizationId: null, version: '0' },
-      ],
-    ]);
-    for (const call of f.dependencies.resolve.mock.calls) {
-      expect(call[2]).toBeNull();
-      expect(call[3]).toBe(f.tx);
-    }
-    expect(f.tx.contentLearningOperation.create).toHaveBeenCalledWith({
-      data: {
-        organizationId: 'org',
-        actorId: 'actor',
-        scope: 'global-admin',
-        requestId: 'request',
-        payloadHash: learningHash([['A', 'B'], 'report']),
-        type: 'release-create',
-        status: 'completed',
-        resultReferences: toPrismaJson({ releaseId: 'release' }),
+    expect(world.sourcesOf('release', String(release.id))).toEqual([
+      { id: 'run-1', kind: 'run', organizationId: null, version: 'run-hash' },
+      {
+        id: 'policy-a',
+        kind: 'shared-policy',
+        organizationId: null,
+        version: '1',
       },
+      {
+        id: 'policy-b',
+        kind: 'shared-policy',
+        organizationId: null,
+        version: '2',
+      },
+    ]);
+    expect(receipt).toMatchObject({
+      actorId: 'admin-1',
+      organizationId: ORG,
+      resultReferences: { releaseId: release.id },
+      status: 'completed',
+      type: 'release-create',
     });
-    expect(control).not.toHaveBeenCalled();
-    expect(receive).not.toHaveBeenCalled();
-    expectRootUnused(f);
   });
-  it('C2 revalidates exact and reordered retries without new salt, links or receipts', async () => {
-    const f = fixture();
-    const original = await f.service.create(f.input);
-    const salt = f.release()?.recipientSalt;
-    expect(await f.service.create(f.input)).toBe(original);
-    expect(
-      await f.service.create({ ...f.input, artifactIds: ['B', 'A'] }),
-    ).toBe(original);
-    // Each create takes the global shared and the organization shared fence.
-    expect(f.tx.$queryRaw).toHaveBeenCalledTimes(6);
-    expect(f.tx.contentLearningRun.findFirst).toHaveBeenCalledTimes(3);
-    expect(f.tx.contentLearningSharedPolicy.findMany).toHaveBeenCalledTimes(3);
-    expect(f.dependencies.valid).toHaveBeenCalledTimes(3);
-    expect(f.tx.contentLearningRelease.create).toHaveBeenCalledTimes(1);
-    expect(f.tx.contentLearningOperation.create).toHaveBeenCalledTimes(1);
-    expect(f.dependencies.link).toHaveBeenCalledTimes(3);
-    expect(f.release()?.recipientSalt).toBe(salt);
-    expectRootUnused(f);
+
+  it('answers a repeated request with its receipt, in any order of policies', async () => {
+    const world = await createWorld();
+    const receipt = await world.service.create(input);
+
+    await expect(world.service.create(input)).resolves.toEqual(receipt);
+    await expect(
+      world.service.create({ ...input, artifactIds: ['policy-b', 'policy-a'] }),
+    ).resolves.toEqual(receipt);
+
+    expect(world.releases()).toHaveLength(1);
   });
-  it.each(['report', 'artifacts'])(
-    'C3 conflicts on a changed valid %s payload after source validation',
-    async (change) => {
-      const f = fixture();
-      await f.service.create(f.input);
-      if (change === 'report') f.report.id = 'other-report';
-      else {
-        f.policies[0].id = 'D';
-        f.policies[1].id = 'C';
-      }
-      const input =
-        change === 'report'
-          ? { ...f.input, reportId: 'other-report' }
-          : { ...f.input, artifactIds: ['C', 'D'] };
-      await expect(f.service.create(input)).rejects.toThrow(
-        'Release idempotency payload conflict',
-      );
-      expect(f.tx.contentLearningRelease.create).toHaveBeenCalledTimes(1);
-      expect(f.tx.contentLearningOperation.create).toHaveBeenCalledTimes(1);
-      expect(f.dependencies.link).toHaveBeenCalledTimes(3);
-      expect(f.dependencies.valid).toHaveBeenCalledTimes(2);
-    },
-  );
-  it.each(['actorId', 'organizationId'] as const)(
-    'C3 keeps foreign %s receipts scoped separately',
-    async (key) => {
-      const f = fixture();
-      const prior = await f.service.create(f.input);
-      const input = { ...f.input, [key]: 'foreign' };
-      expect(await f.service.create(input)).not.toBe(prior);
-      expect(f.tx.contentLearningOperation.findFirst).toHaveBeenLastCalledWith({
-        where: {
-          organizationId: input.organizationId,
-          actorId: input.actorId,
-          scope: 'global-admin',
-          requestId: 'request',
-          isDeleted: false,
-        },
-      });
-      expectRootUnused(f);
-    },
-  );
-  it('C4 rejects missing reports before artifact or dependency reads', async () => {
-    const f = fixture();
-    f.tx.contentLearningRun.findFirst.mockReturnValue(null);
-    await expect(f.service.create(f.input)).rejects.toThrow(
+
+  it('refuses a used request key for other policies', async () => {
+    const world = await createWorld();
+    await world.service.create(input);
+
+    await expect(
+      world.service.create({ ...input, artifactIds: ['policy-a'] }),
+    ).rejects.toThrow('Release idempotency payload conflict');
+
+    expect(world.releases()).toHaveLength(1);
+  });
+
+  it('keeps the same request key of two admins apart', async () => {
+    const world = await createWorld();
+    await world.service.create(input);
+
+    await world.service.create({ ...input, actorId: 'admin-2' });
+
+    expect(world.releases()).toHaveLength(2);
+  });
+
+  it.each([
+    ['is not finished', { status: 'running' }],
+    ['is no evaluation', { type: 'fit' }],
+    ['was deleted', { isDeleted: true }],
+  ])('refuses a report that %s', async (_why, columns) => {
+    const world = await createWorld();
+    Object.assign(world.run, columns);
+
+    await expect(world.service.create(input)).rejects.toThrow(
       'Completed immutable evaluation required',
     );
-    expect(f.tx.contentLearningSharedPolicy.findMany).not.toHaveBeenCalled();
-    expect(f.dependencies.valid).not.toHaveBeenCalled();
-    expectNoWrites(f);
+
+    expect(world.releases()).toEqual([]);
   });
-  it.each(['count', 'invalid', 'duplicates'] as const)(
-    'C4 short-circuits run validity for %s artifacts',
-    async (kind) => {
-      const f = fixture();
-      if (kind === 'invalid') f.policies[0].validity = 'invalid';
-      else f.policies.pop();
-      if (kind === 'duplicates') f.input.artifactIds = ['A', 'A'];
-      await expect(f.service.create(f.input)).rejects.toThrow(
-        'Invalid artifact manifest',
+
+  it.each([
+    ['is missing', ['policy-a', 'missing']],
+    ['is listed twice', ['policy-a', 'policy-a']],
+  ])('refuses a list in which a policy %s', async (_why, artifactIds) => {
+    const world = await createWorld();
+
+    await expect(
+      world.service.create({ ...input, artifactIds }),
+    ).rejects.toThrow('Invalid artifact manifest');
+
+    expect(world.releases()).toEqual([]);
+  });
+
+  it('refuses an invalid policy', async () => {
+    const world = await createWorld();
+    world.policy.validity = 'invalid';
+
+    await expect(world.service.create(input)).rejects.toThrow(
+      'Invalid artifact manifest',
+    );
+  });
+
+  it('refuses a report whose data was withdrawn, also for a repeated request', async () => {
+    const world = await createWorld();
+    await world.service.create(input);
+    const [dataset] = world.tables.table('contentLearningDataset');
+    dataset.status = 'invalidated';
+
+    await expect(world.service.create(input)).rejects.toThrow(
+      'Invalid artifact manifest',
+    );
+  });
+
+  it.each(['run', 'policy'] as const)(
+    'marks the release as synthetic when its %s is',
+    async (source) => {
+      const world = await createWorld();
+      world[source].synthetic = true;
+
+      expect((await world.candidate()).synthetic).toBe(true);
+    },
+  );
+
+  it('stores nothing when one of its sources cannot be linked', async () => {
+    const world = await createWorld();
+    // A version of nothing cannot be pinned.
+    world.policy.version = 'current';
+
+    await expect(world.service.create(input)).rejects.toThrow(
+      'Pinned dependency identity unavailable',
+    );
+
+    expect(world.releases()).toEqual([]);
+    expect(world.operations()).toEqual([]);
+  });
+
+  it('takes the shared locks before it reads', async () => {
+    const world = await createWorld();
+    world.statements.length = 0;
+
+    await world.service.create(input);
+
+    expect(world.statements.slice(0, 3)).toEqual([
+      'SELECT pg_advisory_xact_lock_shared(5728, 1)::text',
+      `SELECT pg_advisory_xact_lock_shared(5729::int, hashtext(${ORG}))::text`,
+      'contentLearningRun.findFirst',
+    ]);
+  });
+});
+
+describe('moving a release through its stages', () => {
+  it('goes from candidate to stable, a week at a time', async () => {
+    const world = await createWorld();
+    const release = await world.candidate();
+
+    await promote(world, release, 'stable');
+
+    expect(release).toMatchObject({
+      activeCells: ['cell-a', 'cell-b'],
+      revision: 3,
+      stage: 'stable',
+      stageStartedAt: new Date(),
+    });
+    expect(world.operations().slice(1)).toMatchObject(
+      ['canary', 'limited', 'stable'].map((stage, index) => ({
+        afterRevision: index + 1,
+        beforeRevision: index,
+        resultReferences: { releaseId: release.id, stage },
+        type: 'release-control',
+      })),
+    );
+  });
+
+  it('locks the releases before it reads one', async () => {
+    const world = await createWorld();
+    const release = await world.candidate();
+    world.statements.length = 0;
+
+    await world.control(release, 'canary');
+
+    expect(world.statements[0]).toMatch(
+      /FROM content_learning_releases .* FOR UPDATE$/,
+    );
+  });
+
+  it('stays in a stage for seven full days', async () => {
+    const world = await createWorld();
+    const release = await promote(world, await world.candidate(), 'canary');
+    vi.setSystemTime(Date.now() + 7 * DAY - 1);
+
+    await expect(world.control(release, 'limited')).rejects.toThrow(
+      'Stage requires seven days',
+    );
+
+    expect(release.stage).toBe('canary');
+  });
+
+  it('stays a canary until the online test has passed', async () => {
+    const world = await createWorld();
+    world.run.report = { ...PASSED, onlineGatePassed: false };
+    const release = await promote(world, await world.candidate(), 'canary');
+    vi.setSystemTime(Date.now() + 7 * DAY);
+
+    await expect(world.control(release, 'limited')).rejects.toThrow(
+      'online gate is inconclusive',
+    );
+
+    expect(release.stage).toBe('canary');
+  });
+
+  it.each(['limited', 'stable'])('cannot skip to %s', async (stage) => {
+    const world = await createWorld();
+    const release = await world.candidate();
+
+    await expect(world.control(release, stage)).rejects.toThrow(
+      'Invalid stage transition',
+    );
+
+    expect(release.stage).toBe('candidate');
+  });
+
+  it.each([
+    ['no report', null],
+    ['a failed report', { ...PASSED, status: 'failed' }],
+    ['a report on synthetic data', { ...PASSED, synthetic: true }],
+  ])('is not promoted with %s', async (_what, report) => {
+    const world = await createWorld();
+    world.run.report = report;
+    const release = await world.candidate();
+
+    await expect(world.control(release, 'canary')).rejects.toThrow(
+      'Promotion requires passed real evaluation',
+    );
+
+    expect(release.stage).toBe('candidate');
+  });
+
+  it('is not promoted when it is synthetic itself', async () => {
+    const world = await createWorld();
+    world.policy.synthetic = true;
+    const release = await world.candidate();
+
+    await expect(world.control(release, 'canary')).rejects.toThrow(
+      'Promotion requires passed real evaluation',
+    );
+  });
+
+  it('is not promoted once the data behind it was withdrawn', async () => {
+    const world = await createWorld();
+    const release = await world.candidate();
+    const [dataset] = world.tables.table('contentLearningDataset');
+    dataset.status = 'invalidated';
+
+    await expect(world.control(release, 'canary')).rejects.toThrow(
+      'valid consent dependencies',
+    );
+  });
+
+  it('retires the release that held one of its cells in the same stage', async () => {
+    const world = await createWorld();
+    const [sharing, apart] = [
+      await world.candidate(['policy-a']),
+      await world.candidate(['policy-b']),
+    ];
+    await world.control(sharing, 'canary');
+    await world.control(apart, 'canary');
+
+    const next = await world.candidate(['policy-a']);
+    await world.control(next, 'canary');
+
+    expect(sharing).toMatchObject({
+      activeCells: [],
+      revision: 2,
+      stage: 'retired',
+    });
+    expect(apart).toMatchObject({ activeCells: ['cell-b'], stage: 'canary' });
+    expect(next).toMatchObject({ activeCells: ['cell-a'], stage: 'canary' });
+  });
+
+  it.each([
+    ['pause', 'paused'],
+    ['rollback', 'retired'],
+  ])('can always %s, also without a passed report', async (action, stage) => {
+    const world = await createWorld();
+    const release = await promote(world, await world.candidate(), 'canary');
+    world.run.report = null;
+
+    await world.control(release, action);
+
+    expect(release).toMatchObject({ activeCells: [], revision: 2, stage });
+  });
+
+  it('brings back the release it replaced on a rollback', async () => {
+    const world = await createWorld();
+    const prior = await world.candidate();
+    const release = await world.candidate();
+    release.priorReleaseId = prior.id;
+
+    await world.control(release, 'rollback');
+
+    expect(prior).toMatchObject({
+      activeCells: ['cell-a', 'cell-b'],
+      stage: 'stable',
+    });
+  });
+
+  it('leaves a replaced release out when it is no longer valid', async () => {
+    const world = await createWorld();
+    const prior = await world.candidate();
+    const release = await world.candidate();
+    release.priorReleaseId = prior.id;
+    prior.stage = 'invalid';
+
+    await world.control(release, 'rollback');
+
+    expect(prior).toMatchObject({ activeCells: [], stage: 'invalid' });
+  });
+
+  it('refuses a decision made on an older revision', async () => {
+    const world = await createWorld();
+    const release = await world.candidate();
+    await world.control(release, 'canary');
+
+    await expect(
+      world.control(release, 'pause', { expectedRevision: 0 }),
+    ).rejects.toMatchObject({
+      response: { currentRevision: 1, reason: 'revision_conflict' },
+    });
+
+    expect(release.stage).toBe('canary');
+  });
+
+  it('answers a repeated decision with its receipt and changes nothing', async () => {
+    const world = await createWorld();
+    const release = await world.candidate();
+    const decision = { expectedRevision: 0, requestId: 'decision-1' };
+    const receipt = await world.control(release, 'canary', decision);
+
+    await expect(world.control(release, 'canary', decision)).resolves.toEqual(
+      receipt,
+    );
+    await expect(world.control(release, 'pause', decision)).rejects.toThrow(
+      'Release request key conflict',
+    );
+
+    expect(release).toMatchObject({ revision: 1, stage: 'canary' });
+  });
+
+  it('refuses an unknown action and an unknown release', async () => {
+    const world = await createWorld();
+    const release = await world.candidate();
+
+    await expect(world.control(release, 'launch')).rejects.toThrow(
+      'Unsupported release control',
+    );
+    await expect(
+      world.control(release, 'canary', { id: 'missing' }),
+    ).rejects.toThrow('Release unavailable');
+  });
+});
+
+describe('which release an account receives', () => {
+  const addAccount = (world: World, columns: Row = {}, number = 1) =>
+    world.tables.insert('contentLearningAccount', {
+      brandId: 'brand-1',
+      credentialId: `credential-${number}`,
+      id: `account-${number}`,
+      mode: 'live',
+      organizationId: ORG,
+      sharedReleasePreference: 'automatic',
+      ...columns,
+    });
+  const addPreference = (world: World, columns: Row) =>
+    world.tables.insert('contentLearningBrandPreference', {
+      brandId: 'brand-1',
+      organizationId: ORG,
+      ...columns,
+    });
+  const received = async (world: World, cell = 'cell-a', number = 1) =>
+    (await world.service.receive(ORG, `credential-${number}`, cell))?.id;
+  const stable = async (world: World) =>
+    promote(world, await world.candidate(), 'stable');
+
+  it('is the stable one for its cell', async () => {
+    const world = await createWorld();
+    const release = await stable(world);
+    addAccount(world, { mode: 'shadow' });
+
+    await expect(received(world)).resolves.toBe(release.id);
+    await expect(received(world, 'cell-x')).resolves.toBeUndefined();
+  });
+
+  it('is none for an account of another organization', async () => {
+    const world = await createWorld();
+    await stable(world);
+    addAccount(world, { organizationId: OTHER_ORG });
+
+    await expect(received(world)).resolves.toBeUndefined();
+  });
+
+  it.each(['candidate', 'paused'])('is none while it is %s', async (stage) => {
+    const world = await createWorld();
+    const release =
+      stage === 'paused' ? await stable(world) : await world.candidate();
+    if (stage === 'paused') await world.control(release, 'pause');
+    addAccount(world);
+
+    expect(release.stage).toBe(stage);
+    await expect(received(world)).resolves.toBeUndefined();
+  });
+
+  it('is none when the one the account chose was paused', async () => {
+    const world = await createWorld();
+    const release = await stable(world);
+    addAccount(world, {
+      pinnedReleaseId: release.id,
+      sharedReleasePreference: 'pinned',
+    });
+    await expect(received(world)).resolves.toBe(release.id);
+
+    await world.control(release, 'pause');
+
+    await expect(received(world)).resolves.toBeUndefined();
+  });
+
+  it('is none once the data behind it was withdrawn', async () => {
+    const world = await createWorld();
+    await stable(world);
+    addAccount(world);
+    const [dataset] = world.tables.table('contentLearningDataset');
+    dataset.status = 'invalidated';
+
+    await expect(received(world)).resolves.toBeUndefined();
+  });
+
+  it('is none when the account or its brand turned them off', async () => {
+    const world = await createWorld();
+    const release = await stable(world);
+    addAccount(
+      world,
+      { brandId: 'brand-2', sharedReleasePreference: 'disabled' },
+      1,
+    );
+    addAccount(world, { brandId: 'brand-2' }, 2);
+    addAccount(world, {}, 3);
+    addPreference(world, { preference: 'disabled' });
+
+    await expect(received(world, 'cell-a', 1)).resolves.toBeUndefined();
+    await expect(received(world, 'cell-a', 2)).resolves.toBe(release.id);
+    await expect(received(world, 'cell-a', 3)).resolves.toBeUndefined();
+  });
+
+  it('is the one the account chose, before the one its brand chose', async () => {
+    const world = await createWorld();
+    const [ofAccount, ofBrand, newest] = [
+      await world.candidate(),
+      await world.candidate(),
+      await world.candidate(),
+    ];
+    for (const release of [ofAccount, ofBrand, newest])
+      Object.assign(release, { activeCells: ['cell-a'], stage: 'stable' });
+    addPreference(world, {
+      pinnedReleaseId: ofBrand.id,
+      preference: 'pinned',
+    });
+    addAccount(world, {}, 1);
+    addAccount(
+      world,
+      { pinnedReleaseId: ofAccount.id, sharedReleasePreference: 'pinned' },
+      2,
+    );
+
+    await expect(received(world, 'cell-a', 1)).resolves.toBe(ofBrand.id);
+    await expect(received(world, 'cell-a', 2)).resolves.toBe(ofAccount.id);
+  });
+
+  it('reaches a small, growing and steady share of the live accounts', async () => {
+    const world = await createWorld();
+    const release = await world.candidate();
+    release.recipientSalt = 'fixed-salt';
+    for (let number = 1; number <= 400; number++) addAccount(world, {}, number);
+    addAccount(world, { mode: 'shadow' }, 401);
+    const reached = async () => {
+      const numbers = Array.from({ length: 401 }, (_, index) => index + 1);
+      const ids = await Promise.all(
+        numbers.map((number) => received(world, 'cell-a', number)),
       );
-      expect(f.dependencies.valid).not.toHaveBeenCalled();
-      expect(f.tx.contentLearningOperation.findFirst).not.toHaveBeenCalled();
-      expectNoWrites(f);
-    },
-  );
-  it('C4 rejects invalid run validity before prior lookup or writes', async () => {
-    const f = fixture();
-    f.dependencies.valid.mockResolvedValue(false);
-    await expect(f.service.create(f.input)).rejects.toThrow(
-      'Invalid artifact manifest',
-    );
-    expect(f.tx.contentLearningOperation.findFirst).not.toHaveBeenCalled();
-    expectNoWrites(f);
-    expectRootUnused(f);
+      return numbers.filter((_, index) => ids[index] === release.id);
+    };
+
+    await promote(world, release, 'canary');
+    const canary = await reached();
+    await expect(reached()).resolves.toEqual(canary);
+    vi.setSystemTime(Date.now() + 7 * DAY);
+    await world.control(release, 'limited');
+    const limited = await reached();
+
+    // 5% and 25% of 400 accounts, give or take what chance allows.
+    expect(Math.abs(canary.length - 20)).toBeLessThan(12);
+    expect(Math.abs(limited.length - 100)).toBeLessThan(25);
+    expect(limited).toEqual(expect.arrayContaining(canary));
+    expect(limited).not.toContain(401);
   });
-  it('C4 does not allow a stored prior to bypass invalid current sources', async () => {
-    const f = fixture();
-    await f.service.create(f.input);
-    f.tx.contentLearningOperation.findFirst.mockClear();
-    f.dependencies.valid.mockResolvedValue(false);
-    await expect(f.service.create(f.input)).rejects.toThrow(
-      'Invalid artifact manifest',
-    );
-    expect(f.tx.contentLearningOperation.findFirst).not.toHaveBeenCalled();
-    expect(f.tx.contentLearningRelease.create).toHaveBeenCalledTimes(1);
-    expect(f.dependencies.link).toHaveBeenCalledTimes(3);
-  });
-  it('C4 preserves accepted empty artifact input', async () => {
-    const f = fixture();
-    f.policies.splice(0);
-    f.input.artifactIds = [];
-    await f.service.create(f.input);
-    expect(f.release()?.manifest).toEqual([]);
-    expect(f.dependencies.valid).toHaveBeenCalledWith(
-      'run',
-      'report',
-      f.tx,
-      null,
-    );
-    expect(f.dependencies.link).toHaveBeenCalledTimes(1);
-  });
-  const syntheticCases: Array<{
-    report: boolean;
-    policy: boolean;
-    expected: boolean;
-  }> = [
-    { report: true, policy: false, expected: true },
-    { report: false, policy: true, expected: true },
-    { report: false, policy: false, expected: false },
-  ];
-  it.each(syntheticCases)(
-    'C5 preserves synthetic OR $report/$policy and does not require passed JSON',
-    async (row) => {
-      const f = fixture();
-      f.report.synthetic = row.report;
-      f.policies[0].synthetic = row.policy;
-      await f.service.create(f.input);
-      expect(f.release()?.synthetic).toBe(row.expected);
-      expect(f.report.report).toEqual({
-        status: 'not-passed',
-        synthetic: false,
-      });
-      expect(
-        f.tx.contentLearningRelease.create.mock.calls[0][0].data,
-      ).not.toHaveProperty('stage');
-    },
-  );
-  it('C6 propagates a rejected fence before all model/dependency work', async () => {
-    const f = fixture();
-    const error = new Error('fence');
-    f.tx.$queryRaw.mockRejectedValue(error);
-    await expect(f.service.create(f.input)).rejects.toBe(error);
-    expect(f.tx.contentLearningRun.findFirst).not.toHaveBeenCalled();
-    expect(f.tx.contentLearningSharedPolicy.findMany).not.toHaveBeenCalled();
-    expect(f.tx.contentLearningOperation.findFirst).not.toHaveBeenCalled();
-    expect(f.dependencies.valid).not.toHaveBeenCalled();
-    expect(f.dependencies.resolve).not.toHaveBeenCalled();
-    expectNoWrites(f);
-    expectRootUnused(f);
-  });
-  it.each(['valid', 'resolve', 'link'] as const)(
-    'C6 propagates %s errors without later operation creation',
-    async (method) => {
-      const f = fixture();
-      const error = new Error(method);
-      f.dependencies[method].mockRejectedValue(error);
-      await expect(f.service.create(f.input)).rejects.toBe(error);
-      expect(f.tx.contentLearningOperation.create).not.toHaveBeenCalled();
-      if (method === 'valid') expectNoWrites(f);
-      if (method === 'resolve')
-        expect(f.dependencies.link).not.toHaveBeenCalled();
-      expectRootUnused(f);
-    },
-  );
 });

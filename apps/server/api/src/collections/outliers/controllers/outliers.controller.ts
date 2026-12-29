@@ -9,6 +9,7 @@ import { OutlierConfigurationService } from '@api/collections/outliers/services/
 import { OutliersService } from '@api/collections/outliers/services/outliers.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -60,6 +61,7 @@ export class OutliersController {
   }
   @TenantReadPolicy('selected')
   @Get('configuration')
+  @ApiKeyReadAccess()
   async getConfiguration(
     @Req() request: Request,
     @CurrentUser() user: AuthenticatedUser,
@@ -105,6 +107,7 @@ export class OutliersController {
   }
   @TenantReadPolicy('selected')
   @Get()
+  @ApiKeyReadAccess()
   async list(
     @Req() request: Request,
     @CurrentUser() user: AuthenticatedUser,
@@ -126,6 +129,7 @@ export class OutliersController {
   }
   @TenantReadPolicy('selected')
   @Get('posts')
+  @ApiKeyReadAccess()
   async rankedPosts(
     @Req() request: Request,
     @CurrentUser() user: AuthenticatedUser,
@@ -143,6 +147,7 @@ export class OutliersController {
   }
   @TenantReadPolicy('selected')
   @Get(':id')
+  @ApiKeyReadAccess()
   async findOne(
     @Req() request: Request,
     @CurrentUser() user: AuthenticatedUser,
@@ -159,6 +164,7 @@ export class OutliersController {
   }
   @TenantReadPolicy('selected')
   @Get(':id/posts')
+  @ApiKeyReadAccess()
   async posts(
     @Req() request: Request,
     @CurrentUser() user: AuthenticatedUser,

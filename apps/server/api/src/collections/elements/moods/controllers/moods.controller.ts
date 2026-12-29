@@ -6,6 +6,8 @@ import { ElementsMoodsService } from '@api/collections/elements/moods/services/m
 import { buildElementFindAllQuery } from '@api/collections/elements/shared/build-element-find-all-pipeline.util';
 import { ElementsCRUDController } from '@api/collections/elements/shared/elements-crud.controller';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
+import { InheritedRouteAccess } from '@api/helpers/decorators/scopes/inherited-route-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
@@ -38,6 +40,9 @@ import type { Request } from 'express';
 @ApiTags('moods')
 @ApiBearerAuth()
 @UseGuards(RolesGuard)
+@InheritedRouteAccess({
+  findAll: ApiKeyReadAccess(),
+})
 export class ElementsMoodsController extends ElementsCRUDController<
   ElementMoodDocument,
   CreateElementMoodDto,
@@ -52,6 +57,7 @@ export class ElementsMoodsController extends ElementsCRUDController<
   }
 
   @Get(':id')
+  @ApiKeyReadAccess()
   @ApiOperation({ summary: 'Get a specific mood' })
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   findOne(

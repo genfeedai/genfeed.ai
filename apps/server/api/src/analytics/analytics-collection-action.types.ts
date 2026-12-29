@@ -13,7 +13,7 @@ export type AnalyticsCollectionPost = {
   credentialId?: string;
   externalId: string;
   id: string;
-  /** An Instagram thread child, whose `externalId` is a comment. */
+  /** An Instagram thread child or a captured X reply: a comment on its network. */
   isComment?: boolean;
   isVideo?: boolean;
   organizationId: string;

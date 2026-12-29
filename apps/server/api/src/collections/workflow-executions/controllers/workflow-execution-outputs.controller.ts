@@ -1,16 +1,15 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { buildReadableExecutionWhere } from '@api/collections/workflow-executions/services/workflow-execution-query.util';
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
-import {
-  BatchWorkflowResultsService,
-  WORKFLOW_RUN_OUTPUT_CATEGORIES,
-} from '@api/collections/workflows/services/batch-workflow-results.service';
+import { BatchWorkflowResultsService } from '@api/collections/workflows/services/batch-workflow-results.service';
 import {
   listWorkflowRunOutputIngredients,
-  type WorkflowRunOutputIngredient,
+  WORKFLOW_RUN_OUTPUT_CATEGORIES,
+  type WorkflowRunOutput,
 } from '@api/collections/workflows/utils/workflow-run-output-ingredient.util';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
@@ -43,6 +42,7 @@ export class WorkflowExecutionOutputsController {
 
   @TenantReadPolicy('selected')
   @Get(':id/outputs')
+  @ApiKeyReadAccess()
   @ApiOperation({ summary: 'Get the library assets a run made' })
   @ApiParam({ description: 'Execution ID', name: 'id' })
   @ApiResponse({ description: 'Assets, final output first', status: 200 })
@@ -51,7 +51,7 @@ export class WorkflowExecutionOutputsController {
     @Req() req: Request,
     @CurrentUser() user: User,
     @Param('id') id: string,
-  ): Promise<{ data: WorkflowRunOutputIngredient[] }> {
+  ): Promise<{ data: WorkflowRunOutput[] }> {
     const organizationId = resolveTenantReadScope(user).organizationId;
     // Same visibility rule as reading the execution itself.
     const execution = await this.workflowExecutionsService.findOneSelect(

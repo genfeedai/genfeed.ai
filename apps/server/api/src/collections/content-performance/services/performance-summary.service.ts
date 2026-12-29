@@ -7,7 +7,7 @@ import { mergeWeightedAverages } from '@api/collections/content-performance/util
 import { DateRangeUtil } from '@api/helpers/utils/date-range/date-range.util';
 import { SERVER_TOKENS, type ServerPrisma } from '@api/server.dependencies';
 import { scopedWhere } from '@api/tenancy/scoped-where';
-import { SocialSourceType } from '@genfeedai/contracts';
+import { SocialSourceType, SourcePostKind } from '@genfeedai/contracts';
 import { engagementExposure } from '@genfeedai/contracts/analytics';
 import type { SourcePostMetrics } from '@genfeedai/contracts/interfaces';
 import { Prisma } from '@genfeedai/prisma';
@@ -575,6 +575,8 @@ export class PerformanceSummaryService {
       where: scopedWhere(organizationId, {
         brandId,
         ...hiddenYoutubeWhere('youtube'),
+        // Replies are comments, not posts: they do not rank with them.
+        OR: [{ kind: null }, { kind: { not: SourcePostKind.REPLY } }],
         publishedAt: {
           gte: dateRange.gte ?? new Date(0),
           lte: dateRange.lte ?? new Date(),

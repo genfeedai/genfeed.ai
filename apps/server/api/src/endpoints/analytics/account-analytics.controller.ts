@@ -16,6 +16,7 @@ import { XGrowthReportService } from '@api/endpoints/analytics/x-growth-report/x
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { Cache } from '@api/helpers/decorators/cache/cache.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -69,6 +70,7 @@ export class AccountAnalyticsController {
   }
 
   @Get('accounts')
+  @ApiKeyReadAccess()
   @Cache({
     keyGenerator: (req) =>
       buildOwnedAnalyticsCacheKey('accounts', req, [
@@ -107,6 +109,7 @@ export class AccountAnalyticsController {
   }
 
   @Get('accounts/top')
+  @ApiKeyReadAccess()
   @Cache({
     keyGenerator: (req) =>
       buildOwnedAnalyticsCacheKey('accounts-top', req, [
@@ -145,6 +148,7 @@ export class AccountAnalyticsController {
    * not cached: a result is bound to the account, brand and period it names.
    */
   @Get('accounts/:credentialId/x-growth-report')
+  @ApiKeyReadAccess()
   @SetMetadata('roles', [
     'superadmin',
     MemberRole.OWNER,
@@ -173,6 +177,7 @@ export class AccountAnalyticsController {
   }
 
   @Get('accounts/:credentialId')
+  @ApiKeyReadAccess()
   @Cache({
     keyGenerator: (req) =>
       buildOwnedAnalyticsCacheKey('account-detail', req, [
@@ -207,6 +212,7 @@ export class AccountAnalyticsController {
   }
 
   @Get('fleet-evaluation-policy')
+  @ApiKeyReadAccess()
   async getPolicy(
     @CurrentUser() user: User,
     @Req() req: ExpressRequest,

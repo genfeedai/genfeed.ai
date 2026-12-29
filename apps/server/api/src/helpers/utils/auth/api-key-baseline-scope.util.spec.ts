@@ -1,6 +1,6 @@
 import {
   assertApiKeyAgentToolBaselineAccess,
-  resolveApiKeyRouteAccess,
+  resolveApiKeyMethodAccess,
 } from '@api/helpers/utils/auth/api-key-baseline-scope.util';
 import { getMcpCatalogOperations } from '@genfeedai/actions';
 import { ApiKeyScope } from '@genfeedai/contracts';
@@ -10,24 +10,20 @@ import { ForbiddenException } from '@nestjs/common';
 const READ = [...API_KEY_SCOPE_PRESETS.read];
 const MCP = [...API_KEY_SCOPE_PRESETS.mcp];
 
-describe('resolveApiKeyRouteAccess', () => {
+describe('resolveApiKeyMethodAccess', () => {
   it.each([
-    ['GET', undefined, 'read'],
-    ['get', undefined, 'read'],
-    ['HEAD', undefined, 'read'],
-    ['OPTIONS', undefined, 'read'],
-    ['POST', undefined, 'write'],
-    ['PATCH', undefined, 'write'],
-    ['PUT', undefined, 'write'],
-    ['DELETE', undefined, 'write'],
-    [undefined, undefined, 'write'],
-    ['POST', 'read', 'read'],
-  ] as const)(
-    '%s with declared access %s needs %s',
-    (method, declared, expected) => {
-      expect(resolveApiKeyRouteAccess(method, declared)).toBe(expected);
-    },
-  );
+    ['GET', 'read'],
+    ['get', 'read'],
+    ['HEAD', 'read'],
+    ['OPTIONS', 'read'],
+    ['POST', 'write'],
+    ['PATCH', 'write'],
+    ['PUT', 'write'],
+    ['DELETE', 'write'],
+    [undefined, 'write'],
+  ] as const)('%s is a %s', (method, expected) => {
+    expect(resolveApiKeyMethodAccess(method)).toBe(expected);
+  });
 });
 
 describe('assertApiKeyAgentToolBaselineAccess', () => {
@@ -134,5 +130,34 @@ describe('assertApiKeyAgentToolBaselineAccess', () => {
         ForbiddenException,
       );
     });
+  });
+
+  it.each([
+    'get_newsletter_subscribers',
+    'get_newsletter_results',
+    'get_social_conversations',
+    'get_social_conversation',
+  ])('holds %s to a posts scope', (tool) => {
+    const run = (scopes: string[]) => () =>
+      assertApiKeyAgentToolBaselineAccess({ isApiKey: true, scopes }, tool, {});
+
+    expect(run(['images:read', 'images:create'])).toThrow(ForbiddenException);
+    expect(run(MCP)).not.toThrow();
+  });
+
+  it.each([
+    'create_outreach_sequence',
+    'start_outreach_sequence',
+    'pause_outreach_sequence',
+    'complete_outreach_sequence',
+    'get_outreach_sequence_analytics',
+    'create_livestream_bot',
+    'manage_livestream_bot',
+  ])('holds %s to an admin key', (tool) => {
+    const run = (scopes: string[]) => () =>
+      assertApiKeyAgentToolBaselineAccess({ isApiKey: true, scopes }, tool, {});
+
+    expect(run([...API_KEY_SCOPE_PRESETS.full])).toThrow(ForbiddenException);
+    expect(run([ApiKeyScope.ADMIN])).not.toThrow();
   });
 });

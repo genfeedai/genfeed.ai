@@ -47,7 +47,8 @@ export class ScheduledPostXBilling {
   ) {}
 
   /**
-   * Refuses an X post before it is sent when the wallet cannot cover it. Other
+   * Refuses X posts before they are sent when the wallet cannot cover all of
+   * them: a post with its replies and comments, or one delayed comment. Other
    * platforms pass. The failure carries the reason and the link that fixes it,
    * because it is what the owner reads in the app, the alert and any webhook.
    */
@@ -55,19 +56,19 @@ export class ScheduledPostXBilling {
     organizationId: string | null | undefined;
     platform: unknown;
     postId: string;
-    text: string | null | undefined;
+    texts: ReadonlyArray<string | null | undefined>;
     url: string;
   }): Promise<DeliveryGateFailure | null> {
     const refusal = await this.gate.check({
       appUrl: this.configService.get('GENFEEDAI_APP_URL') || DEFAULT_APP_URL,
       organizationId: input.organizationId,
-      platform: input.platform,
-      text: input.text,
+      posts: input.texts.map((text) => ({ platform: input.platform, text })),
     });
     if (!refusal) {
       return null;
     }
     this.logger.warn(`${input.url} X posting blocked: ${refusal.code}`, {
+      available: refusal.available,
       code: refusal.code,
       cost: refusal.cost,
       organizationId: input.organizationId,

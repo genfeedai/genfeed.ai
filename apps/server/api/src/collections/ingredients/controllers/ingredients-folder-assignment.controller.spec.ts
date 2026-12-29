@@ -67,6 +67,8 @@ const notFound = (id: string) => ({
 });
 
 describe('IngredientsController folder assignment', () => {
+  /** Whether the caller created the asset or is an admin. */
+  let isManager: boolean;
   let ingredients: Map<string, Row>;
   let folders: Map<string, Row>;
   let orgTags: Map<string, string>;
@@ -84,6 +86,7 @@ describe('IngredientsController folder assignment', () => {
     controller.update(request, INGREDIENT, user, dto);
 
   beforeEach(() => {
+    isManager = true;
     ingredients = new Map([
       [
         INGREDIENT,
@@ -113,6 +116,8 @@ describe('IngredientsController folder assignment', () => {
           throw new Error('Tags must belong to the current organization');
         }
       },
+      findManageableIds: async (_organizationId: string, rows: Row[]) =>
+        new Set(isManager ? rows.map((row) => row.id) : []),
       findOne: async (where: Where) => find(ingredients, where),
       patch: async (id: string, data: Partial<Row>) =>
         Object.assign(ingredients.get(id) ?? {}, data),
@@ -128,6 +133,24 @@ describe('IngredientsController folder assignment', () => {
       {} as ConfigService,
       {} as MediaUrlService,
     );
+  });
+
+  it('refuses to file, trash or re-share a colleague’s asset and leaves it as it was', async () => {
+    isManager = false;
+    for (const change of [
+      { folderId: FOLDER },
+      { isDeleted: true },
+      { scope: 'USER' },
+    ]) {
+      await expect(update(change)).rejects.toMatchObject({ status: 403 });
+    }
+    expect(ingredients.get(INGREDIENT)).toMatchObject({
+      folderId: null,
+      isDeleted: false,
+    });
+    await expect(
+      update({ folderId: null, tags: [TAG] }),
+    ).resolves.toBeDefined();
   });
 
   it('files an asset into a folder of the caller brand', async () => {

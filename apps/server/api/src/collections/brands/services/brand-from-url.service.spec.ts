@@ -1,124 +1,67 @@
-import { BrandDataMapper } from '@api/collections/brands/services/brand-data.mapper';
-import { BrandFromUrlService } from '@api/collections/brands/services/brand-from-url.service';
+import { createBrandFromUrlWorld } from '@api/collections/brands/services/brand-from-url.world.testing';
+import {
+  BRAND,
+  MEMBER,
+  NOW,
+  ORG,
+  SISTER_ORG,
+} from '@api/collections/credits/services/credits.world.testing';
 import { AgentBrandContentToolHandler } from '@api/services/agent-orchestrator/tools/agent-brand-content-tool-handler.service';
 import { DEFAULT_BRAND_VOICE_ANALYSIS } from '@api/services/knowledge-base/master-prompt-generator.service';
-import { buildBrandKitDraftFromBrand } from '@genfeedai/helpers';
+import type { Row } from '@api/shared/testing/in-memory-tables';
 import { resolveSafeDestination } from '@libs/security/destination-guard';
+import { RequestTimeoutException } from '@nestjs/common';
 
-vi.mock('@libs/security/destination-guard', () => ({
+vi.unmock('@genfeedai/prisma');
+vi.mock('@libs/security/destination-guard', async (original) => ({
+  ...(await original<object>()),
   resolveSafeDestination: vi.fn(),
 }));
 
-const context = { organizationId: 'org-1', userId: 'user-1' };
-function harness() {
-  const brand = {
-    id: 'brand-1',
-    label: 'Example',
-    slug: 'example',
-    agentConfig: {},
-  };
-  const draft = buildBrandKitDraftFromBrand({
-    id: brand.id,
-    label: 'Website label',
-    description: 'Website description',
-  });
-  let revision = {
-    id: 'revision-1',
-    content: draft,
-    updatedAt: '2026-10-03T00:00:00Z',
-    status: 'DRAFT',
-  };
-  const scan = { status: 'ready', revisionId: revision.id };
-  const scrapedData = {
-    companyName: 'Example',
-    description: 'Example description',
-    socialLinks: {},
-    valuePropositions: [],
-    sourceUrl: 'https://example.com/',
-    scrapedAt: new Date(),
-  };
-  const brands = { create: vi.fn().mockResolvedValue(brand) };
-  const scans = {
-    startAndCollect: vi.fn().mockResolvedValue({ scan, scrapedData }),
-    get: vi.fn().mockImplementation(async () => scan),
-  };
-  const revisions = {
-    get: vi.fn().mockImplementation(async () => revision),
-    update: vi.fn().mockImplementation(async (_org, _brand, _id, content) => {
-      revision = { ...revision, content, updatedAt: '2026-10-03T00:00:01Z' };
-      return revision;
-    }),
-    approve: vi.fn().mockImplementation(async () => {
-      revision = { ...revision, status: 'APPROVED' };
-      return revision;
-    }),
-  };
-  const analyzed = {
-    tone: 'Bold',
-    voice: 'Concise',
-    audience: 'Founders',
-    values: ['Clarity'],
-    messagingPillars: ['Ship'],
-    doNotSoundLike: ['Corporate'],
-    sampleOutput: 'Ship today.',
-    hashtags: [],
-    taglines: [],
-  };
-  const voice = { analyzeBrandVoice: vi.fn().mockResolvedValue(analyzed) };
-  const mapper = new BrandDataMapper();
-  const persistence = {
-    updateBrandGuidance: vi
-      .fn()
-      .mockImplementation(async (_brand, _org, data) => {
-        brand.agentConfig = mapper.mergeExtractedVoice({}, data);
-      }),
-  };
-  const credits = {
-    reserveCredits: vi.fn().mockResolvedValue({ id: 'reservation-1' }),
-    settleReservation: vi.fn(),
-    releaseReservation: vi.fn(),
-  };
-  const scraper = { validateUrl: vi.fn().mockReturnValue({ isValid: true }) };
-  const prisma = {
-    brand: { findFirst: vi.fn().mockImplementation(async () => brand) },
-    organization: {
-      findFirst: vi.fn().mockResolvedValue({ slug: 'example-org' }),
-    },
-  };
-  const config = { get: vi.fn().mockReturnValue('https://app.example.com') };
-  const service = new BrandFromUrlService(
-    brands as never,
-    scans as never,
-    revisions as never,
-    scraper as never,
-    voice as never,
-    persistence as never,
-    mapper,
-    credits as never,
-    prisma as never,
-    config as never,
-  );
-  return {
-    service,
-    brands,
-    scans,
-    revisions,
-    voice,
-    persistence,
-    credits,
-    scraper,
-    prisma,
-    brand,
-    draft,
-    analyzed,
-  };
-}
+const context = { organizationId: ORG, userId: MEMBER };
+const input = { url: 'https://example.com' };
+const VOICE_FIELDS = [
+  'voiceAudience',
+  'voiceDoNotSoundLike',
+  'voiceMessagingPillars',
+  'voiceSampleOutput',
+  'voiceStyle',
+  'voiceTone',
+  'voiceValues',
+];
+
+type World = ReturnType<typeof createBrandFromUrlWorld>;
+type Field = { currentValue?: unknown; proposedValue?: unknown };
+type Fields = Record<string, Field>;
+
+const made = (world: World): Row | undefined =>
+  world.credits.rows('brand').find((row) => row.id !== BRAND);
+const revisionOf = (world: World): Row | undefined =>
+  world.credits.rows('brandOsRevision')[0];
+const fieldsOf = (row: Row | undefined): Fields => {
+  if (!row) throw new Error('No brand revision was stored');
+  return structuredClone((row.content as { fields: Fields }).fields);
+};
+const money = (world: World) => ({
+  balance: world.credits.wallet.balance,
+  held: world.credits.wallet.heldAmount,
+  holds: world.credits.rows('creditReservation').map((row) => row.status),
+});
+const run = async (world: World, extra: { approve?: boolean } = {}) => {
+  const operation = await world.service.start({ ...input, ...extra }, context);
+  return operation.completion;
+};
+
+const UNTOUCHED = { balance: 100, held: 0, holds: [] };
+const CHARGED = { balance: 99, held: 0, holds: ['SETTLED'] };
+const GIVEN_BACK = { balance: 100, held: 0, holds: ['RELEASED'] };
 
 describe('BrandFromUrlService', () => {
   beforeEach(() => {
+    vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
     vi.mocked(resolveSafeDestination)
       .mockReset()
-      .mockResolvedValue({} as never);
+      .mockImplementation(async () => ({}) as never);
   });
   afterEach(() => vi.useRealTimers());
 
@@ -129,302 +72,310 @@ describe('BrandFromUrlService', () => {
     'a'.repeat(2049),
     'https://example.com/\u0001',
     'file:///etc/passwd',
-  ])('rejects %s before writes', async (url) => {
-    const h = harness();
-    await expect(h.service.start({ url }, context)).rejects.toThrow(
+    'http://127.0.0.1/',
+    'http://localhost/',
+  ])('refuses the address %s before anything is written', async (url) => {
+    const world = createBrandFromUrlWorld();
+
+    await expect(world.service.start({ url }, context)).rejects.toThrow(
       'Invalid or blocked URL:',
     );
-    expect(h.brands.create).not.toHaveBeenCalled();
-    expect(h.credits.reserveCredits).not.toHaveBeenCalled();
+
+    expect(made(world)).toBeUndefined();
+    expect(money(world)).toEqual(UNTOUCHED);
+    expect(world.web.reads).toEqual([]);
   });
-  it('hides missing and foreign brands before loading scan state', async () => {
-    const h = harness();
-    h.prisma.brand.findFirst.mockResolvedValue(null);
-    await expect(
-      h.service.get(context.organizationId, 'foreign-brand'),
-    ).rejects.toThrow('Brand not found.');
-    expect(h.prisma.brand.findFirst).toHaveBeenCalledWith({
-      where: {
-        id: 'foreign-brand',
-        organizationId: context.organizationId,
-        isDeleted: false,
-      },
-    });
-    expect(h.scans.get).not.toHaveBeenCalled();
-  });
-  it('rejects a blocked destination before writes', async () => {
-    const h = harness();
+
+  it('refuses an address that resolves to a blocked destination', async () => {
+    const world = createBrandFromUrlWorld();
     vi.mocked(resolveSafeDestination).mockRejectedValue(
       new Error('Private address'),
     );
-    await expect(
-      h.service.start({ url: 'https://example.com' }, context),
-    ).rejects.toThrow('Invalid or blocked URL: Private address');
-    expect(h.brands.create).not.toHaveBeenCalled();
-    expect(h.credits.reserveCredits).not.toHaveBeenCalled();
+
+    await expect(world.service.start(input, context)).rejects.toThrow(
+      'Invalid or blocked URL: Private address',
+    );
+
+    expect(made(world)).toBeUndefined();
+    expect(money(world)).toEqual(UNTOUCHED);
   });
-  it('bounds DNS preflight at eight seconds with no writes', async () => {
-    vi.useFakeTimers();
-    const h = harness();
+
+  it('gives up on an address check after eight seconds', async () => {
+    vi.useFakeTimers({ now: NOW });
+    const world = createBrandFromUrlWorld();
     vi.mocked(resolveSafeDestination).mockReturnValue(new Promise(() => {}));
-    const operation = h.service.start({ url: 'https://example.com' }, context);
-    const rejection = expect(operation).rejects.toThrow(
-      'Invalid or blocked URL: URL check timed out',
-    );
-    await vi.advanceTimersByTimeAsync(8000);
-    await rejection;
-    expect(h.brands.create).not.toHaveBeenCalled();
-    expect(h.credits.reserveCredits).not.toHaveBeenCalled();
-  });
-  it('enriches only seven voice fields, writes brand voice and settles one credit', async () => {
-    const h = harness();
-    const operation = await h.service.start(
-      { url: 'https://example.com' },
-      context,
-    );
-    const result = await operation.completion;
-    expect(result).toMatchObject({
-      brandId: 'brand-1',
-      revisionId: 'revision-1',
-      revisionStatus: 'draft',
-      scanStatus: 'succeeded',
-      reviewUrl:
-        'https://app.example.com/example-org/example/agent?settings=brand%2Fbrand-kit',
+    let outcome = 'waiting';
+    world.service.start(input, context).catch((error: Error) => {
+      outcome = error.message;
     });
-    expect(h.brands.create).toHaveBeenCalledWith({
-      organizationId: 'org-1',
-      userId: 'user-1',
-      label: 'example.com',
+
+    await vi.advanceTimersByTimeAsync(7999);
+    expect(outcome).toBe('waiting');
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(outcome).toBe('Invalid or blocked URL: URL check timed out');
+    expect(made(world)).toBeUndefined();
+    expect(money(world)).toEqual(UNTOUCHED);
+  });
+
+  it('creates no brand for an organization without a credit', async () => {
+    const world = createBrandFromUrlWorld();
+    world.credits.wallet.balance = 0;
+
+    await expect(world.service.start(input, context)).rejects.toThrow();
+
+    expect(made(world)).toBeUndefined();
+    expect(world.web.reads).toEqual([]);
+  });
+
+  it('creates the brand with a draft kit in the website voice and charges one credit', async () => {
+    const world = createBrandFromUrlWorld();
+    let scanned: Fields = {};
+    const { reply } = world.model;
+    world.model.reply = () => {
+      scanned = fieldsOf(revisionOf(world));
+      return reply();
+    };
+
+    const result = await run(world);
+
+    expect(made(world)).toMatchObject({
       backgroundColor: '#000000',
-      fontFamily: 'montserrat_black',
+      fontFamily: 'MONTSERRAT_BLACK',
+      label: 'example.com',
+      organizationId: ORG,
       primaryColor: '#000000',
       secondaryColor: '#FFFFFF',
+      userId: MEMBER,
     });
-    expect(h.credits.reserveCredits).toHaveBeenCalledWith(
-      expect.objectContaining({
-        amount: 1,
-        idempotencyKey: expect.stringMatching(/^brand-from-url:/),
-      }),
-    );
-    expect(h.voice.analyzeBrandVoice).toHaveBeenCalledWith(
-      expect.objectContaining({ companyName: 'Example' }),
-    );
-    const content = h.revisions.update.mock.calls[0][3];
-    const expected = buildBrandKitDraftFromBrand({
-      id: h.brand.id,
-      agentConfig: h.brand.agentConfig,
+    expect(made(world)?.agentConfig).toMatchObject({
+      voice: { style: 'Concise', tone: 'Bold' },
     });
-    const voiceKeys = [
-      'voiceTone',
-      'voiceStyle',
-      'voiceAudience',
-      'voiceValues',
-      'voiceMessagingPillars',
-      'voiceDoNotSoundLike',
-      'voiceSampleOutput',
-    ];
-    for (const [key, field] of Object.entries(content.fields)) {
-      expect(field).toEqual(
-        voiceKeys.includes(key)
-          ? Reflect.get(expected.fields, key)
-          : Reflect.get(h.draft.fields, key),
-      );
-    }
-    expect(h.revisions.approve).not.toHaveBeenCalled();
-    expect(h.credits.settleReservation).toHaveBeenCalledWith(
-      expect.objectContaining({
-        actualAmount: 1,
-        reservationId: 'reservation-1',
-      }),
+    expect(world.web.reads).toEqual(['https://example.com/']);
+    expect(result).toMatchObject({
+      brandId: made(world)?.id,
+      reviewUrl: `https://app.example.com/${ORG}/example-com/agent?settings=brand%2Fbrand-kit`,
+      revisionId: revisionOf(world)?.id,
+      revisionStatus: 'draft',
+      scanStatus: 'succeeded',
+    });
+    expect(result).not.toHaveProperty('voiceAnalysis');
+    const saved = fieldsOf(revisionOf(world));
+    for (const key of Object.keys(saved).filter(
+      (name) => !VOICE_FIELDS.includes(name),
+    ))
+      expect(saved[key]).toEqual(scanned[key]);
+    expect(saved.voiceTone.proposedValue ?? saved.voiceTone.currentValue).toBe(
+      'Bold',
     );
+    expect(money(world)).toEqual(CHARGED);
+    expect(world.credits.rows('creditTransaction')).toMatchObject([
+      { amount: 1, brandId: made(world)?.id, organizationId: ORG },
+    ]);
   });
-  it('approves the enriched revision with its updated timestamp', async () => {
-    const h = harness();
-    const operation = await h.service.start(
-      { url: 'https://example.com', approve: true },
-      context,
-    );
-    expect(await operation.completion).toMatchObject({
-      revisionStatus: 'approved',
+
+  it('approves the kit that carries the website voice when asked to', async () => {
+    const world = createBrandFromUrlWorld();
+
+    const result = await run(world, { approve: true });
+
+    expect(result).toMatchObject({ revisionStatus: 'approved' });
+    expect(revisionOf(world)).toMatchObject({
+      approvedById: MEMBER,
+      status: 'APPROVED',
     });
-    expect(h.revisions.approve).toHaveBeenCalledWith(
-      'org-1',
-      'brand-1',
-      'revision-1',
-      'user-1',
-      '2026-10-03T00:00:01Z',
-    );
+    expect(fieldsOf(revisionOf(world)).voiceTone.currentValue).toBe('Bold');
+    expect(money(world)).toEqual(CHARGED);
   });
-  it('skips writes on generator fallback', async () => {
-    const h = harness();
-    h.voice.analyzeBrandVoice.mockResolvedValue(
-      DEFAULT_BRAND_VOICE_ANALYSIS as never,
-    );
-    const operation = await h.service.start(
-      { url: 'https://example.com' },
-      context,
-    );
-    expect(await operation.completion).toMatchObject({
-      voiceAnalysis: 'unavailable',
+
+  it.each([
+    ['no profile', 'no profile'],
+    ['the placeholder itself', JSON.stringify(DEFAULT_BRAND_VOICE_ANALYSIS)],
+  ])(
+    'leaves the voice unset when the model answers with %s',
+    async (_name, reply) => {
+      const world = createBrandFromUrlWorld();
+      world.model.reply = () => reply;
+
+      const result = await run(world);
+
+      expect(result).toMatchObject({
+        scanStatus: 'succeeded',
+        voiceAnalysis: 'unavailable',
+      });
+      expect(made(world)?.agentConfig).not.toHaveProperty('voice');
+      expect(money(world)).toEqual(CHARGED);
+    },
+  );
+
+  it('keeps the brand and returns the credit when the website has nothing to read', async () => {
+    const world = createBrandFromUrlWorld();
+    world.web.read = async () => ({});
+
+    const result = await run(world);
+
+    expect(result).toMatchObject({
+      brandId: made(world)?.id,
+      errorCode: 'brand_scan.no_evidence',
+      scanStatus: 'failed',
     });
-    expect(h.persistence.updateBrandGuidance).not.toHaveBeenCalled();
-    expect(h.revisions.update).not.toHaveBeenCalled();
+    expect(result).not.toHaveProperty('revisionId');
+    expect(made(world)).toMatchObject({ isDeleted: false });
+    expect(world.model.asked).toBe(0);
+    expect(money(world)).toEqual(GIVEN_BACK);
   });
-  it('skips analysis when scrape data is unavailable', async () => {
-    const h = harness();
-    h.scans.startAndCollect.mockResolvedValue({
-      scan: { status: 'partial', revisionId: 'revision-1' },
-      scrapedData: null,
-    } as never);
-    const operation = await h.service.start(
-      { url: 'https://example.com' },
-      context,
+
+  it('returns the credit when the brand cannot be saved', async () => {
+    const world = createBrandFromUrlWorld();
+    world.credits.world.onQuery = (statement) => {
+      if (statement === 'brand.create') throw new Error('create failed');
+    };
+
+    await expect(world.service.start(input, context)).rejects.toThrow(
+      'create failed',
     );
-    expect(await operation.completion).toMatchObject({
-      voiceAnalysis: 'unavailable',
-    });
-    expect(h.voice.analyzeBrandVoice).not.toHaveBeenCalled();
+
+    expect(money(world)).toEqual(GIVEN_BACK);
   });
-  it('returns running before a delayed scan then exposes the persisted voice revision', async () => {
-    vi.useFakeTimers();
-    const h = harness();
-    const collected = await h.scans.startAndCollect();
-    let finishScan: () => void = () => undefined;
-    const scanFinished = new Promise<void>((resolve) => {
-      finishScan = resolve;
+
+  it.each<[string, (world: World) => void, { approve?: boolean }, string]>([
+    [
+      'the voice analysis times out',
+      (world) => {
+        world.model.reply = () => {
+          throw new RequestTimeoutException('model too slow');
+        };
+      },
+      {},
+      'model too slow',
+    ],
+    [
+      'the voice cannot be saved',
+      (world) => {
+        world.credits.world.onQuery = (statement) => {
+          if (statement === 'brand.updateMany') throw new Error('write failed');
+        };
+      },
+      {},
+      'write failed',
+    ],
+    [
+      'someone else edits the draft meanwhile',
+      (world) => {
+        const { reply } = world.model;
+        world.model.reply = () => {
+          const revision = revisionOf(world) as Row;
+          revision.updatedAt = new Date(NOW.getTime() + 60_000);
+          return reply();
+        };
+      },
+      {},
+      'This revision changed. Reload it before saving.',
+    ],
+    [
+      'the approval cannot be saved',
+      (world) => {
+        world.credits.world.onQuery = (statement, args) => {
+          const data = args.data as Row | undefined;
+          if (
+            statement === 'brandOsRevision.update' &&
+            data?.status === 'APPROVED'
+          )
+            throw new Error('approval failed');
+        };
+      },
+      { approve: true },
+      'approval failed',
+    ],
+  ])('returns the credit when %s', async (_name, arrange, extra, message) => {
+    const world = createBrandFromUrlWorld();
+    arrange(world);
+
+    await expect(run(world, extra)).rejects.toThrow(message);
+
+    expect(money(world)).toEqual(GIVEN_BACK);
+    expect(world.credits.rows('creditTransaction')).toEqual([]);
+  });
+
+  it('reports the original failure when the credit cannot be returned', async () => {
+    const world = createBrandFromUrlWorld();
+    world.credits.world.onQuery = (statement) => {
+      if (statement === 'brand.create') throw new Error('create failed');
+      if (statement.startsWith('creditReservation.update'))
+        throw new Error('release failed');
+    };
+
+    await expect(world.service.start(input, context)).rejects.toThrow(
+      'create failed',
+    );
+    expect(money(world).holds).toEqual(['RESERVED']);
+  });
+
+  it('answers the agent while the website is still being read', async () => {
+    vi.useFakeTimers({ now: NOW });
+    const world = createBrandFromUrlWorld();
+    world.credits.seed('user', { id: MEMBER, platformRole: 'USER' });
+    const { read } = world.web;
+    let finishRead: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      finishRead = resolve;
     });
-    h.scans.startAndCollect.mockImplementation(async () => {
-      await scanFinished;
-      h.scans.get.mockResolvedValue(collected.scan);
-      return collected;
-    });
-    h.scans.get.mockResolvedValue({ status: 'running' } as never);
+    world.web.read = async () => {
+      await gate;
+      return read();
+    };
     const handler = new AgentBrandContentToolHandler(
       {} as never,
       {} as never,
-      { assertRoles: vi.fn() } as never,
-      { hydrate: vi.fn() } as never,
-      {
-        user: {
-          findFirst: vi
-            .fn()
-            .mockResolvedValue({ id: context.userId, platformRole: 'USER' }),
-        },
-      } as never,
+      { assertRoles: async () => undefined } as never,
+      { hydrate: async () => undefined } as never,
+      world.prisma,
       undefined,
-      h.service,
+      world.service,
     );
-    const result = handler.createBrandFromUrl(
-      { url: 'https://example.com' },
-      context,
-    );
+
+    const answer = handler.createBrandFromUrl(input, context);
     await vi.advanceTimersByTimeAsync(20_000);
-    expect(await result).toMatchObject({
-      data: { brandId: h.brand.id, scanStatus: 'running' },
+
+    expect(await answer).toMatchObject({
+      data: { brandId: made(world)?.id, scanStatus: 'running' },
       isBillingDelegated: true,
     });
-    expect(h.credits.settleReservation).not.toHaveBeenCalled();
-    finishScan();
+    expect(money(world)).toMatchObject({ held: 1, holds: ['RESERVED'] });
+
+    finishRead();
     await vi.advanceTimersByTimeAsync(0);
-    expect(h.revisions.update).toHaveBeenCalledOnce();
-    expect(h.credits.settleReservation).toHaveBeenCalledOnce();
-    const status = await handler.getBrandScanStatus(
-      { brandId: h.brand.id },
-      context,
-    );
-    expect(status).toMatchObject({
-      data: {
-        scanStatus: 'succeeded',
-        revisionId: 'revision-1',
-        revisionStatus: 'draft',
-      },
-      creditsUsed: 0,
-    });
-    expect(h.brand.agentConfig).toHaveProperty('voice');
-  });
-  it('releases the reservation when brand creation throws', async () => {
-    const h = harness();
-    h.brands.create.mockRejectedValue(new Error('create failed'));
-    await expect(
-      h.service.start({ url: 'https://example.com' }, context),
-    ).rejects.toThrow('create failed');
-    expect(h.credits.releaseReservation).toHaveBeenCalledWith({
-      organizationId: 'org-1',
-      reservationId: 'reservation-1',
-    });
-    expect(h.credits.settleReservation).not.toHaveBeenCalled();
-  });
-  it.each([
-    [
-      'voice analysis',
-      (h: ReturnType<typeof harness>) =>
-        h.voice.analyzeBrandVoice.mockRejectedValue(new Error('boom')),
-      {},
-    ],
-    [
-      'persistence',
-      (h: ReturnType<typeof harness>) =>
-        h.persistence.updateBrandGuidance.mockRejectedValue(new Error('boom')),
-      {},
-    ],
-    [
-      'a stale revision update',
-      (h: ReturnType<typeof harness>) =>
-        h.revisions.update.mockRejectedValue(new Error('boom')),
-      {},
-    ],
-    [
-      'approval',
-      (h: ReturnType<typeof harness>) =>
-        h.revisions.approve.mockRejectedValue(new Error('boom')),
-      { approve: true },
-    ],
-  ])(
-    'releases the reservation once when %s throws',
-    async (_name, arrange, extra) => {
-      const h = harness();
-      arrange(h);
-      const operation = await h.service.start(
-        { url: 'https://example.com', ...extra },
+
+    expect(
+      await handler.getBrandScanStatus(
+        { brandId: String(made(world)?.id) },
         context,
-      );
-      await expect(operation.completion).rejects.toThrow('boom');
-      expect(h.credits.releaseReservation).toHaveBeenCalledOnce();
-      expect(h.credits.settleReservation).not.toHaveBeenCalled();
-    },
-  );
-  it('settles exactly once and never releases on success', async () => {
-    const h = harness();
-    const operation = await h.service.start(
-      { url: 'https://example.com' },
-      context,
-    );
-    await operation.completion;
-    expect(h.credits.settleReservation).toHaveBeenCalledOnce();
-    expect(h.credits.releaseReservation).not.toHaveBeenCalled();
+      ),
+    ).toMatchObject({
+      creditsUsed: 0,
+      data: {
+        revisionId: revisionOf(world)?.id,
+        revisionStatus: 'draft',
+        scanStatus: 'succeeded',
+      },
+    });
+    expect(money(world)).toEqual(CHARGED);
   });
-  it('releases the reservation on scan failure and keeps the created brand', async () => {
-    const h = harness();
-    const failed = { status: 'failed', errorCode: 'brand_scan.failed' };
-    h.scans.startAndCollect.mockResolvedValue({
-      scan: failed,
-      scrapedData: null,
-    } as never);
-    h.scans.get.mockResolvedValue(failed as never);
-    const operation = await h.service.start(
-      { url: 'https://example.com' },
-      context,
+
+  it.each([
+    ['of another organization', { organizationId: SISTER_ORG }],
+    ['that was deleted', { isDeleted: true, organizationId: ORG }],
+  ])('hides the scan of a brand %s', async (_name, columns) => {
+    const world = createBrandFromUrlWorld();
+    world.credits.seed('brand', {
+      id: 'brand-other',
+      label: 'Other',
+      slug: 'other',
+      ...columns,
+    });
+
+    await expect(world.service.get(ORG, 'brand-other')).rejects.toThrow(
+      'Brand not found.',
     );
-    expect(await operation.completion).toMatchObject({
-      brandId: 'brand-1',
-      scanStatus: 'failed',
-      errorCode: 'brand_scan.failed',
-    });
-    expect(h.brands.create).toHaveBeenCalledOnce();
-    expect(h.credits.releaseReservation).toHaveBeenCalledWith({
-      organizationId: 'org-1',
-      reservationId: 'reservation-1',
-    });
-    expect(h.credits.settleReservation).not.toHaveBeenCalled();
   });
 });

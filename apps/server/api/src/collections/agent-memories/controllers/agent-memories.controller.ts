@@ -57,6 +57,7 @@ export class AgentMemoriesController {
 
   @TenantReadPolicy('owner')
   @Get()
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiOperation({ summary: 'List memory entries for the user' })
   async list(@Req() _req: Request, @CurrentUser() user: User) {
     try {
@@ -75,6 +76,7 @@ export class AgentMemoriesController {
   @WithoutBrandLimit('own-account')
   @TenantReadPolicy('owner')
   @Get('personal')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiOperation({
     summary: "List the requesting user's own personal memory entries",
   })
@@ -96,6 +98,7 @@ export class AgentMemoriesController {
 
   @TenantReadPolicy('selected')
   @Get('brands/:brandId')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiOperation({
     summary: 'List brand-scope memory entries for a brand (read-only)',
   })
@@ -231,6 +234,7 @@ export class AgentMemoriesController {
 
   @TenantReadPolicy('selected')
   @Get(':id/revisions')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiOperation({ summary: 'List the revisions of a memory, newest first' })
   async listRevisions(
     @Req() req: Request,
@@ -263,6 +267,7 @@ export class AgentMemoriesController {
 
   @TenantReadPolicy('selected')
   @Get(':id/revisions/:revisionId')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiOperation({ summary: 'Read one exact revision of a memory' })
   async getRevision(
     @Req() req: Request,

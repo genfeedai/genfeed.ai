@@ -170,6 +170,13 @@ export const PLATFORM_SCHEDULE_HANDLER_ALLOWLIST: CronBoundaryEntry[] = [
     reason: 'Platform model catalog maintenance.',
   },
   {
+    file: 'apps/server/workers/src/crons/activities/cron.unfinished-text-runs.service.ts',
+    id: 'unfinished-text-runs',
+    methodName: 'failUnfinishedRuns',
+    reason:
+      'Platform schedule handler for #14867; marks text runs that stopped without a result as failed.',
+  },
+  {
     file: 'apps/server/workers/src/crons/ingredients/cron.ingredients.service.ts',
     id: 'ingredients-timeout-health',
     methodName: 'checkStuckProcessingIngredients',
@@ -346,6 +353,13 @@ export const PLATFORM_SCHEDULE_HANDLER_ALLOWLIST: CronBoundaryEntry[] = [
     methodName: 'sendDueReminders',
     reason:
       'Platform schedule handler; reminds the owner about posts they must publish by hand because X refused the quote, until they post or skip them.',
+  },
+  {
+    file: 'apps/server/workers/src/crons/posts/cron.post-quality-check.service.ts',
+    id: 'posts-quality-check',
+    methodName: 'checkDuePosts',
+    reason:
+      'Platform schedule handler; looks once, for free, at posts that are scheduled or waiting for approval and tells their owner what it found.',
   },
   {
     file: 'apps/server/workers/src/crons/x-replies/cron.x-reply-watch.service.ts',

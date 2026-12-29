@@ -414,6 +414,9 @@ const isHeld = (operation: string) =>
 const storedDescription = () =>
   server.state.revisions[0].content.fields.description?.proposedValue;
 
+const SCAN_FAILED =
+  "We couldn't finish reading your website. Your saved guide is unchanged.";
+
 /** Everything the wizard could have changed on the member's behalf. */
 const stored = () => {
   const { accountTypes, exports, organizations, revisions, steps, user } =
@@ -517,6 +520,7 @@ describe('the brand step of the onboarding wizard', () => {
           await screen.findByText('Website details are ready to review.'),
         ).toBeVisible();
         await settle();
+        expect(screen.queryByText(SCAN_FAILED)).toBeNull();
         expect(website()).toHaveValue(url);
         expect(server.state.scans).toEqual([{ brandId: 'brand-1', url }]);
         expect(stored()).toEqual(before);

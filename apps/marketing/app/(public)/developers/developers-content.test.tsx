@@ -1,3 +1,5 @@
+import { NO_MODEL_PRICES } from '@data/model-prices';
+import { SAMPLE_MODEL_PRICES } from '@data/model-prices.fixture';
 import { render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -29,14 +31,16 @@ vi.mock('@web-components/PageLayout', () => ({
 
 describe('DevelopersContent', () => {
   it('shows the reviewed eight-second range next to the model and resolutions', () => {
-    render(<DevelopersContent />);
+    render(<DevelopersContent prices={SAMPLE_MODEL_PRICES} />);
     expect(
       screen.getByText('MiniMax H3, 8 seconds (768P–2K)').parentElement,
-    ).toHaveTextContent('96–156 credits');
+    ).toHaveTextContent('88–1,234 credits');
   });
 
   it('offers playback for the example output with both video formats', () => {
-    const { container } = render(<DevelopersContent />);
+    const { container } = render(
+      <DevelopersContent prices={SAMPLE_MODEL_PRICES} />,
+    );
     expect(
       screen.getByRole('button', { name: 'Play video' }),
     ).toBeInTheDocument();
@@ -44,7 +48,7 @@ describe('DevelopersContent', () => {
   });
 
   it('has one H1 and H2 sections, not only H3s', () => {
-    render(<DevelopersContent />);
+    render(<DevelopersContent prices={SAMPLE_MODEL_PRICES} />);
 
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     const sections = screen
@@ -61,7 +65,7 @@ describe('DevelopersContent', () => {
   });
 
   it('opens the quick start on MCP and offers the CLI and REST tabs', () => {
-    render(<DevelopersContent />);
+    render(<DevelopersContent prices={SAMPLE_MODEL_PRICES} />);
 
     const tabs = screen.getAllByRole('radio').map((tab) => tab.textContent);
 
@@ -70,7 +74,7 @@ describe('DevelopersContent', () => {
   });
 
   it('links every group of calls to a page in the docs that exists', () => {
-    render(<DevelopersContent />);
+    render(<DevelopersContent prices={SAMPLE_MODEL_PRICES} />);
 
     const links = screen
       .getAllByRole('link', { name: 'Read the docs' })
@@ -85,7 +89,7 @@ describe('DevelopersContent', () => {
   });
 
   it('hands people who write no code to /agent instead of listing every client', () => {
-    render(<DevelopersContent />);
+    render(<DevelopersContent prices={SAMPLE_MODEL_PRICES} />);
 
     expect(
       screen.getByRole('link', { name: 'Use Genfeed from your agent' }),
@@ -94,7 +98,7 @@ describe('DevelopersContent', () => {
   });
 
   it('names the publishing channels and the approval default', () => {
-    render(<DevelopersContent />);
+    render(<DevelopersContent prices={SAMPLE_MODEL_PRICES} />);
 
     const limits = screen
       .getByRole('heading', { name: 'Limits, stated plainly' })
@@ -112,7 +116,7 @@ describe('DevelopersContent', () => {
   });
 
   it('links the open-source install to the self-hosting guide', () => {
-    render(<DevelopersContent />);
+    render(<DevelopersContent prices={SAMPLE_MODEL_PRICES} />);
 
     expect(
       screen.getByText('npx @genfeedai/create my-genfeed'),
@@ -120,5 +124,15 @@ describe('DevelopersContent', () => {
     expect(
       screen.getByRole('link', { name: /Self-hosting guide/ }),
     ).toHaveAttribute('href', '/self-hosted');
+  });
+
+  it('shows no credits for a price it does not have', () => {
+    const { container } = render(
+      <DevelopersContent prices={NO_MODEL_PRICES} />,
+    );
+    const costs = container.querySelector('#cost dl');
+
+    expect(costs).toHaveTextContent('Shown before you run');
+    expect(costs).not.toHaveTextContent(/\d credits/);
   });
 });

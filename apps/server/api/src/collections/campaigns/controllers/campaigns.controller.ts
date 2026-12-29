@@ -27,6 +27,7 @@ import {
 } from '@api/helpers/decorators/credits/credits.decorator';
 import { RequestTimeout } from '@api/helpers/decorators/request-timeout/request-timeout.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -88,6 +89,7 @@ export class CampaignsController {
   ) {}
 
   @Get()
+  @ApiKeyReadAccess()
   async list(
     @Req() request: Request,
     @CurrentUser() user: User,
@@ -106,6 +108,7 @@ export class CampaignsController {
   }
 
   @Get('compare')
+  @ApiKeyReadAccess()
   async compare(
     @Req() request: Request,
     @CurrentUser() user: User,
@@ -132,6 +135,7 @@ export class CampaignsController {
 
   @TenantReadPolicy('selected')
   @Get(':id')
+  @ApiKeyReadAccess()
   async getOne(
     @Req() request: Request,
     @CurrentUser() user: User,
@@ -149,6 +153,7 @@ export class CampaignsController {
 
   @TenantReadPolicy('selected')
   @Get(':id/performance')
+  @ApiKeyReadAccess()
   async getPerformance(
     @Req() request: Request,
     @CurrentUser() user: User,
@@ -167,6 +172,7 @@ export class CampaignsController {
 
   @TenantReadPolicy('selected')
   @Get(':id/activations')
+  @ApiKeyReadAccess()
   async listActivations(
     @Req() request: Request,
     @CurrentUser() user: User,

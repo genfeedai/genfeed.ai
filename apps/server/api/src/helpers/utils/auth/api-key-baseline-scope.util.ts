@@ -36,30 +36,22 @@ const READ_CAPABLE_SCOPES: ReadonlySet<string> = new Set([
   ...WRITE_CAPABLE_SCOPES,
 ]);
 
-/**
- * The access a request needs when its route declares no `@RequiredScopes`.
- * GET/HEAD/OPTIONS read; every other method (and an unknown one) writes.
- * `@ApiKeyReadAccess()` marks a non-GET route that changes no tenant data.
- */
-export function resolveApiKeyRouteAccess(
+/** GET/HEAD/OPTIONS read; every other method (and an unknown one) writes. */
+export function resolveApiKeyMethodAccess(
   method: string | undefined,
-  declaredAccess: ApiKeyRouteAccess | undefined,
 ): ApiKeyRouteAccess {
-  if (declaredAccess) {
-    return declaredAccess;
-  }
   return method && READ_METHODS.has(method.toUpperCase()) ? 'read' : 'write';
 }
 
 /**
- * Deny-by-default baseline for API-key routes without `@RequiredScopes`.
+ * The baseline for routes marked `@ApiKeyReadAccess()` and for agent tools
+ * that name no scope of their own.
  *
- * - `admin` keys pass every route (they are minted server-side only).
- * - A read route needs any resource scope from the permission registry
+ * - `admin` keys pass (they are minted server-side only).
+ * - Read access needs any resource scope from the permission registry
  *   (`*:read` or a resource write scope).
- * - A write route needs a resource write scope (`*:create|update|delete`,
- *   `posts:*`, `brands:write`). A key holding only `*:read` scopes cannot
- *   mutate anything.
+ * - Write access needs a resource write scope (`*:create|update|delete`,
+ *   `posts:*`, `brands:write`).
  *
  * Narrow privileged scopes (`credits:provision`, `managed-inference:execute`)
  * and route-dedicated scopes (`models3d:*`) satisfy only the routes that name
@@ -80,13 +72,27 @@ export function hasApiKeyBaselineAccess(
   return scopes.some((scope) => capable.has(scope));
 }
 
+const ADMIN_ONLY: readonly string[] = [ApiKeyScope.ADMIN];
+
 /**
- * Read tools whose data has its own permission (#9129): the MCP connector
+ * Tools whose data has its own permission (#9129, #9200): the MCP connector
  * reaches them through `/agent-tools`, so they need the same scopes as the
- * matching REST route (`GET /posts`).
+ * matching REST routes (`/posts`, `/messages`, `/newsletters`,
+ * `/outreach-campaigns`, `/bots`).
  */
-const AGENT_TOOL_READ_SCOPES: Readonly<Record<string, readonly string[]>> = {
+const AGENT_TOOL_SCOPES: Readonly<Record<string, readonly string[]>> = {
+  complete_outreach_sequence: ADMIN_ONLY,
+  create_livestream_bot: ADMIN_ONLY,
+  create_outreach_sequence: ADMIN_ONLY,
+  get_newsletter_results: API_KEY_POST_READ_SCOPES,
+  get_newsletter_subscribers: API_KEY_POST_READ_SCOPES,
+  get_outreach_sequence_analytics: ADMIN_ONLY,
   get_posts: API_KEY_POST_READ_SCOPES,
+  get_social_conversation: API_KEY_POST_READ_SCOPES,
+  get_social_conversations: API_KEY_POST_READ_SCOPES,
+  manage_livestream_bot: ADMIN_ONLY,
+  pause_outreach_sequence: ADMIN_ONLY,
+  start_outreach_sequence: ADMIN_ONLY,
 };
 
 /**
@@ -132,7 +138,7 @@ export function assertApiKeyAgentToolBaselineAccess(
   const toolScopes =
     getToolByName(toolName)?.toolset === 'brand-kit'
       ? [ApiKeyScope.BRAND_KIT_WRITE, ApiKeyScope.BRANDS_WRITE]
-      : AGENT_TOOL_READ_SCOPES[toolName];
+      : AGENT_TOOL_SCOPES[toolName];
   if (toolScopes) {
     if (toolScopes.some((scope) => user.scopes?.includes(scope))) {
       return;

@@ -48,6 +48,7 @@ export class AgentThreadSharesController {
   ) {}
 
   @Get()
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiOperation({ summary: 'List who a thread is shared with' })
   async listShares(
     @Req() req: Request,

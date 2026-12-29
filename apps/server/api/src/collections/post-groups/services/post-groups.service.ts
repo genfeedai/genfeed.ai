@@ -20,9 +20,11 @@ import { PostGroupReadinessService } from '@api/collections/post-groups/services
 import {
   bindPostToRelease,
   buildReleaseMedia,
+  ensureInstagramPlacement,
   findBoundGroupId,
   ReleaseBindingLostError,
 } from '@api/collections/post-groups/services/post-group-release-binding.util';
+import { withMediaKinds } from '@api/collections/post-groups/services/post-group-release-media.util';
 import {
   assertTargetsAvailable,
   deriveReleaseTitle,
@@ -330,6 +332,7 @@ export class PostGroupsService {
         'Schedule the thread root. Replies cannot be scheduled as their own release.',
       );
     }
+    await ensureInstagramPlacement(this.prisma, organizationId, post);
     if (post.groupId) {
       const existing = await this.prisma.postGroup.findFirst({
         where: scopedWhere(organizationId, { id: post.groupId }),
@@ -393,7 +396,7 @@ export class PostGroupsService {
     body: unknown,
     apiKeyContext?: ApiKeyPublishingContext,
   ): Promise<IReleaseGroup> {
-    const input = this.contractService.parseUpdateInput(body);
+    let input = this.contractService.parseUpdateInput(body);
     // A text-only edit of a release that is already out sends nothing: it fixes
     // the stored record, so it needs no publish scope and no re-approval.
     let isPublishedCaptionEdit = false;
@@ -404,6 +407,7 @@ export class PostGroupsService {
         organizationId,
         groupId,
       );
+      input = await withMediaKinds(tx, organizationId, input, { groupId });
       const nextBrandId = input.brandId ?? existing.brandId;
       const nextCampaignId =
         input.campaignId === undefined ? existing.campaignId : input.campaignId;

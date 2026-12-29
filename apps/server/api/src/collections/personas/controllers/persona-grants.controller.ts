@@ -1,6 +1,7 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { GrantCharacterDto } from '@api/collections/personas/dto/grant-character.dto';
 import { PersonaGrantsService } from '@api/collections/personas/services/persona-grants.service';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -31,6 +32,7 @@ export class PersonaGrantsController {
   constructor(private readonly grantsService: PersonaGrantsService) {}
 
   @Get('grantable-organizations')
+  @ApiKeyReadAccess()
   async listGrantableOrganizations(@CurrentUser() user: User) {
     return {
       organizations: await this.grantsService.listGrantableOrganizations({
@@ -42,6 +44,7 @@ export class PersonaGrantsController {
   }
 
   @Get(':id/grants')
+  @ApiKeyReadAccess()
   async listGrants(
     @CurrentUser() user: User,
     @Param('id') id: string,

@@ -32,6 +32,7 @@ import type {
   GenerationKindAccessService,
 } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
 import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
+import { createApprovedRates } from '@api/shared/testing/approved-rates.fixture';
 import {
   AssetCategory,
   IngredientCategory,
@@ -1674,9 +1675,9 @@ describe('ImageGenerationService', () => {
     const kleinQuotes = async (
       grant: { revokedAt: Date | null } = { revokedAt: null },
     ) => {
-      const { pricingProfile } = await new ModelCreditQuoteService(
-        {} as never,
-      ).quoteDispatchedModel('replicate', KLEIN, {
+      const { pricingProfile } = await new ModelCreditQuoteService({
+        prisma: createApprovedRates(),
+      } as never).quoteDispatchedModel('replicate', KLEIN, {
         providerInput: buildFlux2KleinInput('portrait'),
       });
       return new ModelCreditQuoteService(

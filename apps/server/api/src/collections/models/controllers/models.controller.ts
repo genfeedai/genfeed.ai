@@ -9,6 +9,8 @@ import { buildModelListOrderBy } from '@api/collections/models/utils/model-list-
 import { readUnpriceableModelIds } from '@api/collections/models/utils/unpriceable-model-ids.cache';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import type { RequestWithContext } from '@api/common/middleware/request-context.middleware';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
+import { InheritedRouteAccess } from '@api/helpers/decorators/scopes/inherited-route-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
@@ -49,6 +51,11 @@ type MatchConditions = Record<string, unknown>;
 @WithoutBrandLimit('shared-catalog')
 @AutoSwagger()
 @Controller('models')
+@InheritedRouteAccess({
+  create: RequiredScopes(ApiKeyScope.ADMIN),
+  findOne: ApiKeyReadAccess(),
+  remove: RequiredScopes(ApiKeyScope.ADMIN),
+})
 export class ModelsController extends BaseCRUDController<
   ModelDocument,
   CreateModelDto,
@@ -252,6 +259,7 @@ export class ModelsController extends BaseCRUDController<
    * includeDisabled asks for its whole catalog.
    */
   @Get()
+  @ApiKeyReadAccess()
   async findAll(
     @Req() request: RequestWithContext,
     @CurrentUser() user: User,
@@ -327,6 +335,7 @@ export class ModelsController extends BaseCRUDController<
   }
 
   @Get(':modelId/provider-contracts')
+  @ApiKeyReadAccess()
   async getProviderContracts(
     @Req() request: RequestWithContext,
     @CurrentUser() user: User,

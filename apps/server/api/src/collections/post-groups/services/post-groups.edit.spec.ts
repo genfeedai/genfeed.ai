@@ -455,6 +455,19 @@ describe('PostGroupsService with an API key and on edits', () => {
       expect(posts[1].targetExecutionState).toBe(SCHEDULED);
     });
 
+    it('saves whether each one is a picture or a video (#11425)', async () => {
+      const { id } = await releaseWith(SCHEDULED);
+      addMedia('image-1');
+      addMedia('video-1', IngredientCategory.VIDEO);
+
+      await edit(id, { media: media('image-1', 'video-1') });
+
+      expect(world.row('postGroup', id).media).toMatchObject([
+        { assetId: 'image-1', kind: 'image' },
+        { assetId: 'video-1', kind: 'video' },
+      ]);
+    });
+
     it('makes a post without media a text post', async () => {
       const { id, posts } = await releaseWith(SCHEDULED);
       addMedia('image-1');

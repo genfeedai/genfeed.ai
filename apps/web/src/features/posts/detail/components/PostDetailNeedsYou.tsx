@@ -250,6 +250,17 @@ export default function PostDetailNeedsYou({
       });
     }
 
+    // Advice only: the post still goes out on time.
+    const found =
+      post.qualityCheck?.state === 'found' ? post.qualityCheck.findings : [];
+    if (!isPublished && found.length > 0) {
+      results.push({
+        detail: found.map((finding) => finding.message).join(' '),
+        id: 'quality-check',
+        message: translate('qualityCheckDescription'),
+      });
+    }
+
     const isOverdue =
       !isPublished &&
       post.targetExecutionState === TargetExecutionState.SCHEDULED &&

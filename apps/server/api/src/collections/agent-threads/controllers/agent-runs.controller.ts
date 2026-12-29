@@ -2,6 +2,7 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { AgentThreadsService } from '@api/collections/agent-threads/services/agent-threads.service';
 import { UsersService } from '@api/collections/users/services/users.service';
 import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { MAX_PAGE_SIZE } from '@api/helpers/dto/pagination-query.dto';
@@ -36,6 +37,7 @@ export class AgentRunsController {
 
   @TenantReadPolicy('owner')
   @Get()
+  @ApiKeyReadAccess()
   @ApiOperation({
     summary:
       'List latest agent runs across threads in the current organization/brand',

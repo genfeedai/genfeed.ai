@@ -18,6 +18,7 @@ import { OrganizationModule } from '@api/common/organization-modules/organizatio
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RefuseBrandLimitedKeys } from '@api/helpers/decorators/scopes/refuse-brand-limited-keys.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
@@ -211,6 +212,7 @@ export class WorkflowExecutionController {
   @RefuseBrandLimitedKeys()
   @RateLimit(RateLimitPresets.quote)
   @Get(':workflowId/credits-estimate')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getCreditsEstimate(
     @Param('workflowId') workflowId: string,
@@ -317,6 +319,7 @@ export class WorkflowExecutionController {
   /** Each variation branch of a run with its status and Library asset id. */
   @TenantReadPolicy('selected')
   @Get(':workflowId/executions/:runId/variations')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getRunVariations(
     @Param('workflowId') workflowId: string,
@@ -342,6 +345,7 @@ export class WorkflowExecutionController {
 
   @TenantReadPolicy('selected')
   @Get(':workflowId/executions/:runId/logs')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getExecutionLogs(
     @Param('workflowId') workflowId: string,

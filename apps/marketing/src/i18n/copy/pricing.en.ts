@@ -74,7 +74,11 @@ export const buildPricingCopyEn: PricingCopyBuilder = (t) => {
     },
     doneWithYou: {
       cta: serviceOffering.cta,
-      includes: serviceOffering.includes,
+      facts: [
+        'Content every day',
+        '3-month minimum',
+        'Usage and ads billed on top',
+      ],
       name: serviceOffering.name,
     },
     faq: {
@@ -151,7 +155,8 @@ export const buildPricingCopyEn: PricingCopyBuilder = (t) => {
         'Voiceover (1,000 characters)',
         'Article / SEO post',
       ],
-      note: `Image prices are for FLUX.3 and video prices for MiniMax H3 at 768P and 2K, without a reference video. Other models are priced per model at the provider's price plus ${t.generationMarkupPercent}%, and Studio shows the exact credits before you run.`,
+      note: 'Image prices are for FLUX.3 and video prices for MiniMax H3 at 768P and 2K, without a reference video. Every model has its own price in credits, and Studio shows it before you generate.',
+      priceInStudio: 'In Studio',
       pricedByLength: 'Quoted by length',
       title: 'What output costs',
     },
@@ -160,7 +165,6 @@ export const buildPricingCopyEn: PricingCopyBuilder = (t) => {
     plans: {
       creditsIncluded: (credits) => `${t.fmt(credits)} credits included`,
       customCreditTerms: 'Custom credit terms',
-      enterpriseLink: 'Custom terms? Talk to us about Enterprise',
       from: 'From',
       getStarted: 'Get Started',
       launchBadge: 'Launch price',
@@ -170,7 +174,8 @@ export const buildPricingCopyEn: PricingCopyBuilder = (t) => {
       paygName: getPlanLabel('payg'),
       perMonth: '/mo',
       topUpFrom: `Top up from ${t.usd(t.paygMinPurchase)}`,
-      retainer: 'Retainer',
+      seats: (count) =>
+        count === null ? 'Unlimited seats' : `${t.fmt(count)} seats`,
     },
     title: 'Pricing',
   };

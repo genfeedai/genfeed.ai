@@ -44,6 +44,7 @@ export class AgentTransfersController {
 
   @TenantReadPolicy('owner')
   @Get('conversations')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiOperation({ summary: 'Discover authorized destination conversations' })
   async discoverConversations(
     @Req() req: Request,
@@ -71,6 +72,7 @@ export class AgentTransfersController {
 
   @TenantReadPolicy('owner')
   @Get()
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiOperation({ summary: 'List transfers for an authorized conversation' })
   async list(
     @Req() req: Request,
@@ -97,6 +99,7 @@ export class AgentTransfersController {
 
   @TenantReadPolicy('owner')
   @Get(':id')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiOperation({ summary: 'Get one authorized transfer' })
   async getOne(
     @Req() req: Request,

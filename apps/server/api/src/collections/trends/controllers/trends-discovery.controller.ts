@@ -7,6 +7,7 @@ import type {
 import { TrendsService } from '@api/collections/trends/services/trends.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
@@ -52,6 +53,7 @@ export class TrendsDiscoveryController {
 
   @TenantReadPolicy('selected')
   @Get('discovery')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   @ApiOperation({
     operationId: 'TrendsController.getTrendsDiscovery',
@@ -106,6 +108,7 @@ export class TrendsDiscoveryController {
 
   @TenantReadPolicy('selected')
   @Get('content')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   @ApiOperation({
     operationId: 'TrendsController.getTrendContent',
@@ -156,6 +159,7 @@ export class TrendsDiscoveryController {
   }
 
   @Get('references')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   @ApiOperation({
     operationId: 'TrendsController.getReferenceCorpus',
@@ -202,6 +206,7 @@ export class TrendsDiscoveryController {
   }
 
   @Get('references/packs')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   @ApiOperation({
     operationId: 'TrendsController.getPromptReferencePacks',
@@ -230,6 +235,7 @@ export class TrendsDiscoveryController {
   }
 
   @Get('references/accounts')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   @ApiOperation({
     operationId: 'TrendsController.getTopReferenceAccounts',
@@ -265,6 +271,7 @@ export class TrendsDiscoveryController {
   }
 
   @Get('corpus/health')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   @ApiOperation({
     operationId: 'TrendsController.getCorpusFreshnessHealth',

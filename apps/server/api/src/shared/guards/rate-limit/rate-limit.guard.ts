@@ -4,6 +4,8 @@ import {
   type RateLimitOptions,
 } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { DEFAULT_AUTHENTICATED_RATE_LIMITS } from '@api/shared/guards/rate-limit/rate-limit-defaults';
+import { resolveWebsiteVisitorIp } from '@api/shared/guards/rate-limit/website-visitor-ip.util';
+import { ConfigService } from '@libs/config/config.service';
 import { markSecurityEvent } from '@libs/logger/wide-event/wide-event.security';
 import {
   CanActivate,
@@ -11,6 +13,7 @@ import {
   HttpException,
   HttpStatus,
   Injectable,
+  Optional,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { Request, Response } from 'express';
@@ -26,6 +29,7 @@ export class RateLimitGuard implements CanActivate {
   constructor(
     private reflector: Reflector,
     private cacheService: CacheService,
+    @Optional() private readonly configService?: ConfigService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -201,7 +205,14 @@ export class RateLimitGuard implements CanActivate {
     }
 
     // Default/fallback key by IP
+    const websiteVisitorIp = rateLimitOptions.countsWebsiteVisitor
+      ? resolveWebsiteVisitorIp(
+          request.headers,
+          this.configService?.get('GENFEEDAI_REVALIDATE_TOKEN'),
+        )
+      : undefined;
     const ip =
+      websiteVisitorIp ||
       request.ip ||
       request.headers['x-forwarded-for'] ||
       request.connection.remoteAddress ||

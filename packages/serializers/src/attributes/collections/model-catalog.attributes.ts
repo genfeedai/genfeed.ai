@@ -9,7 +9,9 @@
  * a new registry column stays invisible to the public catalog until it is
  * added here on purpose.
  *
- * `cost` is the customer-facing credit price, not a provider cost.
+ * `creditRates` is what a customer pays per unit and variant, from the approved
+ * rates. `cost` is an estimate from the catalog's own cost. Neither is a
+ * provider cost.
  */
 export const modelCatalogAttributes = [
   'key',
@@ -18,6 +20,7 @@ export const modelCatalogAttributes = [
   'category',
   'provider',
   'cost',
+  'creditRates',
   'costTier',
   'qualityTier',
   'speedTier',

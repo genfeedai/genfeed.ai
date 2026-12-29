@@ -21,6 +21,7 @@ import type { ReplyBotConfigDocument } from '@api/collections/reply-bot-configs/
 import { ReplyBotConfigsService } from '@api/collections/reply-bot-configs/services/reply-bot-configs.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
+import { InheritedRouteAccess } from '@api/helpers/decorators/scopes/inherited-route-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -60,6 +61,12 @@ import type { Request } from 'express';
 @FeatureFlag(REPLY_BOT_FEATURE_FLAG)
 @OrganizationModule('messages')
 @Controller('reply-bot-configs')
+@InheritedRouteAccess({
+  create: RequiredScopes(ApiKeyScope.ADMIN),
+  findAll: RequiredScopes(ApiKeyScope.ADMIN),
+  patch: RequiredScopes(ApiKeyScope.ADMIN),
+  remove: RequiredScopes(ApiKeyScope.ADMIN),
+})
 export class ReplyBotConfigsController extends BaseCRUDController<
   ReplyBotConfigDocument,
   CreateReplyBotConfigDto,
@@ -165,6 +172,7 @@ export class ReplyBotConfigsController extends BaseCRUDController<
    */
   @TenantReadPolicy('mutating')
   @Get('author-reply/inbox')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiOperation({
     summary: 'List comments on brand posts that still need an author reply',
   })
@@ -292,6 +300,7 @@ export class ReplyBotConfigsController extends BaseCRUDController<
    */
   @TenantReadPolicy('selected')
   @Get('warmup/targets')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiOperation({ summary: 'List X accounts monitored for warm-up replies' })
   listReplyTargets(
     @CurrentUser() user: User,
@@ -371,6 +380,7 @@ export class ReplyBotConfigsController extends BaseCRUDController<
 
   @TenantReadPolicy('selected')
   @Get(':id')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   async findOne(
     @Req() request: Request,
     @CurrentUser() user: User,

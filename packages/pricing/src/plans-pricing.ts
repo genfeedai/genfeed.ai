@@ -47,14 +47,12 @@ import {
  */
 
 import { SubscriptionTier } from '@genfeedai/contracts';
-import { MODEL_KEYS } from '@genfeedai/contracts/constants/model-keys.constant';
 import { PUBLISHING_QUOTA_CEILINGS } from '@genfeedai/contracts/constants/publishing-quota.constant';
 import type {
   CreditPackTier,
   ServiceOfferingProps,
   TrainingPackageProps,
 } from '@genfeedai/contracts/interfaces';
-import { REVIEWED_RATE_SHEET_ENTRIES } from './reviewed-rates/reviewed-rate-sheet.data';
 
 export type { CreditPackTier, ServiceOfferingProps, TrainingPackageProps };
 
@@ -312,6 +310,9 @@ export function parseIncludedMonthlyCredits(value: unknown): number | null {
 
 /** Exchange rate: 1 credit = $0.01 (the pay-as-you-go credit price). */
 export const CREDIT_VALUE_DOLLARS = AGENT_CREDIT_USD;
+
+/** No priced job is charged less than this. */
+export const MINIMUM_CHARGE_CREDITS = 2;
 /**
  * Sell price = provider cost × this multiplier, for **generation** billing
  * (`applyMargin`). 1.5 = 33% margin on sell price (decided 2026-12-07; it was
@@ -417,134 +418,8 @@ export function applyMargin(
     [multiplyDecimalPricing(providerCostUsd, safeMultiplier)],
     CREDIT_VALUE_DOLLARS,
   );
-  return Math.max(credits, 2); // absolute minimum floor
+  return Math.max(credits, MINIMUM_CHARGE_CREDITS);
 }
-
-/** HeyGen's per-second avatar renders: photo animation and the trained-look engines. */
-const AVATAR_RATE_ENDPOINTS: readonly string[] = [
-  MODEL_KEYS.HEYGEN_AVATAR,
-  MODEL_KEYS.HEYGEN_AVATAR_IV,
-  MODEL_KEYS.HEYGEN_AVATAR_V,
-  MODEL_KEYS.HEYGEN_AVATAR_6,
-  MODEL_KEYS.HEYGEN_AVATAR_6_TURBO,
-];
-
-/** The cheapest and dearest credit price of one output. */
-export interface CreditRange {
-  maxCredits: number;
-  minCredits: number;
-}
-
-/**
- * The cheapest and dearest credit price of `quantity` units across the
- * reviewed rates of `endpoints`, at the default margin. Admission prices a run
- * from the same rates, so a public figure cannot drift from the hold.
- */
-function reviewedCreditRange(
-  provider: string,
-  endpoints: readonly string[],
-  unit: string,
-  quantity: number,
-): CreditRange {
-  const credits = REVIEWED_RATE_SHEET_ENTRIES.filter(
-    (entry) =>
-      entry.provider === provider && endpoints.includes(entry.endpoint),
-  ).flatMap((entry) =>
-    entry.rates
-      .filter((rate) => rate.unit === unit)
-      .map((rate) =>
-        applyMargin(
-          rate.unitPriceUsd * quantity,
-          DEFAULT_GENERATION_MARGIN_MULTIPLIER,
-        ),
-      ),
-  );
-  if (credits.length === 0)
-    throw new Error(`No reviewed ${provider} rate per ${unit}`);
-  return {
-    maxCredits: Math.max(...credits),
-    minCredits: Math.min(...credits),
-  };
-}
-
-/**
- * Credits for an avatar clip of `seconds`, from the reviewed HeyGen
- * per-second rates at the default margin: a photo animation is the floor, an
- * Avatar V digital twin the ceiling. Admission prices a render from the same
- * rates, so the public figure cannot drift from the hold.
- */
-export function avatarClipCreditRange(seconds: number): CreditRange {
-  return reviewedCreditRange(
-    'heygen',
-    AVATAR_RATE_ENDPOINTS,
-    'second',
-    seconds,
-  );
-}
-
-/** H3 at 768P and 2K, with no billable reference footage. */
-export const VIDEO_CREDIT_COSTS = {
-  video8s: reviewedCreditRange(
-    'replicate',
-    [MODEL_KEYS.REPLICATE_MINIMAX_H3],
-    'second',
-    8,
-  ),
-} as const;
-
-/** ElevenLabs speech models, each billed per character. */
-const SPEECH_RATE_ENDPOINTS: readonly string[] = [
-  'elevenlabs/eleven_flash_v2_5',
-  'elevenlabs/eleven_multilingual_v2',
-  'elevenlabs/eleven_v4',
-  'elevenlabs/eleven_v4_turbo',
-];
-
-/** Credits for reading `characters` aloud, across the ElevenLabs models. */
-export function speechCreditRange(characters: number): CreditRange {
-  return reviewedCreditRange(
-    'elevenlabs',
-    SPEECH_RATE_ENDPOINTS,
-    'character',
-    characters,
-  );
-}
-
-/** Public voiceover price: 1,000 characters, a little over a minute read aloud. */
-export const VOICE_CREDIT_COSTS = {
-  voice1kCharacters: speechCreditRange(1000),
-} as const;
-
-/** Standard avatar clip lengths and their credit range. */
-export const AVATAR_CREDIT_COSTS = {
-  avatar4s: avatarClipCreditRange(4),
-} as const;
-
-/** Output sizes the public price quotes for a FLUX.3 image. */
-type PublicImageResolution = '1k' | '2k' | '4k';
-
-/**
- * Credits for one FLUX.3 image at `resolution`, from the reviewed Replicate
- * per-output rate at the default margin. Admission prices a Studio image from
- * the same rate, so the public figure cannot drift from the hold.
- */
-export function flux3ImageCredits(resolution: PublicImageResolution): number {
-  const rate = REVIEWED_RATE_SHEET_ENTRIES.find(
-    (entry) =>
-      entry.endpoint === MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_3_IMAGE,
-  )?.rates.find((candidate) => candidate.when.resolution === resolution);
-  if (!rate) throw new Error(`No reviewed FLUX.3 image rate for ${resolution}`);
-  return applyMargin(rate.unitPriceUsd, DEFAULT_GENERATION_MARGIN_MULTIPLIER);
-}
-
-/** Public FLUX.3 image prices: 1K to 2K as a range, 4K on its own. */
-export const IMAGE_CREDIT_COSTS = {
-  image1kTo2k: {
-    maxCredits: flux3ImageCredits('2k'),
-    minCredits: flux3ImageCredits('1k'),
-  },
-  image4k: flux3ImageCredits('4k'),
-} as const;
 
 /**
  * Website pricing plans - displayed on public pricing page

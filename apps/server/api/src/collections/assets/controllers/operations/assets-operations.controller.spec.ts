@@ -1,313 +1,310 @@
-import { BetterAuthGuard } from '@api/auth/better-auth/guards/better-auth.guard';
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { ASSET_ORIGIN_GENERATION_PENDING } from '@api/collections/assets/constants/asset-origin.constant';
 import { AssetsOperationsController } from '@api/collections/assets/controllers/operations/assets-operations.controller';
 import type { GenerateAssetDto } from '@api/collections/assets/dto/generate-asset.dto';
 import { AssetsService } from '@api/collections/assets/services/assets.service';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
+import { TemplatesService } from '@api/collections/templates/services/templates.service';
 import { ValidationException } from '@api/exceptions/validation.exception';
-import { CreditsGuard } from '@api/helpers/guards/credits/credits.guard';
-import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
-import { SubscriptionGuard } from '@api/helpers/guards/subscription/subscription.guard';
-import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
-import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
+import type { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
+import { CrunPromptBuilder } from '@api/services/prompt-builder/builders/crun-prompt.builder';
+import { ReplicatePromptBuilder } from '@api/services/prompt-builder/builders/replicate-prompt.builder';
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
-import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
-import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import {
-  AssetCategory,
-  AssetParent,
-  BrandKitSlot,
-  ModelCategory,
-} from '@genfeedai/contracts';
-import { MODEL_KEYS } from '@genfeedai/contracts/constants';
+  GenerationKindAccessService,
+  GenerationKindOffException,
+} from '@api/shared/services/generation-kind-access/generation-kind-access.service';
+import {
+  createInMemoryPrisma,
+  createInMemoryTables,
+} from '@api/shared/testing/in-memory-tables';
+import { AssetCategory, AssetParent, BrandKitSlot } from '@genfeedai/contracts';
+import {
+  CLOUD_QUALITY_IMAGE_MODEL_KEY,
+  LOWEST_COST_IMAGE_MODEL_KEY,
+} from '@genfeedai/contracts/constants';
 import { asConfigService } from '@libs/config/config.mock';
-import { ConfigService } from '@libs/config/config.service';
-import { LoggerService } from '@libs/logger/logger.service';
-import { Test, type TestingModule } from '@nestjs/testing';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { Request } from 'express';
 
-describe('AssetsOperationsController', () => {
-  let controller: AssetsOperationsController;
-  let assetsService: vi.Mocked<AssetsService>;
-  let brandsService: vi.Mocked<BrandsService>;
-  let promptBuilderService: vi.Mocked<PromptBuilderService>;
-  let replicateService: vi.Mocked<ReplicateService>;
-  let loggerService: vi.Mocked<LoggerService>;
-  let configService: ConfigService;
+vi.unmock('@genfeedai/prisma');
 
-  const mockUserId = 'cmuser0000000000000000001';
-  const mockOrgId = 'cmorganization000000000000001';
-  const mockBrandId = 'cmbrand000000000000000001';
-  const mockAssetId = 'cmasset000000000000000001';
+const ORG = 'cmorganization000000000000001';
+const BRAND = 'cmbrand000000000000000001';
+const USER_ID = 'cmuser0000000000000000001';
 
-  const mockUser = {
-    id: 'user_123',
-    brandId: mockBrandId.toString(),
-    organizationId: mockOrgId.toString(),
-    userId: mockUserId.toString(),
-  } as unknown as User;
+const user = {
+  brandId: BRAND,
+  id: 'user_123',
+  organizationId: ORG,
+  userId: USER_ID,
+} as unknown as User;
 
-  const mockRequest = {
-    originalUrl: '/api/assets',
-    params: {},
-    query: {},
-    user: mockUser,
-  } as unknown as Request;
+const request = {
+  originalUrl: '/api/assets',
+  params: {},
+  query: {},
+} as unknown as Request;
 
-  const mockBrand = {
-    id: mockBrandId,
+type Dependency<Index extends number> = ConstructorParameters<
+  typeof BrandsService
+>[Index];
+
+/** A collaborator that no path of this route reaches. */
+const unused = <Service>(): Service => ({}) as unknown as Service;
+
+/**
+ * The route on the real asset, brand, template and prompt services, with
+ * in-memory tables. Only the image provider is a stand-in.
+ */
+function createRoute({ isProduction = false } = {}) {
+  const tables = createInMemoryTables();
+  const prisma = asPrismaService(createInMemoryPrisma(tables) as object);
+  const logger = createMockLogger();
+  const config = asConfigService({ isProduction });
+  const provider = {
+    /** What each submitted generation was asked to make. */
+    submissions: [] as { input: Record<string, unknown>; model: string }[],
+    answer: async (): Promise<string | null> => 'generation-id',
+  };
+  tables.insert('brand', {
     description: 'Brand description',
+    id: BRAND,
     label: 'Test Brand',
+    organizationId: ORG,
     primaryColor: '#111111',
     secondaryColor: '#222222',
     text: 'Brand text',
+  });
+
+  const controller = new AssetsOperationsController(
+    new GenerationKindAccessService(prisma),
+    config,
+    new AssetsService(prisma, logger),
+    new BrandsService(
+      prisma,
+      logger,
+      unused<Dependency<2>>(),
+      unused<Dependency<3>>(),
+      unused<Dependency<4>>(),
+      unused<Dependency<5>>(),
+      unused<Dependency<6>>(),
+      unused<Dependency<7>>(),
+      unused<Dependency<8>>(),
+      unused<Dependency<9>>(),
+      unused<Dependency<10>>(),
+      unused<Dependency<11>>(),
+      unused<Dependency<12>>(),
+      unused<Dependency<13>>(),
+      unused<Dependency<14>>(),
+    ),
+    logger,
+    new PromptBuilderService(
+      logger,
+      new TemplatesService(
+        prisma,
+        unused(),
+        unused(),
+        logger,
+        unused(),
+        unused(),
+      ),
+      new ReplicatePromptBuilder(config),
+      new CrunPromptBuilder(),
+    ),
+    {
+      generateTextToImage: async (
+        model: string,
+        input: Record<string, unknown>,
+      ) => {
+        provider.submissions.push({ input, model });
+        return provider.answer();
+      },
+    } as unknown as ReplicateService,
+  );
+
+  return {
+    assets: () => tables.table('asset'),
+    generate: (values: Partial<GenerateAssetDto> = {}, actor: User = user) =>
+      controller.generate(request, actor, {
+        category: AssetCategory.LOGO,
+        model: 'test-model',
+        parentId: BRAND,
+        parentType: AssetParent.BRAND,
+        text: 'A compass over a mountain',
+        ...values,
+      }),
+    provider,
+    tables,
   };
+}
 
-  const mockAsset = {
-    id: mockAssetId,
-    category: AssetCategory.LOGO,
-    parentBrandId: mockBrandId,
-    parentType: AssetParent.BRAND,
-    userId: mockUserId,
-  };
+const BRAND_LINES =
+  'Brand description. Primary color: #111111. Secondary color: #222222. Style: modern, clean, professional';
 
-  beforeEach(async () => {
-    assetsService = {
-      create: vi.fn().mockResolvedValue(mockAsset),
-      patch: vi.fn().mockResolvedValue(mockAsset),
-      patchAll: vi.fn().mockResolvedValue({}),
-      remove: vi.fn().mockResolvedValue({}),
-    } as unknown as vi.Mocked<AssetsService>;
+describe('AssetsOperationsController', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
 
-    brandsService = {
-      findOne: vi.fn().mockResolvedValue(mockBrand),
-    } as unknown as vi.Mocked<BrandsService>;
+  it('stores a hidden placeholder for the brand and submits the banner to the provider', async () => {
+    const route = createRoute();
 
-    configService = asConfigService({ isProduction: false });
+    const response = await route.generate({
+      category: AssetCategory.BANNER,
+      text: 'Generate a banner',
+    });
 
-    loggerService = {
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as vi.Mocked<LoggerService>;
+    expect(route.assets()).toEqual([
+      expect.objectContaining({
+        category: AssetCategory.BANNER,
+        externalId: 'generation-id',
+        isDeleted: false,
+        kitSlot: BrandKitSlot.BANNER_MASTER,
+        origin: ASSET_ORIGIN_GENERATION_PENDING,
+        parentBrandId: BRAND,
+        parentOrgId: ORG,
+        userId: USER_ID,
+      }),
+    ]);
+    expect(route.provider.submissions).toEqual([
+      {
+        input: expect.objectContaining({
+          prompt: expect.stringContaining(
+            `Generate a professional wide banner (1500x500, 3:1) for Test Brand. Generate a banner. ${BRAND_LINES}`,
+          ),
+        }),
+        model: LOWEST_COST_IMAGE_MODEL_KEY,
+      },
+    ]);
+    // The model has no 3:1 shape; what matters here is that it is not square.
+    expect(route.provider.submissions[0].input.aspect_ratio).not.toBe('1:1');
+    expect(response.data).toMatchObject({ id: route.assets()[0].id });
+  });
 
-    promptBuilderService = {
-      buildPrompt: vi.fn().mockResolvedValue({ input: { prompt: 'built' } }),
-    } as unknown as vi.Mocked<PromptBuilderService>;
+  it('leaves the current banner in place while the new one is being made', async () => {
+    const route = createRoute();
+    const current = route.tables.insert('asset', {
+      category: AssetCategory.BANNER,
+      kitSlot: BrandKitSlot.BANNER_MASTER,
+      parentBrandId: BRAND,
+      parentOrgId: ORG,
+    });
 
-    replicateService = {
-      generateTextToImage: vi.fn().mockResolvedValue('generation-id'),
-    } as unknown as vi.Mocked<ReplicateService>;
+    await route.generate({ category: AssetCategory.BANNER });
 
-    const module: TestingModule = await Test.createTestingModule({
-      controllers: [AssetsOperationsController],
-      providers: [
-        {
-          provide: GenerationKindAccessService,
-          useValue: generationKindsWithOff(),
-        },
-        { provide: ConfigService, useValue: configService },
-        { provide: AssetsService, useValue: assetsService },
-        { provide: BrandsService, useValue: brandsService },
-        { provide: LoggerService, useValue: loggerService },
-        { provide: PromptBuilderService, useValue: promptBuilderService },
-        { provide: ReplicateService, useValue: replicateService },
-      ],
-    })
-      .overrideGuard(BetterAuthGuard)
-      .useValue({ canActivate: () => true })
-      .overrideGuard(RolesGuard)
-      .useValue({ canActivate: () => true })
-      .overrideGuard(SubscriptionGuard)
-      .useValue({ canActivate: () => true })
-      .overrideGuard(CreditsGuard)
-      .useValue({ canActivate: () => true })
-      .overrideInterceptor(CreditsInterceptor)
-      .useValue({
-        intercept: vi
-          .fn()
-          .mockImplementation((_context, next) => next.handle()),
-      })
-      .compile();
+    expect(current).toMatchObject({ isDeleted: false });
+    expect(route.assets()).toHaveLength(2);
+  });
 
-    controller = module.get<AssetsOperationsController>(
-      AssetsOperationsController,
+  it('combines the typed prompt with the brand fields for a logo', async () => {
+    const route = createRoute();
+
+    await route.generate({ text: 'A compass over a mountain, flat vector' });
+
+    expect(route.provider.submissions[0].input.prompt).toContain(
+      `Generate a professional logo (1024x1024) for Test Brand. A compass over a mountain, flat vector. ${BRAND_LINES}`,
+    );
+    expect(route.provider.submissions[0].input).toMatchObject({
+      aspect_ratio: '1:1',
+    });
+  });
+
+  it('describes the logo variant the slot asks for', async () => {
+    const route = createRoute();
+
+    await route.generate({ kitSlot: BrandKitSlot.LOGO_ICON });
+
+    expect(route.provider.submissions[0].input.prompt).toContain(
+      'Generate a professional logo (1024x1024), as a compact icon mark with no text for Test Brand. A compass over a mountain.',
+    );
+    expect(route.assets()[0]).toMatchObject({
+      kitSlot: BrandKitSlot.LOGO_ICON,
+    });
+  });
+
+  it('uses the quality model on the production cloud', async () => {
+    vi.stubEnv('GENFEED_CLOUD', 'true');
+    const route = createRoute({ isProduction: true });
+
+    await route.generate();
+
+    expect(route.provider.submissions[0].model).toBe(
+      CLOUD_QUALITY_IMAGE_MODEL_KEY,
     );
   });
 
-  afterEach(() => {
-    vi.clearAllMocks();
+  it('refuses a brand of another organization without storing or submitting anything', async () => {
+    const route = createRoute();
+
+    await expect(
+      route.generate({}, { ...user, organizationId: 'cmorganization2' }),
+    ).rejects.toMatchObject({ status: 404 });
+
+    expect(route.assets()).toEqual([]);
+    expect(route.provider.submissions).toEqual([]);
   });
 
-  it('should be defined', () => {
-    expect(controller).toBeDefined();
+  it('refuses to generate while the organization has images switched off', async () => {
+    const route = createRoute();
+    route.tables.insert('organizationSetting', {
+      isGenerateImagesEnabled: false,
+      organizationId: ORG,
+    });
+
+    await expect(route.generate()).rejects.toThrow(GenerationKindOffException);
+
+    expect(route.assets()).toEqual([]);
+    expect(route.provider.submissions).toEqual([]);
   });
 
-  describe('generate', () => {
-    it('should generate an asset for a brand parent', async () => {
-      const generateDto: GenerateAssetDto = {
-        category: AssetCategory.BANNER,
-        model: 'test-model',
-        parentId: mockBrandId,
-        parentType: AssetParent.BRAND,
-        text: 'Generate a banner',
-      };
+  it('refuses a parent that is not a brand', async () => {
+    const route = createRoute();
 
-      const result = await controller.generate(
-        mockRequest,
-        mockUser,
-        generateDto,
-      );
-
-      expect(brandsService.findOne).toHaveBeenCalledWith(
-        expect.objectContaining({
-          id: mockBrandId,
-          organizationId: expect.any(String),
-        }),
-      );
-      // The replaced banner is retired by the webhook once the output uploads.
-      expect(assetsService.patchAll).not.toHaveBeenCalled();
-      expect(assetsService.create).toHaveBeenCalledWith({
-        category: AssetCategory.BANNER,
-        kitSlot: 'BANNER_MASTER',
-        origin: ASSET_ORIGIN_GENERATION_PENDING,
-        parentId: mockBrandId,
-        parentOrgId: mockOrgId,
-        parentType: AssetParent.BRAND,
-        userId: mockUserId,
-      });
-      expect(promptBuilderService.buildPrompt).toHaveBeenCalledWith(
-        MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_SCHNELL,
-        expect.objectContaining({
-          height: 512,
-          modelCategory: ModelCategory.IMAGE,
-          prompt:
-            'Generate a professional wide banner (1500x500, 3:1) for Test Brand. Generate a banner. Brand description. Primary color: #111111. Secondary color: #222222. Style: modern, clean, professional',
-          width: 1536,
-        }),
-        mockOrgId.toString(),
-      );
-      expect(replicateService.generateTextToImage).toHaveBeenCalledWith(
-        MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_SCHNELL,
-        expect.any(Object),
-      );
-      expect(assetsService.patch).toHaveBeenCalledWith(mockAssetId, {
-        externalId: 'generation-id',
-      });
-      expect(result).toBeDefined();
+    await expect(
+      route.generate({ parentType: AssetParent.ORGANIZATION }),
+    ).rejects.toMatchObject({
+      response: {
+        detail: 'Logo and banner generation requires a brand parent',
+      },
     });
 
-    it('combines the typed prompt with the brand fields for a logo', async () => {
-      await controller.generate(mockRequest, mockUser, {
-        category: AssetCategory.LOGO,
-        model: 'test-model',
-        parentId: mockBrandId,
-        parentType: AssetParent.BRAND,
-        text: 'A compass over a mountain, flat vector',
-      });
+    expect(route.assets()).toEqual([]);
+  });
 
-      expect(promptBuilderService.buildPrompt).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.objectContaining({
-          prompt:
-            'Generate a professional logo (1024x1024) for Test Brand. A compass over a mountain, flat vector. Brand description. Primary color: #111111. Secondary color: #222222. Style: modern, clean, professional',
-        }),
-        mockOrgId,
-      );
-    });
+  it('refuses a category that is neither a logo nor a banner', async () => {
+    const route = createRoute();
 
-    it('describes the logo variant the slot asks for', async () => {
-      await controller.generate(mockRequest, mockUser, {
-        category: AssetCategory.LOGO,
-        kitSlot: BrandKitSlot.LOGO_ICON,
-        model: 'test-model',
-        parentId: mockBrandId,
-        parentType: AssetParent.BRAND,
-        text: 'A compass',
-      });
+    await expect(
+      route.generate({ category: AssetCategory.REFERENCE }),
+    ).rejects.toMatchObject({ response: { detail: 'Invalid asset type' } });
 
-      expect(promptBuilderService.buildPrompt).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.objectContaining({
-          prompt: expect.stringMatching(
-            /^Generate a professional logo \(1024x1024\), as a compact icon mark with no text for Test Brand\. A compass\./,
-          ),
-        }),
-        mockOrgId,
-      );
-    });
+    expect(route.assets()).toEqual([]);
+    expect(route.provider.submissions).toEqual([]);
+  });
 
-    it('should not generate for a brand outside the caller organization', async () => {
-      brandsService.findOne.mockResolvedValue(null);
+  it('drops the placeholder when the provider returns no generation id', async () => {
+    const route = createRoute();
+    route.provider.answer = async () => null;
 
-      await expect(
-        controller.generate(mockRequest, mockUser, {
-          category: AssetCategory.LOGO,
-          model: 'test-model',
-          parentId: mockBrandId,
-          parentType: AssetParent.BRAND,
-          text: 'Generate a logo',
-        }),
-      ).rejects.toThrow();
+    await expect(route.generate()).rejects.toThrow(ValidationException);
 
-      expect(assetsService.create).not.toHaveBeenCalled();
-      expect(replicateService.generateTextToImage).not.toHaveBeenCalled();
-    });
+    expect(route.assets()).toEqual([
+      expect.objectContaining({ isDeleted: true }),
+    ]);
+  });
 
-    it('should reject a non-brand parent type', async () => {
-      const userWithoutBrand = {
-        id: 'user_456',
-        organizationId: mockOrgId.toString(),
-        userId: mockUserId.toString(),
-      } as unknown as User;
+  it('drops the placeholder and passes the error on when the provider refuses', async () => {
+    const route = createRoute();
+    route.provider.answer = async () => {
+      throw new Error('provider is down');
+    };
 
-      const generateDto: GenerateAssetDto = {
-        category: AssetCategory.LOGO,
-        model: 'test-model',
-        parentId: mockBrandId,
-        parentType: AssetParent.ORGANIZATION,
-        text: 'Generate a logo',
-      };
+    await expect(route.generate()).rejects.toThrow('provider is down');
 
-      await expect(
-        controller.generate(mockRequest, userWithoutBrand, generateDto),
-      ).rejects.toThrow(ValidationException);
-    });
-
-    it('should reject invalid asset categories', async () => {
-      const generateDto: GenerateAssetDto = {
-        category: AssetCategory.REFERENCE,
-        model: 'test-model',
-        parentId: mockBrandId,
-        parentType: AssetParent.BRAND,
-        text: 'Generate a reference',
-      };
-
-      await expect(
-        controller.generate(mockRequest, mockUser, generateDto),
-      ).rejects.toThrow(ValidationException);
-    });
-
-    it('should throw when generation id is missing', async () => {
-      replicateService.generateTextToImage.mockResolvedValueOnce(
-        null as unknown as string,
-      );
-
-      const generateDto: GenerateAssetDto = {
-        category: AssetCategory.LOGO,
-        model: 'test-model',
-        parentId: mockBrandId,
-        parentType: AssetParent.BRAND,
-        text: 'Generate a logo',
-      };
-
-      await expect(
-        controller.generate(mockRequest, mockUser, generateDto),
-      ).rejects.toThrow(ValidationException);
-
-      // The placeholder is dropped so it never shadows the current logo.
-      expect(assetsService.remove).toHaveBeenCalledWith(mockAssetId);
-    });
+    expect(route.assets()).toEqual([
+      expect.objectContaining({ isDeleted: true }),
+    ]);
   });
 });

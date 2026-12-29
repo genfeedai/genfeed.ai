@@ -585,6 +585,10 @@ export function createInMemoryTables({
     const update = (rows: Row[], data: Row) => {
       const written: UndoLog = [];
       const columns = { ...data };
+      // As in Prisma, a write without a value leaves the row as it is.
+      const stamp = Object.values(data).some((value) => value !== undefined)
+        ? { updatedAt: new Date() }
+        : {};
       const nested: Array<[Relation, Row]> = [];
       for (const [field, relation] of Object.entries(relations[name] ?? {})) {
         if (columns[field] === undefined) continue;
@@ -593,7 +597,7 @@ export function createInMemoryTables({
       }
       try {
         for (const row of rows) {
-          write(row, { updatedAt: new Date(), ...columns }, written);
+          write(row, { ...stamp, ...columns }, written);
           for (const [relation, related] of nested)
             writeRelated(relation, row, related, written);
           writeComputed(name, row, written);

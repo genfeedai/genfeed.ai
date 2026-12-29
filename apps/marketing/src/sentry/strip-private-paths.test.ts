@@ -37,6 +37,20 @@ describe('stripPrivatePaths', () => {
     });
   });
 
+  it('drops the breadcrumbs that name a private page', () => {
+    const event = stripPrivatePaths({
+      breadcrumbs: [
+        { data: { url: 'https://api.test/v1/public/previews/key' } },
+        { message: 'GET /@acme/invite/key' },
+        { data: { url: 'https://api.test/v1/public/brands' } },
+      ],
+    });
+
+    expect(event.breadcrumbs).toEqual([
+      { data: { url: 'https://api.test/v1/public/brands' } },
+    ]);
+  });
+
   it('leaves a public page as it is', () => {
     const event = {
       contexts: { nextjs: { request_path: '/pricing' } },

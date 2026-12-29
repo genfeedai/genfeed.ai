@@ -181,6 +181,7 @@ type PrismaMock = {
     findMany: ReturnType<typeof vi.fn>;
   };
   post: { findMany: ReturnType<typeof vi.fn> };
+  sourcePost: { findMany: ReturnType<typeof vi.fn> };
   socialConversation: {
     count: ReturnType<typeof vi.fn>;
     create: ReturnType<typeof vi.fn>;
@@ -192,6 +193,7 @@ type PrismaMock = {
   socialMessage: {
     count: ReturnType<typeof vi.fn>;
     create: ReturnType<typeof vi.fn>;
+    createMany: ReturnType<typeof vi.fn>;
     findFirst: ReturnType<typeof vi.fn>;
     findMany: ReturnType<typeof vi.fn>;
     update: ReturnType<typeof vi.fn>;
@@ -446,6 +448,7 @@ function createContext(): TestContext {
           ),
         ),
     },
+    sourcePost: { findMany: vi.fn().mockResolvedValue([]) },
     socialConversation: {
       count: vi
         .fn()
@@ -627,7 +630,19 @@ function createContext(): TestContext {
         messages.push(message);
         return Promise.resolve(message);
       }),
-      findFirst: vi.fn().mockImplementation(({ orderBy, where }) => {
+      createMany: vi.fn().mockImplementation(async ({ data }) => {
+        const isStored = messages.some(
+          (item) =>
+            item.organizationId === data.organizationId &&
+            item.brandId === data.brandId &&
+            item.platform === data.platform &&
+            item.externalMessageId === data.externalMessageId,
+        );
+        if (isStored) return { count: 0 };
+        await prisma.socialMessage.create({ data });
+        return { count: 1 };
+      }),
+      findFirst: vi.fn().mockImplementation(({ orderBy, select, where }) => {
         const matched = messages.filter((item) =>
           matchesWhere(item, where, relations),
         );
@@ -637,7 +652,12 @@ function createContext(): TestContext {
               right.createdAt.getTime() - left.createdAt.getTime(),
           );
         }
-        return Promise.resolve(matched[0] ?? null);
+        const [message = null] = matched;
+        return Promise.resolve(
+          message && select?.conversation
+            ? { ...message, conversation: relations.conversation(message) }
+            : message,
+        );
       }),
       findMany: vi.fn().mockImplementation(({ take, where }) => {
         const matched = messages.filter((item) =>
@@ -808,6 +828,12 @@ function createContext(): TestContext {
         ingestionService,
         threadsReplyService as never,
       ),
+      {
+        ingestNativeXComments: async () => ({
+          conversationsCreated: 0,
+          messagesCreated: 0,
+        }),
+      } as never,
     ),
     settings,
     socialReplyNotifications,
@@ -3212,7 +3238,7 @@ describe('SocialInboxService', () => {
       ]);
     }
 
-    it('stores third-party comments as one comment conversation under the Page post', async () => {
+    it('stores the comments and what the Page answered as one conversation under the Page post', async () => {
       const context = createContext();
       seedPage(context);
 
@@ -3253,6 +3279,12 @@ describe('SocialInboxService', () => {
           externalMessageId: 'page-1_56',
           organizationId: 'org-1',
         },
+        {
+          body: 'Thanks both!',
+          direction: 'outbound',
+          externalMessageId: 'page-1_57',
+          organizationId: 'org-1',
+        },
       ]);
     });
 
@@ -3266,7 +3298,7 @@ describe('SocialInboxService', () => {
       });
 
       expect(second).toEqual({ conversationsCreated: 0, messagesCreated: 0 });
-      expect(context.messages).toHaveLength(2);
+      expect(context.messages).toHaveLength(3);
     });
 
     it('stores the comments, then asks the user to reconnect when the grant cannot subscribe the Page', async () => {
@@ -3281,7 +3313,7 @@ describe('SocialInboxService', () => {
       await expect(
         context.service.ingestFacebookInbox(scope, { limit: 50 }),
       ).rejects.toThrow('grant pages_manage_metadata');
-      expect(context.messages).toHaveLength(2);
+      expect(context.messages).toHaveLength(3);
     });
 
     it('keeps syncing when Meta fails to subscribe the Page for another reason', async () => {

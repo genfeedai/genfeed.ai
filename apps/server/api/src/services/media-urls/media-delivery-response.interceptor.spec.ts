@@ -1,8 +1,9 @@
 import { generateKeyPairSync } from 'node:crypto';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
+import { ClipperFrameUrlService } from '@api/services/media-urls/clipper-frame-url.service';
 import { MediaDeliveryResponseInterceptor } from '@api/services/media-urls/media-delivery-response.interceptor';
-import type { MediaUrlService } from '@api/services/media-urls/media-url.service';
+import { MediaUrlService } from '@api/services/media-urls/media-url.service';
 import { setRequestMediaScope } from '@api/services/media-urls/request-media-scope';
 import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
@@ -23,8 +24,20 @@ const { privateKey } = generateKeyPairSync('rsa', {
 
 const AVATAR = 'https://cdn.genfeed.ai/ingredients/social-avatars/cred-1';
 
+const noClipperFrames = {
+  projectFrames: async () => [],
+} as unknown as ClipperFrameUrlService;
+
+interface ClipperProjectRow {
+  brandId: string | null;
+  id: string;
+  organizationId: string;
+  userId: string;
+}
+
 function createInterceptor(
   publicBrandAssets: { assetId: string; url: string | null }[] = [],
+  clipperProjects: ClipperProjectRow[] = [],
 ): MediaDeliveryResponseInterceptor {
   const issuer = {
     projectAssets: async () => [],
@@ -39,20 +52,42 @@ function createInterceptor(
       signing: { keyPairId: 'KEYPAIR', privateKey, ttlSeconds: 900 },
     },
   });
-  return new MediaDeliveryResponseInterceptor(issuer, config);
+  const prisma = asPrismaService({
+    clipperProject: {
+      findMany: async ({
+        where,
+      }: {
+        where: { id: { in: string[] }; organizationId: string };
+      }) =>
+        clipperProjects.filter(
+          (project) =>
+            where.id.in.includes(project.id) &&
+            project.organizationId === where.organizationId,
+        ),
+    },
+  });
+  return new MediaDeliveryResponseInterceptor(
+    issuer,
+    config,
+    new ClipperFrameUrlService(prisma, new MediaUrlService(config)),
+  );
 }
 
 async function respond(
   response: unknown,
   user?: Partial<AuthenticatedUser>,
   publicBrandAssets: { assetId: string; url: string | null }[] = [],
+  clipperProjects: ClipperProjectRow[] = [],
 ): Promise<unknown> {
   const context = {
     switchToHttp: () => ({ getRequest: () => ({ user }) }),
   } as unknown as ExecutionContext;
   const next: CallHandler = { handle: () => of(response) };
   return lastValueFrom(
-    createInterceptor(publicBrandAssets).intercept(context, next),
+    createInterceptor(publicBrandAssets, clipperProjects).intercept(
+      context,
+      next,
+    ),
   );
 }
 
@@ -84,6 +119,99 @@ describe('MediaDeliveryResponseInterceptor social avatars', () => {
     expect(await respond({ externalAvatar: provider })).toEqual({
       externalAvatar: provider,
     });
+  });
+});
+
+describe('MediaDeliveryResponseInterceptor Clipper still pictures', () => {
+  const project: ClipperProjectRow = {
+    brandId: 'brand-1',
+    id: 'project-1',
+    organizationId: 'org-1',
+    userId: 'user-1',
+  };
+  const stored = (frameId: string) =>
+    `https://cdn.genfeed.ai/ingredients/images/organizations/org-1/clips/project-1/reference-frames/${frameId}.jpg`;
+  const frame = (id: string, fields: Record<string, unknown> = {}) => ({
+    assetId: id,
+    diagnostics: [],
+    id,
+    status: 'available',
+    timestampSeconds: 20,
+    url: stored(id),
+    ...fields,
+  });
+  const urls = async (
+    candidates: Record<string, unknown>[],
+    user: Partial<AuthenticatedUser> | undefined,
+    projects = [project],
+  ) => {
+    const response = {
+      data: {
+        attributes: { referenceFrames: { candidates, status: 'ready' } },
+        id: 'project-1',
+        type: 'clipper-project',
+      },
+    };
+    const result = (await respond(
+      response,
+      user,
+      [],
+      projects,
+    )) as typeof response;
+    return result.data.attributes.referenceFrames.candidates.map(({ url }) =>
+      typeof url === 'string' ? new URL(url) : url,
+    );
+  };
+  const member = { brandId: 'brand-1', id: 'user-2', organizationId: 'org-1' };
+
+  it('signs every picture of a project the member can open', async () => {
+    const signed = (await urls(
+      [frame('frame-1-20000'), frame('frame-2-60000')],
+      member,
+    )) as URL[];
+
+    expect(signed.map((url) => `${url.origin}${url.pathname}`)).toEqual([
+      stored('frame-1-20000'),
+      stored('frame-2-60000'),
+    ]);
+    for (const url of signed)
+      expect(url.searchParams.get('Signature')).toBeTruthy();
+  });
+
+  it('signs the picture of the project, not a link stored with it', async () => {
+    const [url] = (await urls(
+      [
+        frame('frame-1-20000', {
+          storageKey: 'ingredients/images/private',
+          url: 'https://cdn.genfeed.ai/ingredients/images/private',
+        }),
+      ],
+      member,
+    )) as URL[];
+
+    expect(`${url.origin}${url.pathname}`).toBe(stored('frame-1-20000'));
+  });
+
+  it.each([
+    ['another organization', [{ ...project, organizationId: 'org-2' }], member],
+    ['another brand', [project], { ...member, brandId: 'brand-2' }],
+    ['a visitor', [project], undefined],
+  ])('withholds the pictures from %s', async (_who, projects, user) => {
+    expect(await urls([frame('frame-1-20000')], user, projects)).toEqual([
+      null,
+    ]);
+  });
+
+  it('signs no picture under a made-up name or without a file', async () => {
+    expect(
+      await urls(
+        [
+          frame('../../other/frame-1-20000'),
+          frame('frame-2-60000', { status: 'failed' }),
+        ],
+        member,
+      ),
+    ).toEqual([null, null]);
   });
 });
 
@@ -164,10 +292,11 @@ describe('MediaDeliveryResponseInterceptor cross-organization previews', () => {
     } as unknown as ExecutionContext;
     const next: CallHandler = { handle: () => of(listing) };
     return (await lastValueFrom(
-      new MediaDeliveryResponseInterceptor(issuer, config).intercept(
-        context,
-        next,
-      ),
+      new MediaDeliveryResponseInterceptor(
+        issuer,
+        config,
+        noClipperFrames,
+      ).intercept(context, next),
     )) as { cdnUrl: string | null; mediaDelivery: { state: string } }[];
   }
 
@@ -228,10 +357,11 @@ describe('MediaDeliveryResponseInterceptor thread media scope (#9962)', () => {
         }),
     };
     await lastValueFrom(
-      new MediaDeliveryResponseInterceptor(issuer, config).intercept(
-        context,
-        next,
-      ),
+      new MediaDeliveryResponseInterceptor(
+        issuer,
+        config,
+        noClipperFrames,
+      ).intercept(context, next),
     );
     return projectIngredients;
   }
@@ -301,7 +431,11 @@ describe('MediaDeliveryResponseInterceptor on an unauthenticated response with n
       isAuthorizedMediaDeliveryEnabled: true,
       mediaUrlConfig: { cdnUrl: 'https://cdn.genfeed.ai' },
     });
-    const interceptor = new MediaDeliveryResponseInterceptor(issuer, config);
+    const interceptor = new MediaDeliveryResponseInterceptor(
+      issuer,
+      config,
+      noClipperFrames,
+    );
     const context = {
       switchToHttp: () => ({ getRequest: () => ({}) }),
     } as unknown as ExecutionContext;
@@ -343,7 +477,11 @@ describe('MediaDeliveryResponseInterceptor on an unauthenticated response with n
       isAuthorizedMediaDeliveryEnabled: true,
       mediaUrlConfig: { cdnUrl: 'https://cdn.genfeed.ai' },
     });
-    const interceptor = new MediaDeliveryResponseInterceptor(issuer, config);
+    const interceptor = new MediaDeliveryResponseInterceptor(
+      issuer,
+      config,
+      noClipperFrames,
+    );
     const context = {
       switchToHttp: () => ({
         getRequest: () => ({
@@ -421,8 +559,14 @@ describe('MediaDeliveryResponseInterceptor claimed Clipper projects', () => {
   /** Reads through the real signing service, over an in-memory Library. */
   async function readAs(
     user: Partial<AuthenticatedUser>,
-    storageExpiredAt: Date | null = null,
+    state: {
+      deletedIds?: string[];
+      idsUsedByPosts?: string[];
+      storageExpiredAt?: Date;
+    } = {},
   ) {
+    const { deletedIds = [], idsUsedByPosts = [] } = state;
+    const storageExpiredAt = state.storageExpiredAt ?? null;
     const config = asConfigService({
       isAuthorizedMediaDeliveryEnabled: true,
       isCdnSigningEnabled: true,
@@ -436,13 +580,22 @@ describe('MediaDeliveryResponseInterceptor claimed Clipper projects', () => {
         findMany: async ({
           where,
         }: {
-          where: { id: { in: string[] }; organizationId: string };
+          where: {
+            id: { in: string[] };
+            isDeleted?: boolean;
+            organizationId: string;
+          };
         }) =>
           rows
             .filter(
               (row) =>
                 where.id.in.includes(row.id) &&
-                row.organizationId === where.organizationId,
+                row.organizationId === where.organizationId &&
+                // Without a plain flag the read also takes what posts still use.
+                (where.isDeleted === undefined
+                  ? !deletedIds.includes(row.id) ||
+                    idsUsedByPosts.includes(row.id)
+                  : deletedIds.includes(row.id) === where.isDeleted),
             )
             .map((row) => ({ ...row, storageExpiredAt })),
       },
@@ -461,7 +614,11 @@ describe('MediaDeliveryResponseInterceptor claimed Clipper projects', () => {
       switchToHttp: () => ({ getRequest: () => ({ user }) }),
     } as unknown as ExecutionContext;
     return (await lastValueFrom(
-      new MediaDeliveryResponseInterceptor(issuer, config).intercept(context, {
+      new MediaDeliveryResponseInterceptor(
+        issuer,
+        config,
+        noClipperFrames,
+      ).intercept(context, {
         handle: () => of(response),
       }),
     )) as typeof response;
@@ -485,7 +642,7 @@ describe('MediaDeliveryResponseInterceptor claimed Clipper projects', () => {
   it('tells the member that a file has expired instead of signing a dead link', async () => {
     const result = await readAs(
       { id: 'user-1', organizationId: 'org-1' },
-      new Date('2026-12-27T00:00:00.000Z'),
+      { storageExpiredAt: new Date('2026-12-27T00:00:00.000Z') },
     );
 
     const storageExpiredAt = '2026-12-27T00:00:00.000Z';
@@ -495,4 +652,44 @@ describe('MediaDeliveryResponseInterceptor claimed Clipper projects', () => {
       storageExpiredAt,
     });
   });
+
+  const deletedIds = ['claimed-source', 'claimed-clip'];
+
+  it.each([
+    ['', []],
+    [' although a post still uses it', deletedIds],
+  ])(
+    'tells the member that a file was deleted from the Library%s',
+    async (_case, idsUsedByPosts) => {
+      const member = { id: 'user-1', organizationId: 'org-1' };
+      const result = await readAs(member, { deletedIds, idsUsedByPosts });
+
+      expect(result.clip).toEqual({
+        ...response.clip,
+        isDeletedFromLibrary: true,
+      });
+      expect(result.project.source).toEqual({
+        ...response.project.source,
+        isDeletedFromLibrary: true,
+      });
+
+      const restored = await readAs(member);
+      expect(restored.clip).not.toHaveProperty('isDeletedFromLibrary');
+      expect(restored.clip.videoUrl).toContain('?Signature=s');
+    },
+  );
+
+  it.each([
+    ['another organization', { id: 'user-2', organizationId: 'org-2' }],
+    [
+      'a teammate who may not see it',
+      { id: 'user-3', organizationId: 'org-1' },
+    ],
+  ])(
+    'answers %s the same for a deleted, a live and a missing record',
+    async (_who, user) => {
+      expect(await readAs(user, { deletedIds })).toEqual(response);
+      expect(await readAs(user)).toEqual(response);
+    },
+  );
 });

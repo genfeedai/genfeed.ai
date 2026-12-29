@@ -1,3 +1,4 @@
+import { CONTENT_PREVIEW_TOKEN_SEGMENT } from '@genfeedai/contracts/constants/content-preview.constant';
 import { describe, expect, it } from 'vitest';
 import config from './next.config';
 import { readGiftContent } from './src/data/gift-content';
@@ -13,6 +14,42 @@ describe('website next.config', () => {
       key: 'Referrer-Policy',
       value: 'no-referrer',
     });
+  });
+
+  it.each([
+    '/@:handle/invite/:path*',
+    '/creator-profile/:handle/invite/:path*',
+  ])(
+    'keeps the private link %s out of indexes, referrers and caches',
+    async (source) => {
+      const rules = (await config.headers?.()) ?? [];
+      const position = rules.findIndex((rule) => rule.source === source);
+
+      // The site-wide rule says `index`; a later rule wins.
+      expect(position).toBeGreaterThan(
+        rules.findIndex((rule) => rule.source === '/(.*)'),
+      );
+      expect(rules[position]?.headers).toEqual(
+        expect.arrayContaining([
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' },
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+          { key: 'Cache-Control', value: 'private, no-store, max-age=0' },
+        ]),
+      );
+    },
+  );
+
+  it('matches private links by the shape a minted token has', async () => {
+    const rewrites = await config.rewrites?.();
+    const beforeFiles = Array.isArray(rewrites)
+      ? rewrites
+      : (rewrites?.beforeFiles ?? []);
+
+    expect(
+      beforeFiles.filter((rule) =>
+        rule.source.includes(`:token(${CONTENT_PREVIEW_TOKEN_SEGMENT})`),
+      ),
+    ).toHaveLength(2);
   });
 
   it('serves pre-optimized CDN images without Vercel transformations', () => {
@@ -75,6 +112,23 @@ describe('website next.config', () => {
           ],
           source:
             '/@:handle([a-z0-9]+(?:-[a-z0-9]+)*)/articles/:slug([a-z0-9]+(?:-[a-z0-9]+)*)',
+        },
+        {
+          destination: '/creator-profile/:handle/invite/:token/markdown',
+          source:
+            '/@:handle([a-z0-9]+(?:-[a-z0-9]+)*)/invite/:token([A-Za-z0-9_-]{43}).md',
+        },
+        {
+          destination: '/creator-profile/:handle/invite/:token/markdown',
+          has: [
+            {
+              key: 'accept',
+              type: 'header',
+              value: '.*text/markdown.*',
+            },
+          ],
+          source:
+            '/@:handle([a-z0-9]+(?:-[a-z0-9]+)*)/invite/:token([A-Za-z0-9_-]{43})',
         },
         {
           destination: '/creator-profile/:handle/wall',

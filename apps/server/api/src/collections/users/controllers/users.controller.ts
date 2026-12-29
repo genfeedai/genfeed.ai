@@ -24,6 +24,7 @@ import type { RequestWithContext } from '@api/common/middleware/request-context.
 import { UserAccessCacheService } from '@api/common/services/user-access-cache.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
@@ -169,6 +170,7 @@ export class UsersController {
 
   @TenantReadPolicy('owner')
   @Get('me')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findMe(@Req() request: RequestWithContext, @CurrentUser() user: User) {
     const subscriptionStatus = getStripeSubscriptionStatus(user, request);
@@ -325,10 +327,8 @@ export class UsersController {
   }
 
   /**
-   * First-asset unlock gate — persist the per-user "explore anyway" escape hatch.
-   * Invalidates the access caches so the next `/auth/bootstrap` reflects the new
-   * `hasDismissedAssetGate` immediately (the payload is Redis-cached ~30s), which
-   * is what lets the client clear the locked nav/overlay without a stale window.
+   * First-asset unlock gate: stores the "explore anyway" choice and drops the
+   * access caches, so the next `/auth/bootstrap` (cached ~30s) unlocks the app.
    */
   @AnyMemberWrite()
   @ApiExcludeEndpoint()
@@ -364,6 +364,7 @@ export class UsersController {
   }
 
   @Get(':userId/onboarding')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getOnboardingStatus(
     @Req() request: Request,

@@ -83,6 +83,8 @@ export interface ClipperResult {
   libraryLinkError?: string | null;
   /** ISO time the retention sweep deleted the file; it can no longer play. */
   storageExpiredAt?: string;
+  /** A member deleted the clip from the Library; restoring it brings it back. */
+  isDeletedFromLibrary?: boolean;
   mediaValidation?: ClipRawCutMediaValidationContract;
   mode?: ClipperResultMode;
   duration: number;

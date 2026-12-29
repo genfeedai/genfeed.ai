@@ -10,6 +10,8 @@ import { OrganizationsOperationsService } from '@api/collections/organizations/s
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { SkipRoles } from '@api/helpers/decorators/roles/roles.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
+import { InheritedRouteAccess } from '@api/helpers/decorators/scopes/inherited-route-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
@@ -52,6 +54,11 @@ import type { Request } from 'express';
 @ApiBearerAuth()
 @Controller('organizations')
 @UseGuards(RolesGuard)
+@InheritedRouteAccess({
+  findOne: ApiKeyReadAccess(),
+  patch: RequiredScopes(ApiKeyScope.ADMIN),
+  remove: RequiredScopes(ApiKeyScope.ADMIN),
+})
 export class OrganizationsController extends BaseCRUDController<
   OrganizationDocument,
   CreateOrganizationDto,
@@ -81,6 +88,7 @@ export class OrganizationsController extends BaseCRUDController<
   }
 
   @Get('by-slug/:slug')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findBySlug(
     @Req() request: Request,
@@ -120,6 +128,7 @@ export class OrganizationsController extends BaseCRUDController<
     query: OrganizationQueryDto,
   ): Promise<JsonApiCollectionResponse>;
   @Get()
+  @ApiKeyReadAccess()
   @SkipRoles()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findAll(

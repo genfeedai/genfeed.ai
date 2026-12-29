@@ -11,7 +11,9 @@ import { downloadUrl } from '@helpers/media/download/download.helper';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import Card from '@ui/card/Card';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
-import ExpiredVideoNotice from '@ui/masonry/shared/ExpiredVideoNotice';
+import ExpiredVideoNotice, {
+  DeletedVideoNotice,
+} from '@ui/masonry/shared/ExpiredVideoNotice';
 import { Badge } from '@ui/primitives/badge';
 import type { BadgeVariant } from '@ui/primitives/badge.variants';
 import { Button } from '@ui/primitives/button';
@@ -104,13 +106,17 @@ export default function ClipperResultCard({
     status: retryLink?.status ?? clip.libraryLinkStatus,
   };
   const statusConfig = STATUS_CONFIG[clip.status] || STATUS_CONFIG.pending;
-  // The record keeps its link after the retention sweep deleted the file.
+  // The record keeps its link after its file expired or a member deleted it.
   const isExpired = Boolean(clip.storageExpiredAt);
-  const videoUrl = isExpired
+  const isUnavailable = isExpired || Boolean(clip.isDeletedFromLibrary);
+  const UnavailableNotice = isExpired ? ExpiredVideoNotice : DeletedVideoNotice;
+  const videoUrl = isUnavailable
     ? undefined
     : clip.captionedVideoUrl || clip.videoUrl;
   const isInLibrary =
-    libraryLink.status === 'linked' && Boolean(libraryLink.ingredientId);
+    !clip.isDeletedFromLibrary &&
+    libraryLink.status === 'linked' &&
+    Boolean(libraryLink.ingredientId);
   const canRetryLibraryLink =
     clip.status === 'completed' &&
     Boolean(videoUrl) &&
@@ -201,11 +207,13 @@ export default function ClipperResultCard({
       {/* Header */}
       <div className="mb-3 flex items-start justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Badge variant={statusConfig.variant}>
-            {statusConfig.labelKey
-              ? t(statusConfig.labelKey)
-              : t('reviewRequired')}
-          </Badge>
+          {!isUnavailable && (
+            <Badge variant={statusConfig.variant}>
+              {statusConfig.labelKey
+                ? t(statusConfig.labelKey)
+                : t('reviewRequired')}
+            </Badge>
+          )}
           {clip.clipType && <Badge variant="secondary">{clip.clipType}</Badge>}
           <Badge variant="secondary">
             {(clip.mode ?? mode ?? 'avatar') === 'raw-cut'
@@ -217,8 +225,8 @@ export default function ClipperResultCard({
         <ViralityBadge score={clip.viralityScore} />
       </div>
 
-      {isExpired && (
-        <ExpiredVideoNotice
+      {isUnavailable && (
+        <UnavailableNotice
           className="static mb-3"
           ingredientId={clip.ingredientId ?? clip.id}
         />
@@ -326,7 +334,7 @@ export default function ClipperResultCard({
 
       {/* Processing indicator */}
       {!hasReadyAction &&
-        !isExpired &&
+        !isUnavailable &&
         clip.status !== 'failed' &&
         clip.status !== 'degraded' && (
           <div className="mt-auto flex items-center justify-center pt-3">

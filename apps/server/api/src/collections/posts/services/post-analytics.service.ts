@@ -45,13 +45,20 @@ import {
   type UpdateTodayAnalyticsMetrics,
   type YouTubePostMetrics,
 } from '@api/collections/posts/services/post-analytics-platform-metrics';
+import {
+  type PostAnalyticsSummary,
+  summarizePostAnalytics,
+} from '@api/collections/posts/services/post-analytics-summary.util';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { WorkflowExecutionQueueService } from '@api/collections/workflows/services/workflow-execution-queue.service';
 import { CONTENT_LEARNING_ACTION_IDS } from '@api/collections/workflows/templates/content-learning-workflows.template';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BaseService } from '@api/shared/services/base/base.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
-import { fromPrismaCredentialPlatform } from '@genfeedai/contracts';
+import {
+  fromPrismaCredentialPlatform,
+  toPrismaCredentialPlatform,
+} from '@genfeedai/contracts';
 import type {
   AnalyticsPersistenceContext,
   BreakoutPublicationSourceInput,
@@ -69,6 +76,8 @@ import { isRecord } from '@genfeedai/utils/data/extract.util';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, Optional } from '@nestjs/common';
+
+const REPLY_SUMMARY_DAYS = 90;
 
 @Traced()
 @Injectable()
@@ -452,148 +461,32 @@ export class PostAnalyticsService extends BaseService<
     }
   }
 
+  /** A captured reply's numbers belong to its comment, whose id names it then. */
   async getPostAnalyticsSummary(
     postId: string,
     organizationId: string,
-  ): Promise<{
-    redditUpvoteRatio?: number;
-    linkedInMemberStatistics?: Prisma.JsonValue;
-    /** What X shows as "views". Null when no platform reported it. */
-    totalImpressions: number | null;
-    totalViews: number;
-    totalLikes: number;
-    totalComments: number;
-    totalShares: number;
-    totalSaves: number;
-    avgEngagementRate: number;
-    platforms: Record<
-      string,
-      {
-        totalImpressions: number | null;
-        totalViews: number;
-        totalLikes: number;
-        totalComments: number;
-        totalShares: number;
-        totalSaves: number;
-        engagementRate: number;
-      }
-    >;
-  }> {
-    const allDocs = await this.prisma.postAnalytics.findMany({
-      orderBy: { date: 'desc' },
-      where: scopedWhere(organizationId, {
-        postId,
-        ...hiddenYoutubeWhere('YOUTUBE'),
-      }),
-    });
-
-    const platformMap = new Map<
-      string,
-      {
-        comments: number;
-        engagementRate: number;
-        impressions: number | null;
-        likes: number;
-        saves: number;
-        shares: number;
-        views: number;
-      }
-    >();
-
-    for (const doc of allDocs) {
-      const existing = platformMap.get(doc.platform);
-      if (existing) {
-        // Take max values for totals
-        existing.views = Math.max(existing.views, doc.totalViews);
-        existing.likes = Math.max(existing.likes, doc.totalLikes);
-        existing.comments = Math.max(existing.comments, doc.totalComments);
-        existing.shares = Math.max(existing.shares, doc.totalShares);
-        existing.saves = Math.max(existing.saves, doc.totalSaves);
-        if (doc.impressions != null) {
-          existing.impressions = Math.max(
-            existing.impressions ?? 0,
-            doc.impressions,
-          );
-        }
-      } else {
-        platformMap.set(doc.platform, {
-          comments: doc.totalComments,
-          // Snapshots are cumulative and sorted newest first: the first one
-          // carries the current rate, and averaging in older days skews it.
-          engagementRate: doc.engagementRate,
-          impressions: doc.impressions ?? null,
-          likes: doc.totalLikes,
-          saves: doc.totalSaves,
-          shares: doc.totalShares,
-          views: doc.totalViews,
+    isReply = false,
+  ): Promise<PostAnalyticsSummary> {
+    const rows = isReply
+      ? (
+          await this.prisma.socialMessageAnalytics.findMany({
+            orderBy: { date: 'desc' },
+            // Totals only grow, so the newest days hold them.
+            take: REPLY_SUMMARY_DAYS,
+            where: scopedWhere(organizationId, { socialMessageId: postId }),
+          })
+        ).map((row) => ({
+          ...row,
+          platform: toPrismaCredentialPlatform(row.platform) ?? row.platform,
+        }))
+      : await this.prisma.postAnalytics.findMany({
+          orderBy: { date: 'desc' },
+          where: scopedWhere(organizationId, {
+            postId,
+            ...hiddenYoutubeWhere('YOUTUBE'),
+          }),
         });
-      }
-    }
-
-    const platforms: Record<
-      string,
-      {
-        totalImpressions: number | null;
-        totalViews: number;
-        totalLikes: number;
-        totalComments: number;
-        totalShares: number;
-        totalSaves: number;
-        engagementRate: number;
-      }
-    > = {};
-
-    let totalImpressions: number | null = null;
-    let totalViews = 0;
-    let totalLikes = 0;
-    let totalComments = 0;
-    let totalShares = 0;
-    let totalSaves = 0;
-    let totalEngagement = 0;
-
-    for (const [platform, data] of platformMap.entries()) {
-      platforms[platform] = {
-        engagementRate: data.engagementRate,
-        totalComments: data.comments,
-        totalImpressions: data.impressions,
-        totalLikes: data.likes,
-        totalSaves: data.saves,
-        totalShares: data.shares,
-        totalViews: data.views,
-      };
-
-      if (data.impressions !== null) {
-        totalImpressions = (totalImpressions ?? 0) + data.impressions;
-      }
-      totalViews += data.views;
-      totalLikes += data.likes;
-      totalComments += data.comments;
-      totalShares += data.shares;
-      totalSaves += data.saves;
-      totalEngagement += data.engagementRate;
-    }
-
-    const platformCount = platformMap.size;
-    const redditUpvoteRatio = allDocs.find(
-      (row) => row.platform === 'REDDIT',
-    )?.redditUpvoteRatio;
-    const linkedInMemberStatistics = allDocs.find(
-      (row) => row.platform === 'LINKEDIN',
-    )?.linkedInMemberStatistics;
-
-    return {
-      ...(redditUpvoteRatio != null ? { redditUpvoteRatio } : {}),
-      ...(linkedInMemberStatistics ? { linkedInMemberStatistics } : {}),
-      avgEngagementRate:
-        platformCount > 0 ? totalEngagement / platformCount : 0,
-      platforms,
-      totalComments,
-      totalImpressions,
-      totalLikes,
-      totalSaves,
-      totalShares,
-      totalViews,
-    };
+    return summarizePostAnalytics(rows);
   }
 
   async getAnalyticsByDateRange(

@@ -106,6 +106,7 @@ describe('ModelsService', () => {
         ),
         model: modelDelegate,
         modelProviderContract: providerContractDelegate,
+        providerRoutingSetting: { findMany: vi.fn().mockResolvedValue([]) },
         organization: {
           findUnique: vi.fn().mockResolvedValue({
             label: 'Acme Corp',
@@ -476,6 +477,7 @@ describe('ModelsService', () => {
         capabilities: ['text-to-image'],
         isHighlighted: true,
         providerCostUsd: 0.01,
+        providerOffers: [],
       }),
     ]);
     modelDelegate.count.mockResolvedValue(1);
@@ -530,6 +532,7 @@ describe('ModelsService', () => {
       isFree: false,
       providerContracts: [],
       providerCostUsd: 0.04,
+      providerOffers: [],
       pricingType: 'flat',
     });
     const unpriceable = makeModel({

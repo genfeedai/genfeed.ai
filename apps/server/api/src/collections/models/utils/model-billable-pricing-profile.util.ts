@@ -13,8 +13,9 @@ import {
   variantRuleFields,
   variantRuleRange,
 } from '@genfeedai/pricing';
-import type { Model, ModelProviderContract } from '@genfeedai/prisma';
+import type { Model, ModelProviderContract, Prisma } from '@genfeedai/prisma';
 import { platformOrTenantScope } from '@libs/prisma/platform-scope';
+import { traced } from '@libs/tracing/traced';
 
 type PricingModel = Pick<
   Model,
@@ -374,6 +375,26 @@ export function projectModelBillablePricingProfile(
   };
 }
 
+const BILLABLE_MODEL_SELECT = {
+  key: true,
+  endpoint: true,
+  provider: true,
+  isActive: true,
+  isDeleted: true,
+  isFree: true,
+  pricingType: true,
+  providerCostUsd: true,
+  cost: true,
+  costPerUnit: true,
+  minCost: true,
+  hasResolutionOptions: true,
+  hasAudioToggle: true,
+  providerInputSchema: true,
+  reviewedProviderContractVersion: true,
+  pendingProviderContractVersion: true,
+  id: true,
+} satisfies Prisma.ModelSelect;
+
 /** Exact catalog lookup: the supplied tenant plus global rows, excluding deletes. */
 export async function findModelBillablePricingProfile(
   prisma: PrismaService,
@@ -387,25 +408,7 @@ export async function findModelBillablePricingProfile(
       isDeleted: false,
       ...platformOrTenantScope(organizationId),
     },
-    select: {
-      key: true,
-      endpoint: true,
-      provider: true,
-      isActive: true,
-      isDeleted: true,
-      isFree: true,
-      pricingType: true,
-      providerCostUsd: true,
-      cost: true,
-      costPerUnit: true,
-      minCost: true,
-      hasResolutionOptions: true,
-      hasAudioToggle: true,
-      providerInputSchema: true,
-      reviewedProviderContractVersion: true,
-      pendingProviderContractVersion: true,
-      id: true,
-    },
+    select: BILLABLE_MODEL_SELECT,
   });
   if (!model) return null;
   const contracts = await loadCurrentPricingContracts(prisma, [model]);
@@ -414,3 +417,29 @@ export async function findModelBillablePricingProfile(
     contracts.get(model.id) ?? [],
   );
 }
+
+/**
+ * The approved rate of the platform model behind one provider endpoint, or
+ * null when no rate of it is approved.
+ */
+export const findApprovedEndpointPricingProfile = traced(
+  'findApprovedEndpointPricingProfile',
+  async (
+    prisma: PrismaService,
+    provider: string,
+    endpoint: string,
+  ): Promise<ModelBillablePricingProfile | null> => {
+    // tenant-scope-ignore: exact platform row (organizationId:null); the endpoint is unique per provider
+    const model = await prisma.model.findFirst({
+      select: BILLABLE_MODEL_SELECT,
+      where: { endpoint, isDeleted: false, organizationId: null, provider },
+    });
+    if (!model) return null;
+    const contracts = await loadCurrentPricingContracts(prisma, [model]);
+    const profile = projectModelBillablePricingProfile(
+      model,
+      contracts.get(model.id) ?? [],
+    );
+    return profile.reviewedPricing ? profile : null;
+  },
+);

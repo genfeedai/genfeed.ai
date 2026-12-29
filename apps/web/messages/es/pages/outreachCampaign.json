@@ -68,7 +68,14 @@
     "viewReply": "Ver respuesta",
     "recipient": "Destinatario",
     "dmMessage": "Mensaje directo",
-    "sentAt": "Enviado el"
+    "sentAt": "Enviado el",
+    "skipReasons": {
+      "campaign_paused": "La secuencia estaba en pausa",
+      "content_too_old": "La publicación tiene más de {days} días",
+      "dm_not_allowed": "No acepta mensajes",
+      "manual_skip": "Omitido manualmente",
+      "user_not_found": "Cuenta no encontrada"
+    }
   },
   "wizard": {
     "back": "Atrás",

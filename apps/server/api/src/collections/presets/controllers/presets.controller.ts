@@ -5,6 +5,8 @@ import { UpdatePresetDto } from '@api/collections/presets/dto/update-preset.dto'
 import { type PresetDocument } from '@api/collections/presets/schemas/preset.schema';
 import { PresetsService } from '@api/collections/presets/services/presets.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
+import { InheritedRouteAccess } from '@api/helpers/decorators/scopes/inherited-route-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -50,6 +52,9 @@ const PRESET_SORT_FIELDS: readonly string[] = [
 @ApiBearerAuth()
 @Controller('presets')
 @UseGuards(RolesGuard)
+@InheritedRouteAccess({
+  findOne: ApiKeyReadAccess(),
+})
 export class PresetsController extends ScopedCRUDController<
   PresetDocument,
   CreatePresetDto,
@@ -65,6 +70,7 @@ export class PresetsController extends ScopedCRUDController<
 
   @TenantReadPolicy('selected')
   @Get()
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   override findAll(
     @Req() request: Request,

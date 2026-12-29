@@ -2497,7 +2497,7 @@ describe('TwitterService (coverage)', () => {
       );
     });
 
-    it('maps inbound replies and drops the connected account', async () => {
+    it('marks replies by the account and drops its own thread segments', async () => {
       mockV2Get.mockResolvedValue({
         data: [
           {
@@ -2516,7 +2516,18 @@ describe('TwitterService (coverage)', () => {
             referenced_tweets: [
               { id: '1970000000000000100', type: 'replied_to' },
             ],
+            in_reply_to_user_id: '2244994945',
             text: 'Thanks — shipping Friday',
+          },
+          {
+            author_id: 'brand-user-id',
+            created_at: '2026-08-01T10:01:00.000Z',
+            id: '1980000000000000103',
+            in_reply_to_user_id: 'brand-user-id',
+            referenced_tweets: [
+              { id: '1970000000000000100', type: 'replied_to' },
+            ],
+            text: 'Launch tweet, part two',
           },
           {
             author_id: 'brand-user-id',
@@ -2558,7 +2569,82 @@ describe('TwitterService (coverage)', () => {
           text: 'Shipping this week?',
           tweetId: '1980000000000000101',
         },
+        {
+          authorId: 'brand-user-id',
+          authorName: 'Genfeed',
+          authorUsername: 'genfeedai',
+          conversationId: '1970000000000000100',
+          createdAt: new Date('2026-08-01T10:11:00.000Z'),
+          inReplyToId: '1970000000000000100',
+          isOwn: true,
+          text: 'Thanks — shipping Friday',
+          tweetId: '1980000000000000102',
+        },
       ]);
+    });
+  });
+
+  describe('listConversationReplies', () => {
+    const DAY_MS = 24 * 60 * 60 * 1000;
+
+    beforeEach(() => {
+      vi.spyOn(service, 'getValidCredential').mockResolvedValue(
+        makeCredential({
+          accessToken: 'enc-access-token',
+          externalId: 'brand-user-id',
+        }) as unknown as import('@api/collections/credentials/schemas/credential.schema').CredentialDocument,
+      );
+    });
+
+    it.each([
+      ['recent search', 2, 'tweets/search/recent'],
+      ['the full archive', 20, 'tweets/search/all'],
+    ])('reads several conversations from %s', async (_name, days, path) => {
+      mockV2Get.mockResolvedValue({
+        data: [
+          {
+            author_id: '2244994945',
+            conversation_id: 'post-1',
+            created_at: '2026-08-01T10:10:00.000Z',
+            id: 'reply-1',
+            text: 'Nice',
+          },
+          {
+            author_id: 'brand-user-id',
+            conversation_id: 'post-2',
+            created_at: '2026-08-01T10:09:00.000Z',
+            id: 'segment-1',
+            in_reply_to_user_id: 'brand-user-id',
+            text: 'Part two',
+          },
+        ],
+        includes: { users: [{ id: '2244994945', username: 'taylor' }] },
+        meta: { next_token: 'more' },
+      });
+
+      const page = await service.listConversationReplies('org', 'brand', {
+        conversationIds: ['post-1', 'post-2'],
+        from: new Date(Date.now() - days * DAY_MS),
+        limit: 3,
+        to: new Date('2026-12-01T10:00:00.900Z'),
+      });
+
+      expect(mockV2Get).toHaveBeenCalledWith(
+        path,
+        expect.objectContaining({
+          end_time: '2026-12-01T10:00:00Z',
+          max_results: 10,
+          query: 'is:reply (conversation_id:post-1 OR conversation_id:post-2)',
+        }),
+      );
+      // The dropped segment was returned, so it was paid for.
+      expect(page).toMatchObject({
+        billedPosts: 2,
+        billedUsers: 1,
+        hasMore: true,
+        oldestAt: new Date('2026-08-01T10:09:00.000Z'),
+        tweets: [{ conversationId: 'post-1', tweetId: 'reply-1' }],
+      });
     });
   });
 });

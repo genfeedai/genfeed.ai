@@ -495,7 +495,9 @@
     "statsCancelled": "Cancelled",
     "statsFailed": "Failed",
     "statsDegraded": "Statistics may be outdated; retrying.",
-    "paginationLabel": "runs"
+    "paginationLabel": "runs",
+    "runningNow": "Running now",
+    "pastRuns": "Finished"
   },
   "workflowRun": {
     "bindingPreview": "Binding preview still lists: {slots} — form values will fill them on submit.",
@@ -549,9 +551,6 @@
     },
     "detail": {
       "loadingEditor": "Loading editor…"
-    },
-    "executions": {
-      "viewDetails": "View Details"
     },
     "library": {
       "autopilot": "Agent",
@@ -641,6 +640,7 @@
       "notFound": "Run not found",
       "notFoundDescription": "This run does not exist or was removed.",
       "steps": "Steps",
+      "noStepsRan": "No step ran.",
       "noSteps": "No steps recorded yet",
       "stoppedAt": "This run stopped at {step}",
       "failed": "This run failed",
@@ -654,9 +654,7 @@
       "currentStep": "Current step",
       "timeLeft": "Time left",
       "stepDetails": "Details",
-      "output": "Output",
       "model": "Model",
-      "provider": "Provider",
       "retries": "{count, plural, one {# retry} other {# retries}}",
       "statusSkipped": "Skipped",
       "cancel": "Cancel run",
@@ -675,7 +673,40 @@
       "approve": "Approve",
       "reject": "Reject",
       "approvalFailed": "Your decision could not be saved. Try again.",
-      "panelTabs": "Run sections"
+      "panelTabs": "Run sections",
+      "workflow": "Workflow",
+      "text": "Text",
+      "prompt": "Prompt",
+      "inputs": "What went in",
+      "references": "References",
+      "format": "Format",
+      "length": "Length",
+      "copyText": "Copy {label}",
+      "showAll": "Show all",
+      "showLess": "Show less",
+      "useInPost": "Use in a post",
+      "download": "Download",
+      "openInLibrary": "Open in Library",
+      "outputDeleted": "This result was deleted from the Library.",
+      "outputUnavailable": "This result could not be loaded.",
+      "outputFailed": "This result could not be made.",
+      "outputProcessing": "This result is still being made.",
+      "emptyRunning": "Results appear here as steps finish.",
+      "emptyWaiting": "Results appear here once you decide on the step above.",
+      "emptyCancelled": "This run was cancelled before it made anything.",
+      "emptyFailed": "This run stopped before it made anything.",
+      "emptyCompleted": "This run finished without saving a result.",
+      "stepWaiting": "Waits for the step before it.",
+      "stepRunning": "Working on it now.",
+      "stepAwaitingApproval": "Waits for your decision.",
+      "stepNotStarted": "Did not run, because the run ended first.",
+      "stepInterrupted": "Stopped before it finished.",
+      "stepFailed": "Failed, so there is no result.",
+      "stepFinishedLate": "Finished after the run had already ended.",
+      "cancelled": "This run was cancelled. The reason was not saved.",
+      "cancelledByPerson": "This run was cancelled by a person.",
+      "cancelledNotStarted": "This run was cancelled because it did not start in time.",
+      "cancelledNotAllowed": "This run was cancelled because this feature is not available to your organization."
     },
     "runConfirm": {
       "title": "Run now?",
@@ -702,8 +733,9 @@
       "day": "Day",
       "week": "Week",
       "month": "Month",
-      "runs": "Run history",
-      "schedules": "Schedules"
+      "runs": "List",
+      "schedules": "Schedules",
+      "calendar": "Calendar"
     },
     "new": {
       "label": "New",
@@ -732,6 +764,15 @@
       "showPaused": "Show paused",
       "truncated": "This period has too many runs to show them all. The oldest are missing.",
       "schedulesFailed": "Some schedules could not be loaded, so upcoming runs may be missing."
+    },
+    "planned": {
+      "title": "Planned",
+      "description": "Schedules start these runs.",
+      "all": "All schedules"
+    },
+    "runs": {
+      "title": "Runs",
+      "description": "Each run is one time a workflow did its work."
     }
   }
 }
