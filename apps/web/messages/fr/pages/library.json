@@ -852,5 +852,19 @@
     "badge": "Toutes les marques",
     "success": "{name} est maintenant disponible pour toutes les marques.",
     "error": "Impossible de partager cette voix."
+  },
+  "performance": {
+    "badge": {
+      "views": "{multiple} vues",
+      "likes": "{multiple} J’aime",
+      "comments": "{multiple} commentaires",
+      "engagementRate": "{multiple} interactions"
+    },
+    "description": {
+      "views": "Utilisé dans une publication à {multiple} les vues habituelles de ce compte",
+      "likes": "Utilisé dans une publication à {multiple} les J’aime habituels de ce compte",
+      "comments": "Utilisé dans une publication à {multiple} les commentaires habituels de ce compte",
+      "engagementRate": "Utilisé dans une publication à {multiple} le taux d’engagement habituel de ce compte"
+    }
   }
 }

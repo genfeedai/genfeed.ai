@@ -9,6 +9,10 @@ import {
   resolveCharacterFilter,
 } from '@api/collections/ingredients/services/ingredient-character-filter.service';
 import { IngredientGenerationCancellationService } from '@api/collections/ingredients/services/ingredient-generation-cancellation.service';
+import {
+  IngredientPerformanceService,
+  resolvePerformanceScope,
+} from '@api/collections/ingredients/services/ingredient-performance.service';
 import { IngredientReviewStateService } from '@api/collections/ingredients/services/ingredient-review-state.service';
 import { IngredientStackService } from '@api/collections/ingredients/services/ingredient-stack.service';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
@@ -16,11 +20,13 @@ import { assertManagedUpdateAllowed } from '@api/collections/ingredients/utils/i
 import { patchIngredientWithStatusEdge } from '@api/collections/ingredients/utils/ingredient-status-transition.util';
 import {
   buildLibraryOrderBy,
+  listLibraryPage,
   parseBatchIds,
+  toBatchMediaDocs,
 } from '@api/collections/ingredients/utils/library-asset-listing.util';
 import {
   libraryBrandWhere,
-  libraryCacheIdentity,
+  libraryReadCacheKey,
   resolveLibraryBrand,
 } from '@api/collections/ingredients/utils/library-brand-scope.util';
 import { buildVisibleMediaFilter } from '@api/collections/ingredients/utils/media-sharing.util';
@@ -39,10 +45,6 @@ import { API_KEY_MEDIA_WRITE_SCOPES } from '@api/helpers/utils/auth/api-key-rout
 import { getIsSuperAdmin } from '@api/helpers/utils/auth/auth.util';
 import { CollectionFilterUtil } from '@api/helpers/utils/collection-filter/collection-filter.util';
 import { IngredientFilterUtil } from '@api/helpers/utils/ingredient-filter/ingredient-filter.util';
-import {
-  decodeKeysetCursor,
-  resolveKeysetSort,
-} from '@api/helpers/utils/keyset-cursor/keyset-cursor.util';
 import { LibraryShelfUtil } from '@api/helpers/utils/library-shelf/library-shelf.util';
 import { customLabels } from '@api/helpers/utils/pagination.util';
 import { QueryDefaultsUtil } from '@api/helpers/utils/query-defaults/query-defaults.util';
@@ -51,7 +53,6 @@ import {
   serializeCollection,
   serializeSingle,
 } from '@api/helpers/utils/response/response.util';
-import { handleQuerySort } from '@api/helpers/utils/sort/sort.util';
 import { scopedWhere } from '@api/index';
 import { MediaUrlService } from '@api/services/media-urls/media-url.service';
 import { PopulatePatterns } from '@api/shared/utils/populate/populate.util';
@@ -61,7 +62,6 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import { IngredientSerializer } from '@genfeedai/serializers';
 import { ConfigService } from '@libs/config/config.service';
-import { resolveIngredientMediaUrl } from '@libs/media/media-url.util';
 import { crossOrgUnsafe } from '@libs/prisma/tenant-context';
 import {
   Body,
@@ -80,8 +80,6 @@ import {
 } from '@nestjs/common';
 import { ApiOperation, ApiResponse } from '@nestjs/swagger';
 import type { Request } from 'express';
-
-const INGREDIENTS_PATH_SUFFIX_PATTERN = /\/ingredients\/?$/;
 
 @AutoSwagger()
 @Controller('ingredients')
@@ -105,6 +103,8 @@ export class IngredientsController {
     private readonly reviewState?: IngredientReviewStateService,
     @Optional()
     private readonly stacks?: IngredientStackService,
+    @Optional()
+    private readonly performance?: IngredientPerformanceService,
   ) {}
 
   /**
@@ -133,10 +133,7 @@ export class IngredientsController {
   @Get()
   @LibraryReadScopes()
   @Cache({
-    keyGenerator: (req) => {
-      const tenant = CollectionFilterUtil.resolveListCacheScope(req);
-      return `ingredients:list:org:${tenant.organizationId || 'global'}:sessionOrg:${req.user?.organizationId ?? 'global'}:brand:${req.user?.brandId ?? 'global'}:user:${req.user?.userId ?? req.user?.id ?? 'anonymous'}:access:${libraryCacheIdentity(req.user)}:query:${JSON.stringify(req.query)}`;
-    },
+    keyGenerator: (req) => libraryReadCacheKey('list', req),
     tags: ['ingredients'],
     ttl: 60,
   })
@@ -237,20 +234,23 @@ export class IngredientsController {
       },
     };
 
-    // Keyset paging (`paging=cursor`) skips the per-page count and keeps deep
-    // pages as cheap as the first; orders it cannot express use offsets.
-    const keysetSort =
-      query.paging === 'cursor'
-        ? resolveKeysetSort(handleQuerySort(query.sort))
-        : null;
+    const performanceScope = resolvePerformanceScope(
+      user,
+      isAllOrganizations ? undefined : tenant.organizationId,
+      brandId,
+    );
     const listIngredients = async () =>
-      keysetSort
-        ? await this.ingredientsService.findAllByKeyset(aggregate, {
-            cursor: decodeKeysetCursor(query.cursor, keysetSort),
-            limit: options.limit,
-            sort: keysetSort,
-          })
-        : await this.ingredientsService.findAll(aggregate, options);
+      (await this.performance?.findSortedPage(
+        aggregate,
+        { ...options, sort: query.sort },
+        performanceScope,
+      )) ??
+      (await listLibraryPage(
+        this.ingredientsService,
+        aggregate,
+        query,
+        options,
+      ));
     const data = isAllOrganizations
       ? await crossOrgUnsafe(
           async () =>
@@ -269,15 +269,16 @@ export class IngredientsController {
         evaluated,
         tenant.organizationId,
       )) ?? evaluated;
-    return serializeCollection(
-      request,
-      IngredientSerializer,
+    const measured =
+      (await this.performance?.attachToPage(reviewed, performanceScope)) ??
+      reviewed;
+    const stacked =
       (await this.stacks?.attachToPage(
-        reviewed,
+        measured,
         tenant.organizationId,
         query.stacks,
-      )) ?? reviewed,
-    );
+      )) ?? measured;
+    return serializeCollection(request, IngredientSerializer, stacked);
   }
 
   /**
@@ -290,10 +291,7 @@ export class IngredientsController {
   @Get('summary')
   @LibraryReadScopes()
   @Cache({
-    keyGenerator: (req) => {
-      const tenant = CollectionFilterUtil.resolveListCacheScope(req);
-      return `ingredients:summary:org:${tenant.organizationId || 'global'}:sessionOrg:${req.user?.organizationId ?? 'global'}:brand:${req.user?.brandId ?? 'global'}:user:${req.user?.userId ?? req.user?.id ?? 'anonymous'}:access:${libraryCacheIdentity(req.user)}:query:${JSON.stringify(req.query)}`;
-    },
+    keyGenerator: (req) => libraryReadCacheKey('summary', req),
     tags: ['ingredients'],
     ttl: 60,
   })
@@ -371,25 +369,11 @@ export class IngredientsController {
             ).docs,
           ]
         : inOrganization;
-    const cdnOrigin = this.configService.ingredientsEndpoint.replace(
-      INGREDIENTS_PATH_SUFFIX_PATTERN,
-      '',
+    const docs = toBatchMediaDocs(
+      ingredients,
+      this.configService.ingredientsEndpoint,
+      this.mediaUrlService,
     );
-    // The computed `cdnUrl` already covers `s3Key`; resolving here adds the
-    // `metadata.result` fallback for provider-hosted and external media.
-    const docs = ingredients.map((ingredient) => {
-      const resolvedUrl = resolveIngredientMediaUrl(ingredient, cdnOrigin);
-      // `findByIds` loads only `metadata.result` to resolve the URL; it is not
-      // part of the batch response.
-      const { metadata: _metadata, ...rest } = ingredient;
-
-      return {
-        ...rest,
-        cdnUrl: resolvedUrl
-          ? this.mediaUrlService.buildUrlFromAbsolute(resolvedUrl)
-          : null,
-      };
-    });
 
     return serializeCollection(request, IngredientSerializer, { docs });
   }

@@ -2,6 +2,7 @@ import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import DropdownStatus from '@ui/dropdowns/status/DropdownStatus';
 import { hoverRevealClassName } from '@ui/styles/hover-reveal';
 import IngredientReviewActions from '@/components/ingredients/IngredientReviewActions';
+import IngredientPerformanceBadge from '@/components/ingredients/ingredient-performance-badge';
 import LibraryReviewBadge from '@/features/library/review/library-review-badge';
 
 interface IngredientStatusCellProps {
@@ -18,6 +19,7 @@ export default function IngredientStatusCell({
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       <LibraryReviewBadge state={ingredient.reviewState} />
+      <IngredientPerformanceBadge performance={ingredient.performance} />
       <DropdownStatus
         entity={ingredient}
         onStatusChange={(_newStatus, updatedIngredient) => {

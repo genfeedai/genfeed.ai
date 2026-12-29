@@ -10,6 +10,7 @@ export type AnalyticsQueryMetric =
 
 export type AnalyticsQueryFilterKey =
   | 'credentialId'
+  | 'format'
   | 'metric'
   | 'patternType'
   | 'platform'

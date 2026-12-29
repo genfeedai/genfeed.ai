@@ -7,12 +7,14 @@ import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
   fromPrismaCredentialPlatform,
+  IngredientCategory,
   toPrismaCredentialPlatform,
 } from '@genfeedai/contracts';
 import type {
   IWinnerPost,
   OutlierConfigurationValues,
   WinnerClassificationPostInput,
+  WinnerPostMedia,
   WinnerPostsQuery,
 } from '@genfeedai/contracts/interfaces';
 import { classifyWinners } from '@genfeedai/helpers';
@@ -62,6 +64,31 @@ export class WinnerClassificationService {
     query: WinnerPostsQuery,
     now: Date = new Date(),
   ): Promise<IWinnerPost[]> {
+    const winners = await this.classifyAll(query, now);
+    const limit = Math.min(Math.max(1, query.limit ?? DEFAULT_LIMIT), 100);
+    // The format cut comes before the limit, so it still fills the list.
+    const listed = query.format ? winners : winners.slice(0, limit);
+    const media = await this.readFirstMedia(
+      query.organizationId,
+      listed.map((winner) => winner.postId),
+    );
+    return listed
+      .map((winner) => {
+        const first = media.get(winner.postId);
+        return first ? { ...winner, media: first } : winner;
+      })
+      .filter(
+        ({ media: first }) =>
+          !query.format || first?.isVideo === (query.format === 'video'),
+      )
+      .slice(0, limit);
+  }
+
+  /** Every winner in scope, strongest first, without a limit or its media. */
+  async classifyAll(
+    query: Omit<WinnerPostsQuery, 'format' | 'limit'>,
+    now: Date = new Date(),
+  ): Promise<IWinnerPost[]> {
     const { organizationId } = query;
     const [config, candidates] = await Promise.all([
       this.configuration.resolve(organizationId),
@@ -98,14 +125,53 @@ export class WinnerClassificationService {
       }
     }
 
-    return winners
-      .sort(
-        (left, right) =>
-          (right.evidence[0]?.ratio ?? 0) - (left.evidence[0]?.ratio ?? 0) ||
-          left.postId.localeCompare(right.postId) ||
-          left.platform.localeCompare(right.platform),
-      )
-      .slice(0, Math.min(Math.max(1, query.limit ?? DEFAULT_LIMIT), 100));
+    return winners.sort(
+      (left, right) =>
+        (right.evidence[0]?.ratio ?? 0) - (left.evidence[0]?.ratio ?? 0) ||
+        left.postId.localeCompare(right.postId) ||
+        left.platform.localeCompare(right.platform),
+    );
+  }
+
+  /** The first picture or video of each post, in the post's own order. */
+  private async readFirstMedia(
+    organizationId: string,
+    postIds: string[],
+  ): Promise<Map<string, WinnerPostMedia>> {
+    const first = new Map<string, WinnerPostMedia>();
+    if (postIds.length === 0) return first;
+    // sql-risk-audit: ignore unbounded-read -- Bounded by `postIds`, winners among at most MAX_ANALYTICS_ROWS posts, each with a handful of media rows.
+    const links = await this.prisma.postIngredient.findMany({
+      orderBy: { position: 'asc' },
+      select: {
+        ingredient: { select: { category: true, cdnUrl: true } },
+        ingredientId: true,
+        postId: true,
+      },
+      where: {
+        ingredient: {
+          is: {
+            category: {
+              in: [IngredientCategory.IMAGE, IngredientCategory.VIDEO],
+            },
+            isDeleted: false,
+          },
+        },
+        organizationId,
+        postId: { in: postIds },
+      },
+    });
+    for (const { ingredient, ingredientId, postId } of links) {
+      if (first.has(postId)) continue;
+      const isVideo = ingredient.category === IngredientCategory.VIDEO;
+      first.set(postId, {
+        ingredientId,
+        ingredientUrl: ingredient.cdnUrl,
+        isVideo,
+        thumbnailUrl: isVideo ? null : ingredient.cdnUrl,
+      });
+    }
+    return first;
   }
 
   private options(config: OutlierConfigurationValues, platform: string) {

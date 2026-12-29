@@ -9,7 +9,7 @@ import { describe, expect, it, vi } from 'vitest';
 import IngredientTileOverlays from './ingredient-tile-overlays';
 
 vi.mock('next-intl', async () => {
-  const { translateFromCatalog } = await import('@ui/tests/next-intl.stub');
+  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
   return { useTranslations: translateFromCatalog };
 });
 
@@ -41,6 +41,32 @@ describe('IngredientTileOverlays', () => {
 
     expect(screen.queryByText('Generated')).not.toBeInTheDocument();
     expect(screen.getByTestId('review-actions')).toBeInTheDocument();
+  });
+
+  it('marks an asset used in a winning post with how far it beat the usual', () => {
+    render(
+      <IngredientTileOverlays
+        ingredient={{
+          ...makeIngredient(IngredientStatus.GENERATED),
+          performance: {
+            platform: 'instagram',
+            postId: 'post-1',
+            ratio: 4.24,
+            signal: 'views',
+            tier: 'outlier',
+          },
+        }}
+        isReviewEnabled={false}
+        onReviewUpdated={vi.fn()}
+      />,
+    );
+
+    const badge = screen.getByLabelText(
+      "Used in a post with 4.2x this account's usual views",
+    );
+    expect(badge).toHaveTextContent('4.2x views');
+    // The tile's badge sits on a photo, so it needs the dark overlay surface.
+    expect(badge).toHaveClass('bg-black/60', 'text-white');
   });
 
   it('counts the images behind a carousel cover', () => {

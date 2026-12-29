@@ -9,6 +9,7 @@ import { isVideoIngredient } from '@genfeedai/utils/media/ingredient-type.util';
 import { hoverRevealClassName } from '@ui/styles/hover-reveal';
 import IngredientReviewActions from '@/components/ingredients/IngredientReviewActions';
 import IngredientOriginBadge from '@/components/ingredients/ingredient-origin-badge';
+import IngredientPerformanceBadge from '@/components/ingredients/ingredient-performance-badge';
 import IngredientStackBadge from '@/components/ingredients/ingredient-stack-badge';
 import IngredientTagChips from '@/components/ingredients/ingredient-tag-chips';
 import LibraryReviewBadge from '@/features/library/review/library-review-badge';
@@ -80,8 +81,9 @@ const ORIGIN_BADGE_CLASS = cn(
 const TAG_CHIPS_CLASS =
   'pointer-events-none absolute bottom-11 left-1.5 right-1.5 z-10';
 
-/** A carousel cover's image count, always visible in the top-left corner. */
-const STACK_BADGE_CLASS = 'pointer-events-none absolute left-2 top-2 z-10';
+/** A carousel cover's image count and a winning result, always visible top-left. */
+const FACT_BADGES_CLASS =
+  'pointer-events-none absolute left-2 top-2 z-10 flex flex-col items-start gap-1';
 
 /** The teammate-review state, always visible; the open-details button covers it on hover. */
 const REVIEW_BADGE_CLASS = 'pointer-events-none absolute right-2 top-2 z-10';
@@ -141,10 +143,13 @@ export default function IngredientTileOverlays({
           ) : null}
         </div>
       ) : null}
-      <IngredientStackBadge
-        className={STACK_BADGE_CLASS}
-        stack={ingredient.stack}
-      />
+      <div className={FACT_BADGES_CLASS}>
+        <IngredientStackBadge stack={ingredient.stack} />
+        <IngredientPerformanceBadge
+          isOverMedia
+          performance={ingredient.performance}
+        />
+      </div>
       <LibraryReviewBadge
         className={REVIEW_BADGE_CLASS}
         state={ingredient.reviewState}

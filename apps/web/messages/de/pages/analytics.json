@@ -534,7 +534,13 @@
       "outlier": "Ausreißer"
     },
     "untitled": "Beitrag ohne Titel",
-    "winners": "Gewinner"
+    "winners": "Gewinner",
+    "format": {
+      "label": "Format",
+      "all": "Alle Formate",
+      "image": "Bilder",
+      "video": "Videos"
+    }
   },
   "sourceFilter": {
     "all": "Alle Quellen",

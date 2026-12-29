@@ -852,5 +852,19 @@
     "badge": "All brands",
     "success": "{name} is now available to every brand.",
     "error": "This voice could not be shared."
+  },
+  "performance": {
+    "badge": {
+      "views": "{multiple} views",
+      "likes": "{multiple} likes",
+      "comments": "{multiple} comments",
+      "engagementRate": "{multiple} engagement"
+    },
+    "description": {
+      "views": "Used in a post with {multiple} this account's usual views",
+      "likes": "Used in a post with {multiple} this account's usual likes",
+      "comments": "Used in a post with {multiple} this account's usual comments",
+      "engagementRate": "Used in a post with {multiple} this account's usual engagement rate"
+    }
   }
 }

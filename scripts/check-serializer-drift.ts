@@ -260,6 +260,8 @@ export const SERIALIZER_PROJECTIONS: Record<string, readonly string[]> = {
     'reviewState',
     // The carousel this asset covers, derived from its posts' media order.
     'stack',
+    // The strongest winning post that used the asset, computed on read.
+    'performance',
     'blacklist',
     'blacklists',
     'camera',
@@ -313,6 +315,8 @@ export const SERIALIZER_PROJECTIONS: Record<string, readonly string[]> = {
     'reviewState',
     // The carousel this asset covers, derived from its posts' media order.
     'stack',
+    // The strongest winning post that used the asset, computed on read.
+    'performance',
     'blacklists',
     'camera',
     // Computed on read from s3Key by the Prisma result extension.
@@ -497,6 +501,8 @@ export const SERIALIZER_PROJECTIONS: Record<string, readonly string[]> = {
     'reviewState',
     // The carousel this asset covers, derived from its posts' media order.
     'stack',
+    // The strongest winning post that used the asset, computed on read.
+    'performance',
     'accent',
     'blacklists',
     'camera',
@@ -709,6 +715,8 @@ export const SERIALIZER_PROJECTIONS: Record<string, readonly string[]> = {
     'reviewState',
     // The carousel this asset covers, derived from its posts' media order.
     'stack',
+    // The strongest winning post that used the asset, computed on read.
+    'performance',
     'age',
     'blacklists',
     'camera',
@@ -773,6 +781,8 @@ export const SERIALIZER_PROJECTIONS: Record<string, readonly string[]> = {
     'reviewState',
     // The carousel this asset covers, derived from its posts' media order.
     'stack',
+    // The strongest winning post that used the asset, computed on read.
+    'performance',
     'bitrate',
     'blacklist',
     'blacklists',

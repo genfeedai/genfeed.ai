@@ -7,11 +7,13 @@ import type {
 import { tierVariant } from '@genfeedai/helpers/analytics/outlier-badges.helper';
 import { formatNumberWithCommas } from '@helpers/formatting/format/format.helper';
 import type { TableAction, TableColumn } from '@props/ui/display/table.props';
+import CardIcon from '@ui/card/icon/CardIcon';
 import Table from '@ui/display/table/Table';
 import Pagination from '@ui/navigation/pagination/Pagination';
 import { Badge } from '@ui/primitives/badge';
 import { MetaLine } from '@ui/typography/meta-line';
-import { Repeat2 } from 'lucide-react';
+import { FileText, Repeat2, Video } from 'lucide-react';
+import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 import type { AnalyticsWinnersTableProps } from '@/features/analytics/props/analytics-winners-table.props';
@@ -35,6 +37,24 @@ function matchesSearch(winner: IWinnerPost, search: string): boolean {
       (field) => (field ?? '').toLowerCase().includes(normalized),
     )
   );
+}
+
+/** The picture of a winning post, or an icon for a video or a text post. */
+function WinnerThumbnail({ media }: Pick<IWinnerPost, 'media'>) {
+  if (media?.thumbnailUrl) {
+    return (
+      <Image
+        alt=""
+        className="size-16 shrink-0 rounded-md object-cover"
+        height={64}
+        src={media.thumbnailUrl}
+        unoptimized
+        width={64}
+      />
+    );
+  }
+
+  return <CardIcon icon={media ? Video : FileText} size="2xl" tone="muted" />;
 }
 
 /**
@@ -69,17 +89,20 @@ export default function AnalyticsWinnersTable({
         header: translate('columns.post'),
         key: 'label',
         render: (winner) => (
-          <div className="flex flex-col">
-            <span className="font-medium line-clamp-1">
-              {winner.label || winner.description || translate('untitled')}
-            </span>
-            <MetaLine
-              items={[
-                ...(winner.brandName
-                  ? [winner.brandName, winner.platform]
-                  : [winner.platform]),
-              ]}
-            />
+          <div className="flex items-center gap-3">
+            <WinnerThumbnail media={winner.media} />
+            <div className="flex min-w-0 flex-col">
+              <span className="font-medium line-clamp-1">
+                {winner.label || winner.description || translate('untitled')}
+              </span>
+              <MetaLine
+                items={[
+                  ...(winner.brandName
+                    ? [winner.brandName, winner.platform]
+                    : [winner.platform]),
+                ]}
+              />
+            </div>
           </div>
         ),
       },

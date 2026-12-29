@@ -73,6 +73,7 @@ export const ingredientAttributes = createEntityAttributes([
   'evaluation',
   'reviewState',
   'stack',
+  'performance',
   'workflowExecutionId',
   'agentStrategyId',
   'cdnUrl',

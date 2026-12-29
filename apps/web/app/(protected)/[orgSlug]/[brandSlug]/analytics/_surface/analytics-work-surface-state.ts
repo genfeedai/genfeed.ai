@@ -1,4 +1,7 @@
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  WHAT_WORKED_FORMATS,
+} from '@genfeedai/contracts/constants';
 import type {
   AnalyticsQueryDateRange,
   AnalyticsQueryFilterKey,
@@ -37,6 +40,7 @@ export const ANALYTICS_DATE_SEARCH_KEYS = Object.freeze({
 
 export const ANALYTICS_FILTER_SEARCH_KEYS = Object.freeze({
   credentialId: 'credentialId',
+  format: 'format',
   patternType: 'patternType',
   metric: 'metric',
   platform: 'platform',
@@ -81,6 +85,7 @@ function resolveDescriptor(route: string): AnalyticsSurfaceDescriptor {
         'metric',
         'platform',
         'credentialId',
+        'format',
         'postId',
         'query',
         'show',
@@ -231,6 +236,9 @@ function normalizeFilterValue(
     return ['24h', '72h', '7d', '30d', '90d'].includes(normalized)
       ? normalized
       : undefined;
+  }
+  if (key === 'format') {
+    return WHAT_WORKED_FORMATS.find((format) => format === normalized);
   }
   if (key === 'show') {
     return normalized === 'winners' ? normalized : undefined;

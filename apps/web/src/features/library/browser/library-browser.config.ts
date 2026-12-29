@@ -1,5 +1,6 @@
 import { type IngredientCategory, LibraryPlace } from '@genfeedai/contracts';
 import {
+  LIBRARY_PERFORMANCE_SORT,
   LIBRARY_TYPE_CATEGORIES,
   type LibraryTypeKey,
 } from '@genfeedai/contracts/constants';
@@ -64,6 +65,12 @@ export const LIBRARY_SORT_OPTIONS: readonly LibraryBrowserSortOption[] = [
   { label: 'Oldest first', value: 'createdAt: 1' },
   { label: 'Recently updated', value: 'updatedAt: -1' },
   { label: 'Name A–Z', value: 'label: 1' },
+  { label: 'Best performing', value: LIBRARY_PERFORMANCE_SORT },
 ] as const;
+
+/** Admin spans every organization, where results have no shared baseline. */
+export const ADMIN_LIBRARY_SORT_OPTIONS = LIBRARY_SORT_OPTIONS.filter(
+  ({ value }) => value !== LIBRARY_PERFORMANCE_SORT,
+);
 
 export const LIBRARY_RECENT_SORT = 'updatedAt: -1';

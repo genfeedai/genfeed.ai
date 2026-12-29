@@ -60,7 +60,19 @@ function history(count = 8) {
   return Array.from({ length: count }, (_, i) => row(`history-${i}`, i + 10));
 }
 
-function createService(rows: unknown[], latestIds = [{ id: 'latest-1' }]) {
+function link(postId: string, category: string, ingredientId: string) {
+  return {
+    ingredient: { category, cdnUrl: `https://cdn.test/${ingredientId}` },
+    ingredientId,
+    postId,
+  };
+}
+
+function createService(
+  rows: unknown[],
+  latestIds = [{ id: 'latest-1' }],
+  links: ReturnType<typeof link>[] = [],
+) {
   const findMany = vi.fn().mockResolvedValue(rows);
   const queryRaw = vi.fn().mockResolvedValue(latestIds);
   const resolve = vi.fn().mockResolvedValue(CONFIG);
@@ -68,6 +80,16 @@ function createService(rows: unknown[], latestIds = [{ id: 'latest-1' }]) {
     asPrismaService({
       $queryRaw: queryRaw,
       postAnalytics: { findMany },
+      postIngredient: {
+        findMany: async ({
+          where,
+        }: {
+          where: { organizationId: string; postId: { in: string[] } };
+        }) =>
+          where.organizationId === 'org-a'
+            ? links.filter(({ postId }) => where.postId.in.includes(postId))
+            : [],
+      },
     }),
     { resolve } as unknown as OutlierConfigurationService,
   );
@@ -246,6 +268,53 @@ describe('WinnerClassificationService (#5502)', () => {
     );
 
     expect(winners).toEqual([]);
+  });
+
+  it('names the first media of a winner and narrows by its format before the limit', async () => {
+    const { service } = createService(
+      [
+        row('clip', 3, { totalViews: 12_000 }),
+        row('photo', 4, { totalViews: 5000 }),
+        row('words', 5, { totalViews: 4000 }),
+        ...history(),
+      ],
+      undefined,
+      [
+        link('clip', 'VIDEO', 'video-1'),
+        link('photo', 'IMAGE', 'image-1'),
+        link('photo', 'IMAGE', 'image-2'),
+      ],
+    );
+    const query = { brandId: 'brand-a', organizationId: 'org-a' };
+
+    const all = await service.findWinners(query, NOW);
+    expect(all.map(({ media, postId }) => [postId, media])).toEqual([
+      [
+        'clip',
+        {
+          ingredientId: 'video-1',
+          ingredientUrl: 'https://cdn.test/video-1',
+          isVideo: true,
+          thumbnailUrl: null,
+        },
+      ],
+      [
+        'photo',
+        {
+          ingredientId: 'image-1',
+          ingredientUrl: 'https://cdn.test/image-1',
+          isVideo: false,
+          thumbnailUrl: 'https://cdn.test/image-1',
+        },
+      ],
+      ['words', undefined],
+    ]);
+
+    const images = await service.findWinners(
+      { ...query, format: 'image', limit: 1 },
+      NOW,
+    );
+    expect(images.map(({ postId }) => postId)).toEqual(['photo']);
   });
 
   it('keeps winners published inside the requested window, best ratio first', async () => {

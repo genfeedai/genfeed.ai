@@ -6,6 +6,7 @@ import type {
 import { CollectionFilterUtil } from '@api/helpers/utils/collection-filter/collection-filter.util';
 import { isEntityId } from '@api/helpers/validation/entity-id.validator';
 import type { Prisma } from '@genfeedai/prisma';
+import type { RequestWithBody } from '@libs/interfaces/http.interface';
 import { traced } from '@libs/tracing/traced';
 import { ForbiddenException } from '@nestjs/common';
 
@@ -130,6 +131,15 @@ export function libraryBrandWhere(
     return scope as Prisma.IngredientWhereInput;
   }
   return { brandId: scope } as Prisma.IngredientWhereInput;
+}
+
+/** Cache key of a Library read: tenant, session, access identity and query. */
+export function libraryReadCacheKey(
+  read: 'list' | 'summary',
+  req: RequestWithBody,
+): string {
+  const tenant = CollectionFilterUtil.resolveListCacheScope(req);
+  return `ingredients:${read}:org:${tenant.organizationId || 'global'}:sessionOrg:${req.user?.organizationId ?? 'global'}:brand:${req.user?.brandId ?? 'global'}:user:${req.user?.userId ?? req.user?.id ?? 'anonymous'}:access:${libraryCacheIdentity(req.user)}:query:${JSON.stringify(req.query)}`;
 }
 
 /**

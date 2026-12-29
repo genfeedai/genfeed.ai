@@ -18,4 +18,5 @@ export const analyticsWinnerPostAttributes = createEntityAttributes([
   'totalComments',
   'engagementRate',
   'evidence',
+  'media',
 ]);

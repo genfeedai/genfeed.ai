@@ -15,6 +15,7 @@ const messages = {
   library: {
     inspector: { versions: library.inspector.versions },
     knowledge: library.knowledge,
+    performance: library.performance,
     recovery: library.recovery,
     review: library.review,
     stack: library.stack,
