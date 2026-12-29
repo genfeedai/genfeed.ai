@@ -44,16 +44,8 @@ function catalog(flux1k: number, creditRates = true) {
   };
 }
 
-function answer({
-  detail = { marginMultiplier: 1.25 },
-  list,
-}: {
-  detail?: unknown;
-  list: unknown;
-}) {
-  fetchMock.mockImplementation(async (url) =>
-    Response.json(url.includes('/public/models/') ? detail : list),
-  );
+function answer(list: unknown) {
+  fetchMock.mockImplementation(async () => Response.json(list));
 }
 
 async function load() {
@@ -74,22 +66,21 @@ describe('getModelPrices', () => {
   });
 
   it('works out every quoted price from the API, rounding a job up once', async () => {
-    answer({ list: catalog(12) });
+    answer(catalog(12));
 
     expect(await load()).toEqual({
       avatar4s: { maxCredits: 80, minCredits: 24 },
       image1kTo2k: { maxCredits: 21, minCredits: 12 },
       image4k: { maxCredits: 60, minCredits: 60 },
-      markupPercent: 25,
       video8s: { maxCredits: 124, minCredits: 80 },
       voice1kCharacters: { maxCredits: 12, minCredits: 12 },
     });
   });
 
   it('follows a price changed in the API', async () => {
-    answer({ list: catalog(12) });
+    answer(catalog(12));
     const before = await load();
-    answer({ list: catalog(18) });
+    answer(catalog(18));
     const after = await load();
 
     expect(before.image1kTo2k?.minCredits).toBe(12);
@@ -98,7 +89,7 @@ describe('getModelPrices', () => {
 
   it('gives no price when the API does not state credits yet', async () => {
     vi.stubEnv('NODE_ENV', 'production');
-    answer({ detail: {}, list: catalog(12, false) });
+    answer(catalog(12, false));
 
     expect(await load()).toEqual(NO_MODEL_PRICES);
   });
@@ -106,7 +97,7 @@ describe('getModelPrices', () => {
   it('gives no range when one end of it has no price', async () => {
     const list = catalog(12);
     list.data[1].attributes.creditRates?.pop();
-    answer({ list });
+    answer(list);
 
     expect((await load()).video8s).toBeNull();
   });

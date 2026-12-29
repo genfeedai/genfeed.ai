@@ -495,7 +495,7 @@ export default function PricingContent({
             </GridFrameRow>
           </GridFrame>
           <Text as="p" className="mt-3" variant="meta">
-            {copy.outputs.note(prices.markupPercent)}
+            {copy.outputs.note}
           </Text>
         </WebSection>
 

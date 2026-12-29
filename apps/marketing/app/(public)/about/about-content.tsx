@@ -133,8 +133,8 @@ const getDifferentiators = ({ image1kTo2k }: ModelPrices) =>
           {image1kTo2k
             ? `A FLUX.3 image costs ${image1kTo2k.minCredits} credits at 1K. Video, voice and articles`
             : 'Images, video, voice and articles'}{' '}
-          are priced by model and length, at the provider’s price plus a fixed
-          margin, and you see the price before you generate.
+          are priced by model and length, in credits, and you see the price
+          before you generate.
         </>
       ),
       title: 'Published prices per output',

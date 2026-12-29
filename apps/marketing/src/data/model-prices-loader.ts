@@ -1,32 +1,10 @@
 import {
-  FLUX_3,
   type ModelPrices,
   modelPricesFromCatalog,
   NO_MODEL_PRICES,
 } from '@data/model-prices';
-import { modelSlugFromKey } from '@genfeedai/contracts/constants';
 import { getPublicModels } from '@public/models/models-loader';
-import { EnvironmentService } from '@services/core/environment.service';
 import { cache } from 'react';
-
-/** The margin in force, which only the model detail endpoint states. */
-async function getMarginMultiplier(): Promise<number | null> {
-  try {
-    const response = await fetch(
-      `${EnvironmentService.apiEndpoint}/public/models/${modelSlugFromKey(FLUX_3)}`,
-      { next: { revalidate: 600 } },
-    );
-    if (!response.ok) return null;
-    const { marginMultiplier } = (await response.json()) as {
-      marginMultiplier?: unknown;
-    };
-    return typeof marginMultiplier === 'number' && marginMultiplier >= 1
-      ? marginMultiplier
-      : null;
-  } catch {
-    return null;
-  }
-}
 
 /**
  * Prices for a page that regenerates on a timer. When the API does not answer,
@@ -35,11 +13,8 @@ async function getMarginMultiplier(): Promise<number | null> {
  * and the first regeneration fills them in.
  */
 export const getModelPrices = cache(async (): Promise<ModelPrices> => {
-  const [models, marginMultiplier] = await Promise.all([
-    getPublicModels(),
-    getMarginMultiplier(),
-  ]);
-  if (models !== null) return modelPricesFromCatalog(models, marginMultiplier);
+  const models = await getPublicModels();
+  if (models !== null) return modelPricesFromCatalog(models);
   if (
     process.env.NODE_ENV === 'production' &&
     process.env.NEXT_PHASE !== 'phase-production-build'

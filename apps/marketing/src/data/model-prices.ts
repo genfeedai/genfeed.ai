@@ -1,6 +1,6 @@
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type { PublicModelCreditRate } from '@genfeedai/contracts/interfaces';
-import { creditsForUnits, multiplierToMarkupPercent } from '@genfeedai/pricing';
+import { creditsForUnits } from '@genfeedai/pricing';
 import type { PublicModelCatalogItem } from '@public/models/models-loader';
 
 export interface CreditRange {
@@ -16,8 +16,6 @@ export interface ModelPrices {
   avatar4s: CreditRange | null;
   image1kTo2k: CreditRange | null;
   image4k: CreditRange | null;
-  /** What is added to the provider's price, in percent. */
-  markupPercent: number | null;
   video8s: CreditRange | null;
   voice1kCharacters: CreditRange | null;
 }
@@ -37,12 +35,11 @@ export const NO_MODEL_PRICES: ModelPrices = {
   avatar4s: null,
   image1kTo2k: null,
   image4k: null,
-  markupPercent: null,
   video8s: null,
   voice1kCharacters: null,
 };
 
-export const FLUX_3 = MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_3_IMAGE;
+const FLUX_3 = MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_3_IMAGE;
 const MINIMAX_H3 = MODEL_KEYS.REPLICATE_MINIMAX_H3;
 
 function toRange(
@@ -101,16 +98,11 @@ function categoryRange(
 
 export function modelPricesFromCatalog(
   models: readonly PublicModelCatalogItem[],
-  marginMultiplier: number | null,
 ): ModelPrices {
   return {
     avatar4s: categoryRange(models, 'avatar', 'heygen/', 'second', 4),
     image1kTo2k: resolutionRange(models, FLUX_3, 'output', ['1k', '2k'], 1),
     image4k: resolutionRange(models, FLUX_3, 'output', ['4k'], 1),
-    markupPercent:
-      marginMultiplier === null
-        ? null
-        : multiplierToMarkupPercent(marginMultiplier),
     video8s: resolutionRange(models, MINIMAX_H3, 'second', ['768p', '2k'], 8),
     voice1kCharacters: categoryRange(
       models,

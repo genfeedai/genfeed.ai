@@ -86,7 +86,6 @@ const PRICED: ModelPrices = {
   avatar4s: { maxCredits: 2, minCredits: 1 },
   image1kTo2k: { maxCredits: 2, minCredits: 1 },
   image4k: { maxCredits: 2, minCredits: 1 },
-  markupPercent: 1,
   video8s: { maxCredits: 2, minCredits: 1 },
   voice1kCharacters: { maxCredits: 2, minCredits: 1 },
 };

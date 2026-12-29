@@ -1,5 +1,8 @@
 import { NO_MODEL_PRICES } from '@data/model-prices';
-import { SAMPLE_MODEL_PRICES } from '@data/model-prices.fixture';
+import {
+  MARKUP_WORDING,
+  SAMPLE_MODEL_PRICES,
+} from '@data/model-prices.fixture';
 import {
   formatOutputs,
   formatPrice,
@@ -509,9 +512,7 @@ describe('PricingContent', () => {
     expect(outputCost('Avatar clip (4s)')).toBe('33–77 credits');
     expect(outputCost('Voiceover (1,000 characters)')).toBe('5–9 credits');
     expect(outputCost('Article / SEO post')).toBe('Quoted by length');
-    expect(screen.getByText(/MiniMax H3/)).toHaveTextContent(
-      /768P.*2K.*provider's price plus 42%/,
-    );
+    expect(screen.getByText(/MiniMax H3/)).toHaveTextContent(/768P.*2K/);
   });
 
   it.each([
@@ -526,6 +527,23 @@ describe('PricingContent', () => {
 
       expect(screen.getAllByText(text)).toHaveLength(5);
       expect(screen.getByText(/MiniMax H3/)).not.toHaveTextContent('%');
+    },
+  );
+
+  it.each([
+    ['en', 'Studio shows it before you generate'],
+    ['de', 'Studio zeigt ihn vor dem Generieren an'],
+    ['es', 'Studio lo muestra antes de generar'],
+    ['fr', 'Studio l’affiche avant la génération'],
+  ] as const)(
+    'says in %s that the price is in credits and shown first, not what we add to it',
+    (locale, text) => {
+      const { container } = render(
+        <PricingContent locale={locale} prices={SAMPLE_MODEL_PRICES} />,
+      );
+
+      expect(container).toHaveTextContent(text);
+      expect(container).not.toHaveTextContent(MARKUP_WORDING);
     },
   );
 

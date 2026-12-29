@@ -139,8 +139,7 @@ export interface PricingPageCopy {
   outputs: {
     creditsRange: (credits: number, maxCredits?: number) => string;
     labels: readonly [string, string, string, string, string, string];
-    /** Takes the percent added to the provider's price, if it is known. */
-    note: (markupPercent: number | null) => string;
+    note: string;
     /** Stands in for a price the API did not give. */
     priceInStudio: string;
     pricedByLength: string;

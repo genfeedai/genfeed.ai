@@ -76,13 +76,11 @@ export const FAQ_ITEMS_CORE: FAQItem[] = [
   },
 ];
 
-function answerOutputCost({ image1kTo2k, markupPercent }: ModelPrices): string {
+function answerOutputCost({ image1kTo2k }: ModelPrices): string {
   const image = image1kTo2k
     ? `A FLUX.3 image is ${formatCreditSpan(image1kTo2k, 'to')} credits at 1K to 2K. Video, avatar, voice and article prices`
     : 'Image, video, avatar, voice and article prices';
-  const markup =
-    markupPercent === null ? 'a fixed margin' : `${markupPercent}%`;
-  return `${image} depend on the model and length: the provider's price plus ${markup}. Every job shows its price before you run it, and you can top up any amount from $10.`;
+  return `${image} depend on the model and length. The price is in credits and shown before you generate. You can top up any amount from $10.`;
 }
 
 /**

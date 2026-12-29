@@ -1,5 +1,8 @@
 import { NO_MODEL_PRICES } from '@data/model-prices';
-import { SAMPLE_MODEL_PRICES } from '@data/model-prices.fixture';
+import {
+  MARKUP_WORDING,
+  SAMPLE_MODEL_PRICES,
+} from '@data/model-prices.fixture';
 import { render, screen } from '@testing-library/react';
 import type { ComponentProps, ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -45,6 +48,15 @@ describe('AboutContent', () => {
         /^Genfeed is the content studio you run from your own agent/,
       ),
     ).toBeInTheDocument();
+  });
+
+  it('says the price is in credits, not what we add to it', () => {
+    const { container } = render(<AboutContent prices={SAMPLE_MODEL_PRICES} />);
+
+    expect(container).toHaveTextContent(
+      'in credits, and you see the price before you generate',
+    );
+    expect(container).not.toHaveTextContent(MARKUP_WORDING);
   });
 
   it('renders every about-page section as an H2', () => {

@@ -1,138 +1,306 @@
-import type { ClipperProjectsService } from '@api/collections/clipper-projects/clipper-projects.service';
-import type { ClipperResultsService } from '@api/collections/clipper-results/clipper-results.service';
-import type {
-  SystemWorkflowActionExecutor,
-  SystemWorkflowRunnerService,
-  SystemWorkflowTerminalFailureHandler,
-} from '@api/collections/workflows/system-workflow-runner.service';
-import { ClipperFactoryWorkflowService } from './clipper-factory-workflow.service';
+import {
+  createClipperWorld,
+  ORG,
+  OTHER_ORG,
+  USER,
+} from '@api/collections/clipper-projects/services/clipper.world.testing';
+import { ClipperFactoryWorkflowService } from '@api/collections/clipper-projects/services/clipper-factory-workflow.service';
+import type { Row } from '@api/shared/testing/in-memory-tables';
+
+vi.unmock('@genfeedai/prisma');
+
+const SOURCE = {
+  fingerprint: 'sha256:source',
+  flow: 'quick',
+  kind: 'youtube',
+  maxRetries: 3,
+  retryCount: 0,
+  schemaVersion: 1,
+  status: 'completed',
+  updatedAt: '2026-10-10T00:00:00.000Z',
+};
+
+const JOB = {
+  language: 'en',
+  maxClips: 3,
+  minViralityScore: 50,
+  orgId: ORG,
+  projectId: 'project-1',
+  source: SOURCE,
+  userId: USER,
+  youtubeUrl: 'https://youtu.be/abc123def45',
+};
+
+const highlight = (clipType: string) => ({
+  clip_type: clipType,
+  end_time: 30,
+  start_time: 0,
+  summary: clipType,
+  tags: [],
+  title: clipType,
+  virality_score: 80,
+});
+
+const request = (values: Row = {}) => ({
+  avatarId: 'avatar-1',
+  highlights: [highlight('story'), highlight('Hook')],
+  mode: 'avatar',
+  orgId: ORG,
+  projectId: 'project-1',
+  provider: 'heygen',
+  userId: USER,
+  voiceId: 'voice-1',
+  ...values,
+});
+
+function setup(project: Row = {}) {
+  const world = createClipperWorld();
+  world.addProject('project-1', {
+    config: { source: SOURCE },
+    status: 'analyzing',
+    ...project,
+  });
+  new ClipperFactoryWorkflowService(
+    world.projects,
+    world.results,
+    world.runner,
+  ).onModuleInit();
+  return {
+    ...world,
+    fail: (workflowError: string, job: Row = JOB) =>
+      world.run('clipper.factory.fail', { job, workflowError }),
+    finalize: (input: Row) =>
+      world.run('clipper.generation.finalize-child', input),
+    plan: (input: Row) => world.run('clipper.generation.plan', input),
+  };
+}
+
+const config = (world: ReturnType<typeof setup>) =>
+  world.project().config as Row;
 
 describe('ClipperFactoryWorkflowService', () => {
-  const actions = new Map<string, SystemWorkflowActionExecutor>();
-  const clipperProjects = {
-    findOne: vi.fn(),
-    patch: vi.fn(),
-    reconcileTerminalState: vi.fn(),
-    settleInFlightFailure: vi.fn(),
-  };
-  const terminalFailures = new Map<
-    string,
-    SystemWorkflowTerminalFailureHandler
-  >();
-  const clipperResults = { findByProject: vi.fn() };
-  const runner = {
-    registerAction: vi.fn(
-      (actionId: string, executor: SystemWorkflowActionExecutor) => {
-        actions.set(actionId, executor);
-      },
-    ),
-    terminalFailures: {
-      register: vi.fn(
-        (
-          canonicalId: string,
-          handler: SystemWorkflowTerminalFailureHandler,
-        ) => {
-          terminalFailures.set(canonicalId, handler);
-        },
-      ),
+  it.each([
+    ['clipper.generation.plan', { request: request({ orgId: OTHER_ORG }) }],
+    [
+      'clipper.factory.fail',
+      { job: { ...JOB, orgId: OTHER_ORG }, workflowError: 'x' },
+    ],
+    [
+      'clipper.generation.finalize-child',
+      { originalIndex: 0, request: request({ orgId: OTHER_ORG }) },
+    ],
+    [
+      'clipper.generation.plan',
+      { request: request({ userId: 'cuseranother' }) },
+    ],
+  ])(
+    'refuses a substituted actor before %s reads or writes',
+    async (id, input) => {
+      const world = setup();
+
+      await expect(world.run(id, input)).rejects.toThrow('does not match');
+
+      expect(world.statements).toEqual([]);
     },
-    registerWorkflow: vi.fn(),
-  };
-  const service = new ClipperFactoryWorkflowService(
-    clipperProjects as unknown as ClipperProjectsService,
-    clipperResults as unknown as ClipperResultsService,
-    runner as unknown as SystemWorkflowRunnerService,
   );
 
-  beforeEach(() => {
-    actions.clear();
-    vi.clearAllMocks();
-    service.onModuleInit();
-  });
+  describe('planning generation', () => {
+    it('holds the other clips until the hook is reviewed', async () => {
+      const world = setup();
 
-  it.each([
-    'clipper.generation.plan',
-    'clipper.factory.fail',
-    'clipper.generation.finalize-child',
-  ])('rejects a substituted actor before effects for %s', async (actionId) => {
-    const input = {
-      highlights: [],
-      language: 'en',
-      maxClips: 3,
-      minViralityScore: 50,
-      orgId: 'foreign-org',
-      projectId: 'project-1',
-      userId: 'user-1',
-      youtubeUrl: 'https://youtu.be/abc123def45',
-    };
-    const executor = actions.get(actionId);
-    expect(executor).toBeDefined();
-    await expect(
-      executor?.({
-        context: { organizationId: 'org-1', userId: 'user-1' },
-        input:
-          actionId === 'clipper.factory.fail'
-            ? { job: input }
-            : { request: input },
-      } as never),
-    ).rejects.toThrow('does not match');
-    expect(clipperProjects.patch).not.toHaveBeenCalled();
-    expect(clipperProjects.reconcileTerminalState).not.toHaveBeenCalled();
-    expect(clipperResults.findByProject).not.toHaveBeenCalled();
-  });
+      const result = await world.plan({
+        highlighted: {
+          data: {
+            ...JOB,
+            avatarId: 'avatar-1',
+            avatarProvider: 'heygen',
+            voiceId: 'voice-1',
+          },
+          highlights: [highlight('story'), highlight('Hook')],
+          sourceArtifact: {
+            mediaUrl: 'https://cdn.test/stored.mp4',
+            storageKey: 'videos/stored.mp4',
+          },
+          sourceUrl: 'https://cdn.test/source.mp4',
+          transcription: { segments: [], text: 'Transcript' },
+        },
+      });
 
-  it('settles a stuck quick run when its failure workflow also fails', async () => {
-    await terminalFailures.get('clipper.factory')?.({
-      inputValues: { job: { orgId: 'org-1', projectId: 'project-1' } },
-      organizationId: 'org-1',
-      workflowError: 'Action contract input validation failed',
+      expect(result).toMatchObject({
+        baseInput: {
+          request: {
+            mode: 'avatar',
+            orgId: ORG,
+            provider: 'heygen',
+            sourceVideoS3Key: 'videos/stored.mp4',
+            sourceVideoUrl: 'https://cdn.test/stored.mp4',
+            transcriptText: 'Transcript',
+          },
+        },
+        hookItems: [1],
+        hookReviewRequired: true,
+        remainingItems: [0],
+      });
+      expect(world.project()).toMatchObject({
+        config: {
+          clipperHookReviewAttempt: 1,
+          clipperHookReviewFeedback: null,
+          clipperHookReviewLastAction: null,
+        },
+        continuityQaStatus: 'pending',
+        progress: 50,
+        status: 'generating',
+        workflowExecutionId: 'execution-1',
+      });
     });
 
-    expect(clipperProjects.settleInFlightFailure).toHaveBeenCalledWith(
-      'project-1',
-      'org-1',
-      undefined,
-    );
+    it('records the review round that asked for changes', async () => {
+      const world = setup();
+
+      await world.plan({
+        request: request(),
+        reviewContext: {
+          attempt: 2,
+          feedback: 'Shorter hook',
+          lastAction: 'request_changes',
+        },
+      });
+
+      expect(config(world)).toMatchObject({
+        clipperHookReviewAttempt: 2,
+        clipperHookReviewFeedback: 'Shorter hook',
+        clipperHookReviewLastAction: 'request_changes',
+      });
+    });
+
+    it('generates every highlight at once when no hook review is wanted', async () => {
+      const world = setup();
+
+      await expect(
+        world.plan({ request: request({ hookApprovalRequired: false }) }),
+      ).resolves.toMatchObject({
+        hookItems: [],
+        hookReviewRequired: false,
+        remainingItems: [0, 1],
+      });
+      expect(world.project().continuityQaStatus).toBe('not-required');
+    });
+
+    it('completes a project that has no highlight', async () => {
+      const world = setup();
+
+      await world.plan({ request: request({ highlights: [] }) });
+
+      expect(world.project()).toMatchObject({
+        progress: 100,
+        status: 'completed',
+      });
+    });
+
+    it.each([
+      [{ mode: 'slideshow' }, 'Unknown clip generation mode'],
+      [{ provider: 'unknown' }, 'requires a supported avatar provider'],
+      [{ voiceId: undefined }, 'requires avatarId and voiceId'],
+      [{ provider: 'genfeedai' }, 'requires a brand character reference'],
+    ])('refuses %o without touching the project', async (values, message) => {
+      const world = setup();
+
+      await expect(world.plan({ request: request(values) })).rejects.toThrow(
+        message,
+      );
+
+      expect(world.project().status).toBe('analyzing');
+    });
+
+    it.each([
+      {
+        referenceImageUrl: 'https://cdn.test/face.png',
+      },
+      {
+        runReferences: [
+          { assetId: 'a', role: 'character', url: 'https://cdn.test/a.png' },
+        ],
+      },
+    ])('accepts a managed run with a character reference', async (values) => {
+      const world = setup();
+
+      await world.plan({
+        request: request({ provider: 'genfeedai', ...values }),
+      });
+
+      expect(world.project().status).toBe('generating');
+    });
+
+    it('refuses a review attempt that is not a positive number', async () => {
+      const world = setup();
+
+      await expect(
+        world.plan({ request: request(), reviewContext: { attempt: 0 } }),
+      ).rejects.toThrow('positive integer');
+    });
   });
 
-  describe('failure compensation', () => {
-    const source = {
-      fingerprint: 'sha256:source',
-      flow: 'quick',
-      kind: 'youtube',
-      maxRetries: 3,
-      retryCount: 0,
-      schemaVersion: 1,
-      status: 'completed',
-      updatedAt: '2026-10-10T00:00:00.000Z',
+  describe('finishing one clip', () => {
+    const generating = () =>
+      setup({ pendingClipCount: 2, status: 'generating' });
+    const input = {
+      generation: { clipperResultIds: ['clip-2', 7], queuedClipCount: 1 },
+      originalIndex: 1,
+      request: request(),
     };
-    const job = {
-      language: 'en',
-      maxClips: 3,
-      minViralityScore: 50,
-      orgId: 'org-1',
-      projectId: 'project-1',
-      source,
-      userId: 'user-1',
-      youtubeUrl: 'https://youtu.be/abc123def45',
-    };
-    const fail = (workflowError: string, input = job) =>
-      actions.get('clipper.factory.fail')?.({
-        context: { organizationId: 'org-1', userId: 'user-1' },
-        input: { job: input, workflowError },
-      } as never);
 
-    it('makes a failure before any clip retryable from the transcribed source', async () => {
-      clipperProjects.findOne.mockResolvedValue({ source });
-      clipperResults.findByProject.mockResolvedValue([]);
+    it('settles the project when the last clip exists', async () => {
+      const world = generating();
+      world.addClip('clip-1');
+      world.addClip('clip-2', { status: 'failed' });
 
-      await fail('Nodes failed: detect-highlights: Highlight model timed out');
+      await expect(world.finalize(input)).resolves.toMatchObject({
+        clipperResultIds: ['clip-2'],
+        expectedClipCount: 2,
+        observedClipCount: 2,
+        originalIndex: 1,
+        queuedClipCount: 1,
+        reconciled: true,
+      });
+      expect(world.project()).toMatchObject({
+        failedClipCount: 1,
+        readyClipCount: 1,
+        status: 'partially-completed',
+      });
+    });
 
-      expect(clipperProjects.patch).toHaveBeenCalledWith(
-        'project-1',
-        {
-          error: 'Highlight model timed out',
-          source: expect.objectContaining({
+    it("waits while clips are missing and ignores another tenant's", async () => {
+      const world = generating();
+      world.addClip('clip-1');
+      world.addClip('clip-2', { organizationId: OTHER_ORG });
+
+      await expect(world.finalize(input)).resolves.toMatchObject({
+        observedClipCount: 1,
+        reconciled: false,
+      });
+      expect(world.project().status).toBe('generating');
+    });
+
+    it('refuses a clip that was never planned', async () => {
+      const world = generating();
+
+      await expect(
+        world.finalize({ ...input, originalIndex: 2 }),
+      ).rejects.toThrow('cannot resolve highlight 2');
+    });
+  });
+
+  describe('when the run fails', () => {
+    it('makes a failure before any clip retryable from the source', async () => {
+      const world = setup();
+
+      await world.fail(
+        'Nodes failed: detect-highlights: Highlight model timed out',
+      );
+
+      expect(world.project()).toMatchObject({
+        config: {
+          source: {
             failure: {
               code: 'clip_source_processing_failed',
               message: 'Highlight model timed out',
@@ -140,178 +308,63 @@ describe('ClipperFactoryWorkflowService', () => {
             },
             retryCount: 0,
             status: 'failed',
-          }),
-          status: 'failed',
+          },
         },
-        [],
-        'org-1',
-      );
+        error: 'Highlight model timed out',
+        status: 'failed',
+      });
     });
 
-    it('keeps a completed source once clips exist and records the reason', async () => {
-      clipperProjects.findOne.mockResolvedValue({ source });
-      clipperResults.findByProject.mockResolvedValue([{ id: 'clip-1' }]);
+    it('keeps a completed source once clips exist', async () => {
+      const world = setup();
+      world.addClip('clip-1');
 
-      await fail('Nodes failed: generate: Avatar provider rejected the job');
+      await world.fail('Avatar provider rejected the job');
 
-      expect(clipperProjects.patch).toHaveBeenCalledWith(
-        'project-1',
-        {
-          error: 'Avatar provider rejected the job',
-          source,
-          status: 'failed',
-        },
-        [],
-        'org-1',
-      );
+      expect(world.project()).toMatchObject({
+        error: 'Avatar provider rejected the job',
+        status: 'failed',
+      });
+      expect(config(world).source).toEqual(SOURCE);
     });
 
-    it('does not overwrite a newer retry from an old failure graph', async () => {
-      clipperProjects.findOne.mockResolvedValue({
-        source: { ...source, retryCount: 1, status: 'queued' },
+    it('records the reason for a project without a source', async () => {
+      const world = setup({ config: {} });
+
+      await world.fail('Broken', { ...JOB, source: undefined });
+
+      expect(world.project()).toMatchObject({
+        config: {},
+        error: 'Broken',
+        status: 'failed',
+      });
+    });
+
+    it.each([{ retryCount: 1 }, { fingerprint: 'sha256:other' }])(
+      'leaves a newer attempt %o alone',
+      async (change) => {
+        const world = setup({
+          config: { source: { ...SOURCE, status: 'queued', ...change } },
+        });
+
+        await world.fail('Old attempt failed');
+
+        expect(world.project().status).toBe('analyzing');
+      },
+    );
+
+    it('fails a stuck quick run when the failure workflow fails too', async () => {
+      const world = setup({
+        config: { source: { ...SOURCE, status: 'extracting' } },
       });
 
-      await fail('Old attempt failed');
+      await world.terminalFailures.get('clipper.factory')?.({
+        inputValues: { job: { orgId: ORG, projectId: 'project-1' } },
+        organizationId: ORG,
+        workflowError: 'Action contract input validation failed',
+      });
 
-      expect(clipperProjects.patch).not.toHaveBeenCalled();
+      expect(world.project().status).toBe('failed');
     });
-  });
-
-  it('plans hook review and one child input per discovered highlight', async () => {
-    const plan = actions.get('clipper.generation.plan');
-    const result = await plan?.({
-      context: { organizationId: 'org-1', userId: 'user-1' } as never,
-      input: {
-        highlighted: {
-          data: {
-            avatarId: 'avatar-1',
-            avatarProvider: 'heygen',
-            language: 'en',
-            maxClips: 3,
-            minViralityScore: 50,
-            orgId: 'org-1',
-            projectId: 'project-1',
-            userId: 'user-1',
-            voiceId: 'voice-1',
-            youtubeUrl: 'https://youtube.com/watch?v=abc123def45',
-          },
-          highlights: [
-            {
-              clip_type: 'story',
-              end_time: 30,
-              start_time: 0,
-              summary: 'Story',
-              tags: [],
-              title: 'Story',
-              virality_score: 80,
-            },
-            {
-              clip_type: 'hook',
-              end_time: 60,
-              start_time: 30,
-              summary: 'Hook',
-              tags: [],
-              title: 'Hook',
-              virality_score: 90,
-            },
-          ],
-          sourceUrl: 'https://cdn.test/source.mp4',
-          transcription: { segments: [], text: 'Transcript' },
-        },
-      },
-      provenance: {
-        executionId: 'execution-1',
-        workflowId: 'workflow-1',
-        workflowLabel: 'Clip Factory',
-      },
-    } as never);
-
-    expect(result).toMatchObject({
-      hookItems: [1],
-      hookReviewRequired: true,
-      remainingItems: [0],
-    });
-    expect(clipperProjects.patch).toHaveBeenCalledWith(
-      'project-1',
-      expect.objectContaining({
-        status: 'generating',
-        workflowExecutionId: 'execution-1',
-      }),
-      [],
-      'org-1',
-    );
-  });
-
-  it('plans an immutable manual-generation request without a hook gate', async () => {
-    const plan = actions.get('clipper.generation.plan');
-    const result = await plan?.({
-      context: { organizationId: 'org-1', userId: 'user-1' } as never,
-      input: {
-        request: {
-          avatarId: 'avatar-1',
-          highlights: [{ clip_type: 'hook' }, { clip_type: 'story' }],
-          hookApprovalRequired: false,
-          mode: 'avatar',
-          orgId: 'org-1',
-          projectId: 'project-1',
-          provider: 'heygen',
-          userId: 'user-1',
-          voiceId: 'voice-1',
-        },
-      },
-      provenance: {
-        executionId: 'execution-2',
-        workflowId: 'workflow-2',
-        workflowLabel: 'Clip Generation',
-      },
-    } as never);
-
-    expect(result).toMatchObject({
-      hookItems: [],
-      hookReviewRequired: false,
-      remainingItems: [0, 1],
-    });
-  });
-
-  it('reconciles the project when the last child reaches finalization', async () => {
-    clipperResults.findByProject.mockResolvedValue([
-      { id: 'clip-1', status: 'extracting' },
-      { id: 'clip-2', status: 'failed' },
-    ]);
-    const finalize = actions.get('clipper.generation.finalize-child');
-
-    const result = await finalize?.({
-      context: { organizationId: 'org-1', userId: 'user-1' } as never,
-      input: {
-        failure: {
-          error: 'Provider dispatch failed',
-          failedNodeId: 'generate-clip',
-        },
-        originalIndex: 1,
-        request: {
-          highlights: [{ clip_type: 'hook' }, { clip_type: 'story' }],
-          orgId: 'org-1',
-          projectId: 'project-1',
-          userId: 'user-1',
-        },
-      },
-      provenance: {
-        executionId: 'execution-1',
-        workflowId: 'workflow-1',
-        workflowLabel: 'Generate One Clip',
-      },
-    } as never);
-
-    expect(result).toMatchObject({
-      expectedClipCount: 2,
-      observedClipCount: 2,
-      originalIndex: 1,
-      queuedClipCount: 0,
-      reconciled: true,
-    });
-    expect(clipperProjects.reconcileTerminalState).toHaveBeenCalledWith(
-      'project-1',
-      'org-1',
-    );
   });
 });

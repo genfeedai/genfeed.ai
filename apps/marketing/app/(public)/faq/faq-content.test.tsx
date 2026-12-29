@@ -1,6 +1,9 @@
 import { getAppSignUpUrl } from '@data/app-links';
 import { NO_MODEL_PRICES } from '@data/model-prices';
-import { SAMPLE_MODEL_PRICES } from '@data/model-prices.fixture';
+import {
+  MARKUP_WORDING,
+  SAMPLE_MODEL_PRICES,
+} from '@data/model-prices.fixture';
 import { EnvironmentService } from '@services/core/environment.service';
 import { render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -105,19 +108,21 @@ describe('FAQContent in another language', () => {
   );
 
   it.each([
-    ['en', 'A FLUX.3 image is 11 to 19 credits', 'plus 42%'],
-    ['de', 'Ein FLUX.3-Bild kostet 11 bis 19 Credits', 'plus 42 %'],
-    ['es', 'Una imagen FLUX.3 cuesta de 11 a 19 créditos', 'más un 42 %'],
-    ['fr', 'Une image FLUX.3 coûte de 11 à 19 crédits', 'plus 42 %'],
+    ['en', 'A FLUX.3 image is 11 to 19 credits'],
+    ['de', 'Ein FLUX.3-Bild kostet 11 bis 19 Credits'],
+    ['es', 'Una imagen FLUX.3 cuesta de 11 a 19 créditos'],
+    ['fr', 'Une image FLUX.3 coûte de 11 à 19 crédits'],
   ] as const)(
     'quotes the output price in %s only when it has one',
-    (locale, image, markup) => {
+    (locale, image) => {
       const { container, rerender } = render(
         <FAQContent locale={locale} prices={SAMPLE_MODEL_PRICES} />,
       );
       expect(container).toHaveTextContent(image);
-      expect(container).toHaveTextContent(markup);
-      expect(buildFaqJsonLd(locale, SAMPLE_MODEL_PRICES)).toContain(image);
+      expect(container).not.toHaveTextContent(MARKUP_WORDING);
+      const jsonLd = buildFaqJsonLd(locale, SAMPLE_MODEL_PRICES);
+      expect(jsonLd).toContain(image);
+      expect(jsonLd).not.toMatch(MARKUP_WORDING);
 
       rerender(<FAQContent locale={locale} prices={NO_MODEL_PRICES} />);
       expect(container).not.toHaveTextContent('FLUX.3');

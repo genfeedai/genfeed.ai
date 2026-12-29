@@ -176,8 +176,7 @@ export const buildPricingCopyEs: PricingCopyBuilder = (t) => {
         'Locución (1.000 caracteres)',
         'Artículo / publicación SEO',
       ],
-      note: (markupPercent) =>
-        `Los precios de las imágenes son para FLUX.3 y los de vídeo para MiniMax H3 en 768P y 2K, sin vídeo de referencia. Los demás modelos se tarifican por modelo al precio del proveedor más un ${markupPercent === null ? 'margen fijo' : `${markupPercent} %`}, y Studio muestra los créditos exactos antes de ejecutar.`,
+      note: 'Los precios de las imágenes son para FLUX.3 y los de vídeo para MiniMax H3 en 768P y 2K, sin vídeo de referencia. Cada modelo tiene su propio precio en créditos, y Studio lo muestra antes de generar.',
       priceInStudio: 'En Studio',
       pricedByLength: 'Según la longitud',
       title: 'Cuánto cuestan los resultados',

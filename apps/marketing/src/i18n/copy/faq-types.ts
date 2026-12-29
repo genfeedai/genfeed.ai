@@ -79,8 +79,6 @@ export interface FaqTokens {
   creatorPrice: string;
   creditAdvantage: string;
   enterprise: string;
-  /** Percent added to the provider's price; `null` when it is not known. */
-  generationMarkup: string | null;
   /** Credits of a FLUX.3 image, 1K to 2K; `null` when it is not known. */
   imageCredits: CreditSpan | null;
   payg: string;

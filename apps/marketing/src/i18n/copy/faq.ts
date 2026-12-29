@@ -93,7 +93,7 @@ type TranslatedLocale = keyof typeof PAYG_NAMES;
 
 function buildTokens(
   locale: TranslatedLocale,
-  { image1kTo2k, markupPercent }: ModelPrices,
+  { image1kTo2k }: ModelPrices,
 ): FaqTokens {
   const number = new Intl.NumberFormat(locale, { useGrouping: 'always' });
   const credits = (count: number | null | undefined) =>
@@ -109,8 +109,6 @@ function buildTokens(
     creatorPrice: dollars(getPlanByTier('creator').price),
     creditAdvantage: formatPlanCreditRateAdvantage('scale'),
     enterprise: PLAN_COPY.enterprise.name,
-    generationMarkup:
-      markupPercent === null ? null : number.format(markupPercent),
     imageCredits: image1kTo2k && {
       isRange: image1kTo2k.minCredits !== image1kTo2k.maxCredits,
       text: formatCreditSpan(image1kTo2k, RANGE_WORDS[locale], number.format),
