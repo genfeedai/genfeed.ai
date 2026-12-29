@@ -30,6 +30,7 @@ const ctx: ToolExecutionContext = {
 };
 const result: ExtensionPublicationCaptureResult = {
   postId: 'post-1',
+  isComment: false,
   created: true,
   source: 'extension',
   externalId: '123',

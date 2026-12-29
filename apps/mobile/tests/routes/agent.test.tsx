@@ -30,19 +30,21 @@ function allowSharing() {
 beforeEach(() => {
   vi.mocked(Alert.alert).mockClear();
   vi.mocked(apiRequest).mockReset();
+  vi.mocked(apiRequest).mockResolvedValue({ data: [] });
   vi.mocked(useLocalSearchParams).mockReturnValue({});
   vi.mocked(useMobileAuth).mockReturnValue({ ...useMobileAuth(), getToken });
 });
 
 it('keeps follow-ups in the returned thread and restores a failed draft', async () => {
+  render(<Agent />);
+  await screen.findByText('YouTube thumbnail');
   vi.mocked(apiRequest)
     .mockResolvedValueOnce({
       threadId: 'thread',
       message: { content: 'Here is a plan.' },
     })
     .mockRejectedValueOnce(new Error('Offline'));
-  render(<Agent />);
-  const input = screen.getByPlaceholderText('Describe it');
+  const input = screen.getByLabelText('Message Agent');
   const send = screen.getByRole('button', { name: 'Send' });
   fireEvent.change(input, { target: { value: 'Plan my week' } });
   fireEvent.click(send);
@@ -74,7 +76,7 @@ it('keeps follow-ups in the returned thread and restores a failed draft', async 
 
 it('keeps the message local if the user declines AI sharing', () => {
   render(<Agent />);
-  const input = screen.getByPlaceholderText('Describe it');
+  const input = screen.getByLabelText('Message Agent');
   fireEvent.change(input, { target: { value: 'My private draft' } });
   fireEvent.click(screen.getByRole('button', { name: 'Send' }));
   const cancel = vi
@@ -87,9 +89,9 @@ it('keeps the message local if the user declines AI sharing', () => {
   expect(screen.getByDisplayValue('My private draft')).toBeTruthy();
 });
 
-it('fills the draft from a suggestion that shows its output, and sends nothing', () => {
+it('fills the draft from a suggestion that shows its output, and sends nothing', async () => {
   const { container } = render(<Agent />);
-  expect(screen.getByText('What do you want to make?')).toBeTruthy();
+  expect(await screen.findByText('What do you want to make?')).toBeTruthy();
   const cards = container.querySelectorAll('img');
   expect(cards).toHaveLength(4);
   for (const card of cards) {
@@ -99,9 +101,9 @@ it('fills the draft from a suggestion that shows its output, and sends nothing',
   }
   fireEvent.click(screen.getByRole('button', { name: 'YouTube thumbnail' }));
   expect(
-    screen.getByPlaceholderText('Describe it').getAttribute('value'),
+    screen.getByLabelText('Message Agent').getAttribute('value'),
   ).toContain('YouTube thumbnail');
-  expect(apiRequest).not.toHaveBeenCalled();
+  expect(apiRequest).toHaveBeenCalledTimes(1);
 });
 
 it('reopens a thread with its messages and answers in it without naming a brand', async () => {
@@ -174,15 +176,22 @@ it('does not send into a thread whose messages failed to load', async () => {
   expect(await screen.findByText('Here it is.')).toBeTruthy();
 });
 
-it('opens the thread list and starts a new thread', () => {
-  const push = vi.fn();
+it('opens a past thread from the home and goes back to it', async () => {
   const setParams = vi.fn();
-  vi.mocked(useRouter).mockReturnValue({ ...useRouter(), push, setParams });
+  vi.mocked(useRouter).mockReturnValue({ ...useRouter(), setParams });
+  vi.mocked(apiRequest).mockResolvedValue({
+    data: [{ id: 'old', attributes: { title: 'Padel club' } }],
+  });
+  const home = render(<Agent />);
+  fireEvent.click(await screen.findByText('Padel club'));
+  expect(setParams).toHaveBeenLastCalledWith(
+    expect.objectContaining({ thread: 'old', title: 'Padel club' }),
+  );
+  home.unmount();
+  vi.mocked(useLocalSearchParams).mockReturnValue({ thread: 'old' });
   render(<Agent />);
   fireEvent.click(screen.getByRole('button', { name: 'Threads' }));
-  expect(push).toHaveBeenCalledWith('/threads');
-  fireEvent.click(screen.getByRole('button', { name: 'New thread' }));
-  expect(setParams).toHaveBeenCalledWith(
+  expect(setParams).toHaveBeenLastCalledWith(
     expect.objectContaining({ thread: '', title: '' }),
   );
 });

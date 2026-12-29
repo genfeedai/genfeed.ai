@@ -87,12 +87,7 @@ export default function Guest() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{ flex: 1, paddingHorizontal: 18 }}
       >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Image
-            source={require('../../assets/images/icon.png')}
-            style={{ width: 32, height: 32, borderRadius: 9 }}
-          />
-          <Text style={[styles.title, { flex: 1 }]}>Genfeed</Text>
+        <View style={{ alignItems: 'flex-end' }}>
           <Pressable accessibilityRole="button" onPress={login}>
             <Text style={styles.link}>Sign in</Text>
           </Pressable>

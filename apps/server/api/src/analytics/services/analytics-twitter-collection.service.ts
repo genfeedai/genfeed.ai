@@ -18,6 +18,7 @@ import {
 } from '@api/endpoints/analytics/account-analytics-snapshot.service';
 import {
   SERVER_TOKENS,
+  type ServerCapturedReplyAnalytics,
   type ServerCredentialStore,
   type ServerLogger,
   type ServerPostAnalytics,
@@ -209,6 +210,56 @@ export class AnalyticsTwitterCollectionService {
         );
       }
 
+      throw error;
+    }
+  }
+
+  /** Collects one captured reply, whose numbers belong to its comment. */
+  async collectReply(
+    data: TwitterAnalyticsCollectionInput,
+    replies: ServerCapturedReplyAnalytics,
+    authorization?: AnalyticsCollectionAuthorization,
+  ): Promise<AnalyticsPersistenceContext> {
+    const [reply] = data.posts;
+    if (!reply) throw new Error('Twitter analytics action requires a reply');
+    const { brandId, externalId, id, organizationId } = reply;
+    const target = {
+      brandId,
+      credentialId: data.credentialId,
+      id,
+      organizationId,
+    };
+    try {
+      const credential = await this.resolveCollectionCredential(
+        data,
+        authorization,
+      );
+      const accessToken = await this.resolveAccessToken(reply, credential.id);
+      await admitAnalyticsCollection(authorization, organizationId, brandId);
+      const found = await this.readBatchWithTokenRefresh(
+        [externalId],
+        accessToken,
+        reply,
+        credential.id,
+        authorization,
+      );
+      await admitAnalyticsCollection(authorization);
+      const analytics = found.get(externalId);
+      if (analytics) await replies.record(target, analytics);
+      else
+        await replies.recordFailure(
+          target,
+          isReportedMissing(found, externalId)
+            ? missingPostCollectionFailure('X')
+            : delayedAnalyticsCollectionFailure('Twitter'),
+        );
+      return { brandId, credentialId: credential.id, organizationId };
+    } catch (error: unknown) {
+      if (isAnalyticsCollectionAuthorizationFailure(error)) throw error;
+      await replies.recordFailure(
+        target,
+        classifyAnalyticsCollectionError(error, 'Twitter'),
+      );
       throw error;
     }
   }

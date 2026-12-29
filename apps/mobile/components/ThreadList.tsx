@@ -1,8 +1,8 @@
 import { Image } from 'expo-image';
-import { useRouter } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
+import { type SFSymbol, SymbolView } from 'expo-symbols';
 import type { ReactNode } from 'react';
 import {
+  ActivityIndicator,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -10,10 +10,15 @@ import {
   View,
 } from 'react-native';
 import { InlineNotice } from '@/components/InlineNotice';
-import { ErrorScreen, LoadingScreen } from '@/components/ScreenStates';
+import {
+  AGENT_SUGGESTIONS,
+  PromptSuggestions,
+} from '@/components/PromptSuggestions';
+import { ErrorScreen } from '@/components/ScreenStates';
 import { createWorkflowScreenStyles } from '@/components/workflow-screen.styles';
 import { useMobileTheme } from '@/contexts/theme-context';
 import { useAsyncAction, useAsyncList } from '@/hooks/use-async-data';
+import { useRefreshOnFocus } from '@/hooks/use-refresh-on-focus';
 import { useThemedStyles } from '@/hooks/use-themed-styles';
 import {
   type AgentThread,
@@ -79,7 +84,13 @@ function ThreadRow({
   );
 }
 
-function ThreadPicture({ uri }: { uri?: string | null }) {
+function ThreadPicture({
+  icon = 'bubble.left',
+  uri,
+}: {
+  icon?: SFSymbol;
+  uri?: string | null;
+}) {
   const { colors } = useMobileTheme();
 
   return (
@@ -94,7 +105,7 @@ function ThreadPicture({ uri }: { uri?: string | null }) {
         width: 38,
       }}
     >
-      <SymbolView name="bubble.left" size={17} tintColor={colors.textMuted} />
+      <SymbolView name={icon} size={17} tintColor={colors.textMuted} />
       {uri ? (
         <Image
           source={{ uri }}
@@ -107,34 +118,48 @@ function ThreadPicture({ uri }: { uri?: string | null }) {
   );
 }
 
-export default function Threads() {
+/** Today's threads first. A thread without a date counts as earlier. */
+function groupByDay(threads: AgentThread[], now = new Date()) {
+  const today = now.toDateString();
+  const isToday = ({ lastActivityAt }: AgentThread) =>
+    Boolean(lastActivityAt) &&
+    new Date(lastActivityAt as string).toDateString() === today;
+
+  return [
+    { label: 'Today', threads: threads.filter(isToday) },
+    { label: 'Earlier', threads: threads.filter((t) => !isToday(t)) },
+  ].filter((group) => group.threads.length > 0);
+}
+
+/** Home of the Agent: the brand's threads, or ideas when there are none yet. */
+export function ThreadList({
+  onOpen,
+  onPick,
+}: {
+  onOpen: (thread: string, title: string) => void;
+  onPick: (prompt: string) => void;
+}) {
   const styles = useThemedStyles(createWorkflowScreenStyles);
   const { colors } = useMobileTheme();
-  const router = useRouter();
-  const { data, error, isLoading, isRefreshing, refresh } = useAsyncList(
-    fetchThreads,
-    'threads',
-  );
+  const { data, error, isLoading, isRefreshing, refetch, refresh } =
+    useAsyncList(fetchThreads, 'threads');
   const assistant = useAsyncAction<string>();
-
-  // A new `fresh` value makes the Agent tab load the thread again.
-  function open(thread: string, title: string) {
-    router.dismissTo({
-      pathname: '/agent',
-      params: { fresh: String(Date.now()), thread, title },
-    });
-  }
+  useRefreshOnFocus(() => void refetch(true));
 
   async function openAssistant() {
     const id = await assistant.execute(
       fetchAssistantThreadId,
       'The Assistant could not be opened.',
     );
-    if (id) open(id, 'Assistant');
+    if (id) onOpen(id, 'Assistant');
   }
 
   if (isLoading) {
-    return <LoadingScreen message="Loading threads..." />;
+    return (
+      <View style={{ flex: 1, justifyContent: 'center' }}>
+        <ActivityIndicator color={colors.textMuted} />
+      </View>
+    );
   }
 
   if (error && data.length === 0) {
@@ -152,11 +177,17 @@ export default function Threads() {
 
   return (
     <ScrollView
-      contentContainerStyle={[styles.contentContainer, { gap: 10 }]}
+      contentContainerStyle={{
+        flexGrow: 1,
+        gap: 10,
+        paddingBottom: 16,
+        paddingHorizontal: 18,
+      }}
+      keyboardShouldPersistTaps="handled"
       refreshControl={
         <RefreshControl onRefresh={refresh} refreshing={isRefreshing} />
       }
-      style={styles.container}
+      style={{ marginHorizontal: -18 }}
     >
       {error || assistant.error ? (
         <InlineNotice
@@ -168,28 +199,7 @@ export default function Threads() {
         isDisabled={assistant.isSubmitting}
         name="Assistant"
         onPress={() => void openAssistant()}
-        picture={
-          <View
-            style={{
-              alignItems: 'center',
-              backgroundColor: colors.textPrimary,
-              borderRadius: 19,
-              height: 38,
-              justifyContent: 'center',
-              width: 38,
-            }}
-          >
-            <Text
-              style={{
-                color: colors.bgPrimary,
-                fontSize: 17,
-                fontWeight: '700',
-              }}
-            >
-              G
-            </Text>
-          </View>
-        }
+        picture={<ThreadPicture icon="sparkles" />}
         status={
           waiting === 0
             ? 'Runs your threads'
@@ -198,43 +208,38 @@ export default function Threads() {
               : `${waiting} threads need you`
         }
       />
-      <ThreadRow
-        name="New thread"
-        onPress={() => open('', '')}
-        picture={
-          <View style={{ alignItems: 'center', width: 38 }}>
-            <SymbolView name="plus" size={20} tintColor={colors.textPrimary} />
-          </View>
-        }
-      />
-      <Text
-        accessibilityRole="header"
-        style={[styles.sectionTitle, { marginTop: 14 }]}
-      >
-        Threads
-      </Text>
       {data.length === 0 ? (
-        <Text style={styles.meta}>Your threads show up here.</Text>
+        <PromptSuggestions onPick={onPick} suggestions={AGENT_SUGGESTIONS} />
       ) : null}
-      {data.map((thread) => {
-        const name = thread.title || 'Untitled thread';
-        return (
-          <ThreadRow
-            key={thread.id}
-            name={name}
-            onPress={() => open(thread.id, name)}
-            picture={
-              <ThreadPicture
-                uri={
-                  thread.lastGeneratedAssetThumbnailUrl ??
-                  thread.lastGeneratedAssetUrl
+      {groupByDay(data).map((group) => (
+        <View key={group.label} style={{ gap: 10 }}>
+          <Text
+            accessibilityRole="header"
+            style={[styles.meta, { marginTop: 12 }]}
+          >
+            {group.label}
+          </Text>
+          {group.threads.map((thread) => {
+            const name = thread.title || 'Untitled thread';
+            return (
+              <ThreadRow
+                key={thread.id}
+                name={name}
+                onPress={() => onOpen(thread.id, name)}
+                picture={
+                  <ThreadPicture
+                    uri={
+                      thread.lastGeneratedAssetThumbnailUrl ??
+                      thread.lastGeneratedAssetUrl
+                    }
+                  />
                 }
+                status={threadStatus(thread)}
               />
-            }
-            status={threadStatus(thread)}
-          />
-        );
-      })}
+            );
+          })}
+        </View>
+      ))}
       {data.length >= THREADS_PAGE_SIZE ? (
         <Text style={styles.meta}>
           Showing the latest {THREADS_PAGE_SIZE} threads.

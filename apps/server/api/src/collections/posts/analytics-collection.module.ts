@@ -3,6 +3,7 @@ import { AnalyticsProviderCollectionService } from '@api/analytics/services/anal
 import { AnalyticsSocialCollectionService } from '@api/analytics/services/analytics-social-collection.service';
 import { AnalyticsTwitterCollectionService } from '@api/analytics/services/analytics-twitter-collection.service';
 import { AnalyticsYouTubeCollectionService } from '@api/analytics/services/analytics-youtube-collection.service';
+import { CapturedReplyAnalyticsService } from '@api/analytics/services/captured-reply-analytics.service';
 import { PostAnalyticsCollectionStateService } from '@api/analytics/services/post-analytics-collection-state.service';
 import { BrandAccessModule } from '@api/authorization/brand-access/brand-access.module';
 import { ContentLearningCoreModule } from '@api/collections/content-learning/content-learning-core.module';
@@ -48,6 +49,7 @@ const ANALYTICS_COLLECTION_SERVICES = [
   AnalyticsTwitterCollectionService,
   AnalyticsYouTubeCollectionService,
   AnalyticsSyncWorkflowService,
+  CapturedReplyAnalyticsService,
   PostAnalyticsCollectionStateService,
   PostAnalyticsService,
 ] as const;

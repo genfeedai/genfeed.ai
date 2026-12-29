@@ -1,7 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { useRouter } from 'expo-router';
 import { beforeEach, expect, it, vi } from 'vitest';
-import Threads from '@/app/(protected)/threads';
+import { ThreadList } from '@/components/ThreadList';
 import { useMobileAuth } from '@/contexts/auth-context';
 import { apiRequest } from '@/services/api/base-http.service';
 
@@ -13,13 +12,13 @@ vi.mock('@/services/api/request-scope', () => ({
   loadRequestScope: async () => ({ brandId: 'brand' }),
 }));
 
-const dismissTo = vi.fn();
+const onOpen = vi.fn();
+const onPick = vi.fn();
 const getToken = async () => 'token';
 
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(apiRequest).mockReset();
-  vi.mocked(useRouter).mockReturnValue({ ...useRouter(), dismissTo });
   vi.mocked(useMobileAuth).mockReturnValue({ ...useMobileAuth(), getToken });
 });
 
@@ -34,7 +33,14 @@ it('lists the brand threads with picture and status, Assistant first', async () 
           lastGeneratedAssetUrl: 'https://cdn.genfeed.ai/reel.webp',
         },
       },
-      { id: 'clips', attributes: { title: 'Clips', runStatus: 'running' } },
+      {
+        id: 'clips',
+        attributes: {
+          title: 'Clips',
+          lastActivityAt: new Date().toISOString(),
+          runStatus: 'running',
+        },
+      },
       {
         id: 'portrait',
         attributes: {
@@ -47,7 +53,7 @@ it('lists the brand threads with picture and status, Assistant first', async () 
       { id: 'plain', attributes: { lastAssistantPreview: 'All set.' } },
     ],
   });
-  const { container } = render(<Threads />);
+  const { container } = render(<ThreadList onOpen={onOpen} onPick={onPick} />);
   expect(await screen.findByText('Padel reel')).toBeTruthy();
   expect(apiRequest).toHaveBeenCalledWith('token', 'agent/threads', {
     params: { brand: 'brand', kind: 'thread', limit: 50, status: 'active' },
@@ -55,13 +61,17 @@ it('lists the brand threads with picture and status, Assistant first', async () 
   expect(
     screen.getAllByRole('button').map((button) => button.textContent),
   ).toEqual([
-    'GAssistant1 thread needs you',
-    'New thread',
-    'Padel reelNeeds you',
+    'Assistant1 thread needs you',
     'ClipsWorking',
+    'Padel reelNeeds you',
     'Portrait',
     'Untitled threadAll set.',
   ]);
+  expect(
+    screen
+      .getAllByText(/^(Today|Earlier)$/)
+      .map((header) => header.textContent),
+  ).toEqual(['Today', 'Earlier']);
   expect(
     Array.from(container.querySelectorAll('img'), (image) =>
       image.getAttribute('src'),
@@ -71,10 +81,7 @@ it('lists the brand threads with picture and status, Assistant first', async () 
     'https://cdn.genfeed.ai/portrait-thumb.webp',
   ]);
   fireEvent.click(screen.getByText('Padel reel'));
-  expect(dismissTo).toHaveBeenCalledWith({
-    pathname: '/agent',
-    params: expect.objectContaining({ thread: 'reel', title: 'Padel reel' }),
-  });
+  expect(onOpen).toHaveBeenCalledWith('reel', 'Padel reel');
 });
 
 it('opens the Assistant, and says why when it cannot', async () => {
@@ -82,17 +89,14 @@ it('opens the Assistant, and says why when it cannot', async () => {
     .mockResolvedValueOnce({ data: [] })
     .mockRejectedValueOnce(new Error('Offline'))
     .mockResolvedValueOnce({ data: { id: 'master' } });
-  render(<Threads />);
-  expect(await screen.findByText('Your threads show up here.')).toBeTruthy();
+  render(<ThreadList onOpen={onOpen} onPick={onPick} />);
+  expect(await screen.findByText('What do you want to make?')).toBeTruthy();
   fireEvent.click(screen.getByText('Assistant'));
   expect(await screen.findByText('Offline')).toBeTruthy();
-  expect(dismissTo).not.toHaveBeenCalled();
+  expect(onOpen).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText('Assistant'));
   await waitFor(() =>
-    expect(dismissTo).toHaveBeenCalledWith({
-      pathname: '/agent',
-      params: expect.objectContaining({ thread: 'master', title: 'Assistant' }),
-    }),
+    expect(onOpen).toHaveBeenCalledWith('master', 'Assistant'),
   );
 });
 
@@ -100,7 +104,7 @@ it('offers a retry when the threads cannot be loaded', async () => {
   vi.mocked(apiRequest)
     .mockRejectedValueOnce(new Error('Offline'))
     .mockResolvedValueOnce({ data: [] });
-  render(<Threads />);
+  render(<ThreadList onOpen={onOpen} onPick={onPick} />);
   fireEvent.click(await screen.findByRole('button'));
-  expect(await screen.findByText('Your threads show up here.')).toBeTruthy();
+  expect(await screen.findByText('What do you want to make?')).toBeTruthy();
 });

@@ -316,7 +316,7 @@ describe('ProtectedLayout', () => {
   it('gives each main screen a tab', () => {
     render(<TabsLayout />);
 
-    for (const title of ['Agent', 'Library', 'Create', 'Calendar', 'Account']) {
+    for (const title of ['Agent', 'Calendar', 'Create', 'More']) {
       expect(screen.getByText(title)).toBeTruthy();
     }
   });

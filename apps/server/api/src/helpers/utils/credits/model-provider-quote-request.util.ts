@@ -26,7 +26,11 @@ import type {
   ModelBillablePricingProfile,
   ModelBillableQuoteRequest,
 } from '@genfeedai/contracts/interfaces';
-import { resolveVariantSelectors, variantRuleFields } from '@genfeedai/pricing';
+import {
+  REPLICATE_UNSET_SELECTOR_VALUE,
+  resolveVariantSelectors,
+  variantRuleFields,
+} from '@genfeedai/pricing';
 import { BadRequestException } from '@nestjs/common';
 
 const DECIMAL_NUMBER_PATTERN = /^\d+(?:\.\d+)?$/;
@@ -99,6 +103,15 @@ export function normalizeModelProviderQuoteRequest(
         (typeof value === 'number' && Number.isFinite(value))
       )
         selectors[key] = value;
+      // Replicate prices some models separately when the field is left out.
+      else if (
+        value === undefined &&
+        selectors[key] === undefined &&
+        profile.reviewedPricing?.rates.some(
+          (rate) => rate.when[key] === REPLICATE_UNSET_SELECTOR_VALUE,
+        )
+      )
+        selectors[key] = REPLICATE_UNSET_SELECTOR_VALUE;
     }
     quantities.selectors = selectors;
     for (const key of ['duration', 'height', 'width'] as const) {

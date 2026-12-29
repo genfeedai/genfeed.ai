@@ -70,7 +70,8 @@ describe('AnalyticsSyncWorkflowService', () => {
     collectThreads: vi.fn(),
   };
   const social = { collect: vi.fn() };
-  const twitter = { collect: vi.fn() };
+  const twitter = { collect: vi.fn(), collectReply: vi.fn() };
+  const capturedReplies = { claimDue: vi.fn() };
   const youtube = { collect: vi.fn() };
   const analyticsSync = {
     detectItemAlerts: vi.fn(),
@@ -103,6 +104,8 @@ describe('AnalyticsSyncWorkflowService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     twitter.collect.mockResolvedValue(account);
+    twitter.collectReply.mockResolvedValue(account);
+    capturedReplies.claimDue.mockResolvedValue([]);
     // An execution that persisted no actor: ordinary actor-less collection.
     findExecution.mockResolvedValue({ result: { inputValues: {} } });
     outliers.refresh.mockResolvedValue([]);
@@ -122,7 +125,66 @@ describe('AnalyticsSyncWorkflowService', () => {
       outliers as never,
       prisma as never,
       brandAccess as never,
+      capturedReplies as never,
     );
+  });
+
+  it('collects a captured X reply for its comment, not as a post', async () => {
+    capturedReplies.claimDue.mockResolvedValue([
+      {
+        brandId: 'brand-1',
+        credentialId: 'credential-1',
+        externalId: '1900000000000000001',
+        id: 'comment-1',
+      },
+    ]);
+    const discovered = await service.discoverPosts(
+      'org-1',
+      { platforms: ['twitter'] },
+      context,
+    );
+    expect(discovered.posts).toEqual([
+      expect.objectContaining({ id: 'comment-1', isComment: true }),
+    ]);
+    expectContractsAccept(discovered, 'analytics.twitter.collect');
+    expect(collectionState.markPending).not.toHaveBeenCalled();
+
+    await service.collectTwitter({ item: discovered.posts[0] }, context);
+    expect(twitter.collect).not.toHaveBeenCalled();
+    expect(twitter.collectReply).toHaveBeenCalledWith(
+      expect.objectContaining({
+        credentialId: 'credential-1',
+        posts: [expect.objectContaining({ id: 'comment-1' })],
+      }),
+      capturedReplies,
+      undefined,
+    );
+  });
+
+  it('refreshes one captured reply when no post has the id asked for', async () => {
+    capturedReplies.claimDue.mockImplementation(
+      async (_organizationId: string, replyId?: string) =>
+        replyId === 'comment-1'
+          ? [
+              {
+                brandId: 'brand-1',
+                credentialId: 'credential-1',
+                externalId: '1900000000000000001',
+                id: replyId,
+              },
+            ]
+          : [],
+    );
+
+    const discovered = await service.discoverPosts(
+      'org-1',
+      { platforms: ['twitter'], postId: 'comment-1' },
+      context,
+    );
+
+    expect(discovered.posts).toEqual([
+      expect.objectContaining({ id: 'comment-1', isComment: true }),
+    ]);
   });
 
   it('retains Facebook video identity through discovery and the collection action', async () => {

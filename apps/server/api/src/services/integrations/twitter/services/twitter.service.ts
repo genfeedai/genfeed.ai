@@ -780,6 +780,7 @@ export class TwitterService {
             'author_id',
             'text',
             'conversation_id',
+            'in_reply_to_user_id',
             'referenced_tweets',
             'note_tweet',
           ],
@@ -806,6 +807,7 @@ export class TwitterService {
         createdAt: tweet.created_at,
         id: tweet.id,
         likeCount: metrics?.like_count,
+        repliedToAuthorId: tweet.in_reply_to_user_id,
         repliedToId: tweet.referenced_tweets?.find(
           (reference) => reference.type === 'replied_to',
         )?.id,

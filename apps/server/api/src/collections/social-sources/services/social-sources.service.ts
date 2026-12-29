@@ -541,6 +541,11 @@ export class SocialSourcesService {
       source,
       [{ ...normalized, sourceUrl: normalized.sourceUrl ?? reference.url }],
     );
+    const [post] = posts;
+    if (!post)
+      throw new BadRequestException(
+        'This reply was deleted in Messages, so it cannot be imported again.',
+      );
 
     this.logger.log('Social post imported', {
       deduplicated: Boolean(existing),
@@ -552,7 +557,7 @@ export class SocialSourcesService {
 
     return {
       deduplicated: Boolean(existing),
-      post: posts[0],
+      post,
       source,
     };
   }

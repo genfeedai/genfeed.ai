@@ -109,12 +109,16 @@ function MockSwitch({
 function MockTextInput({
   accessibilityLabel,
   onChangeText,
+  onSubmitEditing,
+  returnKeyType,
   secureTextEntry,
   style: _style,
   value,
   ...props
 }: PrimitiveProps & {
   onChangeText?: (value: string) => void;
+  onSubmitEditing?: () => void;
+  returnKeyType?: string;
   secureTextEntry?: boolean;
   value?: string;
 }) {
@@ -124,6 +128,10 @@ function MockTextInput({
     onChange: (event: Event) => {
       const target = event.target as HTMLInputElement;
       onChangeText?.(target.value);
+    },
+    enterKeyHint: returnKeyType,
+    onKeyDown: (event: KeyboardEvent) => {
+      if (event.key === 'Enter') onSubmitEditing?.();
     },
     type: secureTextEntry ? 'password' : 'text',
     value,

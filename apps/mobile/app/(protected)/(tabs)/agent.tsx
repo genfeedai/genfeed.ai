@@ -12,10 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { PromptComposer } from '@/components/PromptComposer';
-import {
-  AGENT_SUGGESTIONS,
-  PromptSuggestions,
-} from '@/components/PromptSuggestions';
+import { ThreadList } from '@/components/ThreadList';
 import { useMobileAuth } from '@/contexts/auth-context';
 import { useGuest } from '@/contexts/guest-context';
 import { useMobileTheme } from '@/contexts/theme-context';
@@ -35,10 +32,14 @@ interface Turn {
 }
 
 function Conversation({
+  onOpen,
   threadId,
+  title,
   withConsent,
 }: {
+  onOpen: (thread: string, title: string) => void;
   threadId: string | null;
+  title: string;
   withConsent: ReturnType<typeof useAIConsent>;
 }) {
   const { colors: c } = useMobileTheme();
@@ -54,6 +55,8 @@ function Conversation({
   const list = useRef<ComponentRef<typeof ScrollView>>(null);
 
   const messages = [...(history.data ?? []), ...sent];
+  // Without a thread this is the Agent's home: past threads and the prompt.
+  const isHome = threadId === null && messages.length === 0;
   // A thread is only continued once its earlier messages are on screen.
   const isBlocked = pending || (threadId !== null && history.data === null);
 
@@ -104,67 +107,96 @@ function Conversation({
       style={{ flex: 1, paddingHorizontal: 18 }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <ScrollView
-        ref={list}
-        keyboardShouldPersistTaps="handled"
-        onContentSizeChange={() => {
-          if (messages.length) list.current?.scrollToEnd();
-        }}
-        style={{ marginHorizontal: -18 }}
-        contentContainerStyle={{
-          flexGrow: 1,
-          gap: 16,
-          paddingHorizontal: 18,
-          paddingVertical: 16,
-        }}
-      >
-        {threadId && !history.data ? (
-          history.error ? (
-            <View style={{ gap: 12 }}>
-              <Text accessibilityRole="alert" style={{ color: c.error }}>
-                {history.error.message}
-              </Text>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => void history.refetch()}
-              >
-                <Text style={{ color: c.primary, fontWeight: '600' }}>
-                  Retry
-                </Text>
-              </Pressable>
-            </View>
-          ) : (
-            <Text style={{ color: c.textMuted }}>Loading messages…</Text>
-          )
-        ) : messages.length === 0 ? (
-          threadId ? null : (
-            <PromptSuggestions
-              onPick={setDraft}
-              suggestions={AGENT_SUGGESTIONS}
+      <View style={{ alignItems: 'center', flexDirection: 'row' }}>
+        {isHome ? null : (
+          <Pressable
+            accessibilityLabel="Threads"
+            accessibilityRole="button"
+            disabled={pending}
+            onPress={() => onOpen('', '')}
+            style={{ marginLeft: -12, padding: 12 }}
+          >
+            <SymbolView
+              name="chevron.left"
+              size={22}
+              tintColor={c.textPrimary}
             />
-          )
-        ) : (
-          messages.map((m) => (
-            <Text
-              selectable
-              key={m.id}
-              style={{
-                alignSelf: m.mine ? 'flex-end' : 'flex-start',
-                maxWidth: m.mine ? '88%' : '100%',
-                padding: m.mine ? 14 : 4,
-                borderRadius: 18,
-                backgroundColor: m.mine ? c.bgSecondary : c.bgPrimary,
-                color: c.textPrimary,
-                fontSize: 17,
-                lineHeight: 25,
-              }}
-            >
-              {m.text}
-            </Text>
-          ))
+          </Pressable>
         )}
-        {pending ? <Text style={{ color: c.textMuted }}>Thinking…</Text> : null}
-      </ScrollView>
+        <Text
+          accessibilityRole="header"
+          numberOfLines={1}
+          style={{
+            color: c.textPrimary,
+            flex: 1,
+            fontSize: isHome ? 28 : 17,
+            fontWeight: isHome ? '700' : '600',
+            paddingVertical: 10,
+          }}
+        >
+          {isHome ? 'Agent' : title || 'New thread'}
+        </Text>
+      </View>
+      {isHome ? (
+        <ThreadList onOpen={onOpen} onPick={setDraft} />
+      ) : (
+        <ScrollView
+          ref={list}
+          keyboardShouldPersistTaps="handled"
+          onContentSizeChange={() => {
+            if (messages.length) list.current?.scrollToEnd();
+          }}
+          style={{ marginHorizontal: -18 }}
+          contentContainerStyle={{
+            flexGrow: 1,
+            gap: 16,
+            paddingHorizontal: 18,
+            paddingVertical: 16,
+          }}
+        >
+          {threadId && !history.data ? (
+            history.error ? (
+              <View style={{ gap: 12 }}>
+                <Text accessibilityRole="alert" style={{ color: c.error }}>
+                  {history.error.message}
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => void history.refetch()}
+                >
+                  <Text style={{ color: c.primary, fontWeight: '600' }}>
+                    Retry
+                  </Text>
+                </Pressable>
+              </View>
+            ) : (
+              <Text style={{ color: c.textMuted }}>Loading messages…</Text>
+            )
+          ) : (
+            messages.map((m) => (
+              <Text
+                selectable
+                key={m.id}
+                style={{
+                  alignSelf: m.mine ? 'flex-end' : 'flex-start',
+                  maxWidth: m.mine ? '88%' : '100%',
+                  padding: m.mine ? 14 : 4,
+                  borderRadius: 18,
+                  backgroundColor: m.mine ? c.bgSecondary : c.bgPrimary,
+                  color: c.textPrimary,
+                  fontSize: 17,
+                  lineHeight: 25,
+                }}
+              >
+                {m.text}
+              </Text>
+            ))
+          )}
+          {pending ? (
+            <Text style={{ color: c.textMuted }}>Thinking…</Text>
+          ) : null}
+        </ScrollView>
+      )}
       {error ? (
         <Text
           accessibilityRole="alert"
@@ -181,9 +213,9 @@ function Conversation({
         onChangeText={setDraft}
         onSend={() => withConsent(send)}
         placeholder={
-          threadId || sent.length
-            ? 'Reply, or ask for something else'
-            : 'Describe it'
+          isHome
+            ? 'What do you want to make?'
+            : 'Reply, or ask for something else'
         }
         sendLabel="Send"
         value={draft}
@@ -208,61 +240,18 @@ export default function Agent() {
       edges={['top']}
       style={{ flex: 1, backgroundColor: colors.bgPrimary }}
     >
-      <View
-        style={{
-          alignItems: 'center',
-          flexDirection: 'row',
-          gap: 8,
-          paddingHorizontal: 10,
-        }}
-      >
-        <Pressable
-          accessibilityLabel="Threads"
-          accessibilityRole="button"
-          onPress={() => router.push('/threads')}
-          style={{ padding: 12 }}
-        >
-          <SymbolView
-            name="line.3.horizontal"
-            size={22}
-            tintColor={colors.textPrimary}
-          />
-        </Pressable>
-        <Text
-          accessibilityRole="header"
-          numberOfLines={1}
-          style={{
-            color: colors.textPrimary,
-            flex: 1,
-            fontSize: 17,
-            fontWeight: '600',
-            textAlign: 'center',
-          }}
-        >
-          {(thread && title) || 'Agent'}
-        </Text>
-        <Pressable
-          accessibilityLabel="New thread"
-          accessibilityRole="button"
-          onPress={() =>
-            router.setParams({
-              fresh: String(Date.now()),
-              thread: '',
-              title: '',
-            })
-          }
-          style={{ padding: 12 }}
-        >
-          <SymbolView
-            name="square.and.pencil"
-            size={22}
-            tintColor={colors.textPrimary}
-          />
-        </Pressable>
-      </View>
       <Conversation
         key={`${thread ?? ''}:${fresh ?? ''}`}
+        // A new `fresh` value loads the thread again, even the same one.
+        onOpen={(id, name) =>
+          router.setParams({
+            fresh: String(Date.now()),
+            thread: id,
+            title: name,
+          })
+        }
         threadId={thread || null}
+        title={title ?? ''}
         withConsent={withConsent}
       />
     </SafeAreaView>

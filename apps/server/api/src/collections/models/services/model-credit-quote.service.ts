@@ -1,4 +1,5 @@
 import { ModelsService } from '@api/collections/models/services/models.service';
+import { findApprovedEndpointPricingProfile } from '@api/collections/models/utils/model-billable-pricing-profile.util';
 import type { SeedanceNativeOutputQuoteEvidence } from '@api/collections/videos/services/seedance-native-output-quote.util';
 import { RetiredModelException } from '@api/helpers/exceptions/retired-model/retired-model.exception';
 import {
@@ -22,10 +23,44 @@ import {
   getRuntimeMarginMultiplier,
   hashReviewedRateSheetEntry,
   quoteModelBillablePricing,
+  type ReviewedRateSheetEntry,
 } from '@genfeedai/pricing';
 import { ConfigService } from '@libs/config/config.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
+
+/** The rate an installation starts with, before its registry approved one. */
+function sheetPricingProfile(
+  entry: ReviewedRateSheetEntry,
+): ModelBillablePricingProfile {
+  const rateVersion = hashReviewedRateSheetEntry(entry);
+  return {
+    cost: 0,
+    costPerUnit: null,
+    hasPendingRate: false,
+    isActive: true,
+    isDeleted: false,
+    isFree: false,
+    key: entry.endpoint,
+    minCost: null,
+    pricingType: null,
+    provider: entry.provider,
+    providerCostUsd: null,
+    rateVersion,
+    requiredSelectorKeys: [],
+    requiresReviewedRates: true,
+    reviewedPricing: {
+      currency: 'USD',
+      invariantSelectors: entry.invariantSelectors,
+      rates: entry.rates,
+      reviewStatus: 'approved',
+      sourceUrl: entry.sourceUrl,
+      variantRules: entry.variantRules,
+      verifiedAt: entry.verifiedAt,
+      version: rateVersion,
+    },
+  };
+}
 
 /** Authoritative admission quote from the exact raw model/provider tariff. */
 @Traced()
@@ -139,7 +174,8 @@ export class ModelCreditQuoteService {
   /**
    * Price of a model the platform itself picked and calls by endpoint. Such a
    * model can be switched off in the catalog, so customers cannot select it,
-   * and still run here: its reviewed rate is the price either way.
+   * and still run here: its approved rate is the price either way. The rate
+   * sheet prices it only while the registry has no approved rate for it.
    */
   async quoteDispatchedModel(
     provider: string,
@@ -169,33 +205,14 @@ export class ModelCreditQuoteService {
       endpoint === MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B
     )
       input = await this.prepareKlein(input);
-    const rateVersion = hashReviewedRateSheetEntry(entry);
-    const profile: ModelBillablePricingProfile = {
-      cost: 0,
-      costPerUnit: null,
-      hasPendingRate: false,
-      isActive: true,
-      isDeleted: false,
-      isFree: false,
-      key: endpoint,
-      minCost: null,
-      pricingType: null,
+    const approved = await findApprovedEndpointPricingProfile(
+      this.modelsService.prisma,
       provider,
-      providerCostUsd: null,
-      rateVersion,
-      requiredSelectorKeys: [],
-      requiresReviewedRates: true,
-      reviewedPricing: {
-        currency: 'USD',
-        invariantSelectors: entry.invariantSelectors,
-        rates: entry.rates,
-        reviewStatus: 'approved',
-        sourceUrl: entry.sourceUrl,
-        variantRules: entry.variantRules,
-        verifiedAt: entry.verifiedAt,
-        version: rateVersion,
-      },
-    };
+      endpoint,
+    );
+    const profile: ModelBillablePricingProfile = approved
+      ? { ...approved, isActive: true, key: endpoint }
+      : sheetPricingProfile(entry);
     const quote = quoteModelBillablePricing(
       profile,
       normalizeModelProviderQuoteRequest(profile, endpoint, input),

@@ -464,7 +464,7 @@ export function extensionPublicationAnalyticsError(
   };
 }
 
-type CapturedPostRecord = Pick<
+type CapturedPostRecord = { isComment?: boolean } & Pick<
   Post,
   | 'id'
   | 'source'
@@ -579,6 +579,7 @@ export function extensionPublicationCaptureResult(
       post.visibility,
     ),
     postId: post.id,
+    isComment: post.isComment === true,
     created,
     source: post.source,
     externalId: post.externalId,
