@@ -143,8 +143,6 @@ export class AssetIngestionService {
         },
       });
 
-      await this.replaceOrganizationLogo(uploadDto, entityData.parentId);
-
       const assetData = await this.assetsService.create(entityData);
 
       this.loggerService.log(`${url} - Asset created successfully`, {
@@ -162,6 +160,11 @@ export class AssetIngestionService {
         entityData.parentId,
         organizationId,
         isBrandSlotUpload,
+      );
+      await this.replaceOrganizationLogo(
+        assetData.id,
+        uploadDto,
+        entityData.parentId,
       );
 
       const brandParentId =
@@ -206,8 +209,12 @@ export class AssetIngestionService {
     }
   }
 
-  /** One logo per organization: the new upload replaces the previous one. */
+  /**
+   * One logo per organization: the new upload replaces the previous one, once
+   * its file is stored, so a failed upload keeps the logo there was.
+   */
   private async replaceOrganizationLogo(
+    assetId: string,
     uploadDto: CreateAssetDto,
     parentId: string | undefined,
   ): Promise<void> {
@@ -221,6 +228,7 @@ export class AssetIngestionService {
     await this.assetsService.patchAll(
       {
         category: AssetCategory.LOGO,
+        id: { not: assetId },
         parentOrgId: parentId,
         parentType: AssetParent.ORGANIZATION,
       },

@@ -468,6 +468,7 @@ describe('AssetIngestionService', () => {
     });
 
     expect(previous.isDeleted).toBe(true);
+    expect(world.added().isDeleted).toBe(false);
     expect([theirs.isDeleted, brandLogo.isDeleted]).toEqual([false, false]);
     expect(world.added()).toMatchObject({
       parentOrgId: ORG,
@@ -477,6 +478,28 @@ describe('AssetIngestionService', () => {
       ['organizations'],
     ]);
     expect(world.events.brands).toEqual([]);
+  });
+
+  it('keeps the organization logo when the upload of a new one fails', async () => {
+    const world = createWorld();
+    const previous = world.addAsset({
+      parentBrandId: null,
+      parentType: AssetParent.ORGANIZATION,
+    });
+    world.files.onStore = () => {
+      throw new Error('s3 down');
+    };
+
+    await expect(
+      world.service.createUpload(user, file, {
+        category: AssetCategory.LOGO,
+        parentId: ORG,
+        parentType: AssetParent.ORGANIZATION,
+      }),
+    ).rejects.toThrow('s3 down');
+
+    expect(previous.isDeleted).toBe(false);
+    expect(world.added().isDeleted).toBe(true);
   });
 
   it('stores an upload without a parent when the parent id is not an id', async () => {
