@@ -101,7 +101,7 @@ export const OVERLAP_GENERATION_TOOLS: SourceTool[] = [
         isAudioEnabled: {
           type: 'boolean',
           description:
-            'Cost only, video. Price the clip with audio on; defaults to off, as Studio submits it.',
+            'Cost only, video. Price the clip with audio on; defaults to off, as Studio submits it. A model whose note says it always returns sound is priced with sound, and refuses false.',
         },
       },
     },
