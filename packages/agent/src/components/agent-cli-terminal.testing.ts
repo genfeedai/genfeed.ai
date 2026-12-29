@@ -1,7 +1,7 @@
 import { Terminal } from '@xterm/xterm';
 
 /** A real terminal whose screen a test can read. */
-export interface ReadableTerminal {
+interface ReadableTerminal {
   isFocused: () => boolean;
   readScreen: () => Promise<string[]>;
   terminal: Terminal;
