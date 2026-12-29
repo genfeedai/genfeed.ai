@@ -1,113 +1,89 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { whoamiCommand } from '../../src/commands/whoami';
-import { ApiError } from '../../src/utils/errors';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { reply, resource, serveApi } from '../support/fake-api';
+import { runGf, saveProfile } from '../support/run-gf';
 
-const {
-  mockGetActiveBrand,
-  mockGetBrand,
-  mockHandleError,
-  mockPrintJson,
-  mockRequireAuth,
-  mockSpinnerFail,
-  mockSpinnerStop,
-  mockWhoami,
-} = vi.hoisted(() => ({
-  mockGetActiveBrand: vi.fn(),
-  mockGetBrand: vi.fn(),
-  mockHandleError: vi.fn((error: unknown) => {
-    throw error;
-  }),
-  mockPrintJson: vi.fn(),
-  mockRequireAuth: vi.fn(),
-  mockSpinnerFail: vi.fn(),
-  mockSpinnerStop: vi.fn(),
-  mockWhoami: vi.fn(),
-}));
+const identity = {
+  organization: { id: 'org-1', name: 'Org' },
+  scopes: ['posts:read', 'posts:write'],
+  user: { email: 'user@example.com', id: 'user-1', name: 'User' },
+};
 
-vi.mock('ora', () => {
-  const spinner = {
-    fail: (...args: unknown[]) => mockSpinnerFail(...args),
-    start: () => spinner,
-    stop: (...args: unknown[]) => mockSpinnerStop(...args),
-  };
-  return { default: () => spinner };
-});
+describe('gf whoami', () => {
+  let accountStatus: number;
+  let brandStatus: number;
 
-vi.mock('../../src/api/auth', () => ({
-  whoami: () => mockWhoami(),
-}));
-
-vi.mock('../../src/api/brands', () => ({
-  getBrand: (id: string) => mockGetBrand(id),
-}));
-
-vi.mock('../../src/api/client', () => ({
-  requireAuth: () => mockRequireAuth(),
-}));
-
-vi.mock('../../src/config/store', () => ({
-  getActiveBrand: () => mockGetActiveBrand(),
-}));
-
-vi.mock('../../src/ui/theme', () => ({
-  formatLabel: (label: string, value: string) => `${label}: ${value}`,
-  formatSuccess: (value: string) => value,
-  print: vi.fn(),
-  printJson: (value: unknown) => mockPrintJson(value),
-}));
-
-vi.mock('../../src/utils/errors', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../src/utils/errors')>();
-  return {
-    ...actual,
-    handleError: (error: unknown) => mockHandleError(error),
-  };
-});
-
-describe('whoami command', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockRequireAuth.mockResolvedValue('api-key');
-    mockWhoami.mockResolvedValue({
-      organization: { id: 'org-1', name: 'Org' },
-      scopes: ['read'],
-      user: { email: 'user@example.com', id: 'user-1', name: 'User' },
+  beforeEach(async () => {
+    accountStatus = 200;
+    brandStatus = 200;
+    await saveProfile({ activeBrand: 'brand-1' });
+    serveApi(({ path }) => {
+      if (path === '/auth/whoami') {
+        return accountStatus === 200
+          ? reply({ data: identity })
+          : reply({ message: 'This key was revoked' }, { status: accountStatus });
+      }
+      if (path === '/brands/brand-1') {
+        return brandStatus === 200
+          ? reply({ data: resource('brand', { id: 'brand-1', label: 'Brand one' }) })
+          : reply({ message: 'Brand unavailable' }, { status: brandStatus });
+      }
+      return undefined;
     });
-    mockGetActiveBrand.mockResolvedValue('brand-1');
-    mockGetBrand.mockResolvedValue({ id: 'brand-1', label: 'Brand' });
   });
 
-  it('fails the spinner when the whoami request rejects', async () => {
-    const error = new Error('whoami request failed');
-    mockWhoami.mockRejectedValue(error);
-
-    await expect(whoamiCommand.parseAsync(['--json'], { from: 'user' })).rejects.toThrow(error);
-
-    expect(mockSpinnerFail).toHaveBeenCalled();
-    expect(mockSpinnerStop).not.toHaveBeenCalled();
-    expect(mockHandleError).toHaveBeenCalledWith(error);
-    expect(mockPrintJson).not.toHaveBeenCalled();
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
 
-  it('does not hide non-404 active brand lookup failures', async () => {
-    const error = new ApiError('Access denied', 403);
-    mockGetBrand.mockRejectedValue(error);
+  it('shows who is signed in, where, and with which rights', async () => {
+    const { stdout } = await runGf('whoami');
 
-    await expect(whoamiCommand.parseAsync(['--json'], { from: 'user' })).rejects.toThrow(error);
-
-    expect(mockHandleError).toHaveBeenCalledWith(error);
-    expect(mockPrintJson).not.toHaveBeenCalled();
+    expect(stdout).toContain('Logged in as User');
+    expect(stdout).toMatch(/Email.*user@example\.com/);
+    expect(stdout).toMatch(/Organization.*Org/);
+    expect(stdout).toMatch(/Scopes.*posts:read, posts:write/);
+    expect(stdout).toMatch(/Active Brand.*Brand one/);
   });
 
-  it('treats only a 404 active brand lookup as a missing brand', async () => {
-    mockGetBrand.mockRejectedValue(new ApiError('Not found', 404));
+  it('prints the same as JSON', async () => {
+    expect(JSON.parse((await runGf('whoami', '--json')).stdout)).toEqual({
+      activeBrand: { id: 'brand-1', label: 'Brand one' },
+      ...identity,
+    });
+  });
 
-    await whoamiCommand.parseAsync(['--json'], { from: 'user' });
+  it('exits with the reason when the key is refused', async () => {
+    accountStatus = 401;
 
-    expect(mockPrintJson).toHaveBeenCalledWith(
-      expect.objectContaining({
-        activeBrand: null,
-      })
-    );
+    const run = await runGf('whoami', '--json');
+
+    expect(run).toMatchObject({ exitCode: 1, stdout: '' });
+    expect(run.stderr).toContain('This key was revoked');
+    expect(run.stderr).toContain('gf login');
+  });
+
+  it('does not hide a brand that may not be read', async () => {
+    brandStatus = 403;
+
+    const run = await runGf('whoami', '--json');
+
+    expect(run).toMatchObject({ exitCode: 1, stdout: '' });
+    expect(run.stderr).toContain('Brand unavailable');
+  });
+
+  it('says the chosen brand is gone when it no longer exists', async () => {
+    brandStatus = 404;
+
+    expect((await runGf('whoami')).stdout).toMatch(/Active Brand.*not found/);
+    expect(JSON.parse((await runGf('whoami', '--json')).stdout)).toMatchObject({
+      activeBrand: null,
+    });
+  });
+
+  it('says that no brand is chosen', async () => {
+    await saveProfile({});
+
+    expect((await runGf('whoami')).stdout).toMatch(/Active Brand.*none/);
   });
 });
