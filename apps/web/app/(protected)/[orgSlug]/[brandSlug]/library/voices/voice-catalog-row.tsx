@@ -1,4 +1,5 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { isSharedVoice } from '@helpers/voice/voice-brand.helper';
 import { getVoiceName } from '@helpers/voice/voice-name.helper';
 import type { Voice } from '@models/ingredients/voice.model';
 import ListRowSound from '@ui/lists/row-sound/ListRowSound';
@@ -63,19 +64,25 @@ export default function VoiceCatalogRow({
   isOrgDefault,
   isSavingBrandDefault,
   isSavingOrgDefault,
+  isSharing,
   onDelete,
   onSaveBrandDefault,
   onSaveOrganizationDefault,
+  onShare,
   selectedBrandLabel,
   voice,
 }: VoiceCatalogRowProps) {
   const translateAsset = useTranslations('ui.assetLabel');
+  const translateShare = useTranslations('pages.library.shareVoice');
   const name = getVoiceName(voice) || translateAsset('untitledVoice');
   const badges = useMemo(
     () => (
       <>
         <Badge variant="secondary">{getProviderLabel(voice.provider)}</Badge>
         <Badge variant="secondary">{getVoiceSourceLabel(voice)}</Badge>
+        {isSharedVoice(voice) ? (
+          <Badge variant="secondary">{translateShare('badge')}</Badge>
+        ) : null}
         {voice.cloneStatus ? (
           <Badge variant="outline">{voice.cloneStatus}</Badge>
         ) : null}
@@ -88,7 +95,7 @@ export default function VoiceCatalogRow({
         ) : null}
       </>
     ),
-    [voice, isOrgDefault, isBrandDefault, selectedBrandLabel],
+    [voice, isOrgDefault, isBrandDefault, selectedBrandLabel, translateShare],
   );
 
   const metaPrimary = useMemo(
@@ -153,6 +160,18 @@ export default function VoiceCatalogRow({
               {isBrandDefault
                 ? `${selectedBrandLabel ?? 'Brand'} Default`
                 : `Set ${selectedBrandLabel ?? 'Brand'} Default`}
+            </Button>
+          ) : null}
+
+          {onShare ? (
+            <Button
+              isDisabled={isSharing}
+              onClick={onShare}
+              size={ButtonSize.SM}
+              variant={ButtonVariant.SECONDARY}
+              withWrapper={false}
+            >
+              {translateShare('action')}
             </Button>
           ) : null}
 

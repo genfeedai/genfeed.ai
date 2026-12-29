@@ -11,8 +11,10 @@ import AdsCreateResult from '@/features/ads/AdsCreateResult';
 import AdsCreateReview from '@/features/ads/AdsCreateReview';
 import AdsDraftContentFields from '@/features/ads/AdsDraftContentFields';
 import AdsDraftDeliveryFields from '@/features/ads/AdsDraftDeliveryFields';
+import AdsDraftGoalFields from '@/features/ads/AdsDraftGoalFields';
 import {
   checkAdDraft,
+  getDraftPixel,
   patchAdDraft,
   toAdDraft,
   toReviewedAdDraft,
@@ -27,6 +29,8 @@ import { useAdsCreate } from '@/features/ads/use-ads-create';
 export default function AdsCreateForm({
   account,
   defaults,
+  isReloading,
+  onReload,
   onStartOver,
   scope,
 }: AdsCreateFormProps) {
@@ -45,7 +49,9 @@ export default function AdsCreateForm({
   }
 
   async function confirm(): Promise<void> {
-    await create(toReviewedAdDraft(draft, scope));
+    const { goal } = draft;
+    if (!goal) return;
+    await create(toReviewedAdDraft({ ...draft, goal }, scope, defaults.pixels));
     setIsReviewing(false);
   }
 
@@ -62,7 +68,9 @@ export default function AdsCreateForm({
       />
     );
 
+  const accountName = account.name || account.id;
   const fields = {
+    accountName,
     currency: defaults.currency,
     draft,
     errors: shownErrors,
@@ -81,6 +89,18 @@ export default function AdsCreateForm({
       }}
       spacing="section"
     >
+      <Card as="section" label={translate('goal.label')}>
+        <div className="space-y-4">
+          <AdsDraftGoalFields
+            draft={draft}
+            errors={shownErrors}
+            isReloading={isReloading}
+            onChange={change}
+            onReload={onReload}
+            pixels={defaults.pixels}
+          />
+        </div>
+      </Card>
       <Card as="section" label={translate('sections.content')}>
         <div className="space-y-4">
           <AdsDraftContentFields {...fields} />
@@ -106,13 +126,14 @@ export default function AdsCreateForm({
       />
       {isReviewing ? (
         <AdsCreateReview
-          accountName={account.name || account.id}
+          accountName={accountName}
           createdCount={createdCount}
           currency={defaults.currency}
           draft={draft}
           isCreating={isCreating}
           onClose={() => setIsReviewing(false)}
           onConfirm={() => void confirm()}
+          pixel={getDraftPixel(draft, defaults.pixels)}
         />
       ) : null}
     </Form>

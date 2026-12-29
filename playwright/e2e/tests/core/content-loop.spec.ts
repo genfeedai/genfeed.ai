@@ -130,9 +130,10 @@ test.describe('Core Content Loop', () => {
     // read-only detail panel: the failed state is the status badge beside the
     // title plus the "Needs you" row, and an existing schedule stays editable
     // in the inspector's pinned When dock (#6807).
-    await expect(
-      authenticatedPage.getByRole('heading', { name: 'Failed Publish Draft' }),
-    ).toBeVisible();
+    // The page heading only: the side panel's Details tab names the post too.
+    await expect(authenticatedPage.getByTestId('page-header-title')).toHaveText(
+      'Failed Publish Draft',
+    );
     await expect(
       authenticatedPage.getByText('failed', { exact: true }).first(),
     ).toBeVisible();

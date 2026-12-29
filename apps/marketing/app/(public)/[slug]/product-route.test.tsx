@@ -7,10 +7,10 @@ import {
 } from 'react';
 import { describe, expect, it } from 'vitest';
 import ProductPageRoute, {
-  buildProductPageJsonLd,
   generateMetadata,
   generateStaticParams,
 } from './page';
+import ProductJsonLd, { buildProductPageJsonLd } from './product-json-ld';
 import { getProductBySlugCached } from './product-loader';
 
 const EMPTY_PARENT = Promise.resolve({}) as unknown as Parameters<
@@ -122,12 +122,15 @@ describe('generateMetadata', () => {
 });
 
 describe('ProductPageRoute', () => {
-  it('renders product and breadcrumb JSON-LD alongside the product page', async () => {
-    const element = await ProductPageRoute({
-      params: Promise.resolve({ slug: 'hire-agents' }),
-    });
+  it('renders product and breadcrumb JSON-LD', async () => {
+    const product = await getProductBySlugCached('hire-agents');
+    if (!product) {
+      throw new Error('Expected fixture product "hire-agents" to exist');
+    }
 
-    const [productJsonLd, breadcrumbJsonLd] = readJsonLdScripts(element) as [
+    const [productJsonLd, breadcrumbJsonLd] = readJsonLdScripts(
+      ProductJsonLd({ product }),
+    ) as [
       { '@type': string; name: string },
       { itemListElement: Array<{ name: string; position: number }> },
     ];

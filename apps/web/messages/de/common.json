@@ -189,15 +189,11 @@
         "description": "Beschreiben Sie Ihre Figur, generieren und genehmigen Sie ihr Referenz-Sheet und wählen Sie dann einen Namen und ein @Handle zum Speichern.",
         "title": "Neue Figur"
       },
-      "empty": "Erstellen Sie hier eine Figur und verwenden Sie sie dann mit @Handle im Studio oder im Agenten wieder.",
-      "emptyTitle": "Noch keine Figuren",
-      "noMatches": "Keine passenden Figuren",
       "errors": {
         "approveFailed": "Aus diesem Sheet konnte keine Figur erstellt werden.",
         "brandUnavailable": "Die ausgewählte Marke ist für diese Einstellungsseite nicht verfügbar.",
         "generateFailed": "Ein Figuren-Sheet konnte nicht generiert werden.",
         "invalidHandle": "Das Handle muss aus 2–32 Kleinbuchstaben, Ziffern, Bindestrichen oder Unterstrichen bestehen.",
-        "loadFailed": "Figuren konnten nicht geladen werden.",
         "missingName": "Zum Speichern einer Figur sind Name und Handle erforderlich."
       },
       "fields": {
@@ -212,7 +208,6 @@
       },
       "list": {
         "libraryColumn": "Bibliothek",
-        "title": "Figuren",
         "viewInLibrary": "In der Bibliothek ansehen",
         "viewInLibraryFor": "Mit {name} erstellte Assets in der Bibliothek ansehen",
         "actionsFor": "Weitere Aktionen für {name}"

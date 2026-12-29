@@ -1,14 +1,17 @@
 import { matchesDefaultVoice } from '@helpers/voice/default-voice-ref.helper';
+import { isSharedVoice } from '@helpers/voice/voice-brand.helper';
 import { logger } from '@services/core/logger.service';
 import type { VoiceLibraryRowItemProps } from '@/features/library/props/voice-library-row-item.props';
 import VoiceCatalogRow from './voice-catalog-row';
 
 export default function VoiceLibraryRowItem({
   brandDefaultContext,
+  isSharing,
   isVoiceRemovable,
   onDeleteVoice,
   onSaveBrandDefault,
   onSaveOrganizationDefault,
+  onShareVoice,
   orgDefaultContext,
   savingDefault,
   selectedBrandLabel,
@@ -23,6 +26,7 @@ export default function VoiceLibraryRowItem({
       isOrgDefault={isOrgDefault}
       isSavingBrandDefault={savingDefault === 'brand'}
       isSavingOrgDefault={savingDefault === 'org'}
+      isSharing={isSharing}
       onDelete={
         isVoiceRemovable(voice)
           ? () => {
@@ -46,6 +50,17 @@ export default function VoiceLibraryRowItem({
           logger.error('Failed to save organization default voice', error);
         });
       }}
+      onShare={
+        onShareVoice &&
+        voice.voiceSource === 'imported' &&
+        !isSharedVoice(voice)
+          ? () => {
+              onShareVoice(voice).catch((error) => {
+                logger.error('Failed to share voice', error);
+              });
+            }
+          : null
+      }
       selectedBrandLabel={selectedBrandLabel}
       voice={voice}
     />

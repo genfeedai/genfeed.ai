@@ -238,6 +238,40 @@
       "content": "What people see",
       "delivery": "Audience and budget"
     },
+    "account": {
+      "title": "Ad account",
+      "label": "Which ad account is this ad for?",
+      "placeholder": "Choose an ad account",
+      "option": "{name} ({currency})",
+      "help": "This connection reaches several ad accounts. The ad is created in the one you choose, and its budget is in that account's currency."
+    },
+    "goal": {
+      "label": "Goal",
+      "SALES": {
+        "title": "Sales",
+        "description": "Meta shows the ad to people likely to buy on your site."
+      },
+      "TRAFFIC": {
+        "title": "Traffic",
+        "description": "Meta shows the ad to people likely to open your link."
+      }
+    },
+    "pixel": {
+      "label": "Tracking pixel",
+      "placeholder": "Choose a pixel",
+      "help": "Meta learns who buys from the purchases this pixel reports.",
+      "lastEvent": "Last event of any kind: {date}.",
+      "noEvent": "Meta reports no event from this pixel. Check that it works on your site first.",
+      "none": {
+        "title": "This ad account has no pixel",
+        "description": "A sales ad needs one to report purchases. Add a pixel to this ad account in Meta Events Manager, or choose Traffic."
+      },
+      "unavailable": {
+        "title": "Could not load the pixels of this ad account",
+        "description": "A sales ad needs one. Try again, or choose Traffic.",
+        "retry": "Try again"
+      }
+    },
     "mediaHelp": "Choose 1 to 10 images or videos. Every image or video is combined with every headline and text.",
     "name": "Name",
     "nameHelp": "Only you see this name.",
@@ -256,6 +290,7 @@
       "ISSUES_ELECTIONS_POLITICS": "Social issues, elections or politics"
     },
     "dailyBudget": "Daily budget ({currency})",
+    "budgetAccount": "Paid by {account} in {currency}.",
     "budgetHelp": "Meta accepts {minimum} a day or more for this ad account.",
     "countries": {
       "label": "Countries",
@@ -283,12 +318,15 @@
       "countries": "Choose 1 to 25 countries",
       "ages": "The oldest age must not be below the youngest",
       "tooMany": "This makes {count} ads. The most is {maximum}, so remove some media, headlines or texts.",
-      "duplicate": "This is already in the list"
+      "duplicate": "This is already in the list",
+      "goal": "Choose Sales or Traffic",
+      "pixel": "Choose a pixel"
     },
     "review": {
       "title": "{count, plural, one {Create this ad?} other {Create these # ads?}}",
       "description": "Everything is created paused. Nothing is spent until you turn it on in Meta Ads Manager.",
       "account": "Ad account",
+      "currency": "Currency",
       "ads": "Creates",
       "budget": "Budget",
       "budgetValue": "{amount} a day in total, once you turn it on",

@@ -713,18 +713,19 @@ describe('ReplicateService (coverage)', () => {
 
   describe('transcribeAudio', () => {
     const whisperOutput = {
-      language: 'en',
+      detected_language: 'en',
       segments: [
         { end: 2.5, start: 0, text: 'Hello world' },
         { end: 5.0, start: 2.5, text: 'How are you' },
       ],
-      text: 'Hello world How are you',
     };
 
     it('transcribes from a URL input', async () => {
-      const wait = vi
-        .fn()
-        .mockResolvedValue({ id: 'pred_asr', output: whisperOutput });
+      const wait = vi.fn().mockResolvedValue({
+        id: 'pred_asr',
+        status: 'succeeded',
+        output: whisperOutput,
+      });
       const create = vi.fn().mockResolvedValue({ id: 'pred_asr' });
       service.client = makeClient({
         predictions: { create, get: vi.fn() },
@@ -742,10 +743,10 @@ describe('ReplicateService (coverage)', () => {
       expect(create).toHaveBeenCalledWith(
         expect.objectContaining({
           input: expect.objectContaining({
-            audio: 'https://cdn.example.com/audio.mp3',
+            audio_file: 'https://cdn.example.com/audio.mp3',
           }),
           version:
-            '8099696689d249cf8b122d833c36ac3f75505c666a395ca40ef26f68e7d3d16e',
+            '655845d6190ef70573c669245f245892cd039df4b880a1e3a65852c09252f5cc',
         }),
       );
     });
@@ -753,7 +754,11 @@ describe('ReplicateService (coverage)', () => {
     it('transcribes from a Buffer input (mp3) and converts to data URI', async () => {
       const wait = vi.fn().mockResolvedValue({
         id: 'pred_buf',
-        output: { language: 'fr', segments: [], text: 'Bonjour' },
+        status: 'succeeded',
+        output: {
+          detected_language: 'fr',
+          segments: [{ end: 1, start: 0, text: 'Bonjour' }],
+        },
       });
       const create = vi.fn().mockResolvedValue({ id: 'pred_buf' });
       service.client = makeClient({
@@ -769,16 +774,20 @@ describe('ReplicateService (coverage)', () => {
       expect(result.text).toBe('Bonjour');
       const callInput = (create.mock.calls[0][0] as Record<string, unknown>)
         .input as Record<string, unknown>;
-      expect(typeof callInput.audio).toBe('string');
+      expect(typeof callInput.audio_file).toBe('string');
       expect(
-        (callInput.audio as string).startsWith('data:audio/mpeg;base64,'),
+        (callInput.audio_file as string).startsWith('data:audio/mpeg;base64,'),
       ).toBe(true);
     });
 
     it('transcribes from a Buffer with wav file and uses correct mime type', async () => {
       const wait = vi.fn().mockResolvedValue({
         id: 'pred_wav',
-        output: { language: 'en', segments: [], text: 'wav audio' },
+        status: 'succeeded',
+        output: {
+          detected_language: 'en',
+          segments: [{ end: 1, start: 0, text: 'wav audio' }],
+        },
       });
       const create = vi.fn().mockResolvedValue({ id: 'pred_wav' });
       service.client = makeClient({
@@ -797,14 +806,18 @@ describe('ReplicateService (coverage)', () => {
       const callInput = (create.mock.calls[0][0] as Record<string, unknown>)
         .input as Record<string, unknown>;
       expect(
-        (callInput.audio as string).startsWith('data:audio/wav;base64,'),
+        (callInput.audio_file as string).startsWith('data:audio/wav;base64,'),
       ).toBe(true);
     });
 
     it('adds language param when provided and not "auto"', async () => {
       const wait = vi.fn().mockResolvedValue({
         id: 'pred_lang',
-        output: { language: 'es', segments: [], text: 'Hola' },
+        status: 'succeeded',
+        output: {
+          detected_language: 'es',
+          segments: [{ end: 1, start: 0, text: 'Hola' }],
+        },
       });
       const create = vi.fn().mockResolvedValue({ id: 'pred_lang' });
       service.client = makeClient({
@@ -825,7 +838,11 @@ describe('ReplicateService (coverage)', () => {
     it('does NOT add language param when language is "auto"', async () => {
       const wait = vi.fn().mockResolvedValue({
         id: 'pred_auto',
-        output: { language: 'en', segments: [], text: 'Auto' },
+        status: 'succeeded',
+        output: {
+          detected_language: 'en',
+          segments: [{ end: 1, start: 0, text: 'Auto' }],
+        },
       });
       const create = vi.fn().mockResolvedValue({ id: 'pred_auto' });
       service.client = makeClient({
@@ -846,7 +863,11 @@ describe('ReplicateService (coverage)', () => {
     it('adds initial_prompt when prompt option is provided', async () => {
       const wait = vi.fn().mockResolvedValue({
         id: 'pred_prompt',
-        output: { language: 'en', segments: [], text: 'Technical speech' },
+        status: 'succeeded',
+        output: {
+          detected_language: 'en',
+          segments: [{ end: 1, start: 0, text: 'Technical speech' }],
+        },
       });
       const create = vi.fn().mockResolvedValue({ id: 'pred_prompt' });
       service.client = makeClient({
@@ -867,7 +888,8 @@ describe('ReplicateService (coverage)', () => {
     it('returns zero duration when segments array is empty', async () => {
       const wait = vi.fn().mockResolvedValue({
         id: 'pred_noseg',
-        output: { language: 'en', segments: [], text: 'Short' },
+        status: 'succeeded',
+        output: { detected_language: 'en', segments: [] },
       });
       service.client = makeClient({
         predictions: {
@@ -887,6 +909,7 @@ describe('ReplicateService (coverage)', () => {
     it('uses "unknown" for language and empty string for text when output fields are missing', async () => {
       const wait = vi.fn().mockResolvedValue({
         id: 'pred_empty_out',
+        status: 'succeeded',
         output: {},
       });
       service.client = makeClient({
@@ -942,7 +965,11 @@ describe('ReplicateService (coverage)', () => {
     it('handles unknown file extension with audio/mpeg fallback', async () => {
       const wait = vi.fn().mockResolvedValue({
         id: 'pred_unk',
-        output: { language: 'en', segments: [], text: 'Unknown ext' },
+        status: 'succeeded',
+        output: {
+          detected_language: 'en',
+          segments: [{ end: 1, start: 0, text: 'Unknown ext' }],
+        },
       });
       const create = vi.fn().mockResolvedValue({ id: 'pred_unk' });
       service.client = makeClient({
@@ -961,14 +988,18 @@ describe('ReplicateService (coverage)', () => {
       const callInput = (create.mock.calls[0][0] as Record<string, unknown>)
         .input as Record<string, unknown>;
       expect(
-        (callInput.audio as string).startsWith('data:audio/mpeg;base64,'),
+        (callInput.audio_file as string).startsWith('data:audio/mpeg;base64,'),
       ).toBe(true);
     });
 
     it('handles m4a extension correctly', async () => {
       const wait = vi.fn().mockResolvedValue({
         id: 'pred_m4a',
-        output: { language: 'en', segments: [], text: 'M4A test' },
+        status: 'succeeded',
+        output: {
+          detected_language: 'en',
+          segments: [{ end: 1, start: 0, text: 'M4A test' }],
+        },
       });
       const create = vi.fn().mockResolvedValue({ id: 'pred_m4a' });
       service.client = makeClient({
@@ -987,14 +1018,18 @@ describe('ReplicateService (coverage)', () => {
       const callInput = (create.mock.calls[0][0] as Record<string, unknown>)
         .input as Record<string, unknown>;
       expect(
-        (callInput.audio as string).startsWith('data:audio/mp4;base64,'),
+        (callInput.audio_file as string).startsWith('data:audio/mp4;base64,'),
       ).toBe(true);
     });
 
     it('confidence is always undefined (Whisper limitation)', async () => {
       const wait = vi.fn().mockResolvedValue({
         id: 'pred_conf',
-        output: { language: 'en', segments: [], text: 'hi' },
+        status: 'succeeded',
+        output: {
+          detected_language: 'en',
+          segments: [{ end: 1, start: 0, text: 'hi' }],
+        },
       });
       service.client = makeClient({
         predictions: {

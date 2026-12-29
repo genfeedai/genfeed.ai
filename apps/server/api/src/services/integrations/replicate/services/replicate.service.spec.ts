@@ -1245,15 +1245,15 @@ describe('ReplicateService', () => {
   });
 
   describe('transcribeAudio', () => {
-    it('reads the pinned Whisper transcription and detected language contract', async () => {
+    it('reads the WhisperX lines and detected language', async () => {
       const { service } = createHarness();
       wait.mockResolvedValueOnce({
         id: 'pred-whisper',
         output: {
-          detected_language: 'English',
-          transcription: 'Actual source transcript',
+          detected_language: 'en',
           segments: [{ start: 0, end: 3.5, text: 'Actual source transcript' }],
         },
+        status: 'succeeded',
       });
       await expect(
         service.transcribeAudio({
@@ -1261,7 +1261,7 @@ describe('ReplicateService', () => {
         }),
       ).resolves.toMatchObject({
         text: 'Actual source transcript',
-        language: 'English',
+        language: 'en',
         duration: 3.5,
       });
       expect(predictionsCreate.mock.calls[0][0]).not.toHaveProperty('model');
@@ -1271,7 +1271,11 @@ describe('ReplicateService', () => {
       const { service } = createHarness();
       wait.mockResolvedValueOnce({
         id: 'pred-1',
-        output: { language: 'en', text: 'hello there' },
+        status: 'succeeded',
+        output: {
+          detected_language: 'en',
+          segments: [{ end: 1, start: 0, text: 'hello there' }],
+        },
       });
 
       const result = await service.transcribeAudio({
@@ -1279,22 +1283,25 @@ describe('ReplicateService', () => {
       });
 
       expect(predictionsCreate).toHaveBeenCalledWith({
-        input: { audio: 'https://cdn.test/a.mp3' },
+        input: { align_output: true, audio_file: 'https://cdn.test/a.mp3' },
         version:
-          '8099696689d249cf8b122d833c36ac3f75505c666a395ca40ef26f68e7d3d16e',
+          '655845d6190ef70573c669245f245892cd039df4b880a1e3a65852c09252f5cc',
       });
       expect(result).toEqual({
-        confidence: undefined,
-        duration: 0,
+        duration: 1,
         language: 'en',
-        segments: undefined,
+        segments: [{ end: 1, start: 0, text: 'hello there' }],
         text: 'hello there',
       });
     });
 
     it('encodes a buffer as a data URI using the filename mime type', async () => {
       const { service } = createHarness();
-      wait.mockResolvedValueOnce({ id: 'pred-1', output: {} });
+      wait.mockResolvedValueOnce({
+        id: 'pred-1',
+        status: 'succeeded',
+        output: {},
+      });
 
       await service.transcribeAudio({
         audio: {
@@ -1304,14 +1311,18 @@ describe('ReplicateService', () => {
         },
       });
 
-      expect(predictionsCreate.mock.calls[0][0].input.audio).toBe(
+      expect(predictionsCreate.mock.calls[0][0].input.audio_file).toBe(
         `data:audio/wav;base64,${Buffer.from('abc').toString('base64')}`,
       );
     });
 
     it('defaults to audio/mpeg for an unknown extension', async () => {
       const { service } = createHarness();
-      wait.mockResolvedValueOnce({ id: 'pred-1', output: {} });
+      wait.mockResolvedValueOnce({
+        id: 'pred-1',
+        status: 'succeeded',
+        output: {},
+      });
 
       await service.transcribeAudio({
         audio: {
@@ -1321,7 +1332,7 @@ describe('ReplicateService', () => {
         },
       });
 
-      expect(predictionsCreate.mock.calls[0][0].input.audio).toContain(
+      expect(predictionsCreate.mock.calls[0][0].input.audio_file).toContain(
         'data:audio/mpeg;base64,',
       );
     });
@@ -1344,7 +1355,11 @@ describe('ReplicateService', () => {
 
     it('forwards an explicit language and prompt', async () => {
       const { service } = createHarness();
-      wait.mockResolvedValueOnce({ id: 'pred-1', output: {} });
+      wait.mockResolvedValueOnce({
+        id: 'pred-1',
+        status: 'succeeded',
+        output: {},
+      });
 
       await service.transcribeAudio({
         audio: { type: 'url', url: 'https://cdn.test/a.mp3' },
@@ -1353,7 +1368,8 @@ describe('ReplicateService', () => {
       });
 
       expect(predictionsCreate.mock.calls[0][0].input).toEqual({
-        audio: 'https://cdn.test/a.mp3',
+        align_output: true,
+        audio_file: 'https://cdn.test/a.mp3',
         initial_prompt: 'context',
         language: 'fr',
       });
@@ -1361,7 +1377,11 @@ describe('ReplicateService', () => {
 
     it('omits the language parameter when set to auto', async () => {
       const { service } = createHarness();
-      wait.mockResolvedValueOnce({ id: 'pred-1', output: {} });
+      wait.mockResolvedValueOnce({
+        id: 'pred-1',
+        status: 'succeeded',
+        output: {},
+      });
 
       await service.transcribeAudio({
         audio: { type: 'url', url: 'https://cdn.test/a.mp3' },
@@ -1377,12 +1397,12 @@ describe('ReplicateService', () => {
       const { service } = createHarness();
       wait.mockResolvedValueOnce({
         id: 'pred-1',
+        status: 'succeeded',
         output: {
           segments: [
             { end: 2, start: 0, text: 'a' },
             { end: 7.5, start: 2, text: 'b' },
           ],
-          text: 'ab',
         },
       });
 
@@ -1394,9 +1414,46 @@ describe('ReplicateService', () => {
       expect(result.segments).toHaveLength(2);
     });
 
+    it('keeps the source spacing and the full length when lines are cut', async () => {
+      const { service } = createHarness();
+      const output = {
+        detected_language: 'ja',
+        segments: [
+          {
+            end: 30,
+            start: 0,
+            text: '今日は。元気',
+            words: [...'今日は。元気'].map((word, index) => ({
+              end: index + 1,
+              start: index,
+              word,
+            })),
+          },
+        ],
+      };
+      wait.mockResolvedValue({ id: 'pred-1', output, status: 'succeeded' });
+      const audio = { type: 'url' as const, url: 'https://cdn.test/a.mp3' };
+
+      const lines = await service.transcribeAudio({ audio });
+      expect(lines).toMatchObject({ duration: 30, text: '今日は。元気' });
+      expect(lines.segments).toHaveLength(2);
+
+      const passages = await service.transcribeAudio({
+        audio,
+        segmentation: 'passages',
+      });
+      expect(passages.segments).toEqual([
+        { end: 30, start: 0, text: '今日は。元気' },
+      ]);
+    });
+
     it('defaults missing transcript fields', async () => {
       const { service } = createHarness();
-      wait.mockResolvedValueOnce({ id: 'pred-1', output: {} });
+      wait.mockResolvedValueOnce({
+        id: 'pred-1',
+        status: 'succeeded',
+        output: {},
+      });
 
       const result = await service.transcribeAudio({
         audio: { type: 'url', url: 'https://cdn.test/a.mp3' },

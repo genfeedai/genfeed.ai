@@ -543,7 +543,7 @@ export const SERIALIZER_PROJECTIONS: Record<string, readonly string[]> = {
   'vote:Vote': ['entity'],
   'ad-watched-advertiser:AdWatchedAdvertiser': [],
   'creative-pattern:CreativePattern': [],
-  'workflow:Workflow': ['cloudSync', 'key', 'nextRunAt', 'tasks'],
+  'workflow:Workflow': ['key', 'nextRunAt', 'tasks'],
   'agent-thread:AgentThread': [
     // Computed per viewer from ownership and live shares (#9936).
     'accessLevel',

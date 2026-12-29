@@ -11,6 +11,8 @@ import {
   type DefaultVoiceRef,
   matchesDefaultVoice,
 } from '@helpers/voice/default-voice-ref.helper';
+import { isSharedVoice } from '@helpers/voice/voice-brand.helper';
+import { getVoiceName } from '@helpers/voice/voice-name.helper';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
@@ -31,6 +33,7 @@ import { useIsAppAvailable } from '@/components/shell/use-available-rail-apps';
 import IngredientsLayout from '@/features/ingredients/layout/ingredients-layout';
 import type { SelectedBrandState } from '@/features/library/props/library-voices-page.props';
 import { useVoiceCatalog } from '@/features/library/voices/hooks/use-voice-catalog';
+import { useCanManageOrganization } from '@/features/settings/access/use-can-manage-organization';
 import { useOrganization } from '@/hooks/data/organization/use-organization/use-organization';
 import ElevenLabsAccountVoicesDialog from './elevenlabs-account-voices-dialog';
 import VoiceCatalogList from './voice-catalog-list';
@@ -60,7 +63,10 @@ function LibraryVoicesContent({ scope }: { scope: PageScope }) {
   const settingsModalHref = useSettingsModalHref();
   const isAgentAvailable = useIsAppAvailable('agent');
   const translateAccountVoices = useTranslations('pages.library.accountVoices');
+  const translateAsset = useTranslations('ui.assetLabel');
+  const translateShare = useTranslations('pages.library.shareVoice');
   const translateTotal = useTranslations('ui.listTotals');
+  const canManageOrganization = useCanManageOrganization();
   const { organizationId, refreshBrands, selectedBrand } = useBrand();
   const { brandId } = useCollectionScope();
   const selectedBrandState = selectedBrand as SelectedBrandState | undefined;
@@ -86,6 +92,7 @@ function LibraryVoicesContent({ scope }: { scope: PageScope }) {
 
   const [isSavingOrgDefault, setIsSavingOrgDefault] = useState(false);
   const [isSavingBrandDefault, setIsSavingBrandDefault] = useState(false);
+  const [sharingVoiceId, setSharingVoiceId] = useState<string | null>(null);
   const [isAccountImportOpen, setIsAccountImportOpen] = useState(false);
 
   // The `?provider=` filter key is product language and may be lower-cased in a
@@ -320,6 +327,35 @@ function LibraryVoicesContent({ scope }: { scope: PageScope }) {
     ],
   );
 
+  const handleShareVoice = useCallback(
+    async (voice: Voice) => {
+      setSharingVoiceId(voice.id);
+
+      try {
+        const service = await getVoicesService();
+        await service.shareImportedVoice(voice.id);
+        notifications.success(
+          translateShare('success', {
+            name: getVoiceName(voice) || translateAsset('untitledVoice'),
+          }),
+        );
+        await refreshVoices();
+      } catch (error) {
+        logger.error('Failed to share voice', error);
+        notifications.error(translateShare('error'));
+      } finally {
+        setSharingVoiceId(null);
+      }
+    },
+    [
+      getVoicesService,
+      notifications,
+      refreshVoices,
+      translateAsset,
+      translateShare,
+    ],
+  );
+
   const orgDefaultContext = useMemo(
     () => ({
       defaultVoiceId: settings?.defaultVoiceId,
@@ -401,10 +437,15 @@ function LibraryVoicesContent({ scope }: { scope: PageScope }) {
             <VoiceLibraryRowItem
               key={voice.id}
               brandDefaultContext={brandDefaultContext}
-              isVoiceRemovable={isVoiceRemovable}
+              isSharing={sharingVoiceId === voice.id}
+              isVoiceRemovable={(row) =>
+                isVoiceRemovable(row) &&
+                (canManageOrganization || !isSharedVoice(row))
+              }
               onDeleteVoice={handleDeleteVoice}
               onSaveBrandDefault={selectedBrandState ? saveBrandDefault : null}
               onSaveOrganizationDefault={saveOrganizationDefault}
+              onShareVoice={canManageOrganization ? handleShareVoice : null}
               orgDefaultContext={orgDefaultContext}
               savingDefault={
                 isSavingBrandDefault

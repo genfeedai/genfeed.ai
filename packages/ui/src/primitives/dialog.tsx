@@ -164,10 +164,12 @@ function DialogWindow({
   return (
     <DialogWindowContext value={slot}>
       <TopWindowDialogContext value={top}>
-        <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
+        {/* Stacked by the grid, not by position: a pane of the page that covers
+            the whole modal on a phone must still be placed against the modal. */}
+        <div className="grid min-h-0 min-w-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] overflow-hidden">
           <div
             className={cn(
-              'flex min-h-0 min-w-0 flex-1',
+              'col-start-1 row-start-1 flex min-h-0 min-w-0',
               topId !== null && 'invisible',
             )}
             data-testid="dialog-window-page"
@@ -177,7 +179,7 @@ function DialogWindow({
           </div>
           <div
             className={cn(
-              'absolute inset-0 overflow-y-auto overscroll-contain',
+              'relative col-start-1 row-start-1 min-h-0 min-w-0 overflow-y-auto overscroll-contain',
               topId === null && 'hidden',
             )}
             data-testid="dialog-window-outlet"

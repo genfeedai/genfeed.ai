@@ -170,6 +170,16 @@ export class VoicesService extends IngredientsService<Voice> {
     );
   }
 
+  /** Lets every brand of the organization use an imported voice. */
+  async shareImportedVoice(id: string): Promise<Voice> {
+    return this.executeWithErrorHandling(
+      `POST /voices/imported/${id}/share`,
+      this.instance
+        .post<JsonApiResponseDocument>(`/imported/${id}/share`)
+        .then((res) => this.mapOne(res.data)),
+    );
+  }
+
   /** Removes the local reference; the ElevenLabs voice is untouched. */
   async unlinkImportedVoice(id: string): Promise<Voice> {
     return this.executeWithErrorHandling(

@@ -721,11 +721,11 @@ export class SocialInboxIngestionService {
 
   private linkedInPorts() {
     return {
-      countExistingMessages: (query: {
+      countReceivedMessages: (query: {
         organizationId: string;
         platform: string;
         postId: string;
-      }) => this.countExistingMessages(query),
+      }) => this.countReceivedMessages(query),
       findConnectedCredentials: (
         inboxScope: SocialInboxScope,
         platform: PrismaCredentialPlatform,
@@ -829,9 +829,9 @@ export class SocialInboxIngestionService {
     input: InboundSocialMessageInput,
     knownMessage: SocialMessageDocument | undefined,
     knownConversation: SocialConversationDocument | undefined,
-  ): Promise<string> {
+  ): Promise<Pick<SocialMessageDocument, 'conversationId' | 'direction'>> {
     if (knownMessage?.direction === SocialMessageDirection.OUTBOUND) {
-      return knownMessage.conversationId;
+      return knownMessage;
     }
     if (knownMessage && knownConversation) {
       // A queued trigger is settled; anything else is tried again.
@@ -842,10 +842,10 @@ export class SocialInboxIngestionService {
       ) {
         await this.queueCommentTrigger(input, knownMessage, knownConversation);
       }
-      return knownConversation.id;
+      return knownMessage;
     }
 
-    return (await this.ingestInboundMessage(input)).conversationId;
+    return this.ingestInboundMessage(input);
   }
 
   private async ingestBatch(
@@ -878,15 +878,17 @@ export class SocialInboxIngestionService {
     );
     for (const item of ordered) {
       const isNewConversation = !existing.conversationIds.has(item.threadId);
-      const isNewMessage = !existing.messageIds.has(item.messageId);
 
-      const conversationId = await this.ingestSyncedMessage(
+      const { conversationId, direction } = await this.ingestSyncedMessage(
         item.input,
         existing.messagesByExternalId.get(item.messageId),
         existing.conversationsByExternalId.get(item.threadId),
       );
 
-      if (isNewMessage) {
+      // The brand's own reply, recognised only now, is not a new comment: a
+      // sync that reads on until it finds one must not stop at it.
+      if (direction === SocialMessageDirection.OUTBOUND) continue;
+      if (!existing.messageIds.has(item.messageId)) {
         counts.messagesCreated++;
         existing.messageIds.add(item.messageId);
         createdMessages?.push({
@@ -952,13 +954,15 @@ export class SocialInboxIngestionService {
     return latest?.externalMessageId ?? undefined;
   }
 
-  private async countExistingMessages(query: {
+  /** A reply the brand wrote says nothing about how far the sync got. */
+  private async countReceivedMessages(query: {
     organizationId: string;
     platform: string;
     postId: string;
   }): Promise<number> {
     return this.prisma.socialMessage.count({
       where: scopedWhere(query.organizationId, {
+        direction: SocialMessageDirection.INBOUND,
         platform: query.platform,
         postId: query.postId,
       }),

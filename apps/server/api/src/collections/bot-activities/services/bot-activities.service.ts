@@ -167,6 +167,10 @@ export class BotActivitiesService extends BaseService<
   private async patchActivity(
     where: Record<string, unknown>,
     patch: Record<string, unknown>,
+    columns: Pick<
+      Prisma.BotActivityUncheckedUpdateInput,
+      'socialMessageId'
+    > = {},
   ): Promise<BotActivityDocument | null> {
     const existing = await this.prisma.botActivity.findFirst({
       where,
@@ -182,6 +186,7 @@ export class BotActivitiesService extends BaseService<
       : {};
     const updated = await this.prisma.botActivity.update({
       data: {
+        ...columns,
         data: toPrismaJson({
           ...currentData,
           ...patch,
@@ -460,6 +465,8 @@ export class BotActivitiesService extends BaseService<
       dmText?: string;
       errorMessage?: string;
       completedAt?: Date;
+      /** The reply as stored in `SocialMessage`. */
+      socialMessageId?: string;
     },
   ): Promise<BotActivityDocument | null> {
     const update: Record<string, unknown> = {};
@@ -495,7 +502,13 @@ export class BotActivitiesService extends BaseService<
       update.processedAt = updateData.completedAt;
     }
 
-    return this.patchActivity(scopedWhere(organizationId, { id }), update);
+    return this.patchActivity(
+      scopedWhere(organizationId, { id }),
+      update,
+      updateData.socialMessageId
+        ? { socialMessageId: updateData.socialMessageId }
+        : {},
+    );
   }
 
   private manualReplyWhere(

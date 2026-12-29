@@ -381,13 +381,9 @@
     "elements": {
       "actions": {
         "edit": "Bearbeiten",
-        "editFor": "{name} bearbeiten",
-        "remove": "Entfernen",
-        "removeFor": "{name} entfernen"
+        "remove": "Entfernen"
       },
       "columns": {
-        "files": "Referenzdateien",
-        "name": "Name",
         "type": "Typ"
       },
       "create": {
@@ -399,13 +395,9 @@
         "save": "Änderungen speichern",
         "title": "Element bearbeiten"
       },
-      "empty": "Bewahren Sie hier die Orte, Stile und Requisiten auf, die diese Marke wiederverwendet, jeweils mit Beschreibung und Referenzdateien.",
-      "emptyTitle": "Noch keine Elemente",
-      "noMatches": "Keine passenden Elemente",
       "errors": {
         "createFailed": "Das Element konnte nicht erstellt werden. Prüfen Sie, ob das Handle in dieser Marke eindeutig ist, und versuchen Sie es erneut.",
         "invalidHandle": "Das Handle muss aus 2–32 Zeichen bestehen: Kleinbuchstaben, Ziffern, Bindestriche oder Unterstriche.",
-        "loadFailed": "Elemente konnten nicht geladen werden",
         "missingName": "Ein Name ist erforderlich.",
         "removeFailed": "Das Element konnte nicht entfernt werden. Versuchen Sie es erneut.",
         "updateFailed": "Das Element konnte nicht gespeichert werden. Prüfen Sie, ob das Handle in dieser Marke eindeutig ist, und versuchen Sie es erneut."
@@ -424,13 +416,11 @@
         "add": "Aus der Bibliothek hinzufügen",
         "cover": "Cover",
         "count": "{count} von {max} Bildern. Verknüpft, nie kopiert. Das erste ist das Cover.",
-        "empty": "Noch keine Dateien.",
         "galleryTitle": "Referenzdateien hinzufügen",
         "imageAlt": "Referenzdatei {position} von {name}",
         "limit": "Ein Element kann bis zu {max} Dateien haben. Entfernen Sie eine, um eine weitere hinzuzufügen.",
         "moveDown": "Datei {position} nach unten verschieben",
         "moveUp": "Datei {position} nach oben verschieben",
-        "more": "+{count}",
         "remove": "Datei {position} entfernen",
         "title": "Referenzdateien"
       },
@@ -447,8 +437,13 @@
         "PROP": "Requisit",
         "STYLE": "Stil"
       },
-      "removed": "{name} entfernt.",
-      "title": "Elemente"
+      "removed": "{name} entfernt."
+    },
+    "list": {
+      "empty": "Erstellen Sie eine Figur oder speichern Sie die Orte, Stile und Requisiten, die diese Marke wiederverwendet. Verwenden Sie sie jeweils mit ihrem @Handle.",
+      "emptyTitle": "Noch keine Referenzen",
+      "loadFailed": "Referenzen konnten nicht geladen werden",
+      "noMatches": "Keine passenden Referenzen"
     }
   },
   "overview": {
@@ -851,5 +846,11 @@
     "thumbnails": "Vorschaubilder",
     "showAsset": "{name} ansehen",
     "navigation": "Medienvorschau. Mit den Pfeiltasten links und rechts blättern."
+  },
+  "shareVoice": {
+    "action": "Für alle Marken freigeben",
+    "badge": "Alle Marken",
+    "success": "{name} ist jetzt für alle Marken verfügbar.",
+    "error": "Diese Stimme konnte nicht freigegeben werden."
   }
 }

@@ -652,6 +652,7 @@ export class AuthorReplyLoopService implements OnModuleInit {
         authorUsername: state.request.commentAuthor,
         createdAt: new Date(),
         id: state.request.commentId,
+        rootContentId: state.request.parentPostId,
         text: state.request.commentText,
       },
       replyText,

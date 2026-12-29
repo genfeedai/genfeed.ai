@@ -8,6 +8,7 @@ import {
   listMetaDraftAds,
   META_DRAFT_MAX_ADS,
   META_DRAFT_TIME_LIMIT_STEP,
+  type MetaDraftGoal,
 } from '@genfeedai/contracts/constants/meta-draft-ads.constant';
 import type {
   MetaDraftDefaults,
@@ -27,6 +28,7 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { isAxiosError } from 'axios';
+import type { CreateAdSetParams } from '../interfaces/meta-ads.interface';
 import { declaredSpecialAdCategories } from '../utils/meta-campaign.util';
 import { assertMetaDraftAges } from '../utils/meta-draft-delivery.util';
 import { MetaAdsService } from './meta-ads.service';
@@ -49,6 +51,20 @@ type Progress = {
 const TIME_LIMIT_MS = 20_000;
 const ACCOUNT = /^act_[0-9]+$/;
 const COUNTRY = /^[A-Z]{2}$/;
+/**
+ * What Meta calls each goal.
+ * https://developers.facebook.com/docs/marketing-api/reference/ad-campaign-group
+ */
+const GOALS: Record<
+  MetaDraftGoal,
+  { objective: string; optimizationGoal: string }
+> = {
+  SALES: {
+    objective: 'OUTCOME_SALES',
+    optimizationGoal: 'OFFSITE_CONVERSIONS',
+  },
+  TRAFFIC: { objective: 'OUTCOME_TRAFFIC', optimizationGoal: 'LINK_CLICKS' },
+};
 
 function digest(values: unknown[]) {
   return createHash('sha256').update(JSON.stringify(values)).digest('hex');
@@ -133,13 +149,18 @@ export class MetaLibraryDraftService {
     private readonly meta: MetaAdsService,
   ) {}
 
-  defaults(
+  async defaults(
     { accessToken }: Pick<Context, 'accessToken'>,
     adAccountId: string,
   ): Promise<MetaDraftDefaults> {
     if (!ACCOUNT.test(adAccountId))
       throw new BadRequestException('A Meta ad account is required.');
-    return this.meta.draftDefaults(accessToken, adAccountId);
+    const [defaults, pixels] = await Promise.all([
+      this.meta.draftDefaults(accessToken, adAccountId),
+      // Only a sales ad needs a pixel, so other ads can go on without the list.
+      this.meta.listAdPixels(accessToken, adAccountId).catch(() => undefined),
+    ]);
+    return { ...defaults, ...(pixels && { pixels }) };
   }
 
   async create(
@@ -147,13 +168,15 @@ export class MetaLibraryDraftService {
     input: MetaLibraryDraftDto,
   ): Promise<MetaLibraryDraftResult> {
     const { accessToken: token } = ctx;
-    const { adAccountId: account, name, linkUrl } = input;
+    const { adAccountId: account, goal, name, linkUrl } = input;
     const startedAt = Date.now();
     const specialAdCategories = declaredSpecialAdCategories(
       input.specialAdCategories,
     );
     if (input.delivery)
       assertMetaDraftAges(input.delivery, input.specialAdCategories);
+    if (goal !== 'SALES' && input.pixelId)
+      throw new BadRequestException('Only a sales ad takes a pixel.');
     checkUrl(linkUrl);
     const ads = await this.readAds(ctx, input);
     const { progress, save } = await this.open(ctx, input);
@@ -167,13 +190,16 @@ export class MetaLibraryDraftService {
         token,
         input,
       );
+      const promotedObject = progress.adSetId
+        ? undefined
+        : await this.promotedObject(token, input);
       if (!progress.campaignId) {
         await perform(
           'campaign',
           () =>
             this.meta.createCampaign(token, account, {
               name,
-              objective: 'OUTCOME_TRAFFIC',
+              objective: GOALS[goal].objective,
               specialAdCategories,
               specialAdCategoryCountries: countries,
               status: 'PAUSED',
@@ -192,7 +218,8 @@ export class MetaLibraryDraftService {
               name,
               campaignId,
               billingEvent: 'IMPRESSIONS',
-              optimizationGoal: 'LINK_CLICKS',
+              optimizationGoal: GOALS[goal].optimizationGoal,
+              promotedObject,
               dailyBudget,
               targeting: { ageMax, ageMin, geoLocations: { countries } },
             }),
@@ -288,6 +315,23 @@ export class MetaLibraryDraftService {
     return { countries: [country], dailyBudget: minDailyBudget };
   }
 
+  /** The purchases to aim for, once the ad account itself lists the pixel. */
+  private async promotedObject(
+    token: string,
+    { adAccountId, goal, pixelId }: MetaLibraryDraftDto,
+  ): Promise<CreateAdSetParams['promotedObject']> {
+    if (goal !== 'SALES') return undefined;
+    const pixels = await this.meta.listAdPixels(token, adAccountId);
+    const pixel = pixels.find(({ id }) => id === pixelId);
+    if (!pixel)
+      throw new BadRequestException(
+        pixels.length === 0
+          ? 'This ad account has no pixel, so it cannot aim for sales.'
+          : `This ad account cannot use that pixel. Choose one of: ${pixels.map(({ id, name }) => `${name} (${id})`).join(', ')}.`,
+      );
+    return { customEventType: 'PURCHASE', pixelId: pixel.id };
+  }
+
   private id(value: string | undefined) {
     if (!value) throw new Error('Missing Meta reference.');
     return value;
@@ -366,6 +410,8 @@ export class MetaLibraryDraftService {
       body,
       linkUrl,
       specialAdCategories,
+      goal,
+      pixelId,
       delivery,
       extraHeadlines,
       extraBodies,
@@ -386,6 +432,8 @@ export class MetaLibraryDraftService {
       body,
       linkUrl,
       [...specialAdCategories].sort(),
+      goal,
+      pixelId ?? null,
       ...(delivery
         ? [
             delivery.dailyBudget,

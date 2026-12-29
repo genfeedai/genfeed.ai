@@ -75,7 +75,7 @@
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/editor/[id]/useEditorPageContent.ts": 7,
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/library/captions/captions-list.tsx": 1,
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/library/references/use-character-grants.ts": 1,
-    "apps/web/app/(protected)/[orgSlug]/[brandSlug]/library/references/use-characters-page.ts": 2,
+    "apps/web/app/(protected)/[orgSlug]/[brandSlug]/library/references/use-characters-page.ts": 1,
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/library/voices/elevenlabs-account-voices-dialog.tsx": 1,
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/library/voices/library-voices-page.tsx": 1,
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/messages/messages-surface-adapter.tsx": 1,

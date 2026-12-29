@@ -527,7 +527,7 @@ describe('MediaLocalizationService', () => {
             transcriptSource: 'provided-script',
             suppliedScript: 'Hola Genfeed',
             usage: expect.objectContaining({
-              transcription: { modelId: 'openai/whisper', calls: 0 },
+              transcription: { modelId: 'victor-upmeet/whisperx', calls: 0 },
               synthesis: expect.objectContaining({
                 calls: 1,
                 characters: 12,

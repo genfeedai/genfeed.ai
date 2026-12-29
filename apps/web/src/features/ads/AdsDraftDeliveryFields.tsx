@@ -21,6 +21,7 @@ const AGES = Array.from(
 
 /** Who sees the ad and what it may cost a day. */
 export default function AdsDraftDeliveryFields({
+  accountName,
   currency,
   draft,
   errors,
@@ -88,7 +89,12 @@ export default function AdsDraftDeliveryFields({
       </div>
       <Field
         error={errorFor('dailyBudget')}
-        helpText={minimum && translate('budgetHelp', { minimum })}
+        helpText={[
+          translate('budgetAccount', { account: accountName, currency }),
+          minimum && translate('budgetHelp', { minimum }),
+        ]
+          .filter(Boolean)
+          .join(' ')}
         htmlFor="ads-create-budget"
         isRequired
         label={translate('dailyBudget', { currency })}

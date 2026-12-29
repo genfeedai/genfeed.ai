@@ -1,3 +1,4 @@
+import { META_DRAFT_GOAL_LABELS } from '@genfeedai/contracts/constants/meta-draft-ads.constant';
 import { META_SPECIAL_AD_CATEGORY_LABELS } from '@genfeedai/contracts/constants/meta-special-ad-category.constant';
 import type { AdWriteFact } from '../interfaces/ad-write-fact.interface';
 
@@ -8,6 +9,8 @@ import type { AdWriteFact } from '../interfaces/ad-write-fact.interface';
 const AD_WRITE_FACT_LABELS: Record<string, Record<string, string>> = {
   create_ads_meta_draft: {
     specialAdCategories: 'Special ad category',
+    goal: 'Goal',
+    pixelId: 'Pixel',
     adAccountId: 'Ad account',
     name: 'Name',
     headline: 'Headline',
@@ -53,6 +56,11 @@ function categoryValue(value: unknown): string {
     : '';
 }
 
+function goalValue(value: unknown): string {
+  const labels: Record<string, string> = META_DRAFT_GOAL_LABELS;
+  return labels[String(value)] ?? factValue(value);
+}
+
 /** The facts of an ad account write, or null for any other tool. */
 export function describeAdWrite(
   toolName: string,
@@ -64,7 +72,9 @@ export function describeAdWrite(
     const value =
       key === 'specialAdCategories'
         ? categoryValue(args[key])
-        : factValue(args[key]);
+        : key === 'goal'
+          ? goalValue(args[key])
+          : factValue(args[key]);
     return value ? [{ label, value }] : [];
   });
 }
