@@ -426,6 +426,38 @@ describe('AgentMessagesService', () => {
       expect(world.messages()).toEqual([]);
     });
 
+    it('leaves out the draft the run replaced before it answered', async () => {
+      world.row('post', 'post-1').isDeleted = true;
+      await settle({
+        ...REPLY,
+        metadata: {
+          ...REPLY.metadata,
+          artifactReferences: [
+            postReference('post-1'),
+            postReference('post-2'),
+          ],
+        },
+      });
+      expect(world.messages()).toMatchObject([
+        {
+          artifactReferences: [{ recordId: 'post-2' }],
+          content: 'Final answer',
+          metadata: { artifactReferences: [{ recordId: 'post-2' }] },
+        },
+      ]);
+    });
+
+    it.each([
+      ['another organization', 'post-of-org-2'],
+      ['another brand', 'post-of-brand-2'],
+    ])('still refuses a deleted post of %s', async (_whose, postId) => {
+      world.row('post', postId).isDeleted = true;
+      await expect(
+        settle({ ...REPLY, artifactReferences: [postReference(postId)] }),
+      ).rejects.toThrow();
+      expect(world.messages()).toEqual([]);
+    });
+
     it('keeps the first reply when the round is delivered again', async () => {
       await settle();
       await settle({ ...REPLY, content: 'Second answer' }, 80);
