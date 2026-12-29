@@ -145,20 +145,10 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/slack/src/services/slack-bot-handlers.spec.ts',
   'apps/server/telegram/src/services/__tests__/telegram-bot-handlers.spec.ts',
   'apps/server/telegram/src/services/__tests__/telegram-bot-manager.service.spec.ts',
-  'apps/server/workers/src/crons/ingredients/cron.ingredients.service.spec.ts',
-  'apps/server/workers/src/crons/tiktok/cron.tiktok-status.service.spec.ts',
-  'apps/server/workers/src/monitoring/queue-health-monitor.service.spec.ts',
-  'apps/server/workers/src/monitoring/queue-metrics.service.spec.ts',
   // keep: Which key polls the provider and how the generation is finalized, failed or retained (BYOK funding) is the behaviour.
   'apps/server/workers/src/processors/api/queues/replicate-poll/replicate-poll.processor.spec.ts',
   // keep: The sweep's effects (fail, silently cancel, leave alone, record the thread status) land on the queue and the execution store, not in a return value.
   'apps/server/workers/src/scheduling/pending-workflow-execution-reconcile.service.spec.ts',
-  'apps/server/workers/src/scheduling/platform-schedule-registry.service.spec.ts',
-  'apps/server/workers/src/scheduling/platform-workflow-schedules.service.spec.ts',
-  'apps/server/workers/src/services/post-repeat-scheduler.service.spec.ts',
-  'apps/server/workers/src/services/release-recurrence-materializer.service.spec.ts',
-  'apps/server/workers/src/services/scheduled-post-workflow.service.spec.ts',
-  'apps/server/workers/src/services/thread-comment-delivery.service.spec.ts',
   // keep: Initialization order is the behaviour: the SDK loads after idle and held errors are replayed to it.
   'apps/marketing/src/sentry/deferred-sentry.test.ts',
   // keep: Each stream event's contract is the store action and timer it triggers; the handlers return nothing.
