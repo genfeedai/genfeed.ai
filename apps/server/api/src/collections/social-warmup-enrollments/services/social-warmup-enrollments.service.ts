@@ -209,6 +209,8 @@ export class SocialWarmupEnrollmentsService {
       where: scopedWhere(context.organizationId, {
         brandId: context.brandId,
         id: { in: docs.map((doc) => doc.credentialId) },
+        // A disconnected channel is a deleted row; its warm-up still reads it.
+        isDeleted: undefined,
       }),
     });
     const credentialById = new Map(
@@ -360,6 +362,7 @@ export class SocialWarmupEnrollmentsService {
       where: scopedWhere(params.organizationId, {
         brandId: enrollment.brandId,
         id: enrollment.credentialId,
+        isDeleted: undefined,
       }),
     });
     const hydrated = await this.hydrateEnrollment(
@@ -607,6 +610,7 @@ export class SocialWarmupEnrollmentsService {
       where: scopedWhere(context.organizationId, {
         brandId: context.brandId,
         id: enrollment.credentialId,
+        isDeleted: undefined,
       }),
     });
     assertPlatformAvailable(credential?.platform);

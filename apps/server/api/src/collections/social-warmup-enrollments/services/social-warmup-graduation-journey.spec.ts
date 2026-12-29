@@ -60,6 +60,8 @@ function matches(
   }
 
   for (const [key, value] of Object.entries(where)) {
+    // As in Prisma, a condition left undefined asks for nothing.
+    if (value === undefined) continue;
     if (key === 'AND' || key === 'OR') {
       const branches = value as Record<string, unknown>[];
       const hit =
