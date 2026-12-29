@@ -23,6 +23,10 @@ export type SchedulerReadinessTarget = {
 
 const DEFAULT_APP_URL = 'https://app.genfeed.ai';
 
+// Far more replies than a release has. The worker counts them all again before
+// it sends, so a longer thread is still never sent unpaid.
+const MAX_COUNTED_REPLIES = 500;
+
 @Traced()
 @Injectable()
 export class PostGroupReadinessService {
@@ -51,6 +55,7 @@ export class PostGroupReadinessService {
     if (xTargets.length === 0) return;
     const children = await tx.post.findMany({
       select: { description: true },
+      take: MAX_COUNTED_REPLIES,
       where: scopedWhere(organizationId, {
         isDeleted: false,
         parentId: { in: xTargets.map(({ id }) => id) },

@@ -27,7 +27,7 @@ export interface XPostingRefusal {
 }
 
 /** One post, reply or comment an action sends, with the text X receives. */
-export interface XPostToSend {
+interface XPostToSend {
   platform: unknown;
   text: string | null | undefined;
 }
