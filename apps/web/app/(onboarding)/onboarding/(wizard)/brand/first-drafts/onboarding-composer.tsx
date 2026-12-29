@@ -3,6 +3,7 @@
 import { AgentInputRequestOverlay } from '@genfeedai/agent/components/AgentInputRequestOverlay';
 import { AGENT_CONVERSATION_COMPOSER_FOOTER_CLASS } from '@genfeedai/agent/constants/conversation-layout.constant';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
+import { Textarea } from '@ui/primitives/textarea';
 import PromptBarComposer from '@ui/prompt-bars/components/shell/PromptBarComposer';
 import PromptBarSendButton from '@ui/prompt-bars/components/toolbar/PromptBarSendButton';
 import PromptBarToolbar from '@ui/prompt-bars/components/toolbar/PromptBarToolbar';
@@ -62,10 +63,11 @@ export default function OnboardingComposer({
         className="relative z-10"
         data-testid="onboarding-composer"
       >
-        <textarea
+        <Textarea
           aria-label={ariaLabel}
-          className="min-h-6 max-h-28 w-full resize-none bg-transparent text-sm leading-5 text-foreground outline-none placeholder:text-gray-800 disabled:opacity-50"
-          disabled={isBusy}
+          className="min-h-6 resize-none p-0 leading-5"
+          isDisabled={isBusy}
+          maxHeight={24}
           maxLength={maxLength}
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={(event) => {
@@ -78,6 +80,7 @@ export default function OnboardingComposer({
           placeholder={placeholder}
           rows={1}
           value={value}
+          variant="bare"
         />
 
         <PromptBarToolbar

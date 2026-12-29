@@ -128,7 +128,7 @@ export type OnboardingAnalyticsAnswer =
 export type OnboardingAnalyticsAnswerOutcome = 'chosen' | 'rejected';
 
 /** `returned_unpaid` is a member back from Stripe without a payment. */
-export type OnboardingAnalyticsCheckoutAction =
+type OnboardingAnalyticsCheckoutAction =
   | 'opened'
   | 'pay_pressed'
   | 'refused'
