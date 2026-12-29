@@ -33,7 +33,7 @@ export function createTrendFetchWorld() {
         if (statement === 'trend.create' && unsavable.has(String(topic)))
           throw new Error('database write failed with secret');
       },
-    }),
+    }) as object,
   );
   const logger = createMockLogger();
 

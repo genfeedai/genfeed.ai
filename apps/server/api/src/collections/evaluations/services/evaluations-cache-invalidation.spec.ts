@@ -291,7 +291,7 @@ describe('Evaluations: cached content reads (#4616)', () => {
       expect(world.judge.runs).toBe(1);
       // The charge of 2 and the one refund of it.
       expect(
-        charges(world).reduce((sum, amount) => sum + Number(amount), 0),
+        charges(world).reduce<number>((sum, amount) => sum + Number(amount), 0),
       ).toBe(4);
       expect(world.credits.wallet).toMatchObject({
         balance: 100,
