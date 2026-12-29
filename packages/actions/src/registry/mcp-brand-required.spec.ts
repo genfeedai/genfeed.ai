@@ -118,6 +118,22 @@ describe('MCP brand-required generation tools', () => {
     expect(MCP_BRAND_REQUIRED_TOOL_NAMES.has('create_post')).toBe(false);
   });
 
+  it('offers brandId on every tool that can refuse a call without it', () => {
+    const missing = [...MCP_BRAND_REQUIRED_WHEN_MULTIPLE_TOOL_NAMES].filter(
+      (name) => !getToolByName(name)?.parameters.properties.brandId,
+    );
+    expect(missing).toEqual([]);
+  });
+
+  it('tells a Knowledge write to name its brand', () => {
+    const tool = toMcpTools(getToolsForSurface('mcp')).find(
+      ({ name }) => name === 'manage_knowledge',
+    );
+    expect(tool?.description).toContain(
+      'Name the brand with input.brandId when the organization has several',
+    );
+  });
+
   it('lists the caller brands in the rejection message', () => {
     const message = describeMissingMcpBrand('generate', [
       { id: 'b1', label: 'Acme' },
