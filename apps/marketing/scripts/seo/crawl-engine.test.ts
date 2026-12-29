@@ -5,6 +5,7 @@ import {
   crawlSite,
   extractHrefs,
   fetchPath,
+  liveApiPageFamily,
   locToPath,
   stripTrailingSlash,
   toInternalPath,
@@ -255,7 +256,53 @@ describe('fetchPath', () => {
   });
 });
 
+describe('liveApiPageFamily', () => {
+  it.each([
+    ['/@ada', 'profile'],
+    ['/@ada/analytics', 'profile/analytics'],
+    ['/@ada/posts/p1', 'post'],
+    ['/posts/p1', 'post'],
+    ['/@ada/articles/a1', null],
+    ['/pricing', null],
+  ])('puts %s in family %s', (path, family) => {
+    expect(liveApiPageFamily(path)).toBe(family);
+  });
+});
+
 describe('crawlSite', () => {
+  it('samples creator pages and still crawls every article and static page', async () => {
+    const numbers = Array.from({ length: 12 }, (_, index) => index);
+    const profiles = numbers.map((index) => `/@creator${index}`);
+    const posts = numbers.map((index) => `/@creator0/posts/p${index}`);
+    const articles = numbers.map((index) => `/@creator0/articles/a${index}`);
+    const statics = numbers.map((index) => `/page${index}`);
+    const links = [...posts, ...articles, ...statics]
+      .map((path) => `<a href="${path}">x</a>`)
+      .join('');
+    const leaves = [...profiles, ...posts, ...articles, ...statics];
+    vi.stubGlobal(
+      'fetch',
+      stubFetch({
+        '/': { body: links },
+        ...Object.fromEntries(leaves.map((path) => [path, { body: 'leaf' }])),
+      }),
+    );
+
+    // Profiles arrive as seeds, posts as links: both routes are sampled.
+    const { broken, reachable, skipped } = await crawlSite(
+      crawlOptions({ seeds: ['/', ...profiles] }),
+    );
+
+    const crawled = (paths: string[]) =>
+      paths.filter((path) => reachable.has(path)).length;
+    expect(crawled(profiles)).toBe(5);
+    expect(crawled(posts)).toBe(5);
+    expect(crawled(articles)).toBe(12);
+    expect(crawled(statics)).toBe(12);
+    expect(skipped.size).toBe(14);
+    expect(broken).toEqual([]);
+  });
+
   it('walks internal links breadth-first and records outgoing links per page', async () => {
     vi.stubGlobal(
       'fetch',
