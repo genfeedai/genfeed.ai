@@ -10,6 +10,7 @@ import {
 import { WorkflowEngineExecutorRegistryService } from '@api/collections/workflows/services/workflow-engine-executor-registry.service';
 import { WorkflowTrendPublishExecutorRegistrarService } from '@api/collections/workflows/services/workflow-trend-publish-executor-registrar.service';
 import { admitTenantActionsOnly } from '@api/collections/workflows/utils/reserved-system-action-admission.util';
+import { describeWorkflowStepError } from '@api/collections/workflows/utils/workflow-step-error.util';
 import type {
   ActionAdmission,
   ExecutableNode,
@@ -49,6 +50,7 @@ export class WorkflowEngineAdapterService implements OnApplicationBootstrap {
     this.engine = new WorkflowEngine({
       admitAction: (request) => this.actionAdmission(request),
       creditCosts: DEFAULT_CREDIT_COSTS,
+      describeError: describeWorkflowStepError,
       maxConcurrency: 3,
     });
     registry.register(this.engine);

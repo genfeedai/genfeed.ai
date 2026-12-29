@@ -81,11 +81,15 @@ export interface EngineConfig {
   maxConcurrency: number;
   retryConfig: RetryConfig;
   creditCosts: CreditCostConfig;
+  /** The reason a failed step records. A host names what its own errors hide. */
+  describeError: (error: unknown) => string;
   videoGenerationGate?: VideoGenerationGateConfig;
 }
 
 const DEFAULT_ENGINE_CONFIG: EngineConfig = {
   creditCosts: {},
+  describeError: (error) =>
+    error instanceof Error ? error.message : String(error),
   maxConcurrency: 3,
   retryConfig: DEFAULT_RETRY_CONFIG,
   videoGenerationGate: DEFAULT_VIDEO_GENERATION_GATE_CONFIG,
@@ -518,7 +522,7 @@ export class WorkflowEngine {
       return {
         completedAt: new Date(),
         creditsUsed: 0,
-        error: error instanceof Error ? error.message : String(error),
+        error: this.config.describeError(error),
         nodeId: node.id,
         retryCount: 0,
         startedAt,
@@ -631,7 +635,7 @@ export class WorkflowEngine {
       return {
         completedAt: new Date(),
         creditsUsed: 0,
-        error: error instanceof Error ? error.message : String(error),
+        error: this.config.describeError(error),
         nodeId: node.id,
         ...(error instanceof WorkflowExecutionError &&
         error.output !== undefined
