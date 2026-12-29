@@ -9,10 +9,8 @@
  */
 
 import { type CampaignTargetDocument } from '@api/collections/campaign-targets/schemas/campaign-target.schema';
-import {
-  CampaignTargetsService,
-  isPostTooOld,
-} from '@api/collections/campaign-targets/services/campaign-targets.service';
+import { isPostTooOld } from '@api/collections/campaign-targets/services/campaign-post-age.util';
+import { CampaignTargetsService } from '@api/collections/campaign-targets/services/campaign-targets.service';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import {
   CampaignAiConfig,
