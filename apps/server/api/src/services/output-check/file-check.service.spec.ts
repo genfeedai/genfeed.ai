@@ -175,12 +175,12 @@ describe('FileCheckService', () => {
       const { check, update } = build({
         category: 'VIDEO',
         row,
-        transcript: 'Try this cream',
+        transcript: 'Try this cream today please',
       });
       const report = await check({ acceptedCostUsd: 0.1 });
       expect(failed(report)).toEqual(['words']);
       expect(report.checks.at(-1)?.message).toBe(
-        'The speech differs from its script of 4 words. Missing: today. Changed: serum to cream.',
+        'The speech differs from its script of 4 words. Changed: serum to cream. Added: please.',
       );
       expect(report.paid?.state).toBe('done');
       expect(update).not.toHaveBeenCalled();
