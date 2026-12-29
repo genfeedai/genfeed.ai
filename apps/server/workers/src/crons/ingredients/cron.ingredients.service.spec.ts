@@ -17,9 +17,13 @@ import {
   IngredientOrigin,
   IngredientStatus,
 } from '@genfeedai/contracts';
-import { REPLICATE_POLL_MAX_ATTEMPTS } from '@genfeedai/contracts/queue';
+import {
+  IMAGE_GENERATION_QUEUE,
+  REPLICATE_POLL_MAX_ATTEMPTS,
+} from '@genfeedai/contracts/queue';
 import { LoggerService } from '@libs/logger/logger.service';
 import { PrismaService } from '@libs/prisma/prisma.service';
+import { getQueueToken } from '@nestjs/bullmq';
 import { Test, TestingModule } from '@nestjs/testing';
 import * as Sentry from '@sentry/nestjs';
 import { ConfigService } from '@workers/config/config.service';
@@ -48,6 +52,8 @@ describe('CronIngredientsService', () => {
     mediaGenerationDispatch: { findMany: vi.fn() },
     workflowNodeContinuation: { findMany: vi.fn() },
   };
+  /** When a worker took each queued image job, by job id. */
+  const imageJobs = new Map<string, { processedOn?: number }>();
   let replicatePollQueue: { recover: ReturnType<typeof vi.fn> };
 
   const mockStuckIngredients = {
@@ -83,12 +89,17 @@ describe('CronIngredientsService', () => {
   };
 
   beforeEach(async () => {
+    imageJobs.clear();
     prisma.mediaGenerationDispatch.findMany.mockReset().mockResolvedValue([]);
     prisma.workflowNodeContinuation.findMany.mockReset().mockResolvedValue([]);
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         CronIngredientsService,
         { provide: PrismaService, useValue: prisma },
+        {
+          provide: getQueueToken(IMAGE_GENERATION_QUEUE),
+          useValue: { getJob: async (id: string) => imageJobs.get(id) },
+        },
         {
           provide: VideoProviderPollQueueService,
           useValue: { recover: vi.fn() },
@@ -718,6 +729,28 @@ describe('CronIngredientsService', () => {
             queued: 2,
             unrecorded: 1,
           },
+        ]);
+      });
+
+      it('separates an image job still in the queue from one a worker took', async () => {
+        imageJobs.set('image-gen-waiting', {});
+        imageJobs.set('image-gen-taken', { processedOn: 1 });
+        imageJobs.set('image-gen-sent', { processedOn: 1 });
+        prisma.mediaGenerationDispatch.findMany.mockResolvedValue([
+          claim('waiting', 'action-1', ['waiting', 'waiting'], 'pending'),
+          claim('taken', 'action-2', ['taken', 'taken', 'taken-2'], 'pending'),
+          claim('sent', 'action-3', ['sent', 'sent'], 'started'),
+        ]);
+
+        const reports = await timeOut([
+          image('waiting', 'action-1'),
+          image('taken', 'action-2'),
+          image('taken-2', 'action-2'),
+          image('sent', 'action-3'),
+        ]);
+
+        expect(reports.map((report) => report.extra.dispatchStates)).toEqual([
+          { 'outcome-unknown': 1, 'picked-up': 2, queued: 1 },
         ]);
       });
 

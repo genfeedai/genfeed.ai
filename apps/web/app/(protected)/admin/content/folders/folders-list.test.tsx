@@ -1,515 +1,263 @@
-import { paginatedResponse } from '@app-tests/paginated-response';
-import type { AutoPaginationProps } from '@props/ui/navigation/pagination.props';
-import '@testing-library/jest-dom/vitest';
-import { PageScope } from '@genfeedai/contracts';
 import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react';
-import type { ReactNode } from 'react';
+  confirmDialog,
+  createAdminListWorld,
+  renderAdminList,
+  rowOf,
+  visibleLabels,
+} from '@app-tests/admin-list.harness';
+import { selectFilterOption } from '@app-tests/filter-menu.helpers';
+import { ModalEnum, PageScope } from '@genfeedai/contracts';
+import { ITEMS_PER_PAGE } from '@genfeedai/contracts/constants';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import FoldersList from './folders-list';
 
-const mocks = vi.hoisted(() => ({
-  urlSort: null as string | null,
-  deleteFolder: vi.fn(),
-  findAllPage: vi.fn(),
-  loggerError: vi.fn(),
-  loggerInfo: vi.fn(),
-  notificationsError: vi.fn(),
-  notificationsSuccess: vi.fn(),
-  openConfirm: vi.fn(),
-  openModal: vi.fn(),
-  patch: vi.fn(),
-  refetch: vi.fn(),
-  replace: vi.fn(),
-  useQuery: vi.fn(),
+let world: ReturnType<typeof createAdminListWorld>;
+const page = vi.hoisted(() => ({ openModals: [] as string[] }));
+
+vi.mock('next-intl', async () => ({
+  useTranslations: (await import('@app-tests/next-intl.stub'))
+    .translateFromCatalog,
 }));
-
-vi.mock('next-intl', async () => {
-  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
-  return { useTranslations: translateFromCatalog };
-});
-
-vi.mock('@genfeedai/auth-client/react', () => ({
-  useAuth: () => ({
-    isSignedIn: true,
-  }),
+vi.mock('next/navigation', () => import('@app-tests/url-navigation.fake'));
+vi.mock('@genfeedai/hooks/auth/use-auth-identity/use-auth-identity', () => ({
+  useAuthIdentity: () => ({ isSignedIn: true }),
 }));
-
-vi.mock('@helpers/ui/modal/modal.helper', () => ({
-  openModal: mocks.openModal,
-}));
-
 vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
   useAuthedService: (factory: (token: string) => unknown) => async () =>
-    factory('token-1'),
+    factory('token'),
 }));
-
 vi.mock(
   '@genfeedai/contexts/providers/global-modals/global-modals.hooks',
   () => ({
     useConfirmModal: () => ({
-      openConfirm: mocks.openConfirm,
+      openConfirm: (dialog: (typeof world)['confirm']) => {
+        world.confirm = dialog;
+      },
     }),
   }),
 );
-
+vi.mock('@helpers/ui/modal/modal.helper', () => ({
+  openModal: (id: string) => {
+    page.openModals.push(id);
+  },
+}));
 vi.mock('@services/content/folders.service', () => ({
-  FoldersService: {
-    getInstance: () => ({
-      delete: mocks.deleteFolder,
-      findAllPage: mocks.findAllPage,
-      patch: mocks.patch,
-    }),
-  },
+  FoldersService: { getInstance: () => world.service },
 }));
-
 vi.mock('@services/core/logger.service', () => ({
-  logger: {
-    error: mocks.loggerError,
-    info: mocks.loggerInfo,
-  },
+  logger: { error: vi.fn(), info: vi.fn() },
 }));
-
 vi.mock('@services/core/notifications.service', () => ({
   NotificationsService: {
-    getInstance: () => ({
-      error: mocks.notificationsError,
-      success: mocks.notificationsSuccess,
-    }),
+    getInstance: () => world.log.notificationsService,
   },
 }));
-
-vi.mock('@tanstack/react-query', () => ({
-  useQuery: (options: {
-    queryFn: (context: { signal: AbortSignal }) => Promise<unknown>;
-    queryKey: unknown[];
-  }) => mocks.useQuery(options),
+// These two load data of their own and have their own specs.
+vi.mock('@/components/content/admin-filters/AdminOrgBrandFilter', () => ({
+  default: () => [],
 }));
-
-vi.mock('@ui/buttons/refresh/button-refresh/ButtonRefresh', () => ({
-  default: ({
-    isRefreshing,
-    onClick,
-  }: {
-    isRefreshing?: boolean;
-    onClick: () => void;
-  }) => (
-    <button type="button" onClick={onClick}>
-      {isRefreshing ? 'Refreshing folders' : 'Refresh folders'}
-    </button>
-  ),
-}));
-
-vi.mock('@/components/content/filters-button/FiltersSearch', () => ({
-  default: ({
-    hasAdminScope,
-    onFiltersChange,
-  }: {
-    hasAdminScope?: boolean;
-    onFiltersChange: (
-      filters: Record<string, string>,
-      query: Record<string, string>,
-    ) => void;
-  }) => (
-    <>
-      {hasAdminScope ? <div>Admin scope in the Filters menu</div> : null}
-      <button
-        type="button"
-        onClick={() =>
-          onFiltersChange(
-            {
-              format: '',
-              provider: '',
-              search: 'launch',
-              sort: 'createdAt: -1',
-              status: '',
-              type: '',
-            },
-            { search: 'launch' },
-          )
-        }
-      >
-        Apply Filters
-      </button>
-    </>
-  ),
-}));
-
-vi.mock('@ui/display/table/Table', () => ({
-  default: ({
-    actions,
-    columns,
-    emptyLabel,
-    getRowKey,
-    isLoading,
-    items,
-  }: {
-    actions: Array<{
-      onClick: (item: Record<string, unknown>) => void;
-      tooltip: string;
-    }>;
-    columns: Array<{
-      key: string;
-      render?: (item: Record<string, unknown>) => ReactNode;
-    }>;
-    emptyLabel: string;
-    getRowKey: (item: Record<string, unknown>) => string;
-    isLoading?: boolean;
-    items: Array<Record<string, unknown>>;
-  }) => {
-    if (isLoading) {
-      return <div>Loading folders</div>;
-    }
-
-    if (items.length === 0) {
-      return <div>{emptyLabel}</div>;
-    }
-
-    return (
-      <table>
-        <tbody>
-          {items.map((item) => (
-            <tr key={getRowKey(item)}>
-              {columns.map((column) => (
-                <td key={column.key}>
-                  {column.render
-                    ? column.render(item)
-                    : String(item[column.key])}
-                </td>
-              ))}
-              <td>
-                {actions.map((action) => (
-                  <button
-                    key={`${getRowKey(item)}-${action.tooltip}`}
-                    type="button"
-                    onClick={() => action.onClick(item)}
-                  >
-                    {action.tooltip} {String(item.label)}
-                  </button>
-                ))}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    );
-  },
-}));
-
-vi.mock('@ui/layout/container/Container', () => ({
-  default: ({
-    children,
-    leading,
-    refresh,
-    right,
-  }: {
-    children: ReactNode;
-    leading?: ReactNode;
-    refresh?: ReactNode;
-    right?: ReactNode;
-  }) => (
-    <section>
-      <div>{leading}</div>
-      <div data-testid="container-refresh">{refresh}</div>
-      <div>{right}</div>
-      {children}
-    </section>
-  ),
-}));
-
 vi.mock('@/components/lazy/modal/LazyModal', () => ({
-  LazyModalFolder: ({
-    item,
-    onConfirm,
-    scope,
-  }: {
-    item?: { label?: string } | null;
-    onConfirm: () => void;
-    scope?: PageScope;
-  }) => (
-    <div data-scope={scope} data-testid="folder-modal">
-      Modal folder: {item?.label ?? 'none'}
-      <button type="button" onClick={onConfirm}>
-        Confirm Folder Modal
-      </button>
-    </div>
-  ),
-}));
-
-vi.mock('@ui/navigation/pagination/auto-pagination/AutoPagination', () => ({
-  default: ({ totalLabel, totals }: AutoPaginationProps) => (
-    <nav aria-label="pagination">
-      Pagination: {totalLabel}; {totals?.totalDocs} rows / {totals?.totalPages}{' '}
-      pages
-    </nav>
-  ),
-}));
-
-vi.mock('@ui/primitives/button', () => ({
-  Button: ({ label, onClick }: { label: string; onClick: () => void }) => (
-    <button type="button" onClick={onClick}>
-      Add {label}
+  LazyModalFolder: ({ onConfirm }: { onConfirm: () => void }) => (
+    <button type="button" onClick={onConfirm}>
+      Save new folder
     </button>
   ),
 }));
 
-vi.mock('@ui/primitives/switch', () => ({
-  Switch: ({
-    isChecked,
-    onChange,
-  }: {
-    isChecked: boolean;
-    onChange: () => void;
-  }) => (
-    <button type="button" onClick={onChange}>
-      {isChecked ? 'Active' : 'Inactive'}
-    </button>
-  ),
-}));
+const ADDRESS = '/admin/content/folders';
+const LABELS = ['Archive', 'Briefs', 'Launch'];
+const folder = (label: string, overrides: object = {}) => ({
+  brand: { id: 'brand-1', label: 'Primary Brand' },
+  id: label.toLowerCase(),
+  isActive: true,
+  label,
+  organization: { id: 'org-1', label: 'Acme' },
+  ...overrides,
+});
+const stored = (id: string) => world.server.rows.find((row) => row.id === id);
 
-vi.mock('next/navigation', () => ({
-  usePathname: () => '/admin/content/folders',
-  useRouter: () => ({
-    replace: mocks.replace,
-  }),
-  useSearchParams: () => ({
-    get: (key: string) => {
-      if (key === 'page') return '2';
-      if (key === 'organization') return 'org-1';
-      if (key === 'brand') return 'brand-1';
-      if (key === 'sort') return mocks.urlSort;
-      return null;
-    },
-    toString: () =>
-      `organization=org-1&brand=brand-1&page=2${mocks.urlSort ? `&sort=${mocks.urlSort}` : ''}`,
-  }),
-}));
-
-function makeFolder(overrides: Record<string, unknown> = {}) {
-  return {
-    brand: { id: 'brand-1', label: 'Primary Brand' },
-    description: 'Folder description',
-    id: 'folder-1',
-    isActive: true,
-    label: 'Launch Folder',
-    ...overrides,
-  };
-}
-
-function mockFolders(
-  data = [
-    makeFolder(),
-    makeFolder({ id: 'folder-2', isActive: false, label: 'Archive Folder' }),
-  ],
-) {
-  mocks.useQuery.mockImplementation(
-    (options: {
-      queryFn: (context: { signal: AbortSignal }) => Promise<unknown>;
-    }) => {
-      void options.queryFn({ signal: new AbortController().signal });
-      return {
-        data: paginatedResponse(data, { totalDocs: 61, totalPages: 5 }),
-        error: null,
-        isFetching: false,
-        isLoading: false,
-        refetch: mocks.refetch,
-      };
-    },
-  );
+async function openFolders({
+  address = ADDRESS,
+  scope = PageScope.BRAND,
+}: {
+  address?: string;
+  scope?: PageScope;
+} = {}) {
+  renderAdminList(<FoldersList scope={scope} />, address);
+  await screen.findByText('Launch');
 }
 
 describe('FoldersList', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-    mocks.urlSort = null;
-    mocks.deleteFolder.mockResolvedValue({ ok: true });
-    mocks.findAllPage.mockResolvedValue(paginatedResponse([]));
-    mocks.patch.mockResolvedValue({});
-    mocks.refetch.mockResolvedValue(undefined);
-    mockFolders();
+    page.openModals = [];
+    world = createAdminListWorld();
+    world.server.rows = [
+      folder('Launch', { description: 'Launch assets' }),
+      folder('Briefs'),
+      folder('Archive', { isActive: false }),
+    ];
   });
 
-  it('renders folders, applies filters, and queries by the superadmin scope in the URL', async () => {
-    render(<FoldersList scope={PageScope.SUPERADMIN} />);
+  it('lists the folders by name with their brand and state', async () => {
+    await openFolders();
 
-    expect(screen.getByText('Launch Folder')).toBeInTheDocument();
-    expect(screen.getByText('Archive Folder')).toBeInTheDocument();
-    expect(screen.getAllByText('Primary Brand')[0]).toBeInTheDocument();
-    expect(
-      screen.getByText('Admin scope in the Filters menu'),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Add Folder' })).toBeNull();
+    expect(visibleLabels(LABELS)).toEqual(['Archive', 'Briefs', 'Launch']);
+    const launch = within(rowOf('Launch'));
+    expect(launch.getByText('Launch assets')).toBeVisible();
+    expect(launch.getByText('Primary Brand')).toBeVisible();
+    expect(launch.getByRole('switch')).toBeChecked();
+    expect(within(rowOf('Archive')).getByRole('switch')).not.toBeChecked();
+    expect(screen.getByText('3 folders')).toBeVisible();
+  });
 
-    await waitFor(() => {
-      expect(mocks.findAllPage).toHaveBeenCalledWith(
-        expect.objectContaining({
-          brand: 'brand-1',
-          organization: 'org-1',
-          page: 2,
-          sort: 'label: 1',
-        }),
-        expect.any(AbortSignal),
-      );
+  it('shows an admin only the organization and brand in the address', async () => {
+    world.server.rows.push(
+      folder('Other brand', { brand: { id: 'brand-2' } }),
+      folder('Other organization', { organization: { id: 'org-2' } }),
+    );
+
+    await openFolders({
+      address: `${ADDRESS}?organization=org-1&brand=brand-1`,
+      scope: PageScope.SUPERADMIN,
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Apply Filters' }));
-    await waitFor(() => {
-      expect(mocks.findAllPage).toHaveBeenCalledWith(
-        expect.objectContaining({
-          search: 'launch',
-          sort: 'createdAt: -1',
-        }),
-        expect.any(AbortSignal),
-      );
+    expect(screen.queryByText('Other brand')).toBeNull();
+    expect(screen.queryByText('Other organization')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Folder' })).toBeNull();
+  });
+
+  it('counts every folder and shows the page in the address', async () => {
+    world.server.rows = [
+      ...Array.from({ length: ITEMS_PER_PAGE }, (_, index) =>
+        folder(`A folder ${index}`),
+      ),
+      folder('Launch'),
+    ];
+
+    await openFolders({ address: `${ADDRESS}?page=2` });
+
+    expect(screen.queryByText('A folder 0')).toBeNull();
+    expect(screen.getByText(`${ITEMS_PER_PAGE + 1} folders`)).toBeVisible();
+  });
+
+  it('narrows the list to a search', async () => {
+    const user = userEvent.setup();
+    await openFolders();
+
+    await user.type(screen.getByRole('textbox'), 'Brief{Enter}');
+
+    await waitFor(() => expect(visibleLabels(LABELS)).toEqual(['Briefs']));
+  });
+
+  it('orders by the Filters menu until a column header is clicked', async () => {
+    const user = userEvent.setup();
+    await openFolders();
+
+    await selectFilterOption(user, 'Sort', /^Label \(Z-A\)/);
+    await waitFor(() =>
+      expect(visibleLabels(LABELS)).toEqual(['Launch', 'Briefs', 'Archive']),
+    );
+
+    await user.keyboard('{Escape}{Escape}');
+    await user.click(screen.getByRole('button', { name: /^Label/ }));
+    await waitFor(() =>
+      expect(visibleLabels(LABELS)).toEqual(['Archive', 'Briefs', 'Launch']),
+    );
+    expect(window.location.search).toBe('?sort=label');
+  });
+
+  it('adds a folder and shows it after a refresh', async () => {
+    const user = userEvent.setup();
+    await openFolders();
+
+    await user.click(screen.getByRole('button', { name: 'Folder' }));
+    expect(page.openModals).toEqual([ModalEnum.FOLDER]);
+
+    world.server.rows.push(folder('Created'));
+    await user.click(screen.getByRole('button', { name: 'Save new folder' }));
+    expect(await screen.findByText('Created')).toBeVisible();
+
+    world.server.rows.push(folder('Added elsewhere'));
+    await user.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(await screen.findByText('Added elsewhere')).toBeVisible();
+  });
+
+  it('switches a folder on, and leaves it alone when that fails', async () => {
+    const user = userEvent.setup();
+    await openFolders();
+    const toggle = () => within(rowOf('Archive')).getByRole('switch');
+
+    await user.click(toggle());
+    await waitFor(() => expect(toggle()).toBeChecked());
+    expect(stored('archive')?.isActive).toBe(true);
+
+    world.server.refuse = async () => new Error('down');
+    await user.click(toggle());
+    await waitFor(() =>
+      expect(world.log.messages).toEqual([
+        ['error', 'Failed to update folder status'],
+      ]),
+    );
+    expect(toggle()).toBeChecked();
+  });
+
+  it('deletes the chosen folder once confirmed', async () => {
+    const user = userEvent.setup();
+    await openFolders();
+
+    await user.click(
+      within(rowOf('Briefs')).getByRole('button', { name: 'Delete' }),
+    );
+    expect(world.confirm).toMatchObject({
+      confirmLabel: 'Delete',
+      label: 'Delete Folder',
+      message: expect.stringContaining('Briefs'),
+    });
+    expect(stored('briefs')).toBeDefined();
+
+    world.server.refuse = async () => new Error('down');
+    await confirmDialog(world);
+    expect(world.log.messages).toEqual([['error', 'Failed to delete folder']]);
+    expect(screen.getByText('Briefs')).toBeVisible();
+
+    world.server.refuse = async () => null;
+    await confirmDialog(world);
+    await waitFor(() => expect(screen.queryByText('Briefs')).toBeNull());
+    expect(visibleLabels(LABELS)).toEqual(['Archive', 'Launch']);
+    expect(world.log.messages.at(-1)).toEqual(['success', 'Folder deleted']);
+  });
+
+  it('renames a folder in the sidebar', async () => {
+    const user = userEvent.setup();
+    await openFolders();
+
+    await user.click(screen.getByText('Launch'));
+    const record = within(screen.getByTestId('record'));
+    await user.click(record.getByRole('button', { name: 'Label' }));
+    const input = record.getByRole('textbox', { name: 'Label' });
+    await user.clear(input);
+    await user.type(input, 'Relaunch{Enter}');
+
+    await waitFor(() => expect(rowOf('Relaunch')).toBeVisible());
+    expect(stored('launch')).toMatchObject({
+      description: 'Launch assets',
+      label: 'Relaunch',
     });
   });
 
-  it.each([
-    ['isActive', 'isActive: 1'],
-    ['-label', 'label: -1'],
-  ])(
-    'orders folders by the %s header sort over the toolbar sort',
-    async (urlSort, apiSort) => {
-      mocks.urlSort = urlSort;
+  it('says so when there are no folders, or they cannot be loaded', async () => {
+    world.server.rows = [];
+    renderAdminList(<FoldersList scope={PageScope.BRAND} />, ADDRESS);
+    expect(await screen.findByText('No folders found')).toBeVisible();
+    expect(screen.getByText('0 folders')).toBeVisible();
+    expect(world.log.messages).toEqual([]);
 
-      render(<FoldersList scope={PageScope.SUPERADMIN} />);
-
-      await waitFor(() => {
-        expect(mocks.findAllPage).toHaveBeenCalledWith(
-          expect.objectContaining({ sort: apiSort }),
-          expect.any(AbortSignal),
-        );
-      });
-    },
-  );
-
-  it('opens the create modal, toggles active state, and refreshes folders', async () => {
-    render(<FoldersList scope={PageScope.BRAND} />);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Add Folder' }));
-    expect(mocks.openModal).toHaveBeenCalled();
-
-    const refreshButton = screen.getByRole('button', {
-      name: 'Refresh folders',
-    });
-    expect(screen.getByTestId('container-refresh')).toContainElement(
-      refreshButton,
+    world.server.refuse = async () => new Error('down');
+    await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await waitFor(() =>
+      expect(world.log.messages).toEqual([['error', 'Failed to load folders']]),
     );
-    fireEvent.click(refreshButton);
-    fireEvent.click(screen.getByRole('button', { name: 'Inactive' }));
-
-    await waitFor(() => {
-      expect(mocks.refetch).toHaveBeenCalled();
-      expect(mocks.patch).toHaveBeenCalledWith('folder-2', {
-        isActive: true,
-      });
-    });
-
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Confirm Folder Modal' }),
-    );
-    expect(mocks.refetch).toHaveBeenCalled();
-  });
-
-  it('deletes the clicked folder and reports delete/update failures', async () => {
-    render(<FoldersList scope={PageScope.BRAND} />);
-
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Delete Archive Folder' }),
-    );
-    expect(mocks.openConfirm).toHaveBeenCalledWith(
-      expect.objectContaining({
-        confirmLabel: 'Delete',
-        label: 'Delete Folder',
-        message: expect.stringContaining('Archive Folder'),
-      }),
-    );
-
-    await act(async () => {
-      await mocks.openConfirm.mock.calls.at(-1)?.[0].onConfirm();
-    });
-
-    expect(mocks.deleteFolder).toHaveBeenCalledWith('folder-2');
-    expect(mocks.notificationsSuccess).toHaveBeenCalledWith('Folder deleted');
-
-    mocks.patch.mockRejectedValueOnce(new Error('patch failed'));
-    fireEvent.click(screen.getByRole('button', { name: 'Active' }));
-    await waitFor(() => {
-      expect(mocks.notificationsError).toHaveBeenCalledWith(
-        'Failed to update folder status',
-      );
-    });
-
-    mocks.deleteFolder.mockRejectedValueOnce(new Error('delete failed'));
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Delete Launch Folder' }),
-    );
-    await act(async () => {
-      await mocks.openConfirm.mock.calls.at(-1)?.[0].onConfirm();
-    });
-
-    expect(mocks.loggerError).toHaveBeenCalledWith(
-      'Failed to delete folder',
-      expect.any(Error),
-    );
-    expect(mocks.notificationsError).toHaveBeenCalledWith(
-      'Failed to delete folder',
-    );
-  });
-
-  it('reports load failures and renders the loading and empty states', async () => {
-    mocks.useQuery.mockReturnValue({
-      data: paginatedResponse([]),
-      error: new Error('load failed'),
-      isFetching: false,
-      isLoading: false,
-      refetch: mocks.refetch,
-    });
-
-    const { rerender } = render(<FoldersList scope={PageScope.BRAND} />);
-
-    await waitFor(() => {
-      expect(mocks.loggerError).toHaveBeenCalledWith(
-        'GET /folders failed',
-        expect.any(Error),
-      );
-      expect(mocks.notificationsError).toHaveBeenCalledWith(
-        'Failed to load folders',
-      );
-    });
-    expect(screen.getByText('No folders found')).toBeInTheDocument();
-
-    mocks.useQuery.mockReturnValue({
-      data: paginatedResponse([]),
-      error: null,
-      isFetching: false,
-      isLoading: true,
-      refetch: mocks.refetch,
-    });
-    rerender(<FoldersList scope={PageScope.BRAND} />);
-    expect(screen.getByText('Loading folders')).toBeInTheDocument();
-  });
-  it('renders server totals instead of the number of visible rows', () => {
-    render(<FoldersList scope={PageScope.SUPERADMIN} />);
-    expect(
-      screen.getByRole('navigation', { name: 'pagination' }),
-    ).toHaveTextContent('61 rows / 5 pages');
-  });
-  it('renders empty totals before the response arrives', () => {
-    mocks.useQuery.mockReturnValue({
-      data: undefined,
-      isLoading: true,
-      isFetching: true,
-      refetch: mocks.refetch,
-    });
-    render(<FoldersList scope={PageScope.SUPERADMIN} />);
-    expect(
-      screen.getByRole('navigation', { name: 'pagination' }),
-    ).toHaveTextContent('0 rows / 1 pages');
   });
 });

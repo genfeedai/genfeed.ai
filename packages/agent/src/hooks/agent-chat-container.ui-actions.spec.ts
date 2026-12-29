@@ -6,8 +6,9 @@ import type {
 } from '@genfeedai/agent/models/agent-chat.model';
 import type { AgentApiService } from '@genfeedai/agent/services/agent-api.service';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
+import type { AgentPageContextState } from '@genfeedai/agent/utils/agent-page-context.util';
 import { AgentThreadStatus } from '@genfeedai/contracts';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import {
   findUiActionState,
   type HandleUiActionDeps,
@@ -33,54 +34,91 @@ function makeThread(
   } as AgentThread;
 }
 
-/**
- * `POST .../ui-actions` only enqueues the run and acks
- * `{executionId, status, threadId}` — a log position, never a result.
- */
-function makeAck(overrides: Record<string, unknown> = {}) {
-  return {
-    executionId: 'exec-1',
-    status: 'queued' as const,
-    threadId: 'thread-1',
-    ...overrides,
-  };
-}
-
-function makeHandoff(threadId = 'thread-1'): AgentRunHandoff {
-  return {
-    generation: 1,
-    preAssistantIds: new Set(),
-    previousPending: null,
-    previousRunId: null,
-    threadId,
-  };
+interface UiActionRequest {
+  action: string;
+  options: unknown;
+  payload: unknown;
+  threadId: string;
 }
 
 /**
- * The api double has no read methods: a ui-action must never poll messages or
- * its execution — its result arrives on the thread's event stream.
+ * The chat container around the action: what the person sees of it, the
+ * requests it sent, and where the thread's event stream stands.
+ *
+ * The api has no read methods: a ui-action must never poll messages or its
+ * execution, since its result arrives on the thread's event stream.
  */
-function makeDeps(
-  overrides: Partial<HandleUiActionDeps> = {},
-): HandleUiActionDeps {
-  return {
+function openContainer(overrides: Partial<HandleUiActionDeps> = {}) {
+  const container = {
+    activeAction: null as string | null,
+    /** What the server answers a request with, or throws. */
+    answer: async (): Promise<unknown> => ({
+      executionId: 'exec-1',
+      status: 'queued',
+      threadId: 'thread-1',
+    }),
+    error: null as string | null,
+    isAtLatestTurn: false,
+    prompts: [] as string[],
+    /** The action shown as running while a request or prompt is on its way. */
+    runningDuringRequest: null as string | null,
+    requests: [] as UiActionRequest[],
+    /** `live` applies events as they arrive; `held` keeps them for a run. */
+    stream: 'live' as unknown,
+  };
+  const deps: HandleUiActionDeps = {
     activeThreadId: 'thread-1',
     activeUiAction: null,
-    adoptRun: vi.fn(),
+    adoptRun: ({ threadId }, runId, startedAt, options) => {
+      container.stream = { options, runId, startedAt, threadId };
+    },
     apiService: {
-      respondToUiAction: vi.fn().mockResolvedValue(makeAck()),
+      respondToUiAction: async (
+        threadId: string,
+        action: string,
+        payload: unknown,
+        _signal: undefined,
+        options: unknown,
+      ) => {
+        container.requests.push({ action, options, payload, threadId });
+        container.runningDuringRequest = container.activeAction;
+        // A result can outrun the ack, so events must already be held here.
+        expect(container.stream).toEqual({ heldFor: threadId });
+        return container.answer();
+      },
     } as unknown as AgentApiService,
-    beginRunHandoff: vi.fn((threadId: string) => makeHandoff(threadId)),
-    cancelRunHandoff: vi.fn(),
-    followLatestTurn: vi.fn(),
+    beginRunHandoff: (threadId): AgentRunHandoff => {
+      container.stream = { heldFor: threadId };
+      return {
+        generation: 1,
+        preAssistantIds: new Set(),
+        previousPending: null,
+        previousRunId: null,
+        threadId,
+      };
+    },
+    cancelRunHandoff: () => {
+      container.stream = 'live';
+    },
+    followLatestTurn: () => {
+      container.isAtLatestTurn = true;
+    },
     isBusy: false,
     isReadOnly: false,
-    sendMessage: vi.fn(),
-    setActiveUiAction: vi.fn(),
-    setError: vi.fn(),
+    sendMessage: async (content) => {
+      container.prompts.push(content);
+      container.runningDuringRequest = container.activeAction;
+    },
+    setActiveUiAction: (action) => {
+      container.activeAction = action;
+    },
+    setError: (error) => {
+      container.error = error;
+    },
     threads: [makeThread('thread-1')],
     ...overrides,
   };
+  return { container, deps };
 }
 
 function uiActionStates(threadId = 'thread-1') {
@@ -93,131 +131,152 @@ describe('handleAgentUiAction', () => {
     useAgentChatStore.setState({ activeThreadId: 'thread-1' });
   });
 
-  it('rejects actions on read-only threads', async () => {
-    const deps = makeDeps({ isReadOnly: true });
-
-    await handleAgentUiAction('anything', undefined, deps);
-
-    expect(deps.setError).toHaveBeenCalledWith(
+  it.each([
+    [
+      'a read-only thread',
+      'approve_plan',
+      {},
+      { isReadOnly: true },
       'Archived threads are read-only.',
-    );
-  });
-
-  it('send_prompt forwards the prompt into the composer', async () => {
-    const deps = makeDeps();
-
-    await handleAgentUiAction(
+    ],
+    [
+      'a follow-up without a prompt',
       'send_prompt',
-      { prompt: '  Retry with a new angle  ' },
-      deps,
-    );
-
-    expect(deps.followLatestTurn).toHaveBeenCalledTimes(1);
-    expect(deps.sendMessage).toHaveBeenCalledWith('Retry with a new angle');
-    expect(deps.setActiveUiAction).toHaveBeenNthCalledWith(1, 'send_prompt');
-    expect(deps.setActiveUiAction).toHaveBeenLastCalledWith(null);
-  });
-
-  it('silently ignores send_prompt while another action is pending', async () => {
-    const deps = makeDeps({ activeUiAction: 'other_action' });
-
-    await handleAgentUiAction(
-      'send_prompt',
-      { prompt: 'Retry with a new angle' },
-      deps,
-    );
-
-    expect(deps.sendMessage).not.toHaveBeenCalled();
-    expect(deps.setError).not.toHaveBeenCalled();
-  });
-
-  it('send_prompt without a prompt errors', async () => {
-    const deps = makeDeps();
-
-    await handleAgentUiAction('send_prompt', {}, deps);
-
-    expect(deps.sendMessage).not.toHaveBeenCalled();
-    expect(deps.setError).toHaveBeenCalledWith(
+      { prompt: '  ' },
+      {},
       'No follow-up prompt is available for this action.',
-    );
-  });
-
-  it('apply_to_draft dispatches the draft suggestion event when handled', async () => {
-    const deps = makeDeps();
-    const listener = vi.fn((event: Event) => {
-      event.preventDefault();
-    });
-    window.addEventListener(AGENT_DRAFT_SUGGESTION_EVENT, listener);
-
-    await handleAgentUiAction(
+    ],
+    [
+      'an empty draft',
       'apply_to_draft',
-      { sourceAction: 'Rewrite', text: 'New copy' },
-      deps,
-    );
-
-    expect(listener).toHaveBeenCalledTimes(1);
-    expect(deps.setError).toHaveBeenCalledWith(null);
-    window.removeEventListener(AGENT_DRAFT_SUGGESTION_EVENT, listener);
-  });
-
-  it('apply_to_draft errors when no writing surface handles the event', async () => {
-    const deps = makeDeps();
-
-    await handleAgentUiAction('apply_to_draft', { text: 'New copy' }, deps);
-
-    expect(deps.setError).toHaveBeenCalledWith(
-      'Open a writing surface before applying text to a draft.',
-    );
-  });
-
-  it('apply_to_draft with empty text errors', async () => {
-    const deps = makeDeps();
-
-    await handleAgentUiAction('apply_to_draft', { text: '  ' }, deps);
-
-    expect(deps.setError).toHaveBeenCalledWith(
+      { text: '  ' },
+      {},
       'No generated text is available for this action.',
+    ],
+    [
+      'a draft with no writing surface open',
+      'apply_to_draft',
+      { text: 'New copy' },
+      {},
+      'Open a writing surface before applying text to a draft.',
+    ],
+    [
+      'no open thread',
+      'approve_plan',
+      {},
+      { activeThreadId: null },
+      'No active thread selected.',
+    ],
+  ])(
+    'refuses %s and says why',
+    async (_case, action, payload, state, error) => {
+      const { container, deps } = openContainer(state);
+
+      expect(await handleAgentUiAction(action, payload, deps)).toBe(false);
+      expect(container).toMatchObject({ error, prompts: [], requests: [] });
+    },
+  );
+
+  it('sends a follow-up prompt as the next turn and scrolls to it', async () => {
+    const { container, deps } = openContainer();
+
+    expect(
+      await handleAgentUiAction(
+        'send_prompt',
+        { prompt: '  Retry with a new angle  ' },
+        deps,
+      ),
+    ).toBe(true);
+
+    expect(container).toMatchObject({
+      activeAction: null,
+      error: null,
+      isAtLatestTurn: true,
+      prompts: ['Retry with a new angle'],
+      runningDuringRequest: 'send_prompt',
+    });
+  });
+
+  it('shows why a follow-up prompt was not sent', async () => {
+    const { container, deps } = openContainer({
+      sendMessage: async () => {
+        throw new Error('Offline');
+      },
+    });
+
+    expect(
+      await handleAgentUiAction('send_prompt', { prompt: 'Retry' }, deps),
+    ).toBe(false);
+    expect(container).toMatchObject({ activeAction: null, error: 'Offline' });
+  });
+
+  it.each([
+    ['send_prompt', { activeUiAction: 'other_action' }],
+    ['send_prompt', { isBusy: true }],
+    ['approve_plan', { activeUiAction: 'other_action' }],
+    ['approve_plan', { isBusy: true }],
+  ])('quietly ignores %s during %o', async (action, state) => {
+    const { container, deps } = openContainer(state);
+
+    expect(await handleAgentUiAction(action, { prompt: 'Retry' }, deps)).toBe(
+      false,
     );
+    expect(container).toMatchObject({ error: null, prompts: [], requests: [] });
   });
 
-  it('errors without an active thread', async () => {
-    const deps = makeDeps({ activeThreadId: null });
+  it.each([
+    [undefined, 'append'],
+    ['Old copy', 'replace-selection'],
+  ])(
+    'hands the text to the open writing surface (selected: %s)',
+    async (selectedText, mode) => {
+      useAgentChatStore.setState({
+        pageContext: { selectedText } as AgentPageContextState,
+      });
+      const { container, deps } = openContainer();
+      const suggestions: unknown[] = [];
+      const takeSuggestion = (event: Event) => {
+        suggestions.push((event as CustomEvent).detail);
+        event.preventDefault();
+      };
+      window.addEventListener(AGENT_DRAFT_SUGGESTION_EVENT, takeSuggestion);
 
-    await handleAgentUiAction('approve_plan', undefined, deps);
+      const outcome = await handleAgentUiAction(
+        'apply_to_draft',
+        { sourceAction: 'Rewrite', text: 'New copy' },
+        deps,
+      );
+      window.removeEventListener(AGENT_DRAFT_SUGGESTION_EVENT, takeSuggestion);
 
-    expect(deps.setError).toHaveBeenCalledWith('No active thread selected.');
-  });
+      expect(outcome).toBe(true);
+      expect(suggestions).toEqual([
+        { mode, selectedText, sourceAction: 'Rewrite', text: 'New copy' },
+      ]);
+      expect(container.error).toBeNull();
+    },
+  );
 
-  it('silently ignores concurrent UI actions', async () => {
-    const deps = makeDeps({ activeUiAction: 'other_action' });
-
-    await handleAgentUiAction('approve_plan', undefined, deps);
-
-    expect(deps.setError).not.toHaveBeenCalled();
-    expect(deps.apiService.respondToUiAction).not.toHaveBeenCalled();
-  });
-
-  it('acks the command, tracks its run as pending and adopts it into the thread stream', async () => {
-    const deps = makeDeps();
+  it('sends the command, tracks its run as pending and hands the stream to that run', async () => {
+    const { container, deps } = openContainer();
     const payload = { approvalId: 'approval-1', sourceActionId: 'card-1' };
 
-    const outcome = await handleAgentUiAction(
-      'confirm_mutation',
-      payload,
-      deps,
+    expect(await handleAgentUiAction('confirm_mutation', payload, deps)).toBe(
+      'pending',
     );
 
-    expect(outcome).toBe('pending');
-    expect(deps.apiService.respondToUiAction).toHaveBeenCalledWith(
-      'thread-1',
-      'confirm_mutation',
-      payload,
-      undefined,
-      { brandId: 'brand-1', expectedContextVersion: 3 },
-    );
-    const handoff = vi.mocked(deps.beginRunHandoff).mock.results[0]?.value;
-    expect(deps.adoptRun).toHaveBeenCalledWith(handoff, 'exec-1', null, {
-      requireRunId: true,
+    expect(container.requests).toEqual([
+      {
+        action: 'confirm_mutation',
+        options: { brandId: 'brand-1', expectedContextVersion: 3 },
+        payload,
+        threadId: 'thread-1',
+      },
+    ]);
+    expect(container.stream).toEqual({
+      options: { requireRunId: true },
+      runId: 'exec-1',
+      startedAt: null,
+      threadId: 'thread-1',
     });
     expect(
       findUiActionState(uiActionStates(), 'confirm_mutation', payload),
@@ -227,103 +286,64 @@ describe('handleAgentUiAction', () => {
       sourceId: 'card-1',
       status: 'pending',
     });
-    expect(deps.setActiveUiAction).toHaveBeenNthCalledWith(
-      1,
-      'confirm_mutation',
-    );
-    expect(deps.setActiveUiAction).toHaveBeenLastCalledWith(null);
+    expect(container).toMatchObject({
+      activeAction: null,
+      error: null,
+      runningDuringRequest: 'confirm_mutation',
+    });
   });
 
-  it('holds the thread events from before the request, so a result that outruns the ack is not lost', async () => {
-    const order: string[] = [];
-    const deps = makeDeps({
-      adoptRun: vi.fn(() => order.push('adopt')),
-      apiService: {
-        respondToUiAction: vi.fn(async () => {
-          order.push('post');
-          return makeAck();
-        }),
-      } as unknown as AgentApiService,
-      beginRunHandoff: vi.fn((threadId: string) => {
-        order.push('hold');
-        return makeHandoff(threadId);
-      }),
+  it('keeps a late answer with the thread it was sent from after the user left and came back', async () => {
+    const { container, deps } = openContainer();
+    const answer = container.answer;
+    container.answer = async () => {
+      useAgentChatStore.getState().setActiveThread('thread-2');
+      useAgentChatStore.getState().setActiveThread('thread-1');
+      return answer();
+    };
+
+    expect(
+      await handleAgentUiAction(
+        'confirm_mutation',
+        { approvalId: 'approval-1', sourceActionId: 'card-1' },
+        deps,
+      ),
+    ).toBe('pending');
+    expect(container.stream).toMatchObject({
+      runId: 'exec-1',
+      threadId: 'thread-1',
     });
-
-    await handleAgentUiAction('approve_plan', { planId: 'plan-1' }, deps);
-
-    expect(order).toEqual(['hold', 'post', 'adopt']);
-  });
-
-  it('adopts a late ack for the thread it was sent from after the user left and came back', async () => {
-    let resolveAck: (ack: ReturnType<typeof makeAck>) => void = () => {};
-    const deps = makeDeps({
-      apiService: {
-        respondToUiAction: vi.fn(
-          () =>
-            new Promise((resolve) => {
-              resolveAck = resolve;
-            }),
-        ),
-      } as unknown as AgentApiService,
-    });
-
-    const pending = handleAgentUiAction(
-      'confirm_mutation',
-      { approvalId: 'approval-1', sourceActionId: 'card-1' },
-      deps,
-    );
-    useAgentChatStore.getState().setActiveThread('thread-2');
-    useAgentChatStore.getState().setActiveThread('thread-1');
-    resolveAck(makeAck());
-
-    await expect(pending).resolves.toBe('pending');
-    expect(deps.beginRunHandoff).toHaveBeenCalledWith('thread-1');
-    expect(deps.adoptRun).toHaveBeenCalledWith(
-      expect.objectContaining({ threadId: 'thread-1' }),
-      'exec-1',
-      null,
-      { requireRunId: true },
-    );
     expect(uiActionStates('thread-1')).toBeDefined();
     expect(uiActionStates('thread-2')).toBeUndefined();
   });
 
   it('releases the held events and reports a rejected request', async () => {
-    const deps = makeDeps({
-      apiService: {
-        respondToUiAction: vi.fn().mockRejectedValue(new Error('Forbidden')),
-      } as unknown as AgentApiService,
+    const { container, deps } = openContainer();
+    container.answer = async () => {
+      throw new Error('Forbidden');
+    };
+
+    expect(
+      await handleAgentUiAction('approve_plan', { planId: 'plan-1' }, deps),
+    ).toBe(false);
+    expect(container).toMatchObject({
+      activeAction: null,
+      error: 'Forbidden',
+      stream: 'live',
     });
-
-    const outcome = await handleAgentUiAction(
-      'approve_plan',
-      { planId: 'plan-1' },
-      deps,
-    );
-
-    expect(outcome).toBe(false);
-    const handoff = vi.mocked(deps.beginRunHandoff).mock.results[0]?.value;
-    expect(deps.cancelRunHandoff).toHaveBeenCalledWith(handoff);
-    expect(deps.adoptRun).not.toHaveBeenCalled();
-    expect(deps.setError).toHaveBeenLastCalledWith('Forbidden');
     expect(uiActionStates()).toBeUndefined();
-    expect(deps.setActiveUiAction).toHaveBeenLastCalledWith(null);
   });
 
   it('does not write a rejection into a thread the user moved to', async () => {
-    const deps = makeDeps({
-      apiService: {
-        respondToUiAction: vi.fn(async () => {
-          useAgentChatStore.getState().setActiveThread('thread-2');
-          throw new Error('Forbidden');
-        }),
-      } as unknown as AgentApiService,
-    });
+    const { container, deps } = openContainer();
+    container.answer = async () => {
+      useAgentChatStore.getState().setActiveThread('thread-2');
+      throw new Error('Forbidden');
+    };
 
     await handleAgentUiAction('approve_plan', { planId: 'plan-1' }, deps);
 
-    expect(deps.setError).not.toHaveBeenCalledWith('Forbidden');
+    expect(container).toMatchObject({ error: null, stream: 'live' });
   });
 });
 
@@ -333,34 +353,30 @@ describe('duplicate submissions while a run is pending', () => {
     useAgentChatStore.setState({ activeThreadId: 'thread-1' });
   });
 
-  it('does not execute a plan again while a review of it is running', async () => {
-    useAgentChatStore.getState().trackUiActionRun('thread-1', {
-      action: 'revise_plan',
-      runId: 'exec-earlier',
-      sourceId: 'plan-1',
-    });
-    const deps = makeDeps();
+  it.each([
+    [
+      'a plan while a review of it is running',
+      { action: 'revise_plan', sourceId: 'plan-1' },
+      { action: 'approve_plan', payload: { planId: 'plan-1' } },
+    ],
+    [
+      'a card action whose run is still pending',
+      { action: 'confirm_generate_media', sourceId: 'proposal-1' },
+      {
+        action: 'confirm_generate_media',
+        payload: { sourceActionId: 'proposal-1' },
+      },
+    ],
+  ])('does not run %s again', async (_case, earlier, repeated) => {
+    useAgentChatStore
+      .getState()
+      .trackUiActionRun('thread-1', { ...earlier, runId: 'exec-earlier' });
+    const { container, deps } = openContainer();
 
-    await expect(
-      handleAgentUiAction('approve_plan', { planId: 'plan-1' }, deps),
-    ).resolves.toBe('pending');
-    expect(deps.apiService.respondToUiAction).not.toHaveBeenCalled();
-    expect(deps.beginRunHandoff).not.toHaveBeenCalled();
-  });
-
-  it('does not resubmit a card action whose run is still pending', async () => {
-    const payload = { sourceActionId: 'proposal-1' };
-    useAgentChatStore.getState().trackUiActionRun('thread-1', {
-      action: 'confirm_generate_media',
-      runId: 'exec-earlier',
-      sourceId: 'proposal-1',
-    });
-    const deps = makeDeps();
-
-    await expect(
-      handleAgentUiAction('confirm_generate_media', payload, deps),
-    ).resolves.toBe('pending');
-    expect(deps.apiService.respondToUiAction).not.toHaveBeenCalled();
+    expect(
+      await handleAgentUiAction(repeated.action, repeated.payload, deps),
+    ).toBe('pending');
+    expect(container).toMatchObject({ requests: [], stream: 'live' });
   });
 
   it('runs the action again once the earlier run settled', async () => {
@@ -373,12 +389,15 @@ describe('duplicate submissions while a run is pending', () => {
     useAgentChatStore
       .getState()
       .settleUiActionRun('thread-1', 'exec-earlier', { status: 'failed' });
-    const deps = makeDeps();
+    const { container, deps } = openContainer();
 
-    await expect(
-      handleAgentUiAction('confirm_generate_media', payload, deps),
-    ).resolves.toBe('pending');
-    expect(deps.apiService.respondToUiAction).toHaveBeenCalledTimes(1);
+    expect(
+      await handleAgentUiAction('confirm_generate_media', payload, deps),
+    ).toBe('pending');
+    expect(container.requests).toMatchObject([{ payload }]);
+    expect(
+      findUiActionState(uiActionStates(), 'confirm_generate_media', payload),
+    ).toMatchObject({ runId: 'exec-1', status: 'pending' });
   });
 
   it('scopes a pending plan review to its plan', () => {
