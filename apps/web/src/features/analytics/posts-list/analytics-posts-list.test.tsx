@@ -25,7 +25,7 @@ function ToolbarHost() {
   const { searchNode, setBrandId, toolbarNode } = useAnalyticsContext();
   return (
     <>
-      <button type="button" onClick={() => setBrandId('brand-1')}>
+      <button type="button" onClick={() => setBrandId?.('brand-1')}>
         Select brand
       </button>
       {searchNode}
