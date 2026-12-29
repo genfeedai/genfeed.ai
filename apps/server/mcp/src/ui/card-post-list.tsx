@@ -250,7 +250,7 @@ export function PostList({ onReread, posts: listed, ...rest }: PostListProps) {
         <section
           key={group ?? ''}
           aria-labelledby={group ? `${headingId}-${index}` : undefined}
-          className="flex flex-col gap-1"
+          className="flex flex-col gap-1 not-first:pt-4"
         >
           {group ? (
             <Text
