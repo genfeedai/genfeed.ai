@@ -1,6 +1,7 @@
 import type { NativeThemeColors } from '@genfeedai/ui/semantic/mobile';
 import * as Apple from 'expo-apple-authentication';
 import { Redirect, useRouter } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -12,6 +13,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { LegalLinks } from '@/components/LegalLinks';
 import { borderRadius } from '@/constants';
 import { useMobileAuth } from '@/contexts/auth-context';
@@ -91,132 +93,142 @@ export default function Login() {
   };
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container}>
       <Pressable
+        accessibilityLabel="Back"
         accessibilityRole="button"
         disabled={isLoading || isAppleLoading || isGoogleLoading}
         onPress={() =>
           router.canGoBack() ? router.back() : router.replace('/guest')
         }
+        style={styles.back}
       >
-        <Text style={{ color: colors.textMuted, paddingVertical: 16 }}>
-          Back to guest mode
-        </Text>
-      </Pressable>
-      <View style={styles.header}>
-        <Image
-          source={require('../../assets/images/icon.png')}
-          style={styles.logo}
+        <SymbolView
+          name="chevron.left"
+          size={22}
+          tintColor={colors.textPrimary}
         />
-        <Text style={styles.title}>Genfeed</Text>
-        <Text style={styles.subtitle}>Sign in or create an account.</Text>
-      </View>
+      </Pressable>
+      <View style={styles.content}>
+        <View style={styles.header}>
+          <Image
+            source={require('../../assets/images/icon.png')}
+            style={styles.logo}
+          />
+          <Text style={styles.title}>Genfeed</Text>
+          <Text style={styles.subtitle}>Sign in or create an account.</Text>
+        </View>
 
-      <View style={styles.form}>
-        {appleAvailable && (
-          <View
-            pointerEvents={
-              isLoading || isAppleLoading || isGoogleLoading || !isLoaded
-                ? 'none'
-                : 'auto'
-            }
-          >
-            <Apple.AppleAuthenticationButton
-              buttonType={Apple.AppleAuthenticationButtonType.CONTINUE}
-              buttonStyle={
-                resolvedTheme === 'dark'
-                  ? Apple.AppleAuthenticationButtonStyle.WHITE
-                  : Apple.AppleAuthenticationButtonStyle.BLACK
+        <View style={styles.form}>
+          {appleAvailable && (
+            <View
+              pointerEvents={
+                isLoading || isAppleLoading || isGoogleLoading || !isLoaded
+                  ? 'none'
+                  : 'auto'
               }
-              cornerRadius={12}
-              style={{ width: '100%', height: 52 }}
-              onPress={handleAppleSignIn}
+            >
+              <Apple.AppleAuthenticationButton
+                buttonType={Apple.AppleAuthenticationButtonType.CONTINUE}
+                buttonStyle={
+                  resolvedTheme === 'dark'
+                    ? Apple.AppleAuthenticationButtonStyle.WHITE
+                    : Apple.AppleAuthenticationButtonStyle.BLACK
+                }
+                cornerRadius={12}
+                style={{ width: '100%', height: 52 }}
+                onPress={handleAppleSignIn}
+              />
+            </View>
+          )}
+          <Pressable
+            accessibilityRole="button"
+            disabled={
+              isGoogleLoading || isAppleLoading || isLoading || !isLoaded
+            }
+            onPress={handleGoogleSignIn}
+            style={[
+              styles.googleButton,
+              isGoogleLoading && styles.signInButtonDisabled,
+            ]}
+          >
+            {isGoogleLoading ? (
+              <ActivityIndicator
+                color={colors.primaryForeground}
+                size="small"
+              />
+            ) : (
+              <Text style={styles.googleButtonText}>Continue with Google</Text>
+            )}
+          </Pressable>
+
+          <View style={styles.divider}>
+            <View style={styles.dividerLine} />
+            <Text style={styles.dividerText}>or</Text>
+            <View style={styles.dividerLine} />
+          </View>
+          <View style={styles.inputContainer}>
+            <Text style={styles.inputLabel}>Email</Text>
+            <TextInput
+              autoCapitalize="none"
+              editable={!isLoading}
+              keyboardType="email-address"
+              onChangeText={setEmail}
+              placeholder="Enter your email"
+              placeholderTextColor={colors.textSubtle}
+              style={styles.input}
+              value={email}
             />
           </View>
-        )}
-        <Pressable
-          disabled={isGoogleLoading || isAppleLoading || isLoading || !isLoaded}
-          onPress={handleGoogleSignIn}
-          style={[
-            styles.googleButton,
-            isGoogleLoading && styles.signInButtonDisabled,
-          ]}
-        >
-          {isGoogleLoading ? (
-            <ActivityIndicator color={colors.primaryForeground} size="small" />
-          ) : (
-            <Text style={styles.googleButtonText}>Continue with Google</Text>
-          )}
-        </Pressable>
 
-        <View style={styles.divider}>
-          <View style={styles.dividerLine} />
-          <Text style={styles.dividerText}>or</Text>
-          <View style={styles.dividerLine} />
+          <View style={styles.inputContainer}>
+            <Text style={styles.inputLabel}>Password</Text>
+            <TextInput
+              editable={!isLoading}
+              onChangeText={setPassword}
+              placeholder="Enter your password"
+              placeholderTextColor={colors.textSubtle}
+              secureTextEntry
+              style={styles.input}
+              value={password}
+            />
+          </View>
+
+          <Pressable
+            accessibilityRole="button"
+            disabled={
+              isGoogleLoading ||
+              isAppleLoading ||
+              isLoading ||
+              !email ||
+              !password
+            }
+            onPress={handleSignIn}
+            style={[
+              styles.signInButton,
+
+              isLoading && styles.signInButtonDisabled,
+            ]}
+          >
+            {isLoading ? (
+              <ActivityIndicator color={colors.textPrimary} size="small" />
+            ) : (
+              <Text style={styles.signInButtonText}>Sign In</Text>
+            )}
+          </Pressable>
+          <LegalLinks />
         </View>
-        <View style={styles.inputContainer}>
-          <Text style={styles.inputLabel}>Email</Text>
-          <TextInput
-            autoCapitalize="none"
-            editable={!isLoading}
-            keyboardType="email-address"
-            onChangeText={setEmail}
-            placeholder="Enter your email"
-            placeholderTextColor={colors.textSubtle}
-            style={styles.input}
-            value={email}
-          />
-        </View>
-
-        <View style={styles.inputContainer}>
-          <Text style={styles.inputLabel}>Password</Text>
-          <TextInput
-            editable={!isLoading}
-            onChangeText={setPassword}
-            placeholder="Enter your password"
-            placeholderTextColor={colors.textSubtle}
-            secureTextEntry
-            style={styles.input}
-            value={password}
-          />
-        </View>
-
-        <Pressable
-          disabled={
-            isGoogleLoading ||
-            isAppleLoading ||
-            isLoading ||
-            !email ||
-            !password
-          }
-          onPress={handleSignIn}
-          style={[
-            styles.signInButton,
-
-            isLoading && styles.signInButtonDisabled,
-          ]}
-        >
-          {isLoading ? (
-            <ActivityIndicator color={colors.textPrimary} size="small" />
-          ) : (
-            <Text style={styles.signInButtonText}>Sign In</Text>
-          )}
-        </Pressable>
-        <LegalLinks />
       </View>
-    </View>
+    </SafeAreaView>
   );
 }
 
 const createStyles = (colors: NativeThemeColors) =>
   StyleSheet.create({
     logo: { width: 64, height: 64, borderRadius: 16, marginBottom: 16 },
-    container: {
-      backgroundColor: colors.bgSecondary,
-      flex: 1,
-      justifyContent: 'center',
-      padding: 24,
-    },
+    back: { alignSelf: 'flex-start', padding: 12 },
+    container: { backgroundColor: colors.bgPrimary, flex: 1 },
+    content: { flex: 1, justifyContent: 'center', padding: 24 },
     form: {
       gap: 16,
     },

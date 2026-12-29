@@ -1,5 +1,5 @@
 import { associateProviderVariant } from '@api/collections/models/utils/associate-provider-variant.util';
-import { MEDIA_OFFER_INPUTS } from '@api/collections/models/utils/media-offer-input.util';
+import { MEDIA_OFFER_MAPPINGS } from '@api/collections/models/utils/media-offer-input.util';
 import { BEATAPI_VIDEO_INPUTS } from '@api/seeds/fixtures/beatapi-rate-schemas';
 import kling45Input from '@api/services/prompt-builder/builders/replicate/fixtures/kling-v4.5-preview.input.json';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -310,7 +310,7 @@ export const MEDIA_OFFER_REGISTRATIONS = [
       schemaFamily:
         offer.provider === 'replicate' ? 'replicate-video-v1' : 'video-text-v1',
       schema: z.toJSONSchema(
-        MEDIA_OFFER_INPUTS[offer.endpoint],
+        MEDIA_OFFER_MAPPINGS[offer.endpoint].schema,
       ) as Prisma.InputJsonObject,
     };
   }),
