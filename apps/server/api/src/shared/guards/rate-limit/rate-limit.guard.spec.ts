@@ -446,4 +446,72 @@ describe('RateLimitGuard shared daily window', () => {
       expect(mockIncr).toHaveBeenCalledTimes(1);
     });
   });
+
+  describe('a route the website reads from its server', () => {
+    const SECRET = 'shared-secret';
+
+    // One website address, one counter per key, one read allowed per window.
+    function createReader(countsWebsiteVisitor = true) {
+      const counts = new Map<string, number>();
+      const guard = new RateLimitGuard(
+        {
+          get: () => ({ countsWebsiteVisitor, limit: 1, scope: 'ip' }),
+        } as never,
+        {
+          incrWithExpire: async (key: string) => {
+            counts.set(key, (counts.get(key) ?? 0) + 1);
+            return counts.get(key);
+          },
+        } as never,
+        { get: () => SECRET } as never,
+      );
+      return (visitor: string, token = SECRET) =>
+        guard.canActivate({
+          getHandler: () => () => {},
+          switchToHttp: () => ({
+            getRequest: () => ({
+              headers: {
+                'x-genfeed-visitor-ip': visitor,
+                'x-genfeed-website-token': token,
+              },
+              ip: '198.51.100.1',
+              method: 'GET',
+              path: '/previews',
+            }),
+            getResponse: () => ({ setHeader: () => {} }),
+          }),
+        } as never);
+    }
+
+    it('counts each reader the website names on their own', async () => {
+      const read = createReader();
+
+      await expect(read('203.0.113.1')).resolves.toBe(true);
+      await expect(read('203.0.113.2')).resolves.toBe(true);
+      await expect(read('203.0.113.1')).rejects.toMatchObject({
+        status: HttpStatus.TOO_MANY_REQUESTS,
+      });
+    });
+
+    it.each([
+      ['a caller without the secret', 'guess', '203.0.113.2'],
+      ['a value that is no address', SECRET, 'anything'],
+    ])('counts the calling address for %s', async (_name, token, visitor) => {
+      const read = createReader();
+
+      await expect(read('unnamed', token)).resolves.toBe(true);
+      await expect(read(visitor, token)).rejects.toMatchObject({
+        status: HttpStatus.TOO_MANY_REQUESTS,
+      });
+    });
+
+    it('ignores a named reader on every other route', async () => {
+      const read = createReader(false);
+
+      await expect(read('203.0.113.1')).resolves.toBe(true);
+      await expect(read('203.0.113.2')).rejects.toMatchObject({
+        status: HttpStatus.TOO_MANY_REQUESTS,
+      });
+    });
+  });
 });

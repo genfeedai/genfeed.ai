@@ -34,7 +34,8 @@ function createWorld() {
   post('draft-1');
   post('published', { publishedAt: new Date(), status: 'public' });
   post('reply', { parentId: 'draft-1' });
-  post('foreign', { brandId: 'brand-2', organizationId: 'org-2' });
+  post('other-brand', { brandId: 'brand-2' });
+  post('other-organization', { organizationId: 'org-2' });
   const prisma = asPrismaService(client);
   const service = new WarmupPreviewsService(
     prisma,
@@ -98,15 +99,18 @@ describe('WarmupPreviewsService', () => {
     await expect(lifetime(3)).resolves.toBe(3);
   });
 
-  it.each(['published', 'reply', 'foreign', 'missing'])(
-    'refuses to pin the %s post',
-    async (postId) => {
-      await expect(mint(['draft-1', postId])).rejects.toMatchObject({
-        status: 400,
-      });
-      expect(world.tables.table('contentPreview')).toEqual([]);
-    },
-  );
+  it.each([
+    'published',
+    'reply',
+    'other-brand',
+    'other-organization',
+    'missing',
+  ])('refuses to pin the %s post', async (postId) => {
+    await expect(mint(['draft-1', postId])).rejects.toMatchObject({
+      status: 400,
+    });
+    expect(world.tables.table('contentPreview')).toEqual([]);
+  });
 
   it('refuses before the brand context is reviewed, and for a claimed or archived workspace', async () => {
     world.warmup.account.diagnostics = { preparation: {}, steps: [] };

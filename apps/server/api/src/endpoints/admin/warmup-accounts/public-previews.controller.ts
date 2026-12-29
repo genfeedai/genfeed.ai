@@ -39,7 +39,12 @@ export class PublicPreviewsController {
   @Header('Cache-Control', 'no-store')
   @Header('Referrer-Policy', 'no-referrer')
   @Header('X-Robots-Tag', 'noindex, nofollow, noarchive')
-  @RateLimit({ limit: 60, scope: 'ip', windowMs: 60_000 })
+  @RateLimit({
+    countsWebsiteVisitor: true,
+    limit: 60,
+    scope: 'ip',
+    windowMs: 60_000,
+  })
   async read(
     @Req() request: Request,
     @Param('token') token: string,

@@ -103,9 +103,11 @@ describe('PublicPreviewsController', () => {
     const limit = (handler: object) =>
       Reflect.getMetadata(RATE_LIMIT_KEY, handler);
     // The same limits as "Claim this profile" on a public profile.
-    expect(limit(PublicPreviewsController.prototype.read)).toEqual(
-      limit(PublicProfileClaimController.prototype.status),
-    );
+    // The read is made by the website's server, so it counts the reader named.
+    expect(limit(PublicPreviewsController.prototype.read)).toEqual({
+      ...limit(PublicProfileClaimController.prototype.status),
+      countsWebsiteVisitor: true,
+    });
     expect(limit(PublicPreviewsController.prototype.claim)).toEqual(
       limit(PublicProfileClaimController.prototype.claim),
     );

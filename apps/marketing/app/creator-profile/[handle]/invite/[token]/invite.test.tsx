@@ -20,6 +20,12 @@ vi.mock('@services/core/environment.service', () => ({
   },
 }));
 
+const requestHeaders = vi.hoisted(() => new Headers());
+
+vi.mock('next/headers', () => ({
+  headers: async () => requestHeaders,
+}));
+
 vi.mock('next/navigation', () => ({
   notFound: () => {
     throw new Error('NEXT_NOT_FOUND');
@@ -196,6 +202,23 @@ describe('the private link page', () => {
     expect(metadata.referrer).toBe('no-referrer');
     expect(JSON.stringify(metadata)).not.toMatch(/northwind/i);
     expect(metadata.title).toBe('Private page | Genfeed');
+  });
+
+  it('names the reader to the API, so readers do not share one limit', async () => {
+    vi.stubEnv('GENFEEDAI_REVALIDATE_TOKEN', 'shared-secret');
+    requestHeaders.set('x-forwarded-for', '203.0.113.7');
+
+    await getMarkdown(new Request('https://x'), params());
+
+    expect(fetchMock).toHaveBeenCalledWith(`${API}/${TOKEN}`, {
+      cache: 'no-store',
+      headers: {
+        'x-genfeed-visitor-ip': '203.0.113.7',
+        'x-genfeed-website-token': 'shared-secret',
+      },
+    });
+    requestHeaders.delete('x-forwarded-for');
+    vi.unstubAllEnvs();
   });
 
   it('serves the same words as Markdown, privately', async () => {
