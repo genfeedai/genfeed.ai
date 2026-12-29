@@ -751,30 +751,26 @@ export class WorkflowExecutionsService extends BaseService<
       reason,
       retentionPolicy: existing.retentionPolicy,
     });
-    if (!transition) {
-      // A concurrent Stop or completion may have changed the initial snapshot.
-      const current = await this.prisma.workflowExecution.findFirst({
-        where: scopedWhere(organizationId, { id: executionId }),
+    if (transition) {
+      emitWorkflowExecutionTerminal(this.events, this.logger, {
+        executionId,
+        organizationId,
+        status: 'cancelled',
       });
-      return this.normalizeDocument(current);
+      await transition.publish?.();
+      await this.generationBilling?.closeTerminal(executionId, organizationId);
+      await cancelStartedGenerations(this.generationCancellation, this.logger, {
+        executionId,
+        organizationId,
+        userId: existing.userId,
+      });
+      await this.refreshStrategySpend(organizationId, existing);
     }
-    emitWorkflowExecutionTerminal(this.events, this.logger, {
-      executionId,
-      organizationId,
-      status: 'cancelled',
-    });
-    await transition.publish?.();
-    await this.generationBilling?.closeTerminal(executionId, organizationId);
-    await cancelStartedGenerations(this.generationCancellation, this.logger, {
-      executionId,
-      organizationId,
-      userId: existing.userId,
-    });
-    await this.refreshStrategySpend(organizationId, existing);
-    const updated = await this.prisma.workflowExecution.findFirst({
+    // Without a transition, a concurrent Stop or completion came first.
+    const current = await this.prisma.workflowExecution.findFirst({
       where: scopedWhere(organizationId, { id: executionId }),
     });
-    return this.normalizeDocument(updated);
+    return this.normalizeDocument(current);
   }
 
   @HandleErrors('update node result', 'workflow-executions')
