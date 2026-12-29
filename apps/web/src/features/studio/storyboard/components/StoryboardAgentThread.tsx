@@ -3,6 +3,7 @@
 import { AgentChatSuggestionsBar } from '@genfeedai/agent/components/AgentChatSuggestionsBar';
 import type { SuggestedAction } from '@genfeedai/agent/models/agent-suggested-action.model';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
+import { starterThumbnail } from '@genfeedai/helpers/media/starter/starter-thumbnail.helper';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -12,8 +13,17 @@ import type {
 } from '@/features/studio/props/storyboard.props';
 import StoryboardPromptBar from '@/features/studio/storyboard/components/StoryboardPromptBar';
 
-const VIDEO_STARTER_IDS = ['productTeaser', 'founderStory', 'howTo'] as const;
-const SLIDESHOW_STARTER_IDS = ['tips', 'beforeAfter', 'mythBusting'] as const;
+/** The starters of each kind, with the agent cover each one shows. */
+const VIDEO_STARTERS = [
+  { cover: 'video', id: 'productTeaser' },
+  { cover: 'team', id: 'founderStory' },
+  { cover: 'page-help', id: 'howTo' },
+] as const;
+const SLIDESHOW_STARTERS = [
+  { cover: 'create-posts', id: 'tips' },
+  { cover: 'edit', id: 'beforeAfter' },
+  { cover: 'remix', id: 'mythBusting' },
+] as const;
 
 /**
  * The agent column of a storyboard run: what was asked of the board and how
@@ -37,14 +47,17 @@ export default function StoryboardAgentThread({
   const isEmpty = requests.length === 0;
   const kind = isSlideshow ? 'slideshow' : 'video';
   const starters: SuggestedAction[] = showStarters
-    ? (isSlideshow ? SLIDESHOW_STARTER_IDS : VIDEO_STARTER_IDS).map((id) => {
-        const prompt = translate(`starters.${kind}.${id}.prompt`);
-        return {
-          id,
-          label: translate(`starters.${kind}.${id}.title`),
-          prompt,
-        };
-      })
+    ? (isSlideshow ? SLIDESHOW_STARTERS : VIDEO_STARTERS).map(
+        ({ cover, id }) => {
+          const prompt = translate(`starters.${kind}.${id}.prompt`);
+          return {
+            id,
+            label: translate(`starters.${kind}.${id}.title`),
+            prompt,
+            thumbnailUrl: starterThumbnail('agent', cover),
+          };
+        },
+      )
     : [];
 
   return (

@@ -102,6 +102,13 @@ describe('usePostAgent', () => {
       'Best time to post',
     ]);
     expect(context?.suggestedActions?.[0]?.prompt).toContain('TikTok post');
+    expect(
+      context?.suggestedActions?.map((action) => action.thumbnailUrl),
+    ).toEqual([
+      expect.stringContaining('/starters/agent/ideas.webp'),
+      expect.stringContaining('/starters/agent/review.webp'),
+      expect.stringContaining('/starters/agent/reschedule.webp'),
+    ]);
   });
 
   it('hands the agent nothing when the page is about something else', () => {

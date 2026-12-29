@@ -46,6 +46,11 @@ interface PageContextConfig {
   placeholder: string;
 }
 
+/** What a route offers by default. The type makes a cover mandatory. */
+interface RouteContextConfig extends PageContextConfig {
+  suggestedActions: (SuggestedAction & { thumbnailUrl: string })[];
+}
+
 // Pinned so a brand with personalized suggestions still gets the one-click
 // "plan today" shortcut on the surfaces where it is offered.
 function createPlanTodaysTweetsAction(iconClassName: string) {
@@ -74,7 +79,7 @@ function createPageHelpAction(help: PageHelpContent): SuggestedAction {
 }
 
 // Every former Studio app (`/turbo`, `/storyboard`, ...) shares one context.
-const STUDIO_PAGE_CONTEXT: PageContextConfig = {
+const STUDIO_PAGE_CONTEXT: RouteContextConfig = {
   placeholder: 'Ask about this asset...',
   suggestedActions: [
     {
@@ -97,7 +102,7 @@ const STUDIO_PAGE_CONTEXT: PageContextConfig = {
   ],
 };
 
-const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
+const ROUTE_CONTEXT_MAP: Record<string, RouteContextConfig> = {
   [APP_ROUTES.ANALYTICS.ROOT]: {
     placeholder: 'Ask about your analytics...',
     suggestedActions: [
@@ -615,7 +620,7 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
   ),
 };
 
-const DEFAULT_CONTEXT: PageContextConfig = {
+const DEFAULT_CONTEXT: RouteContextConfig = {
   placeholder: 'Ask me anything...',
   suggestedActions: [
     {
@@ -670,7 +675,7 @@ function matchesFilteredRoute(
   );
 }
 
-function getContextForRoute(pathname: string, search = ''): PageContextConfig {
+function getContextForRoute(pathname: string, search = ''): RouteContextConfig {
   const filteredRoute = FILTERED_ROUTE_KEYS.find((route) =>
     matchesFilteredRoute(route, pathname, search),
   );
