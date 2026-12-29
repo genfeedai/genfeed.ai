@@ -8,6 +8,7 @@ import type {
   AgentClipperRunIdentity,
   HeyGenAvatarRef,
 } from '@genfeedai/contracts/interfaces';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import {
@@ -72,6 +73,8 @@ function createHarness(input: {
   /** Clips the run created before it threw. */
   clipsBeforeError?: ResultRow[];
   generationError?: string;
+  /** Thrown when the project is put back after a failed run. */
+  settleError?: string;
   look: HeyGenAvatarRef;
   projectQuality?: AvatarRenderQuality;
   projectStatus?: string;
@@ -81,7 +84,7 @@ function createHarness(input: {
   const generations: ClipperGenerationInput[] = [];
   const projectPatches: Record<string, unknown>[] = [];
   const claims: number[] = [];
-  const reconciled: string[] = [];
+  const reconciled: unknown[][] = [];
   const project = {
     brandId: undefined,
     highlights: [
@@ -127,10 +130,13 @@ function createHarness(input: {
     },
     findOne: async () => project,
     patch: async (_id: string, patch: Record<string, unknown>) => {
+      if (input.settleError && patch.error) {
+        throw new Error(input.settleError);
+      }
       projectPatches.push(patch);
     },
-    reconcileTerminalState: async () => {
-      reconciled.push(project.id);
+    reconcileTerminalState: async (...args: unknown[]) => {
+      reconciled.push(args);
       return project;
     },
   } as unknown as ClipperProjectsService;
@@ -178,6 +184,7 @@ function createHarness(input: {
       requests,
       identities,
       results,
+      createMockLogger(),
     ),
   };
 }
@@ -285,13 +292,17 @@ describe('ClipperGenerationDispatchService generateClips', () => {
 });
 
 describe('ClipperGenerationDispatchService failed generation', () => {
-  const rawCutHarness = (clipsBeforeError: ResultRow[] = []) => {
+  const rawCutHarness = (
+    clipsBeforeError: ResultRow[] = [],
+    options: { results?: ResultRow[]; settleError?: string } = {},
+  ) => {
     const harness = createHarness({
       clipsBeforeError,
       generationError: 'Clip generation workflow failed',
       look: lookWithEngines([]),
       projectStatus: 'analyzed',
       results: [],
+      ...options,
     });
     harness.project.settings = { mode: 'raw-cut' };
     harness.project.sourceVideoS3Key = 'ingredients/videos/episode';
@@ -319,6 +330,27 @@ describe('ClipperGenerationDispatchService failed generation', () => {
     );
   });
 
+  it('does not count clips of an earlier run as the failed run', async () => {
+    const harness = rawCutHarness([], {
+      results: [{ ...failedRow('earlier', 0), status: 'completed' }],
+    });
+
+    await expect(generate(harness)).rejects.toThrow(
+      'Clip generation workflow failed',
+    );
+
+    expect(harness.reconciled).toEqual([]);
+    expect(harness.projectPatches.at(-1)?.status).toBe('analyzed');
+  });
+
+  it('reports the generation error when the project cannot be put back', async () => {
+    const harness = rawCutHarness([], { settleError: 'Database unavailable' });
+
+    await expect(generate(harness)).rejects.toThrow(
+      'Clip generation workflow failed',
+    );
+  });
+
   it('settles the project from the clips the run already created', async () => {
     const harness = rawCutHarness([failedRow('r1', 0)]);
 
@@ -326,7 +358,7 @@ describe('ClipperGenerationDispatchService failed generation', () => {
       'Clip generation workflow failed',
     );
 
-    expect(harness.reconciled).toEqual(['project-1']);
+    expect(harness.reconciled).toEqual([['project-1', 'org-1']]);
     expect(harness.projectPatches).toHaveLength(1);
   });
 });

@@ -28,6 +28,7 @@ import {
   serializeClipperGenerationResult,
 } from '@genfeedai/serializers';
 import { readNonEmptyStringOrNull } from '@genfeedai/utils/data/extract.util';
+import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
@@ -100,6 +101,7 @@ export class ClipperGenerationDispatchService {
     private readonly clipperGenerationRequestService: ClipperGenerationRequestService,
     private readonly clipperIdentityResolutionService: ClipperIdentityResolutionService,
     private readonly clipperResultsService: ClipperResultsService,
+    private readonly logger: LoggerService,
   ) {}
 
   async generateClips(
@@ -126,6 +128,14 @@ export class ClipperGenerationDispatchService {
       mode === 'avatar' &&
       selectedEditedHighlights.length > 1 &&
       dto.hookApprovalRequired !== false;
+    const earlierClipIds = new Set(
+      (
+        await this.clipperResultsService.findByProject(
+          projectId,
+          organizationId,
+        )
+      ).map(({ id }) => String(id)),
+    );
     await this.clipperProjectsService.patch(
       projectId,
       {
@@ -152,7 +162,7 @@ export class ClipperGenerationDispatchService {
       organizationId,
     );
 
-    const result = await this.dispatchGeneration(project, organizationId, {
+    const result = await this.dispatchGeneration(project, earlierClipIds, {
       ...clipperGenerationIdentity(identity),
       avatarQuality: dto.avatarQuality,
       highlights: selectedEditedHighlights,
@@ -199,41 +209,60 @@ export class ClipperGenerationDispatchService {
 
   /**
    * Starts the generation run. A run that throws must not leave the project
-   * generating forever: clips it already created settle the project, and
-   * without any the project goes back to where the clips can be made again.
+   * generating forever, and the caller always gets the run's own error.
    */
   private async dispatchGeneration(
     project: ClipperProjectDocument,
-    organizationId: string,
+    earlierClipIds: ReadonlySet<string>,
     request: ClipperGenerationInput,
   ): Promise<ClipperGenerationJobResult> {
-    const { projectId } = request;
     try {
       return await this.clipperGenerationService.generateClips(request);
     } catch (error: unknown) {
-      const clips = await this.clipperResultsService.findByProject(
-        projectId,
-        organizationId,
-      );
-      if (clips.length > 0) {
-        await this.clipperProjectsService.reconcileTerminalState(
-          projectId,
-          organizationId,
-        );
-      } else {
-        await this.clipperProjectsService.patch(
-          projectId,
-          {
-            error: 'Your clips could not be made. Generate them again.',
-            progress: project.progress,
-            status: project.status,
-          },
-          [],
-          organizationId,
+      try {
+        await this.settleFailedGeneration(project, earlierClipIds, request);
+      } catch (settleError: unknown) {
+        this.logger.error(
+          'Clipper project could not be settled after a failed generation',
+          settleError,
+          { projectId: request.projectId },
         );
       }
       throw error;
     }
+  }
+
+  /**
+   * Clips the failed run created settle the project. Without any, it goes back
+   * to where the clips can be made again; clips from an earlier run must not
+   * make the failed one look finished.
+   */
+  private async settleFailedGeneration(
+    project: ClipperProjectDocument,
+    earlierClipIds: ReadonlySet<string>,
+    { orgId, projectId }: ClipperGenerationInput,
+  ): Promise<void> {
+    const clips = await this.clipperResultsService.findByProject(
+      projectId,
+      orgId,
+    );
+    if (clips.some(({ id }) => !earlierClipIds.has(String(id)))) {
+      await this.clipperProjectsService.reconcileTerminalState(
+        projectId,
+        orgId,
+      );
+      return;
+    }
+    await this.clipperProjectsService.patch(
+      projectId,
+      {
+        error: 'Your clips could not be made. Generate them again.',
+        progress: project.progress,
+        status: project.status,
+      },
+      [],
+      orgId,
+    );
   }
 
   async retryFailedClips(
