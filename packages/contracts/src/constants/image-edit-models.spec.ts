@@ -26,7 +26,7 @@ describe('dedicated image editing contract', () => {
     expect(editDefaults.map((row) => row.key)).toEqual([
       DEFAULT_IMAGE_EDIT_MODEL_KEY,
     ]);
-    expect(editDefaults[0]).toMatchObject({ providerCostUsd: 0.024 });
+    expect(editDefaults[0]).toMatchObject({ providerCostUsd: 0.048 });
     expect(
       UNIFIED_MODEL_CATALOG.find((row) => row.key === model),
     ).toMatchObject({

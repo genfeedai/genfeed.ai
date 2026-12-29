@@ -376,7 +376,7 @@ describe.skipIf(!connectionString)(
         {
           resolveBrandKitAssets: async () => ({}),
         } as unknown as BrandKitAssetsService,
-        new BrandWatermarkLogoService(db),
+        new BrandWatermarkLogoService(),
       );
       const draft = await revisions.ensureBaselineDraft(s.source, s.brand);
       await move(s, s.destination);

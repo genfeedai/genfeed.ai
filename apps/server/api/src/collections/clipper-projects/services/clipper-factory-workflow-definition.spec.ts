@@ -34,9 +34,9 @@ describe('clip factory workflow definitions', () => {
     expect(workflow.definition.edges).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          source: 'generate-hook',
+          source: 'hook-review-required',
+          sourceHandle: 'true',
           target: 'review-hook',
-          targetHandle: 'media',
         }),
         expect.objectContaining({
           source: 'hook-review-required',

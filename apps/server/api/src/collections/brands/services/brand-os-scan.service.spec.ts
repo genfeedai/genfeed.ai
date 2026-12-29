@@ -275,7 +275,7 @@ function harness(initial: BrandOsRevision[] = []) {
   const revisions = new BrandOsRevisionsService(
     asPrismaService(prisma),
     {} as BrandKitAssetsService,
-    new BrandWatermarkLogoService(asPrismaService(prisma)),
+    new BrandWatermarkLogoService(),
   );
   const logger = createMockLogger();
   const service = new BrandOsScanService(

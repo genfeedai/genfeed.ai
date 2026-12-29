@@ -1,4 +1,3 @@
-import { AsyncLocalStorage } from 'node:async_hooks';
 import type { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import type { BrandAssetAutofillService } from '@api/collections/brands/services/brand-asset-autofill.service';
 import { BrandDataMapper } from '@api/collections/brands/services/brand-data.mapper';
@@ -111,16 +110,6 @@ export function createBrandFromUrlWorld() {
     }),
   ) as unknown as PrismaService;
   const { logger } = credits;
-  // Approval checks the end card on a second connection while its transaction
-  // holds the first; the pool here has room for that one read.
-  const outside = AsyncLocalStorage.snapshot();
-  const secondConnection = {
-    brand: {
-      findFirst: (args: Parameters<PrismaService['brand']['findFirst']>[0]) =>
-        // tenant-scope-ignore: passes on the query of BrandWatermarkLogoService unchanged; its own filter is checked there
-        outside(() => prisma.brand.findFirst(args)),
-    },
-  } as unknown as PrismaService;
 
   const web = {
     /** The addresses read, oldest first. */
@@ -181,7 +170,7 @@ export function createBrandFromUrlWorld() {
   const revisions = new BrandOsRevisionsService(
     prisma,
     {} as unknown as BrandKitAssetsService,
-    new BrandWatermarkLogoService(secondConnection),
+    new BrandWatermarkLogoService(),
   );
   const mapper = new BrandDataMapper();
   const service = new BrandFromUrlService(

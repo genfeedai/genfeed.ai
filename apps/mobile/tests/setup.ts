@@ -140,8 +140,15 @@ class MockAnimatedValue {
 
 const MockView = MockDiv;
 const MockText = MockSpan;
-function MockScrollView({ children }: PrimitiveProps) {
-  return React.createElement('div', null, children);
+function MockScrollView({
+  automaticallyAdjustKeyboardInsets,
+  children,
+}: PrimitiveProps & { automaticallyAdjustKeyboardInsets?: boolean }) {
+  return React.createElement(
+    'div',
+    { 'data-scrolls-for-keyboard': automaticallyAdjustKeyboardInsets },
+    children,
+  );
 }
 const MockSafeAreaView = MockDiv;
 const MockImage = MockImg;

@@ -266,18 +266,24 @@ describe('LongFormDeliveriesService', () => {
       expect(article.status).toBe(ArticleStatus.DRAFT);
     });
 
-    it('asks Dev.to for a provider draft and leaves the article unpublished', async () => {
-      const deliveries = createDeliveries();
-      const article = deliveries.addArticle();
+    it.each([
+      ['Dev.to', 'devto'],
+      ['X', 'x'],
+    ])(
+      'asks %s for a provider draft and leaves the article unpublished',
+      async (_name, account) => {
+        const deliveries = createDeliveries();
+        const article = deliveries.addArticle();
 
-      await deliver(deliveries, 'devto', { mode: 'draft' });
+        await deliver(deliveries, account, { mode: 'draft' });
 
-      expect(JSON.stringify(deliveries.posts()[0])).toContain(
-        '"saveAsDraft":true',
-      );
-      expect(deliveries.world.jobs).toHaveLength(1);
-      expect(article.status).toBe(ArticleStatus.DRAFT);
-    });
+        expect(JSON.stringify(deliveries.posts()[0])).toContain(
+          '"saveAsDraft":true',
+        );
+        expect(deliveries.world.jobs).toHaveLength(1);
+        expect(article.status).toBe(ArticleStatus.DRAFT);
+      },
+    );
 
     it.each([
       ['a newsletter account', 'beehiiv', 400],
@@ -434,6 +440,19 @@ describe('LongFormDeliveriesService', () => {
       );
       expect(deliveries.world.jobs).toHaveLength(1);
       expect(newsletter.status).toBe('published');
+    });
+
+    it('asks Beehiiv for a draft now and leaves the newsletter unpublished', async () => {
+      const deliveries = createDeliveries();
+      const newsletter = deliveries.addNewsletter();
+
+      await send(deliveries, 'draft');
+
+      expect(JSON.stringify(deliveries.posts()[0])).toContain(
+        '"providerStatus":"draft"',
+      );
+      expect(deliveries.world.jobs).toHaveLength(1);
+      expect(newsletter.status).toBe('approved');
     });
 
     it('schedules the send and records the send time', async () => {

@@ -499,7 +499,7 @@ describe('UNIFIED_MODEL_CATALOG', () => {
       isDefault: false,
       isPublic: true,
       label: 'FLUX.3',
-      providerCostUsd: 0.024,
+      providerCostUsd: 0.048,
     });
     expect(flux3Edit).toMatchObject({
       category: ModelCategory.IMAGE_EDIT,
@@ -507,7 +507,7 @@ describe('UNIFIED_MODEL_CATALOG', () => {
       isDefault: true,
       isPublic: true,
       label: 'FLUX.3 Edit',
-      providerCostUsd: 0.024,
+      providerCostUsd: 0.048,
     });
     expect(ideogram).toMatchObject({
       category: ModelCategory.IMAGE_EDIT,
