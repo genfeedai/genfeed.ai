@@ -234,6 +234,7 @@ export class AdsClient {
           }),
         ),
       metaWriteError,
+      { hasSensitiveErrorDetails: true },
     );
   }
 
@@ -257,6 +258,7 @@ export class AdsClient {
           ),
         ),
       metaWriteError,
+      { hasSensitiveErrorDetails: true },
     );
   }
 
