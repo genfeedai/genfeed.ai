@@ -29,12 +29,15 @@ import { CAPTION_CLASS, MARK_CLASS } from './creator-tile.styles';
 
 interface HighlightTileProps extends CommunityPost {
   isLead: boolean;
+  /** Takes half the row, and the full width of a phone. */
+  isWide: boolean;
 }
 
 function HighlightTile({
   brand,
   handle,
   isLead,
+  isWide,
   post,
 }: HighlightTileProps): React.ReactElement | null {
   const media = getPostMedia(post.ingredients)[0];
@@ -49,9 +52,9 @@ function HighlightTile({
     <li
       className={cn(
         'group relative min-h-0 overflow-hidden rounded-lg bg-card outline-media',
-        isLead
-          ? 'col-span-2 aspect-[4/5] sm:aspect-video md:row-span-2 md:aspect-auto'
-          : 'aspect-[4/5] md:aspect-auto [&:nth-child(2):last-child]:col-span-2 md:[&:nth-child(2):last-child]:col-span-1 md:[&:nth-child(2):last-child]:row-span-2',
+        'aspect-[4/5] md:aspect-auto',
+        isWide && 'col-span-2',
+        isLead && 'sm:aspect-video',
       )}
     >
       <Frame className="absolute inset-0">
@@ -64,11 +67,11 @@ function HighlightTile({
           // biome-ignore lint/performance/noImgElement: next/image is off site-wide (no per-image billing); the rendition route resizes instead.
           <img
             alt=""
-            className="absolute inset-0 size-full object-cover transition-transform duration-500 group-hover:scale-105"
+            className="absolute inset-0 size-full object-cover object-[50%_25%] transition-transform duration-500 group-hover:scale-105"
             sizes={
-              isLead
-                ? '(min-width: 768px) 66vw, 100vw'
-                : '(min-width: 768px) 33vw, 50vw'
+              isWide
+                ? '(min-width: 768px) 50vw, 100vw'
+                : '(min-width: 768px) 25vw, 50vw'
             }
             src={postMediaRenditionPath(handle, post.id, media.id, 640)}
             srcSet={postMediaSrcSet(handle, post.id, media.id)}
@@ -110,8 +113,8 @@ function HighlightTile({
               />
               <span className="truncate">@{handle}</span>
             </Link>
-            {/* A half-width tile on a phone has room for the name only. */}
-            <span className={isLead ? undefined : 'hidden sm:inline'}>
+            {/* A tall tile has room for the name only, until the page is wide. */}
+            <span className={isLead ? undefined : 'hidden xl:inline'}>
               <CreatorPostMetrics post={post} />
             </span>
           </div>
@@ -121,7 +124,10 @@ function HighlightTile({
   );
 }
 
-/** The work that leads the community page: one large post, two beside it. */
+/**
+ * The work that leads the community page: one large post, two beside it. The
+ * two are tall, because most clips are 9:16 and a wide tile cuts off heads.
+ */
 export default function CommunityHighlights({
   posts,
 }: CommunityPostsProps): React.ReactElement | null {
@@ -136,12 +142,17 @@ export default function CommunityHighlights({
       </Heading>
       <ul
         className={cn(
-          'grid grid-cols-2 gap-2 sm:gap-3 md:h-[34rem] md:grid-rows-2',
-          posts.length > 1 && 'md:grid-cols-3',
+          'grid grid-cols-2 gap-2 sm:gap-3 md:h-96 lg:h-[28rem] xl:h-[34rem]',
+          posts.length > 1 && 'md:grid-cols-4',
         )}
       >
         {posts.map((item, index) => (
-          <HighlightTile {...item} isLead={index === 0} key={item.post.id} />
+          <HighlightTile
+            {...item}
+            isLead={index === 0}
+            isWide={index === 0 || posts.length === 2}
+            key={item.post.id}
+          />
         ))}
       </ul>
     </section>
