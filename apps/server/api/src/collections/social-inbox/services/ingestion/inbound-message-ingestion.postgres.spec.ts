@@ -252,6 +252,31 @@ describe.skipIf(!connectionString)('comment ingestion on PostgreSQL', () => {
     });
   });
 
+  it('receives a comment once when two brands had each observed it', async () => {
+    for (let round = 0; round < 5; round++) {
+      id = randomUUID();
+      thread = randomUUID();
+      await storeHidden(brandA, SocialMessageDirection.OBSERVED);
+      await storeHidden(brandB, SocialMessageDirection.OBSERVED);
+      const received = await Promise.all([
+        receive(brandA, account),
+        receive(brandB, account),
+      ]);
+
+      const inbound = (await messages()).filter(
+        (message) => message.direction === SocialMessageDirection.INBOUND,
+      );
+      expect(inbound).toHaveLength(1);
+      expect(received.map((message) => message.id)).toEqual([
+        inbound[0].id,
+        inbound[0].id,
+      ]);
+      const threads = await listed();
+      expect(threads).toHaveLength(1);
+      expect(threads[0]).toMatchObject({ inboundSequence: 1, unreadCount: 1 });
+    }
+  });
+
   it('finds a comment stored before rows named a brand', async () => {
     const legacy = await receive();
     expect((await receive(brandA)).id).toBe(legacy.id);
