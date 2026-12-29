@@ -2,12 +2,9 @@ import { SubscriptionTier } from '@genfeedai/contracts';
 import { videoRetentionDays } from '@genfeedai/contracts/constants';
 import {
   CREATOR_API_RATE_LIMIT,
-  DEFAULT_GENERATION_MARGIN_MULTIPLIER,
   FREE_API_RATE_LIMIT,
   getLaunchPrice,
   getPlanByTier,
-  IMAGE_CREDIT_COSTS,
-  multiplierToMarkupPercent,
   ONBOARDING_STARTER_PACK,
   PAYG_CREDITS_PER_USD,
   PAYG_MIN_PURCHASE_USD,
@@ -66,11 +63,6 @@ export function getPricingTokens(locale: MarketingLocale): PricingTokens {
     creatorPrice: getPlanByTier('creator').price ?? 0,
     doneWithYouMonthlyPrice: serviceOffering.startingMonthlyPrice,
     fmt: (value) => number.format(value),
-    generationMarkupPercent: multiplierToMarkupPercent(
-      DEFAULT_GENERATION_MARGIN_MULTIPLIER,
-    ),
-    imageMaxCredits: IMAGE_CREDIT_COSTS.image1kTo2k.maxCredits,
-    imageMinCredits: IMAGE_CREDIT_COSTS.image1kTo2k.minCredits,
     launch:
       PRO_LAUNCH_PROMOTION === null || launchPrice === null
         ? null

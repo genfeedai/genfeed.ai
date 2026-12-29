@@ -28,7 +28,7 @@ import {
   projectRegistryModelDocument,
 } from '@api/collections/models/utils/model-reviewed-pricing.util';
 import { isOpenRouterTokenRateContract } from '@api/collections/models/utils/openrouter-token-rate.util';
-import { toPublicModelCatalogDocument } from '@api/collections/models/utils/public-model-catalog-document.util';
+import { toPublicModelCatalogDocuments } from '@api/collections/models/utils/public-model-catalog-document.util';
 import {
   buildTrainedModelCreateInput,
   type RegistryCreateInput,
@@ -334,7 +334,7 @@ export class ModelsService extends BaseService<
     const totalPages = Math.ceil(totalDocs / limit);
 
     return {
-      docs: rows.map(toPublicModelCatalogDocument),
+      docs: await toPublicModelCatalogDocuments(this.prisma, rows),
       hasNextPage: page * limit < totalDocs,
       hasPrevPage: page > 1,
       limit,

@@ -1,6 +1,10 @@
+import { getModelPrices } from '@data/model-prices-loader';
 import FAQContent from '@public/faq/faq-content';
 import type { Metadata, ResolvingMetadata } from 'next';
 import { buildFaqJsonLd, buildFaqMetadata } from './faq-page-data';
+
+/** The API caches prices for an hour; a changed one shows soon after. */
+export const revalidate = 600;
 
 export async function generateMetadata(
   _params: unknown,
@@ -11,11 +15,13 @@ export async function generateMetadata(
   return buildFaqMetadata('en', previousImages);
 }
 
-export default function FAQPage() {
+export default async function FAQPage() {
+  const prices = await getModelPrices();
+
   return (
     <>
-      <script type="application/ld+json">{buildFaqJsonLd('en')}</script>
-      <FAQContent />
+      <script type="application/ld+json">{buildFaqJsonLd('en', prices)}</script>
+      <FAQContent prices={prices} />
     </>
   );
 }

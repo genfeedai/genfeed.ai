@@ -8,6 +8,7 @@ import {
   buildLlmsIndex,
   FREE_PUBLIC_TOOLS,
 } from './llms-text.data';
+import { NO_MODEL_PRICES } from './model-prices';
 
 function occurrences(haystack: string, needle: string): number {
   return haystack.split(needle).length - 1;
@@ -15,7 +16,7 @@ function occurrences(haystack: string, needle: string): number {
 
 describe('llm discovery index', () => {
   const index = buildLlmsIndex();
-  const full = buildLlmsFull(null);
+  const full = buildLlmsFull(null, NO_MODEL_PRICES);
 
   it('lists the translated pages by language', () => {
     expect(index).toContain('## Other languages');

@@ -1,3 +1,4 @@
+import type { ModelPrices } from '@data/model-prices';
 import { getStandaloneRelatedLinks } from '@data/related-links.data';
 import { CardPadding } from '@genfeedai/contracts';
 import Card from '@ui/card/Card';
@@ -44,13 +45,15 @@ const CATEGORY_ICONS: Record<FaqCategorySlug, ReactNode> = {
 
 interface FAQContentProps {
   locale?: MarketingLocale;
+  prices: ModelPrices;
 }
 
 export default function FAQContent({
   locale = DEFAULT_MARKETING_LOCALE,
+  prices,
 }: FAQContentProps) {
   const copy = getFaqPageCopy(locale);
-  const faqs = getFaqCategories(locale);
+  const faqs = getFaqCategories(locale, prices);
   const isTranslated = locale !== DEFAULT_MARKETING_LOCALE;
   // The English page keeps the button's own label.
   const accessLabel = isTranslated ? copy.getStarted : undefined;

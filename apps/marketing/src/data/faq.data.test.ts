@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { FAQ_CATEGORIES, FAQ_ITEMS_CORE } from './faq.data';
+import { buildFaqCategories, FAQ_ITEMS_CORE } from './faq.data';
+import { SAMPLE_MODEL_PRICES } from './model-prices.fixture';
+
+const FAQ_CATEGORIES = buildFaqCategories(SAMPLE_MODEL_PRICES);
 
 describe('website FAQ catalog', () => {
   it('keeps unique questions across every category', () => {
