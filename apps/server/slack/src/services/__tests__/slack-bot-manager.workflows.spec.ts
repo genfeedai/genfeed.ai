@@ -39,7 +39,7 @@ interface TestPayload {
     files: { info: Mock };
   };
   command?: { user_id: string };
-  event?: { file_id: string };
+  event?: { channel_id: string; file_id: string };
   message?: { user?: string; text?: string };
   respond?: Mock;
   say?: Mock;
@@ -765,7 +765,10 @@ describe('SlackBotManager workflows', () => {
           },
         };
 
-        await eventHandler()({ client, event: { file_id: 'F1' } });
+        await eventHandler()({
+          client,
+          event: { channel_id: 'C1', file_id: 'F1' },
+        });
 
         expect(session.collectedInputs.get('n1')).toBe('https://files/img.png');
         expect(client.chat.postMessage).toHaveBeenCalledWith({
@@ -774,13 +777,68 @@ describe('SlackBotManager workflows', () => {
         });
       });
 
+      it.each([
+        {
+          expected: { text: expect.stringContaining('Input (2/2):* Note') },
+          inputs: [
+            { inputType: 'image' as const, label: 'Photo', nodeId: 'n1' },
+            { inputType: 'text' as const, label: 'Note', nodeId: 'n2' },
+          ],
+          next: 'asks for the next input',
+        },
+        {
+          expected: {
+            blocks: expect.arrayContaining([
+              expect.objectContaining({
+                elements: expect.arrayContaining([
+                  expect.objectContaining({ action_id: 'confirm:run' }),
+                ]),
+              }),
+            ]),
+            text: 'Review your inputs',
+          },
+          inputs: [
+            { inputType: 'image' as const, label: 'Photo', nodeId: 'n1' },
+          ],
+          next: 'offers to run the workflow when the image was the last input',
+        },
+      ])('$next after an image', async ({ expected, inputs }) => {
+        sessions().set(USER_ID, makeSession({ requiredInputs: inputs }));
+        const posted: unknown[] = [];
+        const client = {
+          chat: {
+            postMessage: vi.fn(async (message: unknown) => {
+              posted.push(message);
+            }),
+          },
+          files: {
+            info: vi.fn().mockResolvedValue({
+              file: { url_private: 'https://files/img.png', user: USER_ID },
+            }),
+          },
+        };
+
+        await eventHandler()({
+          client,
+          event: { channel_id: 'D1', file_id: 'F1' },
+        });
+
+        expect(posted).toEqual([
+          { channel: 'D1', text: 'Image received.' },
+          { channel: 'D1', ...expected },
+        ]);
+      });
+
       it('logs upload failures through the manager logger', async () => {
         const client = {
           chat: { postMessage: vi.fn() },
           files: { info: vi.fn().mockRejectedValue(new Error('api down')) },
         };
 
-        await eventHandler()({ client, event: { file_id: 'F1' } });
+        await eventHandler()({
+          client,
+          event: { channel_id: 'C1', file_id: 'F1' },
+        });
 
         expect(logger.error).toHaveBeenCalledWith(
           'Failed to handle file upload',
