@@ -70,8 +70,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/content-learning/services/learning-experiment-evidence.service.spec.ts',
   'apps/server/api/src/collections/content-learning/services/learning-release.service.spec.ts',
   'apps/server/api/src/collections/content-runs/services/brand-remix-source-media.service.spec.ts',
-  'apps/server/api/src/collections/content-runs/services/paused-meta-campaign-draft.service.spec.ts',
-  'apps/server/api/src/collections/content-runs/services/paused-x-ads-campaign-draft.service.spec.ts',
   'apps/server/api/src/collections/editor-projects/services/editor-render.service.spec.ts',
   'apps/server/api/src/collections/evaluations/services/evaluations-cache-invalidation.spec.ts',
   'apps/server/api/src/collections/images/controllers/upload/images-uploads.controller.spec.ts',
