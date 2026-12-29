@@ -107,11 +107,12 @@ function createWorld() {
       sourcePost: ['sourceId', 'externalId'],
     },
   });
-  const prisma = asPrismaService({
-    ...createInMemoryPrisma(tables),
-    // No reply is stored as a comment.
-    $queryRaw: async () => [],
-  });
+  const prisma = asPrismaService(
+    createInMemoryPrisma(tables, {
+      // No reply is stored as a comment.
+      methods: { $queryRaw: async () => [] },
+    }) as object,
+  );
   const logger = createMockLogger();
   type Collaborators = ConstructorParameters<typeof CredentialsService>;
   const credentials = new CredentialsService(
