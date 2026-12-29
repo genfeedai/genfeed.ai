@@ -1,649 +1,473 @@
+import { existsSync, mkdirSync, type ReadStream, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { ImagesUploadsController } from '@api/collections/images/controllers/upload/images-uploads.controller';
+import {
+  createMediaBillingWorld,
+  MEDIA_BRAND,
+  MEDIA_ORG,
+  MEDIA_USER,
+  type MediaBillingWorld,
+} from '@api/collections/images/services/media-billing.world.testing';
+import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
+import type { SolanaService } from '@api/services/integrations/solana/solana.service';
+import { PresignedUploadService } from '@api/services/uploads/presigned-upload.service';
+import type { Row } from '@api/shared/testing/in-memory-tables';
+import {
+  IngredientCategory,
+  IngredientOrigin,
+  IngredientStatus,
+} from '@genfeedai/contracts';
+import type { ConfigService } from '@libs/config/config.service';
+import { ValidationConfigService } from '@libs/config/services/validation.config';
+import { BadRequestException } from '@nestjs/common';
+import type { Request } from 'express';
+
+const network = vi.hoisted(() => ({
+  requests: [] as { url: string }[],
+  response: undefined as Response | undefined,
+}));
+
+vi.unmock('@genfeedai/prisma');
+// Without a canned response the real guard runs and refuses private hosts.
 vi.mock('@libs/security/destination-guard', async (importOriginal) => {
   const actual =
     await importOriginal<typeof import('@libs/security/destination-guard')>();
-  return { ...actual, safeFetch: vi.fn() };
-});
-
-vi.mock('@api/helpers/utils/response/response.util', () => ({
-  returnBadRequest: vi.fn((response) => {
-    throw { response, status: 400 };
-  }),
-  returnNotFound: vi.fn((type, id) => ({
-    errors: [
-      { detail: `${type} ${id} not found`, status: '404', title: 'Not Found' },
-    ],
-  })),
-  serializeCollection: vi.fn((_req, _serializer, data) => ({
-    data: data.docs || data,
-  })),
-  serializeSingle: vi.fn((_req, _serializer, data) => ({ data })),
-}));
-
-vi.mock('node:fs', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('node:fs')>();
-
   return {
     ...actual,
-    createReadStream: vi.fn().mockReturnValue('mock-read-stream'),
-    existsSync: vi.fn(actual.existsSync),
+    safeFetch: async (...args: Parameters<typeof actual.safeFetch>) => {
+      network.requests.push({ url: String(args[0]) });
+      return network.response ?? actual.safeFetch(...args);
+    },
   };
 });
 
-import { createReadStream, existsSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
-import { ImagesUploadsController } from '@api/collections/images/controllers/upload/images-uploads.controller';
-import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
-import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
-import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
-import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
-import { SolanaService } from '@api/services/integrations/solana/solana.service';
-import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
-import { PresignedUploadService } from '@api/services/uploads/presigned-upload.service';
-import { SharedService } from '@api/shared/services/shared/shared.service';
-import { IngredientCategory, IngredientOrigin } from '@genfeedai/contracts';
-import { testId } from '@helpers/testing/test-id.helper';
-import { ValidationConfigService } from '@libs/config/services/validation.config';
-import { LoggerService } from '@libs/logger/logger.service';
-import { safeFetch } from '@libs/security/destination-guard';
-import { BadRequestException } from '@nestjs/common';
-import { Test, TestingModule } from '@nestjs/testing';
-import type { Request } from 'express';
+const TEMP_ROOT = path.join(tmpdir(), 'genfeed-image-uploads');
+const ELSEWHERE_ORG = '77777777-7777-4777-8777-777777777777';
+
+const request = {
+  originalUrl: '/api/images/upload',
+  params: {},
+  query: {},
+} as unknown as Request;
 
 describe('ImagesUploadsController', () => {
+  let world: MediaBillingWorld;
   let controller: ImagesUploadsController;
-  let filesClientService: FilesClientService;
-  let sharedService: SharedService;
+  /** Everything asked of file storage, in order. */
+  let storage: Row[];
+  /** What storage answers after it took a file. */
+  let stored: Row;
+  let uploadMethod: 'POST_JSON' | 'PUT';
+  let settings: Record<string, string>;
+  let nft: { image: string; name?: string };
 
-  const organizationId = testId('org');
-  const brandId = testId('brand');
-  const userId = testId('user');
-  const ingredientId = testId('ingredient');
+  beforeEach(() => {
+    network.requests.length = 0;
+    network.response = undefined;
+    storage = [];
+    stored = {};
+    uploadMethod = 'PUT';
+    settings = {};
+    nft = {
+      image: 'https://cdn.example.com/nft.png?signature=valid',
+      name: 'Cool NFT',
+    };
+    world = createMediaBillingWorld();
 
-  const mockUser = {
-    id: 'user_123',
-    brandId,
-    organizationId,
-    userId,
-  } as unknown as User;
-
-  const mockRequest = {
-    originalUrl: '/api/images/upload',
-    params: {},
-    query: {},
-  } as unknown as Request;
-
-  const mockIngredient = {
-    _id: ingredientId,
-    category: 'image',
-    id: ingredientId,
-    label: 'test-image.jpg',
-    status: 'uploaded',
-  };
-
-  const mockServices = {
-    filesClientService: {
-      getPresignedUploadUrl: vi.fn(),
-      getPresignedDownloadUrlForObjectKey: vi
-        .fn()
-        .mockResolvedValue('https://s3.test/actual-key?signature=grant'),
-      uploadToExistingObject: vi
-        .fn()
-        .mockResolvedValue({ s3Key: 'ingredients/videos/id' }),
-      putStreamToUrl: vi.fn(),
-      uploadStreamToS3: vi.fn(),
-      uploadToS3: vi.fn(),
-    },
-    ingredientsService: { patch: vi.fn() },
-    loggerService: { error: vi.fn(), log: vi.fn(), warn: vi.fn() },
-    presignedUploadService: {
-      confirmUpload: vi.fn(),
-      getPresignedUploadUrl: vi.fn(),
-    },
-    sharedService: { createMediaDocuments: vi.fn() },
-    solanaService: { getNft: vi.fn() },
-    validationConfigService: {
-      getAllowedAudioExtensions: vi.fn(),
-      getAllowedAudioMimeTypes: vi.fn(),
-      getAllowedImageExtensions: vi
-        .fn()
-        .mockReturnValue(['jpg', 'jpeg', 'png']),
-      getAllowedImageMimeTypes: vi
-        .fn()
-        .mockReturnValue(['image/jpeg', 'image/png']),
-      getAllowedVideoExtensions: vi.fn(),
-      getAllowedVideoMimeTypes: vi.fn(),
-      getMaxFileSize: vi.fn().mockReturnValue(50 * 1024 * 1024),
-    },
-    websocketService: { publishVideoComplete: vi.fn() },
-  };
-
-  beforeEach(async () => {
-    vi.mocked(safeFetch).mockReset();
-    const module: TestingModule = await Test.createTestingModule({
-      controllers: [ImagesUploadsController],
-      providers: [
-        {
-          provide: FilesClientService,
-          useValue: mockServices.filesClientService,
+    const config = {
+      get: (key: string) => settings[key],
+      isAuthorizedMediaDeliveryEnabled: false,
+    } as unknown as ConfigService;
+    const files = {
+      getPresignedDownloadUrlForObjectKey: async (key: string) =>
+        `https://storage.test/${key}?grant`,
+      getPresignedUploadUrl: async (
+        key: string,
+        folder: string,
+        contentType: string,
+      ) => {
+        const s3Key = `ingredients/${folder}/${key}`;
+        storage.push({ contentType, operation: 'presign', s3Key });
+        return {
+          publicUrl: `https://cdn.test/${s3Key}`,
+          s3Key,
+          uploadMethod,
+          uploadUrl: `https://uploads.test/${s3Key}`,
+        };
+      },
+      putStreamToUrl: async (
+        url: string,
+        data: Buffer,
+        contentType: string,
+      ) => {
+        storage.push({
+          bytes: data.length,
+          contentType,
+          operation: 'put',
+          url,
+        });
+      },
+      uploadStreamToS3: async (
+        key: string,
+        folder: string,
+        upload: {
+          contentType: string;
+          data: Buffer | ReadStream;
+          filename: string;
         },
-        {
-          provide: IngredientsService,
-          useValue: mockServices.ingredientsService,
-        },
-        { provide: LoggerService, useValue: mockServices.loggerService },
-        {
-          provide: PresignedUploadService,
-          useValue: mockServices.presignedUploadService,
-        },
-        { provide: SharedService, useValue: mockServices.sharedService },
-        { provide: SolanaService, useValue: mockServices.solanaService },
-        {
-          provide: ValidationConfigService,
-          useValue: mockServices.validationConfigService,
-        },
-        {
-          provide: NotificationsPublisherService,
-          useValue: mockServices.websocketService,
-        },
-      ],
-    })
-      .overrideGuard(RolesGuard)
-      .useValue({ canActivate: () => true })
-      .overrideInterceptor(CreditsInterceptor)
-      .useValue({
-        intercept: (_ctx: unknown, next: { handle: () => unknown }) =>
-          next.handle(),
-      })
-      .compile();
+      ) => {
+        // A disk stream has to be read while the temp file still exists.
+        const chunks: Buffer[] = [];
+        if (Buffer.isBuffer(upload.data)) chunks.push(upload.data);
+        else for await (const chunk of upload.data) chunks.push(chunk);
+        storage.push({
+          content: Buffer.concat(chunks).toString().slice(0, 8),
+          contentType: upload.contentType,
+          filename: upload.filename,
+          folder,
+          key,
+          operation: 'stream',
+        });
+        return stored;
+      },
+      uploadToExistingObject: async (
+        s3Key: string,
+        folder: string,
+        source: Row,
+      ) => {
+        storage.push({ folder, operation: 'process', s3Key, source });
+        return stored;
+      },
+      uploadToS3: async (key: string, folder: string, source: Row) => {
+        storage.push({ folder, key, operation: 'upload', source });
+        return stored;
+      },
+    } as unknown as FilesClientService;
 
-    controller = module.get<ImagesUploadsController>(ImagesUploadsController);
-    filesClientService = module.get<FilesClientService>(FilesClientService);
-    sharedService = module.get<SharedService>(SharedService);
+    controller = new ImagesUploadsController(
+      files,
+      world.logger,
+      new PresignedUploadService(
+        files,
+        world.shared,
+        world.ingredients,
+        world.metadata,
+        world.logger,
+        config,
+      ),
+      world.shared,
+      { getNft: async () => nft } as unknown as SolanaService,
+      new ValidationConfigService(config),
+      world.publisher,
+      world.ingredients,
+    );
   });
 
-  afterEach(() => {
-    vi.clearAllMocks();
-  });
+  const file = (
+    mimetype: string,
+    originalname: string,
+    extra: Partial<Express.Multer.File> = {},
+  ) =>
+    ({
+      buffer: Buffer.from('test'),
+      mimetype,
+      originalname,
+      size: 1024,
+      ...extra,
+    }) as Express.Multer.File;
 
-  it('should be defined', () => {
-    expect(controller).toBeDefined();
-  });
-
-  describe('upload', () => {
-    it('should upload an image file', async () => {
-      const mockFile = {
-        buffer: Buffer.from('test'),
-        mimetype: 'image/jpeg',
-        originalname: 'test.jpg',
-        size: 1024,
-      } as Express.Multer.File;
-
-      mockServices.validationConfigService.getAllowedImageMimeTypes.mockReturnValue(
-        ['image/jpeg', 'image/png'],
-      );
-      mockServices.validationConfigService.getAllowedImageExtensions.mockReturnValue(
-        ['jpg', 'jpeg', 'png'],
-      );
-      mockServices.sharedService.createMediaDocuments.mockResolvedValue({
-        ingredientData: mockIngredient,
-      });
-      mockServices.filesClientService.uploadToS3.mockResolvedValue({
-        url: 'https://s3.example.com/image.jpg',
-      });
-
-      const result = await controller.upload(mockRequest, mockUser, mockFile, {
-        category: IngredientCategory.IMAGE,
-      });
-
-      expect(sharedService.createMediaDocuments).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.objectContaining({ origin: IngredientOrigin.UPLOADED }),
-      );
-      expect(filesClientService.uploadStreamToS3).toHaveBeenCalledWith(
-        mockIngredient.id,
-        'images',
-        expect.objectContaining({
-          contentType: 'image/jpeg',
-          data: mockFile.buffer,
-        }),
-      );
-      expect(filesClientService.uploadToS3).not.toHaveBeenCalled();
-      expect(result).toBeDefined();
+  const upload = (
+    uploaded: Express.Multer.File | undefined,
+    category = IngredientCategory.IMAGE,
+  ) =>
+    controller.upload(request, world.user, uploaded as Express.Multer.File, {
+      category,
     });
 
-    it('streams a disk-backed file instead of buffering it as JSON', async () => {
-      const mockFile = {
-        mimetype: 'image/jpeg',
-        originalname: 'test.jpg',
-        path: path.join(
-          tmpdir(),
-          'genfeed-image-uploads',
-          'nested',
-          'disk.jpg',
-        ),
-        size: 2048,
-      } as Express.Multer.File;
+  const onlyIngredient = () => {
+    const rows = world.rows('ingredient');
+    expect(rows).toHaveLength(1);
+    return rows[0];
+  };
 
-      mockServices.validationConfigService.getAllowedImageMimeTypes.mockReturnValue(
-        ['image/jpeg', 'image/png'],
-      );
-      mockServices.validationConfigService.getAllowedImageExtensions.mockReturnValue(
-        ['jpg', 'jpeg', 'png'],
-      );
-      mockServices.sharedService.createMediaDocuments.mockResolvedValue({
-        ingredientData: mockIngredient,
-      });
-      mockServices.filesClientService.uploadStreamToS3.mockResolvedValue({
-        s3Key: 'ingredients/images/random-stream-token',
-        thumbnailKey: 'ingredients/images/random-stream-token-thumb.webp',
-        thumbnailUrl:
-          'https://s3.example.com/ingredients/images/random-stream-token-thumb.webp',
-        url: 'https://s3.example.com/image.jpg',
-      });
+  describe('file upload', () => {
+    it('records the upload for the caller and streams it to the image folder', async () => {
+      const result = await upload(file('image/jpeg', 'test.jpg'));
 
-      await controller.upload(mockRequest, mockUser, mockFile, {
+      const row = onlyIngredient();
+      expect(row).toMatchObject({
+        brandId: MEDIA_BRAND,
         category: IngredientCategory.IMAGE,
+        organizationId: MEDIA_ORG,
+        origin: IngredientOrigin.UPLOADED,
+        status: IngredientStatus.UPLOADED,
+        userId: MEDIA_USER,
       });
-
-      expect(filesClientService.uploadStreamToS3).toHaveBeenCalledWith(
-        mockIngredient.id,
-        'images',
-        expect.objectContaining({
+      expect(storage).toEqual([
+        {
+          content: 'test',
           contentType: 'image/jpeg',
           filename: 'test.jpg',
-        }),
-      );
-      expect(filesClientService.uploadToS3).not.toHaveBeenCalled();
-      expect(mockServices.ingredientsService.patch).toHaveBeenCalledWith(
-        mockIngredient.id,
-        {
-          s3Key: 'ingredients/images/random-stream-token',
-          thumbnailKey: 'ingredients/images/random-stream-token-thumb.webp',
+          folder: 'images',
+          key: row.id,
+          operation: 'stream',
         },
+      ]);
+      expect(result).toMatchObject({ data: { id: row.id } });
+    });
+
+    it('streams a file from disk, saves the stored keys and removes the temp file', async () => {
+      const directory = path.join(TEMP_ROOT, 'nested');
+      mkdirSync(directory, { recursive: true });
+      const filePath = path.join(directory, `spec-${process.pid}.jpg`);
+      writeFileSync(filePath, 'bytes');
+      stored = {
+        s3Key: 'ingredients/images/stored',
+        thumbnailKey: 'ingredients/images/stored-thumb.webp',
+      };
+
+      await upload(
+        file('image/jpeg', 'test.jpg', { buffer: undefined, path: filePath }),
       );
+
+      expect(storage).toMatchObject([
+        { content: 'bytes', operation: 'stream' },
+      ]);
+      expect(onlyIngredient()).toMatchObject(stored);
+      expect(existsSync(filePath)).toBe(false);
     });
 
     it.each([
       '/etc/passwd.jpg',
-      path.join(tmpdir(), 'genfeed-image-uploads', 'nested\\outside.jpg'),
-      path.join(
-        tmpdir(),
-        'genfeed-image-uploads',
-        'nested',
-        '%2e%2e',
-        'outside.jpg',
-      ),
-      path.join(
-        tmpdir(),
-        'genfeed-image-uploads',
-        'nested',
-        '%252e%252e',
-        'outside.jpg',
-      ),
-    ])(
-      'rejects unsafe disk-backed upload path %s before reading it',
-      async (filePath) => {
-        const mockFile = {
-          mimetype: 'image/jpeg',
-          originalname: 'test.jpg',
-          path: filePath,
-          size: 2048,
-        } as Express.Multer.File;
-
-        mockServices.sharedService.createMediaDocuments.mockResolvedValue({
-          ingredientData: mockIngredient,
-        });
-
-        await expect(
-          controller.upload(mockRequest, mockUser, mockFile, {
-            category: IngredientCategory.IMAGE,
-          }),
-        ).rejects.toThrow(BadRequestException);
-
-        expect(createReadStream).not.toHaveBeenCalled();
-        expect(existsSync).not.toHaveBeenCalled();
-        expect(filesClientService.uploadStreamToS3).not.toHaveBeenCalled();
-        expect(filesClientService.putStreamToUrl).not.toHaveBeenCalled();
-      },
-    );
-
-    it('presigns large media and puts the stream instead of JSON base64', async () => {
-      const mockFile = {
-        buffer: Buffer.alloc(2 * 1024 * 1024),
-        mimetype: 'video/mp4',
-        originalname: 'large.mp4',
-        size: 2 * 1024 * 1024,
-      } as Express.Multer.File;
-
-      mockServices.validationConfigService.getAllowedVideoMimeTypes.mockReturnValue(
-        ['video/mp4'],
-      );
-      mockServices.validationConfigService.getAllowedVideoExtensions.mockReturnValue(
-        ['mp4'],
-      );
-      mockServices.sharedService.createMediaDocuments.mockResolvedValue({
-        ingredientData: mockIngredient,
-      });
-      mockServices.filesClientService.getPresignedUploadUrl.mockResolvedValue({
-        publicUrl: 'https://cdn.example.com/videos/id',
-        s3Key: 'ingredients/videos/id',
-        uploadMethod: 'PUT',
-        uploadUrl: 'https://s3.example.com/presigned',
-      });
-      mockServices.filesClientService.putStreamToUrl.mockResolvedValue(
-        undefined,
-      );
-      mockServices.filesClientService.uploadToS3.mockResolvedValue({
-        url: 'https://cdn.example.com/videos/id',
-      });
-
-      await controller.upload(mockRequest, mockUser, mockFile, {
-        category: IngredientCategory.VIDEO,
-      });
-
-      expect(filesClientService.getPresignedUploadUrl).toHaveBeenCalledWith(
-        mockIngredient.id,
-        'videos',
-        'video/mp4',
-      );
-      expect(filesClientService.putStreamToUrl).toHaveBeenCalledWith(
-        'https://s3.example.com/presigned',
-        mockFile.buffer,
-        'video/mp4',
-      );
-      expect(filesClientService.uploadToExistingObject).toHaveBeenCalledWith(
-        'ingredients/videos/id',
-        'videos',
-        { type: 'url', url: 'https://s3.test/actual-key?signature=grant' },
-      );
-      expect(filesClientService.uploadStreamToS3).not.toHaveBeenCalled();
-    });
-
-    it('falls back to multipart when the presigned method is POST_JSON', async () => {
-      const mockFile = {
-        buffer: Buffer.alloc(2 * 1024 * 1024),
-        mimetype: 'video/mp4',
-        originalname: 'large.mp4',
-        size: 2 * 1024 * 1024,
-      } as Express.Multer.File;
-
-      mockServices.validationConfigService.getAllowedVideoMimeTypes.mockReturnValue(
-        ['video/mp4'],
-      );
-      mockServices.validationConfigService.getAllowedVideoExtensions.mockReturnValue(
-        ['mp4'],
-      );
-      mockServices.sharedService.createMediaDocuments.mockResolvedValue({
-        ingredientData: mockIngredient,
-      });
-      mockServices.filesClientService.getPresignedUploadUrl.mockResolvedValue({
-        publicUrl: '/local/ingredients/videos/id',
-        s3Key: 'ingredients/videos/id',
-        uploadMethod: 'POST_JSON',
-        uploadUrl: 'http://localhost:3012/v1/files/upload',
-      });
-      mockServices.filesClientService.uploadStreamToS3.mockResolvedValue({
-        url: '/local/ingredients/videos/id',
-      });
-
-      await controller.upload(mockRequest, mockUser, mockFile, {
-        category: IngredientCategory.VIDEO,
-      });
-
-      expect(filesClientService.putStreamToUrl).not.toHaveBeenCalled();
-      expect(filesClientService.uploadStreamToS3).toHaveBeenCalled();
-    });
-
-    // Regression: this is the write path, so a raw `${category}s` did not just
-    // read a missing key — it stored the object under `IMAGEs/`, where every
-    // lowercase-folder reader would then fail to find it. The existing test
-    // above passes a SCREAMING_SNAKE category but never asserts the folder.
-    it('lower-cases a SCREAMING_SNAKE category for the S3 upload folder', async () => {
-      const mockFile = {
-        buffer: Buffer.from('test'),
-        mimetype: 'video/mp4',
-        originalname: 'test.mp4',
-        size: 1024,
-      } as Express.Multer.File;
-
-      mockServices.validationConfigService.getAllowedVideoMimeTypes.mockReturnValue(
-        ['video/mp4'],
-      );
-      mockServices.validationConfigService.getAllowedVideoExtensions.mockReturnValue(
-        ['mp4'],
-      );
-      mockServices.sharedService.createMediaDocuments.mockResolvedValue({
-        ingredientData: mockIngredient,
-      });
-      mockServices.filesClientService.uploadStreamToS3.mockResolvedValue({
-        url: 'https://s3.example.com/video.mp4',
-      });
-
-      await controller.upload(mockRequest, mockUser, mockFile, {
-        category: IngredientCategory.VIDEO,
-      });
-
-      expect(filesClientService.uploadStreamToS3).toHaveBeenCalledWith(
-        mockIngredient.id,
-        'videos',
-        expect.anything(),
-      );
-    });
-
-    it('should reject invalid file uploads', async () => {
-      mockServices.validationConfigService.getAllowedImageMimeTypes.mockReturnValue(
-        ['image/jpeg'],
-      );
-      mockServices.validationConfigService.getAllowedImageExtensions.mockReturnValue(
-        ['jpg'],
-      );
-
+      path.join(TEMP_ROOT, 'nested\\outside.jpg'),
+      path.join(TEMP_ROOT, 'nested', '%2e%2e', 'outside.jpg'),
+      path.join(TEMP_ROOT, 'nested', '%252e%252e', 'outside.jpg'),
+    ])('sends nothing to storage for the unsafe path %s', async (filePath) => {
       await expect(
-        controller.upload(
-          mockRequest,
-          mockUser,
-          null as unknown as Express.Multer.File,
-          { category: IngredientCategory.IMAGE },
-        ),
-      ).rejects.toThrow();
-    });
-  });
-
-  describe('uploadNFT', () => {
-    beforeEach(() => {
-      mockServices.solanaService.getNft.mockResolvedValue({
-        image: 'https://cdn.example.com/nft.png?signature=valid',
-        name: 'Cool NFT',
-      });
-      mockServices.sharedService.createMediaDocuments.mockResolvedValue({
-        ingredientData: { ...mockIngredient },
-      });
-      mockServices.filesClientService.uploadToS3.mockResolvedValue({
-        s3Key: 'ingredients/images/nft-image',
-      });
-    });
-
-    it('guards a signed public image URL and preserves upload metadata and stored key', async () => {
-      vi.mocked(safeFetch).mockResolvedValue(
-        new Response('image-data', {
-          headers: { 'content-type': 'image/png' },
-        }),
-      );
-      const result = await controller.uploadNFT(mockRequest, mockUser, {
-        address: 'nft-address',
-      });
-
-      expect(safeFetch).toHaveBeenCalledWith(
-        'https://cdn.example.com/nft.png?signature=valid',
-        expect.objectContaining({ signal: expect.any(AbortSignal) }),
-        { allowedSchemes: ['http:', 'https:'] },
-      );
-      expect(
-        mockServices.sharedService.createMediaDocuments,
-      ).toHaveBeenCalledWith(
-        mockUser,
-        expect.objectContaining({
-          category: IngredientCategory.IMAGE,
-          extension: 'png',
-          label: 'Cool NFT',
-        }),
-      );
-      expect(mockServices.filesClientService.uploadToS3).toHaveBeenCalledWith(
-        mockIngredient.id,
-        'images',
-        {
-          contentType: 'image/png',
-          data: Buffer.from('image-data'),
-          type: 'buffer',
-        },
-      );
-      expect(mockServices.ingredientsService.patch).toHaveBeenCalledWith(
-        mockIngredient.id,
-        { s3Key: 'ingredients/images/nft-image' },
-      );
-      expect(result).toMatchObject({
-        data: { s3Key: 'ingredients/images/nft-image' },
-      });
-    });
-
-    it('preserves JPEG and address fallbacks when metadata omits MIME and name', async () => {
-      mockServices.solanaService.getNft.mockResolvedValue({
-        image: 'https://cdn.example.com/image',
-      });
-      vi.mocked(safeFetch).mockResolvedValue(new Response(new Uint8Array([1])));
-      mockServices.filesClientService.uploadToS3.mockResolvedValue({});
-      await controller.uploadNFT(mockRequest, mockUser, {
-        address: 'nft-address',
-      });
-      expect(
-        mockServices.sharedService.createMediaDocuments,
-      ).toHaveBeenCalledWith(
-        mockUser,
-        expect.objectContaining({ extension: 'jpeg', label: 'nft-address' }),
-      );
-      expect(mockServices.filesClientService.uploadToS3).toHaveBeenCalledWith(
-        mockIngredient.id,
-        'images',
-        expect.objectContaining({
-          contentType: 'image/jpeg',
-          data: Buffer.from([1]),
-        }),
-      );
-      expect(mockServices.ingredientsService.patch).not.toHaveBeenCalled();
-    });
-
-    it('rejects an unsafe destination before creating documents or uploading', async () => {
-      const error = new Error(
-        'Destination resolves to a private or reserved address',
-      );
-      vi.mocked(safeFetch).mockRejectedValue(error);
-
-      await expect(
-        controller.uploadNFT(mockRequest, mockUser, { address: 'nft-address' }),
-      ).rejects.toBe(error);
-      expect(
-        mockServices.sharedService.createMediaDocuments,
-      ).not.toHaveBeenCalled();
-      expect(mockServices.filesClientService.uploadToS3).not.toHaveBeenCalled();
-    });
-
-    it('rejects a non-image response before persistence', async () => {
-      vi.mocked(safeFetch).mockResolvedValue(
-        new Response('{}', {
-          headers: { 'content-type': 'application/json' },
-        }),
-      );
-
-      await expect(
-        controller.uploadNFT(mockRequest, mockUser, { address: 'nft-address' }),
+        upload(file('image/jpeg', 'test.jpg', { path: filePath })),
       ).rejects.toThrow(BadRequestException);
-      expect(
-        mockServices.sharedService.createMediaDocuments,
-      ).not.toHaveBeenCalled();
-      expect(mockServices.filesClientService.uploadToS3).not.toHaveBeenCalled();
+
+      expect(storage).toEqual([]);
     });
 
-    it('uses the configured upload maximum before persistence', async () => {
-      mockServices.validationConfigService.getMaxFileSize.mockReturnValueOnce(
-        3,
-      );
-      vi.mocked(safeFetch).mockResolvedValue(
-        new Response('four', { headers: { 'content-type': 'image/png' } }),
+    it('sends large media straight to storage and then has it processed', async () => {
+      stored = { s3Key: 'ingredients/videos/processed' };
+
+      await upload(
+        file('video/mp4', 'large.mp4', {
+          buffer: Buffer.alloc(2 * 1024 * 1024),
+          size: 2 * 1024 * 1024,
+        }),
+        IngredientCategory.VIDEO,
       );
 
-      await expect(
-        controller.uploadNFT(mockRequest, mockUser, { address: 'nft-address' }),
-      ).rejects.toThrow(/size|limit/i);
-      expect(
-        mockServices.sharedService.createMediaDocuments,
-      ).not.toHaveBeenCalled();
-      expect(mockServices.filesClientService.uploadToS3).not.toHaveBeenCalled();
+      const row = onlyIngredient();
+      const s3Key = `ingredients/videos/${row.id}`;
+      expect(storage).toEqual([
+        { contentType: 'video/mp4', operation: 'presign', s3Key },
+        {
+          bytes: 2 * 1024 * 1024,
+          contentType: 'video/mp4',
+          operation: 'put',
+          url: `https://uploads.test/${s3Key}`,
+        },
+        {
+          folder: 'videos',
+          operation: 'process',
+          s3Key,
+          source: { type: 'url', url: `https://storage.test/${s3Key}?grant` },
+        },
+      ]);
+      expect(row.s3Key).toBe('ingredients/videos/processed');
+    });
+
+    it('streams large media through the files service when storage takes no direct put', async () => {
+      uploadMethod = 'POST_JSON';
+
+      await upload(
+        file('video/mp4', 'large.mp4', { size: 2 * 1024 * 1024 }),
+        IngredientCategory.VIDEO,
+      );
+
+      expect(storage.map((entry) => entry.operation)).toEqual([
+        'presign',
+        'stream',
+      ]);
+    });
+
+    // A raw `${category}s` once stored videos under `VIDEOs/`.
+    it('names the storage folder in lower case', async () => {
+      await upload(file('video/mp4', 'test.mp4'), IngredientCategory.VIDEO);
+
+      expect(storage).toMatchObject([{ folder: 'videos' }]);
+    });
+
+    it.each([
+      ['no file', undefined],
+      ['a type that is not an image', file('text/html', 'page.jpg')],
+      ['an extension that is not an image', file('image/jpeg', 'page.html')],
+    ])('records and stores nothing for %s', async (_case, uploaded) => {
+      await expect(upload(uploaded)).rejects.toThrow();
+
+      expect(world.rows('ingredient')).toEqual([]);
+      expect(storage).toEqual([]);
     });
   });
 
-  describe('generatePresignedUrl', () => {
-    it('should generate presigned URL for upload', async () => {
-      const body = {
-        category: IngredientCategory.IMAGE,
-        contentType: 'image/jpeg',
-        filename: 'test.jpg',
-        sizeBytes: 2048,
-      };
+  describe('NFT upload', () => {
+    const uploadNft = () =>
+      controller.uploadNFT(request, world.user, { address: 'nft-address' });
 
-      const mockResult = {
-        expiresIn: 3600,
-        id: ingredientId,
-        publicUrl: `https://cdn.example.com/images/${ingredientId}`,
-        s3Key: `ingredients/images/${ingredientId}`,
-        uploadUrl: 'https://s3.example.com/presigned-url',
-      };
+    const answer = (body: string | Uint8Array, contentType?: string) => {
+      network.response = new Response(body, {
+        headers: contentType ? { 'content-type': contentType } : {},
+      });
+    };
 
-      mockServices.presignedUploadService.getPresignedUploadUrl.mockResolvedValue(
-        mockResult,
-      );
+    it('stores the downloaded image under the NFT name and saves its key', async () => {
+      answer('image-data', 'image/png');
+      stored = { s3Key: 'ingredients/images/nft' };
 
+      const result = await uploadNft();
+
+      const row = onlyIngredient();
+      expect(network.requests).toEqual([{ url: nft.image }]);
+      expect(world.rows('metadata')).toMatchObject([
+        { extension: 'PNG', label: 'Cool NFT' },
+      ]);
+      expect(storage).toEqual([
+        {
+          folder: 'images',
+          key: row.id,
+          operation: 'upload',
+          source: {
+            contentType: 'image/png',
+            data: Buffer.from('image-data'),
+            type: 'buffer',
+          },
+        },
+      ]);
+      expect(row.s3Key).toBe('ingredients/images/nft');
+      expect(result).toMatchObject({ data: { id: row.id } });
+    });
+
+    it('falls back to JPEG and the address when the NFT names neither', async () => {
+      nft = { image: 'https://cdn.example.com/image' };
+      answer(new Uint8Array([1]));
+
+      await uploadNft();
+
+      expect(world.rows('metadata')).toMatchObject([
+        { extension: 'JPEG', label: 'nft-address' },
+      ]);
+      expect(storage).toMatchObject([
+        { source: { contentType: 'image/jpeg', data: Buffer.from([1]) } },
+      ]);
+      expect(onlyIngredient().s3Key).toBeUndefined();
+    });
+
+    it('records nothing for an image address on a private network', async () => {
+      nft = { image: 'http://169.254.169.254/latest/meta-data' };
+
+      await expect(uploadNft()).rejects.toThrow();
+
+      expect(world.rows('ingredient')).toEqual([]);
+      expect(storage).toEqual([]);
+    });
+
+    it('records nothing when the address does not serve an image', async () => {
+      answer('{}', 'application/json');
+
+      await expect(uploadNft()).rejects.toThrow(BadRequestException);
+
+      expect(world.rows('ingredient')).toEqual([]);
+      expect(storage).toEqual([]);
+    });
+
+    it('holds the download to the configured upload maximum', async () => {
+      settings.VALIDATION_MAX_FILE_SIZE = '3';
+      answer('four', 'image/png');
+
+      await expect(uploadNft()).rejects.toThrow(/size|limit/i);
+
+      expect(world.rows('ingredient')).toEqual([]);
+      expect(storage).toEqual([]);
+    });
+  });
+
+  describe('direct upload', () => {
+    const body = {
+      category: IngredientCategory.IMAGE,
+      contentType: 'image/jpeg',
+      filename: 'test.jpg',
+      sizeBytes: 2048,
+    };
+
+    it('records a pending upload and grants an upload address for it', async () => {
       const result = await controller.generatePresignedUrl(
-        mockRequest,
-        mockUser,
+        request,
+        world.user,
         body,
       );
 
-      expect(result).toBeDefined();
-      expect(
-        mockServices.presignedUploadService.getPresignedUploadUrl,
-      ).toHaveBeenCalledWith(mockUser, body);
+      const row = onlyIngredient();
+      const s3Key = `ingredients/images/${row.id}`;
+      expect(row).toMatchObject({
+        mimeType: 'image/jpeg',
+        organizationId: MEDIA_ORG,
+        s3Key,
+        status: IngredientStatus.PROCESSING,
+        userId: MEDIA_USER,
+      });
+      expect(result).toMatchObject({
+        data: { attributes: { uploadUrl: `https://uploads.test/${s3Key}` } },
+      });
     });
 
     it.each([IngredientCategory.VIDEO, IngredientCategory.MUSIC])(
-      'rejects a %s upload on the image route',
+      'refuses a %s upload on the image route',
       async (category) => {
         await expect(
-          controller.generatePresignedUrl(mockRequest, mockUser, {
+          controller.generatePresignedUrl(request, world.user, {
+            ...body,
             category,
-            contentType: 'video/mp4',
-            filename: 'clip.mp4',
-            sizeBytes: 2048,
           }),
         ).rejects.toThrow('This route only accepts image uploads');
+
+        expect(world.rows('ingredient')).toEqual([]);
+        expect(storage).toEqual([]);
       },
     );
-  });
 
-  describe('confirmUpload', () => {
-    it('should confirm completed upload', async () => {
-      mockServices.presignedUploadService.confirmUpload.mockResolvedValue(
-        mockIngredient,
-      );
+    it('marks the upload complete and tells the uploader', async () => {
+      await controller.generatePresignedUrl(request, world.user, body);
+      const { id } = onlyIngredient();
+      stored = { height: 20, width: 10 };
 
-      const result = await controller.confirmUpload(
-        mockRequest,
-        mockUser,
-        ingredientId,
-      );
+      await controller.confirmUpload(request, world.user, String(id));
 
-      expect(result).toBeDefined();
+      expect(onlyIngredient().status).toBe(IngredientStatus.UPLOADED);
+      expect(world.rows('metadata')).toMatchObject([{ height: 20, width: 10 }]);
+      expect(world.published).toMatchObject([{ data: { userId: MEDIA_USER } }]);
+    });
+
+    it('does not complete an upload that another organization started', async () => {
+      await controller.generatePresignedUrl(request, world.user, body);
+      const { id } = onlyIngredient();
+      storage.length = 0;
+
+      await expect(
+        controller.confirmUpload(
+          request,
+          { ...world.user, organizationId: ELSEWHERE_ORG },
+          String(id),
+        ),
+      ).rejects.toMatchObject({ status: 404 });
+
+      expect(onlyIngredient().status).toBe(IngredientStatus.PROCESSING);
+      expect(storage).toEqual([]);
+      expect(world.published).toEqual([]);
     });
   });
 });

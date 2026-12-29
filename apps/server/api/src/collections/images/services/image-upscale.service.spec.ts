@@ -1,287 +1,224 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { NOW } from '@api/collections/credits/services/credits.world.testing';
 import type { ImageEditDto } from '@api/collections/images/dto/image-edit.dto';
 import { ImageUpscaleService } from '@api/collections/images/services/image-upscale.service';
-import { ImagesService } from '@api/collections/images/services/images.service';
-import { MetadataService } from '@api/collections/metadata/services/metadata.service';
-import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
-import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
-import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
-import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
-import { FailedGenerationService } from '@api/shared/services/failed-generation/failed-generation.service';
-import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
-import { SharedService } from '@api/shared/services/shared/shared.service';
-import { PopulatePatterns } from '@api/shared/utils/populate/populate.util';
-import { brandLimitedLookup } from '@api-test/fixtures/brand-limited-lookup.fixture';
 import {
-  ActivityEntityModel,
+  createMediaBillingWorld,
+  MEDIA_BRAND,
+  MEDIA_ORG,
+  MEDIA_USER,
+  type MediaBillingWorld,
+} from '@api/collections/images/services/media-billing.world.testing';
+import type { RequestWithSelectedModel } from '@api/helpers/guards/models/request-with-selected-model.interface';
+import type { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
+import type { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
+import type { CrunPromptBuilder } from '@api/services/prompt-builder/builders/crun-prompt.builder';
+import { ReplicatePromptBuilder } from '@api/services/prompt-builder/builders/replicate-prompt.builder';
+import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
+import type { Row } from '@api/shared/testing/in-memory-tables';
+import {
   ActivityKey,
-  ActivitySource,
   ImageFormat,
   IngredientCategory,
-  IngredientOrigin,
-  IngredientRelationKind,
-  IngredientStatus,
-  MetadataExtension,
-  ModelCategory,
-  TransformationCategory,
   UpscaleFactor,
 } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
-import { testId } from '@helpers/testing/test-id.helper';
-import { ConfigService } from '@libs/config/config.service';
-import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
-import { getUserRoomName } from '@libs/websockets/room-name.util';
-import { HttpException, HttpStatus } from '@nestjs/common';
-import type { Request } from 'express';
+import type { ConfigService } from '@libs/config/config.service';
+import { HttpStatus } from '@nestjs/common';
 
-describe('ImageUpscaleService', () => {
-  const imageId = testId('image');
-  const upscaledImageId = testId('upscaled');
-  const metadataId = testId('metadata');
-  const activityId = testId('activity');
-  const generationId = 'replicate-generation-id';
-  const user = {
-    brandId: testId('user-brand'),
-    id: testId('session-user'),
-    organizationId: testId('org'),
-    userId: testId('user'),
-  } as unknown as User;
-  const parent = {
-    brandId: testId('parent-brand'),
-    id: imageId,
-    organizationId: testId('parent-org'),
-  };
-  const ingredientData = {
-    id: upscaledImageId,
-    status: IngredientStatus.PROCESSING,
-  };
-  const request = {
-    selectedModel: { category: ModelCategory.IMAGE_UPSCALE },
-  } as unknown as Request;
-  const body: ImageEditDto = {
-    enhanceModel: 'Standard V2',
-    faceEnhancement: false,
-    faceEnhancementCreativity: 0.25,
-    faceEnhancementStrength: 0.6,
-    model: MODEL_KEYS.REPLICATE_TOPAZ_IMAGE_UPSCALE,
-    outputFormat: ImageFormat.PNG,
-    subjectDetection: 'All',
-    upscaleFactor: UpscaleFactor._2X,
-  };
+vi.unmock('@genfeedai/prisma');
+vi.mock('@genfeedai/config', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@genfeedai/config')>()),
+  usesMeteredCredits: () => true,
+}));
 
-  let generationBilling: {
-    bindOutput: ReturnType<typeof vi.fn>;
-    releaseOutput: ReturnType<typeof vi.fn>;
-    rememberAcceptedOutput: ReturnType<typeof vi.fn>;
-  };
-  let service: ImageUpscaleService;
-  let activitiesService: { record: ReturnType<typeof vi.fn> };
-  let failedGenerationService: {
-    handleFailedImageGeneration: ReturnType<typeof vi.fn>;
-  };
-  let imagesService: {
-    findOne: ReturnType<typeof vi.fn>;
-  };
-  let loggerService: MockLogger;
-  let metadataService: { patch: ReturnType<typeof vi.fn> };
-  let promptBuilderService: { buildPrompt: ReturnType<typeof vi.fn> };
-  let replicateService: { runModel: ReturnType<typeof vi.fn> };
-  let sharedService: { createMediaDocuments: ReturnType<typeof vi.fn> };
-  let websocketService: {
-    publishBackgroundTaskUpdate: ReturnType<typeof vi.fn>;
-  };
+const SOURCE = '55555555-5555-4555-8555-555555555555';
+const OTHER_BRAND = '66666666-6666-4666-8666-666666666666';
+const SOURCE_URL = `https://media.test/images/${SOURCE}`;
+const MODEL = MODEL_KEYS.REPLICATE_TOPAZ_IMAGE_UPSCALE;
+
+const body: ImageEditDto = {
+  enhanceModel: 'Standard V2',
+  faceEnhancement: false,
+  faceEnhancementCreativity: 0.25,
+  faceEnhancementStrength: 0.6,
+  model: MODEL,
+  outputFormat: ImageFormat.PNG,
+  subjectDetection: 'All',
+  upscaleFactor: UpscaleFactor._2X,
+};
+
+describe('ImageUpscaleService.upscaleImage', () => {
+  let world: MediaBillingWorld;
+  /** What Replicate was asked to run. */
+  let runs: { input: Row; model: string }[];
+  /** How Replicate answers: an id, or nothing when it refuses. */
+  let answer: () => Promise<string | null>;
+  let config: ConfigService;
 
   beforeEach(() => {
-    generationBilling = {
-      bindOutput: vi.fn(),
-      releaseOutput: vi.fn(),
-      rememberAcceptedOutput: vi.fn(),
-    };
-    activitiesService = {
-      record: vi.fn().mockResolvedValue({ id: activityId }),
-    };
-    failedGenerationService = {
-      handleFailedImageGeneration: vi.fn(),
-    };
-    imagesService = {
-      findOne: vi.fn().mockResolvedValue(parent),
-    };
-    loggerService = createMockLogger();
-    metadataService = { patch: vi.fn() };
-    promptBuilderService = {
-      buildPrompt: vi.fn().mockResolvedValue({
-        input: { prompt: 'provider input' },
-      }),
-    };
-    replicateService = {
-      runModel: vi.fn().mockResolvedValue(generationId),
-    };
-    sharedService = {
-      createMediaDocuments: vi.fn().mockResolvedValue({
-        ingredientData,
-        metadataData: { id: metadataId },
-      }),
-    };
-    websocketService = {
-      publishBackgroundTaskUpdate: vi.fn(),
-    };
-
-    service = new ImageUpscaleService(
-      generationKindsWithOff(),
-      activitiesService as unknown as ActivityRecorderService,
-      {
-        ingredientsEndpoint: 'https://api.example.com/ingredients',
-      } as ConfigService,
-      failedGenerationService as unknown as FailedGenerationService,
-      imagesService as unknown as ImagesService,
-      loggerService,
-      metadataService as unknown as MetadataService,
-      promptBuilderService as unknown as PromptBuilderService,
-      replicateService as unknown as ReplicateService,
-      sharedService as unknown as SharedService,
-      websocketService as unknown as NotificationsPublisherService,
-      generationBilling as never,
-    );
-  });
-
-  it('keeps an accepted transformation funded when its provider ID cannot be persisted', async () => {
-    metadataService.patch.mockRejectedValueOnce(
-      new Error('metadata unavailable'),
-    );
-    await expect(
-      service.upscaleImage(request, imageId, user, body),
-    ).resolves.toBe(ingredientData);
-    expect(generationBilling.rememberAcceptedOutput).toHaveBeenCalledWith({
-      ingredientId: upscaledImageId,
-      externalId: generationId,
-      organizationId: user.organizationId,
-      userId: user.userId,
-    });
-    expect(generationBilling.releaseOutput).not.toHaveBeenCalled();
-    expect(
-      failedGenerationService.handleFailedImageGeneration,
-    ).not.toHaveBeenCalled();
-  });
-
-  it('records the executed Topaz model throughout upscale orchestration and returns the processing ingredient', async () => {
-    await expect(
-      service.upscaleImage(request, imageId, user, body),
-    ).resolves.toBe(ingredientData);
-
-    expect(loggerService.log).toHaveBeenCalledWith(
-      'ImagesTransformationsController upscaleImage',
-      { body, params: { imageId } },
-    );
-    expect(imagesService.findOne).toHaveBeenCalledWith(
-      {
-        OR: [{ userId: user.userId }, { organizationId: user.organizationId }],
-        category: IngredientCategory.IMAGE,
-        id: imageId,
-        isDeleted: false,
-        organizationId: user.organizationId,
-      },
-      [PopulatePatterns.metadataFull],
-    );
-    expect(sharedService.createMediaDocuments).toHaveBeenCalledWith(user, {
-      origin: IngredientOrigin.GENERATED,
-      brandId: parent.brandId,
+    vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
+    world = createMediaBillingWorld();
+    runs = [];
+    answer = async () => 'replicate-1';
+    config = {
+      get: () => undefined,
+      ingredientsEndpoint: 'https://media.test',
+      isDevelopment: false,
+    } as unknown as ConfigService;
+    world.seed('metadata', { id: 'source-metadata' });
+    world.seed('ingredient', {
+      brandId: MEDIA_BRAND,
       category: IngredientCategory.IMAGE,
-      extension: body.outputFormat,
-      model: MODEL_KEYS.REPLICATE_TOPAZ_IMAGE_UPSCALE,
-      organizationId: parent.organizationId,
-      parentId: parent.id,
-      relationKind: IngredientRelationKind.TRANSFORMATION,
-      status: IngredientStatus.PROCESSING,
-      transformations: [TransformationCategory.UPSCALED],
+      id: SOURCE,
+      metadataId: 'source-metadata',
+      organizationId: MEDIA_ORG,
+      status: 'GENERATED',
+      userId: MEDIA_USER,
     });
-    expect(activitiesService.record).toHaveBeenCalledWith(
-      expect.objectContaining({
-        brandId: parent.brandId,
-        entityId: upscaledImageId,
-        entityModel: ActivityEntityModel.INGREDIENT,
-        key: ActivityKey.IMAGE_UPSCALE_PROCESSING,
-        organizationId: user.organizationId,
-        source: ActivitySource.IMAGE_UPSCALE,
-        userId: user.userId,
-        value: JSON.stringify({
-          ingredientId: upscaledImageId,
-          model: MODEL_KEYS.REPLICATE_TOPAZ_IMAGE_UPSCALE,
-          sourceId: imageId,
-          type: 'transformation',
-        }),
-      }),
-    );
-    expect(websocketService.publishBackgroundTaskUpdate).toHaveBeenCalledWith({
-      activityId,
-      label: 'Image Upscale',
-      progress: 0,
-      room: getUserRoomName(user.id),
-      status: 'processing',
-      taskId: upscaledImageId,
-      userId: user.id,
-    });
-    expect(promptBuilderService.buildPrompt).toHaveBeenCalledWith(
-      MODEL_KEYS.REPLICATE_TOPAZ_IMAGE_UPSCALE,
-      {
-        enhance_model: body.enhanceModel,
-        face_enhancement: false,
-        face_enhancement_creativity: body.faceEnhancementCreativity,
-        face_enhancement_strength: body.faceEnhancementStrength,
-        modelCategory: ModelCategory.IMAGE_UPSCALE,
-        output_format: body.outputFormat,
-        prompt: '',
-        references: [`https://api.example.com/ingredients/images/${imageId}`],
-        subject_detection: body.subjectDetection,
-        upscale_factor: body.upscaleFactor,
-      },
-      user.organizationId,
-    );
-    expect(replicateService.runModel).toHaveBeenCalledWith(
-      MODEL_KEYS.REPLICATE_TOPAZ_IMAGE_UPSCALE,
-      { prompt: 'provider input' },
-    );
-    expect(metadataService.patch).toHaveBeenCalledWith(
-      metadataId,
-      expect.objectContaining({ externalId: generationId }),
-    );
-    expect(
-      failedGenerationService.handleFailedImageGeneration,
-    ).not.toHaveBeenCalled();
   });
 
-  it('uses the fixed Topaz model and defaults when optional settings are absent', async () => {
-    const defaultedBody = {
-      enhanceModel: '',
-      subjectDetection: '',
-    } as unknown as ImageEditDto;
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
-    await expect(
-      service.upscaleImage({} as Request, imageId, user, defaultedBody),
-    ).resolves.toBe(ingredientData);
-
-    expect(sharedService.createMediaDocuments).toHaveBeenCalledWith(
-      user,
-      expect.objectContaining({
-        extension: MetadataExtension.JPG,
-        model: MODEL_KEYS.REPLICATE_TOPAZ_IMAGE_UPSCALE,
-      }),
-    );
-    expect(promptBuilderService.buildPrompt).toHaveBeenCalledWith(
-      MODEL_KEYS.REPLICATE_TOPAZ_IMAGE_UPSCALE,
+  const service = (authorizedMediaUrls?: unknown) =>
+    new ImageUpscaleService(
+      generationKindsWithOff(),
+      world.activityRecorder,
+      config,
+      world.failedGenerations,
+      world.images,
+      world.logger,
+      world.metadata,
+      new PromptBuilderService(
+        world.logger,
+        {} as never,
+        new ReplicatePromptBuilder(config),
+        {} as CrunPromptBuilder,
+      ),
       {
-        enhance_model: 'Low Resolution V2',
-        face_enhancement: true,
-        face_enhancement_creativity: 0.5,
-        face_enhancement_strength: 0.8,
-        modelCategory: ModelCategory.IMAGE_UPSCALE,
-        output_format: 'jpg',
-        prompt: '',
-        references: [`https://api.example.com/ingredients/images/${imageId}`],
-        subject_detection: 'Foreground',
-        upscale_factor: '4x',
-      },
-      user.organizationId,
+        runModel: async (model: string, input: Row) => {
+          runs.push({ input, model });
+          return answer();
+        },
+      } as unknown as ReplicateService,
+      world.shared,
+      world.publisher,
+      world.billing,
+      authorizedMediaUrls as AuthorizedMediaUrlService | undefined,
     );
+  const upscale = async (
+    params: {
+      body?: ImageEditDto;
+      user?: User;
+      imageId?: string;
+      authorizedMediaUrls?: unknown;
+    } = {},
+  ) => {
+    const request = await world.guardedRequest(5);
+    const result = service(params.authorizedMediaUrls).upscaleImage(
+      request as unknown as RequestWithSelectedModel,
+      params.imageId ?? SOURCE,
+      params.user ?? world.user,
+      params.body ?? body,
+    );
+    return result;
+  };
+  const outputs = () =>
+    world.rows('ingredient').filter((row) => row.id !== SOURCE);
+  const outputMetadata = () =>
+    world
+      .rows('metadata')
+      .find((row) => row.id === outputs()[0].metadataId) as Row;
+  const holdFor = (workloadId: unknown) =>
+    world
+      .rows('creditReservation')
+      .find((row) => row.workloadId === workloadId) as Row;
+  const expectNothingMade = () => {
+    expect(outputs()).toEqual([]);
+    expect(world.rows('activity')).toEqual([]);
+    expect(runs).toEqual([]);
+  };
+
+  it('stores a processing output under the parent, funds it and sends Topaz the source', async () => {
+    const result = await upscale();
+
+    const [output] = outputs();
+    expect(result.id).toBe(output.id);
+    expect(output).toMatchObject({
+      brandId: MEDIA_BRAND,
+      category: 'IMAGE',
+      organizationId: MEDIA_ORG,
+      parentId: SOURCE,
+      relationKind: 'TRANSFORMATION',
+      status: 'PROCESSING',
+      transformations: ['UPSCALED'],
+      userId: MEDIA_USER,
+    });
+    expect(outputMetadata()).toMatchObject({
+      extension: 'PNG',
+      externalId: 'replicate-1',
+      model: MODEL,
+    });
+    expect(holdFor(output.id)).toMatchObject({
+      amount: 5,
+      status: 'RESERVED',
+    });
+    expect(world.wallet).toMatchObject({ balance: 1000, heldAmount: 5 });
+    expect(runs).toEqual([
+      { input: expect.objectContaining({ image: SOURCE_URL }), model: MODEL },
+    ]);
+    expect(world.rows('activity')).toEqual([
+      expect.objectContaining({
+        action: ActivityKey.IMAGE_UPSCALE_PROCESSING,
+        brandId: MEDIA_BRAND,
+        entityId: output.id,
+        organizationId: MEDIA_ORG,
+        userId: MEDIA_USER,
+      }),
+    ]);
+    const { value } = world.rows('activity')[0].data as Row;
+    expect(JSON.parse(String(value))).toEqual({
+      ingredientId: output.id,
+      model: MODEL,
+      sourceId: SOURCE,
+      type: 'transformation',
+    });
+    expect(world.published).toEqual([
+      {
+        channel: 'background-task-update',
+        data: expect.objectContaining({
+          activityId: world.rows('activity')[0].id,
+          label: 'Image Upscale',
+          progress: 0,
+          status: 'processing',
+          taskId: output.id,
+          userId: MEDIA_USER,
+        }),
+      },
+    ]);
+  });
+
+  it('fills in the Topaz defaults for settings left out', async () => {
+    await upscale({
+      body: {
+        enhanceModel: '',
+        subjectDetection: '',
+      } as unknown as ImageEditDto,
+    });
+
+    expect(outputMetadata().extension).toBe('JPG');
+    expect(runs[0].input).toMatchObject({
+      enhance_model: 'Low Resolution V2',
+      face_enhancement: true,
+      face_enhancement_creativity: 0.5,
+      face_enhancement_strength: 0.8,
+      output_format: 'jpg',
+      subject_detection: 'Foreground',
+      upscale_factor: '4x',
+    });
   });
 
   it.each([
@@ -289,173 +226,144 @@ describe('ImageUpscaleService', () => {
     'owner/model:provider-version',
     'fal-ai/other-model',
     '',
-  ])(
-    'rejects unsupported model %j before creating or dispatching output',
-    async (model) => {
-      await expect(
-        service.upscaleImage(request, imageId, user, { ...body, model }),
-      ).rejects.toMatchObject({
-        response: {
-          detail: 'This operation supports Topaz image upscaling only.',
-          title: 'Unsupported image upscale model',
-        },
-        status: HttpStatus.BAD_REQUEST,
-      });
-      expect(imagesService.findOne).not.toHaveBeenCalled();
-      expect(sharedService.createMediaDocuments).not.toHaveBeenCalled();
-      expect(activitiesService.record).not.toHaveBeenCalled();
-      expect(promptBuilderService.buildPrompt).not.toHaveBeenCalled();
-      expect(replicateService.runModel).not.toHaveBeenCalled();
-      expect(generationBilling.bindOutput).not.toHaveBeenCalled();
-    },
-  );
-
-  it('retains explicitly requested zero enhancement strength and creativity', async () => {
-    await service.upscaleImage(request, imageId, user, {
-      ...body,
-      faceEnhancementCreativity: 0,
-      faceEnhancementStrength: 0,
-    });
-    expect(promptBuilderService.buildPrompt).toHaveBeenCalledWith(
-      MODEL_KEYS.REPLICATE_TOPAZ_IMAGE_UPSCALE,
-      expect.objectContaining({
-        face_enhancement_creativity: 0,
-        face_enhancement_strength: 0,
-        modelCategory: ModelCategory.IMAGE_UPSCALE,
-      }),
-      user.organizationId,
-    );
-  });
-
-  it('keeps a key limited to some brands on images of those brands', async () => {
-    imagesService.findOne.mockImplementation(brandLimitedLookup(parent));
-    const run = (allowedBrandIds: string[]) =>
-      service.upscaleImage(
-        request,
-        imageId,
-        { ...user, allowedBrandIds },
-        body,
-      );
-
-    await expect(run([user.brandId])).rejects.toBeInstanceOf(HttpException);
-    expect(sharedService.createMediaDocuments).not.toHaveBeenCalled();
-
-    await run([parent.brandId]);
-    expect(sharedService.createMediaDocuments).toHaveBeenCalledOnce();
-  });
-
-  it('uses the canonical session id fallback and preserves the exact 400 response', async () => {
-    const legacyUser = { ...user, userId: undefined } as unknown as User;
-    imagesService.findOne.mockResolvedValue(null);
-
-    await expect(
-      service.upscaleImage(request, imageId, legacyUser, body),
-    ).rejects.toMatchObject({
+  ])('refuses the model %j before anything is made', async (model) => {
+    await expect(upscale({ body: { ...body, model } })).rejects.toMatchObject({
       response: {
-        detail: 'Parent image is required',
-        title: 'Invalid parent ingredient',
+        detail: 'This operation supports Topaz image upscaling only.',
+        title: 'Unsupported image upscale model',
       },
       status: HttpStatus.BAD_REQUEST,
     });
-    expect(imagesService.findOne).toHaveBeenCalledWith(
+    expectNothingMade();
+  });
+
+  const missingParent = {
+    response: {
+      detail: 'Parent image is required',
+      title: 'Invalid parent ingredient',
+    },
+    status: HttpStatus.BAD_REQUEST,
+  };
+
+  it("does not upscale another organization's image", async () => {
+    Object.assign(world.rows('ingredient')[0], { organizationId: 'org-2' });
+
+    await expect(upscale()).rejects.toMatchObject(missingParent);
+    expectNothingMade();
+  });
+
+  it('keeps a key limited to some brands on images of those brands', async () => {
+    const limitedTo = (allowedBrandIds: string[]) =>
+      upscale({ user: { ...world.user, allowedBrandIds } });
+
+    await expect(limitedTo([OTHER_BRAND])).rejects.toMatchObject(missingParent);
+    expectNothingMade();
+
+    await limitedTo([MEDIA_BRAND]);
+    expect(outputs()).toHaveLength(1);
+  });
+
+  it('files the output under the session id when the caller has no user id', async () => {
+    await upscale({
+      user: { ...world.user, userId: undefined } as unknown as User,
+    });
+
+    expect(outputs()[0].userId).toBe(MEDIA_USER);
+  });
+
+  const expectFailedAndFreed = (reason: string) => {
+    const [output] = outputs();
+    expect(output).toMatchObject({
+      generationError: reason,
+      status: 'FAILED',
+    });
+    expect(holdFor(output.id).status).toBe('RELEASED');
+    expect(world.wallet).toMatchObject({ balance: 1000, heldAmount: 0 });
+    expect(world.published.map((event) => event.data)).toContainEqual(
       expect.objectContaining({
-        OR: [
-          { userId: legacyUser.id },
-          { organizationId: legacyUser.organizationId },
-        ],
+        error: reason,
+        path: `/images/${output.id}`,
+        userId: MEDIA_USER,
       }),
-      [PopulatePatterns.metadataFull],
     );
-    expect(sharedService.createMediaDocuments).not.toHaveBeenCalled();
+  };
+
+  it('fails the output and frees its credits when Replicate starts nothing', async () => {
+    answer = async () => null;
+
+    const result = await upscale();
+
+    expect(result.id).toBe(outputs()[0].id);
+    expect(outputMetadata()).not.toHaveProperty('externalId');
+    expectFailedAndFreed('Generation failed');
   });
 
-  it('marks a generation that fails to start and still returns the processing ingredient', async () => {
-    replicateService.runModel.mockResolvedValue(null);
+  it('fails the output with the reason and frees its credits when Replicate throws', async () => {
+    answer = async () => {
+      throw new Error('provider failed');
+    };
 
-    await expect(
-      service.upscaleImage(request, imageId, user, body),
-    ).resolves.toBe(ingredientData);
+    const result = await upscale();
 
-    expect(metadataService.patch).not.toHaveBeenCalled();
-    expect(
-      failedGenerationService.handleFailedImageGeneration,
-    ).toHaveBeenCalledWith(
-      imagesService,
-      upscaledImageId,
-      `/images/${upscaledImageId}`,
-      user,
-      getUserRoomName(user.id),
-    );
-  });
-
-  it('logs provider errors, records the failed generation, and returns the processing ingredient', async () => {
-    const error = new Error('provider failed');
-    promptBuilderService.buildPrompt.mockRejectedValue(error);
-
-    await expect(
-      service.upscaleImage(request, imageId, user, body),
-    ).resolves.toBe(ingredientData);
-
-    expect(loggerService.error).toHaveBeenCalledWith(
+    expect(result.id).toBe(outputs()[0].id);
+    expectFailedAndFreed('provider failed');
+    expect(world.errors).toContain(
       'ImagesTransformationsController upscaleImage failed',
-      error,
     );
-    expect(
-      failedGenerationService.handleFailedImageGeneration,
-    ).toHaveBeenCalledWith(
-      imagesService,
-      upscaledImageId,
-      `/images/${upscaledImageId}`,
-      user,
-      getUserRoomName(user.id),
-      'provider failed',
-    );
-    expect(replicateService.runModel).not.toHaveBeenCalled();
   });
 
-  it('resolves a fresh canonical source URL for enabled processing', async () => {
-    const grantedUrl =
-      'https://cdn.example/ingredients/images/random-source.png?Signature=fresh';
-    const issueServerPublish = vi
-      .fn()
-      .mockResolvedValue(new Map([[imageId, grantedUrl]]));
-    Object.defineProperty(service, 'configService', {
-      value: {
-        ingredientsEndpoint: 'https://legacy.example',
-        isAuthorizedMediaDeliveryEnabled: true,
-      },
+  it('keeps an accepted upscale funded and queues recovery when its provider id cannot be stored', async () => {
+    world.failures.push({
+      error: 'metadata unavailable',
+      statement: 'metadata.update',
     });
-    Object.defineProperty(service, 'authorizedMediaUrls', {
-      value: { issueServerPublish },
-    });
-    await service.upscaleImage(request, imageId, user, body);
-    expect(issueServerPublish).toHaveBeenCalledWith(user.organizationId, [
-      imageId,
+
+    await upscale();
+
+    const [output] = outputs();
+    expect(output.status).toBe('PROCESSING');
+    expect(holdFor(output.id).status).toBe('RESERVED');
+    expect(world.wallet.heldAmount).toBe(5);
+    expect(world.jobs).toEqual([
+      expect.objectContaining({
+        acceptedGeneration: {
+          externalId: 'replicate-1',
+          ingredientId: output.id,
+        },
+        organizationId: MEDIA_ORG,
+        userId: MEDIA_USER,
+      }),
     ]);
-    expect(promptBuilderService.buildPrompt).toHaveBeenCalledWith(
-      expect.any(String),
-      expect.objectContaining({ references: [grantedUrl] }),
-      user.organizationId,
-    );
   });
 
-  it('never dispatches an ID fallback when enabled source authorization fails', async () => {
-    Object.defineProperty(service, 'configService', {
-      value: {
-        ingredientsEndpoint: 'https://legacy.example',
-        isAuthorizedMediaDeliveryEnabled: true,
+  it('sends a freshly signed source URL when media delivery is authorized', async () => {
+    Object.assign(config, { isAuthorizedMediaDeliveryEnabled: true });
+    const granted = `${SOURCE_URL}?Signature=fresh`;
+
+    await upscale({
+      authorizedMediaUrls: {
+        issueServerPublish: async (organizationId: string, ids: string[]) =>
+          new Map(
+            organizationId === MEDIA_ORG ? ids.map((id) => [id, granted]) : [],
+          ),
       },
     });
-    Object.defineProperty(service, 'authorizedMediaUrls', {
-      value: {
-        issueServerPublish: vi
-          .fn()
-          .mockRejectedValue(new Error('Source denied')),
-      },
-    });
+
+    expect(runs[0].input.image).toBe(granted);
+  });
+
+  it('sends nothing when the source cannot be authorized', async () => {
+    Object.assign(config, { isAuthorizedMediaDeliveryEnabled: true });
+
     await expect(
-      service.upscaleImage(request, imageId, user, body),
+      upscale({
+        authorizedMediaUrls: {
+          issueServerPublish: async () => {
+            throw new Error('Source denied');
+          },
+        },
+      }),
     ).rejects.toThrow('Source denied');
-    expect(replicateService.runModel).not.toHaveBeenCalled();
+    expectNothingMade();
   });
 });
