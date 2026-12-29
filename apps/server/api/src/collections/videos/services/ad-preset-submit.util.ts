@@ -204,8 +204,9 @@ export function uncheckedAdDialogue(
   dto: Pick<CreateVideoDto, 'adPreset' | 'audioReferences'>,
 ): GenerationAdDialogueReceipt | undefined {
   const { adPreset } = dto;
-  if (!adPreset?.params.dialogue.trim()) return undefined;
-  if (!dto.audioReferences?.length) return undefined;
+  // Without audio the request may leave `dialogue` out altogether.
+  if (!adPreset || !dto.audioReferences?.length) return undefined;
+  if (!adPreset.params.dialogue.trim()) return undefined;
   return {
     reasonCode: 'not_requested',
     script: adPreset.params.dialogue,

@@ -195,6 +195,17 @@ describe('the script kept for a check by hand', () => {
     },
   );
 
+  it('accepts a preset without audio that leaves the dialogue out', () => {
+    const { params, presetId } = adPreset('');
+    const { dialogue: _dialogue, ...withoutDialogue } = params;
+    expect(
+      uncheckedAdDialogue({
+        adPreset: { params: withoutDialogue, presetId } as never,
+        audioReferences: [],
+      }),
+    ).toBeUndefined();
+  });
+
   it('keeps the script verbatim', () => {
     expect(
       uncheckedAdDialogue({
