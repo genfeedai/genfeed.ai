@@ -9,6 +9,7 @@ import {
 import { ReplyHint, useReplyMode } from '@mcp/ui/card-replies';
 import { replyFor } from '@mcp/ui/card-tool-calls';
 import { mediaUrl, trustedImageUrl } from '@mcp/ui/card-urls';
+import { useFreshPosts } from '@mcp/ui/use-card-media';
 import ConnectedAccountAvatar from '@ui/display/connected-account/ConnectedAccountAvatar';
 import { getConnectedAccountText } from '@ui/display/connected-account/connected-account.util';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
@@ -17,7 +18,7 @@ import { Button } from '@ui/primitives/button';
 import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
 import Image from 'next/image';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 
 function postedOn(value: string | undefined): string {
   const date = new Date(value ?? '');
@@ -29,19 +30,22 @@ function postedOn(value: string | undefined): string {
 /** The row's picture, or nothing once it cannot load: the row still reads. */
 function PostCover({
   cover,
+  onFail,
   onResize,
   origins,
-}: Pick<PostListProps, 'onResize' | 'origins'> & Pick<McpCardPost, 'cover'>) {
-  // A platform's cover link expires.
-  const [hasFailed, setHasFailed] = useState(false);
+}: Pick<PostListProps, 'onResize' | 'origins'> &
+  Pick<McpCardPost, 'cover'> & { onFail(): void }) {
+  // A cover link expires; a fresh one gets its own try.
+  const [failedUrl, setFailedUrl] = useState<string>();
   const isVideo = cover?.kind === 'video';
   const url = isVideo
     ? mediaUrl(cover.url, origins)
     : trustedImageUrl(cover?.url, origins);
-  if (!url || hasFailed) return null;
+  if (!url || failedUrl === url) return null;
   const onError = () => {
-    setHasFailed(true);
+    setFailedUrl(url);
     onResize();
+    onFail();
   };
   return (
     <span
@@ -113,11 +117,15 @@ function PostRow({
   followUps,
   isActionPending,
   onAction,
+  onPictureFail,
   onResize,
   origins,
   post,
   renderLink,
-}: Omit<PostListProps, 'posts'> & { post: McpCardPost }) {
+}: Omit<PostListProps, 'onReread' | 'posts'> & {
+  onPictureFail(): void;
+  post: McpCardPost;
+}) {
   const isReplyMode = useReplyMode();
   const state = followUps?.get(post.id);
   const account = post.account && {
@@ -167,7 +175,12 @@ function PostRow({
       data-testid="listed-post"
     >
       {account ? (
-        <ConnectedAccountAvatar account={account} isDecorative size="md" />
+        <ConnectedAccountAvatar
+          account={account}
+          isDecorative
+          onImageError={onPictureFail}
+          size="md"
+        />
       ) : null}
       <div
         className={`flex min-w-0 flex-col gap-1 ${account ? '' : 'col-span-2'}`}
@@ -184,7 +197,12 @@ function PostRow({
         {names ? null : meta}
       </div>
       <div className="flex items-start gap-1 min-[26rem]:row-span-2">
-        <PostCover cover={post.cover} onResize={onResize} origins={origins} />
+        <PostCover
+          cover={post.cover}
+          onFail={onPictureFail}
+          onResize={onResize}
+          origins={origins}
+        />
         {post.url
           ? renderLink(post.url, post.linkLabel ?? `Open ${post.text}`)
           : null}
@@ -210,19 +228,53 @@ function PostRow({
 /**
  * Posts, stories or review items one under the other, each with who it is
  * from, its first lines, its numbers and one link. Every card that holds
- * several lists them here, so none reads as a bullet of plain text.
+ * several lists them here, so none reads as a bullet of plain text. Posts of
+ * different groups get a list and a heading each.
  */
-export function PostList({ posts, ...rest }: PostListProps) {
+export function PostList({ onReread, posts: listed, ...rest }: PostListProps) {
+  const headingId = useId();
+  const { posts, reread } = useFreshPosts({
+    onReread,
+    onResize: rest.onResize,
+    posts: listed,
+  });
+  const groups = [...new Set(posts.map(({ group }) => group))].map(
+    (group) => [group, posts.filter((post) => post.group === group)] as const,
+  );
   const isReplyMode = useReplyMode();
   // One example teaches the reply; ten would hide the posts.
   const example = posts.find((post) => post.actions?.length);
   return (
     <div className="flex flex-col gap-3">
-      <ul className="flex flex-col divide-y divide-border">
-        {posts.map((post) => (
-          <PostRow key={post.id} post={post} {...rest} />
-        ))}
-      </ul>
+      {groups.map(([group, rows], index) => (
+        <section
+          key={group ?? ''}
+          aria-labelledby={group ? `${headingId}-${index}` : undefined}
+          className="flex flex-col gap-1"
+        >
+          {group ? (
+            <Text
+              as="h3"
+              id={`${headingId}-${index}`}
+              size="xs"
+              color="muted"
+              weight="medium"
+            >
+              {group}
+            </Text>
+          ) : null}
+          <ul className="flex flex-col divide-y divide-border">
+            {rows.map((post) => (
+              <PostRow
+                key={post.id}
+                post={post}
+                {...rest}
+                onPictureFail={reread}
+              />
+            ))}
+          </ul>
+        </section>
+      ))}
       {isReplyMode && example ? (
         <ReplyHint
           lead="To pick a post, reply in the chat with its first words:"

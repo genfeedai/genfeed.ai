@@ -227,6 +227,8 @@ export interface McpCardPost {
   cover?: { kind: 'image' | 'video'; url: string };
   /** ISO time it was posted. */
   date?: string;
+  /** Heading of the part of the list it is in; rows of one group follow each other. */
+  group?: string;
   /** Short facts after the account: whose post it is, its source, its state. */
   details?: string[];
   id: string;
@@ -238,6 +240,12 @@ export interface McpCardPost {
   stats: { label: string; tone?: McpCardStatTone; value: string }[];
   text: string;
   url?: string;
+}
+
+/** A `get_insights` read a card may repeat itself. */
+export interface McpCardReread {
+  action: 'performance' | 'worked';
+  input: Record<string, unknown>;
 }
 
 export interface McpCard {
@@ -279,6 +287,8 @@ export interface McpCard {
   metrics?: McpCardMetric[];
   /** Posts, stories or review items of a summary card, one row each. */
   posts?: McpCardPost[];
+  /** The read that lists `posts` again, for fresh picture links. */
+  reread?: McpCardReread;
   /** Media kinds attached to a post (image, video, audio), in order. */
   attachments?: McpMediaKind[];
   author?: McpCardAuthor;

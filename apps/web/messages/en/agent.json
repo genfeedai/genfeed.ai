@@ -758,8 +758,8 @@
     "useAsReference": "Use as reference",
     "reference": "Reference",
     "analyze": "Analyze",
-    "ownPost": "Your post",
-    "outlierPost": "Outlier post",
+    "ownPosts": "Your best posts",
+    "outlierPosts": "Other creators, far above their usual views",
     "emptyTitle": "Nothing to learn from yet",
     "emptyBody": "None of your posts in the last {days} days match, and the outlier library has nothing for it.",
     "continueWithout": "Continue without a reference"

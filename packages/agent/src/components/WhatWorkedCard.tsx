@@ -21,8 +21,9 @@ import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { buttonVariants } from '@ui/primitives/button.variants';
+import { Text } from '@ui/typography/text';
 import { useTranslations } from 'next-intl';
-import { type ReactElement, useState } from 'react';
+import { type ReactElement, useId, useState } from 'react';
 
 interface WhatWorkedCardProps {
   action: AgentUiActionOf<'what_worked_card'>;
@@ -42,11 +43,7 @@ function ItemRow({
 }): ReactElement {
   const translate = useTranslations('agent.whatWorkedCard');
   return (
-    <AgentPostRow
-      item={item}
-      sourceLabel={translate(item.source === 'own' ? 'ownPost' : 'outlierPost')}
-      testId="what-worked-item"
-    >
+    <AgentPostRow item={item} testId="what-worked-item">
       {chosenId === item.id ? (
         <Badge variant="secondary">{translate('reference')}</Badge>
       ) : (
@@ -72,11 +69,11 @@ function ItemRow({
 }
 
 /**
- * What worked for this brand: its own best posts for a format and the
- * strongest outliers in its niche, with their numbers. "Use as reference" sends
- * a prompt naming the pick back to the thread; the agent then says what it
- * takes from it. With nothing to show the card says so and offers to carry on
- * without a reference.
+ * What worked for this brand: its own best posts for a format, then the
+ * strongest outliers under their own heading, with their numbers. "Use as
+ * reference" sends a prompt naming the pick back to the thread; the agent then
+ * says what it takes from it. With nothing to show the card says so and offers
+ * to carry on without a reference.
  */
 export function WhatWorkedCard({
   action,
@@ -84,6 +81,7 @@ export function WhatWorkedCard({
 }: WhatWorkedCardProps): ReactElement {
   const translate = useTranslations('agent.whatWorkedCard');
   const { orgHref } = useOrgUrl();
+  const headingId = useId();
   const [chosenId, setChosenId] = useState<string | null>(null);
   const platform = action.platform
     ? (formatPlatformLabel(action.platform) ?? action.platform)
@@ -91,6 +89,16 @@ export function WhatWorkedCard({
   const title = platform
     ? translate('titleOnPlatform', { days: action.periodDays, platform })
     : translate('title', { days: action.periodDays });
+
+  const groups = [
+    { label: translate('ownPosts'), source: 'own' },
+    { label: translate('outlierPosts'), source: 'outlier' },
+  ]
+    .map((group) => ({
+      ...group,
+      items: action.items.filter(({ source }) => source === group.source),
+    }))
+    .filter(({ items }) => items.length > 0);
 
   const choose = (item: AgentWhatWorkedItem): void => {
     const prompt = buildWhatWorkedReferencePrompt({
@@ -124,17 +132,35 @@ export function WhatWorkedCard({
         </h3>
       </div>
       {action.items.length > 0 ? (
-        <ul className="divide-y divide-border/50 border-t border-border/50">
-          {action.items.map((item) => (
-            <ItemRow
-              chosenId={chosenId}
-              item={item}
-              key={`${item.source}-${item.id}`}
-              onAnalyze={analyze}
-              onChoose={choose}
-            />
-          ))}
-        </ul>
+        groups.map(({ items, label, source }) => (
+          <section
+            aria-labelledby={`${headingId}-${source}`}
+            className="border-t border-border/50"
+            key={source}
+          >
+            <Text
+              as="h4"
+              className="px-3 pt-2.5"
+              color="muted"
+              id={`${headingId}-${source}`}
+              size="xs"
+              weight="medium"
+            >
+              {label}
+            </Text>
+            <ul className="divide-y divide-border/50">
+              {items.map((item) => (
+                <ItemRow
+                  chosenId={chosenId}
+                  item={item}
+                  key={item.id}
+                  onAnalyze={analyze}
+                  onChoose={choose}
+                />
+              ))}
+            </ul>
+          </section>
+        ))
       ) : (
         <div
           className="space-y-2.5 border-t border-border/50 px-3 py-3"

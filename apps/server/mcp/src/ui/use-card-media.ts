@@ -1,5 +1,12 @@
-import type { McpCard } from '@mcp/shared/interfaces/mcp-app.interface';
-import type { PreviewBridge } from '@mcp/shared/interfaces/mcp-preview.interface';
+import type {
+  McpCard,
+  McpCardPost,
+} from '@mcp/shared/interfaces/mcp-app.interface';
+import type {
+  PostListProps,
+  PreviewBridge,
+} from '@mcp/shared/interfaces/mcp-preview.interface';
+import { readFirstCard } from '@mcp/ui/card-preview-data';
 import { mediaUrl } from '@mcp/ui/card-urls';
 import { useCallback, useRef, useState } from 'react';
 
@@ -105,6 +112,65 @@ export async function readFreshCard(
   } catch {
     return undefined;
   }
+}
+/** The posts of a list card, read again; none when the read fails. */
+export async function rereadPosts(
+  bridge: PreviewBridge,
+  { organization, reread }: McpCard,
+): Promise<McpCardPost[]> {
+  if (!reread) return [];
+  try {
+    const fresh = readFirstCard(
+      await bridge.request('tools/call', {
+        name: 'get_insights',
+        arguments: { ...reread, ...(organization ? { organization } : {}) },
+      }),
+    );
+    return fresh?.posts ?? [];
+  } catch {
+    return [];
+  }
+}
+/**
+ * The posts of a list card with links that load. A signed link lasts minutes
+ * and the card stays in the conversation, so a card whose picture fails reads
+ * its posts again once. Only the links change: the rows, their order and their
+ * numbers stay what the person was shown.
+ */
+export function useFreshPosts({
+  onReread,
+  onResize,
+  posts,
+}: Pick<PostListProps, 'onReread' | 'onResize' | 'posts'>) {
+  const [fresh, setFresh] = useState<ReadonlyMap<string, McpCardPost>>(
+    new Map(),
+  );
+  const readFor = useRef<readonly McpCardPost[] | null>(null);
+  const reread = useCallback(async () => {
+    if (!onReread || readFor.current === posts) return;
+    readFor.current = posts;
+    const next = await onReread();
+    // Another result replaced the card while this read was out.
+    if (readFor.current !== posts) return;
+    setFresh(new Map(next.map((post) => [post.id, post])));
+    onResize();
+  }, [onReread, onResize, posts]);
+  return {
+    posts: posts.map((post): McpCardPost => {
+      const next = fresh.get(post.id);
+      if (!next) return post;
+      const avatarUrl = next.account?.avatarUrl;
+      return {
+        ...post,
+        account:
+          post.account && avatarUrl
+            ? { ...post.account, avatarUrl }
+            : post.account,
+        cover: next.cover ?? post.cover,
+      };
+    }),
+    reread,
+  };
 }
 /**
  * A file that will not load. The first failure re-reads the asset once for a

@@ -8,6 +8,7 @@ export const ACCOUNT_AVATAR_ORIGINS = [
   'https://*.ggpht.com',
   'https://*.tiktokcdn.com',
   'https://*.tiktokcdn-us.com',
+  'https://*.tiktokcdn-eu.com',
   'https://*.pinimg.com',
   'https://*.redditmedia.com',
   'https://*.redd.it',
