@@ -78,6 +78,7 @@ import { dispatchLibraryAssetsRefresh } from '@/features/ingredients/hooks/libra
 import IngredientReviewPanel from '@/features/library/review/ingredient-review-panel';
 import { readRelationshipId } from '@/features/library-remix/library-remix-reference';
 import type { IngredientInspectorRailProps } from '@/props/content/ingredient.props';
+import IngredientAccessControl from './IngredientAccessControl';
 import IngredientLineageStrip from './IngredientLineageStrip';
 import IngredientMetadataFields from './IngredientMetadataFields';
 import IngredientPromptBlock from './IngredientPromptBlock';
@@ -471,6 +472,12 @@ export default function IngredientInspectorRail({
               : null
           }
         />
+        {brandId ? (
+          <IngredientAccessControl
+            ingredient={ingredient}
+            key={`access:${ingredient.id}`}
+          />
+        ) : null}
       </dl>
 
       <InspectorNote

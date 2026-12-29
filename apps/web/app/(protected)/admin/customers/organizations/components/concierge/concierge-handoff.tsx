@@ -45,6 +45,7 @@ import {
   isConciergeClosed,
 } from './concierge-invitation';
 import ConciergePreparation from './concierge-preparation';
+import ConciergePrivateLinks from './concierge-private-links';
 
 function formatDate(value: string): string {
   return format(new Date(value), 'MMM d, yyyy, h:mm a');
@@ -417,6 +418,8 @@ export default function ConciergeHandoff({
       </DefinitionList>
 
       <ConciergePreparation account={account} onUpdated={applyAccount} />
+
+      <ConciergePrivateLinks key={account.id} account={account} />
 
       <Accordion type="single" collapsible>
         <AccordionItem value="diagnostics">

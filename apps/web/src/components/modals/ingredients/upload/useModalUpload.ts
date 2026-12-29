@@ -99,7 +99,7 @@ export function useModalUpload({
   const [fileStatuses, setFileStatuses] = useState<
     Map<string, FileUploadStatus>
   >(new Map());
-  const [scope, setScope] = useState<AssetScope>(AssetScope.USER);
+  const [scope, setScope] = useState<AssetScope>(AssetScope.BRAND);
   const [files, setFiles] = useState<File[]>([]);
   const [urlValue, setUrlValue] = useState('');
   const [voiceCloneName, setVoiceCloneName] = useState('');
@@ -391,7 +391,7 @@ export function useModalUpload({
     setFiles([]);
     setUrlValue('');
     setFileStatuses(new Map());
-    setScope(AssetScope.USER);
+    setScope(AssetScope.BRAND);
     setVoiceCloneName('');
     clearRecordedFile();
     onComplete(uploadedIngredients);
@@ -522,6 +522,7 @@ export function useModalUpload({
               selectedFile.type,
               category,
               selectedFile.size,
+              scope,
             );
             await mediaService.uploadDirectToS3(
               selectedFile,

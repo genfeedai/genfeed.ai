@@ -10,6 +10,7 @@ import { IngredientsController } from '@api/collections/ingredients/controllers/
 import type { IngredientsQueryDto } from '@api/collections/ingredients/dto/ingredients-query.dto';
 import { IngredientCharacterFilterService } from '@api/collections/ingredients/services/ingredient-character-filter.service';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
+import { buildVisibleMediaFilter } from '@api/collections/ingredients/utils/media-sharing.util';
 import { encodeKeysetCursor } from '@api/helpers/utils/keyset-cursor/keyset-cursor.util';
 import {
   IngredientCategory,
@@ -47,6 +48,9 @@ function findBranchWith(
 ): Record<string, unknown> | undefined {
   return andBranches(aggregate).find((branch) => key in branch);
 }
+
+/** A colleague's private media never becomes a tile. */
+const VISIBLE_TO_MEMBER = buildVisibleMediaFilter({ id: 'user_123', userId });
 
 describe('IngredientsController — Library axes', () => {
   const mockUser: User = {
@@ -746,6 +750,26 @@ describe('IngredientsController — Library axes', () => {
     });
   });
 
+  describe('private media of colleagues', () => {
+    const list = async (
+      query: Partial<IngredientsQueryDto>,
+      user = mockUser,
+    ) => {
+      await controller.findAll(mockRequest, query as IngredientsQueryDto, user);
+      return andBranches(ingredientsService.findAll.mock.calls[0]?.[0]);
+    };
+
+    it('leaves it out of a member’s Library', async () => {
+      await expect(list({})).resolves.toContainEqual(VISIBLE_TO_MEMBER);
+    });
+
+    it('keeps it in the platform admin’s view of every organization', async () => {
+      await expect(
+        list({ allOrganizations: true }, { ...mockUser, isSuperAdmin: true }),
+      ).resolves.not.toContainEqual(VISIBLE_TO_MEMBER);
+    });
+  });
+
   describe('getSummary', () => {
     it("delegates with the caller's organization and brand scope", async () => {
       await controller.getSummary(
@@ -756,7 +780,7 @@ describe('IngredientsController — Library axes', () => {
 
       expect(ingredientsService.getLibrarySummary).toHaveBeenCalledWith(
         organizationId,
-        { AND: [STORYBOARD_STILL_EXCLUSION], brandId },
+        { AND: [STORYBOARD_STILL_EXCLUSION, VISIBLE_TO_MEMBER], brandId },
       );
     });
 
@@ -772,7 +796,7 @@ describe('IngredientsController — Library axes', () => {
       expect(ingredientsService.getLibrarySummary).toHaveBeenCalledWith(
         organizationId,
         {
-          AND: [STORYBOARD_STILL_EXCLUSION],
+          AND: [STORYBOARD_STILL_EXCLUSION, VISIBLE_TO_MEMBER],
           OR: [{ brandId: { in: [brandId] } }, { brandId: null }],
         },
       );
@@ -787,7 +811,7 @@ describe('IngredientsController — Library axes', () => {
 
       expect(ingredientsService.getLibrarySummary).toHaveBeenCalledWith(
         organizationId,
-        { AND: [STORYBOARD_STILL_EXCLUSION] },
+        { AND: [STORYBOARD_STILL_EXCLUSION, VISIBLE_TO_MEMBER] },
       );
     });
 
@@ -817,7 +841,10 @@ describe('IngredientsController — Library axes', () => {
 
       expect(ingredientsService.getLibrarySummary).toHaveBeenCalledWith(
         organizationId,
-        { AND: [STORYBOARD_STILL_EXCLUSION], brandId: otherBrandId },
+        {
+          AND: [STORYBOARD_STILL_EXCLUSION, VISIBLE_TO_MEMBER],
+          brandId: otherBrandId,
+        },
       );
     });
   });

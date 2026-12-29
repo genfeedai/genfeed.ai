@@ -3,6 +3,7 @@ import { BulkDeleteIngredientsDto } from '@api/collections/ingredients/dto/bulk-
 import { UpdateIngredientMetadataDto } from '@api/collections/ingredients/dto/update-ingredient-metadata.dto';
 import type { IngredientMetadataDocument } from '@api/collections/ingredients/schemas/ingredient.schema';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
+import { toAssetManager } from '@api/collections/ingredients/utils/ingredient-manage-access.util';
 import { MetadataService } from '@api/collections/metadata/services/metadata.service';
 import { AssetAccessGuard } from '@api/guards/asset-access.guard';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
@@ -385,8 +386,8 @@ export class IngredientsOperationsController {
   }
 
   /**
-   * Soft-delete one Library asset. The same edit rule as bulk delete applies.
-   * A missing, foreign, or non-editable asset is a 404.
+   * Soft-delete one Library asset. The same rule as bulk delete applies:
+   * its creator, or an admin for shared media. Any other asset is a 404.
    */
   @Delete(':ingredientId')
   @LogMethod({ logEnd: false, logError: true, logStart: true })
@@ -397,7 +398,7 @@ export class IngredientsOperationsController {
   ): Promise<JsonApiSingleResponse> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     const deleted = await this.ingredientsService.softDeleteOneScoped({
-      editor: { brandId: user.brandId, userId: user.userId },
+      editor: toAssetManager(user),
       id: ingredientId,
       organizationId: user.organizationId.toString(),
     });
@@ -433,7 +434,7 @@ export class IngredientsOperationsController {
       await this.ingredientsService.bulkSoftDeleteScoped({
         ids: bulkDeleteDto.ids,
         organizationId: user.organizationId.toString(),
-        editor: { brandId: user.brandId, userId: user.userId },
+        editor: toAssetManager(user),
       });
 
     if (deleted.length > 0) {

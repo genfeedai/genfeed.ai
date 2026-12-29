@@ -13,6 +13,7 @@ import { storyboardConfigHash } from '@api/collections/content-runs/services/sto
 import type { StoryboardStoredRunConfig } from '@api/collections/content-runs/services/storyboard-imported-run-state.schema';
 import { StoryboardRunStoreService } from '@api/collections/content-runs/services/storyboard-run-store.service';
 import { StoryboardSourceService } from '@api/collections/content-runs/services/storyboard-source.service';
+import { BRAND_WORK_SCOPES } from '@api/collections/ingredients/utils/media-sharing.util';
 import { PersonasService } from '@api/collections/personas/services/personas.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
@@ -21,7 +22,7 @@ import { HiggsFieldService } from '@api/services/integrations/higgsfield/higgsfi
 import { MediaUrlService } from '@api/services/media-urls/media-url.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
-import { AssetScope, IngredientStatus } from '@genfeedai/contracts';
+import { IngredientStatus } from '@genfeedai/contracts';
 import {
   type ReplaceStoryboardCharacter,
   replaceStoryboardCharacterSchema,
@@ -102,7 +103,7 @@ export class StoryboardCharacterReplaceService {
       brandId: brand,
       id: { in: [...ids] },
       category,
-      scope: AssetScope.USER,
+      scope: { in: BRAND_WORK_SCOPES },
       status: {
         in: [
           IngredientStatus.UPLOADED,
@@ -224,7 +225,7 @@ export class StoryboardCharacterReplaceService {
       brandId: brand,
       id: { in: ids },
       category: { in: ['IMAGE', 'VIDEO'] },
-      scope: AssetScope.USER,
+      scope: { in: BRAND_WORK_SCOPES },
       status: {
         in: [
           IngredientStatus.UPLOADED,

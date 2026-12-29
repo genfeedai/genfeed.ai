@@ -7,6 +7,7 @@ import {
   creatorArticlePreviewPath,
   creatorArticlesPath,
   creatorAvatarPath,
+  creatorInvitePath,
   creatorPostPath,
   creatorPostsPath,
   creatorProfilePath,
@@ -49,8 +50,9 @@ describe('creator-paths.constant', () => {
     );
   });
 
-  it('encodes post ids', () => {
+  it('encodes post ids and invite tokens', () => {
     expect(creatorPostPath('shayla', 'post 1')).toBe('/@shayla/posts/post%201');
+    expect(creatorInvitePath('shayla', 'a/b')).toBe('/@shayla/invite/a%2Fb');
   });
 
   it.each([

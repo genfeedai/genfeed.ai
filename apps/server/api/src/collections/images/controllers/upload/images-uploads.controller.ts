@@ -37,7 +37,6 @@ import {
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import {
   ApiKeyScope,
-  AssetScope,
   categoryToPlural,
   FileInputType,
   IngredientCategory,
@@ -308,7 +307,7 @@ export class ImagesUploadsController {
         category,
         extension,
         label: validatedFile.originalname,
-        scope: AssetScope.USER,
+        scope: uploadDto.scope,
         status: IngredientStatus.UPLOADED,
       },
     );
@@ -356,7 +355,6 @@ export class ImagesUploadsController {
         category: IngredientCategory.IMAGE,
         extension: contentType.split('/').pop() || 'jpg',
         label: nft.name || address,
-        scope: AssetScope.USER,
         status: IngredientStatus.UPLOADED,
       },
     );

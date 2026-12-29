@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { INGREDIENT_PROCESSING_TIMEOUT_ERROR } from '@api/collections/ingredients/constants/processing-timeout.constants';
+import { resolveDefaultMediaScope } from '@api/collections/ingredients/utils/media-sharing.util';
 import {
   AgentSourceDownloadService,
   AgentSourceImportPendingError,
@@ -238,6 +239,10 @@ export class AgentSourceIngestService {
           user: { connect: { id: context.userId } },
           isDeleted: false,
           category: this.category(input.kind ?? 'video'),
+          scope: resolveDefaultMediaScope({
+            brandId: context.brandId,
+            category: this.category(input.kind ?? 'video'),
+          }),
           origin: IngredientOrigin.IMPORTED,
           status: IngredientStatus.PROCESSING,
           sourceActionId: input.sourceActionId,

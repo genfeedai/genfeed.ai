@@ -14,6 +14,9 @@ const GIFT_PATH = /(?:\/|%2f)(?:gift-pages|gifts)(?:[/?#]|%2f|%3f|%23|$)/i;
 const INVITE_PATH =
   /(?:\/|%2f)(?:@|%40|(?:creator-profile|u)(?:\/|%2f))[^/?#]+?(?:\/|%2f)invite(?:\/|%2f|$)/i;
 
+// The API the invite page reads and posts to carries the same key.
+const INVITE_API_PATH = /(?:\/|%2f)public(?:\/|%2f)previews(?:\/|%2f)/i;
+
 // An article draft opens with the signed token in its own address.
 const DRAFT_PATH =
   /(?:\/|%2f)articles(?:\/|%2f)[^/?#]+?(?:\/|%2f)preview(?:[/?#]|%2f|%3f|%23|$)/i;
@@ -24,7 +27,13 @@ const ORDER_PATH = new RegExp(
   'i',
 );
 
-const PRIVATE_PATHS = [GIFT_PATH, INVITE_PATH, DRAFT_PATH, ORDER_PATH];
+const PRIVATE_PATHS = [
+  GIFT_PATH,
+  INVITE_PATH,
+  INVITE_API_PATH,
+  DRAFT_PATH,
+  ORDER_PATH,
+];
 
 /** Whether a path or URL names a private page. Refuse it whole, never shorten it. */
 export function hasPrivatePath(value: string): boolean {

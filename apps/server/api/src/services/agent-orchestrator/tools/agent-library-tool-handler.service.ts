@@ -7,6 +7,7 @@ import {
 } from '@api/collections/folders/utils/folder-scope.util';
 import { IngredientTagsService } from '@api/collections/ingredients/services/ingredient-tags.service';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
+import type { AssetManager } from '@api/collections/ingredients/utils/ingredient-manage-access.util';
 import { canEditAssetTags } from '@api/collections/ingredients/utils/ingredient-tag-edit-access.util';
 import { MetadataService } from '@api/collections/metadata/services/metadata.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
@@ -222,8 +223,13 @@ export class AgentLibraryToolHandler {
     }
   }
 
-  private editor(ctx: ToolExecutionContext) {
-    return { brandId: ctx.brandId, userIds: [ctx.userId] };
+  private editor(ctx: ToolExecutionContext): AssetManager {
+    return {
+      brandId: ctx.brandId,
+      isApiKey: ctx.apiKeyContext?.isApiKey,
+      scopes: ctx.apiKeyContext?.scopes,
+      userIds: [ctx.userId],
+    };
   }
 
   /** The live assets of `ids` in the caller's organization that the caller may edit. */
@@ -318,11 +324,16 @@ export class AgentLibraryToolHandler {
     }
 
     const editable = await this.findEditableAssets(assetIds, ctx);
+    const manageableIds = await this.ingredientsService.findManageableIds(
+      ctx.organizationId,
+      [...editable.values()],
+      this.editor(ctx),
+    );
     // Like the REST asset update: an asset of another brand stays put, and a
     // brand folder only takes that brand's assets.
     const moved = assetIds.filter((id) => {
       const asset = editable.get(id);
-      if (!asset) {
+      if (!asset || !manageableIds.has(id)) {
         return false;
       }
       if (asset.brandId && asset.brandId !== ctx.brandId) {
@@ -420,7 +431,7 @@ export class AgentLibraryToolHandler {
     }
 
     const scope = {
-      editor: { brandId: ctx.brandId, userId: ctx.userId },
+      editor: this.editor(ctx),
       ids: assetIds,
       organizationId: ctx.organizationId,
     };

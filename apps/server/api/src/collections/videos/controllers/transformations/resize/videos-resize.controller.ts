@@ -26,7 +26,6 @@ import { SharedService } from '@api/shared/services/shared/shared.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
   ApiKeyScope,
-  AssetScope,
   FileInputType,
   IngredientCategory,
   IngredientOrigin,
@@ -111,7 +110,6 @@ export class VideosResizeController {
         organizationId: user.organizationId,
         parentId: videoId,
         relationKind: IngredientRelationKind.DERIVATIVE,
-        scope: AssetScope.USER,
         status: IngredientStatus.PROCESSING,
       });
 
