@@ -50,6 +50,7 @@ import {
 } from './twitter-read.service';
 import {
   type TwitterAnalyticsResult,
+  type TwitterConversationResponse,
   TwitterResponseMapper,
   type TwitterTrendResult,
 } from './twitter-response.mapper';
@@ -456,64 +457,13 @@ export class TwitterService {
         searchParams.since_id = options.sinceId;
       }
 
-      const result = (await observeXRequest(
-        this.creditAlerts,
-        client.v2.get('tweets/search/recent', searchParams),
-      )) as {
-        data?: Array<{
-          id: string;
-          text?: string;
-          created_at?: string;
-          author_id?: string;
-          conversation_id?: string;
-          referenced_tweets?: Array<{ type: string; id: string }>;
-          public_metrics?: {
-            like_count?: number;
-            reply_count?: number;
-            retweet_count?: number;
-          };
-        }>;
-        includes?: {
-          users?: Array<{
-            id: string;
-            username?: string;
-            name?: string;
-            public_metrics?: { followers_count?: number };
-          }>;
-        };
-      };
-
-      const usersById = new Map(
-        (result.includes?.users ?? []).map((user) => [user.id, user]),
+      const replies = this.responseMapper.mapConversationReplies(
+        (await observeXRequest(
+          this.creditAlerts,
+          client.v2.get('tweets/search/recent', searchParams),
+        )) as TwitterConversationResponse,
+        cleanId,
       );
-
-      const replies = (result.data ?? [])
-        .filter((tweet) => tweet.id !== cleanId)
-        .map((tweet) => {
-          const author = usersById.get(tweet.author_id ?? '');
-          const repliedTo = tweet.referenced_tweets?.find(
-            (ref) => ref.type === 'replied_to',
-          );
-          return {
-            authorFollowersCount: author?.public_metrics?.followers_count,
-            authorId: tweet.author_id,
-            authorName: author?.name,
-            authorUsername: author?.username,
-            createdAt: tweet.created_at
-              ? new Date(tweet.created_at)
-              : undefined,
-            id: tweet.id,
-            inReplyToId: repliedTo?.id ?? cleanId,
-            metrics: tweet.public_metrics
-              ? {
-                  comments: tweet.public_metrics.reply_count ?? 0,
-                  likes: tweet.public_metrics.like_count ?? 0,
-                  shares: tweet.public_metrics.retweet_count ?? 0,
-                }
-              : undefined,
-            text: tweet.text ?? '',
-          };
-        });
 
       this.loggerService.log(
         `${caller} found ${replies.length} replies for conversation ${cleanId}`,
