@@ -7278,6 +7278,9 @@ model SocialSource {
   lastSyncStatus     String?
   lastSyncError      String?
   lastPostExternalId String?
+  /// How far the comments on this account's own native X posts were read, and the
+  /// windows still to read. Null until the first inbox sync.
+  commentSync        Json?
   metadata           Json         @default("{}")
   isDeleted          Boolean      @default(false)
   createdAt          DateTime     @default(now())

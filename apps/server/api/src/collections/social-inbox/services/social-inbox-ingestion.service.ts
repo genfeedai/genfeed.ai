@@ -11,6 +11,8 @@ import type {
   SocialMessage,
   SocialMessageDocument,
 } from '@api/collections/social-inbox/schemas/social-inbox.schema';
+import { upsertComment } from '@api/collections/social-inbox/services/comments/upsert-comment';
+import type { UpsertCommentInput } from '@api/collections/social-inbox/services/comments/upsert-comment.types';
 import {
   isByOrganizationAccount,
   queueSocialCommentTrigger,
@@ -40,6 +42,7 @@ import type {
   SocialInboxScope,
   XPostRepliesIngestInput,
   XPostRepliesIngestResult,
+  XReplyTargetPost,
   YoutubeCommentIngestResult,
 } from '@api/collections/social-inbox/services/social-inbox.types';
 import { SocialInboxProviderError } from '@api/collections/social-inbox/services/social-inbox.types';
@@ -56,6 +59,7 @@ import { scopedWhere } from '@api/index';
 import { InstagramService } from '@api/services/integrations/instagram/services/instagram.service';
 import { LinkedInService } from '@api/services/integrations/linkedin/services/linkedin.service';
 import { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
+import type { TwitterInboxTweet } from '@api/services/integrations/twitter/services/twitter-inbox.service';
 import {
   isTwitterCreditsDepletedError,
   X_CREDITS_DEPLETED_ERROR,
@@ -66,6 +70,7 @@ import {
   Platform,
   SocialConversationType,
   SocialMessageDirection,
+  SocialMessageOrigin,
   SocialMessageType,
   SocialMessageWorkflowTriggerStatus,
 } from '@genfeedai/contracts';
@@ -77,6 +82,10 @@ import { Injectable, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 
 const X_DM_MAX_PAGES = 5;
+
+export type ConnectedCredential = Awaited<
+  ReturnType<SocialInboxIngestionService['findConnectedCredentials']>
+>[number];
 
 @Traced()
 @Injectable()
@@ -530,12 +539,10 @@ export class SocialInboxIngestionService {
             ),
         );
 
-        await this.ingestBatch(
-          replies.map((reply) =>
-            toXPostReplyItem(credential, scope, post, reply),
-          ),
-          scope.organizationId,
-          Platform.TWITTER,
+        await this.ingestXReplies(
+          credential,
+          scope,
+          replies.map((reply) => ({ post, reply })),
           counts,
         );
       }
@@ -583,6 +590,74 @@ export class SocialInboxIngestionService {
     );
 
     return { ...counts, createdMessages };
+  }
+
+  /**
+   * Stores one read of replies: received ones first, so that the brand's own
+   * find the thread and the comment they answer.
+   */
+  async ingestXReplies(
+    credential: ConnectedCredential,
+    scope: SocialInboxScope,
+    replies: ReadonlyArray<{
+      post: XReplyTargetPost;
+      reply: TwitterInboxTweet;
+    }>,
+    counts: { conversationsCreated: number; messagesCreated: number },
+    isBackfill = false,
+  ): Promise<void> {
+    await this.ingestBatch(
+      replies
+        .filter(({ reply }) => !reply.isOwn)
+        .map(({ post, reply }) => {
+          const item = toXPostReplyItem(credential, scope, post, reply);
+          return { ...item, input: { ...item.input, isBackfill } };
+        }),
+      scope.organizationId,
+      Platform.TWITTER,
+      counts,
+    );
+    for (const { reply } of replies) {
+      if (!reply.isOwn) continue;
+      await this.storeOwnReply(credential, scope.organizationId, {
+        body: reply.text,
+        conversationExternalId: reply.conversationId,
+        externalMessageId: reply.tweetId,
+        externalParentMessageId: reply.inReplyToId,
+        platform: Platform.TWITTER,
+        publishedAt: reply.createdAt,
+        sender: {
+          avatarUrl: reply.authorAvatarUrl,
+          externalId: reply.authorId,
+          handle: reply.authorUsername,
+          name: reply.authorName,
+        },
+        sourceUrl: `https://x.com/${reply.authorUsername ?? 'i'}/status/${reply.tweetId}`,
+      });
+    }
+  }
+
+  /**
+   * A reply the brand wrote on the platform itself. When Genfeed sent it, the
+   * stored one is the same comment and nothing is added.
+   */
+  async storeOwnReply(
+    credential: Pick<ConnectedCredential, 'brandId' | 'id'>,
+    organizationId: string,
+    reply: Omit<
+      UpsertCommentInput,
+      'brandId' | 'credentialId' | 'direction' | 'organizationId' | 'origin'
+    >,
+  ): Promise<void> {
+    if (!credential.brandId) return;
+    await upsertComment(this.prisma, {
+      ...reply,
+      brandId: credential.brandId,
+      credentialId: credential.id,
+      direction: SocialMessageDirection.OUTBOUND,
+      organizationId,
+      origin: SocialMessageOrigin.NATIVE,
+    });
   }
 
   async ingestXDms(
@@ -833,6 +908,7 @@ export class SocialInboxIngestionService {
     if (knownMessage?.direction === SocialMessageDirection.OUTBOUND) {
       return knownMessage;
     }
+    if (knownMessage && input.isBackfill) return knownMessage;
     if (knownMessage && knownConversation) {
       // A queued trigger is settled; anything else is tried again.
       if (
@@ -903,7 +979,7 @@ export class SocialInboxIngestionService {
     }
   }
 
-  private async pollProvider<T>(
+  async pollProvider<T>(
     platform: string,
     cursor: string | undefined,
     list: () => Promise<T>,
@@ -947,6 +1023,9 @@ export class SocialInboxIngestionService {
         messageType: query.messageType,
         platform: query.platform,
         ...(query.postId === undefined ? {} : { postId: query.postId }),
+        // Mentions only: a comment read under a native post says nothing about
+        // how far the mentions were read.
+        ...(query.postId === null ? { sourcePostId: null } : {}),
         externalMessageId: { not: null },
       }),
     });

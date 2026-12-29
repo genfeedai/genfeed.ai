@@ -31,6 +31,8 @@ export interface InboundSocialMessageInput {
   brandId?: string;
   credentialId?: string;
   postId?: string;
+  /** The collected native post it is under, when that is no Genfeed `Post`. */
+  sourcePostId?: string;
   platform: string;
   conversationType: string;
   externalConversationId: string;
@@ -53,6 +55,8 @@ export interface InboundSocialMessageInput {
   createdAt?: Date;
   /** True when the upstream platform explicitly reports this thread/message as already read. */
   isReadOnPlatform?: boolean;
+  /** History: starts no workflow, counts as unread nowhere, notifies no one. */
+  isBackfill?: boolean;
   metadata?: Record<string, unknown>;
   userId?: string;
 }
@@ -63,6 +67,8 @@ export interface XReplyTargetPost {
   description: string;
   externalId: string | null;
   id: string;
+  /** Published on X itself: `id` names the collected `SourcePost`. */
+  isNative?: boolean;
   label: string | null;
   url: string | null;
 }

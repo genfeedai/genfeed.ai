@@ -18,6 +18,7 @@ import { SocialInboxReplySenderService } from '@api/collections/social-inbox/ser
 import { SocialInboxSuggestedReplyService } from '@api/collections/social-inbox/services/social-inbox-suggested-reply.service';
 import { SocialInboxSyncWorkflowService } from '@api/collections/social-inbox/services/social-inbox-sync-workflow.service';
 import { SocialInboxThreadsIngestionService } from '@api/collections/social-inbox/services/social-inbox-threads-ingestion.service';
+import { SocialInboxXNativeIngestionService } from '@api/collections/social-inbox/services/social-inbox-x-native-ingestion.service';
 import { SocialReplyCampaignService } from '@api/collections/social-inbox/services/social-reply-campaign.service';
 import { SocialReplyCampaignDispatchService } from '@api/collections/social-inbox/services/social-reply-campaign-dispatch.service';
 import { WorkflowsCoreModule } from '@api/collections/workflows/workflows-core.module';
@@ -75,6 +76,7 @@ import { Module } from '@nestjs/common';
     SocialInboxRealtimeService,
     SocialInboxService,
     SocialInboxSyncWorkflowService,
+    SocialInboxXNativeIngestionService,
     SocialReplyCampaignDispatchService,
     SocialReplyCampaignService,
   ],

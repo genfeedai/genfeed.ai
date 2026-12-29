@@ -24,8 +24,8 @@ interface FacebookIngestOptions {
  * A Facebook Page's Messages inbox: comments on its posts and Messenger
  * conversations. The Page's own posts are listed with their comments, so a
  * comment shows up whether the post was made in Genfeed or on Facebook. A
- * comment or message the Page wrote is an outbound reply Genfeed already
- * stored, so it is skipped.
+ * comment the Page wrote is stored as sent, once, also when it was typed on
+ * Facebook. A message the Page sent is skipped.
  */
 @Traced()
 @Injectable()
@@ -183,14 +183,13 @@ export class SocialInboxFacebookIngestionService {
         continue;
       }
 
-      const comments = (
-        await this.facebookInboxService.listPageComments(
-          scope.organizationId,
-          brandId,
-          credential.id,
-          limit,
-        )
-      ).filter((comment) => !comment.isFromPage);
+      const listed = await this.facebookInboxService.listPageComments(
+        scope.organizationId,
+        brandId,
+        credential.id,
+        limit,
+      );
+      const comments = listed.filter((comment) => !comment.isFromPage);
 
       if (comments.length > 0) {
         const existing = await this.ingestionService.findExistingExternalIds(
@@ -242,6 +241,30 @@ export class SocialInboxFacebookIngestionService {
             existing.conversationIds.add(comment.threadId);
           }
         }
+      }
+
+      // After the received ones, so each finds the comment it answers.
+      for (const comment of listed) {
+        if (!comment.isFromPage) continue;
+        await this.ingestionService.storeOwnReply(
+          credential,
+          scope.organizationId,
+          {
+            body: comment.text,
+            conversationExternalId: comment.threadId,
+            externalMessageId: comment.commentId,
+            externalParentMessageId:
+              comment.threadId === comment.commentId ? null : comment.threadId,
+            platform: Platform.FACEBOOK,
+            postExternalId: comment.postId,
+            publishedAt: comment.createdAt,
+            sender: {
+              externalId: comment.authorExternalId,
+              name: comment.authorName,
+            },
+            sourceUrl: comment.postUrl,
+          },
+        );
       }
 
       reconnectError ??= await this.ensureWebhookSubscription(

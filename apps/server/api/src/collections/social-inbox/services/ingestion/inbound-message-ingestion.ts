@@ -86,7 +86,7 @@ export function toXPostReplyItem(
       participantHandle: reply.authorUsername,
       participantName: reply.authorName ?? reply.authorUsername,
       platform: Platform.TWITTER,
-      postId: post.id,
+      ...(post.isNative ? { sourcePostId: post.id } : { postId: post.id }),
       sourceContentId: String(post.externalId),
       sourceContentTitle: post.label ?? post.description.slice(0, 120),
       sourceContentType: 'tweet',
@@ -189,7 +189,9 @@ export async function ingestInboundSocialMessage(
   // Asked before anything is stored: if it fails, the comment stays unknown and
   // the next sync brings it back. Once stored, X would not list it again.
   const mayTriggerWorkflow =
-    ports.hasWorkflowQueue() && !(await ports.isByOrganizationAccount(input));
+    !input.isBackfill &&
+    ports.hasWorkflowQueue() &&
+    !(await ports.isByOrganizationAccount(input));
 
   const conversation = await findOrCreateConversation(
     {
@@ -225,11 +227,15 @@ export async function ingestInboundSocialMessage(
     senderExternalId: clamp(input.participantExternalId, 512),
     senderHandle: clamp(input.participantHandle, 280),
     senderName: clamp(input.participantName, 280),
+    sourcePostId: input.sourcePostId,
     sourceUrl: clamp(input.sourceContentUrl, 2048),
     status: 'received',
     userId: input.userId,
-    workflowTriggerStatus:
-      mayTriggerWorkflow && input.userId
+    // Kept on the row: a later sync that lists the comment again must not start
+    // the workflow the backfill left out.
+    workflowTriggerStatus: input.isBackfill
+      ? SocialMessageWorkflowTriggerStatus.SKIPPED
+      : mayTriggerWorkflow && input.userId
         ? SocialMessageWorkflowTriggerStatus.PENDING
         : undefined,
   };
@@ -284,6 +290,7 @@ export async function ingestInboundSocialMessage(
   // not look like an unseen one.
   const now = ports.now ? ports.now() : new Date();
   const isWithinUnreadWindow =
+    !input.isBackfill &&
     !input.isReadOnPlatform &&
     now.getTime() - messageCreatedAt.getTime() <= BACKFILL_UNREAD_WINDOW_MS;
   const unreadIncrement = isWithinUnreadWindow
@@ -334,7 +341,8 @@ export async function ingestInboundSocialMessage(
     await ports.queueCommentTrigger(input, message, conversation);
   }
 
-  await ports.realtime.emit(conversation, 'message-created');
+  if (!input.isBackfill)
+    await ports.realtime.emit(conversation, 'message-created');
 
   return message;
 }
@@ -397,6 +405,7 @@ async function findOrCreateConversation(
     sourceContentTitle: clamp(input.sourceContentTitle, 500),
     sourceContentType: clamp(input.sourceContentType, 100),
     sourceContentUrl: clamp(input.sourceContentUrl, 2048),
+    sourcePostId: input.sourcePostId,
     status: 'open',
     unreadCount: 0,
     userId: input.userId,
