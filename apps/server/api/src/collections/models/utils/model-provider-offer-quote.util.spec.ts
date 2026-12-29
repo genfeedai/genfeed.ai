@@ -557,6 +557,7 @@ describe('Seedream 5.5 routing to Fliq', () => {
       endpoint,
       pricing: {
         ...offer.providerContracts[0].pricing,
+        sourceUrl: entry.sourceUrl,
         ...(entry.invariantSelectors
           ? { invariantSelectors: entry.invariantSelectors }
           : {}),
@@ -630,6 +631,15 @@ describe('Seedream 5.5 routing to Fliq', () => {
 
     expect(quote?.provider).toBe('fal');
   });
+
+  it.each([true, false])(
+    'says a picture is too large with Fliq on: %s',
+    async (isFliqActive) => {
+      await expect(
+        fixture(isFliqActive)({ height: 3000, width: 4000 }),
+      ).rejects.toThrow('4000 × 3000 is too large');
+    },
+  );
 
   it('keeps every request on fal while Fliq is switched off', async () => {
     const quote = await fixture(false)({ height: 1440, width: 2560 });

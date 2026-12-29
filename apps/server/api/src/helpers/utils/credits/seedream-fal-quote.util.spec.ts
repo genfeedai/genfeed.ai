@@ -1,6 +1,7 @@
 import { ModelCreditQuoteService } from '@api/collections/models/services/model-credit-quote.service';
 import type { ModelCreditQuoteInput } from '@api/helpers/utils/credits/model-credit-quote.util';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
+import { findReviewedRateSheetEntry } from '@genfeedai/pricing';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -19,8 +20,17 @@ function dispatched(input: ModelCreditQuoteInput) {
 async function picked(input: ModelCreditQuoteInput) {
   const { pricingProfile } = await dispatched({});
   const key = MODEL_KEYS.FAL_SEEDREAM_5_5;
+  // A quote keeps only the rate it used, so put every step back.
+  const reviewedPricing = {
+    ...pricingProfile.reviewedPricing,
+    rates: findReviewedRateSheetEntry('fal', ENDPOINT)?.rates,
+  };
   return new ModelCreditQuoteService({
-    findBillablePricingProfile: async () => ({ ...pricingProfile, key }),
+    findBillablePricingProfile: async () => ({
+      ...pricingProfile,
+      key,
+      reviewedPricing,
+    }),
   } as never).quoteSnapshotByKey(key, input);
 }
 
