@@ -40,6 +40,7 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [isEmailOpen, setIsEmailOpen] = useState(false);
   const [busy, setBusy] = useState<Method | null>(null);
+  const canSubmitEmail = Boolean(email && password) && busy === null;
 
   if (isSignedIn) return <Redirect href="/welcome" />;
 
@@ -64,6 +65,11 @@ export default function Login() {
     }
   }
 
+  function submitEmail() {
+    if (canSubmitEmail)
+      void run('email', () => signInWithEmail({ email, password }));
+  }
+
   return (
     <SafeAreaView style={styles.container}>
       <Pressable
@@ -83,7 +89,11 @@ export default function Login() {
       </Pressable>
       <ScrollView
         automaticallyAdjustKeyboardInsets
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[
+          styles.content,
+          // Keeps the button above the keyboard.
+          isEmailOpen && { justifyContent: 'flex-start', paddingTop: 0 },
+        ]}
         keyboardShouldPersistTaps="handled"
       >
         <Text accessibilityRole="header" style={styles.title}>
@@ -146,20 +156,20 @@ export default function Login() {
               autoComplete="current-password"
               editable={!busy}
               onChangeText={setPassword}
+              onSubmitEditing={submitEmail}
               placeholder="Password"
               placeholderTextColor={colors.textMuted}
+              returnKeyType="go"
               secureTextEntry
               style={styles.input}
               value={password}
             />
             <View style={{ flexDirection: 'row' }}>
               <ActionButton
-                isDisabled={!email || !password || busy !== null}
+                isDisabled={!canSubmitEmail}
                 isLoading={busy === 'email'}
                 label="Sign in"
-                onPress={() =>
-                  void run('email', () => signInWithEmail({ email, password }))
-                }
+                onPress={submitEmail}
               />
             </View>
           </>

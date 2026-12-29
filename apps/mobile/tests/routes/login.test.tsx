@@ -56,3 +56,27 @@ it('lets the form scroll while the keyboard covers the password field', () => {
         .closest('[data-scrolls-for-keyboard="true"]'),
     ).toBeTruthy();
 });
+
+it('signs in from the keyboard once both fields are filled', () => {
+  const signInWithEmail = vi.fn(async () => {});
+  vi.mocked(useMobileAuth).mockReturnValue({
+    ...useMobileAuth(),
+    isLoaded: true,
+    isSignedIn: false,
+    signInWithEmail,
+  });
+  render(<Login />);
+  fireEvent.click(screen.getByText('Sign in with email'));
+  const password = screen.getByLabelText('Password');
+  fireEvent.change(password, { target: { value: 'secret' } });
+  fireEvent.keyDown(password, { key: 'Enter' });
+  expect(signInWithEmail).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText('Email'), {
+    target: { value: 'a@b.co' },
+  });
+  fireEvent.keyDown(password, { key: 'Enter' });
+  expect(signInWithEmail).toHaveBeenCalledWith({
+    email: 'a@b.co',
+    password: 'secret',
+  });
+});
