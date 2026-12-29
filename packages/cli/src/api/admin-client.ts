@@ -118,7 +118,8 @@ export async function adminRequest<T>(
   method: 'DELETE' | 'GET' | 'PATCH' | 'POST' | 'PUT',
   path: string,
   body?: unknown,
-  baseUrl?: string
+  baseUrl?: string,
+  timeoutMs = REQUEST_TIMEOUT_MS
 ): Promise<T> {
   const apiUrl = await getApiUrl();
   const token = await mintAdminToken(apiUrl);
@@ -130,7 +131,7 @@ export async function adminRequest<T>(
       'Content-Type': 'application/json',
     },
     method,
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
   });
 
   if (!response.ok) {
@@ -172,19 +173,4 @@ export function adminDelete(path: string): Promise<void> {
 
 export function adminPatch<T>(path: string, body: unknown): Promise<T> {
   return adminRequest<T>('PATCH', path, body);
-}
-
-/** Best-effort server-side revoke of the stored session. */
-export async function revokeAdminSession(apiUrl: string, cookie: string): Promise<boolean> {
-  try {
-    const response = await fetch(`${apiUrl}/auth/sign-out`, {
-      body: '{}',
-      headers: { 'Content-Type': 'application/json', Cookie: cookie },
-      method: 'POST',
-      signal: AbortSignal.timeout(15_000),
-    });
-    return response.ok;
-  } catch {
-    return false;
-  }
 }

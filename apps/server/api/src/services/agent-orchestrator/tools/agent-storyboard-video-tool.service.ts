@@ -181,6 +181,9 @@ export class AgentStoryboardVideoTool {
             ...(input.instruction === undefined
               ? {}
               : { instruction: input.instruction }),
+            ...(input.shotCount === undefined
+              ? {}
+              : { shotCount: input.shotCount }),
           },
         );
         // A plan written without the brand's rules says so to the agent.
@@ -207,7 +210,7 @@ export class AgentStoryboardVideoTool {
             expectedRevision: input.expectedRevision,
             plan:
               input.action === 'edit_shots'
-                ? editStoryboardVideoShots(current.config.plan, input.shots)
+                ? editStoryboardVideoShots(current.config.plan, input)
                 : editStoryboardAssetBible(current.config.plan, input),
           }),
         );

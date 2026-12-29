@@ -83,7 +83,7 @@ export function CreatorTileVideoHover({
 interface CreatorTileVideoProps {
   /** The frame's real height over its width, when the API knows it. */
   height?: number;
-  /** Fills its positioned frame, cropping the clip, instead of setting the height. */
+  /** Fills its positioned frame, cropping mostly below the face, instead of setting the height. */
   isFilled?: boolean;
   src: string;
   width?: number;
@@ -109,7 +109,7 @@ export function CreatorTileVideo({
     <video
       className={
         isFilled
-          ? 'absolute inset-0 size-full bg-card object-cover'
+          ? 'absolute inset-0 size-full bg-card object-cover object-[50%_25%]'
           : 'block h-auto w-full bg-card object-cover'
       }
       loop

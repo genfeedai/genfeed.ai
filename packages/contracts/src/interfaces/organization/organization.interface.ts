@@ -32,9 +32,6 @@ export interface IOrganizationSettings {
 
   isVoiceControlEnabled: boolean;
   isWatermarkEnabled: boolean;
-  isVerifyScriptEnabled: boolean;
-  isVerifyIngredientEnabled: boolean;
-  isVerifyVideoEnabled: boolean;
   isNotificationsDiscordEnabled: boolean;
   isNotificationsTelegramEnabled: boolean;
   isNotificationsEmailEnabled: boolean;

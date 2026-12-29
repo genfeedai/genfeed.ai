@@ -86,7 +86,7 @@ describe('SYSTEM_MODEL_PINS', () => {
 
   it('finds keys by status', () => {
     const upgrade = getSystemModelKeysByStatus([SystemModelPinStatus.UPGRADE]);
-    expect(upgrade).toContain('google/imagen-4');
+    expect(upgrade).toContain('kling-v2');
     expect(getSystemModelPins('gemini-omni-1.2-flash')).toHaveLength(1);
     expect(
       upgrade.every((key) => getSystemModelStatus(key) === 'upgrade'),

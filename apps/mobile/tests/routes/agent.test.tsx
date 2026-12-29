@@ -69,12 +69,10 @@ it('fills the draft from a suggestion that shows its output, and sends nothing',
   expect(cards).toHaveLength(4);
   for (const card of cards) {
     expect(card.getAttribute('src')).toMatch(
-      /^https:\/\/cdn\.genfeed\.ai\/assets\/.+\.webp$/,
+      /assets\/images\/presets\/.+\.webp$/,
     );
   }
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Make a YouTube thumbnail' }),
-  );
+  fireEvent.click(screen.getByRole('button', { name: 'YouTube thumbnail' }));
   expect(
     screen.getByPlaceholderText('Describe it').getAttribute('value'),
   ).toContain('YouTube thumbnail');

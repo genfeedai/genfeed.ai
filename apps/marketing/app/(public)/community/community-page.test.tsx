@@ -1,7 +1,7 @@
 import type { IPaginatedResponse } from '@genfeedai/contracts/interfaces';
 import type { Article } from '@models/content/article.model';
 import type { Brand } from '@models/organization/brand.model';
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -139,6 +139,47 @@ describe('community page', () => {
       '/@shayla/posts/quiet',
     );
     expect(screen.queryByRole('link', { name: 'X: hit' })).toBeNull();
+  });
+
+  it('asks for an image as wide as its tile, with two highlights or three', async () => {
+    const sizes = () =>
+      [
+        ...screen
+          .getByRole('region', { name: 'Highlights' })
+          .querySelectorAll('li img[sizes]'),
+      ].map((image) => image.getAttribute('sizes'));
+    const wide = '(min-width: 768px) 50vw, 100vw';
+    const narrow = '(min-width: 768px) 25vw, 50vw';
+    const posts = [post('one', 'shayla', 9), post('two', 'koro', 8)];
+
+    findPublicPostsPage.mockResolvedValue(page(posts));
+    await renderPage();
+    expect(sizes()).toEqual([wide, wide]);
+
+    cleanup();
+    findPublicPostsPage.mockResolvedValue(
+      page([...posts, post('three', 'nora', 7)]),
+    );
+    await renderPage();
+    expect(sizes()).toEqual([wide, narrow, narrow]);
+  });
+
+  it('keeps the upper part of a featured clip, where faces are, when it crops', async () => {
+    const clip = post('clip', 'shayla', 9);
+    clip.ingredients = [
+      {
+        ...clip.ingredients[0],
+        category: 'VIDEO',
+        ingredientUrl: 'https://cdn.example.com/clip.mp4',
+      },
+    ];
+    findPublicPostsPage.mockResolvedValue(page([clip]));
+
+    await renderPage();
+
+    expect(
+      screen.getByRole('region', { name: 'Highlights' }).querySelector('video'),
+    ).toHaveClass('object-cover', 'object-[50%_25%]');
   });
 
   it('leads with the video an operator featured, linked to its creator', async () => {

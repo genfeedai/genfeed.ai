@@ -463,14 +463,44 @@ describe('StoryboardPlanDraftService', () => {
     );
   });
 
-  it('retries once when the model returns fewer than two shots and succeeds on a valid retry', async () => {
+  it('plans one continuous take when one shot is asked for', async () => {
+    const { service, chatCompletion } = build(
+      JSON.stringify({ ...output, shots: [drafted({ durationSeconds: 8 })] }),
+    );
+    const { plan } = await service.draft(
+      request({ instruction: 'One continuous take.', shotCount: 1 }),
+    );
+    expect(plan.shots.map((shot) => shot.durationSeconds)).toEqual([8]);
+    const [call] = chatCompletion.mock.calls as unknown as [
+      [{ messages: { content: string }[] }],
+    ];
+    expect(call[0].messages[0].content).toContain('Return exactly 1 shot ');
+  });
+
+  it('never returns another number of shots than the one asked for', async () => {
+    const { service, chatCompletion } = build(JSON.stringify(output));
+    await expect(
+      service.draft(request({ shotCount: 1 })),
+    ).rejects.toBeInstanceOf(ServiceUnavailableException);
+    expect(chatCompletion).toHaveBeenCalledTimes(2);
+  });
+
+  it('says why the number of shots asked for cannot be planned', async () => {
+    const { service, chatCompletion } = build(JSON.stringify(output));
+    await expect(service.draft(request({ shotCount: 4 }))).rejects.toThrow(
+      '4 shots do not fit: at most 3 fit the 12 second runtime budget',
+    );
+    expect(chatCompletion).not.toHaveBeenCalled();
+  });
+
+  it('retries once when the model returns no shots and succeeds on a valid retry', async () => {
     const { service, chatCompletion, error } = build(JSON.stringify(output));
     chatCompletion
       .mockResolvedValueOnce({
         choices: [
           {
             message: {
-              content: JSON.stringify({ ...output, shots: [drafted()] }),
+              content: JSON.stringify({ ...output, shots: [] }),
             },
           },
         ],
@@ -497,10 +527,10 @@ describe('StoryboardPlanDraftService', () => {
     expect(error).toHaveBeenCalled();
   });
 
-  it('fails before calling the model when the budget cannot hold two shots', async () => {
+  it('fails before calling the model when the budget cannot hold one shot', async () => {
     const { service, chatCompletion } = build(JSON.stringify(output));
     await expect(
-      service.draft(request({ runtimeBudgetSeconds: 6 })),
+      service.draft(request({ runtimeBudgetSeconds: 3 })),
     ).rejects.toBeInstanceOf(ConflictException);
     expect(chatCompletion).not.toHaveBeenCalled();
   });

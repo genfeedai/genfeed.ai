@@ -138,7 +138,7 @@ test.describe('Admin Automation', () => {
     const table = adminPage.getByRole('main').getByRole('table');
 
     // Legacy and retired models stay hidden until asked for.
-    await expect(table.getByText('Imagen 4')).toBeVisible();
+    await expect(table.getByText('FLUX.1 Schnell')).toBeVisible();
     // The page also reads the whole catalog for its overview cards, so the
     // last read is not always the list's: look for the list's own read.
     await expect
@@ -149,7 +149,7 @@ test.describe('Admin Automation', () => {
       )
       .toBe(true);
     // A model the system pins shows what it is pinned to; one it does not shows a dash.
-    const pinned = table.getByRole('row', { name: /Imagen 4/ });
+    const pinned = table.getByRole('row', { name: /FLUX\.1 Schnell/ });
     await expect(pinned.getByText('Upgrade')).toBeVisible();
     const unpinned = table.getByRole('row', { name: /Unpinned One/ });
     await expect(unpinned.getByText('Upgrade')).toHaveCount(0);
@@ -157,7 +157,7 @@ test.describe('Admin Automation', () => {
     // A row click opens the side panel with each operation that pins the model.
     await pinned.click();
     await expect(adminPage.getByTestId('model-system-use')).toContainText(
-      'CLI defaults',
+      'Image skill fallback',
     );
     await adminPage.keyboard.press('Escape');
 

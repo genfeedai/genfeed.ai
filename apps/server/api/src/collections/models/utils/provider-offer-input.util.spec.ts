@@ -18,7 +18,7 @@ import { imageGenerationBriefSchema } from '@genfeedai/contracts/api-types/contr
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { describe, expect, it } from 'vitest';
 import falKlingSchemas from './fixtures/fal-kling-v3-input-schemas.json';
-import { mapMediaOfferInput } from './media-offer-input.util';
+import { hasMediaOfferMapping } from './media-offer-input.util';
 import { mapProviderOfferInput } from './provider-offer-input.util';
 
 const schema = {
@@ -580,15 +580,7 @@ describe('additional media offers', () => {
     return mapProviderOfferInput(row.schema, { providerInput }, row);
   }
   it('registers no text or edit route for the retired image model', () => {
-    expect(
-      mapMediaOfferInput('fal-ai/nano-banana', {
-        providerInput: {
-          prompt: 'Make waves',
-          aspect_ratio: '9:16',
-          output_format: 'jpg',
-        },
-      }),
-    ).toBeNull();
+    expect(hasMediaOfferMapping('fal-ai/nano-banana')).toBe(false);
     expect(MEDIA_OFFER_REGISTRATIONS.map((row) => row.endpoint)).not.toContain(
       'fal-ai/nano-banana',
     );
@@ -629,6 +621,15 @@ describe('additional media offers', () => {
     expect(map('kling/v4/flash/image-to-video', input)).toBeNull();
     expect(
       map('kling/v4/flash/text-to-video', { ...text, duration: 21 }),
+    ).toBeNull();
+  });
+  it('refuses a request whose fields would overwrite each other', () => {
+    expect(
+      map('kling/v4/image-to-video', {
+        ...text,
+        start_image: frame,
+        start_image_url: 'https://example.org/other.jpg',
+      }),
     ).toBeNull();
   });
   it('uses H3 adaptive frame sizing, never replacing reference audio with a soundtrack', () => {

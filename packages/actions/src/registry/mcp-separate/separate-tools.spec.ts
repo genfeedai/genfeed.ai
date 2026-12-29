@@ -321,6 +321,30 @@ describe('separate workflow tools', () => {
   });
 });
 
+describe('one-shot and separate videos', () => {
+  const inputOf = (name: string) => byName.get(name)?.inputSchema;
+
+  it('says in the call that a video is separate from the earlier clips', () => {
+    expect(inputOf('generate_video')?.properties).toHaveProperty(
+      'isSeparateVideo.type',
+      'boolean',
+    );
+  });
+
+  it('asks for an exact number of shots, down to one', () => {
+    expect(inputOf('draft_storyboard_video_shots')?.properties).toHaveProperty(
+      'shotCount.minimum',
+      1,
+    );
+  });
+
+  it('removes shots without changing any other', () => {
+    const input = inputOf('edit_storyboard_video_shots');
+    expect(input?.properties).toHaveProperty('removeShotIds.type', 'array');
+    expect(input?.required).not.toContain('shots');
+  });
+});
+
 describe('rewriteSeparateToolReferences', () => {
   it.each([
     ['Call get_context(action=brands) first.', 'Call get_brands first.'],

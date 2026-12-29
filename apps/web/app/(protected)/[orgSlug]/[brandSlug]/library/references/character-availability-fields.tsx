@@ -1,11 +1,13 @@
 'use client';
 
 import { PersonaAvailabilityMode } from '@genfeedai/contracts';
-import { Checkbox } from '@ui/primitives/checkbox';
 import { Label } from '@ui/primitives/label';
+import { OptionMultiSelect } from '@ui/primitives/option-select';
 import { RadioGroup, RadioGroupItem } from '@ui/primitives/radio-group';
 import { useTranslations } from 'next-intl';
 import type { CharacterAvailabilityFieldsProps } from '@/props/characters/characters-page.props';
+
+import { toBrandOptions } from './character-brand-options';
 
 const MODES = [
   PersonaAvailabilityMode.OWNING_BRAND,
@@ -28,15 +30,15 @@ export default function CharacterAvailabilityFields({
 }: CharacterAvailabilityFieldsProps) {
   const translate = useTranslations('common.settings.characters');
 
-  const toggleBrand = (brandId: string, isChecked: boolean) => {
-    const next = new Set(draft.brandIds);
-    if (isChecked) {
-      next.add(brandId);
-    } else {
-      next.delete(brandId);
-    }
-    onChange({ ...draft, brandIds: [...next] });
-  };
+  const options = toBrandOptions(brands).map((option) =>
+    option.value === owningBrandId
+      ? {
+          ...option,
+          isDisabled: true,
+          label: translate('availability.owner', { brand: option.label }),
+        }
+      : option,
+  );
 
   return (
     <div className="flex flex-col gap-3" data-testid="character-availability">
@@ -71,30 +73,24 @@ export default function CharacterAvailabilityFields({
       </RadioGroup>
 
       {draft.mode === PersonaAvailabilityMode.SELECTED_BRANDS ? (
-        <fieldset className="flex flex-col gap-2 rounded border border-border p-3">
-          <legend className="sr-only">
-            {translate('availability.brandsLabel')}
-          </legend>
-          {brands.map((brand) => {
-            const isOwner = brand.id === owningBrandId;
-            return (
-              <Checkbox
-                isChecked={isOwner || draft.brandIds.includes(brand.id)}
-                isDisabled={isDisabled || isOwner}
-                key={brand.id}
-                label={
-                  isOwner
-                    ? translate('availability.owner', { brand: brand.label })
-                    : brand.label
-                }
-                name={`character-availability-brand-${brand.id}`}
-                onCheckedChange={(checked) =>
-                  toggleBrand(brand.id, checked === true)
-                }
-              />
-            );
-          })}
-        </fieldset>
+        <OptionMultiSelect
+          ariaLabel={translate('availability.brandsLabel')}
+          className="w-full"
+          isCompact
+          isDisabled={isDisabled}
+          noMatchLabel={translate('availability.noMatch')}
+          onValueChange={(brandIds) =>
+            onChange({
+              ...draft,
+              brandIds: brandIds.filter((id) => id !== owningBrandId),
+            })
+          }
+          options={options}
+          placeholder={translate('availability.brandsPlaceholder')}
+          searchLabel={translate('availability.searchBrands')}
+          testId="character-availability-brands"
+          value={[...new Set([owningBrandId, ...draft.brandIds])]}
+        />
       ) : null}
     </div>
   );

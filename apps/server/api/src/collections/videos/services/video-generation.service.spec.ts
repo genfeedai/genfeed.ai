@@ -23,6 +23,7 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { testModelCreditQuote } from '@api/helpers/utils/credits/model-billable-quote.fixture';
 import { VideoGenerationPollSchedulerService } from '@api/queues/video-provider-poll/video-generation-poll-scheduler.service';
 import { assertRedactedVideoGenerationBriefEvidence } from '@api/services/generation-brief/redact-generation-brief-evidence';
+import { FalOutOfCreditError } from '@api/services/integrations/fal/errors/fal-out-of-credit.error';
 import inputSchema from '@api/services/prompt-builder/builders/replicate/fixtures/kling-v4.5-preview.input.json';
 import { buildGenericVideoPrompt } from '@api/services/prompt-builder/builders/replicate/replicate-generic-video.util';
 import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
@@ -595,6 +596,39 @@ describe('VideoGenerationService', () => {
         expect(world.jobs[0]?.input.prompt).toContain('Come aboard.');
       },
     );
+
+    const longDraft = {
+      duration: 45,
+      height: 1920,
+      model: FAL_KLING,
+      resolution: '480p',
+      width: 1080,
+    } as const;
+
+    it('sends a 45 second vertical 480p clip to the provider (#14419)', async () => {
+      const world = withKling();
+
+      await world.generate(longDraft);
+
+      expect(world.jobs).toMatchObject([
+        {
+          input: { aspect_ratio: '9:16', duration: 45, resolution: '480p' },
+          model: 'kling/v4.5-preview/text-to-video',
+          provider: 'fal',
+        },
+      ]);
+      expect(statusesOf(world)).toEqual([IngredientStatus.PROCESSING]);
+    });
+
+    it('says the provider is out of credit instead of failing without a reason (#14419)', async () => {
+      const world = withKling();
+      world.answers.push(new FalOutOfCreditError({ isCustomerKey: false }));
+
+      await expect(world.generate(longDraft)).rejects.toMatchObject({
+        response: { title: 'Provider out of credit' },
+      });
+      expect(statusesOf(world)).toEqual([IngredientStatus.FAILED]);
+    });
 
     it('refuses a silent video before anything starts', async () => {
       const world = withKling();

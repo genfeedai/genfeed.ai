@@ -2,7 +2,8 @@ import { readFile } from 'node:fs/promises';
 import chalk from 'chalk';
 import { Command } from 'commander';
 import ora from 'ora';
-import { clearAdminTokenCache, revokeAdminSession, verifyAdminSession } from '@/api/admin-client';
+import { clearAdminTokenCache, verifyAdminSession } from '@/api/admin-client';
+import { revokeAdminSession } from '@/api/revoke-admin-session';
 import { createOperatorKeyCommand, createPartnerKeyCommand } from '@/commands/admin/api-keys';
 import { createBrandOsApproveCommand } from '@/commands/admin/brand-os';
 import { createBrandScanCommand } from '@/commands/admin/brand-scan';
@@ -12,6 +13,8 @@ import {
   createOnboardingDraftsCommand,
   createOnboardingFunnelCommand,
 } from '@/commands/admin/onboarding';
+import { createOutputQualityCommand } from '@/commands/admin/output-quality';
+import { createCheckFileCommand, createCheckScriptCommand } from '@/commands/admin/quality-checks';
 import { createWarmupCommand } from '@/commands/admin/warmup';
 import { waitForAdminSession } from '@/commands/login';
 import { getAdminSession, getApiUrl, getLoginEndpoints, setAdminSession } from '@/config/store';
@@ -147,7 +150,7 @@ async function runAdminLogout(): Promise<void> {
     return;
   }
 
-  const isRevoked = await revokeAdminSession(
+  const revocation = await revokeAdminSession(
     await getApiUrl(),
     `${session.cookieName}=${session.cookieValue}`
   );
@@ -155,8 +158,12 @@ async function runAdminLogout(): Promise<void> {
   clearAdminTokenCache();
 
   print(formatSuccess('Admin session removed'));
-  if (!isRevoked) {
-    print(formatWarning('Could not revoke it on the server; it lapses at its expiry'));
+  if (!revocation.ok) {
+    print(
+      formatWarning(
+        `Could not revoke it on the server (${revocation.reason}). The session may remain valid until it expires.`
+      )
+    );
   }
 }
 
@@ -1177,6 +1184,9 @@ export const adminCommand = new Command('admin')
         }
       })
   )
+  .addCommand(createOutputQualityCommand())
+  .addCommand(createCheckFileCommand())
+  .addCommand(createCheckScriptCommand())
   .addCommand(
     new Command('harness')
       .description('Show the content harness packs the API process loaded, with versions')

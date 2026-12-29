@@ -22,7 +22,7 @@ export class OutputQualityController {
   @RateLimit({ limit: 10, scope: 'user', windowMs: 60_000 })
   @ApiOperation({
     summary:
-      'Read-only: weekly shares of results approved without edits, made again, or failed by the automatic check, and credits per approved post',
+      'Read-only: weekly shares of results approved without edits, made again, or failed by the quality check, and credits per approved post',
   })
   async getReport(
     @Req() request: Request,

@@ -159,6 +159,13 @@ describe('Storyboard persisted edit and approval', () => {
       'supported duration',
     );
   });
+  it('approves a single continuous take', () => {
+    const config = fixture();
+    config.plan.shots = config.plan.shots.slice(0, 1);
+    expect(approveStoryboardPlan(config).state).toBe('approved');
+    config.plan.shots = [];
+    expect(() => approveStoryboardPlan(config)).toThrow('1–12 shots');
+  });
   it('blocks incomplete plans, stale stills, and unvoiced dialogue', () => {
     const config = fixture();
     config.plan.runtimeBudgetSeconds = null;

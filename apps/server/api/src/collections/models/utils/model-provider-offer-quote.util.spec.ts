@@ -1,6 +1,7 @@
 import { ModelCreditQuoteService } from '@api/collections/models/services/model-credit-quote.service';
 import { ModelsService } from '@api/collections/models/services/models.service';
 import { findModelProviderOfferQuote } from '@api/collections/models/utils/model-provider-offer-quote.util';
+import { prepareRoutedVideoInput } from '@api/collections/videos/services/video-generation-routed-offer.util';
 import { BEATAPI_VIDEO_INPUTS } from '@api/seeds/fixtures/beatapi-rate-schemas';
 import { HEYGEN_SCHEMA_FIXTURES } from '@api/seeds/fixtures/heygen-rate-schemas';
 import {
@@ -151,12 +152,23 @@ describe('logical model provider routing', () => {
   it('refuses instead of charging the standby price when the main offer has no price', async () => {
     const { cheaper, model, primary, quote } = fixture();
     model.key = 'fal-ai/gpt-image-2.6-flare';
-    primary.providerContracts = [];
+    Object.assign(primary.providerContracts[0].pricing.rates[0], {
+      when: { resolution: '4k' },
+    });
     cheaper.key = 'openai/gpt-image-2.6-flare';
 
     await expect(quote()).rejects.toMatchObject({
       response: { code: 'PRICING_UNAVAILABLE' },
     });
+  });
+  it('leaves a main offer without reviewed rates on its catalog price', async () => {
+    const { cheaper, model, primary, quote } = fixture();
+    model.key = 'fal-ai/gpt-image-2.6-flare';
+    primary.providerContracts = [];
+    cheaper.key = 'openai/gpt-image-2.6-flare';
+
+    // The same answer as for a model with no offers at all.
+    expect(await quote()).toBeUndefined();
   });
   it('rejects an incompatible input instead of dropping a requested feature', async () => {
     const f = fixture();
@@ -1134,6 +1146,90 @@ describe('HeyGen Video 1 offers', () => {
       expect(result?.routedDispatch?.fallback).toBeUndefined();
     },
   );
+});
+
+it('hands a Kling 4 clip quoted on Replicate to fal with the same request', async () => {
+  const key = 'kwaivgi/kling-v4.0';
+  const row = MEDIA_OFFER_REGISTRATIONS.find(
+    (item) => item.endpoint === 'kling/v4/text-to-video',
+  );
+  if (!row) throw new Error('Kling 4 registration missing');
+  const offers = [
+    { key, endpoint: key, provider: 'replicate', schema: {} },
+    row,
+  ].map(({ endpoint, key, provider, schema }, priority) => {
+    const source = registration(provider, provider, 0);
+    const sheet = findReviewedRateSheetEntry(provider, endpoint);
+    return {
+      id: provider,
+      priority,
+      isActive: true,
+      model: { pinnedProvider: null },
+      executionModel: {
+        ...source,
+        key,
+        endpoint,
+        providerInputSchema: schema,
+        providerContracts: source.providerContracts.map((contract) => ({
+          ...contract,
+          endpoint,
+          pricing: {
+            ...contract.pricing,
+            rates: sheet?.rates,
+            variantRules: sheet?.variantRules,
+          },
+        })),
+      },
+    };
+  });
+  const prisma = asPrismaService({
+    model: {
+      findFirst: vi.fn().mockResolvedValue({
+        ...offers[0].executionModel,
+        providerOffers: offers,
+      }),
+    },
+    modelProviderOffer: {
+      findFirst: vi.fn(async ({ where }) =>
+        offers.find((offer) => offer.id === where.id),
+      ),
+    },
+    providerRoutingSetting: {
+      findMany: vi.fn().mockResolvedValue([]),
+      findUnique: vi.fn().mockResolvedValue(null),
+    },
+  });
+  const providerInput = {
+    aspect_ratio: '16:9',
+    duration: 10,
+    prompt: 'A harbour at dawn',
+    resolution: '1080p',
+  };
+  const quote = await new ModelCreditQuoteService(
+    new ModelsService(prisma, createMockLogger()),
+  ).quoteSnapshotByKey(key, {
+    duration: 10,
+    organizationId: 'org',
+    providerInput,
+    selectors: { resolution: '1080p' },
+  });
+  expect(quote.provider).toBe('replicate');
+  // Replicate names its price tier; fal has no such setting.
+  expect(quote.quantities.selectors).toMatchObject({
+    model_variant: 'no-video-input',
+  });
+  const target = quote.routedDispatch?.fallback;
+  if (!target) throw new Error('Kling 4 has no backup');
+  expect(target.provider).toBe('fal');
+  const { input } = await prepareRoutedVideoInput({
+    model: key,
+    organizationId: 'org',
+    prisma,
+    quoteRateVersion: quote.rateVersion,
+    request: { ...quote.quantities, providerInput },
+    target,
+  });
+  expect(input).toEqual(providerInput);
 });
 
 it('ranks H3 by expense while preserving the previous customer rate and native credentials', async () => {

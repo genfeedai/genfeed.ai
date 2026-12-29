@@ -275,7 +275,7 @@ gf gen image "Your prompt here"
 With options:
 
 ```bash
-gf gen image "Your prompt" --model imagen-4 --width 1920 --height 1080 --output ./image.jpg
+gf gen image "Your prompt" --model google/nano-banana-2.1 --width 1920 --height 1080 --output ./image.jpg
 ```
 
 Don't wait for completion:
@@ -300,7 +300,7 @@ gf gen video "Your prompt here"
 With options:
 
 ```bash
-gf gen video "Your prompt" --model google-veo-3 --duration 10 --resolution 1080p --output ./video.mp4
+gf gen video "Your prompt" --model minimax/h3 --duration 5 --resolution 768P --output ./video.mp4
 ```
 
 ### Article Generation
@@ -369,7 +369,7 @@ Start the interactive Genfeed agent shell:
 ```bash
 genfeed chat
 genfeed chat --thread <thread-id>
-genfeed chat --model claude-3-7-sonnet
+genfeed chat --model deepseek/deepseek-v4.1-flash-1017
 ```
 
 Send one non-interactive agent turn for Claude/OpenAI/OpenClaw-style tool use:
@@ -444,6 +444,10 @@ genfeed admin seed articles --owner-email you@x.com --brand-slug genfeed   # dry
 genfeed admin seed articles --owner-email you@x.com --brand-slug genfeed --yes
 genfeed admin seed templates [--yes]                                      # platform (system) templates
 genfeed admin seed workflows --brand-id <id> [--yes]                      # --all-brands for every brand
+genfeed admin output-quality [--days 28] [--json]  # by week: results approved unedited, made again or failed, and credits per approved post
+genfeed admin check-file <org> <asset>        # quality check of one finished image, voice, clip or video; looking at the file is free
+genfeed admin check-file <org> <video> --clips <id> <id>   # also look for each clip of a joined video, in order
+genfeed admin check-script <org> <brand> --topic "<text>" --script-file script.txt   # quality check of one script
 genfeed admin brand show                          # system brand kit
 genfeed admin brand update <revision> --file draft.json --updated-at <iso>
 genfeed admin brand approve <revision> --updated-at <iso>
@@ -631,12 +635,12 @@ Config is stored in `~/.gf/config.json`. The directory is created as mode `0700`
       "appUrl": "https://app.genfeed.ai",
       "role": "user",
       "agent": {
-        "model": "claude-3-7-sonnet",
+        "model": "deepseek/deepseek-v4.1-flash-1017",
         "lastThreadIdByOrganization": {}
       },
       "defaults": {
-        "imageModel": "imagen-4",
-        "videoModel": "google-veo-3"
+        "imageModel": "google/nano-banana-2.1",
+        "videoModel": "minimax/h3"
       }
     }
   }
