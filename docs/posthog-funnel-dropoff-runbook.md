@@ -5,7 +5,8 @@ This runbook covers the cloud signup funnel from account creation through checko
 ## Canonical Events
 
 - `signup_started`: user picked Google or magic-link signup.
-- `signup_completed`: authenticated user reached `/onboarding/post-signup`.
+- `account_created`: server-side, once per new account, whichever page it was created from. Count new accounts with this one.
+- `signup_completed`: authenticated user reached `/onboarding/post-signup`. Accounts created from `/login` skip that page.
 - `checkout_started`: post-signup handoff created a Stripe checkout URL.
 - `checkout_completed`: Stripe returned the user to onboarding with a checkout completion marker.
 - `first_credit_purchase`: checkout completion for an onboarding credit purchase.

@@ -7,6 +7,7 @@ import { PlatformSettingsService } from '@api/collections/platform-settings/serv
 import { UserSetupModule } from '@api/collections/users/user-setup.module';
 import { UsersModule } from '@api/collections/users/users.module';
 import { CommonModule } from '@api/common/common.module';
+import { ServerFunnelCaptureModule } from '@api/services/analytics/server-funnel-capture.module';
 import { CacheModule } from '@api/services/cache/cache.module';
 import { LifecycleEmailsModule } from '@api/services/lifecycle-emails/lifecycle-emails.module';
 import { NotificationsModule } from '@api/services/notifications/notifications.module';
@@ -74,6 +75,7 @@ import { RateLimitClientService } from './services/rate-limit-client.service';
     CommonModule,
     LifecycleEmailsModule,
     NotificationsModule,
+    ServerFunnelCaptureModule,
     SignupPrefillModule,
   ],
   providers: [

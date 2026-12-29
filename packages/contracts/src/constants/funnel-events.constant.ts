@@ -11,6 +11,13 @@ export const ONBOARDING_COMPLETED_EVENT = 'onboarding_completed';
 export const FIRST_SUCCESSFUL_PUBLISH_EVENT = 'first_successful_publish';
 
 /**
+ * Server-side: an account was created, whichever page or client it came from.
+ * Sent once per account with its workspace. The browser's `signup_completed`
+ * covers only members who come through `/onboarding/post-signup`.
+ */
+export const ACCOUNT_CREATED_EVENT = 'account_created';
+
+/**
  * Server-side activation events (the app only ever emitted generation events
  * from the clipper and `post_published` from the newsletter editor, so
  * "first generation" and "first post" could not be measured). Mirrored 1:1 with

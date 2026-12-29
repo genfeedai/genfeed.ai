@@ -266,7 +266,6 @@ describe('GenerationEventWebhookService', () => {
           event: 'generation_completed',
           organizationId: 'org_1',
           properties: {
-            $groups: { organization: 'org_1' },
             generationType: 'image',
             outcome: 'success',
           },
@@ -276,7 +275,6 @@ describe('GenerationEventWebhookService', () => {
           event: 'first_successful_generation',
           organizationId: 'org_1',
           properties: {
-            $groups: { organization: 'org_1' },
             generationType: 'image',
           },
         },
