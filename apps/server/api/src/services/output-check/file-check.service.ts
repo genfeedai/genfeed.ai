@@ -1,6 +1,5 @@
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
-import type { VideoQaInspectionParams } from '@api/services/files-microservice/client/video-qa-inspection.types';
 import { buildGenerationJudgeVerdict } from '@api/services/generation-judge/generation-judge-verdict.util';
 import { MediaVendorCostLedgerService } from '@api/services/media-vendor-cost/media-vendor-cost-ledger.service';
 import {
@@ -12,6 +11,11 @@ import {
   shotOverlapSeconds,
   withSpokenWords,
 } from '@api/services/output-check/file-check.util';
+import {
+  type FileLook,
+  findEndFrameUrl,
+  lookAtFile,
+} from '@api/services/output-check/file-look.util';
 import {
   isCostAccepted,
   notStarted,
@@ -31,13 +35,6 @@ import type {
   RequestedFile,
 } from '@genfeedai/contracts/interfaces';
 import type { VideoQaReport } from '@genfeedai/contracts/types';
-import {
-  buildVideoQaReport,
-  DEFAULT_VIDEO_QA_BLACK_DURATION_SECONDS,
-  DEFAULT_VIDEO_QA_FREEZE_DURATION_SECONDS,
-  DEFAULT_VIDEO_QA_LOUDNESS_TARGET_LUFS,
-  DEFAULT_VIDEO_QA_LOUDNESS_TOLERANCE_LUFS,
-} from '@genfeedai/workflows/video-qa';
 import { LoggerService } from '@libs/logger/logger.service';
 import { readIngredientMediaUrl } from '@libs/media/media-url.util';
 import { Traced } from '@libs/tracing/traced';
@@ -161,7 +158,8 @@ export class FileCheckService {
       input.clipIds,
       settings,
     );
-    const endFrameUrl = await this.endFrameUrl(
+    const endFrameUrl = await findEndFrameUrl(
+      this.prisma,
       organizationId,
       receipt.requestedEndFrameId,
     );
@@ -235,33 +233,10 @@ export class FileCheckService {
   }
 
   private async inspect(
-    params: Pick<
-      VideoQaInspectionParams,
-      | 'endFrameUrl'
-      | 'isAudio'
-      | 'isBorderCheckEnabled'
-      | 'isStill'
-      | 'shots'
-      | 'videoUrl'
-    >,
-  ) {
+    params: Parameters<typeof lookAtFile>[1],
+  ): Promise<FileLook> {
     try {
-      const inspection = await this.files.inspectVideoQa({
-        blackDurationSeconds: DEFAULT_VIDEO_QA_BLACK_DURATION_SECONDS,
-        freezeDurationSeconds: DEFAULT_VIDEO_QA_FREEZE_DURATION_SECONDS,
-        isContactSheetEnabled: false,
-        ...params,
-      });
-      return {
-        inspection,
-        report: buildVideoQaReport({
-          contract: {
-            loudnessTargetLufs: DEFAULT_VIDEO_QA_LOUDNESS_TARGET_LUFS,
-            loudnessToleranceLufs: DEFAULT_VIDEO_QA_LOUDNESS_TOLERANCE_LUFS,
-          },
-          inspection,
-        }),
-      };
+      return await lookAtFile(this.files, params);
     } catch (error: unknown) {
       this.logger.warn('A file could not be inspected', {
         ...this.context,
@@ -271,20 +246,6 @@ export class FileCheckService {
         'The file could not be inspected. Nothing was spent.',
       );
     }
-  }
-
-  private async endFrameUrl(
-    organizationId: string,
-    endFrameId: string | undefined,
-  ): Promise<string | undefined> {
-    if (!endFrameId) return undefined;
-    const frame = await this.prisma.ingredient.findFirst({
-      where: scopedWhere(organizationId, {
-        category: IngredientCategory.IMAGE,
-        id: endFrameId,
-      }),
-    });
-    return readIngredientMediaUrl(frame);
   }
 
   private async plannedShots(

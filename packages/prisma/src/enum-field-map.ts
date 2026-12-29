@@ -7335,6 +7335,8 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'publishApprovalId',
       'publishIntent',
       'publishedAt',
+      'qualityCheck',
+      'qualityCheckedAt',
       'quoteTweetId',
       'removedFromPlatformAt',
       'repeatCount',

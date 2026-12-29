@@ -1036,6 +1036,7 @@
       "skipped": "{operation, select, import {Import bestehender Beiträge aus {articleSubject} übersprungen} other {{articleSubject} übersprungen}}"
     },
     "post": {
+      "check_found": "Prüfen Sie diesen Beitrag, bevor er veröffentlicht wird",
       "manual": "Diesen Beitrag manuell posten",
       "ready": "Der Inhalt ist zur Prüfung bereit",
       "transition": "{fromState, select, none {Beitragsstatus geändert} other {Beitrag von {fromState} nach {toState} verschoben}}",

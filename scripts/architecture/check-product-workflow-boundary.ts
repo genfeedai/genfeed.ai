@@ -207,6 +207,14 @@ export const PRODUCT_WORKFLOW_BOUNDARY_EXCEPTIONS: ProductWorkflowBoundaryExcept
         'Reminds the person about a refused X quote they were asked to post by hand. It only records an in-app and email notification, calls no provider and starts no content work.',
     },
     {
+      classification: 'platform-maintenance',
+      file: 'apps/server/workers/src/crons/posts/cron.post-quality-check.service.ts',
+      id: 'post-quality-check',
+      issue: 15117,
+      reason:
+        'Looks at scheduled posts with ffmpeg on our own servers and a literal word match. It only stores what it found and records an in-app notification, calls no provider, and never changes, holds or publishes a post.',
+    },
+    {
       classification: 'workflow-adapter',
       file: 'apps/server/api/src/services/reply-bot/reply-bot-orchestrator.service.ts',
       id: 'reply-bot-orchestration',

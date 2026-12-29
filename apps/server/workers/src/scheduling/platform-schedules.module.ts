@@ -15,7 +15,6 @@ import { WebhooksCoreModule } from '@api/endpoints/webhooks/webhooks-core.module
 import { AdminRecapModule } from '@api/services/admin-recap/admin-recap.module';
 import { AgentThreadingCoreModule } from '@api/services/agent-threading/agent-threading-core.module';
 import { ByokModule } from '@api/services/byok/byok.module';
-import { GenerationJudgeModule } from '@api/services/generation-judge/generation-judge.module';
 import { CrunModule } from '@api/services/integrations/crun/crun.module';
 import { GoogleSearchConsoleModule } from '@api/services/integrations/google-search-console/google-search-console.module';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
@@ -112,7 +111,6 @@ import { DailyBriefScheduleService } from './daily-brief-schedule.service';
     AdminRecapModule,
     WorkspaceTaskRollupModule,
     AgentTransferRollupModule,
-    GenerationJudgeModule,
     StillBrandLayerModule,
     BullModule.registerQueue(
       {
