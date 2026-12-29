@@ -68,8 +68,14 @@ function fundedRun(options: {
     metadata: { workflowFunding: funding },
     status: CreditReservationStatus.RESERVED,
   };
+  const lock = { isDeadlocked: false };
   const prisma = {
-    $queryRaw: async () => [],
+    // What takes the row lock on the run, where parallel steps can collide.
+    $queryRaw: async () => {
+      if (lock.isDeadlocked)
+        throw Object.assign(new Error('deadlock detected'), { code: '40P01' });
+      return [];
+    },
     $transaction: async (
       operation: (tx: Prisma.TransactionClient) => Promise<unknown>,
     ) => operation(prisma as unknown as Prisma.TransactionClient),
@@ -132,6 +138,20 @@ function fundedRun(options: {
 
   return {
     account,
+    async claimNode(nodeId: string, isDeadlocked = false) {
+      lock.isDeadlocked = isDeadlocked;
+      try {
+        await billing.admitNode(
+          tx,
+          EXECUTION_ID,
+          ORGANIZATION_ID,
+          nodeId,
+          `claim-${nodeId}`,
+        );
+      } finally {
+        lock.isDeadlocked = false;
+      }
+    },
     close: () => billing.closeExecution(EXECUTION_ID, ORGANIZATION_ID),
     hold,
     async runNode(nodeId: string) {
@@ -225,6 +245,25 @@ describe('credit hold of a run that fails at a generation node', () => {
       });
 
       await expect(run.runNode(nodeId)).rejects.toThrow('Media is unavailable');
+      await run.close();
+
+      expect(run.account.balance).toBe(BALANCE_BEFORE);
+      expect(run.hold.status).toBe(CreditReservationStatus.RELEASED);
+    },
+  );
+
+  it.each([
+    ['no step was claimed', false],
+    ['another step was claimed but never ran', true],
+  ])(
+    'returns every held credit when claiming a step fails and %s',
+    async (_name, isSiblingClaimed) => {
+      const run = fundedRun({});
+      if (isSiblingClaimed) await run.claimNode('image');
+
+      await expect(run.claimNode('video', true)).rejects.toThrow(
+        'deadlock detected',
+      );
       await run.close();
 
       expect(run.account.balance).toBe(BALANCE_BEFORE);

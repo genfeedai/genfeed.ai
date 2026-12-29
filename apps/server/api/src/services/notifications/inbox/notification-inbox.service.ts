@@ -5,6 +5,7 @@ import {
   readInboxFailure,
 } from '@api/services/notifications/inbox/inbox-activity.util';
 import { readAvatarTwinPayload } from '@api/services/notifications/inbox/inbox-avatar-twin.util';
+import { brandLinkInboxItem } from '@api/services/notifications/inbox/inbox-brand-link.util';
 import {
   breakoutRepurposeAction,
   readBreakoutRemixPayload,
@@ -129,39 +130,6 @@ function readSocialReplyPayload(
     brandId: payload.brandId,
     newestConversationId: payload.newestConversationId,
     replyCount: payload.replyCount,
-  };
-}
-
-/** An item that links into one brand, or lists without a link outside it. */
-function brandLinkInboxItem<
-  A,
-  R extends {
-    event: { eventKey: string };
-    id: string;
-    occurredAt: Date;
-    readAt: Date | null;
-    topic: string;
-  },
->(input: {
-  activity: A;
-  brandSlug: string | undefined;
-  orgSlug: string;
-  outcome: 'completed' | 'failed';
-  path: string;
-  row: R;
-}) {
-  const { activity, brandSlug, orgSlug, outcome, path, row } = input;
-  return {
-    id: row.id,
-    topic: row.topic,
-    occurredAt: row.occurredAt,
-    readAt: row.readAt,
-    outcome,
-    severity: getActivityAlertPolicy(row.event.eventKey)?.severity ?? null,
-    activity,
-    sourceHref: brandSlug ? inboxSourceHref(orgSlug, brandSlug, path) : null,
-    sourceLabel: null,
-    failure: null,
   };
 }
 

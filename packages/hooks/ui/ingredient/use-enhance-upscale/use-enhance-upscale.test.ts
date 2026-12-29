@@ -1,813 +1,568 @@
 import { IngredientCategory } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
-import { useEnhanceUpscale } from '@hooks/ui/ingredient/use-enhance-upscale/use-enhance-upscale';
+import type { MasonryActionStates } from '@genfeedai/contracts/interfaces/hooks/hooks.interface';
+import type { ImagesService } from '@genfeedai/services/ingredients/images.service';
+import type { VideosService } from '@genfeedai/services/ingredients/videos.service';
+import {
+  useEnhanceUpscale,
+  type VideoUpscaleSelection,
+} from '@hooks/ui/ingredient/use-enhance-upscale/use-enhance-upscale';
 import { act, renderHook } from '@testing-library/react';
+import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-// Mock dependencies
-const mockPostUpscale = vi.fn();
-const mockSuccess = vi.fn();
-const mockError = vi.fn();
-const mockInfo = vi.fn();
-const mockUseElements = vi.hoisted(() => vi.fn());
+const TOPAZ_IMAGE = MODEL_KEYS.REPLICATE_TOPAZ_IMAGE_UPSCALE;
+const TOPAZ_VIDEO = MODEL_KEYS.REPLICATE_TOPAZ_VIDEO_UPSCALE;
+const BYTEDANCE_VIDEO = MODEL_KEYS.REPLICATE_BYTEDANCE_VIDEO_UPSCALER;
 
-const defaultElements = {
-  imageUpscaleModels: [
-    {
-      cost: 10,
-      key: MODEL_KEYS.REPLICATE_TOPAZ_IMAGE_UPSCALE,
-      name: 'Topaz Image Upscale',
-    },
-  ],
-  videoUpscaleModels: [
-    {
-      cost: 20,
-      key: MODEL_KEYS.REPLICATE_TOPAZ_VIDEO_UPSCALE,
-      label: 'Topaz Video Upscale',
-    },
-    {
-      cost: 30,
-      key: MODEL_KEYS.REPLICATE_BYTEDANCE_VIDEO_UPSCALER,
-      label: 'ByteDance Video Upscaler',
-    },
-  ],
+const topazImage = { cost: 10, key: TOPAZ_IMAGE, name: 'Topaz Image Upscale' };
+const topazVideo = { cost: 20, key: TOPAZ_VIDEO, label: 'Topaz Video Upscale' };
+const bytedanceVideo = {
+  cost: 30,
+  key: BYTEDANCE_VIDEO,
+  label: 'ByteDance Video Upscaler',
 };
 
+interface Catalog {
+  imageUpscaleModels: Array<{ cost?: number | null; key: string }>;
+  videoUpscaleModels: Array<{ cost?: number | null; key: string }>;
+}
+
+const screen = vi.hoisted(() => ({
+  catalog: {} as Catalog,
+  /** The messages the person was shown, in order. */
+  messages: [] as Array<[kind: string, text: string]>,
+}));
+
 vi.mock('@hooks/data/elements/use-elements/use-elements', () => ({
-  useElements: mockUseElements,
+  useElements: () => screen.catalog,
+}));
+vi.mock('@genfeedai/services/core/notifications.service', () => {
+  const show = (kind: string) => (text: string) => {
+    screen.messages.push([kind, text]);
+  };
+  return {
+    NotificationsService: {
+      getInstance: () => ({
+        error: show('error'),
+        info: show('info'),
+        success: show('success'),
+      }),
+    },
+  };
+});
+vi.mock('@genfeedai/services/core/logger.service', () => ({
+  logger: { debug: () => {}, error: () => {}, info: () => {} },
 }));
 
-vi.mock('@hooks/utils/service-operation/service-operation.util', () => ({
-  executeSilentWithActionState: vi.fn(async ({ operation, onSuccess }) => {
-    const result = await operation();
-    if (onSuccess) {
-      await onSuccess(result);
-    }
-    return result;
-  }),
-  executeWithActionState: vi.fn(async ({ operation, onSuccess }) => {
-    const result = await operation();
-    if (onSuccess) {
-      await onSuccess(result);
-    }
-    return result;
-  }),
-}));
+interface UpscaleJob {
+  id: string;
+  options: unknown;
+  route: 'images' | 'videos';
+}
 
-vi.mock('@genfeedai/services/core/notifications.service', () => ({
-  NotificationsService: {
-    getInstance: vi.fn(() => ({
-      error: mockError,
-      info: mockInfo,
-      success: mockSuccess,
-    })),
-  },
-}));
+/** The API: it charges for every job it accepts and adds the result to the Library. */
+const api = {
+  jobs: [] as UpscaleJob[],
+  library: [] as string[],
+  /** Holds or fails the next answers. */
+  respond: async (): Promise<void> => {},
+  /** Holds the client before it can send anything. */
+  signIn: async (): Promise<void> => {},
+};
 
-vi.mock('@genfeedai/utils/media/ingredient-type.util', () => ({
-  isImageIngredient: vi.fn(
-    (ing: Partial<IIngredient>) => ing.category === IngredientCategory.IMAGE,
-  ),
-  isVideoIngredient: vi.fn(
-    (ing: Partial<IIngredient>) => ing.category === IngredientCategory.VIDEO,
-  ),
-}));
+function connect(route: UpscaleJob['route']) {
+  return async () => {
+    await api.signIn();
+    return {
+      postUpscale: async (id: string, options: unknown) => {
+        api.jobs.push({ id, options, route });
+        await api.respond();
+        api.library.push(`${id}-result`);
+      },
+    };
+  };
+}
 
-vi.mock('@helpers/formatting/format/format.helper', () => ({
-  formatNumberWithCommas: vi.fn((num: number) => num.toLocaleString()),
-}));
+const image = { category: IngredientCategory.IMAGE, id: 'image-1' };
+const video = { category: IngredientCategory.VIDEO, id: 'video-1' };
+const as = (ingredient: { category: IngredientCategory; id: string }) =>
+  ingredient as IIngredient;
+
+/** The Library page: what it lists, what it marks as busy, and the actions. */
+function openLibrary(scopeKey = 'org:brand:actor:session-1') {
+  return renderHook(
+    (props) => {
+      const [listed, setListed] = useState<string[]>([]);
+      const [busy, setBusy] = useState({} as MasonryActionStates);
+      const actions = useEnhanceUpscale({
+        getImagesService: connect(
+          'images',
+        ) as unknown as () => Promise<ImagesService>,
+        getVideosService: connect(
+          'videos',
+        ) as unknown as () => Promise<VideosService>,
+        onRefresh: () => setListed([...api.library]),
+        scopeKey: props.scopeKey,
+        setActionStates: setBusy,
+      });
+      return { ...actions, busy, listed };
+    },
+    { initialProps: { scopeKey } },
+  );
+}
+
+type Library = ReturnType<typeof openLibrary>['result'];
+
+// A person does not wait for the answer, so neither do these.
+const askForUpscale = (library: Library, ingredient = video) =>
+  act(async () => {
+    void library.current.handleUpscale(as(ingredient));
+  });
+const confirmUpscale = (library: Library, selection?: VideoUpscaleSelection) =>
+  act(async () => {
+    void library.current.executeUpscale(selection);
+  });
+const enhance = (library: Library, ingredient = image) =>
+  act(async () => {
+    void library.current.handleEnhance(as(ingredient));
+  });
+
+/** A step that waits until the test lets it go on. */
+function gate() {
+  let open: () => void = () => {};
+  const passed = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  return { open: () => act(async () => open()), wait: () => passed };
+}
+
+const errors = () =>
+  screen.messages.filter(([kind]) => kind === 'error').map(([, text]) => text);
 
 describe('useEnhanceUpscale', () => {
-  const mockSetActionStates = vi.fn();
-  const mockOnRefresh = vi.fn();
-  const mockGetVideosService = vi
-    .fn()
-    .mockResolvedValue({ postUpscale: mockPostUpscale });
-  const mockGetImagesService = vi
-    .fn()
-    .mockResolvedValue({ postUpscale: mockPostUpscale });
-
-  const defaultParams = {
-    getImagesService: mockGetImagesService,
-    getVideosService: mockGetVideosService,
-    onRefresh: mockOnRefresh,
-    setActionStates: mockSetActionStates,
-  };
-
   beforeEach(() => {
-    vi.clearAllMocks();
-    mockUseElements.mockReturnValue(defaultElements);
-    mockPostUpscale.mockResolvedValue({ id: 'new-ingredient' });
+    screen.messages = [];
+    screen.catalog = {
+      imageUpscaleModels: [topazImage],
+      videoUpscaleModels: [topazVideo, bytedanceVideo],
+    };
+    api.jobs = [];
+    api.library = [];
+    api.respond = async () => {};
+    api.signIn = async () => {};
   });
 
-  it('does not refresh a new actor scope when an accepted upscale finishes late', async () => {
-    let resolveOutput: ((value: { id: string }) => void) | undefined;
-    mockPostUpscale.mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          resolveOutput = resolve;
-        }),
-    );
-    const { result, rerender } = renderHook(
-      ({ scopeKey }) => useEnhanceUpscale({ ...defaultParams, scopeKey }),
-      {
-        initialProps: { scopeKey: 'org:brand:actor:session-1' },
-      },
-    );
-    let pending: Promise<void> | undefined;
-    await act(async () => {
-      pending = result.current.handleUpscale({
-        id: 'original-source',
-        category: IngredientCategory.IMAGE,
-      } as IIngredient);
-    });
-    expect(mockPostUpscale).toHaveBeenCalledTimes(1);
-    expect(result.current.upscalingSourceId).toBe('original-source');
-    rerender({ scopeKey: 'org:brand:actor:session-2' });
-    expect(result.current.upscalingSourceId).toBeUndefined();
-    await act(async () => {
-      resolveOutput?.({ id: 'separate-child' });
-      await pending;
-    });
-    expect(mockOnRefresh).not.toHaveBeenCalled();
-  });
+  describe('upscaling an image', () => {
+    it('starts without a question, says so, and shows the result', async () => {
+      const { result } = openLibrary();
 
-  it('hides a confirmation after the actor scope changes', async () => {
-    const { result, rerender } = renderHook(
-      ({ scopeKey }) => useEnhanceUpscale({ ...defaultParams, scopeKey }),
-      { initialProps: { scopeKey: 'org:brand:actor:session-1' } },
-    );
-    await act(async () => {
-      await result.current.handleUpscale({
-        id: 'source',
-        category: IngredientCategory.VIDEO,
-      } as IIngredient);
-    });
-    expect(result.current.upscaleConfirmData?.ingredient?.id).toBe('source');
-    rerender({ scopeKey: 'org:brand:actor:session-2' });
-    expect(result.current.upscaleConfirmData).toBeNull();
-  });
+      await askForUpscale(result, image);
 
-  it('rejects upscale dispatch after the actor scope changes during service acquisition', async () => {
-    let resolveService:
-      | ((service: { postUpscale: typeof mockPostUpscale }) => void)
-      | undefined;
-    mockGetImagesService.mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          resolveService = resolve;
-        }),
-    );
-    const { result, rerender } = renderHook(
-      ({ scopeKey }) => useEnhanceUpscale({ ...defaultParams, scopeKey }),
-      { initialProps: { scopeKey: 'org:brand:actor:session-1' } },
-    );
-    let pending: Promise<void> | undefined;
-    act(() => {
-      pending = result.current.handleUpscale({
-        id: 'source',
-        category: IngredientCategory.IMAGE,
-      } as IIngredient);
-    });
-    rerender({ scopeKey: 'org:brand:actor:session-2' });
-    await act(async () => {
-      resolveService?.({ postUpscale: mockPostUpscale });
-      await expect(pending).rejects.toThrow('model or price changed');
-    });
-    expect(mockPostUpscale).not.toHaveBeenCalled();
-    expect(mockOnRefresh).not.toHaveBeenCalled();
-  });
-
-  describe('Initial State', () => {
-    it('returns all expected functions and state', () => {
-      const { result } = renderHook(() => useEnhanceUpscale(defaultParams));
-
-      expect(typeof result.current.handleUpscale).toBe('function');
-      expect(typeof result.current.handleEnhance).toBe('function');
-      expect(typeof result.current.executeUpscale).toBe('function');
-      expect(typeof result.current.clearUpscaleConfirm).toBe('function');
+      expect(screen.messages).toEqual([['info', 'Upscaling image.']]);
+      expect(api.jobs).toEqual([
+        {
+          id: 'image-1',
+          options: {
+            faceEnhancement: true,
+            model: TOPAZ_IMAGE,
+            subjectDetection: 'Foreground',
+            upscaleFactor: '4x',
+          },
+          route: 'images',
+        },
+      ]);
       expect(result.current.upscaleConfirmData).toBeNull();
+      expect(result.current.listed).toEqual(['image-1-result']);
+    });
+
+    it('marks its source as busy until the API answers', async () => {
+      const answer = gate();
+      api.respond = answer.wait;
+      const { result } = openLibrary();
+
+      await askForUpscale(result, image);
+      expect(result.current.upscalingSourceId).toBe('image-1');
+      expect(result.current.busy.isUpscaling).toBe(true);
+      expect(result.current.getUpscaleAvailability(as(image))).toEqual({
+        isAvailable: false,
+        reason: 'pending',
+      });
+
+      await answer.open();
+      expect(result.current.upscalingSourceId).toBeUndefined();
+      expect(result.current.busy.isUpscaling).toBe(false);
+    });
+
+    it.each([0, 11])('accepts a catalog price of %d credits', async (cost) => {
+      screen.catalog.imageUpscaleModels = [{ ...topazImage, cost }];
+      const { result } = openLibrary();
+
+      await askForUpscale(result, image);
+
+      expect(result.current.listed).toEqual(['image-1-result']);
+    });
+
+    it('says when its model is gone', async () => {
+      screen.catalog.imageUpscaleModels = [];
+      const { result } = openLibrary();
+
+      await askForUpscale(result, image);
+
+      expect(errors()).toEqual(['Upscale model not available']);
+      expect(api.jobs).toEqual([]);
     });
   });
 
-  describe('handleUpscale', () => {
-    it('starts an image upscale without a confirmation and says what it costs', async () => {
-      const ingredient: Partial<IIngredient> = {
-        category: IngredientCategory.IMAGE,
-        id: 'img-123',
-      };
+  describe('upscaling a video', () => {
+    it('asks for the model, resolution and frame rate first', async () => {
+      const { result } = openLibrary();
 
-      const { result } = renderHook(() => useEnhanceUpscale(defaultParams));
-
-      await act(async () => {
-        await result.current.handleUpscale(ingredient as IIngredient);
-      });
-
-      expect(mockInfo).toHaveBeenCalledWith('Upscaling image.');
-      expect(mockGetImagesService).toHaveBeenCalled();
-      expect(mockPostUpscale).toHaveBeenCalledWith('img-123', {
-        faceEnhancement: true,
-        model: MODEL_KEYS.REPLICATE_TOPAZ_IMAGE_UPSCALE,
-        subjectDetection: 'Foreground',
-        upscaleFactor: '4x',
-      });
-      expect(mockOnRefresh).toHaveBeenCalled();
-      expect(result.current.upscaleConfirmData).toBeNull();
-    });
-
-    it('sets upscale confirm data for video ingredient', async () => {
-      const ingredient: Partial<IIngredient> = {
-        category: IngredientCategory.VIDEO,
-        id: 'vid-123',
-      };
-
-      const { result } = renderHook(() => useEnhanceUpscale(defaultParams));
-
-      await act(async () => {
-        await result.current.handleUpscale(ingredient as IIngredient);
-      });
+      await askForUpscale(result);
 
       expect(result.current.upscaleConfirmData).toEqual({
         cost: 20,
-        ingredient,
-        modelKey: MODEL_KEYS.REPLICATE_TOPAZ_VIDEO_UPSCALE,
+        ingredient: video,
+        modelKey: TOPAZ_VIDEO,
         videoModelOptions: [
           {
             cost: 20,
             fps: [15, 24, 30, 60],
-            key: MODEL_KEYS.REPLICATE_TOPAZ_VIDEO_UPSCALE,
+            key: TOPAZ_VIDEO,
             label: 'Topaz Video Upscale',
             resolutions: ['720p', '1080p', '4k'],
           },
           {
             cost: 30,
             fps: [24, 30, 60, 120],
-            key: MODEL_KEYS.REPLICATE_BYTEDANCE_VIDEO_UPSCALER,
+            key: BYTEDANCE_VIDEO,
             label: 'ByteDance Video Upscaler',
             resolutions: ['720p', '1080p', '2k', '4k'],
           },
         ],
       });
+      expect(api.jobs).toEqual([]);
     });
 
-    it('uses ByteDance when it is the only active video upscale model', async () => {
-      mockUseElements.mockReturnValue({
-        imageUpscaleModels: defaultElements.imageUpscaleModels,
-        videoUpscaleModels: [defaultElements.videoUpscaleModels[1]],
-      });
-      const ingredient: Partial<IIngredient> = {
-        category: IngredientCategory.VIDEO,
-        id: 'vid-bytedance',
-      };
-      const { result } = renderHook(() => useEnhanceUpscale(defaultParams));
-
-      await act(async () => {
-        await result.current.handleUpscale(ingredient as IIngredient);
-      });
-      await act(async () => {
-        await result.current.executeUpscale();
-      });
-
-      expect(mockPostUpscale).toHaveBeenCalledWith('vid-bytedance', {
-        model: MODEL_KEYS.REPLICATE_BYTEDANCE_VIDEO_UPSCALER,
-        targetFps: 30,
-        targetResolution: '1080p',
-      });
-    });
-
-    it('shows error for unsupported ingredient type', async () => {
-      const ingredient: Partial<IIngredient> = {
-        category: IngredientCategory.AUDIO,
-        id: 'audio-123',
-      };
-
-      const { result } = renderHook(() => useEnhanceUpscale(defaultParams));
-
-      await act(async () => {
-        await result.current.handleUpscale(ingredient as IIngredient);
-      });
-
-      expect(mockError).toHaveBeenCalledWith(
-        'Cannot upscale this ingredient type',
-      );
-      expect(result.current.upscaleConfirmData).toBeNull();
-    });
-  });
-
-  describe('handleEnhance', () => {
-    it('starts an image enhance without a confirmation and says what it costs', async () => {
-      const ingredient: Partial<IIngredient> = {
-        category: IngredientCategory.IMAGE,
-        id: 'img-123',
-      };
-
-      const { result } = renderHook(() => useEnhanceUpscale(defaultParams));
-
-      await act(async () => {
-        await result.current.handleEnhance(ingredient as IIngredient);
-      });
-
-      expect(mockInfo).toHaveBeenCalledWith('Enhancing image.');
-      expect(mockGetImagesService).toHaveBeenCalled();
-      expect(mockPostUpscale).toHaveBeenCalledWith('img-123', {
-        category: IngredientCategory.IMAGE,
-        model: MODEL_KEYS.REPLICATE_TOPAZ_IMAGE_UPSCALE,
-        parent: 'img-123',
-        prompt: 'Enhance image quality using Topaz AI upscaling',
-      });
-    });
-
-    it('starts a video enhance without a confirmation and says what it costs', async () => {
-      const ingredient: Partial<IIngredient> = {
-        category: IngredientCategory.VIDEO,
-        id: 'vid-123',
-      };
-
-      const { result } = renderHook(() => useEnhanceUpscale(defaultParams));
-
-      await act(async () => {
-        await result.current.handleEnhance(ingredient as IIngredient);
-      });
-
-      expect(mockInfo).toHaveBeenCalledWith('Enhancing video.');
-      expect(mockGetVideosService).toHaveBeenCalled();
-      expect(mockPostUpscale).toHaveBeenCalledWith('vid-123', {
-        category: IngredientCategory.VIDEO,
-        model: MODEL_KEYS.REPLICATE_TOPAZ_VIDEO_UPSCALE,
-        parent: 'vid-123',
-        prompt: 'Enhance image quality using Topaz AI upscaling',
-      });
-    });
-
-    it('shows error for unsupported ingredient type', async () => {
-      const ingredient: Partial<IIngredient> = {
-        category: IngredientCategory.AUDIO,
-        id: 'audio-123',
-      };
-
-      const { result } = renderHook(() => useEnhanceUpscale(defaultParams));
-
-      await act(async () => {
-        await result.current.handleEnhance(ingredient as IIngredient);
-      });
-
-      expect(mockError).toHaveBeenCalledWith(
-        'Can only enhance images and videos',
-      );
-    });
-  });
-
-  describe('executeUpscale', () => {
-    it('executes video upscale with correct parameters', async () => {
-      const ingredient: Partial<IIngredient> = {
-        category: IngredientCategory.VIDEO,
-        id: 'vid-123',
-      };
-
-      const { result } = renderHook(() => useEnhanceUpscale(defaultParams));
-
-      await act(async () => {
-        await result.current.handleUpscale(ingredient as IIngredient);
-      });
-
-      await act(async () => {
-        await result.current.executeUpscale();
-      });
-
-      expect(mockGetVideosService).toHaveBeenCalled();
-      expect(mockPostUpscale).toHaveBeenCalledWith('vid-123', {
-        model: MODEL_KEYS.REPLICATE_TOPAZ_VIDEO_UPSCALE,
-        targetFps: 30,
-        targetResolution: '1080p',
-      });
-    });
-
-    it('dispatches the selected video upscale model and 4K target', async () => {
-      const ingredient: Partial<IIngredient> = {
-        category: IngredientCategory.VIDEO,
-        id: 'vid-4k',
-      };
-      const { result } = renderHook(() => useEnhanceUpscale(defaultParams));
-
-      await act(async () => {
-        await result.current.handleUpscale(ingredient as IIngredient);
-      });
-      await act(async () => {
-        await result.current.executeUpscale({
+    it.each<[string, VideoUpscaleSelection | undefined, object]>([
+      [
+        'the defaults',
+        undefined,
+        { model: TOPAZ_VIDEO, targetFps: 30, targetResolution: '1080p' },
+      ],
+      [
+        'another model in 4K',
+        {
           cost: 30,
-          model: MODEL_KEYS.REPLICATE_BYTEDANCE_VIDEO_UPSCALER,
+          model: BYTEDANCE_VIDEO,
           targetFps: 60,
           targetResolution: '4k',
-        });
-      });
+        },
+        { model: BYTEDANCE_VIDEO, targetFps: 60, targetResolution: '4k' },
+      ],
+      [
+        'the price the API quoted for Topaz',
+        {
+          cost: 3600,
+          model: TOPAZ_VIDEO,
+          targetFps: 60,
+          targetResolution: '4k',
+        },
+        { model: TOPAZ_VIDEO, targetFps: 60, targetResolution: '4k' },
+      ],
+    ])('starts with %s and shows the result', async (_, selection, options) => {
+      const { result } = openLibrary();
+      await askForUpscale(result);
 
-      expect(mockPostUpscale).toHaveBeenCalledWith('vid-4k', {
-        model: MODEL_KEYS.REPLICATE_BYTEDANCE_VIDEO_UPSCALER,
-        targetFps: 60,
-        targetResolution: '4k',
-      });
-    });
+      await confirmUpscale(result, selection);
 
-    it('does nothing when no confirm data is set', async () => {
-      const { result } = renderHook(() => useEnhanceUpscale(defaultParams));
-
-      await act(async () => {
-        await result.current.executeUpscale();
-      });
-
-      expect(mockPostUpscale).not.toHaveBeenCalled();
-    });
-
-    it('calls onRefresh after successful upscale', async () => {
-      const ingredient: Partial<IIngredient> = {
-        category: IngredientCategory.VIDEO,
-        id: 'vid-123',
-      };
-
-      const { result } = renderHook(() => useEnhanceUpscale(defaultParams));
-
-      await act(async () => {
-        await result.current.handleUpscale(ingredient as IIngredient);
-      });
-
-      await act(async () => {
-        await result.current.executeUpscale();
-      });
-
-      expect(mockOnRefresh).toHaveBeenCalled();
-    });
-  });
-
-  describe('transform admission', () => {
-    const image = {
-      category: IngredientCategory.IMAGE,
-      id: 'bound-image',
-    } as IIngredient;
-    const video = {
-      category: IngredientCategory.VIDEO,
-      id: 'bound-video',
-    } as IIngredient;
-
-    it.each([undefined, null, Number.NaN, Number.POSITIVE_INFINITY, -1])(
-      'blocks unknown or invalid image prices (%s) for both operations',
-      async (cost) => {
-        mockUseElements.mockReturnValue({
-          ...defaultElements,
-          imageUpscaleModels: [
-            { ...defaultElements.imageUpscaleModels[0], cost },
-          ],
-        });
-        const { result } = renderHook(() => useEnhanceUpscale(defaultParams));
-        await act(async () => {
-          await result.current.handleUpscale(image);
-        });
-        expect(result.current.upscaleConfirmData).toBeNull();
-        await act(async () => {
-          await result.current.handleEnhance(image);
-        });
-        expect(mockError).toHaveBeenCalledWith(
-          expect.stringContaining('price unavailable'),
-        );
-        expect(mockGetImagesService).not.toHaveBeenCalled();
-      },
-    );
-
-    it('accepts an explicit zero image price', async () => {
-      mockUseElements.mockReturnValue({
-        ...defaultElements,
-        imageUpscaleModels: [
-          { ...defaultElements.imageUpscaleModels[0], cost: 0 },
-        ],
-      });
-      const { result } = renderHook(() => useEnhanceUpscale(defaultParams));
-      await act(async () => {
-        await result.current.handleUpscale(image);
-      });
-      expect(mockInfo).toHaveBeenCalledWith('Upscaling image.');
-      expect(mockPostUpscale).toHaveBeenCalledTimes(1);
-    });
-
-    it('does not substitute ByteDance when Topaz has unknown pricing', async () => {
-      mockUseElements.mockReturnValue({
-        ...defaultElements,
-        videoUpscaleModels: [
-          { ...defaultElements.videoUpscaleModels[0], cost: undefined },
-          defaultElements.videoUpscaleModels[1],
-        ],
-      });
-      const { result } = renderHook(() => useEnhanceUpscale(defaultParams));
-      await act(async () => {
-        await result.current.handleUpscale(video);
-      });
+      expect(api.jobs).toEqual([{ id: 'video-1', options, route: 'videos' }]);
       expect(result.current.upscaleConfirmData).toBeNull();
-      expect(mockError).toHaveBeenCalledWith(
-        expect.stringContaining('price unavailable'),
-      );
+      expect(result.current.listed).toEqual(['video-1-result']);
     });
 
-    it('excludes unpriced alternate video models from the confirmation', async () => {
-      mockUseElements.mockReturnValue({
-        ...defaultElements,
-        videoUpscaleModels: [
-          defaultElements.videoUpscaleModels[0],
-          { ...defaultElements.videoUpscaleModels[1], cost: undefined },
-        ],
-      });
-      const { result } = renderHook(() => useEnhanceUpscale(defaultParams));
-      await act(async () => {
-        await result.current.handleUpscale(video);
-      });
+    it('offers ByteDance when it is the only active video model', async () => {
+      screen.catalog.videoUpscaleModels = [bytedanceVideo];
+      const { result } = openLibrary();
+      await askForUpscale(result);
+
+      await confirmUpscale(result);
+
+      expect(api.jobs).toMatchObject([{ options: { model: BYTEDANCE_VIDEO } }]);
+    });
+
+    it('does not offer ByteDance in place of a Topaz without a price', async () => {
+      screen.catalog.videoUpscaleModels = [
+        { ...topazVideo, cost: undefined },
+        bytedanceVideo,
+      ];
+      const { result } = openLibrary();
+
+      await askForUpscale(result);
+
+      expect(result.current.upscaleConfirmData).toBeNull();
+      expect(errors()).toEqual([
+        'Upscale price unavailable. Refresh models before continuing.',
+      ]);
+    });
+
+    it('leaves models without a price out of the question', async () => {
+      screen.catalog.videoUpscaleModels = [
+        topazVideo,
+        { ...bytedanceVideo, cost: undefined },
+      ];
+      const { result } = openLibrary();
+
+      await askForUpscale(result);
+
       expect(
         result.current.upscaleConfirmData?.videoModelOptions?.map(
-          (model) => model.key,
+          ({ key }) => key,
         ),
-      ).toEqual([MODEL_KEYS.REPLICATE_TOPAZ_VIDEO_UPSCALE]);
+      ).toEqual([TOPAZ_VIDEO]);
     });
 
-    it('quotes the price in force when an image upscale is requested', async () => {
-      mockUseElements.mockReturnValue({
-        ...defaultElements,
-        imageUpscaleModels: [
-          { ...defaultElements.imageUpscaleModels[0], cost: 11 },
-        ],
-      });
-      const { result } = renderHook(() => useEnhanceUpscale(defaultParams));
-      await act(async () => {
-        await result.current.handleUpscale(image);
-      });
-      expect(mockInfo).toHaveBeenCalledWith('Upscaling image.');
-      expect(mockPostUpscale).toHaveBeenCalledTimes(1);
+    it('does not switch to another model when the quoted one is removed', async () => {
+      const { rerender, result } = openLibrary();
+      await askForUpscale(result);
+
+      screen.catalog = {
+        ...screen.catalog,
+        videoUpscaleModels: [bytedanceVideo],
+      };
+      rerender({ scopeKey: 'org:brand:actor:session-1' });
+      await confirmUpscale(result);
+
+      expect(errors()).toEqual([
+        'Upscale model or price changed. Review a new quote before continuing.',
+      ]);
+      expect(api.jobs).toEqual([]);
     });
 
-    it('does not upscale an image whose model was removed', async () => {
-      mockUseElements.mockReturnValue({
-        ...defaultElements,
-        imageUpscaleModels: [],
-      });
-      const { result } = renderHook(() => useEnhanceUpscale(defaultParams));
-      await act(async () => {
-        await result.current.handleUpscale(image);
-      });
-      expect(mockGetImagesService).not.toHaveBeenCalled();
-      expect(mockError).toHaveBeenCalledWith('Upscale model not available');
-    });
-
-    it('rejects a removed video model without substituting a remaining model', async () => {
-      const { result, rerender } = renderHook(() =>
-        useEnhanceUpscale(defaultParams),
-      );
-      await act(async () => {
-        await result.current.handleUpscale(video);
-      });
-      mockUseElements.mockReturnValue({
-        ...defaultElements,
-        videoUpscaleModels: [defaultElements.videoUpscaleModels[1]],
-      });
-      rerender();
-      await act(async () => {
-        await result.current.executeUpscale();
-      });
-      expect(mockGetVideosService).not.toHaveBeenCalled();
-      expect(mockPostUpscale).not.toHaveBeenCalled();
-    });
-
+    const changed =
+      'Upscale model or price changed. Review a new quote before continuing.';
     it.each([
-      {
-        model: 'unregistered',
-        targetFps: 30,
-        targetResolution: '1080p',
-        cost: 20,
-      },
-      {
-        model: MODEL_KEYS.REPLICATE_TOPAZ_VIDEO_UPSCALE,
-        targetFps: 120,
-        targetResolution: '1080p',
-        cost: 20,
-      },
-      {
-        model: MODEL_KEYS.REPLICATE_TOPAZ_VIDEO_UPSCALE,
-        targetFps: 30,
-        targetResolution: '2k',
-        cost: 20,
-      },
-      {
-        model: MODEL_KEYS.REPLICATE_TOPAZ_VIDEO_UPSCALE,
-        targetFps: 30,
-        targetResolution: '1080p',
-        cost: Number.NaN,
-      },
-      {
-        model: MODEL_KEYS.REPLICATE_TOPAZ_VIDEO_UPSCALE,
-        targetFps: 60,
-        targetResolution: '4k',
-        cost: null,
-      },
-    ])(
-      'rejects unsupported settings or an altered selected quote (%j)',
-      async (selection) => {
-        const { result } = renderHook(() => useEnhanceUpscale(defaultParams));
-        await act(async () => {
-          await result.current.handleUpscale(video);
-        });
-        await act(async () => {
-          await result.current.executeUpscale(selection);
-        });
-        expect(mockGetVideosService).not.toHaveBeenCalled();
-        expect(mockPostUpscale).not.toHaveBeenCalled();
-      },
-    );
-
-    it('tells the user when the Topaz price has not been quoted yet', async () => {
-      const { result } = renderHook(() => useEnhanceUpscale(defaultParams));
-      await act(async () => {
-        await result.current.handleUpscale(video);
-      });
-      await act(async () => {
-        await result.current.executeUpscale({
-          model: MODEL_KEYS.REPLICATE_TOPAZ_VIDEO_UPSCALE,
-          targetFps: 30,
-          targetResolution: '1080p',
-          cost: null,
-        });
-      });
-      expect(mockPostUpscale).not.toHaveBeenCalled();
-      expect(mockError).toHaveBeenCalledWith(
+      ['an unknown model', { model: 'unregistered' }, changed],
+      ['an unsupported frame rate', { targetFps: 120 }, changed],
+      ['an unsupported resolution', { targetResolution: '2k' }, changed],
+      ['a price that is not a number', { cost: Number.NaN }, changed],
+      [
+        'a catalog price that was altered',
+        { cost: 1, model: BYTEDANCE_VIDEO },
+        changed,
+      ],
+      [
+        'a price that is still loading',
+        { cost: null },
         'The upscale price is still loading. Try again in a moment.',
-      );
+      ],
+    ])('refuses %s and charges nothing', async (_case, patch, message) => {
+      const { result } = openLibrary();
+      await askForUpscale(result);
+
+      await confirmUpscale(result, {
+        cost: 20,
+        model: TOPAZ_VIDEO,
+        targetFps: 30,
+        targetResolution: '1080p',
+        ...patch,
+      });
+
+      expect(errors()).toEqual([message]);
+      expect(api.jobs).toEqual([]);
     });
 
-    it('accepts the API-quoted Topaz price for a supported 4K/60 selection', async () => {
-      const { result } = renderHook(() => useEnhanceUpscale(defaultParams));
-      await act(async () => {
-        await result.current.handleUpscale(video);
-      });
-      await act(async () => {
-        await result.current.executeUpscale({
-          model: MODEL_KEYS.REPLICATE_TOPAZ_VIDEO_UPSCALE,
-          targetFps: 60,
-          targetResolution: '4k',
-          cost: 3600,
-        });
-      });
-      expect(mockPostUpscale).toHaveBeenCalledWith(video.id, {
-        model: MODEL_KEYS.REPLICATE_TOPAZ_VIDEO_UPSCALE,
-        targetFps: 60,
-        targetResolution: '4k',
-      });
+    it('does nothing without a question to confirm', async () => {
+      const { result } = openLibrary();
+
+      await confirmUpscale(result);
+
+      expect(api.jobs).toEqual([]);
+      expect(screen.messages).toEqual([]);
     });
 
-    it('rechecks model admission after asynchronous service resolution', async () => {
-      let resolveService:
-        | ((service: { postUpscale: typeof mockPostUpscale }) => void)
-        | undefined;
-      mockGetImagesService.mockImplementationOnce(
-        () =>
-          new Promise((resolve) => {
-            resolveService = resolve;
-          }),
-      );
-      const { result, rerender } = renderHook(() =>
-        useEnhanceUpscale(defaultParams),
-      );
-      let request: Promise<void> | undefined;
-      act(() => {
-        request = result.current.handleUpscale(image);
-      });
-      mockUseElements.mockReturnValue({
-        ...defaultElements,
-        imageUpscaleModels: [],
-      });
-      rerender();
-      await act(async () => {
-        resolveService?.({ postUpscale: mockPostUpscale });
-        await expect(request).rejects.toThrow('model or price changed');
-      });
-      expect(mockPostUpscale).not.toHaveBeenCalled();
-      mockUseElements.mockReturnValue(defaultElements);
-      rerender();
-      expect(result.current.upscalingSourceId).toBeUndefined();
-      await act(async () => {
-        await result.current.handleUpscale(image);
-      });
-      expect(mockPostUpscale).toHaveBeenCalledTimes(1);
-    });
+    it('does not start after the question was dismissed, even from an old button', async () => {
+      const { result } = openLibrary();
+      await askForUpscale(result);
+      const oldConfirm = result.current.executeUpscale;
 
-    it.each(['upscale', 'enhance'] as const)(
-      'runs one %s at a time and binds its original source',
-      async (operation) => {
-        let finish: (() => void) | undefined;
-        mockPostUpscale.mockImplementationOnce(
-          () =>
-            new Promise((resolve) => {
-              finish = () => resolve({ id: 'derived-image' });
-            }),
-        );
-        const source = { ...image };
-        const { result } = renderHook(() => useEnhanceUpscale(defaultParams));
-        const start = (ingredient: IIngredient) =>
-          operation === 'upscale'
-            ? result.current.handleUpscale(ingredient)
-            : result.current.handleEnhance(ingredient);
-        let request: Promise<void> | undefined;
-        await act(async () => {
-          request = start(source);
-        });
-        source.id = 'mutated-source';
-        await act(async () => {
-          await start({ ...image, id: 'another-source' });
-        });
-        expect(mockPostUpscale).toHaveBeenCalledTimes(1);
-        expect(mockPostUpscale.mock.calls[0][0]).toBe(image.id);
-        await act(async () => {
-          finish?.();
-          await request;
-        });
-        expect(result.current.upscaleConfirmData).toBeNull();
-      },
-    );
+      act(() => result.current.clearUpscaleConfirm());
+      expect(result.current.upscaleConfirmData).toBeNull();
+      await act(async () => {
+        void oldConfirm();
+      });
 
-    it('cannot execute a dismissed upscale confirmation from a captured callback', async () => {
-      const { result } = renderHook(() => useEnhanceUpscale(defaultParams));
-      await act(async () => {
-        await result.current.handleUpscale(video);
-      });
-      const execute = result.current.executeUpscale;
-      act(() => {
-        result.current.clearUpscaleConfirm();
-      });
-      await act(async () => {
-        await execute();
-      });
-      expect(mockGetVideosService).not.toHaveBeenCalled();
-    });
-
-    it.each(['upscale', 'enhance'] as const)(
-      'does not dispatch %s after its owner unmounts during service lookup',
-      async (operation) => {
-        let resolveService:
-          | ((service: { postUpscale: typeof mockPostUpscale }) => void)
-          | undefined;
-        mockGetImagesService.mockImplementationOnce(
-          () =>
-            new Promise((resolve) => {
-              resolveService = resolve;
-            }),
-        );
-        const { result, unmount } = renderHook(() =>
-          useEnhanceUpscale(defaultParams),
-        );
-        let request: Promise<void> | undefined;
-        act(() => {
-          request =
-            operation === 'upscale'
-              ? result.current.handleUpscale(image)
-              : result.current.handleEnhance(image);
-        });
-        unmount();
-        await act(async () => {
-          resolveService?.({ postUpscale: mockPostUpscale });
-          await expect(request).rejects.toThrow('model or price changed');
-        });
-        expect(mockPostUpscale).not.toHaveBeenCalled();
-      },
-    );
-
-    it('releases the request lock after a failed transformation', async () => {
-      mockPostUpscale.mockRejectedValueOnce(new Error('provider unavailable'));
-      const { result } = renderHook(() => useEnhanceUpscale(defaultParams));
-      await act(async () => {
-        await expect(result.current.handleEnhance(image)).rejects.toThrow(
-          'provider unavailable',
-        );
-      });
-      await act(async () => {
-        await result.current.handleEnhance(image);
-      });
-      expect(mockPostUpscale).toHaveBeenCalledTimes(2);
+      expect(api.jobs).toEqual([]);
     });
   });
 
-  describe('Clear Functions', () => {
-    it('clearUpscaleConfirm clears upscale confirm data', async () => {
-      const ingredient: Partial<IIngredient> = {
-        category: IngredientCategory.VIDEO,
-        id: 'vid-123',
+  describe('enhancing', () => {
+    it.each([
+      ['image', image, TOPAZ_IMAGE, 'images'],
+      ['video', video, TOPAZ_VIDEO, 'videos'],
+    ])(
+      'starts for an %s without a question and shows the result',
+      async (kind, ingredient, model, route) => {
+        const { result } = openLibrary();
+
+        await enhance(result, ingredient);
+
+        expect(screen.messages).toEqual([
+          ['info', `Enhancing ${kind}.`],
+          ['success', 'Enhance started successfully'],
+        ]);
+        expect(api.jobs).toEqual([
+          {
+            id: ingredient.id,
+            options: {
+              category: ingredient.category,
+              model,
+              parent: ingredient.id,
+              prompt: 'Enhance image quality using Topaz AI upscaling',
+            },
+            route,
+          },
+        ]);
+        expect(result.current.listed).toEqual([`${ingredient.id}-result`]);
+      },
+    );
+
+    it('reports a failure and lets the person try again', async () => {
+      api.respond = async () => {
+        throw new Error('provider unavailable');
       };
+      const { result } = openLibrary();
 
-      const { result } = renderHook(() => useEnhanceUpscale(defaultParams));
+      await enhance(result);
+      expect(errors()).toEqual(['Failed to enhance ingredient']);
+      expect(result.current.listed).toEqual([]);
+      expect(result.current.busy.isEnhancing).toBe(false);
 
-      await act(async () => {
-        await result.current.handleUpscale(ingredient as IIngredient);
-      });
+      api.respond = async () => {};
+      await enhance(result);
+      expect(result.current.listed).toEqual(['image-1-result']);
+    });
+  });
 
-      expect(result.current.upscaleConfirmData).not.toBeNull();
+  it('refuses anything that is not an image or a video', async () => {
+    const audio = { category: IngredientCategory.AUDIO, id: 'audio-1' };
+    const { result } = openLibrary();
 
-      act(() => {
-        result.current.clearUpscaleConfirm();
-      });
+    await askForUpscale(result, audio);
+    await enhance(result, audio);
+
+    expect(errors()).toEqual([
+      'Cannot upscale this ingredient type',
+      'Can only enhance images and videos',
+    ]);
+    expect(result.current.upscaleConfirmData).toBeNull();
+  });
+
+  it.each([undefined, null, Number.NaN, Number.POSITIVE_INFINITY, -1])(
+    'starts nothing while the image price is %s',
+    async (cost) => {
+      screen.catalog.imageUpscaleModels = [{ ...topazImage, cost }];
+      const { result } = openLibrary();
+
+      await askForUpscale(result, image);
+      await enhance(result);
+
+      expect(errors()).toEqual([
+        'Upscale price unavailable. Refresh models before continuing.',
+        'Enhance price unavailable. Refresh models before continuing.',
+      ]);
+      expect(api.jobs).toEqual([]);
+    },
+  );
+
+  describe.each([
+    ['upscale', 'Failed to upscale ingredient', askForUpscale],
+    ['enhance', 'Failed to enhance ingredient', enhance],
+  ])('during an %s', (_operation, failure, start) => {
+    it('runs one at a time, on the image it was started for', async () => {
+      const answer = gate();
+      api.respond = answer.wait;
+      const source = { ...image };
+      const { result } = openLibrary();
+
+      await start(result, source);
+      source.id = 'changed-later';
+      await start(result, { ...image, id: 'image-2' });
+      await answer.open();
+
+      expect(api.jobs.map(({ id }) => id)).toEqual(['image-1']);
+      expect(result.current.listed).toEqual(['image-1-result']);
+    });
+
+    it('charges nothing when the model goes away before it is sent, and can start again', async () => {
+      const signIn = gate();
+      api.signIn = signIn.wait;
+      const { rerender, result } = openLibrary();
+      const scopeKey = 'org:brand:actor:session-1';
+
+      await start(result, image);
+      screen.catalog = { ...screen.catalog, imageUpscaleModels: [] };
+      rerender({ scopeKey });
+      await signIn.open();
+      expect(errors()).toEqual([failure]);
+      expect(api.jobs).toEqual([]);
+
+      screen.catalog = { ...screen.catalog, imageUpscaleModels: [topazImage] };
+      rerender({ scopeKey });
+      await start(result, image);
+      expect(result.current.listed).toEqual(['image-1-result']);
+    });
+
+    it('charges nothing when the page closes before it is sent', async () => {
+      const signIn = gate();
+      api.signIn = signIn.wait;
+      const { result, unmount } = openLibrary();
+
+      await start(result, image);
+      unmount();
+      await signIn.open();
+
+      expect(api.jobs).toEqual([]);
+    });
+  });
+
+  describe('when the person switches to another session', () => {
+    const next = { scopeKey: 'org:brand:actor:session-2' };
+
+    it('drops an open question', async () => {
+      const { rerender, result } = openLibrary();
+      await askForUpscale(result);
+
+      rerender(next);
 
       expect(result.current.upscaleConfirmData).toBeNull();
+    });
+
+    it('sends nothing that was not on its way yet', async () => {
+      const signIn = gate();
+      api.signIn = signIn.wait;
+      const { rerender, result } = openLibrary();
+
+      await askForUpscale(result, image);
+      rerender(next);
+      await signIn.open();
+
+      expect(api.jobs).toEqual([]);
+    });
+
+    it('does not show the result of the earlier session', async () => {
+      const answer = gate();
+      api.respond = answer.wait;
+      const { rerender, result } = openLibrary();
+
+      await askForUpscale(result, image);
+      rerender(next);
+      expect(result.current.upscalingSourceId).toBeUndefined();
+      await answer.open();
+
+      expect(api.library).toEqual(['image-1-result']);
+      expect(result.current.listed).toEqual([]);
     });
   });
 });

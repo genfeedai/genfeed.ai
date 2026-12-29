@@ -33,6 +33,7 @@ import { LoggerModule } from '@libs/logger/logger.module';
 import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@workers/config/config.module';
+import { CronUnfinishedTextRunsModule } from '@workers/crons/activities/cron.unfinished-text-runs.module';
 import { CronAgentSignupCleanupModule } from '@workers/crons/agent-signup-cleanup/cron.agent-signup-cleanup.module';
 import { CronAvatarTwinsModule } from '@workers/crons/avatar-twins/cron.avatar-twins.module';
 import { CronBrandedDispatchRecoveryModule } from '@workers/crons/branded-dispatch-recovery/cron.branded-dispatch-recovery.module';
@@ -143,6 +144,7 @@ import { DailyBriefScheduleService } from './daily-brief-schedule.service';
     CronHiggsfieldModelWatcherModule,
     CronProviderCatalogWatchersModule,
     CronIngredientsModule,
+    CronUnfinishedTextRunsModule,
     CronLifecycleEmailsModule,
     CronMediaDeliveryRecoveryModule,
     CronMediaPerceptionModule,

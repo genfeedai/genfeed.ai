@@ -46,6 +46,7 @@ export const PLATFORM_SCHEDULED_TASKS = {
     'turbo-run-credit-settlement-reconcile',
   TURBO_RUN_RECONCILE: 'turbo-run-reconcile',
   TURBO_PROJECT_RECONCILE: 'turbo-project-reconcile',
+  UNFINISHED_TEXT_RUN_RECONCILE: 'unfinished-text-run-reconcile',
   BEATAPI_MODEL_DISCOVERY: 'beatapi-model-discovery',
   CREATOR_SUBSCRIPTION_RENEWAL: 'creator-subscription-renewal',
   ORGANIC_SEARCH_SYNC: 'organic-search-sync',
@@ -268,6 +269,10 @@ export const PLATFORM_SCHEDULE_CATALOG = {
   },
   [PLATFORM_SCHEDULED_TASKS.INGREDIENT_METADATA_REFRESH]: {
     pattern: '43 */6 * * *',
+    timezone: 'UTC',
+  },
+  [PLATFORM_SCHEDULED_TASKS.UNFINISHED_TEXT_RUN_RECONCILE]: {
+    pattern: '27 * * * *',
     timezone: 'UTC',
   },
   [PLATFORM_SCHEDULED_TASKS.INGREDIENT_PROCESSING_RECONCILE]: {

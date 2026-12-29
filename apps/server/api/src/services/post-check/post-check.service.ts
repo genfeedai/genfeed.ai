@@ -254,6 +254,7 @@ export class PostCheckService {
     due: readonly DuePost[],
   ): Promise<PostWithReplies[]> {
     const ids = due.map((post) => post.id);
+    // sql-risk-audit: ignore unbounded-read -- The due posts of one run, at most its limit, and the replies of their threads.
     const rows = await this.prisma.post.findMany({
       orderBy: [{ order: 'asc' }, { id: 'asc' }],
       select: POST_SELECT,
@@ -428,9 +429,11 @@ export class PostCheckService {
     const isRetried =
       result.state === 'unavailable' && result.attempts < MAX_ATTEMPTS;
     const checkedAt = isRetried ? null : post.updatedAt;
+    // sql-risk-audit: ignore raw-sql-review -- Writes one post by primary key within its organization.
     await this.prisma
       .$executeRaw`UPDATE "posts" SET "qualityCheck" = ${json}::jsonb, "qualityCheckedAt" = ${checkedAt}::timestamp(3) WHERE "id" = ${post.id} AND "organizationId" = ${organizationId} AND "isDeleted" = false`;
     if (isRetried) return;
+    // sql-risk-audit: ignore raw-sql-review -- Writes one reply by primary key within its organization.
     for (const reply of replies)
       await this.prisma
         .$executeRaw`UPDATE "posts" SET "qualityCheckedAt" = ${reply.updatedAt}::timestamp(3) WHERE "id" = ${reply.id} AND "organizationId" = ${organizationId} AND "isDeleted" = false`;

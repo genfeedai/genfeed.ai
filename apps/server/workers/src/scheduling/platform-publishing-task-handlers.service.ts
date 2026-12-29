@@ -8,7 +8,6 @@ import { CronPostsService } from '@workers/crons/posts/cron.posts.service';
 import { CronReviewGateTimeoutService } from '@workers/crons/review-gate/cron.review-gate-timeout.service';
 import { CronRssAutopostService } from '@workers/crons/rss/cron.rss-autopost.service';
 import { CronSocialSourceResyncService } from '@workers/crons/social-sources/cron.social-source-resync.service';
-import { CronStreaksService } from '@workers/crons/streaks/cron.streaks.service';
 import { CronTiktokStatusService } from '@workers/crons/tiktok/cron.tiktok-status.service';
 import { CronTrendsService } from '@workers/crons/trends/cron.trends.service';
 import { CronXReplyWatchService } from '@workers/crons/x-replies/cron.x-reply-watch.service';
@@ -38,7 +37,6 @@ export class PlatformPublishingTaskHandlers {
     private readonly engagementTriggers: CronEngagementTriggersService,
     private readonly patternExtraction: CronPatternExtractionService,
     private readonly trends: CronTrendsService,
-    private readonly streaks: CronStreaksService,
     private readonly reviewGate: CronReviewGateTimeoutService,
     private readonly brandedDispatchRecovery: CronBrandedDispatchRecoveryService,
     private readonly postQualityCheck: CronPostQualityCheckService,
@@ -82,8 +80,6 @@ export class PlatformPublishingTaskHandlers {
         this.rss.pollEnabledSources(),
       [PLATFORM_SCHEDULED_TASKS.SOCIAL_SOURCE_OWN_ACCOUNT_RESYNC]: () =>
         this.socialSourceResync.resyncDueSources(),
-      [PLATFORM_SCHEDULED_TASKS.STREAK_MAINTENANCE]: () =>
-        this.streaks.processStreaks(),
       [PLATFORM_SCHEDULED_TASKS.TIKTOK_STATUS]: () =>
         this.tiktok.checkPendingTiktokPosts(),
       [PLATFORM_SCHEDULED_TASKS.X_REPLY_WATCH]: () =>

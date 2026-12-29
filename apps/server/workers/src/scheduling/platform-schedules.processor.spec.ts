@@ -43,6 +43,7 @@ describe('PlatformSchedulesProcessor', () => {
     checkStuckProcessingIngredients: handler(),
     refreshMissingMetadataDimensions: handler(),
   };
+  const unfinishedTextRuns = { failUnfinishedRuns: handler() };
   const mediaPerception = { queueDuePerceptions: handler() };
   const modelDeprecation = { deprecateSupersededModels: handler() };
   const replicateModels = { discoverNewModels: handler() };
@@ -208,6 +209,10 @@ describe('PlatformSchedulesProcessor', () => {
       [
         PLATFORM_SCHEDULED_TASKS.INGREDIENT_PROCESSING_RECONCILE,
         ingredients.checkStuckProcessingIngredients,
+      ],
+      [
+        PLATFORM_SCHEDULED_TASKS.UNFINISHED_TEXT_RUN_RECONCILE,
+        unfinishedTextRuns.failUnfinishedRuns,
       ],
       [
         PLATFORM_SCHEDULED_TASKS.MEDIA_DELIVERY_RECOVERY,
@@ -415,6 +420,7 @@ describe('PlatformSchedulesProcessor', () => {
           video as never,
           crun as never,
           avatarTwins as never,
+          unfinishedTextRuns as never,
         ),
         routingSettings as never,
       ),
@@ -431,7 +437,6 @@ describe('PlatformSchedulesProcessor', () => {
         engagement as never,
         patterns as never,
         trends as never,
-        streaks as never,
         reviewGate as never,
         brandedDispatchRecovery as never,
         postQualityCheck as never,
@@ -451,6 +456,7 @@ describe('PlatformSchedulesProcessor', () => {
         history as never,
         listeningTopics as never,
         xMentions as never,
+        streaks as never,
       ),
     );
   });

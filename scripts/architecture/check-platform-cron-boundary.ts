@@ -170,6 +170,13 @@ export const PLATFORM_SCHEDULE_HANDLER_ALLOWLIST: CronBoundaryEntry[] = [
     reason: 'Platform model catalog maintenance.',
   },
   {
+    file: 'apps/server/workers/src/crons/activities/cron.unfinished-text-runs.service.ts',
+    id: 'unfinished-text-runs',
+    methodName: 'failUnfinishedRuns',
+    reason:
+      'Platform schedule handler for #14867; marks text runs that stopped without a result as failed.',
+  },
+  {
     file: 'apps/server/workers/src/crons/ingredients/cron.ingredients.service.ts',
     id: 'ingredients-timeout-health',
     methodName: 'checkStuckProcessingIngredients',
