@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { useCameraPermissions } from 'expo-camera';
 import { useFocusEffect } from 'expo-router';
 import React from 'react';
@@ -8,7 +14,7 @@ import Scan from '@/app/(public)/scan';
 import { useMobileAuth } from '@/contexts/auth-context';
 import { AuthRequestError, mobileAuthService } from '@/services/auth.service';
 
-const camera = vi.hoisted(() => ({ sees: '' }));
+const camera = vi.hoisted(() => ({ isAllowedInSettings: false, sees: '' }));
 
 vi.mock('expo-auth-session', () => ({ AuthRequest: vi.fn() }));
 vi.mock('expo-camera', () => ({
@@ -30,20 +36,28 @@ const CLAIM = { number: 47, phoneSecret: 'secret', requestId: 'r1' };
 const signInWithComputer = vi.fn();
 const claimCode = vi.spyOn(mobileAuthService, 'claimComputerCode');
 
-const readPermission = vi.fn();
-
 function allowCamera(granted: boolean) {
   vi.mocked(useCameraPermissions).mockReturnValue([
     { canAskAgain: true, granted },
     vi.fn(),
-    readPermission,
+    vi.fn(),
   ] as unknown as ReturnType<typeof useCameraPermissions>);
 }
 
+/** Like the real hook: it learns about a change only by reading again. */
+function useSettingsPermission() {
+  const [granted, setGranted] = React.useState(false);
+  const read = React.useCallback(
+    async () => setGranted(camera.isAllowedInSettings),
+    [],
+  );
+  return [{ canAskAgain: false, granted }, vi.fn(), read];
+}
+
 beforeEach(() => {
+  camera.isAllowedInSettings = false;
   camera.sees = `genfeed://login#${'a'.repeat(43)}`;
   allowCamera(true);
-  readPermission.mockReset().mockResolvedValue(undefined);
   // The screen is in front for as long as it is mounted.
   vi.mocked(useFocusEffect).mockImplementation((effect) =>
     React.useEffect(effect, [effect]),
@@ -122,13 +136,21 @@ it.each([429, 503])(
   },
 );
 
-it('reads the camera permission again when the person comes back', () => {
-  allowCamera(false);
+it('shows the camera once the person allowed it in Settings and came back', async () => {
+  vi.mocked(useCameraPermissions).mockImplementation(
+    useSettingsPermission as unknown as typeof useCameraPermissions,
+  );
   vi.mocked(AppState.addEventListener).mockClear();
   render(<Scan />);
   const change = vi.mocked(AppState.addEventListener).mock.calls[0][1];
-  change('background');
-  expect(readPermission).not.toHaveBeenCalled();
-  change('active');
-  expect(readPermission).toHaveBeenCalledTimes(1);
+
+  await act(async () => change('active'));
+  expect(screen.queryByLabelText('Camera')).toBeNull();
+  expect(screen.getByText('Open Settings')).toBeTruthy();
+
+  camera.isAllowedInSettings = true;
+  await act(async () => change('background'));
+  expect(screen.queryByLabelText('Camera')).toBeNull();
+  await act(async () => change('active'));
+  expect(screen.getByLabelText('Camera')).toBeTruthy();
 });
