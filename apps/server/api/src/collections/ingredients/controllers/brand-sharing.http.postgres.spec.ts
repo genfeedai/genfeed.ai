@@ -11,6 +11,7 @@ import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-m
 import { MediaDeliveryController } from '@api/services/media-urls/media-delivery.controller';
 import { MediaDerivativePreparationService } from '@api/services/media-urls/media-derivative-preparation.service';
 import { MediaUrlService } from '@api/services/media-urls/media-url.service';
+import { RateLimitGuard } from '@api/shared/guards/rate-limit/rate-limit.guard';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   AssetScope,
@@ -232,6 +233,8 @@ describe.skipIf(!connectionString)('Sharing pictures on a brand', () => {
       ],
     })
       .overrideGuard(RolesGuard)
+      .useValue({ canActivate: () => true })
+      .overrideGuard(RateLimitGuard)
       .useValue({ canActivate: () => true })
       .compile();
     app = module.createNestApplication();
