@@ -207,12 +207,26 @@ export class RssSourcesService {
     return row !== null;
   }
 
-  async listEnabledForSweep(): Promise<StoredRssSourceRow[]> {
-    const rows = await this.delegate().findMany({
-      orderBy: { createdAt: 'asc' },
-      where: { isDeleted: false, isEnabled: true },
-    });
-    return rows as StoredRssSourceRow[];
+  /** One page of the feeds to read, and the last feed of it when more follow. */
+  async listEnabledForSweep(
+    afterId?: string,
+  ): Promise<{ nextAfterId?: string; sources: StoredRssSourceRow[] }> {
+    const rows = (await this.delegate().findMany({
+      orderBy: { id: 'asc' },
+      take: MAX_FOR_EACH_ITEMS + 1,
+      where: {
+        isDeleted: false,
+        isEnabled: true,
+        ...(afterId ? { id: { gt: afterId } } : {}),
+      },
+    })) as StoredRssSourceRow[];
+    const sources = rows.slice(0, MAX_FOR_EACH_ITEMS);
+    return {
+      ...(rows.length > sources.length
+        ? { nextAfterId: sources.at(-1)?.id }
+        : {}),
+      sources,
+    };
   }
 
   async fetchWorkflowItems(

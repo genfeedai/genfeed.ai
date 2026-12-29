@@ -34,13 +34,20 @@ describe('create, review and schedule requests', () => {
 
   it('keeps the reason code the API gives', async () => {
     respond(
-      { errors: [{ code: 'insufficient_credits', detail: 'No credits' }] },
+      {
+        errors: [
+          {
+            code: 'insufficient_credits',
+            detail: 'Buy credits at https://example.org',
+          },
+        ],
+      },
       402,
     );
 
     await expect(apiRequest('token', 'posts')).rejects.toMatchObject({
       code: 'insufficient_credits',
-      message: 'No credits',
+      message: 'You don’t have enough credits for this request.',
       status: 402,
     });
   });

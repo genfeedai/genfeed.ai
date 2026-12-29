@@ -11,6 +11,7 @@ import { fitMaiImageSize } from '@api/collections/images/services/providers/mai-
 import { ModelCreditQuoteService } from '@api/collections/models/services/model-credit-quote.service';
 import { ModelRegistrationService } from '@api/collections/models/services/model-registration.service';
 import { getFalEndpointFromModelKey } from '@api/collections/models/utils/model-key.util';
+import { hasOnlyNativeSound } from '@api/collections/models/utils/native-sound.util';
 import { prepareFalVideoDispatch } from '@api/collections/videos/services/providers/fal-video-generation-provider.adapter';
 import {
   type KleinGrants,
@@ -103,7 +104,14 @@ export type PreparedAgentGenerationQuote = AgentGenerationQuote & {
 
 type VideoEstimateModel = Pick<Model, 'provider'> &
   Partial<
-    Pick<Model, 'endpoint' | 'providerInputSchema' | 'providerSchemaFamily'>
+    Pick<
+      Model,
+      | 'endpoint'
+      | 'hasAudioToggle'
+      | 'hasSpeech'
+      | 'providerInputSchema'
+      | 'providerSchemaFamily'
+    >
   >;
 
 const QUOTE_STAND_IN_IMAGE = 'https://quote.invalid/start-image.png';
@@ -528,6 +536,9 @@ export class AgentGenerationEstimateService {
     if (input.category === 'music')
       return this.quoteMusic(input, modelKey, model);
     const isVideo = input.category === 'video';
+    // Admission sends such a model with sound on, so the quote never says off.
+    if (isVideo && hasOnlyNativeSound(modelKey, model))
+      input = { ...input, isAudioEnabled: true };
     const requestedDimensions =
       input.dimensions ??
       (input.width !== undefined && input.height !== undefined

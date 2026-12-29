@@ -1,10 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  adminGet,
-  adminPost,
-  clearAdminTokenCache,
-  revokeAdminSession,
-} from '../../src/api/admin-client';
+import { adminGet, adminPost, clearAdminTokenCache } from '../../src/api/admin-client';
 import { ApiError, GenfeedError } from '../../src/utils/errors';
 
 const { mockFetch, mockGetAdminSession } = vi.hoisted(() => ({
@@ -122,13 +117,5 @@ describe('api/admin-client', () => {
       (caught: unknown) => caught
     );
     expect((error as ApiError).message).toContain('Brand not found');
-  });
-
-  it('reports whether the server revoked the session', async () => {
-    mockFetch.mockResolvedValueOnce(jsonResponse({ status: true }));
-    await expect(revokeAdminSession('https://api.genfeed.ai/v1', 'c=v')).resolves.toBe(true);
-
-    mockFetch.mockRejectedValueOnce(new Error('offline'));
-    await expect(revokeAdminSession('https://api.genfeed.ai/v1', 'c=v')).resolves.toBe(false);
   });
 });

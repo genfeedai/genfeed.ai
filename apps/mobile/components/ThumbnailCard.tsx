@@ -1,20 +1,23 @@
 import { Image } from 'expo-image';
-import { Pressable, Text } from 'react-native';
+import { type DimensionValue, Pressable, Text } from 'react-native';
 import { useMobileTheme } from '@/contexts/theme-context';
 
 interface ThumbnailCardProps {
-  image: string;
+  /** A bundled image, or the address of a remote one. */
+  image: number | string;
   isDisabled?: boolean;
   onPress: () => void;
   title: string;
+  width?: DimensionValue;
 }
 
-/** Half-width card that shows the kind of output it starts. */
+/** Card that shows the kind of output it starts. Half the row by default. */
 export function ThumbnailCard({
   image,
   isDisabled,
   onPress,
   title,
+  width = '48.5%',
 }: ThumbnailCardProps) {
   const { colors } = useMobileTheme();
 
@@ -25,7 +28,7 @@ export function ThumbnailCard({
       disabled={isDisabled}
       onPress={onPress}
       style={({ pressed }) => ({
-        width: '48.5%',
+        width,
         aspectRatio: 0.8,
         borderRadius: 17,
         overflow: 'hidden',
@@ -35,7 +38,7 @@ export function ThumbnailCard({
       })}
     >
       <Image
-        source={{ uri: image }}
+        source={typeof image === 'number' ? image : { uri: image }}
         cachePolicy="memory-disk"
         contentFit="cover"
         style={{ position: 'absolute', width: '100%', height: '100%' }}

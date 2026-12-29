@@ -5,6 +5,11 @@
 
 export interface ILlmCompletionCallContext {
   brandId?: string;
+  /**
+   * Genfeed pays for this call: it runs on the platform's key even when the
+   * organization has its own, and its cost is still recorded for them.
+   */
+  isPlatformPaid?: boolean;
   runId?: string;
   threadId?: string;
   userId?: string;

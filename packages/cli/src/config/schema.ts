@@ -1,3 +1,7 @@
+import {
+  CLOUD_QUALITY_IMAGE_MODEL_KEY,
+  CLOUD_QUALITY_VIDEO_MODEL_KEY,
+} from '@genfeedai/contracts/constants/lowest-cost-models.constant';
 import { z } from 'zod';
 import { SAAS_API_URL } from './endpoints';
 
@@ -9,6 +13,18 @@ export const adminSessionSchema = z.object({
 });
 
 export type AdminSession = z.infer<typeof adminSessionSchema>;
+
+/**
+ * Every config write saves the defaults, and no command sets them, so a profile
+ * made before 0.9.8 holds the old default rather than a choice. Both of those
+ * models are shut down. Any other saved model is kept.
+ */
+function modelDefault(retiredDefault: string, currentDefault: string) {
+  return z
+    .string()
+    .transform((model) => (model === retiredDefault ? currentDefault : model))
+    .default(currentDefault);
+}
 
 export const profileSchema = z.object({
   activeBrand: z.string().optional(),
@@ -25,10 +41,13 @@ export const profileSchema = z.object({
   appUrl: z.string().url().optional(),
   defaults: z
     .object({
-      imageModel: z.string().default('imagen-4'),
-      videoModel: z.string().default('google-veo-3'),
+      imageModel: modelDefault('imagen-4', CLOUD_QUALITY_IMAGE_MODEL_KEY),
+      videoModel: modelDefault('google-veo-3', CLOUD_QUALITY_VIDEO_MODEL_KEY),
     })
-    .default({ imageModel: 'imagen-4', videoModel: 'google-veo-3' }),
+    .default({
+      imageModel: CLOUD_QUALITY_IMAGE_MODEL_KEY,
+      videoModel: CLOUD_QUALITY_VIDEO_MODEL_KEY,
+    }),
   organizationId: z.string().optional(),
   role: z.enum(['user', 'admin']).default('user'),
   token: z.string().optional(),

@@ -49,7 +49,7 @@ const basePlan: StoryboardPlan = {
 };
 
 /** A run store the fakes share, so each step sees the last one's writes. */
-function setup() {
+function setup(plan: StoryboardPlan = basePlan) {
   let current: StoryboardRun = {
     id: 'run-1',
     organizationId: 'org-1',
@@ -60,11 +60,22 @@ function setup() {
       revision: 3,
       approvedRevision: 3,
       state: 'approved',
-      plan: basePlan,
+      plan,
     },
   } as unknown as StoryboardRun;
+  const drafts: unknown[] = [];
   const runs = {
     get: async () => current,
+    draftPlan: async (
+      _org: string,
+      _brand: string,
+      _run: string,
+      _user: string,
+      body: unknown,
+    ) => {
+      drafts.push(body);
+      return { run: current };
+    },
     updatePlan: async (
       _org: string,
       _brand: string,
@@ -183,7 +194,7 @@ function setup() {
       { brandId: 'brand-1', runId: 'run-1', ...params },
       ctx,
     );
-  return { call, started };
+  return { call, drafts, started };
 }
 
 describe('storyboard_video tools', () => {
@@ -220,6 +231,49 @@ describe('storyboard_video tools', () => {
         },
       ],
     });
+  });
+
+  it('asks the planner for the exact number of shots', async () => {
+    const { call, drafts } = setup();
+    const result = await call('storyboard_video', {
+      action: 'draft_plan',
+      expectedRevision: 3,
+      instruction: 'One continuous take.',
+      shotCount: 1,
+    });
+    expect(result.success).toBe(true);
+    expect(drafts).toEqual([
+      {
+        expectedRevision: 3,
+        instruction: 'One continuous take.',
+        shotCount: 1,
+      },
+    ]);
+  });
+
+  it('removes a shot, and never the last one', async () => {
+    const [shot] = basePlan.shots;
+    const { call } = setup({
+      ...basePlan,
+      shots: [shot, { ...shot, id: 'shot-2', ordinal: 2, action: 'She runs.' }],
+    });
+    const removed = await call('storyboard_video', {
+      action: 'edit_shots',
+      expectedRevision: 3,
+      removeShotIds: ['shot-1'],
+    });
+    expect(removed.data).toMatchObject({
+      isPlanApproved: false,
+      revision: 4,
+      shots: [{ id: 'shot-2', ordinal: 1, action: 'She runs.' }],
+    });
+    expect(
+      await call('storyboard_video', {
+        action: 'edit_shots',
+        expectedRevision: 4,
+        removeShotIds: ['shot-2'],
+      }),
+    ).toMatchObject({ success: false });
   });
 
   it('reverses a Library video into shots and returns what was read from it', async () => {

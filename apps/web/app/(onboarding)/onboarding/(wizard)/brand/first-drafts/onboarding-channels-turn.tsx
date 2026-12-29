@@ -20,7 +20,6 @@ export default function OnboardingChannelsTurn({
   canSkip,
   isActive,
   isContinuing,
-  isLastStep,
   isStartingCheckout,
   onAdvance,
   onConnectedChange,
@@ -70,7 +69,7 @@ export default function OnboardingChannelsTurn({
                 onClick={onAdvance}
                 withWrapper={false}
               >
-                {t(isLastStep ? 'actions.finish' : 'actions.continue')}
+                {t('actions.continue')}
                 <ArrowRight aria-hidden="true" className="size-4" />
               </Button>
             ) : null}

@@ -14,10 +14,15 @@ import { SdxlImageGenerationProviderAdapter } from '@api/collections/images/serv
 import { INGREDIENT_PROCESSING_TIMEOUT_ERROR } from '@api/collections/ingredients/constants/processing-timeout.constants';
 import { MissingProviderKeyException } from '@api/helpers/exceptions/missing-provider-key/missing-provider-key.exception';
 import { billableProfile } from '@api/helpers/utils/credits/model-billable-quote.fixture';
+import { FAL_IMAGE_STANDBY_REGISTRATIONS } from '@api/seeds/model-provider-offers.seed';
 import type { FalRequestEnqueued } from '@api/services/integrations/fal/services/fal-request-ref';
 import { toReplicateProviderError } from '@api/services/integrations/replicate/errors/replicate-provider.error';
+import { buildFlux3ImageInput } from '@api/services/prompt-builder/builders/replicate/flux-3-image.builder';
 import { IngredientStatus, ModelProvider } from '@genfeedai/contracts';
-import { MODEL_KEYS } from '@genfeedai/contracts/constants';
+import {
+  FAL_IMAGE_STANDBY_OFFERS,
+  MODEL_KEYS,
+} from '@genfeedai/contracts/constants';
 import { quoteModelBillablePricing } from '@genfeedai/pricing';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { BadRequestException } from '@nestjs/common';
@@ -1757,6 +1762,60 @@ describe('ImageGenerationProviderDispatchService', () => {
         ['image-1', { credits: SHARE, state: 'charged' }],
       ]);
       expect(world.costs).toMatchObject([{ modelKey: ROUTED_MODEL }]);
+    });
+
+    it('edits the same pictures on fal when Replicate refuses FLUX.3 Edit, and charges once', async () => {
+      const { endpoint } = FAL_IMAGE_STANDBY_OFFERS.FLUX_3_EDIT;
+      const registration = FAL_IMAGE_STANDBY_REGISTRATIONS.find(
+        (entry) => entry.endpoint === endpoint,
+      );
+      const source = `${CDN}/source.png`;
+      const world = createWorld();
+      world.offers.set('backup', {
+        ...world.offers.get('backup'),
+        endpoint,
+        providerInputSchema: registration?.schema,
+      });
+      refuse(world, refusedWith(402));
+      const quote = routedQuote();
+
+      await world.run(
+        {
+          ...routed,
+          providerInput: buildFlux3ImageInput('add a boat', [source], '2k'),
+        },
+        {
+          modelQuote: {
+            ...quote,
+            routedDispatch: {
+              ...quote.routedDispatch,
+              fallback: {
+                ...quote.routedDispatch.fallback,
+                endpoint,
+                executionModelKey: `fal/${endpoint}`,
+              },
+            },
+          },
+        },
+      );
+
+      expect(world.jobs).toMatchObject([
+        { provider: 'replicate' },
+        {
+          input: {
+            aspect_ratio: 'auto',
+            image_urls: [source],
+            prompt: 'add a boat',
+            resolution: '2k',
+            safety_tolerance: 2,
+          },
+          model: endpoint,
+          provider: 'fal',
+        },
+      ]);
+      expect([...world.holds]).toEqual([
+        ['image-1', { credits: SHARE, state: 'charged' }],
+      ]);
     });
 
     it('tries the first one again for the next picture', async () => {

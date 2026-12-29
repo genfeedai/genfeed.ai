@@ -6,10 +6,18 @@ import type {
   ServerLogger,
   ServerPrisma,
 } from '@api/server.dependencies';
+import {
+  createInMemoryPrisma,
+  createInMemoryTables,
+} from '@api/shared/testing/in-memory-tables';
 import { getActionDefinition } from '@genfeedai/actions';
 import { compileActionContract } from '@genfeedai/workflows/engine';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { PerformanceSource } from '../schemas/content-performance.schema';
-import { AnalyticsSyncService } from './analytics-sync.service';
+import {
+  type AnalyticsSyncOptions,
+  AnalyticsSyncService,
+} from './analytics-sync.service';
 
 const NOW = new Date('2026-08-01T00:00:00.000Z');
 
@@ -47,6 +55,7 @@ describe('AnalyticsSyncService action operations', () => {
     contentPerformance: {
       upsert: performanceUpsert,
       findFirst: performanceFindFirst,
+      groupBy: async () => [],
     },
     post: { findMany: postFindMany },
     postAnalytics: { findMany: analyticsFindMany },
@@ -308,7 +317,7 @@ describe('AnalyticsSyncService action operations', () => {
       });
       expect(discovered.items).toHaveLength(1);
       contractFor('analytics.generic.discover').validateOutput(
-        discovered,
+        { ...discovered, continuations: [] },
         PROVENANCE,
       );
       for (const item of discovered.items) {
@@ -387,34 +396,6 @@ describe('AnalyticsSyncService action operations', () => {
     await expect(platformsRead()).resolves.toEqual(['YOUTUBE', 'TIKTOK']);
   });
 
-  it('reads YouTube from its own last measurement when the window moved past it', async () => {
-    const since = new Date('2026-08-05T00:00:00.000Z');
-    const youtubeSince = new Date('2026-08-01T00:00:00.000Z');
-    await service.discoverItems({
-      organizationId: 'org-1',
-      since,
-      youtubeSince,
-    });
-    expect(analyticsFindMany.mock.calls[0][0].where.OR).toEqual([
-      { date: { gte: since } },
-      { date: { gt: youtubeSince }, platform: 'YOUTUBE' },
-    ]);
-  });
-
-  it('asks for a YouTube catch-up only when YouTube is behind the window', async () => {
-    const since = new Date('2026-08-05T00:00:00.000Z');
-    const measured = (value: string) =>
-      performanceFindFirst.mockResolvedValue({ measuredAt: new Date(value) });
-    measured('2026-08-01T00:00:00.000Z');
-    await expect(
-      service.getYoutubeCatchUpDate('org-1', since),
-    ).resolves.toEqual(new Date('2026-08-01T00:00:00.000Z'));
-    measured('2026-08-05T00:00:00.000Z');
-    await expect(
-      service.getYoutubeCatchUpDate('org-1', since),
-    ).resolves.toBeNull();
-  });
-
   it.each(OUTSIDE_CALLERS)(
     'dates the last sync without YouTube for %s',
     async (_caller, origin) => {
@@ -433,4 +414,150 @@ describe('AnalyticsSyncService action operations', () => {
       ).toEqual([{ platform: 'TIKTOK' }, { platform: null }]);
     },
   );
+});
+
+describe('AnalyticsSyncService with waiting records', () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const day = (index: number) => new Date(NOW.getTime() + index * DAY);
+  const createWorld = () => {
+    const tables = createInMemoryTables({
+      relations: {
+        postAnalytics: { post: { from: 'postId', table: 'post', to: 'id' } },
+      },
+    });
+    const service = new AnalyticsSyncService(
+      createInMemoryPrisma(tables) as ServerPrisma,
+      {} as ServerBrandMemorySync,
+      createMockLogger(),
+    );
+    let recorded = 0;
+    /** One analytics record on a post of its own. */
+    const record = (row: {
+      brandId?: string;
+      date: Date;
+      isPostDeleted?: boolean;
+      platform?: string;
+    }) => {
+      recorded += 1;
+      const id = String(recorded).padStart(5, '0');
+      const { brandId = 'brand-a', date, isPostDeleted, platform } = row;
+      tables.insert('post', {
+        brandId,
+        id: `post-${id}`,
+        isDeleted: isPostDeleted ?? false,
+        organizationId: 'org-1',
+      });
+      tables.insert('postAnalytics', {
+        brandId,
+        date,
+        id,
+        organizationId: 'org-1',
+        platform: platform ?? 'INSTAGRAM',
+        postId: `post-${id}`,
+      });
+      return id;
+    };
+    /** Reads and saves every page of a sync; returns the ids of each page. */
+    const sync = async (options: Partial<AnalyticsSyncOptions> = {}) => {
+      const pages: string[][] = [];
+      let after: AnalyticsSyncOptions['after'];
+      do {
+        const { items, next } = await service.discoverItems({
+          organizationId: 'org-1',
+          ...options,
+          after,
+        });
+        for (const item of items) await service.persistItem('org-1', item);
+        pages.push(items.map((item) => item.sourceAnalyticsId));
+        after = next;
+      } while (after);
+      return pages;
+    };
+    return { record, service, sync, tables };
+  };
+
+  it.each([
+    [500, [500]],
+    [501, [500, 1]],
+    [1201, [500, 500, 201]],
+  ])('reads %i waiting records in bounded pages', async (count, sizes) => {
+    const { record, sync, tables } = createWorld();
+    const ids = Array.from({ length: count }, (_, index) =>
+      record({ date: day(Math.floor(index / 7)) }),
+    );
+
+    const pages = await sync();
+
+    expect(pages.map((page) => page.length)).toEqual(sizes);
+    expect(pages.flat()).toEqual(ids);
+    expect(tables.table('contentPerformance')).toHaveLength(count);
+  });
+
+  it('gets past more records on one date than a page holds', async () => {
+    const { record, sync } = createWorld();
+    const ids = Array.from({ length: 1001 }, () => record({ date: day(0) }));
+    ids.push(record({ date: day(1) }));
+
+    expect((await sync()).flat()).toEqual(ids);
+  });
+
+  it('continues after the last saved record when a run stops between pages', async () => {
+    const { record, service, sync } = createWorld();
+    for (let index = 0; index < 700; index += 1) record({ date: day(index) });
+    const { items } = await service.discoverItems({ organizationId: 'org-1' });
+    for (const item of items) await service.persistItem('org-1', item);
+
+    // The last saved date is read again: its numbers may have changed.
+    expect((await sync()).flat()).toHaveLength(201);
+  });
+
+  it('leaves the records of a deleted post out instead of stopping', async () => {
+    const { record, sync } = createWorld();
+    record({ date: day(0), isPostDeleted: true });
+    const kept = record({ date: day(1) });
+
+    await expect(sync()).resolves.toEqual([[kept]]);
+  });
+
+  it('keeps the unread records of other brands after a sync of one brand', async () => {
+    const { record, sync } = createWorld();
+    record({ brandId: 'brand-a', date: day(0) });
+    record({ brandId: 'brand-b', date: day(0) });
+    await sync();
+    const waiting = record({ brandId: 'brand-b', date: day(1) });
+    const latest = record({ brandId: 'brand-a', date: day(5) });
+
+    await expect(sync({ brandId: 'brand-a' })).resolves.toEqual([
+      expect.not.arrayContaining([waiting]),
+    ]);
+
+    const read = (await sync()).flat();
+    expect(read).toContain(waiting);
+    expect(read).toContain(latest);
+    expect(read).toHaveLength(3);
+  });
+
+  it('resumes YouTube where it stopped after a run without it', async () => {
+    const { record, sync } = createWorld();
+    const video = record({ date: day(0), platform: 'YOUTUBE' });
+    const other = record({ date: day(4) });
+
+    await expect(sync({ isYoutubeExcluded: true })).resolves.toEqual([[other]]);
+    await expect(sync()).resolves.toEqual([[video, other]]);
+  });
+
+  it('reads again from an earlier date, and never skips to a later one', async () => {
+    const { record, sync } = createWorld();
+    record({ date: day(0) });
+    const second = record({ date: day(1) });
+    const third = record({ date: day(2) });
+    await sync();
+    const waiting = record({ date: day(3) });
+
+    await expect(sync({ since: day(1) })).resolves.toEqual([
+      [second, third, waiting],
+    ]);
+    const fifth = record({ date: day(9) });
+    await expect(sync({ since: day(8) })).resolves.toEqual([[waiting, fifth]]);
+  });
 });

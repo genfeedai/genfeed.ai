@@ -1,35 +1,60 @@
 import type { NativeThemeColors } from '@genfeedai/ui/semantic/mobile';
+import * as Apple from 'expo-apple-authentication';
 import { Redirect, useRouter } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   Image,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { LegalLinks } from '@/components/LegalLinks';
 import { borderRadius } from '@/constants';
 import { useMobileAuth } from '@/contexts/auth-context';
 import { useMobileTheme } from '@/contexts/theme-context';
 import { useThemedStyles } from '@/hooks/use-themed-styles';
 
 export default function Login() {
-  const { colors } = useMobileTheme();
+  const { colors, resolvedTheme } = useMobileTheme();
   const styles = useThemedStyles(createStyles);
-  const { isLoaded, isSignedIn, signInWithEmail, signInWithGoogle } =
-    useMobileAuth();
+  const {
+    isLoaded,
+    isSignedIn,
+    signInWithEmail,
+    signInWithApple,
+    signInWithGoogle,
+  } = useMobileAuth();
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [isAppleLoading, setIsAppleLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
 
+  const handleAppleSignIn = async () => {
+    if (!isLoaded || isAppleLoading || isLoading || isGoogleLoading) return;
+    setIsAppleLoading(true);
+    try {
+      await signInWithApple();
+    } catch {
+      Alert.alert(
+        'Apple sign-in failed',
+        'Try again or use another sign-in method.',
+      );
+    } finally {
+      setIsAppleLoading(false);
+    }
+  };
   if (isSignedIn) return <Redirect href="/welcome" />;
   const handleSignIn = async () => {
-    if (!isLoaded || isLoading) {
+    if (!isLoaded || isAppleLoading || isLoading) {
       return;
     }
 
@@ -48,7 +73,7 @@ export default function Login() {
   };
 
   const handleGoogleSignIn = async () => {
-    if (!isLoaded || isGoogleLoading || isLoading) return;
+    if (!isLoaded || isAppleLoading || isGoogleLoading || isLoading) return;
     setIsGoogleLoading(true);
     try {
       await signInWithGoogle();
@@ -63,106 +88,142 @@ export default function Login() {
   };
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container}>
       <Pressable
+        accessibilityLabel="Back"
         accessibilityRole="button"
-        disabled={isLoading || isGoogleLoading}
+        disabled={isLoading || isAppleLoading || isGoogleLoading}
         onPress={() =>
           router.canGoBack() ? router.back() : router.replace('/guest')
         }
+        style={styles.back}
       >
-        <Text style={{ color: colors.textMuted, paddingVertical: 16 }}>
-          Back to guest mode
-        </Text>
-      </Pressable>
-      <View style={styles.header}>
-        <Image
-          source={require('../../assets/images/icon.png')}
-          style={styles.logo}
+        <SymbolView
+          name="chevron.left"
+          size={22}
+          tintColor={colors.textPrimary}
         />
-        <Text style={styles.title}>Genfeed</Text>
-        <Text style={styles.subtitle}>
-          Sign in or create an account with Google.
-        </Text>
-      </View>
-
-      <View style={styles.form}>
-        <Pressable
-          disabled={isGoogleLoading || isLoading || !isLoaded}
-          onPress={handleGoogleSignIn}
-          style={[
-            styles.googleButton,
-            isGoogleLoading && styles.signInButtonDisabled,
-          ]}
-        >
-          {isGoogleLoading ? (
-            <ActivityIndicator color={colors.primaryForeground} size="small" />
-          ) : (
-            <Text style={styles.googleButtonText}>Continue with Google</Text>
-          )}
-        </Pressable>
-
-        <View style={styles.divider}>
-          <View style={styles.dividerLine} />
-          <Text style={styles.dividerText}>or</Text>
-          <View style={styles.dividerLine} />
-        </View>
-        <View style={styles.inputContainer}>
-          <Text style={styles.inputLabel}>Email</Text>
-          <TextInput
-            autoCapitalize="none"
-            editable={!isLoading}
-            keyboardType="email-address"
-            onChangeText={setEmail}
-            placeholder="Enter your email"
-            placeholderTextColor={colors.textSubtle}
-            style={styles.input}
-            value={email}
+      </Pressable>
+      <View style={styles.content}>
+        <View style={styles.header}>
+          <Image
+            source={require('../../assets/images/icon.png')}
+            style={styles.logo}
           />
+          <Text style={styles.title}>Genfeed</Text>
+          <Text style={styles.subtitle}>Sign in or create an account.</Text>
         </View>
 
-        <View style={styles.inputContainer}>
-          <Text style={styles.inputLabel}>Password</Text>
-          <TextInput
-            editable={!isLoading}
-            onChangeText={setPassword}
-            placeholder="Enter your password"
-            placeholderTextColor={colors.textSubtle}
-            secureTextEntry
-            style={styles.input}
-            value={password}
-          />
-        </View>
-
-        <Pressable
-          disabled={isGoogleLoading || isLoading || !email || !password}
-          onPress={handleSignIn}
-          style={[
-            styles.signInButton,
-
-            isLoading && styles.signInButtonDisabled,
-          ]}
-        >
-          {isLoading ? (
-            <ActivityIndicator color={colors.textPrimary} size="small" />
-          ) : (
-            <Text style={styles.signInButtonText}>Sign In</Text>
+        <View style={styles.form}>
+          {Platform.OS === 'ios' && (
+            <View
+              pointerEvents={
+                isLoading || isAppleLoading || isGoogleLoading || !isLoaded
+                  ? 'none'
+                  : 'auto'
+              }
+            >
+              <Apple.AppleAuthenticationButton
+                buttonType={Apple.AppleAuthenticationButtonType.CONTINUE}
+                buttonStyle={
+                  resolvedTheme === 'dark'
+                    ? Apple.AppleAuthenticationButtonStyle.WHITE
+                    : Apple.AppleAuthenticationButtonStyle.BLACK
+                }
+                cornerRadius={12}
+                style={{ width: '100%', height: 52 }}
+                onPress={handleAppleSignIn}
+              />
+            </View>
           )}
-        </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            disabled={
+              isGoogleLoading || isAppleLoading || isLoading || !isLoaded
+            }
+            onPress={handleGoogleSignIn}
+            style={[
+              styles.googleButton,
+              isGoogleLoading && styles.signInButtonDisabled,
+            ]}
+          >
+            {isGoogleLoading ? (
+              <ActivityIndicator
+                color={colors.primaryForeground}
+                size="small"
+              />
+            ) : (
+              <Text style={styles.googleButtonText}>Continue with Google</Text>
+            )}
+          </Pressable>
+
+          <View style={styles.divider}>
+            <View style={styles.dividerLine} />
+            <Text style={styles.dividerText}>or</Text>
+            <View style={styles.dividerLine} />
+          </View>
+          <View style={styles.inputContainer}>
+            <Text style={styles.inputLabel}>Email</Text>
+            <TextInput
+              autoCapitalize="none"
+              editable={!isLoading}
+              keyboardType="email-address"
+              onChangeText={setEmail}
+              placeholder="Enter your email"
+              placeholderTextColor={colors.textSubtle}
+              style={styles.input}
+              value={email}
+            />
+          </View>
+
+          <View style={styles.inputContainer}>
+            <Text style={styles.inputLabel}>Password</Text>
+            <TextInput
+              editable={!isLoading}
+              onChangeText={setPassword}
+              placeholder="Enter your password"
+              placeholderTextColor={colors.textSubtle}
+              secureTextEntry
+              style={styles.input}
+              value={password}
+            />
+          </View>
+
+          <Pressable
+            accessibilityRole="button"
+            disabled={
+              isGoogleLoading ||
+              isAppleLoading ||
+              isLoading ||
+              !email ||
+              !password
+            }
+            onPress={handleSignIn}
+            style={[
+              styles.signInButton,
+
+              isLoading && styles.signInButtonDisabled,
+            ]}
+          >
+            {isLoading ? (
+              <ActivityIndicator color={colors.textPrimary} size="small" />
+            ) : (
+              <Text style={styles.signInButtonText}>Sign In</Text>
+            )}
+          </Pressable>
+          <LegalLinks />
+        </View>
       </View>
-    </View>
+    </SafeAreaView>
   );
 }
 
 const createStyles = (colors: NativeThemeColors) =>
   StyleSheet.create({
     logo: { width: 64, height: 64, borderRadius: 16, marginBottom: 16 },
-    container: {
-      backgroundColor: colors.bgSecondary,
-      flex: 1,
-      justifyContent: 'center',
-      padding: 24,
-    },
+    back: { alignSelf: 'flex-start', padding: 12 },
+    container: { backgroundColor: colors.bgPrimary, flex: 1 },
+    content: { flex: 1, justifyContent: 'center', padding: 24 },
     form: {
       gap: 16,
     },

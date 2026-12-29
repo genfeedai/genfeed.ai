@@ -1,1709 +1,595 @@
 import {
-  IMAGE_MODELS,
-  type OrgIntegration,
-  REDIS_EVENTS,
-  VIDEO_MODELS,
-  type WorkflowInput,
-  type WorkflowSession,
-} from '@genfeedai/integrations';
-import { LoggerService } from '@libs/logger/logger.service';
-import { RedisService } from '@libs/redis/redis.service';
-import { HttpService } from '@nestjs/axios';
-import { Test, type TestingModule } from '@nestjs/testing';
-import { ConfigService } from '@telegram/config/config.service';
-import { TelegramBotManager } from '@telegram/services/telegram-bot-manager.service';
-import { Bot, type Context } from 'grammy';
-import { of, throwError } from 'rxjs';
-import type { Mock } from 'vitest';
+  BOT_TOKEN,
+  CHAT_ID,
+  createChatUser,
+  createTelegramBots,
+  storedIntegration,
+  USER_ID,
+} from '@telegram/services/telegram-bots.testing';
+import { telegram } from '@telegram/services/telegram-chat.testing';
 
-const { mockBot } = vi.hoisted(() => ({
-  mockBot: {
-    api: {
-      getFile: vi.fn(),
-      token: 'test-token',
+vi.mock('grammy', async (importOriginal) => {
+  const grammy = await importOriginal<typeof import('grammy')>();
+  const { telegram: chat } = await import(
+    '@telegram/services/telegram-chat.testing'
+  );
+  return {
+    ...grammy,
+    Bot: class extends grammy.Bot {
+      constructor(token: string) {
+        super(token);
+        this.api.config.use((_send, method, payload, signal) =>
+          chat.call(token, method, payload, signal),
+        );
+      }
     },
-    catch: vi.fn(),
-    command: vi.fn(),
-    on: vi.fn(),
-    start: vi.fn(),
-    stop: vi.fn(),
-    use: vi.fn(),
+  };
+});
+
+const CANCELLED = 'Cancelled. Use /workflows to start again.';
+const REFUSED = 'You are not authorized to use this bot.';
+const PHOTO_FAILED = 'Failed to process the photo. Please try again.';
+const BUSY =
+  'A workflow is running. Use /status to check progress or /cancel to abort.';
+
+const PORTRAIT = {
+  description: 'A portrait from a photo',
+  id: 'wf-portrait',
+  name: 'Portrait',
+  nodes: {
+    model: { data: { label: 'Not an input' }, type: 'generate' },
+    photo: { data: { inputType: 'image', label: 'Your photo' }, type: 'input' },
+    style: {
+      data: { defaultValue: 'cinematic', label: 'Style' },
+      type: 'input',
+    },
   },
-}));
-
-vi.mock('grammy', () => ({
-  Bot: vi.fn(function mockBotCtor() {
-    return mockBot;
-  }),
-  InlineKeyboard: vi.fn(function mockInlineKeyboardCtor() {
-    return {
-      row: vi.fn().mockReturnThis(),
-      text: vi.fn().mockReturnThis(),
-    };
-  }),
-}));
-
-type CommandHandler = (ctx: Context) => Promise<void>;
-type MiddlewareHandler = (
-  ctx: Context,
-  next: () => Promise<void>,
-) => Promise<void>;
-type ErrorHandler = (error: unknown) => void;
-
-interface FakeCtx {
-  answerCallbackQuery: Mock;
-  api: { getFile: Mock; token: string };
-  callbackQuery?: { data?: string };
-  chat?: { id: number };
-  from?: { id: number };
-  message?: {
-    text?: string;
-    photo?: Array<{ file_id: string; height: number; width: number }>;
-  };
-  reply: Mock;
-  replyWithPhoto: Mock;
-  replyWithVideo: Mock;
-}
-
-interface HttpServiceMock {
-  get: Mock;
-  patch: Mock;
-  post: Mock;
-}
-
-interface LoggerAccess {
-  logger: {
-    debug: Mock;
-    error: Mock;
-    log: Mock;
-    warn: Mock;
-  };
-}
-
-interface PollingAccess {
-  workflowExecutions: {
-    options: { pollIntervalMs?: number; pollTimeoutMs?: number };
-  };
-}
-
-interface MonitorAccess {
-  monitorWorkflowExecution(
-    orgId: string,
-    chatId: string,
-    ctx: Context,
-  ): Promise<void>;
-}
-
-const API_URL = 'http://localhost:3010';
-const CHAT_ID = '4242';
-
-function createCtx(overrides: Partial<FakeCtx> = {}): FakeCtx {
-  return {
-    answerCallbackQuery: vi.fn().mockResolvedValue(undefined),
-    api: { getFile: vi.fn(), token: 'test-token' },
-    chat: { id: 4242 },
-    from: { id: 123456 },
-    reply: vi.fn().mockResolvedValue({ message_id: 1 }),
-    replyWithPhoto: vi.fn().mockResolvedValue(undefined),
-    replyWithVideo: vi.fn().mockResolvedValue(undefined),
-    ...overrides,
-  };
-}
-
-function asContext(ctx: FakeCtx): Context {
-  return ctx as unknown as Context;
-}
-
-function makeIntegration(
-  configOverrides: Partial<OrgIntegration['config']> = {},
-): OrgIntegration {
-  return {
-    botToken: 'bot-token-123',
-    config: {
-      allowedUserIds: ['123456'],
-      ...configOverrides,
-    },
-    createdAt: new Date('2026-01-01'),
-    id: 'telegram-integration-1',
-    orgId: 'org-123',
-    platform: 'TELEGRAM',
-    status: 'ACTIVE',
-    updatedAt: new Date('2026-01-01'),
-  };
-}
-
-function makeTextInput(overrides: Partial<WorkflowInput> = {}): WorkflowInput {
-  return {
-    defaultValue: undefined,
-    inputType: 'text',
-    label: 'Prompt',
-    nodeId: 'promptNode',
-    required: true,
-    ...overrides,
-  };
-}
-
-function makeSession(
-  overrides: Partial<WorkflowSession> = {},
-): WorkflowSession {
-  return {
-    collectedInputs: new Map<string, string>(),
-    currentInputIndex: 0,
-    orgId: 'org-123',
-    requiredInputs: [],
-    startedAt: Date.now(),
-    state: 'collecting',
-    ...overrides,
-  };
-}
-
-function flush(): Promise<void> {
-  return new Promise((resolve) => setImmediate(resolve));
-}
-
-/**
- * `fetchAndAddIntegration` / `fetchAndUpdateIntegration` are `protected` — they
- * are the internals the Redis integration events delegate to. These two tests
- * drive them directly to reach the "payload cannot be normalized" branch, which
- * a well-formed Redis event cannot produce. Going through a structural view
- * (rather than a test subclass) keeps the DI-constructed instance under test.
- */
-type IntegrationFetchInternals = {
-  fetchAndAddIntegration(integrationId: string): Promise<void>;
-  fetchAndUpdateIntegration(integrationId: string): Promise<void>;
 };
+const SURPRISE = { id: 'wf-surprise', name: 'Surprise' };
 
-function integrationInternals(
-  instance: TelegramBotManager,
-): IntegrationFetchInternals {
-  return instance as unknown as IntegrationFetchInternals;
-}
+describe('Telegram bot conversations', () => {
+  let bots: ReturnType<typeof createTelegramBots>;
+  let user: ReturnType<typeof createChatUser>;
 
-describe('TelegramBotManager handlers', () => {
-  let service: TelegramBotManager;
-  let httpMock: HttpServiceMock;
-  let redisMock: { publish: Mock; subscribe: Mock; unsubscribe: Mock };
-  let configMock: { API_KEY: string; API_URL: string; get: Mock };
-  let logger: LoggerAccess['logger'];
+  const texts = (messages: Array<{ text: string }>) =>
+    messages.map(({ text }) => text);
+  /** The bot looks at a run every two seconds. */
+  const nextLook = () => vi.advanceTimersByTimeAsync(2_000);
 
-  function getCommandHandler(name: string): CommandHandler {
-    const call = mockBot.command.mock.calls.find(([cmd]) => cmd === name);
-    if (!call) {
-      throw new Error(`No handler registered for command ${name}`);
-    }
-    return call[1] as CommandHandler;
+  async function startBot(
+    config: Record<string, unknown> = { allowedUserIds: [String(USER_ID)] },
+    options?: { apiKey?: string },
+  ) {
+    bots = createTelegramBots(options);
+    bots.api.integrations.push(storedIntegration({ config }));
+    bots.api.workflows.set('org-1', [PORTRAIT, SURPRISE]);
+    await bots.manager.onModuleInit();
+    await vi.advanceTimersByTimeAsync(0);
   }
 
-  function getEventHandler(event: string): CommandHandler {
-    const call = mockBot.on.mock.calls.find(([key]) => key === event);
-    if (!call) {
-      throw new Error(`No handler registered for event ${event}`);
-    }
-    return call[1] as CommandHandler;
+  /** Pick the workflow without inputs and run it. */
+  async function runSurprise() {
+    await user.say('/workflows');
+    await user.press('Surprise');
+    return user.press('Run');
   }
 
-  function getAuthMiddleware(): MiddlewareHandler {
-    const call = mockBot.use.mock.calls[0];
-    if (!call) {
-      throw new Error('No auth middleware registered');
-    }
-    return call[0] as MiddlewareHandler;
-  }
-
-  function getErrorHandler(): ErrorHandler {
-    const call = mockBot.catch.mock.calls[0];
-    if (!call) {
-      throw new Error('No error handler registered');
-    }
-    return call[0] as ErrorHandler;
-  }
-
-  async function registerBot(
-    integration: OrgIntegration = makeIntegration(),
-  ): Promise<void> {
-    mockBot.start.mockResolvedValue(undefined);
-    mockBot.stop.mockResolvedValue(undefined);
-    await service.createBotInstance(integration);
+  async function runPortrait() {
+    await user.say('/workflows');
+    await user.press('Portrait');
+    await user.sendPhoto('small', 'large');
+    await user.say('noir');
+    return user.press('Run');
   }
 
   beforeEach(async () => {
-    configMock = {
-      API_KEY: 'test-key',
-      API_URL,
-      get: vi.fn(),
-    };
-    httpMock = {
-      get: vi.fn(),
-      patch: vi.fn(),
-      post: vi.fn(),
-    };
-    redisMock = {
-      publish: vi.fn(),
-      subscribe: vi.fn(),
-      unsubscribe: vi.fn(),
-    };
-    logger = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    };
-
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        TelegramBotManager,
-        { provide: LoggerService, useValue: logger },
-        { provide: ConfigService, useValue: configMock },
-        { provide: HttpService, useValue: httpMock },
-        { provide: RedisService, useValue: redisMock },
-      ],
-    }).compile();
-
-    service = module.get<TelegramBotManager>(TelegramBotManager);
-
-    logger = (service as unknown as LoggerAccess).logger;
-    vi.spyOn(logger, 'log').mockImplementation(() => undefined);
-    vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
-    vi.spyOn(logger, 'error').mockImplementation(() => undefined);
-    vi.spyOn(logger, 'debug').mockImplementation(() => undefined);
+    vi.useFakeTimers();
+    telegram.reset();
+    user = createChatUser();
+    await startBot();
   });
 
-  afterEach(() => {
-    vi.clearAllMocks();
-    vi.restoreAllMocks();
-    mockBot.start.mockReset();
-    mockBot.stop.mockReset();
-    mockBot.use.mockReset();
-    mockBot.command.mockReset();
-    mockBot.on.mockReset();
-    mockBot.catch.mockReset();
-    mockBot.api.getFile.mockReset();
+  afterEach(async () => {
+    await bots.manager.onModuleDestroy();
+    vi.useRealTimers();
   });
 
-  describe('start-up', () => {
-    it('starts the remaining integrations when one cannot be created', async () => {
-      const { orgId, ...fields } = makeIntegration();
-      const integration = { ...fields, organizationId: orgId };
-      httpMock.get.mockReturnValue(
-        of({ data: [{ ...integration, id: 'telegram-broken' }, integration] }),
-      );
-      vi.mocked(Bot).mockImplementationOnce(function mockRejectedToken() {
-        throw new Error('Empty token!');
-      });
-      mockBot.start.mockResolvedValue(undefined);
+  describe('who may use the bot', () => {
+    it('explains its commands to an allowed user', async () => {
+      const [help] = await user.say('/start');
 
-      await service.initialize();
-
-      expect(service.getActiveCount()).toBe(1);
+      for (const command of ['/workflows', '/settings', '/status', '/cancel']) {
+        expect(help?.text).toContain(command);
+      }
     });
-  });
 
-  describe('setup and auth middleware', () => {
-    it('warns when an integration is open to all users', async () => {
-      await registerBot(
-        makeIntegration({ allowedUserIds: [], isOpenToAllUsers: true }),
+    it('refuses everyone else, whatever they send', async () => {
+      const stranger = createChatUser({ chatId: 77, userId: 999 });
+
+      expect(texts(await stranger.say('/workflows'))).toEqual([REFUSED]);
+      expect(texts(await stranger.pressRaw('wf:wf-portrait'))).toEqual([
+        REFUSED,
+      ]);
+      expect(texts(await stranger.say('/status'))).toEqual([REFUSED]);
+    });
+
+    it('refuses a message without a sender, also on an open bot', async () => {
+      await bots.manager.onModuleDestroy();
+      await startBot({ isOpenToAllUsers: true });
+      await telegram.deliver(
+        BOT_TOKEN,
+        { chatId: CHAT_ID },
+        { text: '/start' },
       );
 
-      expect(logger.warn).toHaveBeenCalledWith(
+      expect(texts(user.shown())).toEqual([REFUSED]);
+    });
+
+    it('refuses everyone when nobody was allowed yet', async () => {
+      await bots.manager.onModuleDestroy();
+      await startBot({ allowedUserIds: [] });
+
+      expect(texts(await user.say('/start'))).toEqual([REFUSED]);
+      expect(bots.logger.warn).not.toHaveBeenCalled();
+    });
+
+    it('answers anyone on an open bot, and warns the operator', async () => {
+      await bots.manager.onModuleDestroy();
+      await startBot({ allowedUserIds: [], isOpenToAllUsers: true });
+      const stranger = createChatUser({ chatId: 77, userId: 999 });
+
+      const [help] = await stranger.say('/start');
+
+      expect(help?.text).toContain('Genfeed AI Bot');
+      expect(bots.logger.warn).toHaveBeenCalledWith(
         expect.stringContaining('open to all users'),
       );
     });
-
-    it('does not warn for an allowlisted integration', async () => {
-      await registerBot();
-
-      expect(logger.warn).not.toHaveBeenCalled();
-    });
-
-    it('rejects an unauthorized user', async () => {
-      await registerBot();
-      const middleware = getAuthMiddleware();
-      const ctx = createCtx({ from: { id: 999999 } });
-      const next = vi.fn().mockResolvedValue(undefined);
-
-      await middleware(asContext(ctx), next);
-
-      expect(ctx.reply).toHaveBeenCalledWith(
-        'You are not authorized to use this bot.',
-      );
-      expect(next).not.toHaveBeenCalled();
-    });
-
-    it('rejects a payload without a sender', async () => {
-      await registerBot();
-      const middleware = getAuthMiddleware();
-      const ctx = createCtx({ from: undefined });
-      const next = vi.fn().mockResolvedValue(undefined);
-
-      await middleware(asContext(ctx), next);
-
-      expect(ctx.reply).toHaveBeenCalledWith(
-        'You are not authorized to use this bot.',
-      );
-      expect(next).not.toHaveBeenCalled();
-    });
-
-    it('passes an allowlisted user through', async () => {
-      await registerBot();
-      const middleware = getAuthMiddleware();
-      const ctx = createCtx();
-      const next = vi.fn().mockResolvedValue(undefined);
-
-      await middleware(asContext(ctx), next);
-
-      expect(next).toHaveBeenCalledTimes(1);
-      expect(ctx.reply).not.toHaveBeenCalled();
-    });
-
-    it('logs errors routed through bot.catch', async () => {
-      await registerBot();
-      const onError = getErrorHandler();
-
-      onError(new Error('grammy blew up'));
-
-      expect(logger.error).toHaveBeenCalledWith(
-        expect.stringContaining('Error in bot telegram-integration-1'),
-        expect.objectContaining({ message: 'grammy blew up' }),
-      );
-    });
-
-    it('replies with the help text on /start', async () => {
-      await registerBot();
-      const ctx = createCtx();
-
-      await getCommandHandler('start')(asContext(ctx));
-
-      expect(ctx.reply).toHaveBeenCalledWith(
-        expect.stringContaining('Genfeed AI Bot'),
-        expect.objectContaining({ parse_mode: 'Markdown' }),
-      );
-    });
   });
 
-  describe('/workflows command', () => {
-    it('ignores updates without a chat', async () => {
-      await registerBot();
-      const ctx = createCtx({ chat: undefined });
+  describe('choosing a workflow', () => {
+    it("offers the organization's workflows as buttons", async () => {
+      bots.api.workflows.set('org-2', [{ id: 'wf-foreign', name: 'Foreign' }]);
 
-      await getCommandHandler('workflows')(asContext(ctx));
+      const [menu] = await user.say('/workflows');
 
-      expect(ctx.reply).not.toHaveBeenCalled();
+      expect(menu?.text).toContain('Select a workflow to run:');
+      expect(menu?.buttons).toEqual([
+        { data: 'wf:wf-portrait', label: 'Portrait' },
+        { data: 'wf:wf-surprise', label: 'Surprise' },
+      ]);
     });
 
-    it('refuses to start while a workflow is running', async () => {
-      await registerBot();
-      service.setSession(CHAT_ID, makeSession({ state: 'running' }));
-      const ctx = createCtx();
+    it('says when there is nothing to run', async () => {
+      bots.api.workflows.clear();
 
-      await getCommandHandler('workflows')(asContext(ctx));
-
-      expect(ctx.reply).toHaveBeenCalledWith(
-        'A workflow is running. Use /status to check progress or /cancel to abort.',
-      );
-    });
-
-    it('reports when the org has no workflows', async () => {
-      await registerBot();
-      httpMock.get.mockReturnValue(of({ data: [] }));
-      const ctx = createCtx();
-
-      await getCommandHandler('workflows')(asContext(ctx));
-
-      expect(ctx.reply).toHaveBeenCalledWith(
+      expect(texts(await user.say('/workflows'))).toEqual([
         'No workflows available for your organization.',
-      );
-      expect(service.getSession(CHAT_ID)).toBeUndefined();
+      ]);
     });
 
-    it('lists workflows and opens a selecting session', async () => {
-      await registerBot();
-      httpMock.get.mockReturnValue(
-        of({ data: [{ id: 'wf-1', name: 'Image Gen' }] }),
-      );
-      const ctx = createCtx();
+    it('offers nothing when the workflows cannot be loaded', async () => {
+      bots.api.refuse('/v1/orgs/org-1/workflows', 'api down');
 
-      await getCommandHandler('workflows')(asContext(ctx));
-
-      expect(httpMock.get).toHaveBeenCalledWith(
-        `${API_URL}/v1/orgs/org-123/workflows`,
-        undefined,
-      );
-      expect(ctx.reply).toHaveBeenCalledWith(
-        expect.stringContaining('Select a workflow to run'),
-        expect.objectContaining({ parse_mode: 'Markdown' }),
-      );
-      expect(service.getSession(CHAT_ID)?.state).toBe('selecting');
-      expect(service.getSession(CHAT_ID)?.orgId).toBe('org-123');
+      expect(texts(await user.say('/workflows'))).toEqual([
+        'No workflows available for your organization.',
+      ]);
     });
 
-    it('replies with a fallback when listing workflows fails', async () => {
-      await registerBot();
-      vi.spyOn(service, 'fetchOrgWorkflows').mockRejectedValue(
-        new Error('list failed'),
-      );
-      const ctx = createCtx();
+    it('says so when the menu could not be delivered', async () => {
+      telegram.failNext('sendMessage', 'Select a workflow');
 
-      await getCommandHandler('workflows')(asContext(ctx));
-
-      expect(logger.error).toHaveBeenCalledWith(
-        'Failed to fetch workflows:',
-        expect.objectContaining({ message: 'list failed' }),
-      );
-      expect(ctx.reply).toHaveBeenCalledWith(
+      expect(texts(await user.say('/workflows'))).toEqual([
         'Failed to load workflows. Please try again.',
-      );
-    });
-  });
-
-  describe('/status command', () => {
-    it('ignores updates without a chat', async () => {
-      await registerBot();
-      const ctx = createCtx({ chat: undefined });
-
-      await getCommandHandler('status')(asContext(ctx));
-
-      expect(ctx.reply).not.toHaveBeenCalled();
+      ]);
     });
 
-    it('reports idle when there is no session', async () => {
-      await registerBot();
-      const ctx = createCtx();
+    it('describes the chosen workflow and asks for its first input', async () => {
+      await user.say('/workflows');
 
-      await getCommandHandler('status')(asContext(ctx));
+      const shown = texts(await user.press('Portrait'));
 
-      expect(ctx.reply).toHaveBeenCalledWith(
-        expect.stringContaining('Idle - no active workflow'),
-        expect.objectContaining({ parse_mode: 'Markdown' }),
-      );
+      expect(shown).toEqual([
+        '*Portrait*\n\nA portrait from a photo\n\nThis workflow requires *2* input(s).',
+        '*Input (1/2):* Your photo\n\nPlease send a photo.',
+      ]);
+      expect(telegram.answeredPresses).toEqual(['press-1']);
     });
 
-    it('reports the selecting state', async () => {
-      await registerBot();
-      service.setSession(CHAT_ID, makeSession({ state: 'selecting' }));
-      const ctx = createCtx();
+    it('goes straight to the review when nothing has to be filled in', async () => {
+      await user.say('/workflows');
 
-      await getCommandHandler('status')(asContext(ctx));
+      const shown = await user.press('Surprise');
 
-      expect(ctx.reply).toHaveBeenCalledWith(
-        expect.stringContaining('Selecting a workflow'),
-        expect.objectContaining({ parse_mode: 'Markdown' }),
-      );
+      expect(shown[0]?.text).toContain('No description');
+      expect(shown[1]?.text).toContain('Review your inputs');
+      expect(shown[1]?.buttons.map(({ label }) => label)).toEqual([
+        'Run',
+        'Edit',
+        'Cancel',
+      ]);
     });
 
-    it('reports collecting progress', async () => {
-      await registerBot();
-      service.setSession(
-        CHAT_ID,
-        makeSession({
-          currentInputIndex: 1,
-          requiredInputs: [makeTextInput(), makeTextInput({ nodeId: 'n2' })],
-          state: 'collecting',
-        }),
-      );
-      const ctx = createCtx();
-
-      await getCommandHandler('status')(asContext(ctx));
-
-      expect(ctx.reply).toHaveBeenCalledWith(
-        expect.stringContaining('Collecting inputs (1/2)'),
-        expect.objectContaining({ parse_mode: 'Markdown' }),
-      );
-    });
-
-    it('reports the confirming state', async () => {
-      await registerBot();
-      service.setSession(CHAT_ID, makeSession({ state: 'confirming' }));
-      const ctx = createCtx();
-
-      await getCommandHandler('status')(asContext(ctx));
-
-      expect(ctx.reply).toHaveBeenCalledWith(
-        expect.stringContaining('Waiting for confirmation'),
-        expect.objectContaining({ parse_mode: 'Markdown' }),
-      );
-    });
-
-    it('reports a running workflow without an execution id', async () => {
-      await registerBot();
-      service.setSession(
-        CHAT_ID,
-        makeSession({
-          executionId: undefined,
-          state: 'running',
-          workflowName: 'Image Gen',
-        }),
-      );
-      const ctx = createCtx();
-
-      await getCommandHandler('status')(asContext(ctx));
-
-      expect(httpMock.get).not.toHaveBeenCalled();
-      expect(ctx.reply).toHaveBeenCalledWith(
-        expect.stringContaining('Running *Image Gen*'),
-        expect.objectContaining({ parse_mode: 'Markdown' }),
-      );
-    });
-
-    it('includes the live execution status when available', async () => {
-      await registerBot();
-      service.setSession(
-        CHAT_ID,
-        makeSession({
-          executionId: 'exec-1',
-          state: 'running',
-          workflowName: 'Image Gen',
-        }),
-      );
-      httpMock.get.mockReturnValue(
-        of({ data: { nodeResults: [], status: 'running' } }),
-      );
-      const ctx = createCtx();
-
-      await getCommandHandler('status')(asContext(ctx));
-
-      expect(httpMock.get).toHaveBeenCalledWith(
-        `${API_URL}/v1/internal/orgs/org-123/workflow-executions/exec-1`,
-        { headers: { Authorization: 'Bearer test-key' } },
-      );
-      expect(ctx.reply).toHaveBeenCalledWith(
-        expect.stringContaining('Running *Image Gen* (running)'),
-        expect.objectContaining({ parse_mode: 'Markdown' }),
-      );
-    });
-
-    it('falls back to the base line when the execution lookup fails', async () => {
-      await registerBot();
-      service.setSession(
-        CHAT_ID,
-        makeSession({
-          executionId: 'exec-1',
-          state: 'running',
-          workflowName: 'Image Gen',
-        }),
-      );
-      httpMock.get.mockReturnValue(throwError(() => new Error('api down')));
-      const ctx = createCtx();
-
-      await getCommandHandler('status')(asContext(ctx));
-
-      expect(logger.warn).toHaveBeenCalledWith(
-        'Failed to fetch workflow execution status',
-        expect.objectContaining({ executionId: 'exec-1' }),
-      );
-      expect(ctx.reply).toHaveBeenCalledWith(
-        expect.stringContaining('Running *Image Gen*'),
-        expect.objectContaining({ parse_mode: 'Markdown' }),
-      );
-    });
-  });
-
-  describe('/cancel command', () => {
-    it('ignores updates without a chat', async () => {
-      await registerBot();
-      const ctx = createCtx({ chat: undefined });
-
-      await getCommandHandler('cancel')(asContext(ctx));
-
-      expect(ctx.reply).not.toHaveBeenCalled();
-    });
-
-    it('reports when there is nothing to cancel', async () => {
-      await registerBot();
-      const ctx = createCtx();
-
-      await getCommandHandler('cancel')(asContext(ctx));
-
-      expect(ctx.reply).toHaveBeenCalledWith('Nothing to cancel.');
-    });
-
-    it('treats an idle session as nothing to cancel', async () => {
-      await registerBot();
-      service.setSession(CHAT_ID, makeSession({ state: 'idle' }));
-      const ctx = createCtx();
-
-      await getCommandHandler('cancel')(asContext(ctx));
-
-      expect(ctx.reply).toHaveBeenCalledWith('Nothing to cancel.');
-    });
-
-    it('cancels the running execution and clears the session', async () => {
-      await registerBot();
-      service.setSession(
-        CHAT_ID,
-        makeSession({ executionId: 'exec-1', state: 'running' }),
-      );
-      httpMock.patch.mockReturnValue(of({ data: {} }));
-      const ctx = createCtx();
-
-      await getCommandHandler('cancel')(asContext(ctx));
-
-      expect(httpMock.patch).toHaveBeenCalledWith(
-        `${API_URL}/v1/internal/orgs/org-123/workflow-executions/exec-1`,
-        { status: 'cancelled' },
-        { headers: { Authorization: 'Bearer test-key' } },
-      );
-      expect(service.getSession(CHAT_ID)).toBeUndefined();
-      expect(ctx.reply).toHaveBeenCalledWith(
-        'Cancelled. Use /workflows to start again.',
-      );
-    });
-
-    it('still clears the session when the cancel call fails', async () => {
-      await registerBot();
-      service.setSession(
-        CHAT_ID,
-        makeSession({ executionId: 'exec-1', state: 'running' }),
-      );
-      httpMock.patch.mockReturnValue(throwError(() => new Error('api down')));
-      const ctx = createCtx();
-
-      await getCommandHandler('cancel')(asContext(ctx));
-
-      expect(logger.warn).toHaveBeenCalledWith(
-        'Failed to cancel workflow execution',
-        expect.objectContaining({ executionId: 'exec-1' }),
-      );
-      expect(service.getSession(CHAT_ID)).toBeUndefined();
-      expect(ctx.reply).toHaveBeenCalledWith(
-        'Cancelled. Use /workflows to start again.',
-      );
-    });
-  });
-
-  describe('/settings command', () => {
-    it('ignores updates without a chat', async () => {
-      await registerBot();
-      const ctx = createCtx({ chat: undefined });
-
-      await getCommandHandler('settings')(asContext(ctx));
-
-      expect(ctx.reply).not.toHaveBeenCalled();
-    });
-
-    it('refuses while a workflow is running', async () => {
-      await registerBot();
-      service.setSession(CHAT_ID, makeSession({ state: 'running' }));
-      const ctx = createCtx();
-
-      await getCommandHandler('settings')(asContext(ctx));
-
-      expect(ctx.reply).toHaveBeenCalledWith(
-        'A workflow is running. Use /status to check progress or /cancel to abort.',
-      );
-    });
-
-    it('shows image and video model menus', async () => {
-      await registerBot();
-      const ctx = createCtx();
-
-      await getCommandHandler('settings')(asContext(ctx));
-
-      expect(ctx.reply).toHaveBeenCalledWith(
-        '*Image Model:*',
-        expect.objectContaining({ parse_mode: 'Markdown' }),
-      );
-      expect(ctx.reply).toHaveBeenCalledWith(
-        '*Video Model:*',
-        expect.objectContaining({ parse_mode: 'Markdown' }),
-      );
-    });
-
-    it('marks the currently selected models after configuration', async () => {
-      await registerBot();
-      const callbackHandler = getEventHandler('callback_query:data');
-
-      const configureCtx = createCtx({
-        callbackQuery: { data: `cfg:img:${IMAGE_MODELS[1]}` },
-      });
-      await callbackHandler(asContext(configureCtx));
-
-      const ctx = createCtx();
-      await getCommandHandler('settings')(asContext(ctx));
-
-      expect(ctx.reply).toHaveBeenCalledWith(
-        '*Image Model:*',
-        expect.objectContaining({ parse_mode: 'Markdown' }),
-      );
-    });
-  });
-
-  describe('callback queries', () => {
-    it('ignores callbacks without data', async () => {
-      await registerBot();
-      const ctx = createCtx({ callbackQuery: {} });
-
-      await getEventHandler('callback_query:data')(asContext(ctx));
-
-      expect(ctx.answerCallbackQuery).not.toHaveBeenCalled();
-    });
-
-    it('ignores callbacks without a chat', async () => {
-      await registerBot();
-      const ctx = createCtx({
-        callbackQuery: { data: 'confirm:run' },
-        chat: undefined,
-      });
-
-      await getEventHandler('callback_query:data')(asContext(ctx));
-
-      expect(ctx.answerCallbackQuery).not.toHaveBeenCalled();
-    });
-
-    it('cancels the flow via confirm:cancel', async () => {
-      await registerBot();
-      service.setSession(CHAT_ID, makeSession({ state: 'confirming' }));
-      const ctx = createCtx({ callbackQuery: { data: 'confirm:cancel' } });
-
-      await getEventHandler('callback_query:data')(asContext(ctx));
-
-      expect(ctx.answerCallbackQuery).toHaveBeenCalled();
-      expect(service.getSession(CHAT_ID)).toBeUndefined();
-      expect(ctx.reply).toHaveBeenCalledWith(
-        'Cancelled. Use /workflows to start again.',
-      );
-    });
-
-    it('stores the image model preference', async () => {
-      await registerBot();
-      const ctx = createCtx({
-        callbackQuery: { data: `cfg:img:${IMAGE_MODELS[1]}` },
-      });
-
-      await getEventHandler('callback_query:data')(asContext(ctx));
-
-      expect(ctx.reply).toHaveBeenCalledWith(
-        `Image model set to: *${IMAGE_MODELS[1]}*`,
-        expect.objectContaining({ parse_mode: 'Markdown' }),
-      );
-    });
-
-    it('stores the video model preference on existing settings', async () => {
-      await registerBot();
-      const handler = getEventHandler('callback_query:data');
-
-      await handler(
-        asContext(
-          createCtx({ callbackQuery: { data: `cfg:img:${IMAGE_MODELS[1]}` } }),
-        ),
-      );
-
-      const ctx = createCtx({
-        callbackQuery: { data: `cfg:vid:${VIDEO_MODELS[0]}` },
-      });
-      await handler(asContext(ctx));
-
-      expect(ctx.reply).toHaveBeenCalledWith(
-        `Video model set to: *${VIDEO_MODELS[0]}*`,
-        expect.objectContaining({ parse_mode: 'Markdown' }),
-      );
-    });
-
-    it('restarts input collection via confirm:edit', async () => {
-      await registerBot();
-      service.setSession(
-        CHAT_ID,
-        makeSession({
-          collectedInputs: new Map([['promptNode', 'old value']]),
-          currentInputIndex: 1,
-          requiredInputs: [makeTextInput()],
-          state: 'confirming',
-          workflowName: 'Image Gen',
-        }),
-      );
-      const ctx = createCtx({ callbackQuery: { data: 'confirm:edit' } });
-
-      await getEventHandler('callback_query:data')(asContext(ctx));
-
-      const session = service.getSession(CHAT_ID);
-      expect(session?.state).toBe('collecting');
-      expect(session?.currentInputIndex).toBe(0);
-      expect(session?.collectedInputs.size).toBe(0);
-      expect(ctx.reply).toHaveBeenCalledWith(
-        "Inputs cleared. Let's start over.",
-      );
-      expect(ctx.reply).toHaveBeenCalledWith(
-        expect.stringContaining('Input (1/1)'),
-        expect.objectContaining({ parse_mode: 'Markdown' }),
-      );
-    });
-
-    it('ignores confirm:edit without a session', async () => {
-      await registerBot();
-      const ctx = createCtx({ callbackQuery: { data: 'confirm:edit' } });
-
-      await getEventHandler('callback_query:data')(asContext(ctx));
-
-      expect(ctx.reply).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('workflow selection', () => {
-    it('loads the workflow and prompts for the first input', async () => {
-      await registerBot();
-      service.setSession(CHAT_ID, makeSession({ state: 'selecting' }));
-      httpMock.get.mockReturnValue(
-        of({
-          data: {
-            description: 'Makes images',
-            id: 'wf-1',
-            name: 'Image Gen',
-            nodes: {
-              promptNode: {
-                data: {
-                  defaultValue: 'a cat',
-                  inputType: 'text',
-                  label: 'Prompt',
-                  required: true,
-                },
-                type: 'input',
-              },
-            },
-          },
-        }),
-      );
-      const ctx = createCtx({ callbackQuery: { data: 'wf:wf-1' } });
-
-      await getEventHandler('callback_query:data')(asContext(ctx));
-
-      const session = service.getSession(CHAT_ID);
-      expect(session?.state).toBe('collecting');
-      expect(session?.workflowId).toBe('wf-1');
-      expect(session?.workflowName).toBe('Image Gen');
-      expect(session?.requiredInputs).toHaveLength(1);
-      expect(ctx.reply).toHaveBeenCalledWith(
-        expect.stringContaining('requires *1* input(s)'),
-        expect.objectContaining({ parse_mode: 'Markdown' }),
-      );
-      expect(ctx.reply).toHaveBeenCalledWith(
-        expect.stringContaining('type "default" to use it'),
-        expect.objectContaining({ parse_mode: 'Markdown' }),
-      );
-    });
-
-    it('prompts for a photo when the first input is an image', async () => {
-      await registerBot();
-      service.setSession(CHAT_ID, makeSession({ state: 'selecting' }));
-      httpMock.get.mockReturnValue(
-        of({
-          data: {
-            id: 'wf-2',
-            name: 'Restyle',
-            nodes: {
-              imageNode: {
-                data: { inputType: 'image', label: 'Source image' },
-                type: 'input',
-              },
-            },
-          },
-        }),
-      );
-      const ctx = createCtx({ callbackQuery: { data: 'wf:wf-2' } });
-
-      await getEventHandler('callback_query:data')(asContext(ctx));
-
-      expect(ctx.reply).toHaveBeenCalledWith(
-        expect.stringContaining('Please send a photo.'),
-        expect.objectContaining({ parse_mode: 'Markdown' }),
-      );
-    });
-
-    it('goes straight to confirmation when the workflow has no inputs', async () => {
-      await registerBot();
-      service.setSession(CHAT_ID, makeSession({ state: 'selecting' }));
-      httpMock.get.mockReturnValue(
-        of({ data: { id: 'wf-3', name: 'No Inputs' } }),
-      );
-      const ctx = createCtx({ callbackQuery: { data: 'wf:wf-3' } });
-
-      await getEventHandler('callback_query:data')(asContext(ctx));
-
-      expect(service.getSession(CHAT_ID)?.state).toBe('confirming');
-      expect(ctx.reply).toHaveBeenCalledWith(
-        expect.stringContaining('Review your inputs'),
-        expect.objectContaining({ parse_mode: 'Markdown' }),
-      );
-    });
-
-    it('does nothing when there is no session for the chat', async () => {
-      await registerBot();
-      httpMock.get.mockReturnValue(
-        of({ data: { id: 'wf-1', name: 'Image Gen' } }),
-      );
-      const ctx = createCtx({ callbackQuery: { data: 'wf:wf-1' } });
-
-      await getEventHandler('callback_query:data')(asContext(ctx));
-
-      expect(ctx.reply).not.toHaveBeenCalled();
-    });
-
-    it('replies with a fallback when the workflow lookup fails', async () => {
-      await registerBot();
-      service.setSession(CHAT_ID, makeSession({ state: 'selecting' }));
-      httpMock.get.mockReturnValue(throwError(() => new Error('not found')));
-      const ctx = createCtx({ callbackQuery: { data: 'wf:wf-1' } });
-
-      await getEventHandler('callback_query:data')(asContext(ctx));
-
-      expect(logger.error).toHaveBeenCalledWith(
-        'Failed to select workflow:',
-        expect.objectContaining({ message: 'not found' }),
-      );
-      expect(ctx.reply).toHaveBeenCalledWith(
+    it('asks to try again when the workflow cannot be loaded', async () => {
+      await user.say('/workflows');
+      bots.api.refuse('/workflows/wf-portrait', 'api down');
+
+      expect(texts(await user.press('Portrait'))).toEqual([
         'Failed to load workflow details. Please try again.',
-      );
+      ]);
+    });
+
+    it('ignores a button of an earlier, cancelled menu', async () => {
+      await user.say('/workflows');
+      await user.say('/cancel');
+
+      expect(await user.press('Portrait')).toEqual([]);
+    });
+
+    it('ignores a button it does not know', async () => {
+      expect(await user.pressRaw('unknown')).toEqual([]);
     });
   });
 
-  describe('text message collection', () => {
-    it('ignores command-like text', async () => {
-      await registerBot();
-      const ctx = createCtx({ message: { text: '/status' } });
-
-      await getEventHandler('message:text')(asContext(ctx));
-
-      expect(ctx.reply).not.toHaveBeenCalled();
+  describe('collecting inputs', () => {
+    beforeEach(async () => {
+      await user.say('/workflows');
+      await user.press('Portrait');
     });
 
-    it('ignores messages without a chat', async () => {
-      await registerBot();
-      const ctx = createCtx({ chat: undefined, message: { text: 'hello' } });
+    it('copies the largest photo into our storage, then asks for the next input', async () => {
+      const shown = texts(await user.sendPhoto('small', 'large'));
 
-      await getEventHandler('message:text')(asContext(ctx));
-
-      expect(ctx.reply).not.toHaveBeenCalled();
+      expect(shown).toEqual([
+        '*Input (2/2):* Style\n\nPlease enter a text value.\n\nDefault: `cinematic` (type "default" to use it)',
+      ]);
+      expect(bots.api.mirrored).toEqual([
+        {
+          fileUrl: `https://api.telegram.org/file/bot${BOT_TOKEN}/photos/large.jpg`,
+          organizationId: 'org-1',
+        },
+      ]);
     });
 
-    it('replies when there is no collecting session', async () => {
-      await registerBot();
-      const ctx = createCtx({ message: { text: 'hello' } });
-
-      await getEventHandler('message:text')(asContext(ctx));
-
-      expect(ctx.reply).toHaveBeenCalledWith(
-        'No active workflow. Use /workflows to start one.',
-      );
-    });
-
-    it('rejects text when an image input is expected', async () => {
-      await registerBot();
-      service.setSession(
-        CHAT_ID,
-        makeSession({
-          requiredInputs: [
-            makeTextInput({
-              inputType: 'image',
-              label: 'Photo',
-              nodeId: 'img',
-            }),
-          ],
-        }),
-      );
-      const ctx = createCtx({ message: { text: 'hello' } });
-
-      await getEventHandler('message:text')(asContext(ctx));
-
-      expect(ctx.reply).toHaveBeenCalledWith(
+    it('asks for a photo when it gets text instead', async () => {
+      expect(texts(await user.say('noir'))).toEqual([
         "I'm expecting an image, not text. Please send a photo.",
+      ]);
+    });
+
+    it('asks for text when it gets a photo instead', async () => {
+      await user.sendPhoto('large');
+
+      expect(texts(await user.sendPhoto('another'))).toEqual([
+        "I'm not expecting an image right now. Please send text.",
+      ]);
+    });
+
+    it('ignores a command it does not know instead of using it as input', async () => {
+      await user.sendPhoto('large');
+
+      expect(await user.say('/unknown')).toEqual([]);
+      expect((await user.say('/status'))[0]?.text).toContain('(1/2)');
+    });
+
+    it('ignores a photo message without a photo', async () => {
+      expect(await user.sendPhoto()).toEqual([]);
+      expect((await user.say('/status'))[0]?.text).toContain('(0/2)');
+    });
+
+    it.each([
+      ['is refused', () => bots.api.refuse('/telegram/media', 'storage down')],
+      ['returns no address', () => bots.api.reply('/telegram/media', {})],
+      ['cannot be read from Telegram', () => telegram.failNext('getFile')],
+    ])('asks for the photo again when the copy %s', async (_case, fail) => {
+      fail();
+
+      expect(texts(await user.sendPhoto('large'))).toEqual([PHOTO_FAILED]);
+      const logged = JSON.stringify(vi.mocked(bots.logger.error).mock.calls);
+      expect(logged).not.toContain(BOT_TOKEN);
+
+      bots.api.restore();
+      expect((await user.sendPhoto('large'))[0]?.text).toContain('Style');
+    });
+
+    it('shows every answer for review', async () => {
+      await user.sendPhoto('large');
+
+      const [review] = await user.say('noir');
+
+      expect(review?.text).toBe(
+        '*Review your inputs:*\n\n*Workflow:* Portrait\n\n*Your photo:* [Image uploaded]\n*Style:* noir',
       );
     });
 
-    it('collects a text input and advances to the next prompt', async () => {
-      await registerBot();
-      service.setSession(
-        CHAT_ID,
-        makeSession({
-          requiredInputs: [
-            makeTextInput(),
-            makeTextInput({ label: 'Style', nodeId: 'styleNode' }),
-          ],
-        }),
-      );
-      const ctx = createCtx({ message: { text: 'a red fox' } });
+    it('starts over on edit', async () => {
+      await user.sendPhoto('large');
+      await user.say('noir');
 
-      await getEventHandler('message:text')(asContext(ctx));
-
-      const session = service.getSession(CHAT_ID);
-      expect(session?.collectedInputs.get('promptNode')).toBe('a red fox');
-      expect(session?.currentInputIndex).toBe(1);
-      expect(ctx.reply).toHaveBeenCalledWith(
-        expect.stringContaining('Input (2/2)'),
-        expect.objectContaining({ parse_mode: 'Markdown' }),
-      );
+      expect(texts(await user.press('Edit'))).toEqual([
+        "Inputs cleared. Let's start over.",
+        '*Input (1/2):* Your photo\n\nPlease send a photo.',
+      ]);
+      await user.sendPhoto('large');
+      expect((await user.say('pastel'))[0]?.text).toContain('*Style:* pastel');
     });
 
-    it('substitutes the default value when the user types "default"', async () => {
-      await registerBot();
-      service.setSession(
-        CHAT_ID,
-        makeSession({
-          requiredInputs: [makeTextInput({ defaultValue: 'a blue whale' })],
-        }),
-      );
-      const ctx = createCtx({ message: { text: 'Default' } });
+    it('drops everything on cancel', async () => {
+      await user.sendPhoto('large');
+      await user.say('noir');
 
-      await getEventHandler('message:text')(asContext(ctx));
+      expect(texts(await user.press('Cancel'))).toEqual([CANCELLED]);
+      expect(await user.press('Edit')).toEqual([]);
+      expect(texts(await user.press('Run'))).toEqual([
+        'No workflow selected. Use /workflows to start.',
+      ]);
+      expect(bots.api.executions).toEqual([]);
+    });
+  });
+
+  it('points to /workflows when nothing was started', async () => {
+    expect(texts(await user.say('hello'))).toEqual([
+      'No active workflow. Use /workflows to start one.',
+    ]);
+    expect(texts(await user.sendPhoto('large'))).toEqual([
+      'No active input collection. Use /workflows to start.',
+    ]);
+  });
+
+  it('keeps the conversations of two chats apart', async () => {
+    const elsewhere = createChatUser({ chatId: 77 });
+    await user.say('/workflows');
+    await user.press('Portrait');
+
+    expect((await elsewhere.say('/status'))[0]?.text).toContain('Idle');
+  });
+
+  describe('running a workflow', () => {
+    it('runs with the collected inputs and delivers what came out', async () => {
+      const [started] = await runPortrait();
+
+      expect(started?.text).toContain('Running *Portrait*');
+      expect(bots.api.executions).toMatchObject([
+        {
+          inputValues: {
+            photo: 'https://cdn.test/org-1/photo.jpg',
+            style: 'noir',
+          },
+          organizationId: 'org-1',
+          workflowId: 'wf-portrait',
+        },
+      ]);
+      expect(bots.api.executions[0]?.metadata).toBeUndefined();
+
+      await nextLook();
+      expect(user.shown().at(-1)).toEqual(started);
+
+      bots.api.finishRun([
+        { caption: 'You, noir', imageUrl: 'https://cdn.test/a.png' },
+        { imageUrl: 'https://cdn.test/b.png' },
+        { videoUrl: 'https://cdn.test/c.mp4' },
+        { caption: 'Moving', videoUrl: 'https://cdn.test/d.mp4' },
+        { text: 'A short story' },
+        { audioUrl: 'https://cdn.test/e.mp3' },
+      ]);
+      await nextLook();
 
       expect(
-        service.getSession(CHAT_ID)?.collectedInputs.get('promptNode'),
-      ).toBe('a blue whale');
-    });
-
-    it('shows the confirmation summary after the last input', async () => {
-      await registerBot();
-      service.setSession(
-        CHAT_ID,
-        makeSession({
-          collectedInputs: new Map([['img', 'https://cdn/img.png']]),
-          currentInputIndex: 1,
-          requiredInputs: [
-            makeTextInput({
-              inputType: 'image',
-              label: 'Photo',
-              nodeId: 'img',
-            }),
-            makeTextInput(),
-          ],
-          workflowName: 'Image Gen',
-        }),
-      );
-      const ctx = createCtx({ message: { text: 'a red fox' } });
-
-      await getEventHandler('message:text')(asContext(ctx));
-
-      const session = service.getSession(CHAT_ID);
-      expect(session?.state).toBe('confirming');
-      const summary = ctx.reply.mock.calls
-        .map(([text]) => String(text))
-        .find((text) => text.includes('Review your inputs'));
-      expect(summary).toContain('[Image uploaded]');
-      expect(summary).toContain('a red fox');
-    });
-  });
-
-  describe('photo message collection', () => {
-    const photoMessage = {
-      photo: [
-        { file_id: 'small', height: 90, width: 90 },
-        { file_id: 'large', height: 800, width: 800 },
-      ],
-    };
-
-    function imageSession(
-      overrides: Partial<WorkflowSession> = {},
-    ): WorkflowSession {
-      return makeSession({
-        requiredInputs: [
-          makeTextInput({ inputType: 'image', label: 'Photo', nodeId: 'img' }),
-        ],
-        ...overrides,
-      });
-    }
-
-    it('ignores messages without a chat', async () => {
-      await registerBot();
-      const ctx = createCtx({ chat: undefined, message: photoMessage });
-
-      await getEventHandler('message:photo')(asContext(ctx));
-
-      expect(ctx.reply).not.toHaveBeenCalled();
-    });
-
-    it('replies when there is no collecting session', async () => {
-      await registerBot();
-      const ctx = createCtx({ message: photoMessage });
-
-      await getEventHandler('message:photo')(asContext(ctx));
-
-      expect(ctx.reply).toHaveBeenCalledWith(
-        'No active input collection. Use /workflows to start.',
-      );
-    });
-
-    it('rejects a photo when a text input is expected', async () => {
-      await registerBot();
-      service.setSession(
-        CHAT_ID,
-        makeSession({ requiredInputs: [makeTextInput()] }),
-      );
-      const ctx = createCtx({ message: photoMessage });
-
-      await getEventHandler('message:photo')(asContext(ctx));
-
-      expect(ctx.reply).toHaveBeenCalledWith(
-        "I'm not expecting an image right now. Please send text.",
-      );
-    });
-
-    it('ignores an update without photos', async () => {
-      await registerBot();
-      service.setSession(CHAT_ID, imageSession());
-      const ctx = createCtx({ message: { photo: [] } });
-
-      await getEventHandler('message:photo')(asContext(ctx));
-
-      expect(ctx.reply).not.toHaveBeenCalled();
-    });
-
-    it('mirrors the best photo and stores its durable URL', async () => {
-      await registerBot();
-      service.setSession(CHAT_ID, imageSession());
-      httpMock.post.mockReturnValue(
-        of({ data: { data: { url: 'https://cdn.genfeed.ai/mirrored.png' } } }),
-      );
-      const ctx = createCtx({ message: photoMessage });
-      ctx.api.getFile.mockResolvedValue({ file_path: 'photos/large.jpg' });
-
-      await getEventHandler('message:photo')(asContext(ctx));
-
-      expect(ctx.api.getFile).toHaveBeenCalledWith('large');
-      expect(httpMock.post).toHaveBeenCalledWith(
-        `${API_URL}/v1/internal/integrations/telegram/media`,
+        user
+          .shown()
+          .slice(-6)
+          .map(({ kind, mediaUrl, text }) => ({ kind, mediaUrl, text })),
+      ).toEqual([
         {
-          fileUrl:
-            'https://api.telegram.org/file/bottest-token/photos/large.jpg',
-          organizationId: 'org-123',
+          kind: 'photo',
+          mediaUrl: 'https://cdn.test/a.png',
+          text: 'You, noir',
         },
-        { headers: { Authorization: 'Bearer test-key' } },
-      );
-      const session = service.getSession(CHAT_ID);
-      expect(session?.collectedInputs.get('img')).toBe(
-        'https://cdn.genfeed.ai/mirrored.png',
-      );
-      expect(session?.state).toBe('confirming');
-    });
-
-    it('omits the auth header when no API key is configured', async () => {
-      await registerBot();
-      configMock.API_KEY = '';
-      service.setSession(CHAT_ID, imageSession());
-      httpMock.post.mockReturnValue(
-        of({ data: { data: { url: 'https://cdn.genfeed.ai/mirrored.png' } } }),
-      );
-      const ctx = createCtx({ message: photoMessage });
-      ctx.api.getFile.mockResolvedValue({ file_path: 'photos/large.jpg' });
-
-      await getEventHandler('message:photo')(asContext(ctx));
-
-      expect(httpMock.post).toHaveBeenCalledWith(
-        `${API_URL}/v1/internal/integrations/telegram/media`,
-        expect.objectContaining({ organizationId: 'org-123' }),
-        { headers: undefined },
-      );
-    });
-
-    it('fails gracefully when the mirror endpoint returns no URL', async () => {
-      await registerBot();
-      service.setSession(CHAT_ID, imageSession());
-      httpMock.post.mockReturnValue(of({ data: { data: {} } }));
-      const ctx = createCtx({ message: photoMessage });
-      ctx.api.getFile.mockResolvedValue({ file_path: 'photos/large.jpg' });
-
-      await getEventHandler('message:photo')(asContext(ctx));
-
-      expect(ctx.reply).toHaveBeenCalledWith(
-        'Failed to process the photo. Please try again.',
-      );
-      expect(service.getSession(CHAT_ID)?.collectedInputs.size).toBe(0);
-    });
-
-    it('fails gracefully when the mirror request throws', async () => {
-      await registerBot();
-      service.setSession(CHAT_ID, imageSession());
-      httpMock.post.mockReturnValue(throwError(() => new Error('mirror down')));
-      const ctx = createCtx({ message: photoMessage });
-      ctx.api.getFile.mockResolvedValue({ file_path: 'photos/large.jpg' });
-
-      await getEventHandler('message:photo')(asContext(ctx));
-
-      expect(logger.error).toHaveBeenCalledWith(
-        'Failed to mirror Telegram file:',
-        expect.objectContaining({ message: 'mirror down' }),
-      );
-      expect(ctx.reply).toHaveBeenCalledWith(
-        'Failed to process the photo. Please try again.',
-      );
-    });
-
-    it('fails gracefully when the session has no org', async () => {
-      await registerBot();
-      service.setSession(CHAT_ID, imageSession({ orgId: undefined }));
-      const ctx = createCtx({ message: photoMessage });
-      ctx.api.getFile.mockResolvedValue({ file_path: 'photos/large.jpg' });
-
-      await getEventHandler('message:photo')(asContext(ctx));
-
-      expect(httpMock.post).not.toHaveBeenCalled();
-      expect(ctx.reply).toHaveBeenCalledWith(
-        'Failed to process the photo. Please try again.',
-      );
-    });
-
-    it('fails gracefully when the Telegram file lookup throws', async () => {
-      await registerBot();
-      service.setSession(CHAT_ID, imageSession());
-      const ctx = createCtx({ message: photoMessage });
-      ctx.api.getFile.mockRejectedValue(new Error('telegram down'));
-
-      await getEventHandler('message:photo')(asContext(ctx));
-
-      expect(logger.error).toHaveBeenCalledWith(
-        'Failed to handle photo:',
-        expect.objectContaining({ message: expect.any(String) }),
-      );
-      expect(ctx.reply).toHaveBeenCalledWith(
-        'Failed to process the photo. Please try again.',
-      );
-    });
-  });
-
-  describe('running workflows', () => {
-    function confirmedSession(
-      overrides: Partial<WorkflowSession> = {},
-    ): WorkflowSession {
-      return makeSession({
-        collectedInputs: new Map([['promptNode', 'a red fox']]),
-        currentInputIndex: 1,
-        requiredInputs: [makeTextInput()],
-        state: 'confirming',
-        workflowId: 'wf-1',
-        workflowName: 'Image Gen',
-        ...overrides,
-      });
-    }
-
-    function mockExecution(
-      status: string,
-      extras: Record<string, unknown> = {},
-    ) {
-      httpMock.post.mockReturnValue(
-        of({
-          data: { executionId: 'exec-1', nodeResults: [], status: 'running' },
-        }),
-      );
-      httpMock.get.mockReturnValue(
-        of({
-          data: { executionId: 'exec-1', nodeResults: [], status, ...extras },
-        }),
-      );
-    }
-
-    it('replies when no workflow is selected', async () => {
-      await registerBot();
-      const ctx = createCtx({ callbackQuery: { data: 'confirm:run' } });
-
-      await getEventHandler('callback_query:data')(asContext(ctx));
-
-      expect(ctx.reply).toHaveBeenCalledWith(
-        'No workflow selected. Use /workflows to start.',
-      );
-    });
-
-    it('runs the workflow and delivers an image output', async () => {
-      await registerBot();
-      service.setSession(CHAT_ID, confirmedSession());
-      mockExecution('completed', {
-        nodeResults: [
-          {
-            output: {
-              caption: 'A red fox',
-              imageUrl: 'https://cdn.genfeed.ai/fox.png',
-            },
-            status: 'completed',
-          },
-        ],
-      });
-      const ctx = createCtx({ callbackQuery: { data: 'confirm:run' } });
-
-      await getEventHandler('callback_query:data')(asContext(ctx));
-      await flush();
-
-      expect(httpMock.post).toHaveBeenCalledWith(
-        `${API_URL}/v1/internal/orgs/org-123/workflow-executions`,
         {
-          inputValues: { promptNode: 'a red fox' },
-          metadata: undefined,
-          workflowId: 'wf-1',
+          kind: 'photo',
+          mediaUrl: 'https://cdn.test/b.png',
+          text: 'Generated image',
         },
-        { headers: { Authorization: 'Bearer test-key' } },
-      );
-      expect(ctx.replyWithPhoto).toHaveBeenCalledWith(
-        'https://cdn.genfeed.ai/fox.png',
-        { caption: 'A red fox' },
-      );
-      expect(service.getSession(CHAT_ID)).toBeUndefined();
+        {
+          kind: 'video',
+          mediaUrl: 'https://cdn.test/c.mp4',
+          text: 'Generated video',
+        },
+        { kind: 'video', mediaUrl: 'https://cdn.test/d.mp4', text: 'Moving' },
+        { kind: 'text', mediaUrl: undefined, text: 'A short story' },
+        {
+          kind: 'text',
+          mediaUrl: undefined,
+          text: 'https://cdn.test/e.mp3',
+        },
+      ]);
+      expect((await user.say('/status'))[0]?.text).toContain('Idle');
     });
 
-    it('passes stored model preferences as execution metadata', async () => {
-      await registerBot();
-      const handler = getEventHandler('callback_query:data');
-      await handler(
-        asContext(
-          createCtx({ callbackQuery: { data: `cfg:img:${IMAGE_MODELS[1]}` } }),
-        ),
-      );
+    it('uses the default when the user types "default"', async () => {
+      await user.say('/workflows');
+      await user.press('Portrait');
+      await user.sendPhoto('large');
+      await user.say('Default');
+      await user.press('Run');
 
-      service.setSession(CHAT_ID, confirmedSession());
-      mockExecution('completed');
-      const ctx = createCtx({ callbackQuery: { data: 'confirm:run' } });
-
-      await handler(asContext(ctx));
-      await flush();
-
-      expect(httpMock.post).toHaveBeenCalledWith(
-        `${API_URL}/v1/internal/orgs/org-123/workflow-executions`,
-        expect.objectContaining({
-          metadata: {
-            imageModel: IMAGE_MODELS[1],
-            videoModel: VIDEO_MODELS[0],
-          },
-        }),
-        { headers: { Authorization: 'Bearer test-key' } },
-      );
+      expect(bots.api.executions[0]?.inputValues.style).toBe('cinematic');
     });
 
-    it('delivers video, text and bare-url outputs', async () => {
-      await registerBot();
-      service.setSession(CHAT_ID, confirmedSession());
-      mockExecution('completed', {
-        nodeResults: [
-          {
-            output: { videoUrl: 'https://cdn.genfeed.ai/clip.mp4' },
-            status: 'completed',
-          },
-          {
-            output: { text: 'All done!' },
-            status: 'completed',
-          },
-        ],
-      });
-      const ctx = createCtx({ callbackQuery: { data: 'confirm:run' } });
+    it('says so when a run produced nothing to show', async () => {
+      await runSurprise();
+      bots.api.finishRun([]);
+      await nextLook();
 
-      await getEventHandler('callback_query:data')(asContext(ctx));
-      await flush();
-
-      expect(ctx.replyWithVideo).toHaveBeenCalledWith(
-        'https://cdn.genfeed.ai/clip.mp4',
-        { caption: 'Generated video' },
-      );
-      expect(ctx.reply).toHaveBeenCalledWith('All done!');
-    });
-
-    it('reports success when the execution produced no outputs', async () => {
-      await registerBot();
-      service.setSession(CHAT_ID, confirmedSession());
-      mockExecution('completed');
-      const ctx = createCtx({ callbackQuery: { data: 'confirm:run' } });
-
-      await getEventHandler('callback_query:data')(asContext(ctx));
-      await flush();
-
-      expect(ctx.reply).toHaveBeenCalledWith(
+      expect(user.shown().at(-1)?.text).toBe(
         'Workflow completed successfully.',
       );
-      expect(service.getSession(CHAT_ID)).toBeUndefined();
     });
 
-    it('classifies an unknown execution error when the workflow fails', async () => {
-      await registerBot();
-      service.setSession(CHAT_ID, confirmedSession());
-      mockExecution('failed', { error: 'GPU pool exhausted' });
-      const ctx = createCtx({ callbackQuery: { data: 'confirm:run' } });
+    it('explains a failed run without leaking what the provider said', async () => {
+      await runSurprise();
+      bots.api.finishRun([], 'failed', 'HTTP 429 Bearer private-token');
+      await nextLook();
 
-      await getEventHandler('callback_query:data')(asContext(ctx));
-      await flush();
-
-      expect(ctx.reply).toHaveBeenCalledWith(
-        expect.stringContaining('Run failed'),
-      );
-      expect(JSON.stringify(ctx.reply.mock.calls)).not.toContain(
-        'GPU pool exhausted',
-      );
-      expect(service.getSession(CHAT_ID)).toBeUndefined();
-    });
-
-    it('uses the fallback message when a failed execution has no error', async () => {
-      await registerBot();
-      service.setSession(CHAT_ID, confirmedSession());
-      mockExecution('failed');
-      const ctx = createCtx({ callbackQuery: { data: 'confirm:run' } });
-
-      await getEventHandler('callback_query:data')(asContext(ctx));
-      await flush();
-
-      expect(ctx.reply).toHaveBeenCalledWith(
-        expect.stringContaining('Run failed'),
-      );
-    });
-
-    it('clears the session silently when the execution was cancelled', async () => {
-      await registerBot();
-      service.setSession(CHAT_ID, confirmedSession());
-      mockExecution('cancelled');
-      const ctx = createCtx({ callbackQuery: { data: 'confirm:run' } });
-
-      await getEventHandler('callback_query:data')(asContext(ctx));
-      await flush();
-
-      expect(service.getSession(CHAT_ID)).toBeUndefined();
-      expect(ctx.replyWithPhoto).not.toHaveBeenCalled();
-    });
-
-    it('sends classified provider failures without raw credentials', async () => {
-      await registerBot();
-      service.setSession(CHAT_ID, confirmedSession());
-      mockExecution('failed', { error: 'HTTP 429 Bearer private-token' });
-      const ctx = createCtx({ callbackQuery: { data: 'confirm:run' } });
-      await getEventHandler('callback_query:data')(asContext(ctx));
-      await flush();
-      expect(ctx.reply).toHaveBeenCalledWith(
+      expect(user.shown().at(-1)?.text).toBe(
         'Provider rate limited\nThe model provider asked us to slow down.\nWait a moment, then retry the message.',
       );
-      expect(JSON.stringify(ctx.reply.mock.calls)).not.toContain(
-        'private-token',
-      );
-      expect(service.getSession(CHAT_ID)).toBeUndefined();
+      expect((await user.say('/status'))[0]?.text).toContain('Idle');
     });
 
-    it('polls until the execution reaches a terminal status', async () => {
-      await registerBot();
-      (
-        service as unknown as PollingAccess
-      ).workflowExecutions.options.pollIntervalMs = 1;
-      service.setSession(CHAT_ID, confirmedSession());
-      httpMock.post.mockReturnValue(
-        of({
-          data: { executionId: 'exec-1', nodeResults: [], status: 'running' },
-        }),
-      );
-      httpMock.get
-        .mockReturnValueOnce(
-          of({ data: { nodeResults: [], status: 'running' } }),
-        )
-        .mockReturnValue(
-          of({ data: { nodeResults: [], status: 'completed' } }),
-        );
-      const ctx = createCtx({ callbackQuery: { data: 'confirm:run' } });
+    it('reports a failed run that gave no reason', async () => {
+      const [started] = await runSurprise();
+      bots.api.finishRun([], 'failed');
+      await nextLook();
 
-      await getEventHandler('callback_query:data')(asContext(ctx));
-      await vi.waitFor(() => {
-        expect(ctx.reply).toHaveBeenCalledWith(
-          'Workflow completed successfully.',
-        );
-      });
-
-      expect(httpMock.get.mock.calls.length).toBeGreaterThanOrEqual(2);
+      expect(user.shown().at(-1)).not.toEqual(started);
+      expect(user.shown().at(-1)?.text).toMatch(/\S+\n\S+/);
     });
 
-    it('tells the user the workflow is still running when polling times out', async () => {
-      await registerBot();
-      (
-        service as unknown as PollingAccess
-      ).workflowExecutions.options.pollTimeoutMs = -1;
-      service.setSession(CHAT_ID, confirmedSession());
-      httpMock.post.mockReturnValue(
-        of({
-          data: { executionId: 'exec-1', nodeResults: [], status: 'running' },
-        }),
+    it('stays silent about a run that was cancelled elsewhere', async () => {
+      const [started] = await runSurprise();
+      bots.api.finishRun([], 'cancelled');
+      await nextLook();
+
+      expect(user.shown().at(-1)).toEqual(started);
+      expect((await user.say('/status'))[0]?.text).toContain('Idle');
+    });
+
+    it('reports it when the API refuses the run', async () => {
+      bots.api.refuse(
+        '/workflow-executions',
+        'agent-error:{"source":"network","message":"opaque transport envelope"}',
       );
-      const ctx = createCtx({ callbackQuery: { data: 'confirm:run' } });
 
-      await getEventHandler('callback_query:data')(asContext(ctx));
-      await flush();
+      const shown = await runSurprise();
 
-      expect(ctx.reply).toHaveBeenCalledWith(
+      expect(shown[1]?.text).toContain('Connection interrupted');
+      expect((await user.say('/status'))[0]?.text).toContain('Idle');
+    });
+
+    it('reports it when the API starts no run', async () => {
+      bots.api.reply('/workflow-executions', { data: {} });
+
+      const shown = await runSurprise();
+
+      expect(shown[1]?.text).toContain('Run failed');
+      expect((await user.say('/status'))[0]?.text).toContain('Idle');
+    });
+
+    it('reports it when the run can no longer be followed', async () => {
+      await runSurprise();
+      bots.api.refuse('/workflow-executions/', 'api down');
+      await nextLook();
+
+      expect(user.shown().at(-1)?.text).toContain('Run failed');
+      expect((await user.say('/status'))[0]?.text).toContain('Idle');
+    });
+
+    it('tells the user after five minutes that the run goes on', async () => {
+      await runSurprise();
+      await vi.advanceTimersByTimeAsync(5 * 60_000);
+
+      expect(user.shown().at(-1)?.text).toBe(
         'Workflow is still running. Use /status to check progress.',
       );
-      expect(service.getSession(CHAT_ID)).toBeDefined();
+      expect((await user.say('/status'))[0]?.text).toContain(
+        'Running *Surprise* (running) - 5m 0s',
+      );
     });
 
-    it('reports a failure when monitoring throws unexpectedly', async () => {
-      await registerBot();
-      service.setSession(CHAT_ID, confirmedSession());
-      httpMock.post.mockReturnValue(
-        of({
-          data: { executionId: 'exec-1', nodeResults: [], status: 'running' },
-        }),
-      );
-      httpMock.get.mockReturnValue(throwError(() => new Error('api down')));
-      const ctx = createCtx({ callbackQuery: { data: 'confirm:run' } });
+    it('starts nothing else and changes no settings meanwhile', async () => {
+      await runSurprise();
 
-      await getEventHandler('callback_query:data')(asContext(ctx));
-      await flush();
-
-      expect(logger.error).toHaveBeenCalledWith(
-        'Failed while monitoring workflow execution:',
-        expect.objectContaining({ message: 'api down' }),
-      );
-      expect(ctx.reply).toHaveBeenCalledWith(
-        expect.stringContaining('Run failed'),
-      );
-      expect(service.getSession(CHAT_ID)).toBeUndefined();
+      expect(texts(await user.say('/workflows'))).toEqual([BUSY]);
+      expect(texts(await user.say('/settings'))).toEqual([BUSY]);
     });
 
-    it('fails the run when no execution id is returned', async () => {
-      await registerBot();
-      service.setSession(CHAT_ID, confirmedSession());
-      httpMock.post.mockReturnValue(
-        of({ data: { nodeResults: [], status: 'running' } }),
-      );
-      const ctx = createCtx({ callbackQuery: { data: 'confirm:run' } });
+    it('cancels the run at the API', async () => {
+      await runSurprise();
 
-      await getEventHandler('callback_query:data')(asContext(ctx));
-
-      expect(logger.error).toHaveBeenCalledWith(
-        'Failed to execute workflow:',
-        expect.objectContaining({ message: expect.any(String) }),
-      );
-      expect(ctx.reply).toHaveBeenCalledWith(
-        expect.stringContaining('Run failed'),
-      );
-      expect(service.getSession(CHAT_ID)).toBeUndefined();
+      expect(texts(await user.say('/cancel'))).toEqual([CANCELLED]);
+      expect(bots.api.executions[0]?.status).toBe('cancelled');
+      expect((await user.say('/status'))[0]?.text).toContain('Idle');
     });
 
-    it('fails the run when the execution request throws', async () => {
-      await registerBot();
-      service.setSession(CHAT_ID, confirmedSession());
-      httpMock.post.mockReturnValue(
-        throwError(
-          () =>
-            new Error(
-              'agent-error:{"source":"network","message":"opaque transport envelope"}',
-            ),
-        ),
-      );
-      const ctx = createCtx({ callbackQuery: { data: 'confirm:run' } });
+    it('lets go of the run when the API cannot cancel it', async () => {
+      await runSurprise();
+      bots.api.refuse('/workflow-executions/', 'api down');
 
-      await getEventHandler('callback_query:data')(asContext(ctx));
-
-      expect(ctx.reply).toHaveBeenCalledWith(
-        expect.stringContaining('Connection interrupted'),
-      );
-      expect(service.getSession(CHAT_ID)).toBeUndefined();
-    });
-
-    it('returns without monitoring when the session lacks an execution id', async () => {
-      await registerBot();
-      const ctx = createCtx();
-
-      await (service as unknown as MonitorAccess).monitorWorkflowExecution(
-        'org-123',
-        'missing-chat',
-        asContext(ctx),
-      );
-
-      expect(httpMock.get).not.toHaveBeenCalled();
-      expect(ctx.reply).not.toHaveBeenCalled();
+      expect(texts(await user.say('/cancel'))).toEqual([CANCELLED]);
+      expect(texts(await user.say('/cancel'))).toEqual(['Nothing to cancel.']);
     });
   });
 
-  describe('Redis event plumbing', () => {
-    it('ignores malformed Redis payloads and only subscribes once', async () => {
-      const handlers = new Map<string, (message: unknown) => void>();
-      redisMock.subscribe.mockImplementation(
-        (channel: string, handler: (message: unknown) => void) => {
-          handlers.set(channel, handler);
-        },
-      );
-      httpMock.get.mockReturnValue(of({ data: [] }));
+  describe('status', () => {
+    const status = async () => (await user.say('/status'))[0]?.text;
 
-      await service.initialize();
-      await service.initialize();
-
-      expect(redisMock.subscribe).toHaveBeenCalledTimes(3);
-
-      handlers.get(REDIS_EVENTS.INTEGRATION_CREATED)?.('not-an-object');
-      handlers.get(REDIS_EVENTS.INTEGRATION_CREATED)?.({
-        platform: 'TELEGRAM',
-      });
-      await flush();
-
-      // Only the two initialize() calls hit the API — malformed events do not.
-      expect(httpMock.get).toHaveBeenCalledTimes(2);
+    it('follows the conversation', async () => {
+      expect(await status()).toContain('Idle - no active workflow');
+      await user.say('/workflows');
+      expect(await status()).toContain('Selecting a workflow');
+      await user.press('Portrait');
+      await vi.advanceTimersByTimeAsync(65_000);
+      expect(await status()).toContain('Collecting inputs (0/2) - 1m 5s');
+      await user.sendPhoto('large');
+      await user.say('noir');
+      await vi.advanceTimersByTimeAsync(2 * 60 * 60_000);
+      expect(await status()).toContain('Waiting for confirmation - 2h 1m');
     });
 
-    it('warns when a created integration payload cannot be normalized', async () => {
-      httpMock.get.mockReturnValue(of({ data: null }));
+    it('leaves out the live state when the API does not answer', async () => {
+      await runSurprise();
+      bots.api.refuse('/workflow-executions/', 'api down');
 
-      await integrationInternals(service).fetchAndAddIntegration('int-1');
-
-      expect(logger.warn).toHaveBeenCalledWith(
-        'Unable to normalize Telegram integration payload: int-1',
-      );
-      expect(service.getActiveCount()).toBe(0);
-    });
-
-    it('warns when an updated integration payload cannot be normalized', async () => {
-      httpMock.get.mockReturnValue(of({ data: null }));
-
-      await integrationInternals(service).fetchAndUpdateIntegration('int-1');
-
-      expect(logger.warn).toHaveBeenCalledWith(
-        'Unable to normalize Telegram integration payload: int-1',
-      );
-    });
-
-    it('logs when a Redis event handler fails downstream', async () => {
-      const handlers = new Map<string, (message: unknown) => void>();
-      redisMock.subscribe.mockImplementation(
-        (channel: string, handler: (message: unknown) => void) => {
-          handlers.set(channel, handler);
-        },
-      );
-      httpMock.get.mockReturnValue(of({ data: [] }));
-
-      await service.initialize();
-
-      vi.spyOn(service, 'handleRedisEvent').mockRejectedValue(
-        new Error('handler blew up'),
-      );
-
-      handlers.get(REDIS_EVENTS.INTEGRATION_DELETED)?.({
-        integrationId: 'int-1',
-        platform: 'TELEGRAM',
-      });
-      await flush();
-
-      expect(logger.error).toHaveBeenCalledWith(
-        'Failed to handle Redis integration event',
-        expect.objectContaining({ message: 'handler blew up' }),
-      );
+      expect(await status()).toContain('Running *Surprise* - 0s');
     });
   });
 
-  describe('lifecycle hooks', () => {
-    it('initializes on module init and shuts down on module destroy', async () => {
-      httpMock.get.mockReturnValue(of({ data: [] }));
+  describe('settings', () => {
+    it('marks the chosen models and uses them for the next run', async () => {
+      const menus = await user.say('/settings');
+      expect(texts(menus)).toEqual(['*Image Model:*', '*Video Model:*']);
+      expect(menus[0]?.buttons[0]?.label).toBe('[flux-dev]');
+      expect(menus[1]?.buttons[0]?.label).toBe('[luma-dream-machine]');
 
-      await service.onModuleInit();
-      expect(logger.log).toHaveBeenCalledWith(
-        'Telegram Bot Manager initialized with 0 bots',
-      );
+      expect(texts(await user.press('sdxl'))).toEqual([
+        'Image model set to: *sdxl*',
+      ]);
+      expect(texts(await user.press('kling-ai'))).toEqual([
+        'Video model set to: *kling-ai*',
+      ]);
 
-      await service.onModuleDestroy();
-      expect(logger.log).toHaveBeenCalledWith(
-        'Shutting down Telegram Bot Manager',
+      const labels = (await user.say('/settings')).flatMap(({ buttons }) =>
+        buttons.map(({ label }) => label),
       );
+      expect(labels.filter((label) => label.startsWith('['))).toEqual([
+        '[sdxl]',
+        '[kling-ai]',
+      ]);
+
+      await runSurprise();
+      expect(bots.api.executions[0]?.metadata).toEqual({
+        imageModel: 'sdxl',
+        videoModel: 'kling-ai',
+      });
     });
 
-    it('rethrows when initialization fails before fetching integrations', async () => {
-      redisMock.subscribe.mockRejectedValue(new Error('redis down'));
+    it('keeps the default image model when only the video model was chosen', async () => {
+      await user.say('/settings');
+      await user.press('runway-gen3');
+      await runSurprise();
 
-      await expect(service.initialize()).rejects.toThrow('redis down');
-      expect(logger.error).toHaveBeenCalledWith(
-        'Failed to initialize Telegram Bot Manager:',
-        expect.objectContaining({ message: 'redis down' }),
-      );
+      expect(bots.api.executions[0]?.metadata).toEqual({
+        imageModel: 'flux-dev',
+        videoModel: 'runway-gen3',
+      });
     });
+  });
 
-    it('warns when no API key is configured while fetching integrations', async () => {
-      configMock.API_KEY = '';
-      httpMock.get.mockReturnValue(of({ data: [] }));
+  it('keeps answering after one of its replies could not be delivered', async () => {
+    telegram.failNext('sendMessage', 'Your status');
 
-      await service.fetchActiveIntegrations();
-
-      expect(logger.warn).toHaveBeenCalledWith(
-        'API_KEY not configured; internal integrations request may fail',
-      );
-    });
+    expect(await user.say('/status')).toEqual([]);
+    expect((await user.say('/status'))[0]?.text).toContain('Idle');
   });
 });

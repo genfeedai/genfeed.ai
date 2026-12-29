@@ -4,6 +4,7 @@ import { retryAbortedTransaction } from '@api/collections/workflows/utils/serial
 import { resolveBackgroundRunPurgeAt } from '@api/collections/workflows/workflow-execution-retention.contract';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
+import type { AgentFailureReason } from '@genfeedai/contracts';
 import { WorkflowExecutionStatus } from '@genfeedai/prisma';
 import { traced } from '@libs/tracing/traced';
 
@@ -17,10 +18,13 @@ export const cancelLiveExecution = traced(
     {
       executionId,
       organizationId,
+      reason,
       retentionPolicy,
     }: {
       executionId: string;
       organizationId: string;
+      /** Why it was stopped, when the caller knows. */
+      reason?: AgentFailureReason;
       retentionPolicy: string | null;
     },
   ) => {
@@ -34,6 +38,7 @@ export const cancelLiveExecution = traced(
         const { count } = await tx.workflowExecution.updateMany({
           data: {
             completedAt,
+            ...(reason ? { failureReason: reason } : {}),
             ...(purgeAt ? { purgeAt } : {}),
             status: WorkflowExecutionStatus.CANCELLED,
           },

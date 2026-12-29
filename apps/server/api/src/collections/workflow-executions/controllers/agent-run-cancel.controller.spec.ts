@@ -3,7 +3,10 @@ import { buildCancellableAgentRunWhere } from '@api/collections/workflow-executi
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
 import { ORGANIZATION_MODULE_KEY } from '@api/common/organization-modules/organization-module.decorator';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
-import { WorkflowExecutionStatus } from '@genfeedai/contracts';
+import {
+  AgentFailureReason,
+  WorkflowExecutionStatus,
+} from '@genfeedai/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@api/helpers/utils/response/response.util', () => ({
@@ -49,7 +52,11 @@ describe('AgentRunCancelController', () => {
     const result = await controller.cancel({} as never, user, 'run-1', dto);
 
     expect(result).toEqual({ id: 'run-1', status: 'cancelled' });
-    expect(cancelExecution).toHaveBeenCalledWith('run-1', 'org-1');
+    expect(cancelExecution).toHaveBeenCalledWith(
+      'run-1',
+      'org-1',
+      AgentFailureReason.CANCELLED,
+    );
   });
 
   it('answers 404 and cancels nothing for a run the caller does not own', async () => {

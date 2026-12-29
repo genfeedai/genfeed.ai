@@ -8,13 +8,19 @@ The API requires its existing fal credentials and a JSON object with `teamId`, `
 
 The launch limits are five requests per IP per hour and 100 requests per day globally. A nonblocking Redis lock serializes the Apple check, single-image render and redemption across replicas because Apple tokens rotate. Busy or unconfigured servers decline the request. A failed render does not mark the device. A dropped connection after Apple accepts the update can consume the trial without delivering the preview.
 
-Google sign-in uses the hosted login and a PKCE exchange. Better Auth session cookies are stored with Expo Secure Store. The app asks for notification permission after the first review or first drafts, then registers the Apple device token on a physical iPhone. The server sends through Apple only, so Android has no push yet. Account → Notifications turns it on later and sets the categories.
+Sign in with Apple sends Apple's identity token to `/v1/auth/sign-in/social`. Only the hosted API accepts it, and the App ID needs the Sign in with Apple capability. Google sign-in uses the hosted login and a PKCE exchange. Better Auth session cookies are stored with Expo Secure Store. The app asks for notification permission after the first review or first drafts, then registers the Apple device token on a physical iPhone. The server sends through Apple only, so Android has no push yet. Account → Notifications turns it on later and sets the categories.
+
+## AI consent and account deletion
+
+Each screen that sends a prompt, a website or brand details to an AI provider asks first, and asks again the next time that screen loads.
+
+Account → Delete account records the request on the user. Nothing is deleted automatically. The `user.deletion_requested` system event alerts the operator, and Admin → Users filters on Deletion requested. An owner of a workspace with other active members must give another member the owner role first.
 
 ## Development
 
 Run `bun install` at the repository root. See [environment configuration](ENV.md) for API, Google sign-in and notification settings. The default API points to Genfeed Cloud. Set the API URL to your development server for local testing.
 
-From `apps/mobile`, run `bun run start` for the Expo dev server, `bun run ios` for the iOS simulator or `bun run android` for Android. Use `bun run test` for Vitest and `bun run lint` for Expo lint.
+From `apps/mobile`, run `bun run start` for the Expo dev server, `bun run ios` to build the app and open it in the iOS simulator, or `bun run android` for Android. The app has its own native modules, so it does not run in Expo Go. Use `bun run test` for Vitest and `bun run lint` for Expo lint.
 
 Routes live in [app](app). The [API modules](services/api) load organization and brand scope and fetch Library, analytics and settings data.
 

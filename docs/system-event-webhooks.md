@@ -46,7 +46,13 @@ The API owns delivery leases, deduplication, event filtering, history and
 retries with backoff capped at one hour. Manual retry schedules the next sweep.
 Disabled or unselected event types are skipped and are not replayed later.
 
-Events: user.created; subscription.created/updated/canceled;
+An account deletion request stores a date on the user. The same recovery
+schedule turns it into a user.deletion_requested alert, once per user, for the
+destinations that select it. Nothing is deleted automatically: an operator
+handles the request. Admin → Users → Standing → Deletion requested lists every
+open request, whether or not an alert was delivered.
+
+Events: user.created; user.deletion_requested; subscription.created/updated/canceled;
 subscription.payment_succeeded; payment.failed; credits.purchased. Subscription
 checkout is excluded as a second payment notification. Paid and zero-total
 `no_payment_required` credit checkouts are supported; free redemptions are

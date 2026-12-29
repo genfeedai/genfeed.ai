@@ -196,6 +196,8 @@ function isOrganizationSettingRecord(record: Record<string, unknown>): boolean {
 
 export interface MediaResponseInventory {
   assetIds: string[];
+  /** The Library records of Clipper sources and clips, also in `ingredientIds`. */
+  clipperIngredientIds: string[];
   hasMediaNodes: boolean;
   hasSocialAvatars: boolean;
   ingredientIds: string[];
@@ -212,6 +214,7 @@ export function inspectMediaResponse(
   isOrganizationView: boolean,
 ): MediaResponseInventory {
   const ingredientIds = new Set<string>();
+  const clipperIngredientIds = new Set<string>();
   const assetIds = new Set<string>();
   let hasMediaNodes = false;
   let hasSocialAvatars = false;
@@ -242,6 +245,7 @@ export function inspectMediaResponse(
         : undefined;
     if (clipperMedia) {
       ingredientIds.add(clipperMedia.ingredientId);
+      clipperIngredientIds.add(clipperMedia.ingredientId);
       hasMediaNodes = true;
     }
     const assetId = assetIdentity(current);
@@ -269,6 +273,7 @@ export function inspectMediaResponse(
 
   return {
     assetIds: [...assetIds],
+    clipperIngredientIds: [...clipperIngredientIds],
     hasMediaNodes,
     hasSocialAvatars,
     ingredientIds: [...ingredientIds],
@@ -305,7 +310,10 @@ export function projectMediaResponse(
   projections: readonly MediaResourceProjection[],
   isOrganizationView: boolean,
   assets: readonly MediaAssetProjection[] = [],
+  /** Library records the member deleted; only Clipper media says so. */
+  deletedIngredientIds: readonly string[] = [],
 ): unknown {
+  const deleted = new Set(deletedIngredientIds);
   const ingredients = new Map(
     projections.map((projection) => [projection.ingredientId, projection]),
   );
@@ -388,6 +396,10 @@ export function projectMediaResponse(
           ...(output ?? input),
           storageExpiredAt: projection.storageExpiredAt,
         };
+      // A post that still uses the record keeps its grant, but the member
+      // deleted it from the Library, so Clipper offers no player for it.
+      if (clipperMedia && deleted.has(clipperMedia.ingredientId))
+        return { ...(output ?? input), isDeletedFromLibrary: true };
       // Without a grant the stored link stays as it is, unsigned.
       return clipperMedia && projection?.grant.url
         ? clipperMedia.withUrl(output ?? input, projection.grant.url)

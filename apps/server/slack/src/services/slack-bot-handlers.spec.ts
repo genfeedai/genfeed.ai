@@ -19,7 +19,7 @@ interface TestPayload {
   };
   command?: { user_id: string };
   context?: Record<string, unknown>;
-  event?: { file_id: string };
+  event?: { channel_id: string; file_id: string };
   message?: { user?: string; text?: string };
   next?: Mock;
   respond?: Mock;
@@ -527,7 +527,10 @@ describe('registerSlackBotHandlers', () => {
       register();
       const client = makeClient({ file: { url_private: 'https://f' } });
 
-      await eventHandler()({ client, event: { file_id: 'F1' } });
+      await eventHandler()({
+        client,
+        event: { channel_id: 'C1', file_id: 'F1' },
+      });
 
       expect(handlers.getSession).not.toHaveBeenCalled();
     });
@@ -539,7 +542,10 @@ describe('registerSlackBotHandlers', () => {
         file: { url_private: 'https://f', user: 'U-allowed' },
       });
 
-      await eventHandler()({ client, event: { file_id: 'F1' } });
+      await eventHandler()({
+        client,
+        event: { channel_id: 'C1', file_id: 'F1' },
+      });
 
       expect(handlers.setSession).not.toHaveBeenCalled();
     });
@@ -557,7 +563,10 @@ describe('registerSlackBotHandlers', () => {
         file: { url_private: 'https://f', user: 'U-allowed' },
       });
 
-      await eventHandler()({ client, event: { file_id: 'F1' } });
+      await eventHandler()({
+        client,
+        event: { channel_id: 'C1', file_id: 'F1' },
+      });
 
       expect(handlers.setSession).not.toHaveBeenCalled();
     });
@@ -578,7 +587,10 @@ describe('registerSlackBotHandlers', () => {
         },
       });
 
-      await eventHandler()({ client, event: { file_id: 'F1' } });
+      await eventHandler()({
+        client,
+        event: { channel_id: 'C1', file_id: 'F1' },
+      });
 
       expect(client.files.info).toHaveBeenCalledWith({ file: 'F1' });
       expect(session.collectedInputs.get('node-1')).toBe(
@@ -592,7 +604,7 @@ describe('registerSlackBotHandlers', () => {
       });
     });
 
-    it('stores an empty url and skips the channel ack when file has no channels', async () => {
+    it('answers in the direct message a file was shared in', async () => {
       const session = makeSession({
         requiredInputs: [
           { inputType: 'image', label: 'Photo', nodeId: 'node-1' },
@@ -604,10 +616,16 @@ describe('registerSlackBotHandlers', () => {
         file: { channels: [], user: 'U-allowed' },
       });
 
-      await eventHandler()({ client, event: { file_id: 'F1' } });
+      await eventHandler()({
+        client,
+        event: { channel_id: 'D1', file_id: 'F1' },
+      });
 
       expect(session.collectedInputs.get('node-1')).toBe('');
-      expect(client.chat.postMessage).not.toHaveBeenCalled();
+      expect(client.chat.postMessage).toHaveBeenCalledWith({
+        channel: 'D1',
+        text: 'Image received.',
+      });
     });
 
     it('routes files.info failures to logFileError', async () => {
@@ -618,7 +636,10 @@ describe('registerSlackBotHandlers', () => {
         files: { info: vi.fn().mockRejectedValue(failure) },
       };
 
-      await eventHandler()({ client, event: { file_id: 'F1' } });
+      await eventHandler()({
+        client,
+        event: { channel_id: 'C1', file_id: 'F1' },
+      });
 
       expect(handlers.logFileError).toHaveBeenCalledWith(failure);
     });

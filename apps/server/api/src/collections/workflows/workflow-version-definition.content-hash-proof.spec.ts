@@ -1,35 +1,17 @@
 import { createHash } from 'node:crypto';
-import type { BrandDocument } from '@api/collections/brands/schemas/brand.schema';
-import { DefaultRecurringContentService } from '@api/collections/brands/services/default-recurring-content.service';
 import { buildVisualProjectWorkflowDefinition } from '@api/collections/visual-projects/services/visual-project-workflow-definition';
-import type { AutonomousProducerInstallService } from '@api/collections/workflows/autonomous-producers/autonomous-producer-install.service';
 import { SystemWorkflowDefinitionRegistrarService } from '@api/collections/workflows/services/system-workflow-definition-registrar.service';
 import type { SystemWorkflowGraphDefinition } from '@api/collections/workflows/system-workflow-definition';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import {
   buildWorkflowVersionDefinition,
-  createVersionedWorkflow,
   type WorkflowDefinitionInput,
 } from '@api/collections/workflows/workflow-version-definition';
-import type { PrismaTransactionClient } from '@api/helpers/utils/transaction/transaction.util';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   collectServiceRegisteredDefinitions,
   collectSystemWorkflowDefinitions,
 } from '@api/shared/testing/system-workflow-definition-discovery';
-import { createMockLogger } from '@libs/logger/logger.mock';
-import type { ModuleRef } from '@nestjs/core';
-import { describe, expect, it, vi } from 'vitest';
-
-vi.mock('@api/collections/workflows/workflow-version-definition', async () => {
-  const actual = await vi.importActual<
-    typeof import('@api/collections/workflows/workflow-version-definition')
-  >('@api/collections/workflows/workflow-version-definition');
-  return {
-    ...actual,
-    createVersionedWorkflow: vi.fn(actual.createVersionedWorkflow),
-  };
-});
+import { describe, expect, it } from 'vitest';
 
 /**
  * FROZEN reference: the pre-#5912 local serializer of
@@ -538,128 +520,6 @@ describe('workflow contentHash byte-identity with the pre-#5912 serializer', () 
     expectSameHash(
       'visual-code.execute',
       buildVisualProjectWorkflowDefinition().definition,
-    );
-  });
-
-  it.each([
-    ['post', 'credential-1'],
-    ['newsletter', null],
-    ['image', null],
-  ] as const)(
-    'matches for the default recurring %s definition (credential %s)',
-    async (contentType, credentialId) => {
-      const create = vi.mocked(createVersionedWorkflow);
-      create.mockClear();
-      const service = new DefaultRecurringContentService(
-        {} as PrismaService,
-        createMockLogger(),
-        {} as ModuleRef,
-        {} as AutonomousProducerInstallService,
-      );
-      const tx = {
-        workflow: {
-          create: async () => ({
-            id: 'wf-1',
-            organizationId: 'org',
-            userId: 'u',
-          }),
-          findFirstOrThrow: async () => ({ id: 'wf-1' }),
-        },
-        workflowVersion: { create: async () => ({}) },
-      };
-
-      await (
-        service as unknown as {
-          createDefaultRecurringWorkflow: (params: unknown) => Promise<void>;
-        }
-      ).createDefaultRecurringWorkflow({
-        brand: {
-          id: 'brand-1',
-          label: 'Brand',
-          agentConfig: null,
-        } as unknown as BrandDocument,
-        contentType,
-        credentialId,
-        organizationId: 'org',
-        origin: 'system',
-        tx: tx as unknown as PrismaTransactionClient,
-        userId: 'user',
-      });
-
-      const definitionInput = create.mock.calls[0]?.[2];
-      expect(definitionInput).toBeDefined();
-      expectSameHash(
-        `default-recurring:${contentType}`,
-        definitionInput as WorkflowDefinitionInput,
-      );
-    },
-  );
-
-  // Known, intentional difference (#5912): with no connected credential the
-  // `post` node config carries `credentialId: undefined`. The old serializer
-  // wrote the literal text `undefined` for it; the shared helper writes `null`.
-  // Harmless: nothing recomputes and compares a default-recurring workflow's
-  // stored hash (editing one just creates a new version), and Vincent accepted
-  // hash changes for undefined-bearing inputs.
-  it('differs only by undefined vs null for the default recurring post definition without a credential', async () => {
-    const create = vi.mocked(createVersionedWorkflow);
-    create.mockClear();
-    const service = new DefaultRecurringContentService(
-      {} as PrismaService,
-      createMockLogger(),
-      {} as ModuleRef,
-      {} as AutonomousProducerInstallService,
-    );
-    const tx = {
-      workflow: {
-        create: async () => ({
-          id: 'wf-1',
-          organizationId: 'org',
-          userId: 'u',
-        }),
-        findFirstOrThrow: async () => ({ id: 'wf-1' }),
-      },
-      workflowVersion: { create: async () => ({}) },
-    };
-    await (
-      service as unknown as {
-        createDefaultRecurringWorkflow: (params: unknown) => Promise<void>;
-      }
-    ).createDefaultRecurringWorkflow({
-      brand: {
-        id: 'brand-1',
-        label: 'Brand',
-        agentConfig: null,
-      } as unknown as BrandDocument,
-      contentType: 'post',
-      credentialId: null,
-      organizationId: 'org',
-      origin: 'system',
-      tx: tx as unknown as PrismaTransactionClient,
-      userId: 'user',
-    });
-
-    const built = buildWorkflowVersionDefinition(
-      create.mock.calls[0]?.[2] as WorkflowDefinitionInput,
-    );
-    expect(frozenStableStringify(built.graph)).toContain(
-      '"credentialId":undefined',
-    );
-    expect(built.contentHash).not.toBe(frozenContentHash(built));
-    expect(built.contentHash).toBe(
-      `sha256:v1:${createHash('sha256')
-        .update(
-          frozenStableStringify({
-            graph: JSON.parse(
-              frozenStableStringify(built.graph).replaceAll(
-                '"credentialId":undefined',
-                '"credentialId":null',
-              ),
-            ),
-            inputSchema: built.inputSchema,
-          }),
-        )
-        .digest('hex')}`,
     );
   });
 });

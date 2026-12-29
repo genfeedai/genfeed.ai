@@ -1,15 +1,17 @@
 import { associateProviderVariant } from '@api/collections/models/utils/associate-provider-variant.util';
-import { MEDIA_OFFER_INPUTS } from '@api/collections/models/utils/media-offer-input.util';
+import { FAL_IMAGE_STANDBY_MAPPINGS } from '@api/collections/models/utils/fal-image-standby-offer.util';
+import { MEDIA_OFFER_MAPPINGS } from '@api/collections/models/utils/media-offer-input.util';
 import { BEATAPI_VIDEO_INPUTS } from '@api/seeds/fixtures/beatapi-rate-schemas';
 import kling45Input from '@api/services/prompt-builder/builders/replicate/fixtures/kling-v4.5-preview.input.json';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
+  FAL_IMAGE_STANDBY_OFFERS,
+  GPT_IMAGE_26_OFFERS,
   HEYGEN_VIDEO_OFFER,
   KLING_45_OFFER,
   LYRIA_PRO_OFFER,
   MODEL_PROVIDER_ASSOCIATIONS,
   REVIEWED_MEDIA_OFFERS,
-  STANDBY_OFFERS,
 } from '@genfeedai/contracts/constants';
 import { type Prisma, toPrismaJson } from '@genfeedai/prisma';
 import { platformTenantProof } from '@libs/prisma/platform-scope';
@@ -310,7 +312,7 @@ export const MEDIA_OFFER_REGISTRATIONS = [
       schemaFamily:
         offer.provider === 'replicate' ? 'replicate-video-v1' : 'video-text-v1',
       schema: z.toJSONSchema(
-        MEDIA_OFFER_INPUTS[offer.endpoint],
+        MEDIA_OFFER_MAPPINGS[offer.endpoint].schema,
       ) as Prisma.InputJsonObject,
     };
   }),
@@ -331,9 +333,30 @@ export const MEDIA_OFFER_REGISTRATIONS = [
   },
 ];
 
+/** The fal endpoints that stand by for Replicate's image models. */
+export const FAL_IMAGE_STANDBY_REGISTRATIONS = Object.values(
+  FAL_IMAGE_STANDBY_OFFERS,
+).map((offer) => {
+  const { schema } = FAL_IMAGE_STANDBY_MAPPINGS[offer.endpoint];
+  return {
+    category:
+      offer.endpoint === FAL_IMAGE_STANDBY_OFFERS.FLUX_3_EDIT.endpoint
+        ? 'image-edit'
+        : 'image',
+    provider: offer.provider,
+    key: offer.executionModelKey,
+    endpoint: offer.endpoint,
+    label: offer.executionModelKey,
+    schemaFamily:
+      'image_urls' in schema.shape ? 'image-edit-multi-v1' : 'image-text-v1',
+    schema: z.toJSONSchema(schema) as Prisma.InputJsonObject,
+  };
+});
+
 const PROVIDER_REGISTRATIONS = [
   ...MEDIA_OFFER_REGISTRATIONS,
-  ...STANDBY_OFFERS.map((offer) => ({
+  ...FAL_IMAGE_STANDBY_REGISTRATIONS,
+  ...GPT_IMAGE_26_OFFERS.map((offer) => ({
     category: 'image',
     provider: offer.provider,
     key: offer.executionModelKey,

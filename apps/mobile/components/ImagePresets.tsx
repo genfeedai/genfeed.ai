@@ -5,6 +5,7 @@ import {
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { ThumbnailCard } from '@/components/ThumbnailCard';
+import { PRESET_COVERS, presetCover } from '@/constants/preset-covers';
 import { useMobileTheme } from '@/contexts/theme-context';
 
 const videoPresets = STUDIO_SYSTEM_PRESET_DATA.filter(
@@ -12,30 +13,29 @@ const videoPresets = STUDIO_SYSTEM_PRESET_DATA.filter(
 ).map((p) => ({
   title: p.label,
   prompt: p.prompt,
-  image: PRESET_COVER_DATA[p.key],
+  image: presetCover(p.key, PRESET_COVER_DATA[p.key]),
 }));
 const presets = [
   ...STUDIO_SYSTEM_PRESET_DATA.filter((p) => p.type === 'image').map((p) => ({
     title: p.label,
     prompt: p.prompt,
-    image: PRESET_COVER_DATA[p.key],
+    image: presetCover(p.key, PRESET_COVER_DATA[p.key]),
   })),
   {
     title: 'Product launch',
-    image:
-      'https://cdn.genfeed.ai/assets/storyboard-presets/productLaunch.webp',
+    image: PRESET_COVERS['b2b-product-explainer-clip'],
     prompt:
       'A premium product launch photograph with a sculptural pedestal, soft studio shadows and a bold backdrop. Product: ',
   },
   {
     title: 'Founder story',
-    image: 'https://cdn.genfeed.ai/assets/storyboard-presets/founderStory.webp',
+    image: PRESET_COVERS['b2b-founder-talking-clip'],
     prompt:
       'A candid editorial portrait of a founder in their workspace, natural window light, documentary photography. Story: ',
   },
   {
     title: 'Before & after',
-    image: 'https://cdn.genfeed.ai/assets/storyboard-presets/beforeAfter.webp',
+    image: PRESET_COVERS['studio-edit-enhance'],
     prompt:
       'A side-by-side before and after transformation, matched angle and lighting, no text. Transformation: ',
   },

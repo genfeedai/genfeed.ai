@@ -4,12 +4,16 @@ import {
   type CookieAttributes,
   parseSetCookieHeader,
 } from 'better-auth/cookies';
+import { jwt } from 'better-auth/plugins';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { revokeAdminSession } from '../../../../../../packages/cli/src/api/revoke-admin-session';
+import { resolveTrustedOrigins } from './better-auth.config';
 import { BETTER_AUTH_BASE_PATH } from './better-auth.constants';
+import { buildBetterAuthAdvancedOptions } from './better-auth.factory';
 import { parseDesktopSessionCookie } from './better-auth.service';
 import { desktopSession } from './plugins/desktop-session.plugin';
 
-const AUTH_BASE_URL = 'https://api.genfeed.ai';
+const AUTH_BASE_URL = 'https://api.example.test:8443';
 const AUTH_SECRET =
   'better-auth-desktop-session-contract-secret-with-sufficient-entropy';
 const TEST_USER_EMAIL = 'desktop-session-contract@example.com';
@@ -37,6 +41,7 @@ function createDesktopSessionContractHarness() {
   const now = new Date();
   const database: MemoryDB = {
     account: [],
+    jwks: [],
     session: [],
     user: [
       {
@@ -51,10 +56,16 @@ function createDesktopSessionContractHarness() {
     verification: [],
   };
   const auth = betterAuth({
+    // Better Auth skips origin checks under Vitest unless explicitly enabled.
+    advanced: {
+      ...buildBetterAuthAdvancedOptions({}),
+      disableOriginCheck: false,
+    },
     basePath: BETTER_AUTH_BASE_PATH,
     baseURL: AUTH_BASE_URL,
     database: memoryAdapter(database),
-    plugins: [desktopSession()],
+    plugins: [desktopSession(), jwt()],
+    trustedOrigins: resolveTrustedOrigins(undefined, 'production'),
     rateLimit: { enabled: false },
     secret: AUTH_SECRET,
   });
@@ -67,6 +78,7 @@ function createDesktopSessionContractHarness() {
       });
     },
     database,
+    handler: auth.handler,
     request(path: string, init?: RequestInit): Promise<Response> {
       return auth.handler(
         new Request(`${AUTH_BASE_URL}${BETTER_AUTH_BASE_PATH}${path}`, init),
@@ -94,6 +106,7 @@ function resolveExpectedExpiresAt(
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 describe('Better Auth desktop session lifecycle contract', () => {
@@ -151,6 +164,42 @@ describe('Better Auth desktop session lifecycle contract', () => {
     expect(harness.database.session ?? []).toHaveLength(0);
     expect(revokedSessionResponse.status).toBe(200);
     await expect(revokedSessionResponse.json()).resolves.toBeNull();
+  });
+
+  it('prevents the same cookie from minting a JWT after CLI admin logout', async () => {
+    const harness = createDesktopSessionContractHarness();
+    const { headers, response } = await harness.createSession();
+    const { cookieName, cookieValue } = parseDesktopSessionCookie(
+      headers,
+      response,
+    );
+    const cookie = `${cookieName}=${cookieValue}`;
+    const mint = () => harness.request('/token', { headers: { cookie } });
+
+    const missingOrigin = await harness.request('/sign-out', {
+      body: '{}',
+      headers: { 'content-type': 'application/json', cookie },
+      method: 'POST',
+    });
+    expect(missingOrigin.status).toBe(403);
+    await expect(missingOrigin.json()).resolves.toMatchObject({
+      code: 'MISSING_OR_NULL_ORIGIN',
+    });
+
+    const beforeLogout = await mint();
+    expect(beforeLogout.status).toBe(200);
+    await expect(beforeLogout.json()).resolves.toMatchObject({
+      token: expect.any(String),
+    });
+
+    vi.stubGlobal('fetch', (url: string, init: RequestInit) =>
+      harness.handler(new Request(url, init)),
+    );
+    const result = await revokeAdminSession(`${AUTH_BASE_URL}/v1`, cookie);
+
+    expect((await mint()).status).toBe(401);
+    expect(result.ok).toBe(true);
+    expect(harness.database.session).toHaveLength(0);
   });
 
   it('returns 404 without creating a session for a missing user', async () => {

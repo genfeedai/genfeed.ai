@@ -152,6 +152,8 @@ function setup(dailyCreditBudget = 20) {
       ),
     },
     contentPerformance: {
+      // Every sync of this loop reads all of the records again.
+      groupBy: vi.fn(async () => []),
       upsert: vi.fn(
         async ({
           where,

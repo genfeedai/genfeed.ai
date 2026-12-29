@@ -1,67 +1,109 @@
-import { createPromptFormMock } from '@app-tests/prompt-form.harness';
 import type { PromptTextareaSchema } from '@genfeedai/client/schemas';
 import {
   IngredientCategory,
   IngredientFormat,
+  ModelCategory,
   QualityTier,
 } from '@genfeedai/contracts';
+import type { MediaReference } from '@genfeedai/contracts/interfaces/components/media-reference.interface';
 import type { UsePromptBarSyncOptions } from '@genfeedai/props/studio/prompt-bar.props';
 import { act, renderHook } from '@testing-library/react';
+import { useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { usePromptBarSync } from '@/hooks/prompt-bar/use-prompt-bar-sync/use-prompt-bar-sync';
 
-const createMockForm = () =>
-  createPromptFormMock({
-    getValues: (field?: string) => {
-      if (field === 'text') {
-        return 'current text';
-      }
-      if (field === 'format') {
-        return IngredientFormat.PORTRAIT;
-      }
-      if (field === 'models') {
-        return ['model-1'];
-      }
-      if (field === 'width') {
-        return 1080;
-      }
-      if (field === 'height') {
-        return 1920;
-      }
-      if (field === 'references') {
-        return [];
-      }
-      return {};
-    },
-  });
+type HostProps = Partial<UsePromptBarSyncOptions> & {
+  initialReferences?: MediaReference[];
+  initialSource?: 'brand' | 'ingredient' | '';
+  isPickingReferences?: boolean;
+};
 
-const createBaseOptions = () =>
-  ({
-    categoryType: undefined,
-    externalFormat: undefined,
-    externalHeight: undefined,
-    externalWidth: undefined,
-    form: createMockForm(),
-    hasInitializedReferencesRef: { current: false },
-    isUserSelectingReferencesRef: { current: false },
-    models: [],
-    onConfigChange: vi.fn(),
-    onDatasetChange: vi.fn(),
-    onTextChange: vi.fn(),
-    promptConfig: undefined,
-    promptData: undefined,
-    promptText: undefined,
-    referenceSource: '',
-    references: [],
-    setReferenceSource: vi.fn(),
-    setReferences: vi.fn(),
-    useSplitState: false,
-  }) satisfies UsePromptBarSyncOptions;
+/**
+ * A prompt bar with a real form and real reference state, inside a page that
+ * records what it was told.
+ */
+function renderPromptBar(initialProps: HostProps = {}) {
+  const told = {
+    configs: [] as Array<Partial<PromptTextareaSchema>>,
+    datasets: [] as Array<Partial<PromptTextareaSchema>>,
+    texts: [] as string[],
+  };
+  const view = renderHook(
+    ({
+      initialReferences = [],
+      initialSource = '',
+      isPickingReferences = false,
+      ...options
+    }: HostProps) => {
+      const form = useForm<PromptTextareaSchema>({
+        defaultValues: {
+          format: IngredientFormat.PORTRAIT,
+          height: 1920,
+          models: ['model-1'],
+          references: initialReferences.map(({ id }) => id),
+          text: 'current text',
+          width: 1080,
+        },
+      });
+      const [references, setReferences] =
+        useState<MediaReference[]>(initialReferences);
+      const [referenceSource, setReferenceSource] = useState<
+        'brand' | 'ingredient' | ''
+      >(initialSource);
+      const hasInitializedReferencesRef = useRef(false);
+      const isUserSelectingReferencesRef = useRef(isPickingReferences);
+      const [callbacks] = useState(() => ({
+        onConfigChange: (config: Partial<PromptTextareaSchema>) => {
+          told.configs.push(config);
+        },
+        onDatasetChange: (dataset: Partial<PromptTextareaSchema>) => {
+          told.datasets.push(dataset);
+        },
+        onTextChange: (text: string) => {
+          told.texts.push(text);
+        },
+      }));
+      const sync = usePromptBarSync({
+        ...callbacks,
+        form,
+        hasInitializedReferencesRef,
+        isUserSelectingReferencesRef,
+        referenceSource,
+        references,
+        setReferenceSource,
+        setReferences,
+        useSplitState: false,
+        ...options,
+      });
+      return {
+        form,
+        // Read as the prompt bar does, so the form keeps it up to date.
+        isValid: form.formState.isValid,
+        referenceSource,
+        references,
+        sync,
+      };
+    },
+    { initialProps },
+  );
+  const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+  return {
+    ...view,
+    told,
+    type: (text: string) =>
+      act(() => {
+        view.result.current.form.setValue('text', text);
+        view.result.current.sync.handleTextareaChange();
+      }),
+    values: () => view.result.current.form.getValues(),
+    wait,
+  };
+}
 
 describe('usePromptBarSync', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     vi.useFakeTimers();
   });
 
@@ -69,702 +111,298 @@ describe('usePromptBarSync', () => {
     vi.useRealTimers();
   });
 
-  describe('Initial State', () => {
-    it('returns all expected properties', () => {
-      const { result } = renderHook(() =>
-        usePromptBarSync(createBaseOptions()),
-      );
+  describe('telling the page what changed', () => {
+    it('sends typed text straight away when the page keeps text and settings apart', async () => {
+      const bar = renderPromptBar({ useSplitState: true });
 
-      expect(result.current).toHaveProperty('handleTextChange');
-      expect(result.current).toHaveProperty('handleTextareaChange');
-      expect(result.current).toHaveProperty('triggerConfigChange');
-      expect(result.current).toHaveProperty('flushConfigChange');
-      expect(result.current).toHaveProperty('isExternalUpdateRef');
-      expect(result.current).toHaveProperty('lastPromptDataRef');
-      expect(result.current).toHaveProperty('lastPromptConfigRef');
-      expect(result.current).toHaveProperty(
-        'hasReferencesEffectInitializedRef',
-      );
-      expect(result.current).toHaveProperty('setTextValue');
+      bar.type('a red fox');
+      expect(bar.told.texts).toEqual(['a red fox']);
+
+      await bar.wait(1_000);
+      expect(bar.told.configs).toEqual([]);
     });
 
-    it('initializes refs correctly', () => {
-      const { result } = renderHook(() =>
-        usePromptBarSync(createBaseOptions()),
-      );
+    it('sends one whole prompt after a pause in typing otherwise', async () => {
+      const bar = renderPromptBar();
 
-      expect(result.current.isExternalUpdateRef.current).toBe(false);
-      expect(result.current.lastPromptDataRef.current).toBeUndefined();
-      expect(result.current.lastPromptConfigRef.current).toBeUndefined();
-    });
-  });
+      bar.type('a');
+      await bar.wait(200);
+      bar.type('a red');
+      await bar.wait(200);
+      bar.type('a red fox');
+      await bar.wait(299);
+      expect(bar.told.datasets).toEqual([]);
 
-  describe('handleTextChange', () => {
-    it('calls onTextChange in split state mode', () => {
-      const options = {
-        ...createBaseOptions(),
-        useSplitState: true,
-      };
-      const { result } = renderHook(() => usePromptBarSync(options));
-
-      act(() => {
-        result.current.handleTextChange();
-      });
-
-      expect(options.onTextChange).toHaveBeenCalledWith('current text');
+      await bar.wait(1);
+      expect(bar.told.datasets).toMatchObject([
+        { isValid: true, models: ['model-1'], text: 'a red fox' },
+      ]);
     });
 
-    it('triggers config change in legacy mode', () => {
-      const options = {
-        ...createBaseOptions(),
-        useSplitState: false,
-      };
-      const { result } = renderHook(() => usePromptBarSync(options));
+    it('sends settings to the settings callback when they are kept apart', async () => {
+      const bar = renderPromptBar({ useSplitState: true });
 
       act(() => {
-        result.current.handleTextChange();
+        bar.result.current.form.setValue('style', 'cinematic');
+        bar.result.current.sync.triggerConfigChange();
       });
+      await bar.wait(300);
 
-      // In legacy mode, it triggers debounced config change
-      act(() => {
-        vi.advanceTimersByTime(300);
-      });
-
-      expect(options.onDatasetChange).toHaveBeenCalled();
+      expect(bar.told.configs).toMatchObject([{ style: 'cinematic' }]);
+      expect(bar.told.datasets).toEqual([]);
     });
 
-    it('does nothing when isExternalUpdate is true', () => {
-      const options = createBaseOptions();
-      const { result } = renderHook(() => usePromptBarSync(options));
+    it.each([
+      ['settings', true, 'configs'],
+      ['whole prompt', false, 'datasets'],
+    ] as const)(
+      'flushes the pending %s at once, and only once',
+      async (_what, useSplitState, target) => {
+        const bar = renderPromptBar({ useSplitState });
 
-      act(() => {
-        result.current.isExternalUpdateRef.current = true;
-        result.current.handleTextChange();
-      });
+        act(() => {
+          bar.result.current.form.setValue('mood', 'calm');
+          bar.result.current.sync.triggerConfigChange();
+          bar.result.current.sync.flushConfigChange();
+        });
+        expect(bar.told[target]).toMatchObject([{ mood: 'calm' }]);
 
-      expect(options.onTextChange).not.toHaveBeenCalled();
-    });
-  });
+        await bar.wait(1_000);
+        expect(bar.told[target]).toHaveLength(1);
+      },
+    );
 
-  describe('handleTextareaChange', () => {
-    it('calls handleTextChange', () => {
-      const options = {
-        ...createBaseOptions(),
-        useSplitState: true,
-      };
-      const { result } = renderHook(() => usePromptBarSync(options));
+    it('says nothing after the prompt bar is gone', async () => {
+      const bar = renderPromptBar();
+      bar.type('unsent');
 
-      act(() => {
-        result.current.handleTextareaChange();
-      });
+      bar.unmount();
+      await bar.wait(1_000);
 
-      expect(options.onTextChange).toHaveBeenCalled();
-    });
-
-    it('debounces text value update', () => {
-      const options = createBaseOptions();
-      const { result } = renderHook(() => usePromptBarSync(options));
-
-      act(() => {
-        result.current.handleTextareaChange();
-      });
-
-      // Text value update is debounced at 150ms
-      act(() => {
-        vi.advanceTimersByTime(150);
-      });
-
-      // setTextValue should be called after debounce
+      expect(bar.told.datasets).toEqual([]);
     });
 
-    it('does nothing when isExternalUpdate is true', () => {
-      const options = createBaseOptions();
-      const { result } = renderHook(() => usePromptBarSync(options));
+    it("does not echo the page's own change back to it", async () => {
+      const bar = renderPromptBar({ useSplitState: true });
 
+      bar.rerender({ promptText: 'from the page', useSplitState: true });
       act(() => {
-        result.current.isExternalUpdateRef.current = true;
-        result.current.handleTextareaChange();
+        bar.result.current.sync.isExternalUpdateRef.current = true;
+        bar.result.current.sync.handleTextareaChange();
+        bar.result.current.sync.triggerConfigChange();
       });
+      await bar.wait(1_000);
 
-      expect(options.onTextChange).not.toHaveBeenCalled();
+      expect(bar.values().text).toBe('from the page');
+      expect(bar.told).toEqual({ configs: [], datasets: [], texts: [] });
+    });
+
+    it('reports typing again once the change from the page has settled', async () => {
+      const bar = renderPromptBar({ useSplitState: true });
+      bar.rerender({ promptText: 'from the page', useSplitState: true });
+      await bar.wait(0);
+
+      bar.type('from the page, edited');
+
+      expect(bar.told.texts).toEqual(['from the page, edited']);
     });
   });
 
-  describe('triggerConfigChange', () => {
-    it('debounces config change callback', () => {
-      const options = createBaseOptions();
-      const { result } = renderHook(() => usePromptBarSync(options));
-
-      act(() => {
-        result.current.triggerConfigChange();
+  describe('taking values from the page', () => {
+    it('takes a format only together with its size', () => {
+      const bar = renderPromptBar({
+        externalFormat: IngredientFormat.LANDSCAPE,
       });
+      expect(bar.values().format).toBe(IngredientFormat.PORTRAIT);
 
-      // Should not be called immediately
-      expect(options.onDatasetChange).not.toHaveBeenCalled();
-
-      // After 300ms debounce
-      act(() => {
-        vi.advanceTimersByTime(300);
-      });
-
-      expect(options.onDatasetChange).toHaveBeenCalled();
-    });
-
-    it('calls onConfigChange in split state mode', () => {
-      const options = {
-        ...createBaseOptions(),
-        useSplitState: true,
-      };
-      const { result } = renderHook(() => usePromptBarSync(options));
-
-      act(() => {
-        result.current.triggerConfigChange();
-      });
-
-      act(() => {
-        vi.advanceTimersByTime(300);
-      });
-
-      expect(options.onConfigChange).toHaveBeenCalled();
-    });
-
-    it('does nothing when isExternalUpdate is true', () => {
-      const options = createBaseOptions();
-      const { result } = renderHook(() => usePromptBarSync(options));
-
-      act(() => {
-        result.current.isExternalUpdateRef.current = true;
-        result.current.triggerConfigChange();
-      });
-
-      act(() => {
-        vi.advanceTimersByTime(300);
-      });
-
-      expect(options.onDatasetChange).not.toHaveBeenCalled();
-    });
-
-    it('clears previous debounce timer on rapid calls', () => {
-      const options = createBaseOptions();
-      const { result } = renderHook(() => usePromptBarSync(options));
-
-      act(() => {
-        result.current.triggerConfigChange();
-      });
-
-      act(() => {
-        vi.advanceTimersByTime(100);
-        result.current.triggerConfigChange();
-      });
-
-      act(() => {
-        vi.advanceTimersByTime(100);
-        result.current.triggerConfigChange();
-      });
-
-      act(() => {
-        vi.advanceTimersByTime(300);
-      });
-
-      // Should only be called once due to debouncing
-      expect(options.onDatasetChange).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  describe('flushConfigChange', () => {
-    it('syncs form values immediately without debounce', () => {
-      const options = createBaseOptions();
-      const { result } = renderHook(() => usePromptBarSync(options));
-
-      act(() => {
-        result.current.flushConfigChange();
-      });
-
-      // Should be called immediately, no debounce
-      expect(options.onDatasetChange).toHaveBeenCalled();
-    });
-
-    it('clears pending debounce timer', () => {
-      const options = createBaseOptions();
-      const { result } = renderHook(() => usePromptBarSync(options));
-
-      // Start a debounced config change
-      act(() => {
-        result.current.triggerConfigChange();
-      });
-
-      // Flush before debounce completes
-      act(() => {
-        vi.advanceTimersByTime(100);
-        result.current.flushConfigChange();
-      });
-
-      // The flush should call onDatasetChange
-      expect(options.onDatasetChange).toHaveBeenCalledTimes(1);
-
-      // Complete the original debounce timer
-      act(() => {
-        vi.advanceTimersByTime(300);
-      });
-
-      // Should still only be called once
-      expect(options.onDatasetChange).toHaveBeenCalledTimes(1);
-    });
-
-    it('calls onConfigChange in split state mode', () => {
-      const options = {
-        ...createBaseOptions(),
-        useSplitState: true,
-      };
-      const { result } = renderHook(() => usePromptBarSync(options));
-
-      act(() => {
-        result.current.flushConfigChange();
-      });
-
-      expect(options.onConfigChange).toHaveBeenCalled();
-    });
-  });
-
-  describe('External Format Sync', () => {
-    it('syncs external format to form', () => {
-      const options = {
-        ...createBaseOptions(),
+      bar.rerender({
         externalFormat: IngredientFormat.LANDSCAPE,
         externalHeight: 1080,
         externalWidth: 1920,
-      };
-
-      renderHook(() => usePromptBarSync(options));
-
-      expect(options.form.setValue).toHaveBeenCalledWith(
-        'format',
-        IngredientFormat.LANDSCAPE,
-        { shouldValidate: true },
-      );
-      expect(options.form.setValue).toHaveBeenCalledWith('width', 1920, {
-        shouldValidate: true,
       });
-      expect(options.form.setValue).toHaveBeenCalledWith('height', 1080, {
-        shouldValidate: true,
+      expect(bar.values()).toMatchObject({
+        format: IngredientFormat.LANDSCAPE,
+        height: 1080,
+        width: 1920,
       });
     });
 
-    it('does not sync when external format is undefined', () => {
-      const options = createBaseOptions();
-
-      renderHook(() => usePromptBarSync(options));
-
-      expect(options.form.setValue).not.toHaveBeenCalledWith(
-        'format',
-        expect.anything(),
-        expect.anything(),
-      );
-    });
-  });
-
-  describe('Category Type Changes', () => {
-    it('clears references when categoryType changes', () => {
-      const options = {
-        ...createBaseOptions(),
-        categoryType: IngredientCategory.VIDEO,
-      };
-
-      renderHook(() => usePromptBarSync(options));
-
-      expect(options.setReferences).toHaveBeenCalledWith([]);
-      expect(options.setReferenceSource).toHaveBeenCalledWith('');
-      expect(options.form.setValue).toHaveBeenCalledWith('references', [], {
-        shouldValidate: true,
-      });
-    });
-
-    it('resets format to PORTRAIT when categoryType changes', () => {
-      const options = {
-        ...createBaseOptions(),
-        categoryType: IngredientCategory.IMAGE,
-      };
-
-      renderHook(() => usePromptBarSync(options));
-
-      expect(options.form.setValue).toHaveBeenCalledWith(
-        'format',
-        IngredientFormat.PORTRAIT,
-        { shouldValidate: true },
-      );
-    });
-
-    it('resets dimensions to 1080x1920 when categoryType changes', () => {
-      const options = {
-        ...createBaseOptions(),
-        categoryType: IngredientCategory.VIDEO,
-      };
-
-      renderHook(() => usePromptBarSync(options));
-
-      expect(options.form.setValue).toHaveBeenCalledWith('width', 1080, {
-        shouldValidate: true,
-      });
-      expect(options.form.setValue).toHaveBeenCalledWith('height', 1920, {
-        shouldValidate: true,
-      });
-    });
-  });
-
-  describe('promptData Sync', () => {
-    it('syncs text from promptData', () => {
-      const options = {
-        ...createBaseOptions(),
-        promptData: { isValid: true, text: 'new prompt text' },
-      };
-
-      renderHook(() => usePromptBarSync(options));
-
-      expect(options.form.setValue).toHaveBeenCalledWith(
-        'text',
-        'new prompt text',
-        { shouldValidate: true },
-      );
-    });
-
-    it('syncs style from promptData', () => {
-      const options = {
-        ...createBaseOptions(),
-        promptData: { isValid: true, style: 'cinematic', text: 'text' },
-      };
-
-      renderHook(() => usePromptBarSync(options));
-
-      expect(options.form.setValue).toHaveBeenCalledWith('style', 'cinematic', {
-        shouldValidate: true,
-      });
-    });
-
-    it('syncs mood from promptData', () => {
-      const options = {
-        ...createBaseOptions(),
-        promptData: { isValid: true, mood: 'happy', text: 'text' },
-      };
-
-      renderHook(() => usePromptBarSync(options));
-
-      expect(options.form.setValue).toHaveBeenCalledWith('mood', 'happy', {
-        shouldValidate: true,
-      });
-    });
-
-    it('syncs references from promptData', () => {
-      const options = {
-        ...createBaseOptions(),
+    it('fills in a loaded prompt', () => {
+      const bar = renderPromptBar({
         promptData: {
+          blacklist: ['rain'],
           isValid: true,
+          mood: 'happy',
           references: ['ref-1', 'ref-2'],
-          text: 'text',
+          style: 'cinematic',
+          text: 'new prompt text',
         },
-      };
-
-      renderHook(() => usePromptBarSync(options));
-
-      expect(options.form.setValue).toHaveBeenCalledWith(
-        'references',
-        ['ref-1', 'ref-2'],
-        { shouldValidate: true },
-      );
-    });
-  });
-
-  describe('promptConfig Sync (Split State Mode)', () => {
-    it('syncs promptText into the form in split state mode', () => {
-      const options = {
-        ...createBaseOptions(),
-        promptText: 'Cinematic portrait with dramatic rim light',
-        useSplitState: true,
-      };
-
-      renderHook(() => usePromptBarSync(options));
-
-      expect(options.form.setValue).toHaveBeenCalledWith(
-        'text',
-        'Cinematic portrait with dramatic rim light',
-        { shouldValidate: true },
-      );
-    });
-
-    it('syncs format from promptConfig in split state mode', () => {
-      const options = {
-        ...createBaseOptions(),
-        promptConfig: { isValid: true, format: IngredientFormat.SQUARE },
-        useSplitState: true,
-      };
-
-      renderHook(() => usePromptBarSync(options));
-
-      expect(options.form.setValue).toHaveBeenCalledWith(
-        'format',
-        IngredientFormat.SQUARE,
-        { shouldValidate: true },
-      );
-    });
-
-    it('syncs models from promptConfig', () => {
-      const options = {
-        ...createBaseOptions(),
-        promptConfig: { isValid: true, models: ['model-a', 'model-b'] },
-        useSplitState: true,
-      };
-      options.form.getValues.mockImplementation((field?: string) => {
-        if (field === 'models') {
-          return [];
-        }
-        return undefined;
       });
 
-      renderHook(() => usePromptBarSync(options));
-
-      expect(options.form.setValue).toHaveBeenCalledWith(
-        'models',
-        ['model-a', 'model-b'],
-        { shouldValidate: true },
-      );
-    });
-
-    it('syncs duration from promptConfig', () => {
-      const options = {
-        ...createBaseOptions(),
-        promptConfig: { isValid: true, duration: 5 },
-        useSplitState: true,
-      };
-      options.form.getValues.mockImplementation((field?: string) => {
-        if (field === 'duration') {
-          return undefined;
-        }
-        return undefined;
-      });
-
-      renderHook(() => usePromptBarSync(options));
-
-      expect(options.form.setValue).toHaveBeenCalledWith('duration', 5, {
-        shouldValidate: true,
+      expect(bar.values()).toMatchObject({
+        blacklist: ['rain'],
+        mood: 'happy',
+        references: ['ref-1', 'ref-2'],
+        style: 'cinematic',
+        text: 'new prompt text',
       });
     });
 
-    it('syncs quality from promptConfig', () => {
-      const options = {
-        ...createBaseOptions(),
-        promptConfig: { isValid: true, quality: 'standard' as const },
-        useSplitState: true,
-      };
-      options.form.getValues.mockImplementation((field?: string) => {
-        if (field === 'quality') {
-          return QualityTier.HIGH;
-        }
-        return undefined;
-      });
+    it('does not put the same loaded prompt back over later typing', () => {
+      const promptData = { isValid: true, text: 'loaded' };
+      const bar = renderPromptBar({ promptData });
 
-      renderHook(() => usePromptBarSync(options));
+      bar.type('loaded, then edited');
+      bar.rerender({ promptData });
 
-      expect(options.form.setValue).toHaveBeenCalledWith(
-        'quality',
-        QualityTier.STANDARD,
-        { shouldValidate: true },
-      );
+      expect(bar.values().text).toBe('loaded, then edited');
     });
 
-    it('does not resync quality when the form already matches', () => {
-      const options = {
-        ...createBaseOptions(),
-        promptConfig: { isValid: true, quality: 'ultra' as const },
-        useSplitState: true,
-      };
-      options.form.getValues.mockImplementation((field?: string) => {
-        if (field === 'quality') {
-          return QualityTier.ULTRA;
-        }
-        return undefined;
-      });
-
-      renderHook(() => usePromptBarSync(options));
-
-      const qualityCalls = options.form.setValue.mock.calls.filter(
-        (call) => call[0] === 'quality',
-      );
-      expect(qualityCalls).toHaveLength(0);
-    });
-
-    it('syncs boolean flags from promptConfig', () => {
-      const options = {
-        ...createBaseOptions(),
+    it('takes the settings of a page that keeps them apart', () => {
+      const bar = renderPromptBar({
         promptConfig: {
-          isValid: true,
+          autoSelectModel: true,
+          duration: 5,
+          format: IngredientFormat.SQUARE,
           isAudioEnabled: false,
           isBrandingEnabled: true,
+          isValid: true,
+          models: ['model-a', 'model-b'],
+          quality: QualityTier.STANDARD,
+          style: 'cinematic',
+          tags: ['launch'],
         },
         useSplitState: true,
-      };
-      options.form.getValues.mockImplementation((field?: string) => {
-        if (field === 'brandingMode') {
-          return 'off';
-        }
-        if (field === 'isAudioEnabled') {
-          return true;
-        }
-        return undefined;
       });
 
-      renderHook(() => usePromptBarSync(options));
-
-      expect(options.form.setValue).toHaveBeenCalledWith(
-        'brandingMode',
-        'brand',
-        { shouldValidate: true },
-      );
-      expect(options.form.setValue).toHaveBeenCalledWith(
-        'isAudioEnabled',
-        false,
-        { shouldValidate: true },
-      );
+      expect(bar.values()).toMatchObject({
+        autoSelectModel: true,
+        brandingMode: 'brand',
+        duration: 5,
+        format: IngredientFormat.SQUARE,
+        isAudioEnabled: false,
+        models: ['model-a', 'model-b'],
+        quality: 'standard',
+        style: 'cinematic',
+        tags: ['launch'],
+        text: 'current text',
+      });
     });
 
-    it('syncs autoSelectModel from promptConfig', () => {
-      const options = {
-        ...createBaseOptions(),
-        promptConfig: { isValid: true, autoSelectModel: true },
-        useSplitState: true,
-      };
-      options.form.getValues.mockImplementation((field?: string) => {
-        if (field === 'autoSelectModel') {
-          return false;
-        }
-        return undefined;
+    it('ignores separate settings on a page that does not keep them apart', () => {
+      const bar = renderPromptBar({
+        promptConfig: { format: IngredientFormat.SQUARE, isValid: true },
+        promptText: 'ignored',
       });
 
-      renderHook(() => usePromptBarSync(options));
-
-      expect(options.form.setValue).toHaveBeenCalledWith(
-        'autoSelectModel',
-        true,
-        { shouldValidate: true },
-      );
-    });
-
-    it('does not sync when not in split state mode', () => {
-      const options = {
-        ...createBaseOptions(),
-        promptConfig: { isValid: true, format: IngredientFormat.SQUARE },
-        useSplitState: false,
-      };
-
-      renderHook(() => usePromptBarSync(options));
-
-      // Format should not be synced from promptConfig when not in split state
-      const formatCalls = options.form.setValue.mock.calls.filter(
-        (call) => call[0] === 'format' && call[1] === IngredientFormat.SQUARE,
-      );
-      expect(formatCalls.length).toBe(0);
-    });
-  });
-
-  describe('Cleanup', () => {
-    it('cleans up debounce timers on unmount', () => {
-      const options = createBaseOptions();
-      const { result, unmount } = renderHook(() => usePromptBarSync(options));
-
-      act(() => {
-        result.current.triggerConfigChange();
+      expect(bar.values()).toMatchObject({
+        format: IngredientFormat.PORTRAIT,
+        text: 'current text',
       });
-
-      const clearTimeoutSpy = vi.spyOn(global, 'clearTimeout');
-
-      unmount();
-
-      expect(clearTimeoutSpy).toHaveBeenCalled();
     });
-  });
 
-  describe('setTextValue', () => {
-    it('provides setTextValue function', () => {
-      const { result } = renderHook(() =>
-        usePromptBarSync(createBaseOptions()),
-      );
+    it.each([
+      ['a loaded prompt', 'promptData', false, 'auto', 'jpg'],
+      ['separate settings', 'promptConfig', true, '21:9', 'png'],
+    ] as const)(
+      'keeps the exact model controls from %s without changing the size',
+      (_from, prop, useSplitState, aspectRatio, outputFormat) => {
+        const crunControls = {
+          aspectRatio,
+          contractVersion: 'reviewed-1',
+          modelKey: 'crun/google/nano-banana-pro',
+          outputFormat,
+        };
+        const bar = renderPromptBar({
+          [prop]: { crunControls, isValid: true },
+          useSplitState,
+        });
 
-      expect(typeof result.current.setTextValue).toBe('function');
-    });
-  });
-});
-
-describe('Crun residual form synchronization', () => {
-  it('restores the exact auto/format carrier even when only the controls changed', () => {
-    const controls = {
-      modelKey: 'crun/google/nano-banana-pro',
-      contractVersion: 'reviewed-1',
-      aspectRatio: 'auto',
-      outputFormat: 'jpg' as const,
-    };
-    const { result } = renderHook(() => {
-      const form = useForm<PromptTextareaSchema>({
-        defaultValues: {
-          text: 'current text',
-          format: IngredientFormat.PORTRAIT,
-          models: ['model-1'],
-          width: 1080,
+        expect(bar.values()).toMatchObject({
+          crunControls,
           height: 1920,
-          references: [],
-        },
-      });
-      const setValue = vi.spyOn(form, 'setValue');
-      usePromptBarSync({
-        ...createBaseOptions(),
-        form,
-        promptData: { crunControls: controls, isValid: true },
-      });
-      return { setValue };
-    });
-    expect(result.current.setValue).toHaveBeenCalledWith(
-      'crunControls',
-      controls,
-      {
-        shouldValidate: true,
+          width: 1080,
+        });
       },
     );
   });
-  it('synchronizes a split-state 21:9 carrier without mapping to dimensions', () => {
-    const controls = {
-      modelKey: 'crun/google/nano-banana-pro',
-      contractVersion: 'reviewed-1',
-      aspectRatio: '21:9',
-      outputFormat: 'png' as const,
-    };
-    const { result } = renderHook(() => {
-      const form = useForm<PromptTextareaSchema>({
-        defaultValues: {
-          text: 'current text',
-          format: IngredientFormat.PORTRAIT,
-          models: ['model-1'],
-          width: 1080,
-          height: 1920,
-          references: [],
-        },
-      });
-      const setValue = vi.spyOn(form, 'setValue');
-      usePromptBarSync({
-        ...createBaseOptions(),
-        form,
-        useSplitState: true,
-        promptConfig: { crunControls: controls, isValid: true },
-      });
-      return { setValue };
+
+  describe('references from separate settings', () => {
+    const config = (...references: string[]) => ({
+      promptConfig: { isValid: true, references },
+      useSplitState: true,
     });
-    expect(result.current.setValue).toHaveBeenCalledWith(
-      'crunControls',
-      controls,
-      {
-        shouldValidate: true,
-      },
-    );
-    expect(result.current.setValue).not.toHaveBeenCalledWith(
-      'width',
-      expect.anything(),
-      expect.anything(),
-    );
+
+    it('shows them, and clears them again', async () => {
+      const bar = renderPromptBar({ useSplitState: true });
+
+      bar.rerender(config('ref-1'));
+      expect(bar.result.current.references).toEqual([{ id: 'ref-1' }]);
+      expect(bar.result.current.referenceSource).toBe('ingredient');
+      expect(bar.values().references).toEqual(['ref-1']);
+
+      await bar.wait(0);
+      bar.rerender(config());
+      expect(bar.result.current.references).toEqual([]);
+      expect(bar.result.current.referenceSource).toBe('');
+      expect(bar.values().references).toEqual([]);
+    });
+
+    it.each([
+      ['brand references are in use', { initialSource: 'brand' as const }],
+      ['the person is choosing some', { isPickingReferences: true }],
+    ])('leaves the current ones alone while %s', (_case, props) => {
+      const bar = renderPromptBar({
+        initialReferences: [{ id: 'mine' }],
+        ...props,
+        ...config('ref-1'),
+      });
+
+      expect(bar.result.current.references).toEqual([{ id: 'mine' }]);
+      expect(bar.values().references).toEqual(['mine']);
+    });
+  });
+
+  describe('changing what is generated', () => {
+    it('starts again with no references and a portrait size', () => {
+      const bar = renderPromptBar({
+        externalFormat: IngredientFormat.LANDSCAPE,
+        externalHeight: 1080,
+        externalWidth: 1920,
+        initialReferences: [{ id: 'ref-1' }],
+        initialSource: 'ingredient',
+      });
+
+      bar.rerender({
+        categoryType: IngredientCategory.VIDEO,
+        externalFormat: IngredientFormat.LANDSCAPE,
+        externalHeight: 1080,
+        externalWidth: 1920,
+      });
+
+      expect(bar.result.current.references).toEqual([]);
+      expect(bar.result.current.referenceSource).toBe('');
+      expect(bar.values()).toMatchObject({
+        format: IngredientFormat.PORTRAIT,
+        height: 1920,
+        references: [],
+        width: 1080,
+      });
+    });
+
+    it('drops selected models that cannot make it', () => {
+      const models = [
+        { category: ModelCategory.IMAGE, key: 'model-1' },
+        { category: ModelCategory.VIDEO, key: 'model-2' },
+      ] as UsePromptBarSyncOptions['models'];
+      const bar = renderPromptBar({ models });
+      act(() =>
+        bar.result.current.form.setValue('models', ['model-1', 'model-2']),
+      );
+
+      bar.rerender({ categoryType: IngredientCategory.VIDEO, models });
+
+      expect(bar.values().models).toEqual(['model-2']);
+    });
   });
 });

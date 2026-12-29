@@ -41,7 +41,7 @@ export interface BrandCopyCheck {
 }
 
 export interface BrandCopyCheckInput {
-  contentType: 'article' | 'post';
+  contentType: 'article' | 'post' | 'script';
   /** The brief's guardrail lines, which hold the brand's banned wording. */
   guardrails: readonly string[];
   platform?: string;

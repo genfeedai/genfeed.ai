@@ -76,6 +76,7 @@ import {
   runFinalCrunBounded,
   runFinalLearningBounded,
   STORAGE_PATHS,
+  STORAGE_SOURCE_CONTRACT,
   safeFile,
   sealState,
   selectFinalCrunCleanupResult,
@@ -3444,6 +3445,14 @@ test('frozen source verification rejects absent, changed and symlinked bytes bef
 test('committed proactive acceptance sources match the frozen manifest before allocation', async () => {
   const repo = await realpath(new URL('../..', import.meta.url));
   await verifyDedicatedSources(repo, 'agent-production', {});
+});
+test('committed storage specs match the frozen contract before allocation', async () => {
+  const repo = await realpath(new URL('../..', import.meta.url));
+  assert.deepEqual(
+    STORAGE_SOURCE_CONTRACT.map((entry) => entry.path),
+    STORAGE_PATHS,
+  );
+  await verifyFrozenSources(repo, STORAGE_SOURCE_CONTRACT);
 });
 test('dedicated proactive frozen sources reject registrar rollback and independent input mutations', async (t) => {
   const root = await fixture(t);

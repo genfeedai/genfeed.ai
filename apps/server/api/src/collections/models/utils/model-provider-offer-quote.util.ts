@@ -115,6 +115,11 @@ export async function findModelProviderOfferQuote(
     id: string;
   }[] = [];
   let isMainOfferOpen = false;
+  const hasOnlyStandbys = model.providerOffers.every(
+    ({ executionModel }) =>
+      executionModel.id === model.id ||
+      isStandbyOffer(model.key, executionModel.key),
+  );
   for (const offer of model.providerOffers) {
     const source = offer.executionModel;
     const isStandby = isStandbyOffer(model.key, source.key);
@@ -149,7 +154,12 @@ export async function findModelProviderOfferQuote(
       source,
       source.providerContracts,
     );
-    if (!profile.reviewedPricing) continue;
+    if (!profile.reviewedPricing) {
+      // Without reviewed rates a model is priced from its catalog cost. A
+      // standby must not take that price away.
+      if (source.id === model.id && hasOnlyStandbys) return undefined;
+      continue;
+    }
     if (
       source.id !== model.id &&
       profile.reviewedPricing.rates.some(

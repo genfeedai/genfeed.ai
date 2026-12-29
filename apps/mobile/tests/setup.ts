@@ -24,8 +24,8 @@ function MockSpan(props: PrimitiveProps) {
   return renderPrimitive('span', props);
 }
 
-function MockImg(props: PrimitiveProps) {
-  return renderPrimitive('img', props);
+function MockImg({ accessibilityLabel, ...props }: PrimitiveProps) {
+  return renderPrimitive('img', { ...props, 'aria-label': accessibilityLabel });
 }
 
 function MockAnchor(props: PrimitiveProps) {
@@ -107,6 +107,7 @@ function MockSwitch({
 }
 
 function MockTextInput({
+  accessibilityLabel,
   onChangeText,
   secureTextEntry,
   style: _style,
@@ -119,6 +120,7 @@ function MockTextInput({
 }) {
   return React.createElement('input', {
     ...props,
+    'aria-label': accessibilityLabel,
     onChange: (event: Event) => {
       const target = event.target as HTMLInputElement;
       onChangeText?.(target.value);
@@ -241,8 +243,18 @@ vi.mock('expo-router', () => ({
 }));
 
 vi.mock('expo-image', () => ({
-  Image: ({ source }: { source?: { uri?: string } }) =>
-    React.createElement('img', { alt: '', src: source?.uri }),
+  Image: ({
+    accessibilityLabel,
+    source,
+  }: {
+    accessibilityLabel?: string;
+    source?: string | { uri?: string };
+  }) =>
+    React.createElement('img', {
+      alt: '',
+      'aria-label': accessibilityLabel,
+      src: typeof source === 'object' ? source.uri : source,
+    }),
 }));
 
 vi.mock('expo-symbols', () => ({
@@ -389,4 +401,17 @@ vi.mock('react-native-safe-area-context', () => ({ SafeAreaView: 'div' }));
 vi.mock('expo-video', () => ({
   VideoView: MockDiv,
   useVideoPlayer: () => ({ pause: vi.fn() }),
+}));
+
+vi.mock('expo-apple-authentication', () => ({
+  AppleAuthenticationButton: ({ onPress }: { onPress: () => void }) =>
+    React.createElement(
+      'button',
+      { onClick: onPress, type: 'button' },
+      'Continue with Apple',
+    ),
+  AppleAuthenticationButtonStyle: { WHITE: 0, BLACK: 2 },
+  AppleAuthenticationButtonType: { CONTINUE: 1 },
+  signInAsync: vi.fn(),
+  AppleAuthenticationScope: { EMAIL: 0, FULL_NAME: 1 },
 }));

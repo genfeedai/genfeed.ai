@@ -1,189 +1,179 @@
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
 import type { IIngredient, IMetadata } from '@genfeedai/contracts/interfaces';
 import { createIngredientFixture } from '@genfeedai/helpers/testing/entity-fixtures';
-import { logger } from '@genfeedai/services/core/logger.service';
-import { NotificationsService } from '@genfeedai/services/core/notifications.service';
-import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
+import { resourceDocument } from '@genfeedai/services/__mocks__/http.mock';
+import {
+  type FakeHttpRoutes,
+  installFakeHttpRoutes,
+} from '@genfeedai/services/__mocks__/http-routes.fake';
+import { IngredientsService } from '@genfeedai/services/content/ingredients.service';
 import { act, renderHook } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useIngredientMetadata } from '@/features/ingredients/hooks/use-ingredient-metadata/use-ingredient-metadata';
 
+const TOKEN = 'ingredient-metadata-token';
+const ROUTE = 'PATCH ingredient-1/metadata';
+
+/** The messages the person was shown, in order. */
+const messages = vi.hoisted(() => [] as Array<[kind: string, text: string]>);
+
 vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
-  useAuthedService: vi.fn(),
+  useAuthedService: (factory: (token: string) => unknown) => async () =>
+    factory('ingredient-metadata-token'),
 }));
-
-vi.mock('@genfeedai/services/content/ingredients.service', () => ({
-  IngredientsService: {
-    getInstance: vi.fn(),
-  },
-}));
-
 vi.mock('@genfeedai/services/core/logger.service', () => ({
-  logger: {
-    error: vi.fn(),
-    info: vi.fn(),
-  },
+  logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
 }));
-
 vi.mock('@genfeedai/services/core/notifications.service', () => ({
   NotificationsService: {
-    getInstance: vi.fn(),
+    getInstance: () => ({
+      error: (text: string) => messages.push(['error', text]),
+      success: (text: string) => messages.push(['success', text]),
+    }),
   },
 }));
 
-describe('useIngredientMetadata', () => {
-  const baseIngredient: IIngredient = createIngredientFixture({
-    category: IngredientCategory.VIDEO,
-    id: 'ingredient-1',
-    metadata: { label: 'Original' } as IMetadata,
-    status: IngredientStatus.VALIDATED,
-  });
+const ingredient: IIngredient = createIngredientFixture({
+  category: IngredientCategory.VIDEO,
+  id: 'ingredient-1',
+  metadata: { description: 'Kept', label: 'Original' } as IMetadata,
+  status: IngredientStatus.VALIDATED,
+});
 
-  let mockIngredientsService: {
-    patchMetadata: ReturnType<typeof vi.fn>;
-  };
-  let mockGetIngredientsService: ReturnType<typeof vi.fn>;
-  let mockNotificationsService: {
-    success: ReturnType<typeof vi.fn>;
-    error: ReturnType<typeof vi.fn>;
-  };
+describe('useIngredientMetadata', () => {
+  let http: FakeHttpRoutes;
+
+  function serve(route: unknown) {
+    http = installFakeHttpRoutes(IngredientsService.getInstance(TOKEN), {
+      [ROUTE]: route,
+    });
+  }
 
   beforeEach(() => {
-    vi.clearAllMocks();
+    messages.length = 0;
+    serve(
+      resourceDocument(
+        { status: IngredientStatus.VALIDATED },
+        { id: 'ingredient-1', type: 'ingredient' },
+      ),
+    );
+  });
 
-    mockIngredientsService = {
-      patchMetadata: vi.fn().mockResolvedValue(undefined),
-    };
-
-    mockGetIngredientsService = vi
-      .fn()
-      .mockResolvedValue(mockIngredientsService);
-
-    mockNotificationsService = {
-      error: vi.fn(),
-      success: vi.fn(),
-    };
-
-    (useAuthedService as ReturnType<typeof vi.fn>).mockReturnValue(
-      mockGetIngredientsService,
+  it.each([
+    ['no ingredient', null, 'Ingredient ID is required'],
+    [
+      'an ingredient without metadata',
+      { ...ingredient, metadata: undefined },
+      'Ingredient does not have metadata',
+    ],
+    [
+      'metadata that is only an id',
+      { ...ingredient, metadata: 'metadata-1' },
+      'Invalid metadata format',
+    ],
+  ])('sends nothing for %s and says why', async (_case, target, message) => {
+    const { result } = renderHook(() =>
+      useIngredientMetadata(target as IIngredient | null),
     );
 
-    (
-      NotificationsService.getInstance as ReturnType<typeof vi.fn>
-    ).mockReturnValue(mockNotificationsService);
+    await act(async () => {
+      await result.current.updateMetadata('label', 'Updated');
+    });
+
+    expect(messages).toEqual([['error', message]]);
+    expect(http.bodies).toEqual({});
   });
 
-  afterEach(() => {
-    vi.clearAllMocks();
-  });
+  it('saves the changed field with the rest of the metadata and hands back the reloaded ingredient', async () => {
+    const reloaded = {
+      ...ingredient,
+      metadata: { label: 'Updated' } as IMetadata,
+    };
+    let shown: IIngredient | undefined;
+    const { result } = renderHook(() =>
+      useIngredientMetadata(
+        ingredient,
+        (updated) => {
+          shown = updated;
+        },
+        async () => reloaded,
+      ),
+    );
 
-  it('initializes with isUpdating false', () => {
-    const { result } = renderHook(() => useIngredientMetadata(baseIngredient));
+    let returned: unknown;
+    await act(async () => {
+      returned = await result.current.updateMetadata('label', 'Updated');
+    });
 
+    expect(http.bodies[ROUTE]).toEqual([
+      {
+        data: expect.objectContaining({
+          attributes: expect.objectContaining({
+            description: 'Kept',
+            label: 'Updated',
+          }),
+        }),
+      },
+    ]);
+    expect(messages).toEqual([['success', 'Updated successfully']]);
+    expect(shown).toBe(reloaded);
+    expect(returned).toBe(reloaded);
     expect(result.current.isUpdating).toBe(false);
   });
 
-  it('requires ingredient id', async () => {
-    const { result } = renderHook(() => useIngredientMetadata(null));
-
-    await act(async () => {
-      await result.current.updateMetadata('label', 'Updated');
-    });
-
-    expect(mockNotificationsService.error).toHaveBeenCalledWith(
-      'Ingredient ID is required',
+  it('is busy until the save is answered', async () => {
+    let answer: () => void = () => {};
+    serve(
+      () =>
+        new Promise((resolve) => {
+          answer = () =>
+            resolve(
+              resourceDocument(
+                { status: IngredientStatus.VALIDATED },
+                { id: 'ingredient-1', type: 'ingredient' },
+              ),
+            );
+        }),
     );
-    expect(mockGetIngredientsService).not.toHaveBeenCalled();
-  });
-
-  it('requires metadata to exist', async () => {
-    const ingredient = {
-      ...baseIngredient,
-      metadata: undefined,
-    } as IIngredient;
     const { result } = renderHook(() => useIngredientMetadata(ingredient));
 
-    await act(async () => {
-      await result.current.updateMetadata('label', 'Updated');
+    let save: Promise<unknown> = Promise.resolve();
+    act(() => {
+      save = result.current.updateMetadata('label', 'Updated');
     });
+    expect(result.current.isUpdating).toBe(true);
 
-    expect(mockNotificationsService.error).toHaveBeenCalledWith(
-      'Ingredient does not have metadata',
-    );
+    await vi.waitFor(() => expect(http.bodies[ROUTE]).toHaveLength(1));
+    await act(async () => {
+      answer();
+      await save;
+    });
+    expect(result.current.isUpdating).toBe(false);
   });
 
-  it('rejects invalid metadata formats', async () => {
-    const ingredient = {
-      ...baseIngredient,
-      metadata: 'invalid',
-    } as IIngredient;
-    const { result } = renderHook(() => useIngredientMetadata(ingredient));
-
-    await act(async () => {
-      await result.current.updateMetadata('label', 'Updated');
+  it('says the update failed, stops being busy and passes the failure on', async () => {
+    serve(() => {
+      throw new Error('Update failed');
     });
-
-    expect(mockNotificationsService.error).toHaveBeenCalledWith(
-      'Invalid metadata format',
-    );
-  });
-
-  it('updates metadata and triggers callbacks', async () => {
-    const onUpdate = vi.fn();
-    const onReload = vi.fn().mockResolvedValue({
-      ...baseIngredient,
-      metadata: { label: 'Updated' },
-    });
-
+    let isShown = false;
     const { result } = renderHook(() =>
-      useIngredientMetadata(baseIngredient, onUpdate, onReload),
+      useIngredientMetadata(
+        ingredient,
+        () => {
+          isShown = true;
+        },
+        async () => ingredient,
+      ),
     );
 
     await act(async () => {
-      await result.current.updateMetadata('label', 'Updated');
+      await expect(
+        result.current.updateMetadata('label', 'Updated'),
+      ).rejects.toThrow('Update failed');
     });
 
-    expect(mockGetIngredientsService).toHaveBeenCalled();
-    expect(mockIngredientsService.patchMetadata).toHaveBeenCalledWith(
-      'ingredient-1',
-      { label: 'Updated' },
-    );
-    expect(mockNotificationsService.success).toHaveBeenCalledWith(
-      'Updated successfully',
-    );
-    expect(onUpdate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        id: 'ingredient-1',
-      }),
-    );
-    expect(logger.info).toHaveBeenCalledWith(
-      'PATCH /ingredients/ingredient-1/metadata [label] success',
-      expect.objectContaining({
-        id: 'ingredient-1',
-      }),
-    );
-  });
-
-  it('handles update failures', async () => {
-    mockIngredientsService.patchMetadata.mockRejectedValue(
-      new Error('Update failed'),
-    );
-
-    const { result } = renderHook(() => useIngredientMetadata(baseIngredient));
-
-    await expect(async () => {
-      await act(async () => {
-        await result.current.updateMetadata('label', 'Updated');
-      });
-    }).rejects.toThrow('Update failed');
-
-    expect(logger.error).toHaveBeenCalledWith(
-      'PATCH /ingredients/ingredient-1/metadata [label] failed',
-      expect.any(Error),
-    );
-    expect(mockNotificationsService.error).toHaveBeenCalledWith(
-      'Failed to update',
-    );
+    expect(messages).toEqual([['error', 'Failed to update']]);
+    expect(isShown).toBe(false);
     expect(result.current.isUpdating).toBe(false);
   });
 });

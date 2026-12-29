@@ -18,6 +18,7 @@ import {
   type BrandPolicyEvaluationInput,
   createDefaultBrandPublishPolicy,
   evaluateBrandPublishPolicyRules,
+  findBannedPhrases,
   MEMBER_APPROVAL_VIOLATION,
   needsBrandPolicyJudge,
   parseBrandPublishPolicy,
@@ -264,6 +265,25 @@ export class BrandPublishPolicyService {
       },
     ];
     return input;
+  }
+
+  /**
+   * The brand's banned words and phrases that `text` contains, on one channel.
+   * A literal match only: no judge and no model call.
+   */
+  async findBannedPhrasesIn(
+    draft: Pick<
+      BrandPolicyDraftFacts,
+      'brandId' | 'organizationId' | 'platform' | 'text'
+    >,
+  ): Promise<string[]> {
+    const { policy } = await this.loadEffectivePolicy(
+      this.prisma,
+      draft.organizationId,
+      draft.brandId,
+      draft.platform,
+    );
+    return findBannedPhrases(draft.text, policy.bannedPhrases);
   }
 
   /**

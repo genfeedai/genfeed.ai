@@ -148,6 +148,7 @@
       "overdueDescription": "Die geplante Zeit ist verstrichen.",
       "pendingReviewAction": "Prüfen",
       "pendingReviewDescription": "Wartet auf Prüfung, bevor er veröffentlicht werden kann.",
+      "qualityCheckDescription": "Prüfen Sie diesen Beitrag, bevor er veröffentlicht wird",
       "title": "Sie sind gefragt"
     },
     "notFound": "Beitrag nicht gefunden",

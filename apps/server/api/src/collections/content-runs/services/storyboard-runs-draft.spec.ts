@@ -298,6 +298,19 @@ describe('Storyboard plan drafting', () => {
     expect(store.save).not.toHaveBeenCalled();
   });
 
+  it('takes a shot count only for a shot-by-shot video', async () => {
+    const config = emptyConfig();
+    config.plan.kind = 'slideshow';
+    const { service, chatCompletion } = setup(config);
+    await expect(
+      service.draftPlan('org-1', 'brand-1', 'run-1', 'user-1', {
+        expectedRevision: 3,
+        shotCount: 1,
+      }),
+    ).rejects.toThrow('Only a shot-by-shot video takes a shot count.');
+    expect(chatCompletion).not.toHaveBeenCalled();
+  });
+
   it('rejects unknown body fields', async () => {
     const { service } = setup();
     await expect(

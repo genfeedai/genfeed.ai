@@ -8,14 +8,18 @@ import {
   Pressable,
   ScrollView,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AgentSuggestions } from '@/components/AgentSuggestions';
+import { PromptComposer } from '@/components/PromptComposer';
+import {
+  AGENT_SUGGESTIONS,
+  PromptSuggestions,
+} from '@/components/PromptSuggestions';
 import { useMobileAuth } from '@/contexts/auth-context';
 import { useGuest } from '@/contexts/guest-context';
 import { useMobileTheme } from '@/contexts/theme-context';
+import { useAIConsent } from '@/hooks/use-ai-consent';
 import { useAsyncItem } from '@/hooks/use-async-data';
 import { apiRequest } from '@/services/api/base-http.service';
 import { loadRequestScope } from '@/services/api/request-scope';
@@ -30,7 +34,13 @@ interface Turn {
   runOutcome?: { error: string };
 }
 
-function Conversation({ threadId }: { threadId: string | null }) {
+function Conversation({
+  threadId,
+  withConsent,
+}: {
+  threadId: string | null;
+  withConsent: ReturnType<typeof useAIConsent>;
+}) {
   const { colors: c } = useMobileTheme();
 
   const { agentDraft, setAgentDraft } = useGuest();
@@ -100,7 +110,13 @@ function Conversation({ threadId }: { threadId: string | null }) {
         onContentSizeChange={() => {
           if (messages.length) list.current?.scrollToEnd();
         }}
-        contentContainerStyle={{ flexGrow: 1, gap: 16, paddingVertical: 16 }}
+        style={{ marginHorizontal: -18 }}
+        contentContainerStyle={{
+          flexGrow: 1,
+          gap: 16,
+          paddingHorizontal: 18,
+          paddingVertical: 16,
+        }}
       >
         {threadId && !history.data ? (
           history.error ? (
@@ -122,7 +138,10 @@ function Conversation({ threadId }: { threadId: string | null }) {
           )
         ) : messages.length === 0 ? (
           threadId ? null : (
-            <AgentSuggestions onPick={setDraft} />
+            <PromptSuggestions
+              onPick={setDraft}
+              suggestions={AGENT_SUGGESTIONS}
+            />
           )
         ) : (
           messages.map((m) => (
@@ -154,67 +173,28 @@ function Conversation({ threadId }: { threadId: string | null }) {
           {error}
         </Text>
       ) : null}
-      <View
-        style={{
-          marginBottom: 10,
-          backgroundColor: c.bgSecondary,
-          borderRadius: 26,
-          borderWidth: 1,
-          borderColor: c.bgBorder,
-          padding: 7,
-          flexDirection: 'row',
-          alignItems: 'center',
-        }}
-      >
-        <TextInput
-          accessibilityLabel="Message Agent"
-          multiline
-          maxLength={32000}
-          editable={!pending}
-          value={draft}
-          onChangeText={setDraft}
-          placeholder={
-            threadId || sent.length
-              ? 'Reply, or ask for something else'
-              : 'Describe it'
-          }
-          placeholderTextColor={c.textMuted}
-          style={{
-            flex: 1,
-            color: c.textPrimary,
-            fontSize: 17,
-            paddingHorizontal: 12,
-            minHeight: draft ? 72 : 40,
-            maxHeight: 130,
-          }}
-        />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Send"
-          disabled={isBlocked || !draft.trim()}
-          onPress={send}
-          style={{
-            alignItems: 'center',
-            justifyContent: 'center',
-            width: 44,
-            height: 44,
-            borderRadius: 22,
-            backgroundColor: c.primary,
-            opacity: draft.trim() ? 1 : 0.45,
-          }}
-        >
-          <SymbolView
-            name="arrow.up"
-            tintColor={c.primaryForeground}
-            size={22}
-          />
-        </Pressable>
-      </View>
+      <PromptComposer
+        inputLabel="Message Agent"
+        isBusy={pending}
+        isSendDisabled={isBlocked}
+        maxLength={32000}
+        onChangeText={setDraft}
+        onSend={() => withConsent(send)}
+        placeholder={
+          threadId || sent.length
+            ? 'Reply, or ask for something else'
+            : 'Describe it'
+        }
+        sendLabel="Send"
+        value={draft}
+      />
     </KeyboardAvoidingView>
   );
 }
 
 export default function Agent() {
+  // Held here so starting or switching threads does not ask again.
+  const withConsent = useAIConsent();
   const { colors } = useMobileTheme();
   const router = useRouter();
   const { fresh, thread, title } = useLocalSearchParams<{
@@ -283,6 +263,7 @@ export default function Agent() {
       <Conversation
         key={`${thread ?? ''}:${fresh ?? ''}`}
         threadId={thread || null}
+        withConsent={withConsent}
       />
     </SafeAreaView>
   );

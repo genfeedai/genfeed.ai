@@ -2685,7 +2685,11 @@ export async function mockAdminModelsList(page: Page): Promise<string[]> {
     }
     reads.push(new URL(route.request().url()).search);
     const resources = [
-      { id: 'model-e2e-imagen', key: 'google/imagen-4', label: 'Imagen 4' },
+      {
+        id: 'model-e2e-schnell',
+        key: 'black-forest-labs/flux-schnell',
+        label: 'FLUX.1 Schnell',
+      },
       { id: 'model-e2e-unpinned', key: 'e2e/unpinned', label: 'Unpinned One' },
     ].map((model) => ({
       attributes: {

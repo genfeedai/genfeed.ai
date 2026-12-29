@@ -368,30 +368,6 @@ export class CreateOrganizationSettingDto {
   @IsBoolean()
   @ApiProperty({
     default: true,
-    description: 'Whether script verification is enabled',
-    required: true,
-  })
-  readonly isVerifyScriptEnabled!: boolean;
-
-  @IsBoolean()
-  @ApiProperty({
-    default: true,
-    description: 'Whether ingredient verification is enabled',
-    required: true,
-  })
-  readonly isVerifyIngredientEnabled!: boolean;
-
-  @IsBoolean()
-  @ApiProperty({
-    default: true,
-    description: 'Whether video verification is enabled',
-    required: true,
-  })
-  readonly isVerifyVideoEnabled!: boolean;
-
-  @IsBoolean()
-  @ApiProperty({
-    default: true,
     description: 'Whether video generation is enabled',
     required: true,
   })

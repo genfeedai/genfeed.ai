@@ -13,6 +13,10 @@
  */
 import { ModelProvider, SystemModelPinStatus } from '../enums/model.enum';
 import { LLM_DEFAULTS } from './agent-chat-models.constant';
+import {
+  CLOUD_QUALITY_IMAGE_MODEL_KEY,
+  CLOUD_QUALITY_VIDEO_MODEL_KEY,
+} from './lowest-cost-models.constant';
 import { MODEL_KEYS } from './model-keys.constant';
 
 // The transcription ledger identifier is not a selectable catalog entry.
@@ -483,7 +487,7 @@ export const SYSTEM_MODEL_PINS: readonly SystemModelPin[] = [
     route: 'Replicate',
     status: SystemModelPinStatus.CURRENT,
     usedBy:
-      'Clipper, caption generation, media perception, ad dialogue check, localization, avatar word timings',
+      'Clipper, caption generation, media perception, voice checks by operators, localization, avatar word timings',
   },
   {
     area: 'Audio and vision',
@@ -546,31 +550,31 @@ export const SYSTEM_MODEL_PINS: readonly SystemModelPin[] = [
     usedBy: 'Custom model training',
   },
   {
-    area: 'Stale defaults',
-    checkedAgainst: 'Google AI Studio video docs',
-    id: 'cli-imagen',
-    modelKey: MODEL_KEYS.REPLICATE_GOOGLE_IMAGEN_4,
-    modelLabel: 'Imagen 4',
-    note: 'Default image model of the CLI.',
-    operation: 'CLI defaults',
+    area: 'Image',
+    checkedAgainst: 'Genfeed model catalog',
+    id: 'cli-image',
+    modelKey: CLOUD_QUALITY_IMAGE_MODEL_KEY,
+    modelLabel: 'Nano Banana 2.1',
+    note: 'Same default as production. CLI versions before 0.9.8 send Imagen 4, which is shut down.',
+    operation: 'CLI default image model',
     pinnedIn: 'packages/cli/src/config/schema.ts',
-    provider: ModelProvider.GENFEED_AI,
+    provider: ModelProvider.REPLICATE,
     route: 'Genfeed API',
-    status: SystemModelPinStatus.UPGRADE,
+    status: SystemModelPinStatus.CURRENT,
     usedBy: 'genfeed CLI config',
   },
   {
-    area: 'Stale defaults',
-    checkedAgainst: 'Google AI Studio video docs',
-    id: 'cli-veo3',
-    modelKey: MODEL_KEYS.REPLICATE_GOOGLE_VEO_3,
-    modelLabel: 'Veo 3',
-    note: 'Veo 3 is older than the 3.1 previews Google has already shut down. Default video model of the CLI.',
-    operation: 'CLI defaults',
+    area: 'Video and avatar',
+    checkedAgainst: 'Genfeed model catalog',
+    id: 'cli-video',
+    modelKey: CLOUD_QUALITY_VIDEO_MODEL_KEY,
+    modelLabel: 'MiniMax H3',
+    note: 'Same default as production, at 5 seconds and 768P. CLI versions before 0.9.8 send Veo 3, which is shut down.',
+    operation: 'CLI default video model',
     pinnedIn: 'packages/cli/src/config/schema.ts',
-    provider: ModelProvider.GENFEED_AI,
+    provider: ModelProvider.REPLICATE,
     route: 'Genfeed API',
-    status: SystemModelPinStatus.UPGRADE,
+    status: SystemModelPinStatus.CURRENT,
     usedBy: 'genfeed CLI config',
   },
 ];
