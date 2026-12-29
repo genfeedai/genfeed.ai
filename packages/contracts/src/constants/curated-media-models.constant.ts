@@ -52,7 +52,7 @@ export const CURATED_MEDIA_MODELS = [
     pricingType: PricingType.FLAT,
     provider: ModelProvider.REPLICATE,
     providerConfig: { name: 'flux-3-image', owner: 'black-forest-labs' },
-    providerCostUsd: 0.024,
+    providerCostUsd: 0.048,
   })),
   {
     category: ModelCategory.IMAGE_EDIT,
