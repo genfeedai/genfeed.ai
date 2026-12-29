@@ -94,6 +94,16 @@ const INSTAGRAM_SPAM_RESTRICTION_SUBCODE = 2207051;
 /** The container is missing, expired or not ready: nothing was published, make a fresh one. */
 const INSTAGRAM_CONTAINER_NOT_PUBLISHABLE_SUBCODES: ReadonlySet<number> =
   new Set([2207006, 2207008, 2207020, 2207027]);
+/** Undocumented: `media_publish` refuses a finished container and names no cause. */
+const INSTAGRAM_UNEXPLAINED_REFUSAL_SUBCODE = 2207085;
+/**
+ * Meta's own text for it is "An internal server error occurred. Please try
+ * again later", which no wait fixes. An account refused every Reel this way
+ * while its linked Facebook Page was deactivated, and published once the Page
+ * was active again, so that is the first thing to check.
+ */
+const INSTAGRAM_UNEXPLAINED_REFUSAL_MESSAGE =
+  'Instagram refused this post and gave no reason. If a Facebook Page is linked to this account, check in Meta Business Suite that the Page is not deactivated, then publish the post again.';
 /** Server faults Instagram documents as "try again", whatever else the error says. */
 const INSTAGRAM_TRY_AGAIN_SUBCODES: ReadonlySet<number> = new Set([
   2207001, 2207003, 2207032, 2207053,
@@ -226,6 +236,23 @@ function withGraphCodes(
   return codes.length > 0 ? `${message} (${codes.join(', ')})` : message;
 }
 
+/** What the owner reads: Meta's text, or what to check when it explains nothing. */
+function readMetaReason(
+  body: Record<string, unknown>,
+  kind: PublishErrorKind | undefined,
+  subcode: number | undefined,
+): unknown {
+  if (
+    kind === PublishErrorKind.PROVIDER_REFUSED &&
+    subcode === INSTAGRAM_UNEXPLAINED_REFUSAL_SUBCODE
+  ) {
+    return INSTAGRAM_UNEXPLAINED_REFUSAL_MESSAGE;
+  }
+  return typeof body.error_user_msg === 'string' && body.error_user_msg
+    ? body.error_user_msg
+    : body.message;
+}
+
 /** Facebook, Instagram and Threads publish through the same Graph error format. */
 export function mapMetaFailure(
   failure: ProviderFailure,
@@ -234,20 +261,16 @@ export function mapMetaFailure(
   const graphError = readBody(failure).error;
   const body = isRecord(graphError) ? graphError : {};
   const code = readInteger(body.code);
+  const subcode = readInteger(body.error_subcode);
+  const kind = classifyGraphError(code, subcode, {
+    isPermanent: isPermanentRefusal(body, failure.httpStatus),
+    isTransient: body.is_transient === true,
+  });
   return {
-    kind: classifyGraphError(code, readInteger(body.error_subcode), {
-      isPermanent: isPermanentRefusal(body, failure.httpStatus),
-      isTransient: body.is_transient === true,
-    }),
+    kind,
     message: withProviderReason(
       failure,
-      withGraphCodes(
-        typeof body.error_user_msg === 'string' && body.error_user_msg
-          ? body.error_user_msg
-          : body.message,
-        code,
-        readInteger(body.error_subcode),
-      ),
+      withGraphCodes(readMetaReason(body, kind, subcode), code, subcode),
     ),
     providerCode: code === undefined ? undefined : String(code),
     retryAfterMs: readMetaRetryAfterMs(failure),
