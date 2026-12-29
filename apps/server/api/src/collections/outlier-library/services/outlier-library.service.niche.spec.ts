@@ -11,23 +11,30 @@ describe('OutlierLibraryService.listCreatorsToNiche', () => {
       url: 'https://example.test/p1',
       views: 1_000,
     };
-    const service = new OutlierLibraryService({
-      outlierCreator: {
-        findMany: vi.fn().mockResolvedValue([
-          {
-            id: 'c1',
-            posts: [
-              {
-                ...stored,
-                captionExcerpt: 'Walk time #dogs #pomer…',
-                hashtags: [],
-              },
-              { ...stored, captionExcerpt: 'Nap #sleepy', hashtags: ['cats'] },
-            ],
-          },
-        ]),
-      },
-    } as never);
+    const service = new OutlierLibraryService(
+      {
+        outlierCreator: {
+          findMany: vi.fn().mockResolvedValue([
+            {
+              id: 'c1',
+              posts: [
+                {
+                  ...stored,
+                  captionExcerpt: 'Walk time #dogs #pomer…',
+                  hashtags: [],
+                },
+                {
+                  ...stored,
+                  captionExcerpt: 'Nap #sleepy',
+                  hashtags: ['cats'],
+                },
+              ],
+            },
+          ]),
+        },
+      } as never,
+      {} as never,
+    );
 
     const [creator] = await service.listCreatorsToNiche(20, NOW);
 

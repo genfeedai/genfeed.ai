@@ -10199,8 +10199,11 @@ model OutlierCreator {
   externalId     String
   handle         String
   displayName    String?
-  /// The platform's own link to the profile picture, never a re-hosted copy.
+  /// Genfeed's copy of the profile picture, or the platform's own link, which
+  /// dies within days, while no copy could be made.
   avatarUrl      String?
+  /// The stored copy's file, null without one. A removal request deletes it.
+  avatarStorageKey String?
   followersCount Int?
   nicheTags      String[]      @default([])
   /// Where nicheTags came from: seed (the hand list) | rules (hashtags) | model.

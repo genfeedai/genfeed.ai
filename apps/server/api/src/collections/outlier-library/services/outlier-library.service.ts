@@ -1,4 +1,5 @@
 import { outlierBlockKey } from '@api/collections/outlier-library/outlier-creator-block.util';
+import { OutlierCreatorAvatarService } from '@api/collections/outlier-library/services/outlier-creator-avatar.service';
 import { readOutlierFormats } from '@api/collections/outlier-library/services/outlier-formats-read';
 import {
   listedWhere,
@@ -121,12 +122,16 @@ function isLibraryPlatform(value: string): value is OutlierLibraryPlatform {
 /**
  * The shared store of other creators' outlier posts (#11641). Rows have no
  * tenant column: one creator followed by ten organizations is one row, read
- * once. Numbers, links and a short caption excerpt only; never a video file.
+ * once. Numbers, links, a short caption excerpt and a copy of the creator's
+ * profile picture only; never a video file.
  */
 @Traced()
 @Injectable()
 export class OutlierLibraryService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly avatars: OutlierCreatorAvatarService,
+  ) {}
 
   /**
    * Registers a creator, or returns the one that already exists. Calling it
@@ -206,11 +211,11 @@ export class OutlierLibraryService {
   }
 
   /**
-   * Honours a removal request (#11644): the creator's posts are deleted, the
-   * creator's row is scrubbed down to a block entry that holds a hash of the
-   * platform and handle and nothing else, and no seed or read brings the
-   * creator back. Asking twice, or for a creator never tracked, is fine: the
-   * block is recorded either way.
+   * Honours a removal request (#11644): the creator's posts and the stored
+   * copy of the profile picture are deleted, the creator's row is scrubbed
+   * down to a block entry that holds a hash of the platform and handle and
+   * nothing else, and no seed or read brings the creator back. Asking twice,
+   * or for a creator never tracked, is fine: the block is recorded either way.
    */
   async removeCreator(input: {
     handle: string;
@@ -247,6 +252,7 @@ export class OutlierLibraryService {
     const drop = live.filter((row) => row.id !== keep).map((row) => row.id);
     const everyId = [...new Set([...live.map((row) => row.id), keep ?? ''])];
     const blocked = {
+      avatarStorageKey: null,
       avatarUrl: null,
       displayName: null,
       externalId: blockKey,
@@ -266,6 +272,16 @@ export class OutlierLibraryService {
       sampleSize: 0,
       status: 'removed',
     };
+
+    // Marked first, so a picture being copied right now is not saved after its
+    // file was looked for. If a file cannot be deleted the creator is already
+    // hidden, and the same request can be sent again.
+    // sql-risk-audit: ignore bulk-write-tenant-review -- outlier_creators is a platform table with no tenant column; the where names the creator being removed.
+    await this.prisma.outlierCreator.updateMany({
+      data: { status: 'removed' },
+      where: { id: { in: everyId } },
+    });
+    await this.avatars.deleteFiles(everyId);
 
     // The row first: a read that holds the creator makes this wait for it, and
     // a read that starts after it finds the creator removed.
@@ -458,7 +474,6 @@ export class OutlierLibraryService {
     }
 
     const isStillTracked = await this.writeListedRead({
-      avatarUrl,
       baseline,
       claimId,
       creator,
@@ -476,6 +491,9 @@ export class OutlierLibraryService {
           : 'Outlier creator is not tracked',
       );
     }
+    if (avatarUrl) {
+      await this.avatars.store(creatorId, avatarUrl);
+    }
 
     return {
       creatorId,
@@ -492,7 +510,6 @@ export class OutlierLibraryService {
    * `claimId`, when another worker now holds the creator.
    */
   private async writeListedRead({
-    avatarUrl,
     baseline,
     claimId,
     creator,
@@ -503,7 +520,6 @@ export class OutlierLibraryService {
     now,
     posts,
   }: {
-    avatarUrl?: string;
     baseline: { sampleSize: number };
     claimId?: string;
     creator: { platform: string };
@@ -525,7 +541,6 @@ export class OutlierLibraryService {
       // this read and a read that starts after a removal writes nothing.
       const tracked = await transaction.outlierCreator.updateMany({
         data: {
-          ...(avatarUrl ? { avatarUrl } : {}),
           // A read that returns the creator's followers keeps the account size
           // filter current; one that does not leaves the last count alone.
           ...(followersCount === undefined

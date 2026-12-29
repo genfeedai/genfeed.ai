@@ -16,10 +16,12 @@ import {
   assetResponseIds,
   ingredientResponseIds,
   projectMediaResponse,
+  projectSocialAvatarUrls,
 } from '@genfeedai/serializers';
 import type { StructuredProgressDebugPayload } from '@genfeedai/utils/server';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
+import { signCdnUrl } from '@libs/media/media-url.util';
 import { RedisService } from '@libs/redis/redis.service';
 import { Traced } from '@libs/tracing/traced';
 import {
@@ -147,7 +149,16 @@ export class AgentStreamPublisherService {
   async projectMediaPayload<T extends { threadId: string; userId: string }>(
     data: T,
   ): Promise<T> {
-    if (!this.configService?.isAuthorizedMediaDeliveryEnabled) return data;
+    const config = this.configService;
+    if (!config?.isAuthorizedMediaDeliveryEnabled) return data;
+    return projectSocialAvatarUrls(await this.projectRecords(data), (url) =>
+      signCdnUrl(url, config.mediaUrlConfig),
+    ) as T;
+  }
+
+  private async projectRecords<T extends { threadId: string; userId: string }>(
+    data: T,
+  ): Promise<T> {
     const ids = ingredientResponseIds(data);
     const assetIds = assetResponseIds(data);
     if (ids.length === 0 && assetIds.length === 0) return data;

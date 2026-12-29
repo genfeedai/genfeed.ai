@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { OUTLIER_NICHE_MODEL_DAILY_CAP } from '@api/collections/outlier-library/outlier-library-weekly-read.constants';
+import { OutlierCreatorAvatarService } from '@api/collections/outlier-library/services/outlier-creator-avatar.service';
 import {
   OutlierCreatorNicheService,
   readCreatorAnswer,
@@ -73,6 +74,7 @@ describe.skipIf(!connectionString)(
     let pool: Pool;
     let prisma: PrismaClient;
     let service: OutlierLibraryService;
+    const storedFiles = new Set<string>();
 
     beforeAll(async () => {
       if (!connectionString) {
@@ -100,6 +102,7 @@ describe.skipIf(!connectionString)(
           '20261215100000_outlier_post_cover_link',
           '20261224190000_outlier_creator_posted_by',
           '20261228120000_outlier_video_analyses',
+          '20261229230000_outlier_creator_avatar_copy',
         ]) {
           const sql = readMigration(name);
           // platform_settings is not part of this fixture.
@@ -113,7 +116,24 @@ describe.skipIf(!connectionString)(
       prisma = new PrismaClient({
         adapter: new PrismaPg({ connectionString: url.toString() }, { schema }),
       });
-      service = new OutlierLibraryService(asPrismaService(prisma));
+      const db = asPrismaService(prisma);
+      service = new OutlierLibraryService(
+        db,
+        new OutlierCreatorAvatarService(
+          db,
+          {
+            deleteStoredObject: async (name: string) => {
+              storedFiles.delete(name);
+            },
+            uploadToS3: async (name: string, type: string) => {
+              const s3Key = `ingredients/${type}/${name}`;
+              storedFiles.add(s3Key);
+              return { publicUrl: `https://cdn.test/${s3Key}`, s3Key };
+            },
+          } as never,
+          { warn: () => undefined } as never,
+        ),
+      );
     });
 
     async function runInSchema(sql: string): Promise<void> {
@@ -1046,9 +1066,20 @@ describe.skipIf(!connectionString)(
       });
       await service.recordRead(
         creator,
-        [...ordinaryPosts('scrub'), post('scrub-win', 3, 9_000)],
+        [
+          ...ordinaryPosts('scrub'),
+          {
+            ...post('scrub-win', 3, 9_000),
+            authorAvatarUrl: 'https://platform.test/scrub.jpeg',
+          },
+        ],
         NOW,
       );
+      const listed = (await service.listOutliers({}, NOW)).find(
+        (item) => item.creator.id === creator,
+      );
+      expect(listed?.creator.avatarUrl).toContain('/social-avatars/');
+      expect(storedFiles.size).toBe(1);
 
       await service.removeCreator({
         handle: '@scrub_me',
@@ -1062,7 +1093,10 @@ describe.skipIf(!connectionString)(
       const row = await prisma.outlierCreator.findUniqueOrThrow({
         where: { id: creator },
       });
+      expect(storedFiles.size).toBe(0);
       expect(row).toMatchObject({
+        avatarStorageKey: null,
+        avatarUrl: null,
         displayName: null,
         followersCount: null,
         handle: 'removed',

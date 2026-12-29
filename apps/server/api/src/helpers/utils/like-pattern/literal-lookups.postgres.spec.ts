@@ -243,7 +243,10 @@ describe.skipIf(!connectionString)(
     });
 
     it('removes and reads only the named outlier creator', async () => {
-      const library = new OutlierLibraryService(asPrismaService(database()));
+      const library = new OutlierLibraryService(asPrismaService(database()), {
+        deleteFiles: async () => undefined,
+        store: async () => undefined,
+      } as never);
       const lookAlike = await database().outlierCreator.create({
         data: {
           externalId: `janexdoe${suffix}`,

@@ -97,6 +97,7 @@ describe.skipIf(!connectionString)(
           '20261215100000_outlier_post_cover_link',
           '20261224190000_outlier_creator_posted_by',
           '20261228120000_outlier_video_analyses',
+          '20261229230000_outlier_creator_avatar_copy',
         ]) {
           let sql = readFileSync(
             path.resolve(
@@ -123,7 +124,10 @@ describe.skipIf(!connectionString)(
         transactionOptions: { maxWait: 20_000, timeout: 20_000 },
       });
       const db = asPrismaService(prisma);
-      library = new OutlierLibraryService(db);
+      library = new OutlierLibraryService(db, {
+        deleteFiles: async () => undefined,
+        store: async () => undefined,
+      } as never);
       budget = new OutlierAnalysisBudgetService(db);
       const mediaCompletion = async (request: unknown) => {
         calls += 1;

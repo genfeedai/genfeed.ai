@@ -37,7 +37,7 @@ function makeService(options: { claimHeld: boolean }) {
     },
     outlierPost: { count: vi.fn().mockResolvedValue(0) },
   };
-  const service = new OutlierLibraryService(prisma as never);
+  const service = new OutlierLibraryService(prisma as never, {} as never);
   return { creatorUpdateMany, postUpdateMany, service };
 }
 
