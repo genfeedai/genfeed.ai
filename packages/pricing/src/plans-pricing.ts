@@ -239,8 +239,9 @@ export function getLaunchPriceTerm(
  * $499. The generation multiplier only changes what an output costs in credits,
  * never these grants.
  *
- * A change here reaches new subscribers only: an existing subscription stays on
- * its own Stripe price and keeps the grant in that price's metadata.
+ * The grant follows the Stripe price, not the subscriber: changing a price's
+ * metadata changes the next grant of everyone already on it. To let existing
+ * subscribers keep their grant, sell the new one on a new price.
  */
 export const TIER_INCLUDED_MONTHLY_CREDITS: Record<string, number> = {
   creator: 1_900,

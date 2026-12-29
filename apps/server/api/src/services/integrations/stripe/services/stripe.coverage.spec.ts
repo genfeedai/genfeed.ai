@@ -280,7 +280,7 @@ describe('StripeService — coverage spec', () => {
         { metadata: { included_monthly_credits: '8000' } },
       ],
       [
-        'the credit grant of existing Scale subscribers',
+        'the previous 70,000 credit grant',
         { metadata: { included_monthly_credits: '70000' } },
       ],
     ])('fails closed for a Scale price with %s', async (_label, override) => {

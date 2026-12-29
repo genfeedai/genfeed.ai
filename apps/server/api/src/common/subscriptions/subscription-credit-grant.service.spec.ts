@@ -95,7 +95,7 @@ describe('SubscriptionCreditGrantService', () => {
       ).resolves.toBe(TIER_INCLUDED_MONTHLY_CREDITS.scale);
     });
 
-    it('keeps 70,000 for existing Scale subscribers and grants new ones 60,000', async () => {
+    it('keeps 70,000 on an earlier Scale price and grants 60,000 on the current one', async () => {
       const previousScalePriceId = 'price_previous_scale';
       stripeService.getPrice.mockImplementation((priceId: string) =>
         Promise.resolve({
