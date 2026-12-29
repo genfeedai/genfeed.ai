@@ -10,7 +10,6 @@ const API_SRC = path.resolve(SPEC_DIR, '../..');
 const OAUTH_PROFILE_IMPORT_PROVIDERS = [
   Platform.LINKEDIN,
   Platform.REDDIT,
-  Platform.THREADS,
   Platform.TIKTOK,
   Platform.TWITTER,
   Platform.YOUTUBE,
@@ -38,6 +37,19 @@ describe('OAuth callback profile import contract', () => {
       path.join(
         API_SRC,
         'services/integrations/facebook/services/facebook-page-connection.service.ts',
+      ),
+      'utf8',
+    );
+
+    expect(source).toContain('credentialsService.connectAccount(');
+    expect(source).toMatch(/\bavatarUrl\b/);
+  });
+
+  it('routes the Threads profile and avatar through connectAccount', () => {
+    const source = readFileSync(
+      path.join(
+        API_SRC,
+        'services/integrations/threads/controllers/threads.controller.ts',
       ),
       'utf8',
     );

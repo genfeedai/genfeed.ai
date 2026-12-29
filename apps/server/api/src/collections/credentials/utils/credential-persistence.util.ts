@@ -102,6 +102,23 @@ export function requireCredentialRelationId(
   return value;
 }
 
+/**
+ * Whether signing in again continues this row instead of adding another one: a
+ * disconnected row, or a connected one that names no account because its
+ * sign-in broke off. An ads-only login has a name and is left alone.
+ */
+export function canRestartSignIn(
+  credential: Pick<
+    CredentialDocument,
+    'externalId' | 'externalName' | 'isConnected'
+  >,
+): boolean {
+  return (
+    !credential.isConnected ||
+    (!credential.externalId && !credential.externalName)
+  );
+}
+
 /** Connection-bearing columns to move onto a surviving incumbent row. */
 export function pickCarriedConnectionColumns(
   credential: CredentialDocument,

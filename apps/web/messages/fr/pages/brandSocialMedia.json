@@ -134,6 +134,7 @@
     "accountSettings": "Paramètres du compte",
     "copyDiagnostics": "Copier le diagnostic",
     "couldNotBeLoaded": "Impossible de vérifier ce compte. Recharge la page pour réessayer.",
+    "noScheduling": "Connecté. Genfeed ne programme pas de publications sur cette plateforme.",
     "readyToPublish": "Prêt à publier.",
     "status": {
       "ready": "Prêt",

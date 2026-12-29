@@ -45,6 +45,7 @@ type ReadinessCheckName =
 export interface AccountRowStatus {
   label:
     | 'adsOnly'
+    | 'connected'
     | 'dmReconnectBadge'
     | `readiness.status.${
         | ReadinessCheckName

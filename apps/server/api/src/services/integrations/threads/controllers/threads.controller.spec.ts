@@ -47,8 +47,7 @@ describe('ThreadsController', () => {
     beginOAuthForBrand: vi.fn(),
     claimPendingOAuthCredential: vi.fn(),
     findOne: vi.fn(),
-    patch: vi.fn(),
-    updateExternalProfile: vi.fn(),
+    connectAccount: vi.fn(),
   };
   const mockHttpService = { get: vi.fn(), post: vi.fn() };
   const mockThreadsService = {
@@ -161,6 +160,7 @@ describe('ThreadsController', () => {
 
       const result = await controller.connect(mockRequest, mockUser, {
         brandId: mockBrandId,
+        credentialId: 'reconnected-credential',
       });
 
       expect(brandsService.findOne).toHaveBeenCalled();
@@ -169,6 +169,7 @@ describe('ThreadsController', () => {
         mockUserId,
         CredentialPlatform.THREADS,
         expect.objectContaining({ isConnected: false }),
+        'reconnected-credential',
       );
       expect(result).toEqual({
         url:
@@ -342,8 +343,7 @@ describe('ThreadsController', () => {
         threads_profile_picture_url: 'https://threads.example/avatar.jpg',
         username: 'threads-user',
       });
-      mockCredentialsService.patch.mockResolvedValue({ id: 'credential-id' });
-      mockCredentialsService.updateExternalProfile.mockResolvedValue({
+      mockCredentialsService.connectAccount.mockResolvedValue({
         id: 'credential-id',
         isConnected: true,
       });
@@ -363,17 +363,11 @@ describe('ThreadsController', () => {
           userId: mockUserId,
         }),
       );
-      expect(mockCredentialsService.patch).toHaveBeenCalledWith(
-        'credential-id',
-        expect.objectContaining({
-          accessToken: 'long-token',
-          oauthState: 'verified:opaque-oauth-state',
-        }),
-      );
-      expect(mockCredentialsService.updateExternalProfile).toHaveBeenCalledWith(
+      expect(mockCredentialsService.connectAccount).toHaveBeenCalledWith(
         'credential-id',
         'organization-id',
-        expect.any(Object),
+        expect.objectContaining({ id: 'threads-user' }),
+        expect.objectContaining({ accessToken: 'long-token' }),
       );
       expect(mockHttpService.post).toHaveBeenCalledWith(
         'https://graph.threads.net/oauth/access_token',
@@ -410,8 +404,7 @@ describe('ThreadsController', () => {
       id: '12345678901234567',
       username: 'threads-user',
     });
-    mockCredentialsService.patch.mockResolvedValue({ id: 'credential-id' });
-    mockCredentialsService.updateExternalProfile.mockResolvedValue({
+    mockCredentialsService.connectAccount.mockResolvedValue({
       id: 'credential-id',
       isConnected: true,
     });
@@ -421,10 +414,11 @@ describe('ThreadsController', () => {
       state: 'opaque-oauth-state',
     });
 
-    expect(mockCredentialsService.updateExternalProfile).toHaveBeenCalledWith(
+    expect(mockCredentialsService.connectAccount).toHaveBeenCalledWith(
       'credential-id',
       'organization-id',
       expect.objectContaining({ id: '12345678901234567' }),
+      expect.any(Object),
     );
   });
 
@@ -447,8 +441,7 @@ describe('ThreadsController', () => {
         username: 'threads-user',
       });
       mockThreadsService.getGrantedScopes.mockResolvedValue(grantedScopes);
-      mockCredentialsService.patch.mockResolvedValue({ id: 'credential-id' });
-      mockCredentialsService.updateExternalProfile.mockResolvedValue({
+      mockCredentialsService.connectAccount.mockResolvedValue({
         id: 'credential-id',
       });
 
@@ -456,7 +449,7 @@ describe('ThreadsController', () => {
         code: 'auth-code',
         state: 'opaque-oauth-state',
       });
-      return mockCredentialsService.patch.mock.calls[0][1];
+      return mockCredentialsService.connectAccount.mock.calls[0][3];
     };
 
     it('stores the scopes the account granted when the connection is saved', async () => {

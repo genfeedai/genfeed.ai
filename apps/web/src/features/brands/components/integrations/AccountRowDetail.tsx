@@ -21,6 +21,7 @@ import {
 import {
   buildPublishingReadinessSummary,
   describeNextStep,
+  isConnectedWithoutScheduling,
   READINESS_CHECKS,
 } from './publishing-readiness.util';
 
@@ -46,16 +47,18 @@ export default function AccountRowDetail({
     ? translate(RECONNECT_REASON_MESSAGE_KEYS[reconnectReason])
     : isAdsOnly
       ? translate('adsOnlyDescription')
-      : context
-        ? describeNextStep(context) || translate('readiness.readyToPublish')
-        : translate(
-            hasReadinessFailed
-              ? 'readiness.couldNotBeLoaded'
-              : 'readiness.status.checking',
-          );
+      : context && isConnectedWithoutScheduling(context.readiness)
+        ? translate('readiness.noScheduling')
+        : context
+          ? describeNextStep(context) || translate('readiness.readyToPublish')
+          : translate(
+              hasReadinessFailed
+                ? 'readiness.couldNotBeLoaded'
+                : 'readiness.status.checking',
+            );
 
   return (
-    <div className="flex flex-col gap-3 py-1 text-sm">
+    <div className="flex flex-col gap-3 text-sm">
       <p className="max-w-prose text-pretty">{nextStep}</p>
       {needsMessages && !reconnectReason ? (
         <p className="max-w-prose text-pretty">

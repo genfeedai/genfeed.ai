@@ -59,6 +59,19 @@ describe('Table', () => {
     expect(header.closest('thead')).not.toHaveClass('sticky');
   });
 
+  it('insets an expanded row the same on every side', () => {
+    render(
+      <Table
+        columns={[{ header: 'Name', key: 'name' }]}
+        getRowKey={(item) => item.id}
+        items={[{ id: 'a', name: 'One' }]}
+        renderExpandedRow={() => 'Details'}
+      />,
+    );
+
+    expect(screen.getByRole('cell', { name: 'Details' })).toHaveClass('p-4');
+  });
+
   it('keeps the select-all checkbox visible when hideHeader hides the labels', () => {
     render(
       <Table
