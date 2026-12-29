@@ -240,7 +240,7 @@ function harness(initial: BrandOsRevision[] = [], legacyAgentConfig?: unknown) {
       {
         resolveBrandKitAssets: vi.fn().mockResolvedValue({ references: [] }),
       } as unknown as BrandKitAssetsService,
-      new BrandWatermarkLogoService(asPrismaService(prisma)),
+      new BrandWatermarkLogoService(),
     ),
     tx,
     watermarks: new BrandOperatorWatermarkService(asPrismaService(prisma)),
