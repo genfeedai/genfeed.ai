@@ -109,9 +109,16 @@ describe('Auth route behavior', () => {
 
     render(<TabsLayout />);
 
-    expect(screen.getByTestId('tab-screen-content')).toBeTruthy();
-    expect(screen.getByTestId('tab-screen-agent')).toBeTruthy();
-    expect(screen.getByTestId('tab-screen-settings')).toBeTruthy();
+    expect(
+      screen
+        .getAllByTestId(/^tab-screen-/)
+        .map((tab) => tab.getAttribute('data-testid')),
+    ).toEqual([
+      'tab-screen-agent',
+      'tab-screen-schedule',
+      'tab-screen-generate',
+      'tab-screen-more',
+    ]);
     expect(screen.queryByTestId('tab-screen-approvals')).toBeNull();
     expect(screen.queryByTestId('tab-screen-ideas')).toBeNull();
     expect(screen.queryByText('99+')).toBeNull();

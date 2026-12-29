@@ -48,6 +48,8 @@ type Row = Record<string, unknown> & {
 };
 
 const NO_TEXT = 'The AI returned no text for this rewrite. Try again.';
+/** A server fault, as the API client reports it: nothing the member can fix. */
+const serverFault = () => Object.assign(new Error('down'), { status: 500 });
 const TOO_LONG =
   'The rewrite does not fit the 280-character limit for twitter. Shorten the instruction or the draft and try again.';
 
@@ -137,7 +139,9 @@ function renderActions({
         expected?.state === row.targetExecutionState &&
         expected?.scheduledDate === row.scheduledDate;
       if (isStopped !== Boolean(expected) || (expected && !isWhatTheMemberSaw))
-        throw new Error('409: the schedule changed');
+        throw Object.assign(new Error('The schedule changed.'), {
+          status: 409,
+        });
       row.targetExecutionState = TargetExecutionState.PUBLISHING;
       return release();
     },
@@ -394,7 +398,7 @@ describe('usePostDetailActions', () => {
       'says so when changing the date to "%s" fails',
       async (scheduleDraft) => {
         const page = renderActions(withSchedule(scheduleDraft));
-        page.server.refuse = () => new Error('down');
+        page.server.refuse = serverFault;
 
         await page.run((actions) => actions.handleScheduleSave());
 
@@ -402,6 +406,23 @@ describe('usePostDetailActions', () => {
         expect(page.progress.at(-1)).toBe('');
       },
     );
+
+    it('says why the server refused the new date', async () => {
+      const page = renderActions(withSchedule(AT));
+      page.server.refuse = () => ({
+        response: {
+          data: {
+            errors: [{ detail: 'Reconnect the channel first.', status: '409' }],
+          },
+        },
+      });
+
+      await page.run((actions) => actions.handleScheduleSave());
+
+      expect(page.messages).toEqual([
+        ['error', 'Reconnect the channel first.'],
+      ]);
+    });
 
     it('does nothing when the date was not changed', async () => {
       const page = renderActions();
@@ -452,7 +473,7 @@ describe('usePostDetailActions', () => {
       expect(stale.server.row.targetExecutionState).toBe(
         TargetExecutionState.PAUSED,
       );
-      expect(stale.messages).toEqual([['error', 'Failed to publish now']]);
+      expect(stale.messages).toEqual([['error', 'The schedule changed.']]);
     });
 
     it('retries a failed post without touching its schedule', async () => {
@@ -487,7 +508,7 @@ describe('usePostDetailActions', () => {
       ['handleApproveHeld', 'Failed to approve this post'],
     ] as const)('%s says so when it fails', async (action, message) => {
       const page = renderActions();
-      page.server.refuse = () => new Error('down');
+      page.server.refuse = serverFault;
 
       await page.run((actions) => actions[action]());
 
