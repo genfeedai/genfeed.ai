@@ -379,6 +379,7 @@ describe('single-pass media inspection and copy-on-write projection', () => {
     };
     expect(inspectMediaResponse(plain, true)).toEqual({
       assetIds: [],
+      clipperFrames: [],
       clipperIngredientIds: [],
       hasMediaNodes: false,
       hasSocialAvatars: false,
@@ -400,6 +401,7 @@ describe('single-pass media inspection and copy-on-write projection', () => {
     };
     expect(inspectMediaResponse(mixed, true)).toEqual({
       assetIds: [assetId],
+      clipperFrames: [],
       clipperIngredientIds: [],
       hasMediaNodes: true,
       hasSocialAvatars: true,

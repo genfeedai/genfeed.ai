@@ -1,4 +1,6 @@
 import type {
+  ClipperFrameProjection,
+  ClipperFrameReference,
   MediaAssetProjection,
   MediaResourceProjection,
 } from '@genfeedai/contracts/interfaces';
@@ -156,6 +158,58 @@ function clipperMediaReference(
     : undefined;
 }
 
+const CLIPPER_FRAME_ID_PATTERN = /^frame-\d+-\d+$/;
+
+/**
+ * The still pictures a Clipper project offers. Only the project and frame ids
+ * are used: the link and storage key stored with a frame are client-editable.
+ */
+function clipperFrameReferences(
+  record: Record<string, unknown>,
+): ClipperFrameReference[] {
+  const { id: projectId } = record;
+  const { referenceFrames } = isPlainObjectRecord(record.attributes)
+    ? record.attributes
+    : record;
+  if (
+    typeof projectId !== 'string' ||
+    !isPlainObjectRecord(referenceFrames) ||
+    !Array.isArray(referenceFrames.candidates)
+  )
+    return [];
+  return referenceFrames.candidates.flatMap((frame: unknown) =>
+    isPlainObjectRecord(frame) &&
+    frame.status === 'available' &&
+    typeof frame.id === 'string' &&
+    CLIPPER_FRAME_ID_PATTERN.test(frame.id)
+      ? [{ frameId: frame.id, projectId }]
+      : [],
+  );
+}
+
+function withClipperFrameUrls(
+  record: Record<string, unknown>,
+  urls: ReadonlyMap<string, string>,
+): Record<string, unknown> {
+  const isResource = isPlainObjectRecord(record.attributes);
+  const fields = (isResource ? record.attributes : record) as Record<
+    string,
+    unknown
+  >;
+  const frames = fields.referenceFrames as Record<string, unknown>;
+  const referenceFrames = {
+    ...frames,
+    candidates: (frames.candidates as unknown[]).map((frame) => {
+      if (!isPlainObjectRecord(frame)) return frame;
+      const url = urls.get(String(frame.id));
+      return url ? { ...frame, url } : frame;
+    }),
+  };
+  return isResource
+    ? { ...record, attributes: { ...fields, referenceFrames } }
+    : { ...record, referenceFrames };
+}
+
 function projectedAssetUrl(asset: unknown): string | null {
   if (!isPlainObjectRecord(asset)) return null;
   const attributes = isPlainObjectRecord(asset.attributes)
@@ -196,6 +250,7 @@ function isOrganizationSettingRecord(record: Record<string, unknown>): boolean {
 
 export interface MediaResponseInventory {
   assetIds: string[];
+  clipperFrames: ClipperFrameReference[];
   /** The Library records of Clipper sources and clips, also in `ingredientIds`. */
   clipperIngredientIds: string[];
   hasMediaNodes: boolean;
@@ -216,6 +271,7 @@ export function inspectMediaResponse(
   const ingredientIds = new Set<string>();
   const clipperIngredientIds = new Set<string>();
   const assetIds = new Set<string>();
+  const clipperFrames: ClipperFrameReference[] = [];
   let hasMediaNodes = false;
   let hasSocialAvatars = false;
 
@@ -248,6 +304,13 @@ export function inspectMediaResponse(
       clipperIngredientIds.add(clipperMedia.ingredientId);
       hasMediaNodes = true;
     }
+    if (isOrganizationView && !ingredientId) {
+      const frames = clipperFrameReferences(current);
+      if (frames.length > 0) {
+        clipperFrames.push(...frames);
+        hasMediaNodes = true;
+      }
+    }
     const assetId = assetIdentity(current);
     if (assetId) {
       assetIds.add(assetId);
@@ -273,6 +336,7 @@ export function inspectMediaResponse(
 
   return {
     assetIds: [...assetIds],
+    clipperFrames,
     clipperIngredientIds: [...clipperIngredientIds],
     hasMediaNodes,
     hasSocialAvatars,
@@ -312,7 +376,13 @@ export function projectMediaResponse(
   assets: readonly MediaAssetProjection[] = [],
   /** Library records the member deleted; only Clipper media says so. */
   deletedIngredientIds: readonly string[] = [],
+  clipperFrames: readonly ClipperFrameProjection[] = [],
 ): unknown {
+  const frameUrls = new Map<string, Map<string, string>>();
+  for (const { frameId, projectId, url } of clipperFrames) {
+    const urls = frameUrls.get(projectId) ?? new Map<string, string>();
+    frameUrls.set(projectId, urls.set(frameId, url));
+  }
   const deleted = new Set(deletedIngredientIds);
   const ingredients = new Map(
     projections.map((projection) => [projection.ingredientId, projection]),
@@ -386,6 +456,12 @@ export function projectMediaResponse(
       !isPublicBrand &&
       !isPublicOrgSetting
     ) {
+      const projectFrameUrls =
+        isOrganizationView && typeof input.id === 'string'
+          ? frameUrls.get(input.id)
+          : undefined;
+      if (projectFrameUrls && clipperFrameReferences(input).length > 0)
+        return withClipperFrameUrls(output ?? input, projectFrameUrls);
       const clipperMedia = isOrganizationView
         ? clipperMediaReference(input)
         : undefined;
