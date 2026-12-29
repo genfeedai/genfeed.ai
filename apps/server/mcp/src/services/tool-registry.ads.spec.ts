@@ -1,4 +1,8 @@
-import { getMcpCatalogOperations } from '@genfeedai/actions';
+import {
+  getMcpCatalogOperations,
+  getToolsForSurface,
+  toMcpTools,
+} from '@genfeedai/actions';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import type { McpCardView } from '@mcp/shared/interfaces/mcp-app.interface';
 import { AdsClient } from './client/ads.client';
@@ -96,6 +100,24 @@ function approvalFacts(result: object) {
 }
 
 describe('Meta MCP changes', () => {
+  it('tells an assistant to ask for the goal of a new draft', () => {
+    const tool = toMcpTools(getToolsForSurface('mcp')).find(
+      ({ name }) => name === 'manage_ads',
+    );
+    const input = tool?.inputSchema.properties.input as
+      | { anyOf: Record<string, unknown>[] }
+      | undefined;
+    const draft = input?.anyOf.find(
+      ({ title }) => title === 'meta_create_draft',
+    );
+    expect(tool?.description).toContain('ask the user for the goal');
+    expect(draft?.required).toContain('goal');
+    expect(draft?.required).not.toContain('pixelId');
+    expect(draft?.properties).toMatchObject({
+      goal: { enum: ['SALES', 'TRAFFIC'] },
+      pixelId: { type: 'string' },
+    });
+  });
   it('queues the entire paused campaign as one approved Library request', async () => {
     const { call, requests, writes, approve } = setup();
     const input = {
@@ -104,6 +126,8 @@ describe('Meta MCP changes', () => {
       adAccountId: 'act_1',
       name: 'Draft',
       specialAdCategories: ['HOUSING'],
+      goal: 'SALES',
+      pixelId: '111',
       assetIds: ['one', 'two'],
       headline: 'Headline',
       body: 'Copy',
@@ -113,6 +137,14 @@ describe('Meta MCP changes', () => {
     expect(approvalFacts(pending)).toContainEqual({
       label: 'Special ad category',
       value: 'Housing',
+    });
+    expect(approvalFacts(pending)).toContainEqual({
+      label: 'Goal',
+      value: 'Sales',
+    });
+    expect(approvalFacts(pending)).toContainEqual({
+      label: 'Pixel',
+      value: '111',
     });
     expect(JSON.stringify(pending.content)).toContain(
       'Special ad category: Housing',

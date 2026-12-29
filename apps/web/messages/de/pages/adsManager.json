@@ -238,6 +238,40 @@
       "content": "Was Menschen sehen",
       "delivery": "Zielgruppe und Budget"
     },
+    "account": {
+      "title": "Werbekonto",
+      "label": "Für welches Werbekonto ist diese Anzeige?",
+      "placeholder": "Werbekonto wählen",
+      "option": "{name} ({currency})",
+      "help": "Diese Verbindung erreicht mehrere Werbekonten. Die Anzeige wird im gewählten Konto erstellt, und ihr Budget gilt in der Währung dieses Kontos."
+    },
+    "goal": {
+      "label": "Ziel",
+      "SALES": {
+        "title": "Verkäufe",
+        "description": "Meta zeigt die Anzeige Menschen, die wahrscheinlich auf deiner Website kaufen."
+      },
+      "TRAFFIC": {
+        "title": "Traffic",
+        "description": "Meta zeigt die Anzeige Menschen, die wahrscheinlich deinen Link öffnen."
+      }
+    },
+    "pixel": {
+      "label": "Tracking-Pixel",
+      "placeholder": "Pixel wählen",
+      "help": "Aus den Käufen, die dieses Pixel meldet, lernt Meta, wer kauft.",
+      "lastEvent": "Letztes Ereignis jeder Art: {date}.",
+      "noEvent": "Meta meldet kein Ereignis von diesem Pixel. Prüfe zuerst, ob es auf deiner Website funktioniert.",
+      "none": {
+        "title": "Dieses Werbekonto hat kein Pixel",
+        "description": "Eine Anzeige für Verkäufe braucht eines, um Käufe zu melden. Füge diesem Werbekonto im Meta Events Manager ein Pixel hinzu oder wähle Traffic."
+      },
+      "unavailable": {
+        "title": "Die Pixel dieses Werbekontos konnten nicht geladen werden",
+        "description": "Eine Anzeige für Verkäufe braucht eines. Versuche es erneut oder wähle Traffic.",
+        "retry": "Erneut versuchen"
+      }
+    },
     "mediaHelp": "Wähle 1 bis 10 Bilder oder Videos. Jedes wird mit jeder Überschrift und jedem Text kombiniert.",
     "name": "Name",
     "nameHelp": "Diesen Namen siehst nur du.",
@@ -256,6 +290,7 @@
       "ISSUES_ELECTIONS_POLITICS": "Soziale Themen, Wahlen oder Politik"
     },
     "dailyBudget": "Tagesbudget ({currency})",
+    "budgetAccount": "Bezahlt von {account} in {currency}.",
     "budgetHelp": "Meta akzeptiert für dieses Werbekonto {minimum} pro Tag oder mehr.",
     "countries": {
       "label": "Länder",
@@ -283,12 +318,15 @@
       "countries": "Wähle 1 bis 25 Länder",
       "ages": "Das Höchstalter darf nicht unter dem Mindestalter liegen",
       "tooMany": "Daraus würden {count} Anzeigen. Möglich sind höchstens {maximum}. Entferne einige Medien, Überschriften oder Texte.",
-      "duplicate": "Das steht schon in der Liste"
+      "duplicate": "Das steht schon in der Liste",
+      "goal": "Wähle Verkäufe oder Traffic",
+      "pixel": "Wähle ein Pixel"
     },
     "review": {
       "title": "{count, plural, one {Diese Anzeige erstellen?} other {Diese # Anzeigen erstellen?}}",
       "description": "Alles wird pausiert erstellt. Es wird nichts ausgegeben, bis du es im Meta Werbeanzeigenmanager aktivierst.",
       "account": "Werbekonto",
+      "currency": "Währung",
       "ads": "Erstellt",
       "budget": "Budget",
       "budgetValue": "{amount} pro Tag insgesamt, sobald du sie aktivierst",

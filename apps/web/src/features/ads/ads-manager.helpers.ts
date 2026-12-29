@@ -192,6 +192,20 @@ export function pickAdAccount(
   );
 }
 
+/**
+ * The ad account to create in: the chosen one, else the only usable one. With
+ * several, a person decides, because an ad spends that account's money.
+ */
+export function pickAdAccountToCreateIn(
+  accounts: UnifiedAdAccount[],
+  chosenId?: string,
+): UnifiedAdAccount | undefined {
+  if (chosenId) return accounts.find((account) => account.id === chosenId);
+  const active = accounts.filter(({ status }) => isActiveAdAccount(status));
+  const usable = active.length > 0 ? active : accounts;
+  return usable.length === 1 ? usable[0] : undefined;
+}
+
 export function isActiveStatus(status: string): boolean {
   return ACTIVE_STATUSES.has(status.toUpperCase());
 }

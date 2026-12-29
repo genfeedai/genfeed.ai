@@ -1242,7 +1242,8 @@ describe('LinkedInService', () => {
           timeout: 30000,
         }),
       );
-      expect(result).toEqual([
+      expect(result.nextStart).toBeUndefined();
+      expect(result.comments).toEqual([
         {
           authorExternalId: 'urn:li:person:abc',
           commentId: 'urn:li:comment:(urn:li:activity:123,456)',
@@ -1261,6 +1262,33 @@ describe('LinkedInService', () => {
         },
       ]);
     });
+  });
+
+  it('counts comments without text when it says where the next page starts', async () => {
+    vi.spyOn(service, 'refreshToken').mockResolvedValue({
+      accessToken: 'linkedin-access-token',
+      id: 'cred-1',
+    });
+    mockHttpService.get.mockReturnValue(
+      of({
+        data: {
+          elements: [
+            { id: '1', message: { text: 'first' } },
+            { id: '2', message: {} },
+          ],
+        },
+      }),
+    );
+
+    const page = await service.listPostComments(
+      'org-123',
+      'brand-456',
+      'urn:li:share:123',
+      { limit: 2, start: 4 },
+    );
+
+    expect(page.comments).toHaveLength(1);
+    expect(page.nextStart).toBe(6);
   });
 
   describe('comment reply targets', () => {
@@ -1297,7 +1325,7 @@ describe('LinkedInService', () => {
         'cred-1',
       );
 
-      expect(result.map((comment) => comment.replyToUrn)).toEqual([
+      expect(result.comments.map((comment) => comment.replyToUrn)).toEqual([
         'urn:li:comment:(urn:li:activity:123,6789)',
         undefined,
       ]);

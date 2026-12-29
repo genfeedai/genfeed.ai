@@ -1,6 +1,8 @@
+import type { MetaDraftGoal } from '@genfeedai/contracts/constants/meta-draft-ads.constant';
 import type { MetaSpecialAdCategory } from '@genfeedai/contracts/constants/meta-special-ad-category.constant';
 import type {
   IIngredient,
+  MetaAdPixel,
   MetaDraftDefaults,
   MetaLibraryDraftInput,
   MetaLibraryDraftResult,
@@ -18,6 +20,10 @@ export interface AdDraft {
   linkUrl: string;
   /** Empty until a person states it; it is never assumed. */
   category: MetaSpecialAdCategory | '';
+  /** Empty until a person states it, for the same reason. */
+  goal: MetaDraftGoal | '';
+  /** The chosen pixel; empty while nobody had to choose. */
+  pixelId: string;
   dailyBudget: string;
   countries: string[];
   ageMin: number;
@@ -32,10 +38,12 @@ type AdDraftErrorKey =
   | 'category'
   | 'countries'
   | 'duplicate'
+  | 'goal'
   | 'headline'
   | 'linkUrl'
   | 'media'
   | 'name'
+  | 'pixel'
   | 'tooMany';
 
 export type AdDraftErrors = Partial<
@@ -48,11 +56,25 @@ export type ReviewedAdDraft = Omit<MetaLibraryDraftInput, 'requestId'>;
 export interface AdsCreateFormProps {
   account: UnifiedAdAccount;
   defaults: MetaDraftDefaults;
+  isReloading: boolean;
+  /** Asks Meta again for what the ad account allows. */
+  onReload: () => void;
   onStartOver: () => void;
   scope: AdsAccountScope;
 }
 
+export interface AdsAccountChoiceProps {
+  accounts: UnifiedAdAccount[];
+  onChoose: (accountId: string) => void;
+}
+
+export interface AdsDraftGoalFieldsProps
+  extends Pick<AdsDraftFieldsProps, 'draft' | 'errors' | 'onChange'>,
+    Pick<AdsCreateFormProps, 'isReloading' | 'onReload'>,
+    Pick<MetaDraftDefaults, 'pixels'> {}
+
 export interface AdsDraftFieldsProps {
+  accountName: string;
   hasSubmitted: boolean;
   currency: string;
   draft: AdDraft;
@@ -78,6 +100,8 @@ export interface AdsCreateReviewProps {
   accountName: string;
   currency: string;
   draft: AdDraft;
+  /** The pixel a sales ad aims with. */
+  pixel?: MetaAdPixel;
   /** How many of the ads exist by now. */
   createdCount: number;
   isCreating: boolean;

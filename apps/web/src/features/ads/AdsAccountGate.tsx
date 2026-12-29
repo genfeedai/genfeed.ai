@@ -9,13 +9,13 @@ import AdsConnectionNotice from '@/features/ads/AdsConnectionNotice';
 import AdsLoginGate from '@/features/ads/AdsLoginGate';
 import type { AdsAccountGateProps } from '@/features/ads/props/ads-manager.props';
 
-/** The page once an ad account is chosen, else what stands in the way. */
+/** The page once there is an ad account to show, else what stands in the way. */
 export default function AdsAccountGate({
   children,
   selection,
 }: AdsAccountGateProps) {
   const translate = useTranslations('pages.adsManager');
-  const { account, accounts, login, platform } = selection;
+  const { accounts, login, platform } = selection;
 
   if (!login || !platform)
     return <AdsLoginGate logins={selection}>{null}</AdsLoginGate>;
@@ -39,7 +39,7 @@ export default function AdsAccountGate({
         title={translate('errors.accounts')}
       />
     );
-  if (!account)
+  if (!accounts.data?.length)
     return (
       <EmptyState
         description={translate('noAccounts.description', {

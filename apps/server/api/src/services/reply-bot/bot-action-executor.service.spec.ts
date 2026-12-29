@@ -1,3 +1,10 @@
+import { upsertComment } from '@api/collections/social-inbox/services/comments/upsert-comment';
+
+vi.mock(
+  '@api/collections/social-inbox/services/comments/upsert-comment',
+  () => ({ upsertComment: vi.fn() }),
+);
+
 const { mockTweet, MockTwitterApi } = vi.hoisted(() => {
   const mockTweet = vi.fn();
   const MockTwitterApi = vi.fn(function TwitterApiMock() {
@@ -159,6 +166,95 @@ describe('BotActionExecutorService', () => {
       expect(mockInstagramService.sendPrivateReply.mock.calls.length > 0).toBe(
         isSent,
       );
+    });
+  });
+
+  describe('the stored comment of a sent reply', () => {
+    const credential = {
+      accessToken: 'token',
+      brandId: 'brand-1',
+      id: 'credential-1',
+      organizationId: 'org-1',
+      platform: ReplyBotPlatform.INSTAGRAM,
+    } as IReplyBotCredentialData;
+    const target: IReplyBotContentData = {
+      authorId: 'author-1',
+      authorUsername: 'user1',
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+      id: 'comment-1',
+      parentContentId: 'media-1',
+      text: 'question',
+    };
+    const send = () => service.postReply(credential, target, 'answer', SENDER);
+
+    beforeEach(() => {
+      mockInstagramService.replyToComment.mockResolvedValue({
+        commentId: 'reply-1',
+      });
+    });
+
+    it('is the brand’s outbound reply under the comment it answers', async () => {
+      vi.mocked(upsertComment).mockResolvedValue({
+        conversationId: 'thread-1',
+        id: 'message-1',
+        isCreated: true,
+      });
+
+      expect(await send()).toEqual({
+        contentId: 'reply-1',
+        socialMessageId: 'message-1',
+        success: true,
+      });
+      expect(upsertComment).toHaveBeenCalledWith(
+        mockPrisma,
+        expect.objectContaining({
+          body: 'answer',
+          brandId: 'brand-1',
+          direction: 'outbound',
+          externalMessageId: 'reply-1',
+          externalParentMessageId: 'comment-1',
+          organizationId: 'org-1',
+          origin: 'REPLY_BOT',
+          postExternalId: 'media-1',
+        }),
+      );
+      // An Instagram thread is named after its first comment, not the post.
+      expect(vi.mocked(upsertComment).mock.calls[0][1]).not.toHaveProperty(
+        'conversationExternalId',
+      );
+    });
+
+    it('stands in the X conversation of the first post', async () => {
+      vi.spyOn(
+        service as unknown as BotActionExecutorRouting,
+        'postTwitterReply',
+      ).mockResolvedValue({ contentId: 'reply-1', success: true });
+
+      await service.postReply(
+        { ...credential, platform: ReplyBotPlatform.TWITTER },
+        { ...target, rootContentId: 'root-1' },
+        'answer',
+        SENDER,
+      );
+
+      expect(vi.mocked(upsertComment).mock.calls[0][1]).toMatchObject({
+        conversationExternalId: 'root-1',
+        externalParentMessageId: 'comment-1',
+      });
+    });
+
+    it('never turns a sent reply into a failed one', async () => {
+      vi.mocked(upsertComment).mockRejectedValue(new Error('database down'));
+
+      expect(await send()).toEqual({ contentId: 'reply-1', success: true });
+      expect(mockLoggerService.error).toHaveBeenCalled();
+    });
+
+    it('is absent when nothing was sent', async () => {
+      mockInstagramService.replyToComment.mockRejectedValue(new Error('no'));
+
+      expect(await send()).toMatchObject({ success: false });
+      expect(upsertComment).not.toHaveBeenCalled();
     });
   });
 
