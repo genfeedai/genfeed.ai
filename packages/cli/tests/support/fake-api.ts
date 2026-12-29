@@ -12,7 +12,7 @@ export interface ApiRequest {
 }
 
 /** Answers one request. Anything it does not know is a 404, as on the real API. */
-export type ApiHandler = (request: ApiRequest) => Response | Promise<Response> | undefined;
+type ApiHandler = (request: ApiRequest) => Response | Promise<Response> | undefined;
 
 export function reply(body: unknown, init?: ResponseInit): Response {
   return Response.json(body, init);

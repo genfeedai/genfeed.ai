@@ -4,7 +4,7 @@ import { clearConfigCache, saveConfig } from '@/config/store';
 import { createProgram } from '@/program';
 import { formatError } from '@/utils/errors';
 
-export interface GfRun {
+interface GfRun {
   exitCode: number;
   stderr: string;
   stdout: string;
