@@ -2,6 +2,7 @@ import type { AgentToolResult } from '@genfeedai/contracts/interfaces';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import type { LoggerService } from '@libs/logger/logger.service';
 import type { ClientService } from '@mcp/services/client.service';
+import { logMcpFailure } from '@mcp/services/mcp-failure-log.util';
 
 /**
  * A connection that may act in all of the user's organizations says so in
@@ -32,7 +33,12 @@ export async function withAccountOrganizations(
       },
     };
   } catch (error: unknown) {
-    logger.warn('Could not list organizations for get_account', error);
+    logMcpFailure(
+      logger,
+      'warn',
+      'Could not list organizations for get_account',
+      error,
+    );
     return result;
   }
 }

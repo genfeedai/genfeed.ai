@@ -17,6 +17,11 @@ import {
 } from '@genfeedai/helpers/data/json-api/json-api.helper';
 import type { LoggerService } from '@libs/logger/logger.service';
 import type { ConfigService } from '@mcp/config/config.service';
+import {
+  logMcpFailure,
+  type McpFailureReport,
+  readCauseCode,
+} from '@mcp/services/mcp-failure-log.util';
 import { describeToolArguments } from '@mcp/services/mcp-request-event.util';
 import { resolveApiBaseUrl } from '@mcp/shared/utils/api-url.util';
 import {
@@ -35,28 +40,6 @@ const DIGITS_ONLY_PATTERN = /^\d+$/;
 
 function isHeaderRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
-const CAUSE_CODE_PATTERN = /^[A-Za-z][A-Za-z0-9_.:-]{0,63}$/;
-
-/**
- * The API's own error code for a failure (`INSUFFICIENT_CREDITS`,
- * `VALIDATION_FAILED`), kept as evidence. Only a short code-shaped token
- * passes, so no message, id or user text travels with it.
- */
-function readCauseCode(error: ApiError): string | undefined {
-  const data: unknown = error.response?.data;
-  if (!isHeaderRecord(data)) return undefined;
-  const first = Array.isArray(data.errors) ? data.errors[0] : undefined;
-  const candidate =
-    typeof data.code === 'string'
-      ? data.code
-      : isHeaderRecord(first) && typeof first.code === 'string'
-        ? first.code
-        : undefined;
-  return candidate && CAUSE_CODE_PATTERN.test(candidate)
-    ? candidate
-    : undefined;
 }
 
 export function readRetryAfterSeconds(error: ApiError): number | undefined {
@@ -242,7 +225,6 @@ export class BaseApiClient {
     onError: (error: ApiError) => T,
     {
       debugArguments,
-      hasSensitiveErrorDetails = false,
     }: { debugArguments?: object; hasSensitiveErrorDetails?: boolean } = {},
   ): Promise<T> {
     if (debugArguments) {
@@ -252,23 +234,11 @@ export class BaseApiClient {
       return await call(this.http);
     } catch (error: unknown) {
       const upstream = error as ApiError;
-      const status = upstream.response?.status;
-      const report = {
+      const report: McpFailureReport = {
         causeCode: readCauseCode(upstream),
         invocationId: randomUUID(),
       };
-      this.logError(
-        operation,
-        hasSensitiveErrorDetails
-          ? {
-              message: status
-                ? `Upstream HTTP ${status}`
-                : 'Upstream lookup failed',
-              response: { status },
-            }
-          : upstream,
-        report,
-      );
+      this.logError(operation, error, report);
       try {
         return onError(upstream);
       } catch (failure: unknown) {
@@ -287,18 +257,13 @@ export class BaseApiClient {
     call: (http: AxiosInstance) => Promise<T>,
     failureMessage: (status: number | undefined) => string,
   ): Promise<T> {
-    return this.request(
-      operation,
-      call,
-      (error) => {
-        const status = error.response?.status;
-        throw new McpUpstreamError(failureMessage(status), {
-          retryAfterSeconds: readRetryAfterSeconds(error),
-          status,
-        });
-      },
-      { hasSensitiveErrorDetails: true },
-    );
+    return this.request(operation, call, (error) => {
+      const status = error.response?.status;
+      throw new McpUpstreamError(failureMessage(status), {
+        retryAfterSeconds: readRetryAfterSeconds(error),
+        status,
+      });
+    });
   }
 
   /** `onError` factory: throw a fixed message (the bare-throw methods). */
@@ -341,22 +306,10 @@ export class BaseApiClient {
     return error.response?.data?.errors?.[0]?.detail || defaultMessage;
   }
 
-  logError(
-    operation: string,
-    error: ApiError,
-    report?: { causeCode?: string; invocationId: string },
-  ): void {
-    const status = error.response?.status;
+  logError(operation: string, error: unknown, report?: McpFailureReport): void {
     // A 4xx is the API refusing the call (a held post, a conflict). The caller
     // gets the refusal, so only server faults and transport failures are errors.
-    const log =
-      typeof status === 'number' && status >= 400 && status < 500
-        ? this.logger.warn.bind(this.logger)
-        : this.logger.error.bind(this.logger);
-    log(`Error ${operation}`, error.message, {
-      data: error.response?.data,
-      ...(report ?? {}),
-    });
+    logMcpFailure(this.logger, 'error', `Error ${operation}`, error, report);
   }
 
   // ── Response unwrap helpers (JSON:API `{ data: { ... } }` envelope) ──

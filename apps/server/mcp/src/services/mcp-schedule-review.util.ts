@@ -9,6 +9,7 @@ import {
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import type { SchedulerClient } from '@mcp/services/client/scheduler.client';
 import { requiresMcpAgentConfirmation } from '@mcp/services/mcp-approval-gate.util';
+import { logMcpFailure } from '@mcp/services/mcp-failure-log.util';
 import { buildBatchPending } from '@mcp/services/mcp-scheduled-batch.util';
 import type {
   McpApprovalResource,
@@ -254,7 +255,12 @@ export async function scheduleReviewFor(
       isBatch: Array.isArray(approval.arguments?.releases),
     };
   } catch (error: unknown) {
-    logger.warn('Could not preview the posts to review', error);
+    logMcpFailure(
+      logger,
+      'warn',
+      'Could not preview the posts to review',
+      error,
+    );
     return undefined;
   }
 }

@@ -8,6 +8,7 @@ import {
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import type { SchedulerClient } from '@mcp/services/client/scheduler.client';
 import { requiresMcpAgentConfirmation } from '@mcp/services/mcp-approval-gate.util';
+import { logMcpFailure } from '@mcp/services/mcp-failure-log.util';
 import type { McpApprovalResource } from '@mcp/shared/interfaces/approval.interface';
 import { mcpToolErrorResult } from '@mcp/tools/mcp-tool-error';
 import { createReleasePayload } from '@mcp/tools/scheduler.tool';
@@ -219,7 +220,12 @@ export async function batchPendingFor(
   try {
     return await buildBatchPending(client.scheduler, releases, invalid);
   } catch (error: unknown) {
-    logger.warn('Could not preview the scheduled release batch', error);
+    logMcpFailure(
+      logger,
+      'warn',
+      'Could not preview the scheduled release batch',
+      error,
+    );
     return {
       invalid,
       isApprovableHere: false,
