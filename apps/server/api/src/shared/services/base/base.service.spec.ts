@@ -1,1792 +1,776 @@
+import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { ValidationException } from '@api/exceptions/validation.exception';
-import type { ModelFieldMeta } from '@genfeedai/prisma';
-import { LoggerService } from '@libs/logger/logger.service';
+import { decodeKeysetCursor } from '@api/helpers/utils/keyset-cursor/keyset-cursor.util';
+import {
+  createRecords,
+  RecordService,
+} from '@api/shared/services/base/base.world.testing';
+import type { Row } from '@api/shared/testing/in-memory-tables';
 import { runWithBrandLimit } from '@libs/prisma/brand-limit.context';
 
-const { getModelMetaMock } = vi.hoisted(() => {
-  const BASE_META: ModelFieldMeta = {
-    allFields: ['id', 'isDeleted', 'organizationId'],
-    enumFields: {},
-    listFields: [],
-    relationIdFields: {},
-  };
-  return {
-    getModelMetaMock: vi.fn<(model: string) => ModelFieldMeta | undefined>(
-      () => BASE_META,
-    ),
-  };
-});
+vi.unmock('@genfeedai/prisma');
 
-/**
- * Stable meta for the test model used across most cases:
- * just id + organizationId + isDeleted — no enum fields.
- */
-const BASE_META: ModelFieldMeta = {
-  allFields: ['id', 'isDeleted', 'organizationId'],
-  enumFields: {},
-  listFields: [],
-  relationIdFields: {},
-};
+const ORG = 'org-a';
+const OTHER_ORG = 'org-b';
 
-vi.mock('@genfeedai/prisma', async () => {
-  const { canonicalPrismaMock } = await import(
-    '@api/shared/testing/prisma-mock'
-  );
-  return {
-    ...canonicalPrismaMock(),
-    getModelMeta: getModelMetaMock,
-    TaskStatus: undefined,
-  };
-});
+const ids = (rows: unknown[]): unknown[] => rows.map((row) => (row as Row).id);
 
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { BaseService } from '@api/shared/services/base/base.service';
-import { asPrismaService } from '@libs/prisma/prisma.mock';
+const day = (n: number): Date => new Date(Date.UTC(2026, 9, n));
 
-type FieldSpec =
-  | string
-  | { name: string; kind?: string; type?: string; isRequired?: boolean };
-
-function makeModelMeta(...fields: FieldSpec[]): ModelFieldMeta {
-  const allFields: string[] = [];
-  const listFields: string[] = [];
-  const enumFields: Record<string, { enumType: string; isRequired: boolean }> =
-    {};
-
-  for (const f of fields) {
-    if (typeof f === 'string') {
-      allFields.push(f);
-    } else {
-      if (f.kind === 'list') {
-        listFields.push(f.name);
-      } else {
-        allFields.push(f.name);
-      }
-      if (f.kind === 'enum' && f.type) {
-        enumFields[f.name] = {
-          enumType: f.type,
-          isRequired: f.isRequired ?? false,
-        };
-      }
-    }
-  }
-
-  return { allFields, enumFields, listFields, relationIdFields: {} };
+/** Own, deleted and foreign ingredients, oldest first. */
+function library() {
+  const records = createRecords();
+  records.add('ingredient', {
+    createdAt: day(1),
+    id: 'old',
+    organizationId: ORG,
+  });
+  records.add('ingredient', {
+    createdAt: day(2),
+    id: 'new',
+    organizationId: ORG,
+  });
+  records.add('ingredient', {
+    createdAt: day(3),
+    id: 'gone',
+    isDeleted: true,
+    organizationId: ORG,
+  });
+  records.add('ingredient', {
+    createdAt: day(4),
+    id: 'foreign',
+    organizationId: OTHER_ORG,
+  });
+  const service = records.serviceFor('ingredient');
+  const row = (id: string): Row =>
+    records.rows('ingredient').find((found) => found.id === id) ?? {};
+  return { ...records, row, service };
 }
 
+const listed = async (
+  service: RecordService,
+  where: Row = { organizationId: ORG },
+) => ids((await service.findAll({ where }, {})).docs);
+
 describe('BaseService', () => {
-  type TestDocument = Record<string, unknown>;
+  describe('creating', () => {
+    it('stores the row and returns it with the relations asked for', async () => {
+      const { add, rows, service } = library();
+      add('metadata', { id: 'meta', width: 100 });
 
-  class TestService extends BaseService<TestDocument> {}
+      const created = await service.create(
+        { metadataId: 'meta', organizationId: ORG },
+        ['metadata'],
+      );
 
-  let service: TestService;
-  let prisma: PrismaService;
-  let delegate: Record<string, ReturnType<typeof vi.fn>>;
-  let logger: LoggerService;
-  let cacheService: {
-    get: ReturnType<typeof vi.fn>;
-    set: ReturnType<typeof vi.fn>;
-    invalidateByTags: ReturnType<typeof vi.fn>;
-    readTagEpochs: ReturnType<typeof vi.fn>;
-    setUnlessTagsInvalidated: ReturnType<typeof vi.fn>;
-  };
-
-  beforeEach(() => {
-    // Reset to base meta (id + organizationId + isDeleted, no enums).
-    getModelMetaMock.mockReturnValue(BASE_META);
-
-    logger = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as Partial<LoggerService> as LoggerService;
-    cacheService = {
-      get: vi.fn().mockResolvedValue(null),
-      invalidateByTags: vi.fn(),
-      readTagEpochs: vi.fn(async (tags: string[]) => tags.map(() => '0')),
-      set: vi.fn(),
-      setUnlessTagsInvalidated: vi.fn(),
-    };
-
-    delegate = {
-      findMany: vi.fn(),
-      findFirst: vi.fn(),
-      findUnique: vi.fn(),
-      create: vi.fn(),
-      update: vi.fn(),
-      updateMany: vi.fn(),
-      delete: vi.fn(),
-      count: vi.fn(),
-    };
-
-    prisma = asPrismaService<Record<string, typeof delegate>>({
-      testModel: delegate,
+      expect(created).toMatchObject({ metadata: { width: 100 } });
+      expect(rows('ingredient').at(-1)).toMatchObject({
+        id: created.id,
+        organizationId: ORG,
+      });
     });
 
-    service = new TestService(
-      prisma,
-      'testModel',
-      logger,
-      undefined,
-      cacheService as never,
+    it('writes enum values as the database spells them', async () => {
+      const { row, service } = library();
+
+      const created = await service.create({
+        category: 'image-edit',
+        status: 'completed',
+      });
+
+      expect(row(created.id as string)).toMatchObject({
+        category: 'IMAGE_EDIT',
+        status: 'GENERATED',
+      });
+    });
+
+    it('leaves out fields that hold nothing the database accepts', async () => {
+      const { row, service } = library();
+
+      const created = await service.create({
+        cdnUrl: undefined,
+        // A required column cannot be filtered or set to "not null".
+        scope: { not: null },
+      });
+
+      expect(row(created.id as string).scope).toBe('USER');
+      expect(row(created.id as string)).not.toHaveProperty('cdnUrl');
+    });
+
+    it.each([null, undefined])('refuses %s as data', async (data) => {
+      const { rows, service } = library();
+
+      await expect(
+        service.create(data as unknown as Row),
+      ).rejects.toBeInstanceOf(ValidationException);
+      expect(rows('ingredient')).toHaveLength(4);
+    });
+
+    it('passes on and logs a database failure', async () => {
+      const { database, log, service } = library();
+      database.onQuery = async () => {
+        throw new Error('db down');
+      };
+
+      await expect(service.create({})).rejects.toThrow('db down');
+      expect(log.errors).toEqual(['Failed to create document']);
+    });
+
+    it('keeps what a subclass adds to every write', async () => {
+      const { prisma, rows } = library();
+      class Stamped extends RecordService {
+        protected override normalizeData(data: unknown): Row {
+          return { ...super.normalizeData(data), cdnUrl: 'stamped' };
+        }
+      }
+
+      await new Stamped(prisma, 'ingredient').create({});
+
+      expect(rows('ingredient').at(-1)?.cdnUrl).toBe('stamped');
+    });
+  });
+
+  describe('listing', () => {
+    it('pages the live rows, newest first', async () => {
+      const { add, service } = library();
+      for (let n = 5; n <= 27; n++)
+        add('ingredient', {
+          createdAt: day(n),
+          id: `row-${n}`,
+          organizationId: ORG,
+        });
+
+      const page = await service.findAll(
+        { where: { organizationId: ORG } },
+        { limit: 10, page: 2 },
+      );
+
+      expect(ids(page.docs)).toEqual(
+        Array.from({ length: 10 }, (_, i) => `row-${17 - i}`),
+      );
+      expect(page).toMatchObject({
+        hasNextPage: true,
+        hasPrevPage: true,
+        nextPage: 3,
+        pagingCounter: 11,
+        prevPage: 1,
+        totalDocs: 25,
+        totalPages: 3,
+      });
+    });
+
+    it('returns everything when pagination is off, up to an explicit limit', async () => {
+      const { service } = library();
+      const where = { organizationId: ORG };
+
+      const all = await service.findAll({ where }, { pagination: false });
+      const capped = await service.findAll(
+        { where },
+        { limit: 1, pagination: false },
+      );
+
+      expect(all).toMatchObject({ totalDocs: 2, totalPages: 1 });
+      expect(ids(all.docs)).toEqual(['new', 'old']);
+      expect(ids(capped.docs)).toEqual(['new']);
+    });
+
+    it.each([
+      ['live rows by default', {}, ['new', 'old']],
+      ['only deleted rows when asked', { isDeleted: true }, ['gone']],
+      [
+        'both when the filter is explicitly undefined',
+        { isDeleted: undefined },
+        ['gone', 'new', 'old'],
+      ],
+    ])('shows %s', async (_, filter, expected) => {
+      const { service } = library();
+      const where = { organizationId: ORG, ...filter };
+
+      expect(await listed(service, where)).toEqual(expected);
+      expect(ids(await service.find(where)).sort()).toEqual(
+        [...expected].sort(),
+      );
+    });
+
+    it('asks a model without soft delete for nothing it does not have', async () => {
+      const { add, serviceFor } = createRecords();
+      add('apiKey', { id: 'key', organizationId: ORG });
+      const keys = serviceFor('apiKey');
+
+      expect(await listed(keys)).toEqual(['key']);
+      expect(ids(await keys.find({ organizationId: ORG }))).toEqual(['key']);
+      expect(ids(await keys.findAllByOrganization(ORG))).toEqual(['key']);
+      await expect(
+        keys.patchAll({ isDeleted: false, organizationId: ORG }, {}),
+      ).resolves.toEqual({ modifiedCount: 1 });
+    });
+
+    it('applies the where, order, include and select it is given', async () => {
+      const { add, row, service } = library();
+      add('metadata', { id: 'meta', width: 100 });
+      row('old').metadataId = 'meta';
+
+      const included = await service.findAll(
+        {
+          include: { metadata: true },
+          orderBy: { createdAt: 1 },
+          where: { organizationId: ORG },
+        },
+        {},
+      );
+      const selected = await service.findAll(
+        { select: { id: true }, where: { id: 'old' } },
+        {},
+      );
+
+      expect(ids(included.docs)).toEqual(['old', 'new']);
+      expect(included.docs[0]).toMatchObject({ metadata: { width: 100 } });
+      expect(selected.docs).toEqual([{ id: 'old' }]);
+    });
+
+    it.each(['include', 'select'])(
+      'refuses to %s a field the model does not have',
+      async (kind) => {
+        const { service } = library();
+
+        await expect(
+          service.findAll({ [kind]: { nonsense: true }, where: {} }, {}),
+        ).rejects.toBeInstanceOf(ValidationException);
+      },
     );
-  });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
+    it.each([
+      ['ingredient', 'status', 'generated', 'GENERATED'],
+      ['ingredient', 'status', 'completed', 'GENERATED'],
+      ['ingredient', 'category', 'image', 'IMAGE'],
+      ['ingredient', 'category', 'image-edit', 'IMAGE_EDIT'],
+      ['ingredient', 'scope', 'public', 'PUBLIC'],
+      ['article', 'status', 'public', 'PUBLISHED'],
+      ['apiKey', 'category', 'opuspro', 'OPUS_PRO'],
+      // A plain string column keeps the value as written.
+      ['workflow', 'status', 'active', 'active'],
+    ])('finds %s rows by %s=%s', async (model, field, asked, stored) => {
+      const { add, serviceFor } = createRecords();
+      add(model, { [field]: stored, id: 'match' });
+      add(model, { [field]: 'SOMETHING_ELSE', id: 'other' });
 
-  it('collectionName returns the modelName', () => {
-    // @ts-expect-error accessing protected getter
-    expect(service.collectionName).toBe('testModel');
-  });
-
-  describe('create', () => {
-    it('creates a document and returns the created entity', async () => {
-      const created = { id: 'id_1', foo: 'bar' };
-      delegate.create.mockResolvedValue(created);
-
-      const result = await service.create({ foo: 'bar' });
-
-      expect(delegate.create).toHaveBeenCalledWith({
-        data: { foo: 'bar' },
-      });
-      expect(result).toEqual({ ...created });
-    });
-
-    it('creates a document with include when populate is provided', async () => {
-      getModelMetaMock.mockReturnValue(
-        makeModelMeta('id', 'isDeleted', 'organizationId', 'user'),
-      );
-      const created = { id: 'id_1', foo: 'bar', user: { id: 'u1' } };
-      delegate.create.mockResolvedValue(created);
-
-      const result = await service.create({ foo: 'bar' }, ['user']);
-
-      expect(delegate.create).toHaveBeenCalledWith({
-        data: { foo: 'bar' },
-        include: { user: true },
-      });
-      expect(result).toEqual({ ...created });
-    });
-
-    it('throws ValidationException when createDto is null', async () => {
-      await expect(
-        service.create(null as unknown as TestDocument),
-      ).rejects.toThrow(ValidationException);
-    });
-
-    it('throws ValidationException when createDto is undefined', async () => {
-      await expect(
-        service.create(undefined as unknown as TestDocument),
-      ).rejects.toThrow(ValidationException);
-    });
-
-    it('propagates database errors', async () => {
-      const dbError = new Error('DB connection failed');
-      delegate.create.mockRejectedValue(dbError);
-
-      await expect(service.create({ foo: 'bar' })).rejects.toThrow(dbError);
-      expect(logger.error).toHaveBeenCalledWith(
-        'Failed to create document',
-        expect.objectContaining({ error: dbError }),
-      );
-    });
-  });
-
-  describe('findAllByKeyset', () => {
-    const sort = { direction: -1, field: 'createdAt' } as const;
-
-    it('fetches one probe row past the limit and never counts', async () => {
-      delegate.findMany.mockResolvedValue([
-        { createdAt: new Date('2026-10-15T10:02:00.000Z'), id: 'c' },
-        { createdAt: new Date('2026-10-15T10:01:00.000Z'), id: 'b' },
-        { createdAt: new Date('2026-10-15T10:00:00.000Z'), id: 'a' },
+      expect(await listed(serviceFor(model), { [field]: asked })).toEqual([
+        'match',
       ]);
-
-      const page = await service.findAllByKeyset(
-        { where: { organizationId: 'org_1' } },
-        { limit: 2, sort },
-      );
-
-      expect(delegate.count).not.toHaveBeenCalled();
-      expect(delegate.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-          take: 3,
-          where: expect.objectContaining({ organizationId: 'org_1' }),
-        }),
-      );
-      expect(page.docs.map((doc) => (doc as { id: string }).id)).toEqual([
-        'c',
-        'b',
-      ]);
-      expect(page.hasMore).toBe(true);
-      expect(page.nextCursor).toEqual(expect.any(String));
     });
 
-    it('ANDs the cursor boundary onto the tenant filter', async () => {
-      delegate.findMany.mockResolvedValue([]);
-      const value = '2026-10-15T10:01:00.000Z';
-
-      const page = await service.findAllByKeyset(
-        { where: { organizationId: 'org_1' } },
-        { cursor: { ...sort, id: 'b', value }, limit: 2, sort },
-      );
-
-      const [args] = delegate.findMany.mock.calls[0];
-      expect(args.where.AND).toEqual([
-        expect.objectContaining({ organizationId: 'org_1' }),
-        {
-          AND: [
-            { createdAt: { lte: new Date(value) } },
-            {
-              OR: [{ createdAt: { lt: new Date(value) } }, { id: { lt: 'b' } }],
-            },
-          ],
-        },
-      ]);
-      expect(page).toMatchObject({ hasMore: false, nextCursor: null });
-    });
-  });
-
-  describe('findAll', () => {
-    it('returns paginated results', async () => {
-      delegate.findMany.mockResolvedValue([{ id: '1' }]);
-      delegate.count.mockResolvedValue(1);
-
-      const result = await service.findAll(
-        { where: {} },
-        { page: 1, limit: 10 },
-      );
-
-      expect(result.docs).toHaveLength(1);
-      expect(result.totalDocs).toBe(1);
-      expect(result.page).toBe(1);
-      expect(result.totalPages).toBe(1);
-      expect(result.hasNextPage).toBe(false);
-
-      // The cached page carries the collection-scoped paginated tag (used by
-      // every per-write invalidation) plus the reserved global tag (used only
-      // by the deliberate system-wide flush helper) — never a bare
-      // collection-agnostic 'query:paginated' tag.
-      expect(cacheService.setUnlessTagsInvalidated).toHaveBeenCalledWith(
-        expect.any(String),
-        result,
-        expect.objectContaining({
-          tags: [
-            'collection:testModel',
-            'query:testModel',
-            'query:paginated:testModel',
-            'query:paginated:all',
-          ],
-          ttl: 300,
-        }),
-        ['0', '0', '0', '0'],
-      );
-    });
-
-    it('neither reads nor stores a shared page for a brand-limited execution', async () => {
-      cacheService.get.mockResolvedValue({ docs: [{ id: 'every-brand' }] });
-      delegate.findMany.mockResolvedValue([{ id: 'own-brand' }]);
-      delegate.count.mockResolvedValue(1);
-
-      const result = await runWithBrandLimit(['brand-a'], () =>
-        service.findAll({}, { limit: 10, page: 1 }),
-      );
-
-      expect(result.docs).toEqual([{ id: 'own-brand' }]);
-      expect(cacheService.set).not.toHaveBeenCalled();
-      expect(cacheService.setUnlessTagsInvalidated).not.toHaveBeenCalled();
-    });
-
-    it('does not store a page that was read before a write invalidated its tags', async () => {
-      delegate.findMany.mockResolvedValue([{ id: '1' }]);
-      delegate.count.mockResolvedValue(1);
-      // The epochs the read started from are no longer current by the time
-      // the guarded store runs, so the store refuses the value.
-      cacheService.setUnlessTagsInvalidated.mockResolvedValue(false);
-
-      const result = await service.findAll({}, { limit: 10, page: 1 });
-
-      expect(result.docs).toHaveLength(1);
-      expect(cacheService.set).not.toHaveBeenCalled();
-    });
-
-    it('returns all docs without pagination when pagination: false', async () => {
-      delegate.findMany.mockResolvedValue([{ id: '1' }, { id: '2' }]);
-
-      const result = await service.findAll(
-        { where: {} },
-        { pagination: false },
-      );
-
-      expect(result.docs).toHaveLength(2);
-      expect(result.totalDocs).toBe(2);
-      expect(result.totalPages).toBe(1);
-      expect(delegate.count).not.toHaveBeenCalled();
-    });
-
-    it('caps an unpaginated read at an explicit numeric limit', async () => {
-      delegate.findMany.mockResolvedValue([{ id: '1' }, { id: '2' }]);
-
-      const result = await service.findAll(
-        { where: {} },
-        { limit: 2, pagination: false },
-      );
-
-      expect(delegate.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ take: 2 }),
-      );
-      expect(delegate.findMany.mock.calls[0][0]).not.toHaveProperty('skip');
-      expect(delegate.count).not.toHaveBeenCalled();
-      expect(result.docs).toHaveLength(2);
-    });
-
-    it('leaves an unpaginated read unbounded when no limit is given', async () => {
-      delegate.findMany.mockResolvedValue([{ id: '1' }]);
-
-      await service.findAll({ where: {} }, { pagination: false });
-
-      expect(delegate.findMany.mock.calls[0][0]).not.toHaveProperty('take');
-    });
-
-    it('omits soft-delete filters for models without isDeleted', async () => {
-      getModelMetaMock.mockReturnValue(makeModelMeta('id', 'organizationId'));
-      delegate.findMany.mockResolvedValue([{ id: '1' }]);
-      delegate.count.mockResolvedValue(1);
-
-      await service.findAll({ where: {} }, { page: 1, limit: 10 });
-
-      expect(delegate.findMany).toHaveBeenCalledWith({
-        where: {},
-        orderBy: [{ createdAt: 'desc' }],
-        skip: 0,
-        take: 10,
+    it('translates enum values nested in AND clauses and operators', async () => {
+      const { row, service } = library();
+      Object.assign(row('old'), {
+        brandId: 'brand-1',
+        category: 'VIDEO',
+        status: 'GENERATED',
       });
-      expect(delegate.count).toHaveBeenCalledWith({ where: {} });
-    });
+      Object.assign(row('new'), { category: 'VIDEO', status: 'GENERATED' });
 
-    it('honors an explicit isDeleted: true instead of clobbering it', async () => {
-      delegate.findMany.mockResolvedValue([]);
-      delegate.count.mockResolvedValue(0);
-
-      await service.findAll(
-        { where: { isDeleted: true } },
-        { page: 1, limit: 10 },
-      );
-
-      expect(delegate.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { isDeleted: true } }),
-      );
-    });
-
-    it('omits the soft-delete filter when isDeleted is explicitly undefined', async () => {
-      delegate.findMany.mockResolvedValue([]);
-      delegate.count.mockResolvedValue(0);
-
-      await service.findAll(
-        { where: { isDeleted: undefined, organizationId: 'org_1' } },
-        { page: 1, limit: 10 },
-      );
-
-      expect(delegate.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { organizationId: 'org_1' } }),
-      );
-    });
-
-    it('computes hasNextPage / prevPage correctly', async () => {
-      delegate.findMany.mockResolvedValue(
-        Array.from({ length: 10 }, (_, i) => ({ id: String(i) })),
-      );
-      delegate.count.mockResolvedValue(25);
-
-      const result = await service.findAll(
-        { where: {} },
-        { page: 2, limit: 10 },
-      );
-
-      expect(result.hasNextPage).toBe(true);
-      expect(result.hasPrevPage).toBe(true);
-      expect(result.nextPage).toBe(3);
-      expect(result.prevPage).toBe(1);
-    });
-
-    it('uses resolved filters in cache keys', async () => {
-      delegate.findMany.mockResolvedValue([{ id: '1' }]);
-      delegate.count.mockResolvedValue(1);
-      cacheService.get.mockResolvedValue(null);
-
-      await service.findAll(
-        { where: { organizationId: 'org-1' } },
-        { page: 1, limit: 10 },
-      );
-      await service.findAll(
-        { where: { organizationId: 'org-2' } },
-        { page: 1, limit: 10 },
-      );
-
-      expect(cacheService.get).toHaveBeenCalledTimes(2);
-      const [firstKey] = cacheService.get.mock.calls[0];
-      const [secondKey] = cacheService.get.mock.calls[1];
-      expect(firstKey).not.toBe(secondKey);
-    });
-
-    it('applies explicit Prisma where, orderBy, and include options', async () => {
-      getModelMetaMock.mockReturnValue(
-        makeModelMeta(
-          'id',
-          'isDeleted',
-          'organizationId',
-          'organization',
-          'label',
-          'status',
-        ),
-      );
-      delegate.findMany.mockResolvedValue([{ id: '1' }]);
-      delegate.count.mockResolvedValue(1);
-
-      await service.findAll(
-        {
-          include: { organization: true },
-          orderBy: { label: 'asc' },
-          where: {
-            organizationId: 'org-1',
-            status: { in: ['active', 'pending'] },
-          },
-        },
-        { page: 1, limit: 10 },
-      );
-
-      expect(delegate.findMany).toHaveBeenCalledWith({
-        include: { organization: true },
-        orderBy: [{ label: 'asc' }],
-        skip: 0,
-        take: 10,
-        where: {
-          isDeleted: false,
-          organizationId: 'org-1',
-          status: { in: ['active', 'pending'] },
-        },
-      });
-      expect(delegate.count).toHaveBeenCalledWith({
-        where: {
-          isDeleted: false,
-          organizationId: 'org-1',
-          status: { in: ['active', 'pending'] },
-        },
-      });
-    });
-
-    it('applies explicit Prisma select options', async () => {
-      getModelMetaMock.mockReturnValue(
-        makeModelMeta('id', 'isDeleted', 'organizationId', 'platformRole'),
-      );
-      delegate.findMany.mockResolvedValue([{ id: '1', platformRole: 'USER' }]);
-      delegate.count.mockResolvedValue(1);
-
-      await service.findAll(
-        {
-          orderBy: { id: 'asc' },
-          select: { id: true, platformRole: true },
-          where: { organizationId: 'org-1' },
-        },
-        { page: 1, limit: 10 },
-      );
-
-      expect(delegate.findMany).toHaveBeenCalledWith({
-        orderBy: [{ id: 'asc' }],
-        select: { id: true, platformRole: true },
-        skip: 0,
-        take: 10,
-        where: {
-          isDeleted: false,
-          organizationId: 'org-1',
-        },
-      });
-      expect(delegate.count).toHaveBeenCalledWith({
-        where: {
-          isDeleted: false,
-          organizationId: 'org-1',
-        },
-      });
-    });
-
-    it('normalizes app enum filters to Prisma enum values', async () => {
-      getModelMetaMock.mockReturnValue(
-        makeModelMeta(
-          'id',
-          'isDeleted',
-          { name: 'brandId', isRequired: false },
-          { name: 'folderId', isRequired: false },
-          { name: 'trainingId', isRequired: false },
-          { kind: 'enum', name: 'category', type: 'IngredientCategory' },
-          { isRequired: true, kind: 'enum', name: 'scope', type: 'AssetScope' },
-          { kind: 'enum', name: 'status', type: 'IngredientStatus' },
-        ),
-      );
-      delegate.findMany.mockResolvedValue([]);
-      delegate.count.mockResolvedValue(0);
-
-      await service.findAll(
-        {
-          where: {
-            AND: [
-              {
-                brandId: 'brand-1',
-                category: 'video',
-                folderId: null,
-                scope: 'public',
-                status: {
-                  in: ['generated', 'processing', 'validated', 'completed'],
-                },
-                trainingId: null,
-              },
-            ],
-          },
-        },
-        { page: 1, limit: 30 },
-      );
-
-      expect(delegate.findMany).toHaveBeenCalledWith({
-        orderBy: [{ createdAt: 'desc' }],
-        skip: 0,
-        take: 30,
-        where: {
-          AND: [
-            {
-              brandId: 'brand-1',
-              category: 'VIDEO',
-              folderId: null,
-              scope: 'PUBLIC',
-              status: {
-                in: ['GENERATED', 'PROCESSING', 'VALIDATED', 'GENERATED'],
-              },
-              trainingId: null,
-            },
-          ],
-          isDeleted: false,
-        },
-      });
-    });
-
-    it('normalizes scalar operators on canonical relation ID fields', async () => {
-      getModelMetaMock.mockReturnValue(
-        makeModelMeta(
-          'id',
-          'isDeleted',
-          { name: 'brandId', isRequired: false },
-          { kind: 'enum', name: 'category', type: 'IngredientCategory' },
-          { kind: 'enum', name: 'status', type: 'IngredientStatus' },
-        ),
-      );
-      delegate.findMany.mockResolvedValue([]);
-      delegate.count.mockResolvedValue(0);
-
-      await service.findAll(
-        {
-          where: {
-            AND: [
-              {
-                brandId: { not: null },
-                category: 'image',
-                status: {
-                  in: ['generated', 'processing', 'validated'],
-                },
-              },
-            ],
-          },
-        },
-        { page: 1, limit: 48 },
-      );
-
-      expect(delegate.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: {
-            AND: [
-              {
-                brandId: { not: null },
-                category: 'IMAGE',
-                status: {
-                  in: ['GENERATED', 'PROCESSING', 'VALIDATED'],
-                },
-              },
-            ],
-            isDeleted: false,
-          },
-        }),
-      );
-      expect(delegate.count).toHaveBeenCalledWith({
-        where: {
+      expect(
+        await listed(service, {
           AND: [
             {
               brandId: { not: null },
-              category: 'IMAGE',
-              status: {
-                in: ['GENERATED', 'PROCESSING', 'VALIDATED'],
-              },
+              category: 'video',
+              status: { in: ['completed', 'processing'] },
             },
           ],
-          isDeleted: false,
+        }),
+      ).toEqual(['old']);
+    });
+
+    it('drops "not null" on a required column and keeps real null filters', async () => {
+      const { database, service } = library();
+
+      expect(
+        await listed(service, {
+          OR: [{ brandId: null, organizationId: ORG }],
+          scope: { not: null },
+        }),
+      ).toEqual(['new', 'old']);
+      expect(database.queries[0].args.where).not.toHaveProperty('scope');
+    });
+
+    it('filters inside a JSON column', async () => {
+      const { row, service } = library();
+      row('old').providerData = { handle: '@creator' };
+
+      expect(
+        await listed(service, {
+          providerData: { equals: '@creator', path: ['handle'] },
+        }),
+      ).toEqual(['old']);
+    });
+
+    it('warns about a filter on a field the model lacks, and only then', async () => {
+      const { log, service } = library();
+
+      await listed(service);
+      expect(log.warnings).toEqual([]);
+
+      await listed(service, { nonsense: 'x' });
+      expect(log.warnings).toEqual([
+        [
+          expect.stringContaining('unknown field "nonsense"'),
+          expect.objectContaining({ field: 'nonsense', model: 'ingredient' }),
+        ],
+      ]);
+    });
+  });
+
+  describe('keyset paging', () => {
+    const sort = { direction: -1, field: 'createdAt' } as const;
+
+    it('walks every row once, ties included, without counting', async () => {
+      const { add, database, service } = library();
+      add('ingredient', {
+        createdAt: day(2),
+        id: 'tied',
+        organizationId: ORG,
+      });
+      const where = { organizationId: ORG };
+
+      const first = await service.findAllByKeyset(
+        { where },
+        { limit: 2, sort },
+      );
+      const second = await service.findAllByKeyset(
+        { where },
+        {
+          cursor: decodeKeysetCursor(first.nextCursor ?? '', sort),
+          limit: 2,
+          sort,
         },
+      );
+
+      expect(ids(first.docs)).toEqual(['tied', 'new']);
+      expect(first.hasMore).toBe(true);
+      expect(ids(second.docs)).toEqual(['old']);
+      expect(second).toMatchObject({ hasMore: false, nextCursor: null });
+      expect(database.queries.map(({ statement }) => statement)).not.toContain(
+        'ingredient.count',
+      );
+    });
+  });
+
+  describe('caching pages', () => {
+    /** A page is in the cache, and a row has since appeared behind its back. */
+    const cachedPage = async () => {
+      const records = library();
+      await listed(records.service);
+      records.add('ingredient', {
+        createdAt: day(5),
+        id: 'unseen',
+        organizationId: ORG,
+      });
+      return records;
+    };
+
+    it('serves the stored page until something writes through the service', async () => {
+      const { service } = await cachedPage();
+
+      expect(await listed(service)).toEqual(['new', 'old']);
+      const fresh = await service.findAll(
+        { where: { organizationId: ORG } },
+        {},
+        false,
+      );
+      expect(ids(fresh.docs)).toContain('unseen');
+    });
+
+    it.each([
+      ['create', (s: RecordService) => s.create({ organizationId: ORG })],
+      ['patch', (s: RecordService) => s.patch('old', { cdnUrl: 'x' })],
+      [
+        'patchOneWhere',
+        (s: RecordService) => s.patchOneWhere({ id: 'old' }, {}),
+      ],
+      ['remove', (s: RecordService) => s.remove('old')],
+      [
+        'patchAll',
+        (s: RecordService) => s.patchAll({ organizationId: ORG }, {}),
+      ],
+      [
+        'patchAll across organizations',
+        (s: RecordService) => s.patchAll({ id: 'old' }, {}),
+      ],
+    ])('reads again after %s', async (name, write) => {
+      const records = library();
+      // The cross-organization write can only clear untagged pages.
+      const where: Row =
+        name === 'patchAll across organizations' ? {} : { organizationId: ORG };
+      await listed(records.service, where);
+      records.add('ingredient', { id: 'unseen', organizationId: ORG });
+
+      await write(records.service);
+
+      expect(await listed(records.service, where)).toContain('unseen');
+    });
+
+    it('keeps one organization’s page when another organization writes', async () => {
+      const { service } = await cachedPage();
+
+      await service.create({ organizationId: OTHER_ORG });
+      await service.patch('foreign', { cdnUrl: 'x' });
+
+      expect(await listed(service)).toEqual(['new', 'old']);
+    });
+
+    it('keeps one model’s pages when another model is written', async () => {
+      const { serviceFor, service } = await cachedPage();
+
+      await serviceFor('article').create({ organizationId: ORG });
+
+      expect(await listed(service)).toEqual(['new', 'old']);
+    });
+
+    it('does not answer one organization with another’s page', async () => {
+      const { service } = library();
+
+      expect(await listed(service)).toEqual(['new', 'old']);
+      expect(await listed(service, { organizationId: OTHER_ORG })).toEqual([
+        'foreign',
+      ]);
+    });
+
+    it('neither reads nor stores a shared page for a brand-limited run', async () => {
+      const { add, service } = await cachedPage();
+
+      const limited = await runWithBrandLimit(['brand-a'], () =>
+        listed(service),
+      );
+      expect(limited).toContain('unseen');
+
+      add('ingredient', { id: 'later', organizationId: OTHER_ORG });
+      await runWithBrandLimit(['brand-a'], () =>
+        listed(service, { organizationId: OTHER_ORG }),
+      );
+      add('ingredient', { id: 'latest', organizationId: OTHER_ORG });
+      expect(await listed(service, { organizationId: OTHER_ORG })).toContain(
+        'latest',
+      );
+    });
+
+    it('does not store a page that a write overtook', async () => {
+      const { add, cache, database, service } = library();
+      database.onQuery = async (statement) => {
+        if (statement === 'ingredient.count')
+          await cache.invalidateByTags([`collection:ingredient:org:${ORG}`]);
+      };
+      await listed(service);
+      database.onQuery = async () => {};
+      add('ingredient', { id: 'unseen', organizationId: ORG });
+
+      expect(await listed(service)).toContain('unseen');
+    });
+  });
+
+  describe('finding one', () => {
+    it('returns the live row that matches, or null', async () => {
+      const { service } = library();
+
+      await expect(
+        service.findOne({ organizationId: ORG, id: 'old' }),
+      ).resolves.toMatchObject({ id: 'old' });
+      await expect(service.findOne({ id: 'gone' })).resolves.toBeNull();
+      await expect(
+        service.findOne({ id: 'gone', isDeleted: true }),
+      ).resolves.toMatchObject({ id: 'gone' });
+    });
+
+    it.each([undefined, null, ''])(
+      'never answers an id of %j with some other row',
+      async (id) => {
+        const { service } = library();
+
+        await expect(service.findOne({ id })).resolves.toBeNull();
+        await expect(
+          service.findOneSelect({ id }, { id: true }),
+        ).resolves.toBeNull();
+      },
+    );
+
+    it('still searches when a filter other than the id is undefined', async () => {
+      const { service } = library();
+
+      await expect(
+        service.findOne({ id: 'old', status: undefined }),
+      ).resolves.toMatchObject({ id: 'old' });
+    });
+
+    it('returns only the selected columns', async () => {
+      const { service } = library();
+
+      await expect(
+        service.findOneSelect({ id: 'old' }, { organizationId: true }),
+      ).resolves.toEqual({ organizationId: ORG });
+    });
+
+    it('loads the selected and nested relations asked for', async () => {
+      const { add, row, service } = library();
+      add('prompt', { id: 'prompt', original: 'a cat' });
+      add('metadata', { id: 'meta', promptId: 'prompt', width: 100 });
+      row('old').metadataId = 'meta';
+
+      await expect(
+        service.findOne({ id: 'old' }, [
+          { path: 'metadata', select: ['width'] },
+        ]),
+      ).resolves.toMatchObject({ metadata: { width: 100 } });
+      const nested = await service.findOne({ id: 'old' }, [
+        { path: 'metadata', populate: { path: 'prompt' } },
+      ]);
+      expect(nested).toMatchObject({
+        metadata: { prompt: { original: 'a cat' } },
       });
     });
 
-    it('drops required not-null tautologies while preserving relation null filters', async () => {
-      getModelMetaMock.mockReturnValue(
-        makeModelMeta(
-          'id',
-          'isDeleted',
-          { name: 'organizationId', isRequired: true },
-          { name: 'brandId', isRequired: false },
-          { isRequired: true, kind: 'enum', name: 'scope', type: 'AssetScope' },
+    it('refuses a search without parameters', async () => {
+      const { service } = library();
+
+      await expect(
+        service.findOne(null as unknown as Row),
+      ).rejects.toBeInstanceOf(ValidationException);
+    });
+
+    it.each([
+      // A new build that boots before its migration has run.
+      ['P2022', 'warnings'],
+      ['P2010', 'errors'],
+    ] as const)('passes on a %s failure and logs it in %s', async (...args) => {
+      const [code, level] = args;
+      const { database, log, service } = library();
+      const failure = Object.assign(new Error('boom'), { code });
+      database.onQuery = async () => {
+        throw failure;
+      };
+
+      await expect(service.findOne({ id: 'old' })).rejects.toBe(failure);
+      expect(log[level]).toHaveLength(1);
+      expect([...log.errors, ...log.warnings]).toHaveLength(1);
+    });
+
+    it('requires the row to belong to the organization', async () => {
+      const { service } = library();
+
+      await expect(service.requireOne('old', ORG)).resolves.toMatchObject({
+        id: 'old',
+      });
+      await expect(service.requireOne('foreign', ORG)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      await expect(service.requireOne('gone', ORG)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+    });
+  });
+
+  describe('updating and removing', () => {
+    it('updates the row by id, translating enums and keeping nulls', async () => {
+      const { row, service } = library();
+      row('old').brandId = 'brand-1';
+
+      const updated = await service.patch('old', {
+        brandId: null,
+        status: 'generated',
+      });
+
+      expect(updated).toMatchObject({ id: 'old', status: 'GENERATED' });
+      expect(row('old')).toMatchObject({ brandId: null, status: 'GENERATED' });
+    });
+
+    it.each([
+      ['', {}],
+      ['old', null],
+    ])('refuses to patch %j with %j', async (id, data) => {
+      const { service } = library();
+
+      await expect(service.patch(id, data as Row)).rejects.toBeInstanceOf(
+        ValidationException,
+      );
+    });
+
+    it('fails a patch of a row that is not there', async () => {
+      const { log, service } = library();
+
+      await expect(service.patch('missing', {})).rejects.toMatchObject({
+        code: 'P2025',
+      });
+      expect(log.errors).toEqual(['Failed to update document']);
+    });
+
+    it('updates one row only within the extra scope given', async () => {
+      const { row, service } = library();
+
+      await expect(
+        service.patchOneWhere(
+          { id: 'foreign', organizationId: ORG },
+          { cdnUrl: 'x' },
         ),
-      );
-      delegate.findMany.mockResolvedValue([]);
-      delegate.count.mockResolvedValue(0);
-
-      await service.findAll(
-        {
-          where: {
-            OR: [
-              { brandId: null, organizationId: 'org-1' },
-              { brandId: 'brand-1' },
-            ],
-            scope: { not: null },
-          },
-        },
-        { page: 1, limit: 10 },
-      );
-
-      expect(delegate.findMany).toHaveBeenCalledWith({
-        orderBy: [{ createdAt: 'desc' }],
-        skip: 0,
-        take: 10,
-        where: {
-          OR: [
-            { brandId: null, organizationId: 'org-1' },
-            { brandId: 'brand-1' },
-          ],
-          isDeleted: false,
-        },
-      });
-      expect(delegate.count).toHaveBeenCalledWith({
-        where: {
-          OR: [
-            { brandId: null, organizationId: 'org-1' },
-            { brandId: 'brand-1' },
-          ],
-          isDeleted: false,
-        },
-      });
+      ).resolves.toBeNull();
+      expect(row('foreign').cdnUrl).toBeUndefined();
     });
 
-    it('preserves a Prisma JSON path alongside equals', async () => {
-      getModelMetaMock.mockReturnValue(
-        makeModelMeta('id', 'isDeleted', 'data'),
-      );
-      delegate.findMany.mockResolvedValue([]);
-      delegate.count.mockResolvedValue(0);
+    it('updates every live match and says how many', async () => {
+      const { row, service } = library();
 
-      await service.findAll(
-        {
-          where: {
-            data: {
-              equals: '@creator',
-              path: ['handle'],
-            },
-          },
-        },
-        { page: 1, limit: 10 },
-      );
-
-      expect(delegate.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: {
-            data: {
-              equals: '@creator',
-              path: ['handle'],
-            },
-            isDeleted: false,
-          },
-        }),
-      );
-    });
-
-    it('maps legacy public article status to Prisma PUBLISHED', async () => {
-      getModelMetaMock.mockReturnValue(
-        makeModelMeta('id', 'isDeleted', 'publishedAt', {
-          kind: 'enum',
-          name: 'status',
-          type: 'ArticleStatus',
-        }),
-      );
-      delegate.findMany.mockResolvedValue([]);
-      delegate.count.mockResolvedValue(0);
-
-      await service.findAll(
-        {
-          where: {
-            publishedAt: { not: null },
-            status: 'public',
-          },
-        },
-        { page: 1, limit: 15 },
-      );
-
-      expect(delegate.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: {
-            isDeleted: false,
-            publishedAt: { not: null },
-            status: 'PUBLISHED',
-          },
-        }),
-      );
-    });
-
-    it('does not normalize scalar status fields', async () => {
-      getModelMetaMock.mockReturnValue(
-        makeModelMeta('id', 'isDeleted', {
-          kind: 'scalar',
-          name: 'status',
-          type: 'String',
-        }),
-      );
-      delegate.findMany.mockResolvedValue([]);
-      delegate.count.mockResolvedValue(0);
-
-      await service.findAll(
-        {
-          where: {
-            status: 'public',
-          },
-        },
-        { page: 1, limit: 10 },
-      );
-
-      expect(delegate.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: {
-            isDeleted: false,
-            status: 'public',
-          },
-        }),
-      );
-    });
-
-    it('normalizes scope:public → PUBLIC on an enum field', async () => {
-      getModelMetaMock.mockReturnValue(
-        makeModelMeta('id', 'isDeleted', {
-          kind: 'enum',
-          isRequired: true,
-          name: 'scope',
-          type: 'AssetScope',
-        }),
-      );
-      delegate.findMany.mockResolvedValue([]);
-      delegate.count.mockResolvedValue(0);
-
-      await service.findAll(
-        { where: { scope: 'public' } },
-        { page: 1, limit: 10 },
-      );
-
-      expect(delegate.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({ scope: 'PUBLIC' }),
-        }),
-      );
-    });
-
-    it('normalizes status:generated → GENERATED on an enum field', async () => {
-      getModelMetaMock.mockReturnValue(
-        makeModelMeta('id', 'isDeleted', {
-          kind: 'enum',
-          name: 'status',
-          type: 'IngredientStatus',
-        }),
-      );
-      delegate.findMany.mockResolvedValue([]);
-      delegate.count.mockResolvedValue(0);
-
-      await service.findAll(
-        { where: { status: 'generated' } },
-        { page: 1, limit: 10 },
-      );
-
-      expect(delegate.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({ status: 'GENERATED' }),
-        }),
-      );
-    });
-
-    it('normalizes category:image → IMAGE on an enum field', async () => {
-      getModelMetaMock.mockReturnValue(
-        makeModelMeta('id', 'isDeleted', {
-          kind: 'enum',
-          name: 'category',
-          type: 'IngredientCategory',
-        }),
-      );
-      delegate.findMany.mockResolvedValue([]);
-      delegate.count.mockResolvedValue(0);
-
-      await service.findAll(
-        { where: { category: 'image' } },
-        { page: 1, limit: 10 },
-      );
-
-      expect(delegate.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({ category: 'IMAGE' }),
-        }),
-      );
-    });
-
-    it('normalizes kebab category:image-edit → IMAGE_EDIT on an enum field', async () => {
-      getModelMetaMock.mockReturnValue(
-        makeModelMeta('id', 'isDeleted', {
-          kind: 'enum',
-          name: 'category',
-          type: 'IngredientCategory',
-        }),
-      );
-      delegate.findMany.mockResolvedValue([]);
-      delegate.count.mockResolvedValue(0);
-
-      await service.findAll(
-        { where: { category: 'image-edit' } },
-        { page: 1, limit: 10 },
-      );
-
-      expect(delegate.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({ category: 'IMAGE_EDIT' }),
-        }),
-      );
-    });
-
-    it('normalizes alias opuspro → OPUS_PRO on ApiKeyCategory', async () => {
-      getModelMetaMock.mockReturnValue(
-        makeModelMeta('id', 'isDeleted', {
-          kind: 'enum',
-          name: 'category',
-          type: 'ApiKeyCategory',
-        }),
-      );
-      delegate.findMany.mockResolvedValue([]);
-      delegate.count.mockResolvedValue(0);
-
-      await service.findAll(
-        { where: { category: 'opuspro' } },
-        { page: 1, limit: 10 },
-      );
-
-      expect(delegate.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({ category: 'OPUS_PRO' }),
-        }),
-      );
-    });
-
-    it('leaves Workflow.status active unchanged (String column, not a Prisma enum)', async () => {
-      // Workflow.status is declared as String in schema, not WorkflowStatus enum.
-      // The static metadata for "workflow" model does NOT have status in enumFields.
-      getModelMetaMock.mockReturnValue(
-        makeModelMeta('id', 'isDeleted', {
-          kind: 'scalar',
-          name: 'status',
-          type: 'String',
-        }),
-      );
-      delegate.findMany.mockResolvedValue([]);
-      delegate.count.mockResolvedValue(0);
-
-      await service.findAll(
-        { where: { status: 'active' } },
-        { page: 1, limit: 10 },
-      );
-
-      expect(delegate.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({ status: 'active' }),
-        }),
-      );
-    });
-
-    it('passes through genuinely diverged enum values unchanged', async () => {
-      // TaskStatus JS values (e.g. 'todo') have no Prisma enum equivalent — pass through.
-      getModelMetaMock.mockReturnValue(
-        makeModelMeta('id', 'isDeleted', {
-          kind: 'enum',
-          name: 'status',
-          type: 'TaskStatus',
-        }),
-      );
-      // Mock TaskStatus enum not available → getPrismaEnumValues returns null → passes through.
-      delegate.findMany.mockResolvedValue([]);
-      delegate.count.mockResolvedValue(0);
-
-      await service.findAll(
-        { where: { status: 'todo' } },
-        { page: 1, limit: 10 },
-      );
-
-      // 'todo'.toUpperCase() = 'TODO' — if 'TODO' not in enum set, value passes through as 'todo'.
-      // Since TaskStatus is not in our mock, enumValues will be null → candidate returned as-is.
-      // The candidate from toPrismaEnumCandidate is 'TODO'.
-      expect(delegate.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({ status: 'TODO' }),
-        }),
-      );
-    });
-  });
-
-  describe('find', () => {
-    it('calls findMany with processed params', async () => {
-      delegate.findMany.mockResolvedValue([{ id: '1' }]);
-
-      const result = await service.find({ status: 'active' });
-
-      expect(delegate.findMany).toHaveBeenCalledWith({
-        where: { isDeleted: false, status: 'active' },
-      });
-      expect(result).toHaveLength(1);
-    });
-
-    it('injects isDeleted: false when the caller omits it', async () => {
-      delegate.findMany.mockResolvedValue([]);
-
-      await service.find({ organizationId: 'org_1' });
-
-      expect(delegate.findMany).toHaveBeenCalledWith({
-        where: { isDeleted: false, organizationId: 'org_1' },
-      });
-    });
-
-    it('honors an explicit isDeleted: true instead of clobbering it', async () => {
-      delegate.findMany.mockResolvedValue([]);
-
-      await service.find({ isDeleted: true, organizationId: 'org_1' });
-
-      expect(delegate.findMany).toHaveBeenCalledWith({
-        where: { isDeleted: true, organizationId: 'org_1' },
-      });
-    });
-
-    it('omits the soft-delete filter when isDeleted is explicitly undefined', async () => {
-      delegate.findMany.mockResolvedValue([]);
-
-      await service.find({ isDeleted: undefined, organizationId: 'org_1' });
-
-      expect(delegate.findMany).toHaveBeenCalledWith({
-        where: { organizationId: 'org_1' },
-      });
-    });
-
-    it('omits the soft-delete filter for models without isDeleted', async () => {
-      getModelMetaMock.mockReturnValue(makeModelMeta('id', 'organizationId'));
-      delegate.findMany.mockResolvedValue([]);
-
-      await service.find({ organizationId: 'org_1' });
-
-      expect(delegate.findMany).toHaveBeenCalledWith({
-        where: { organizationId: 'org_1' },
-      });
-    });
-  });
-
-  describe('findOne', () => {
-    it('returns a document when found', async () => {
-      const doc = { id: 'id_1' };
-      delegate.findFirst.mockResolvedValue(doc);
-
-      const result = await service.findOne({ id: 'id_1' });
-
-      expect(delegate.findFirst).toHaveBeenCalledWith({
-        where: { id: 'id_1', isDeleted: false },
-      });
-      expect(result).toEqual({ ...doc });
-    });
-
-    it('injects isDeleted: false when the caller omits it', async () => {
-      delegate.findFirst.mockResolvedValue(null);
-
-      await service.findOne({ organizationId: 'org_1' });
-
-      expect(delegate.findFirst).toHaveBeenCalledWith({
-        where: { isDeleted: false, organizationId: 'org_1' },
-      });
-    });
-
-    it('honors an explicit isDeleted: true instead of clobbering it', async () => {
-      delegate.findFirst.mockResolvedValue(null);
-
-      await service.findOne({ id: 'id_1', isDeleted: true });
-
-      expect(delegate.findFirst).toHaveBeenCalledWith({
-        where: { id: 'id_1', isDeleted: true },
-      });
-    });
-
-    it('omits the soft-delete filter when isDeleted is explicitly undefined', async () => {
-      delegate.findFirst.mockResolvedValue(null);
-
-      await service.findOne({ id: 'id_1', isDeleted: undefined });
-
-      expect(delegate.findFirst).toHaveBeenCalledWith({
-        where: { id: 'id_1' },
-      });
-    });
-
-    it('omits the soft-delete filter for models without isDeleted', async () => {
-      getModelMetaMock.mockReturnValue(makeModelMeta('id', 'organizationId'));
-      delegate.findFirst.mockResolvedValue(null);
-
-      await service.findOne({ id: 'id_1' });
-
-      expect(delegate.findFirst).toHaveBeenCalledWith({
-        where: { id: 'id_1' },
-      });
-    });
-
-    it('normalizes enum filters', async () => {
-      getModelMetaMock.mockReturnValue(
-        makeModelMeta('id', 'isDeleted', {
-          kind: 'enum',
-          name: 'status',
-          type: 'ArticleStatus',
-        }),
-      );
-      delegate.findFirst.mockResolvedValue(null);
-
-      await service.findOne({ status: 'public' });
-
-      expect(delegate.findFirst).toHaveBeenCalledWith({
-        where: { isDeleted: false, status: 'PUBLISHED' },
-      });
-    });
-
-    it('returns null when not found', async () => {
-      delegate.findFirst.mockResolvedValue(null);
-      const result = await service.findOne({ id: 'missing' });
-      expect(result).toBeNull();
-    });
-
-    it('passes include to findFirst when populate is provided', async () => {
-      getModelMetaMock.mockReturnValue(
-        makeModelMeta('id', 'isDeleted', 'brand'),
-      );
-      delegate.findFirst.mockResolvedValue({ id: '1', brand: {} });
-      await service.findOne({ id: '1' }, ['brand']);
-      expect(delegate.findFirst).toHaveBeenCalledWith({
-        where: { id: '1', isDeleted: false },
-        include: { brand: true },
-      });
-    });
-
-    it('converts populated field lists into nested Prisma selects', async () => {
-      getModelMetaMock.mockReturnValue(
-        makeModelMeta('id', 'isDeleted', 'brand'),
-      );
-      delegate.findFirst.mockResolvedValue({
-        brand: { id: 'brand_1', label: 'Brand' },
-        id: '1',
-      });
-
-      await service.findOne({ id: '1' }, [
-        { path: 'brand', select: ['id', 'label'] },
-      ]);
-
-      expect(delegate.findFirst).toHaveBeenCalledWith({
-        where: { id: '1', isDeleted: false },
-        include: {
-          brand: { select: { id: true, label: true } },
-        },
-      });
-    });
-
-    it('preserves nested population through Prisma includes', async () => {
-      getModelMetaMock.mockReturnValue(
-        makeModelMeta('id', 'isDeleted', 'ingredient'),
-      );
-      delegate.findFirst.mockResolvedValue({ id: '1', ingredient: {} });
-
-      await service.findOne({ id: '1' }, [
-        { path: 'ingredient', populate: { path: 'metadata' } },
-      ]);
-
-      expect(delegate.findFirst).toHaveBeenCalledWith({
-        where: { id: '1', isDeleted: false },
-        include: {
-          ingredient: { include: { metadata: true } },
-        },
-      });
-    });
-
-    it('throws ValidationException when params is null', async () => {
       await expect(
-        service.findOne(null as unknown as Record<string, unknown>),
-      ).rejects.toThrow(ValidationException);
+        service.patchAll({ organizationId: ORG }, { cdnUrl: 'x' }),
+      ).resolves.toEqual({ modifiedCount: 2 });
+      expect(row('gone').cdnUrl).toBeUndefined();
+      expect(row('foreign').cdnUrl).toBeUndefined();
     });
 
-    it('warns, not errors, when a column is not migrated yet, and still throws', async () => {
-      // A new build booting before its migration ran (Prisma P2022).
-      const notMigrated = Object.assign(
-        new Error('The column `adminRecapRecipientEmail` does not exist'),
-        { code: 'P2022' },
-      );
-      delegate.findFirst.mockRejectedValue(notMigrated);
+    it.each([
+      [{ isDeleted: true }, 1],
+      [{ isDeleted: undefined }, 3],
+    ])('bulk updates deleted rows with %j', async (filter, count) => {
+      const { service } = library();
 
-      await expect(service.findOne({ key: 'platform' })).rejects.toBe(
-        notMigrated,
-      );
-      expect(logger.error).not.toHaveBeenCalled();
-      expect(logger.warn).toHaveBeenCalledWith(
-        'Failed to find document',
-        expect.objectContaining({ error: notMigrated }),
-      );
-    });
-
-    it('still errors on any other failed read', async () => {
-      const dbError = Object.assign(new Error('boom'), { code: 'P2010' });
-      delegate.findFirst.mockRejectedValue(dbError);
-
-      await expect(service.findOne({ key: 'platform' })).rejects.toBe(dbError);
-      expect(logger.error).toHaveBeenCalledWith(
-        'Failed to find document',
-        expect.objectContaining({ error: dbError }),
-      );
-    });
-
-    it('returns null without querying when id is undefined', async () => {
-      const result = await service.findOne({
-        id: undefined,
-        isDeleted: false,
-      });
-
-      expect(result).toBeNull();
-      expect(delegate.findFirst).not.toHaveBeenCalled();
-    });
-
-    it('returns null (without querying) when id is null', async () => {
-      const result = await service.findOne({ id: null, isDeleted: false });
-
-      expect(result).toBeNull();
-      expect(delegate.findFirst).not.toHaveBeenCalled();
-    });
-
-    it('returns null (without querying) when id is an empty string', async () => {
-      const result = await service.findOne({ id: '', isDeleted: false });
-
-      expect(result).toBeNull();
-      expect(delegate.findFirst).not.toHaveBeenCalled();
-    });
-
-    it('still queries when a non-id filter value is undefined', async () => {
-      delegate.findFirst.mockResolvedValue(null);
-
-      await service.findOne({ id: 'id_1', status: undefined });
-
-      expect(delegate.findFirst).toHaveBeenCalledWith({
-        where: { id: 'id_1', isDeleted: false },
-      });
-    });
-  });
-
-  describe('patch', () => {
-    it('updates a document by id', async () => {
-      const updated = { id: 'id_1', foo: 'updated' };
-      delegate.update.mockResolvedValue(updated);
-
-      const result = await service.patch('id_1', { foo: 'updated' });
-
-      expect(delegate.update).toHaveBeenCalledWith({
-        where: { id: 'id_1' },
-        data: { foo: 'updated' },
-      });
-      expect(result).toEqual({ ...updated });
-    });
-
-    it('normalizes enum update data', async () => {
-      getModelMetaMock.mockReturnValue(
-        makeModelMeta('id', 'isDeleted', {
-          kind: 'enum',
-          name: 'status',
-          type: 'ArticleStatus',
-        }),
-      );
-      delegate.update.mockResolvedValue({ id: 'id_1', status: 'PUBLISHED' });
-
-      await service.patch('id_1', { status: 'public' });
-
-      expect(delegate.update).toHaveBeenCalledWith({
-        where: { id: 'id_1' },
-        data: { status: 'PUBLISHED' },
-      });
-    });
-
-    it('passes null field updates through as Prisma data', async () => {
-      delegate.update.mockResolvedValue({ id: 'id_1' });
-
-      await service.patch('id_1', {
-        name: 'NewName',
-        oldField: null,
-      });
-
-      expect(delegate.update).toHaveBeenCalledWith({
-        where: { id: 'id_1' },
-        data: { name: 'NewName', oldField: null },
-      });
-    });
-
-    it('throws ValidationException when id is falsy', async () => {
       await expect(
-        service.patch('' as unknown as string, { foo: 'bar' }),
-      ).rejects.toThrow(ValidationException);
+        service.patchAll({ organizationId: ORG, ...filter }, { cdnUrl: 'x' }),
+      ).resolves.toEqual({ modifiedCount: count });
     });
 
-    it('throws ValidationException when updateDto is null', async () => {
+    it.each([
+      [null, {}],
+      [{}, null],
+    ])('refuses a bulk update of %j with %j', async (filter, update) => {
+      const { service } = library();
+
       await expect(
-        service.patch('id_1', null as unknown as Record<string, unknown>),
-      ).rejects.toThrow(ValidationException);
+        service.patchAll(filter as Row, update as Row),
+      ).rejects.toBeInstanceOf(ValidationException);
     });
-  });
 
-  describe('patchAll', () => {
-    it('bulk updates matching documents', async () => {
-      delegate.updateMany.mockResolvedValue({ count: 3 });
+    it('soft deletes, keeping the row', async () => {
+      const { row, rows, service } = library();
 
-      const result = await service.patchAll(
-        { status: 'old' },
-        { status: 'new' },
-      );
-
-      expect(delegate.updateMany).toHaveBeenCalledWith({
-        where: { isDeleted: false, status: 'old' },
-        data: { status: 'new' },
+      await expect(service.remove('old')).resolves.toMatchObject({
+        id: 'old',
       });
-      expect(result).toEqual({ modifiedCount: 3 });
-    });
-
-    it('bulk updates with plain Prisma data', async () => {
-      delegate.updateMany.mockResolvedValue({ count: 2 });
-
-      await service.patchAll({ isDeleted: false }, { archived: true });
-
-      expect(delegate.updateMany).toHaveBeenCalledWith({
-        where: { isDeleted: false },
-        data: { archived: true },
-      });
-    });
-
-    it('honors an explicit isDeleted: true instead of collapsing it to false', async () => {
-      delegate.updateMany.mockResolvedValue({ count: 1 });
-
-      await service.patchAll({ isDeleted: true }, { archived: true });
-
-      expect(delegate.updateMany).toHaveBeenCalledWith({
-        where: { isDeleted: true },
-        data: { archived: true },
-      });
-    });
-
-    it('omits the soft-delete filter when isDeleted is explicitly undefined', async () => {
-      delegate.updateMany.mockResolvedValue({ count: 4 });
-
-      await service.patchAll(
-        { isDeleted: undefined, organizationId: 'org_1' },
-        { archived: true },
-      );
-
-      expect(delegate.updateMany).toHaveBeenCalledWith({
-        where: { organizationId: 'org_1' },
-        data: { archived: true },
-      });
-    });
-
-    it('omits and strips isDeleted on models without the column', async () => {
-      getModelMetaMock.mockReturnValue(makeModelMeta('id', 'organizationId'));
-      delegate.updateMany.mockResolvedValue({ count: 1 });
-
-      await service.patchAll({ organizationId: 'org_1' }, { archived: true });
-
-      expect(delegate.updateMany).toHaveBeenCalledWith({
-        where: { organizationId: 'org_1' },
-        data: { archived: true },
-      });
-
-      await service.patchAll(
-        {
-          hasGeneratedFirstAsset: false,
-          isDeleted: false,
-          organizationId: 'org_1',
-        },
-        { hasGeneratedFirstAsset: true },
-      );
-
-      expect(delegate.updateMany).toHaveBeenLastCalledWith({
-        where: { hasGeneratedFirstAsset: false, organizationId: 'org_1' },
-        data: { hasGeneratedFirstAsset: true },
-      });
-    });
-
-    it('throws ValidationException when filter is null', async () => {
-      await expect(
-        service.patchAll(null as unknown as Record<string, unknown>, {}),
-      ).rejects.toThrow(ValidationException);
-    });
-
-    it('throws ValidationException when update is null', async () => {
-      await expect(
-        service.patchAll({}, null as unknown as Record<string, unknown>),
-      ).rejects.toThrow(ValidationException);
-    });
-  });
-
-  describe('remove', () => {
-    it('soft deletes a document by setting isDeleted: true', async () => {
-      const deleted = { id: 'id_1', isDeleted: true };
-      delegate.update.mockResolvedValue(deleted);
-
-      const result = await service.remove('id_1');
-
-      expect(delegate.update).toHaveBeenCalledWith({
-        where: { id: 'id_1' },
-        data: { isDeleted: true },
-      });
-      expect(result).toEqual({ ...deleted });
-    });
-
-    it('throws ValidationException when id is falsy', async () => {
-      await expect(service.remove(null as unknown as string)).rejects.toThrow(
+      expect(row('old').isDeleted).toBe(true);
+      expect(rows('ingredient')).toHaveLength(4);
+      await expect(service.remove('')).rejects.toBeInstanceOf(
         ValidationException,
       );
     });
   });
 
-  describe('cache tag scoping', () => {
-    it('scopes the paginated-query cache tag to the writing collection on create/patch/remove', async () => {
-      delegate.create.mockResolvedValue({ id: 'id_1' });
-      await service.create({ foo: 'bar' });
-      expect(cacheService.invalidateByTags).toHaveBeenLastCalledWith([
-        'testModel',
-        'collection:testModel',
-        'query:testModel',
-        'query:paginated:testModel',
-      ]);
+  describe('organization helpers', () => {
+    it('lists the organization’s live rows with the extra filters', async () => {
+      const { row, service } = library();
+      row('old').brandId = 'brand-1';
+      row('new').isFavorite = true;
 
-      delegate.update.mockResolvedValue({ id: 'id_1', foo: 'updated' });
-      await service.patch('id_1', { foo: 'updated' });
-      expect(cacheService.invalidateByTags).toHaveBeenLastCalledWith([
-        'testModel',
-        'collection:testModel',
-        'query:testModel',
-        'query:paginated:testModel',
-      ]);
+      const found = async (filters?: Row) =>
+        ids(await service.findAllByOrganization(ORG, filters));
 
-      delegate.update.mockResolvedValue({ id: 'id_1', isDeleted: true });
-      await service.remove('id_1');
-      expect(cacheService.invalidateByTags).toHaveBeenLastCalledWith([
-        'testModel',
-        'collection:testModel',
-        'query:testModel',
-        'query:paginated:testModel',
-      ]);
+      expect(await found()).toEqual(['new', 'old']);
+      expect(await found({ brandId: 'brand-1' })).toEqual(['old']);
+      expect(await found({ isFavorite: true })).toEqual(['new']);
+      expect(await found({ id: ['old', 'foreign'] })).toEqual(['old']);
+      expect(await found({ brandId: undefined })).toEqual(['new', 'old']);
     });
 
-    it('does not invalidate another collection’s paginated-query cache tag on write', async () => {
-      class OtherTestService extends BaseService<TestDocument> {}
-      const otherDelegate = {
-        create: vi.fn().mockResolvedValue({ id: 'id_2' }),
-      };
-      const otherPrisma = asPrismaService<Record<string, typeof otherDelegate>>(
-        {
-          otherModel: otherDelegate,
-        },
-      );
-      const otherService = new OtherTestService(
-        otherPrisma,
-        'otherModel',
-        logger,
-        undefined,
-        cacheService as never,
-      );
+    it('sorts by each key in turn', async () => {
+      const { row, service } = library();
+      Object.assign(row('old'), { order: 1, version: 2 });
+      Object.assign(row('new'), { order: 1, version: 1 });
 
-      // A write to `testModel` must not carry `otherModel`'s tag.
-      delegate.create.mockResolvedValue({ id: 'id_1' });
-      await service.create({ foo: 'bar' });
-      let tags = cacheService.invalidateByTags.mock.calls.at(-1)?.[0];
-      expect(tags).toContain('query:paginated:testModel');
-      expect(tags).not.toContain('query:paginated:otherModel');
-
-      // A write to `otherModel` must not carry `testModel`'s tag.
-      await otherService.create({ foo: 'bar' });
-      tags = cacheService.invalidateByTags.mock.calls.at(-1)?.[0];
-      expect(tags).toContain('query:paginated:otherModel');
-      expect(tags).not.toContain('query:paginated:testModel');
+      expect(
+        ids(
+          await service.findAllByOrganization(
+            ORG,
+            {},
+            { order: 1, version: 1 },
+          ),
+        ),
+      ).toEqual(['new', 'old']);
+      expect(
+        ids(
+          await service.findAllByOrganization(
+            ORG,
+            {},
+            { order: 1, version: -1 },
+          ),
+        ),
+      ).toEqual(['old', 'new']);
     });
 
-    it('scopes org-filtered findAll and org writes by organizationId so one tenant never invalidates another', async () => {
-      delegate.findMany.mockResolvedValue([
-        { id: '1', organizationId: 'org-a' },
-      ]);
-      delegate.count.mockResolvedValue(1);
+    it('sets a flag only on a live row of the organization', async () => {
+      const { row, service } = library();
+      const flag = (id: string) =>
+        service.updateEntityFlag(id, ORG, 'isFavorite');
 
-      await service.findAll(
-        { where: { organizationId: 'org-a' } },
-        { limit: 10, page: 1 },
-      );
+      await expect(flag('old')).resolves.toMatchObject({ isFavorite: true });
+      await expect(flag('foreign')).resolves.toBeNull();
+      await expect(flag('gone')).resolves.toBeNull();
+      expect(row('foreign').isFavorite).toBeUndefined();
+      expect(row('gone').isFavorite).toBeUndefined();
+    });
 
-      const storedOptions = cacheService.setUnlessTagsInvalidated.mock.calls.at(
-        -1,
-      )?.[2] as { tags: string[] };
-      expect(storedOptions.tags).toEqual([
-        'collection:testModel:org:org-a',
-        'query:testModel:org:org-a',
-        'query:paginated:testModel:org:org-a',
-        'query:paginated:all',
-      ]);
+    it('sets a flag in bulk only on the organization’s live rows', async () => {
+      const { row, service } = library();
 
-      // Tenant B writes: invalidated tags must not intersect Tenant A's read tags.
-      delegate.create.mockResolvedValue({ id: '2', organizationId: 'org-b' });
-      await service.create({ foo: 'b', organizationId: 'org-b' });
-      const tenantBTags = cacheService.invalidateByTags.mock.calls.at(
-        -1,
-      )?.[0] as string[] | undefined;
-      expect(tenantBTags).toEqual([
-        'testModel',
-        'collection:testModel',
-        'query:testModel',
-        'query:paginated:testModel',
-        'collection:testModel:org:org-b',
-        'query:testModel:org:org-b',
-        'query:paginated:testModel:org:org-b',
-      ]);
-      expect(tenantBTags?.some((tag) => storedOptions.tags.includes(tag))).toBe(
-        false,
-      );
-
-      // Tenant A writes: invalidated tags DO intersect Tenant A's read tags.
-      delegate.update.mockResolvedValue({ id: '1', organizationId: 'org-a' });
-      await service.patch('1', { foo: 'a2' });
-      const tenantATags = cacheService.invalidateByTags.mock.calls.at(
-        -1,
-      )?.[0] as string[] | undefined;
-      expect(tenantATags).toContain('query:paginated:testModel:org:org-a');
+      await expect(
+        service.bulkUpdateEntityFlag(
+          ['old', 'new', 'gone', 'foreign'],
+          ORG,
+          'isFavorite',
+        ),
+      ).resolves.toEqual({ modifiedCount: 2 });
+      expect(row('foreign').isFavorite).toBeUndefined();
+      expect(row('gone').isFavorite).toBeUndefined();
     });
   });
 
-  describe('auditUnknownFilterFields (stage-4 runtime guard)', () => {
-    it('warns when a filter references a field the model lacks', async () => {
-      getModelMetaMock.mockReturnValue(
-        makeModelMeta('id', 'organizationId', 'isDeleted'),
-      );
-      delegate.findMany.mockResolvedValue([]);
-      delegate.count.mockResolvedValue(0);
+  describe('subclass extension points', () => {
+    it('logs an operation under the subclass name', () => {
+      const { log, service } = library();
 
-      await service.findAll(
-        { where: { status: 'active' } },
-        { page: 1, limit: 10 },
-      );
+      service.logOperation('sync', 'started');
+      service.logOperation('sync', 'failed', 'boom');
 
-      expect(logger.warn).toHaveBeenCalledWith(
-        expect.stringContaining('unknown field "status"'),
-        expect.objectContaining({ field: 'status', model: 'testModel' }),
-      );
+      expect(log.lines).toEqual(['RecordService sync started']);
+      expect(log.errors).toEqual(['RecordService sync failed']);
     });
 
-    it('does not warn when all filter fields exist on the model', async () => {
-      getModelMetaMock.mockReturnValue(
-        makeModelMeta('id', 'organizationId', 'isDeleted'),
-      );
-      delegate.findMany.mockResolvedValue([]);
-      delegate.count.mockResolvedValue(0);
-      (logger.warn as ReturnType<typeof vi.fn>).mockClear();
-
-      await service.findAll(
-        { where: { organizationId: 'org1' } },
-        { page: 1, limit: 10 },
-      );
-
-      expect(logger.warn).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('findAllByOrganization', () => {
-    it('queries with organizationId and isDeleted filters', async () => {
-      delegate.findMany.mockResolvedValue([]);
-
-      await service.findAllByOrganization('org1');
-
-      expect(delegate.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({
-            organizationId: 'org1',
-            isDeleted: false,
-          }),
-        }),
-      );
-    });
-
-    it('applies additional filters', async () => {
-      delegate.findMany.mockResolvedValue([]);
-
-      await service.findAllByOrganization('org1', { status: 'active' });
-
-      expect(delegate.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({
-            organizationId: 'org1',
-            isDeleted: false,
-            status: 'active',
-          }),
-        }),
-      );
-    });
-
-    it('maps organization sort fields with the original numeric direction contract', async () => {
-      delegate.findMany.mockResolvedValue([]);
-
-      await service.findAllByOrganization('org1', undefined, {
-        createdAt: -1,
-        priority: 1,
-      });
-
-      expect(delegate.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          orderBy: [{ createdAt: 'desc' }, { priority: 'asc' }],
-        }),
-      );
-    });
-
-    it('drops the QueryBuilder soft-delete seed for models without isDeleted', async () => {
-      getModelMetaMock.mockReturnValue(makeModelMeta('id', 'organizationId'));
-      delegate.findMany.mockResolvedValue([]);
-
-      await service.findAllByOrganization('org1');
-
-      const [call] = delegate.findMany.mock.calls.at(-1) as [
-        { where: Record<string, unknown> },
-      ];
-      expect(call.where).not.toHaveProperty('isDeleted');
-      expect(call.where).toMatchObject({ organizationId: 'org1' });
-    });
-  });
-
-  describe('updateEntityFlag', () => {
-    it('updates a boolean flag with org isolation check', async () => {
-      delegate.findFirst.mockResolvedValue({ id: 'id_1' });
-      delegate.update.mockResolvedValue({ id: 'id_1', isRead: true });
-
-      const result = await service.updateEntityFlag(
-        'id_1',
-        'org_1',
-        'isRead' as keyof TestDocument & string,
-        true,
-      );
-
-      expect(delegate.findFirst).toHaveBeenCalledWith({
-        where: { id: 'id_1', organizationId: 'org_1', isDeleted: false },
-        select: { id: true },
-      });
-      expect(delegate.update).toHaveBeenCalledWith({
-        where: { id: 'id_1' },
-        data: { isRead: true },
-      });
-      expect(result).toEqual({ id: 'id_1', isRead: true });
-    });
-
-    it('returns null when document not found or not in org', async () => {
-      delegate.findFirst.mockResolvedValue(null);
-
-      const result = await service.updateEntityFlag(
-        'id_missing',
-        'org_1',
-        'isRead' as keyof TestDocument & string,
-      );
-
-      expect(result).toBeNull();
-      expect(delegate.update).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('bulkUpdateEntityFlag', () => {
-    it('updates flag on multiple IDs with org isolation', async () => {
-      delegate.updateMany.mockResolvedValue({ count: 2 });
-
-      const result = await service.bulkUpdateEntityFlag(
-        ['id_1', 'id_2'],
-        'org_1',
-        'isArchived' as keyof TestDocument & string,
-        true,
-      );
-
-      expect(delegate.updateMany).toHaveBeenCalledWith({
-        where: {
-          id: { in: ['id_1', 'id_2'] },
-          organizationId: 'org_1',
-          isDeleted: false,
-        },
-        data: { isArchived: true },
-      });
-      expect(result).toEqual({ modifiedCount: 2 });
-    });
-  });
-
-  describe('logOperation', () => {
-    it('logs error for failed operations', () => {
-      service.logOperation('test', 'failed', 'error detail');
-      expect(logger.error).toHaveBeenCalledWith(
-        'TestService test failed',
-        'error detail',
-      );
-    });
-
-    it('logs info for started/completed operations', () => {
-      service.logOperation('test', 'started');
-      expect(logger.log).toHaveBeenCalledWith(
-        'TestService test started',
-        undefined,
-      );
-    });
-  });
-
-  describe('subclass normalization seams', () => {
-    it('routes soft-delete field checks through a modelHasField override', async () => {
-      class FieldOverrideTestService extends BaseService<TestDocument> {
-        protected override modelHasField(fieldName: string): boolean {
-          return fieldName === 'isDeleted'
-            ? false
-            : super.modelHasField(fieldName);
+    it('follows a subclass that says a column is not there', async () => {
+      const { prisma } = library();
+      class NoSoftDelete extends RecordService {
+        protected override modelHasField(field: string): boolean {
+          return field !== 'isDeleted' && super.modelHasField(field);
         }
       }
-      const overrideService = new FieldOverrideTestService(
-        prisma,
-        'testModel',
-        logger,
-        undefined,
-        cacheService as never,
-      );
-      delegate.findMany.mockResolvedValue([]);
 
-      await overrideService.find({ organizationId: 'org_1' });
-
-      expect(delegate.findMany).toHaveBeenCalledWith({
-        where: { organizationId: 'org_1' },
+      const found = await new NoSoftDelete(prisma, 'ingredient').find({
+        organizationId: ORG,
       });
+
+      expect(ids(found)).toContain('gone');
     });
 
-    it('routes recursive OR and AND normalization through a normalizeWhere override', async () => {
-      class WhereOverrideTestService extends BaseService<TestDocument> {
-        public readonly normalizedWhereInputs: Record<string, unknown>[] = [];
-
-        protected override normalizeWhere(
-          where: Record<string, unknown> = {},
-        ): Record<string, unknown> {
-          this.normalizedWhereInputs.push(where);
-          return super.normalizeWhere(where);
+    it('applies a subclass filter rewrite inside AND and OR clauses', async () => {
+      const { prisma } = library();
+      class Aliased extends RecordService {
+        protected override normalizeWhere(where: Row = {}): Row {
+          const { key, ...rest } = where;
+          return super.normalizeWhere(
+            key === undefined ? rest : { ...rest, id: key },
+          );
         }
       }
-      const overrideService = new WhereOverrideTestService(
-        prisma,
-        'testModel',
-        logger,
-        undefined,
-        cacheService as never,
-      );
-      delegate.findMany.mockResolvedValue([]);
-      const rawWhere = {
-        AND: [{ id: 'id_1' }],
-        OR: [{ organizationId: 'org_1' }],
-      };
+      const service = new Aliased(prisma, 'ingredient');
 
-      await overrideService.find(rawWhere);
-
-      expect(overrideService.normalizedWhereInputs).toEqual([
-        rawWhere,
-        { id: 'id_1' },
-        { organizationId: 'org_1' },
+      expect(ids(await service.find({ OR: [{ key: 'old' }] }))).toEqual([
+        'old',
       ]);
-      expect(delegate.findMany).toHaveBeenCalledWith({
-        where: {
-          AND: [{ id: 'id_1' }],
-          OR: [{ organizationId: 'org_1' }],
-          isDeleted: false,
-        },
-      });
-    });
-  });
-
-  describe('normalizeData', () => {
-    it('preserves subclass write-normalization overrides through create', async () => {
-      class OverrideTestService extends BaseService<TestDocument> {
-        protected override normalizeData(
-          data: unknown,
-        ): Record<string, unknown> {
-          return {
-            ...super.normalizeData(data),
-            normalizedBySubclass: true,
-          };
-        }
-      }
-      const overrideService = new OverrideTestService(
-        prisma,
-        'testModel',
-        logger,
-        undefined,
-        cacheService as never,
-      );
-      delegate.create.mockResolvedValue({ id: 'subclass-normalized' });
-
-      await overrideService.create({ label: 'kept' });
-
-      expect(delegate.create).toHaveBeenCalledWith({
-        data: { label: 'kept', normalizedBySubclass: true },
-      });
-    });
-
-    it('drops undefined write keys so Prisma does not receive them', async () => {
-      const created = { id: 'ing_undefined_keys', label: 'kept' };
-      delegate.create.mockResolvedValue(created);
-
-      await service.create({
-        description: undefined,
-        label: 'kept',
-        primaryColor: undefined,
-      } as TestDocument);
-
-      expect(delegate.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: { label: 'kept' },
-        }),
-      );
-    });
-
-    it('drops write keys whose operator value normalizes to undefined', async () => {
-      getModelMetaMock.mockReturnValue(
-        makeModelMeta('id', 'label', {
-          isRequired: true,
-          kind: 'enum',
-          name: 'scope',
-          type: 'AssetScope',
-        }),
-      );
-      const created = { id: 'ing_undefined_operator', label: 'kept' };
-      delegate.create.mockResolvedValue(created);
-
-      await service.create({
-        label: 'kept',
-        scope: { not: null },
-      });
-
-      expect(delegate.create).toHaveBeenCalledWith({
-        data: { label: 'kept' },
-      });
+      expect(ids(await service.find({ AND: [{ key: 'new' }] }))).toEqual([
+        'new',
+      ]);
     });
   });
 });

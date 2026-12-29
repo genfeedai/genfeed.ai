@@ -31,12 +31,8 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/ad-watched-advertisers/services/ad-watched-advertisers.service.spec.ts',
   'apps/server/api/src/collections/agent-strategies/services/agent-strategy-autopilot-execution.service.spec.ts',
   'apps/server/api/src/collections/agent-strategies/services/agent-strategy-autopilot.service.spec.ts',
-  'apps/server/api/src/collections/articles/controllers/operations/articles-operations.controller.spec.ts',
-  'apps/server/api/src/collections/articles/services/articles-content.service.generated-tags.spec.ts',
   // keep: Orchestration order: prompt, model, review, tags, persistence.
   'apps/server/api/src/collections/articles/services/articles-content.service.orchestration.spec.ts',
-  'apps/server/api/src/collections/assets/controllers/operations/assets-operations.controller.spec.ts',
-  'apps/server/api/src/collections/assets/services/asset-ingestion.service.spec.ts',
   'apps/server/api/src/collections/bots/services/bots-livestream-delivery.service.spec.ts',
   'apps/server/api/src/collections/brands/services/brand-from-url.service.spec.ts',
   'apps/server/api/src/collections/brands/services/brand-relocation.service.spec.ts',
@@ -49,8 +45,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/evaluations/services/evaluations-cache-invalidation.spec.ts',
   // keep: Funding and dispatch: what is charged, retained or sent to the provider for a generation is the behaviour.
   'apps/server/api/src/collections/images/services/image-reframe.service.spec.ts',
-  'apps/server/api/src/collections/ingredients/controllers/ingredients-operations.controller.spec.ts',
-  'apps/server/api/src/collections/long-form-deliveries/services/long-form-deliveries.service.spec.ts',
   'apps/server/api/src/collections/outliers/services/breakout-text-output-generation.service.spec.ts',
   'apps/server/api/src/collections/prompts/services/prompt-transformation.service.spec.ts',
   'apps/server/api/src/collections/source-posts/services/source-posts.service.spec.ts',
@@ -73,8 +67,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/services/media-localization/media-localization.service.spec.ts',
   'apps/server/api/src/services/notifications/workflow-notifications/workflow-notification-delivery.service.spec.ts',
   'apps/server/api/src/services/research-access/research-collection-runner.service.spec.ts',
-  'apps/server/api/src/services/uploads/presigned-upload.service.spec.ts',
-  'apps/server/api/src/shared/services/base/base.service.spec.ts',
   // keep: A facade whose only behaviour is routing each method to the right sub-service.
   'apps/server/files/src/services/ffmpeg/services/ffmpeg.service.spec.ts',
   // keep: The ffmpeg invocation, temp-file cleanup and storage keys are the behaviour.
