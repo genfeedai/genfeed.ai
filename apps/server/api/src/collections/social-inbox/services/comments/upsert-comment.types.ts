@@ -1,3 +1,4 @@
+import type { CollectedReplyDetails } from '@api/collections/social-inbox/services/comments/comment-metadata.types';
 import type { SocialMessageOrigin } from '@genfeedai/contracts';
 import type { Prisma } from '@genfeedai/prisma';
 
@@ -23,11 +24,15 @@ export interface CommentIdentity {
 
 export interface UpsertCommentInput extends CommentIdentity {
   body: string;
+  /** What a collector knew about it, for the feeds that show it. */
+  collected?: CollectedReplyDetails | null;
   /** Platform id of the thread the comment is in. */
   conversationExternalId?: string | null;
   credentialId?: string | null;
   /** `outbound`: the brand wrote it. `observed`: someone else did. */
   direction: 'observed' | 'outbound';
+  /** What the extension or a tracked link recorded; marks a captured reply. */
+  extensionCapture?: Prisma.JsonObject | null;
   /** Platform id of the post or comment this one answers. */
   externalParentMessageId?: string | null;
   origin: SocialMessageOrigin;
@@ -36,6 +41,8 @@ export interface UpsertCommentInput extends CommentIdentity {
   /** The Genfeed post it is under, when the writer already resolved it. */
   postId?: string | null;
   publishedAt?: Date | null;
+  /** When it was first seen: its place in time when `publishedAt` is unknown. */
+  seenAt?: Date | null;
   sender?: CommentSender;
   sourceUrl?: string | null;
   userId?: string | null;

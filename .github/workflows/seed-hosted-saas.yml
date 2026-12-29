@@ -28,6 +28,12 @@ run-name: Seed hosted SaaS | ${{ inputs.seed }} | ${{ inputs.live && 'live' || '
 #                        named by `workspaces`. The dry run counts them; live
 #                        makes them due for the normal collection. This log shows
 #                        counts only: the posts stay in the private task log.
+#   legacy-replies-copy, legacy-replies-hide, legacy-replies-undo
+#                        Replies stored as posts become comments (#13112): copy,
+#                        then hide the originals; undo brings them back before a
+#                        return to v0.3.42. Each dry run does the work and rolls
+#                        it back. Order and commands: docs/deployment-data-upgrades.md.
+#                        This log shows counts only.
 #   backfill-report      Read-only: prints the newest data_backfills rows (the
 #                        report each batched backfill migration writes).
 #   legacy-counts-report Read-only: hosted row counts and fallback evidence.
@@ -62,6 +68,9 @@ on:
           - reference-data-sync
           - model-registry-retirement
           - instagram-recheck
+          - legacy-replies-copy
+          - legacy-replies-hide
+          - legacy-replies-undo
           - backfill-report
           - linkedin-credential-report
           - model-usage-report
@@ -498,6 +507,19 @@ jobs:
                 override+=("--command-arg=${arg}")
               done
               ;;
+            legacy-replies-copy | legacy-replies-hide | legacy-replies-undo)
+              TASK_DEFINITION=$(tofu output -raw reference_data_sync_task_definition_arn)
+              CONTAINER=reference-data-sync
+              LOG_GROUP="/ecs/${PROJECT}-production/reference-data-sync"
+              override=(--container-name "${CONTAINER}")
+              replies_args=(apps/server/dist/apps/api-legacy-replies/main "${SEED#legacy-replies-}")
+              if [ "${LIVE}" = "true" ]; then
+                replies_args+=(--live)
+              fi
+              for arg in "${node_prefix[@]}" "${replies_args[@]}"; do
+                override+=("--command-arg=${arg}")
+              done
+              ;;
             backfill-report | linkedin-credential-report | model-usage-report | legacy-counts-report)
               TASK_DEFINITION=$(tofu output -raw migrate_task_definition_arn)
               CONTAINER=migrate
@@ -558,6 +580,9 @@ jobs:
           elif [ "${SEED}" = "instagram-recheck" ]; then
             aws logs tail "${LOG_GROUP}" --since "${STARTED_AT:-45m}" --format short |
               grep -E ' instagram-recheck count ' || true
+          elif [[ "${SEED}" == legacy-replies-* ]]; then
+            aws logs tail "${LOG_GROUP}" --since "${STARTED_AT:-45m}" --format short |
+              grep -E ' legacy-replies (dry-run|live) count ' || true
           else
             aws logs tail "${LOG_GROUP}" --since "${STARTED_AT:-45m}" --format short | tail -n 400 || true
           fi

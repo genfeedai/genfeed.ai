@@ -6,6 +6,7 @@ import {
   publicationIdentities,
   recordExternalPublicationWrite,
 } from '@api/collections/posts/services/post-publication-capture.write';
+import { findFeedItem } from '@api/collections/source-posts/services/collected-replies/collected-reply.read';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
 import { AgentSourceImportPendingError } from '@api/services/agent-source-ingest/agent-source-download.service';
@@ -72,6 +73,10 @@ function readMediaSet(raw: Prisma.JsonValue): SourcePostMediaSet | undefined {
 /** A video still being copied: safe to show, and worth retrying shortly. */
 export class SourcePostMediaPendingError extends ServiceUnavailableException {}
 
+/** Replies are comments, not posts: the Library holds posts only. */
+const REPLY_NOT_SAVABLE =
+  "This is a reply to another post, and replies are comments, not posts, so it can't be saved to the Library. To reuse its words, start a new post with them.";
+
 /**
  * Saves a post the brand's own connected account published as a Genfeed post:
  * its media is copied into the Library, so it survives the original post being
@@ -98,11 +103,8 @@ export class SourcePostLibraryService {
     sourcePostId: string,
     organizationId: string,
   ): Promise<string | null> {
-    const sourcePost = await this.prisma.sourcePost.findFirst({
-      where: scopedWhere(organizationId, { id: sourcePostId }),
-      select: { brandId: true },
-    });
-    return sourcePost?.brandId ?? null;
+    const found = await findFeedItem(this.prisma, organizationId, sourcePostId);
+    return found?.item.brandId || null;
   }
 
   /** Automatic collection must never undo a member's edits or deletion. */
@@ -152,12 +154,9 @@ export class SourcePostLibraryService {
     context: { organizationId: string; brandId: string; userId: string },
     automatic: boolean,
   ): Promise<SourcePostSaveResult> {
-    // Replies are comments, not posts: the Library holds posts only.
     const publication = classifySourcePostPublication(sourcePost);
     if (publication === 'reply')
-      throw new BadRequestException(
-        "This is a reply to another post, and replies are comments, not posts, so it can't be saved to the Library. To reuse its words, start a new post with them.",
-      );
+      throw new BadRequestException(REPLY_NOT_SAVABLE);
     if (publication === 'thread_segment')
       throw new BadRequestException(
         "This is part of a thread, not a post on its own. Save the thread's first post instead.",
@@ -235,8 +234,16 @@ export class SourcePostLibraryService {
       }),
       include: { source: { select: { sourceType: true } } },
     });
-    if (!sourcePost)
+    if (!sourcePost) {
+      const found = await findFeedItem(
+        this.prisma,
+        context.organizationId,
+        sourcePostId,
+        context.brandId,
+      );
+      if (found?.isComment) throw new BadRequestException(REPLY_NOT_SAVABLE);
       throw new NotFoundException({ message: 'Source post not found' });
+    }
     assertPlatformAvailable(sourcePost.platform);
     if (sourcePost.source.sourceType !== SocialSourceType.OWN_ACCOUNT)
       throw new BadRequestException(

@@ -133,7 +133,7 @@ async function main(): Promise<void> {
       userAgent: USER_AGENT,
     }),
   ]);
-  const { reachable, broken, redirects } = outcome;
+  const { reachable, broken, redirects, skipped } = outcome;
 
   const universe = new Set(
     [...sitemap.paths].filter(
@@ -148,6 +148,7 @@ async function main(): Promise<void> {
 
   console.info(`Sitemap URLs (universe):   ${universe.size}`);
   console.info(`Crawl-reachable pages:     ${reachable.size}`);
+  console.info(`Creator pages skipped:     ${skipped.size}`);
   console.info(`Internal redirecting links:${redirects.length}`);
   console.info(`Internal broken links:     ${broken.length}`);
   console.info(`Orphan pages:              ${orphans.length}`);

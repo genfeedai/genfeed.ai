@@ -1,22 +1,32 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { SuperAdminGuard } from '@api/common/guards/super-admin.guard';
+import {
+  ExtendContentPreviewDto,
+  MintContentPreviewDto,
+} from '@api/endpoints/admin/warmup-accounts/dto/content-preview.dto';
 import { CreateWarmupAccountDto } from '@api/endpoints/admin/warmup-accounts/dto/create-warmup-account.dto';
 import { PrepareWarmupAccountDto } from '@api/endpoints/admin/warmup-accounts/dto/prepare-warmup-account.dto';
 import { AdminWarmupAccountsService } from '@api/endpoints/admin/warmup-accounts/warmup-accounts.service';
 import { WarmupPreparationService } from '@api/endpoints/admin/warmup-accounts/warmup-preparation.service';
+import { WarmupPreviewsService } from '@api/endpoints/admin/warmup-accounts/warmup-previews.service';
+import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import {
   resolvePageWindow,
   SearchPaginationQueryDto,
 } from '@api/helpers/dto/pagination-query.dto';
+import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { ErrorResponse } from '@api/helpers/utils/error-response/error-response.util';
 import {
   serializeCollection,
   serializeSingle,
 } from '@api/helpers/utils/response/response.util';
 import { ApiKeyScope } from '@genfeedai/contracts';
-import { WarmupAccountSerializer } from '@genfeedai/serializers';
+import {
+  ContentPreviewSerializer,
+  WarmupAccountSerializer,
+} from '@genfeedai/serializers';
 import { LoggerService } from '@libs/logger/logger.service';
 import { crossOrgUnsafe } from '@libs/prisma/tenant-context';
 import {
@@ -45,6 +55,7 @@ export class WarmupAccountsController {
     private readonly warmupAccountsService: AdminWarmupAccountsService,
     private readonly loggerService: LoggerService,
     private readonly preparationService: WarmupPreparationService,
+    private readonly previewsService: WarmupPreviewsService,
   ) {}
 
   @Post()
@@ -74,12 +85,16 @@ export class WarmupAccountsController {
     @Req() request: Request,
   ) {
     try {
-      const accounts = await this.runAsPlatformAdmin(() =>
-        this.warmupAccountsService.list({
+      const accounts = await this.runAsPlatformAdmin(async () => {
+        const page = await this.warmupAccountsService.list({
           ...resolvePageWindow(query),
           search: query.search,
-        }),
-      );
+        });
+        return {
+          ...page,
+          docs: await this.previewsService.listWithPreviews(page.docs),
+        };
+      });
       return serializeCollection(request, WarmupAccountSerializer, accounts);
     } catch (error) {
       return ErrorResponse.handle(error, this.loggerService, 'listWarmups');
@@ -93,8 +108,10 @@ export class WarmupAccountsController {
   })
   async inspectInvitation(@Param('id') id: string, @Req() request: Request) {
     try {
-      const account = await this.runAsPlatformAdmin(() =>
-        this.warmupAccountsService.inspectInvitation(id),
+      const account = await this.runAsPlatformAdmin(async () =>
+        this.previewsService.withPreviews(
+          await this.warmupAccountsService.inspectInvitation(id),
+        ),
       );
       return serializeSingle(request, WarmupAccountSerializer, account);
     } catch (error) {
@@ -206,13 +223,87 @@ export class WarmupAccountsController {
     }
   }
 
+  @Post(':id/previews')
+  @UseGuards(RolesGuard)
+  @RolesDecorator('superadmin')
+  @RequiredScopes(ApiKeyScope.ADMIN)
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({ summary: 'Mint a private link to the prepared profile' })
+  async mintPreview(
+    @Param('id') id: string,
+    @Body() dto: MintContentPreviewDto,
+    @CurrentUser() user: User,
+    @Req() request: Request,
+  ) {
+    try {
+      const preview = await this.runAsPlatformAdmin(() =>
+        this.previewsService.mint(id, this.getActorUserId(user), dto),
+      );
+      return serializeSingle(request, ContentPreviewSerializer, preview);
+    } catch (error) {
+      return ErrorResponse.handle(error, this.loggerService, 'mintPreview');
+    }
+  }
+
+  @Post(':id/previews/:previewId/revoke')
+  @UseGuards(RolesGuard)
+  @RolesDecorator('superadmin')
+  @RequiredScopes(ApiKeyScope.ADMIN)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Revoke a private link; it returns 404 at once' })
+  async revokePreview(
+    @Param('id') id: string,
+    @Param('previewId') previewId: string,
+    @CurrentUser() user: User,
+    @Req() request: Request,
+  ) {
+    try {
+      const preview = await this.runAsPlatformAdmin(() =>
+        this.previewsService.revoke(id, previewId, this.getActorUserId(user)),
+      );
+      return serializeSingle(request, ContentPreviewSerializer, preview);
+    } catch (error) {
+      return ErrorResponse.handle(error, this.loggerService, 'revokePreview');
+    }
+  }
+
+  @Post(':id/previews/:previewId/extend')
+  @UseGuards(RolesGuard)
+  @RolesDecorator('superadmin')
+  @RequiredScopes(ApiKeyScope.ADMIN)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Extend a private link' })
+  async extendPreview(
+    @Param('id') id: string,
+    @Param('previewId') previewId: string,
+    @Body() dto: ExtendContentPreviewDto,
+    @CurrentUser() user: User,
+    @Req() request: Request,
+  ) {
+    try {
+      const preview = await this.runAsPlatformAdmin(() =>
+        this.previewsService.extend(
+          id,
+          previewId,
+          this.getActorUserId(user),
+          dto,
+        ),
+      );
+      return serializeSingle(request, ContentPreviewSerializer, preview);
+    } catch (error) {
+      return ErrorResponse.handle(error, this.loggerService, 'extendPreview');
+    }
+  }
+
   @Get(':id')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiOperation({ summary: 'Get warm-up account details' })
   async get(@Param('id') id: string, @Req() request: Request) {
     try {
-      const account = await this.runAsPlatformAdmin(() =>
-        this.warmupAccountsService.get(id),
+      const account = await this.runAsPlatformAdmin(async () =>
+        this.previewsService.withPreviews(
+          await this.warmupAccountsService.get(id),
+        ),
       );
       return serializeSingle(request, WarmupAccountSerializer, account);
     } catch (error) {

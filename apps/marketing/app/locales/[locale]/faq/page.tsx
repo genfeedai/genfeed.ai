@@ -1,3 +1,4 @@
+import { getModelPrices } from '@data/model-prices-loader';
 import FAQContent from '@public/faq/faq-content';
 import {
   buildFaqJsonLd,
@@ -11,6 +12,9 @@ import {
 } from '@website-src/i18n/marketing-locales';
 import type { Metadata, ResolvingMetadata } from 'next';
 import { notFound } from 'next/navigation';
+
+/** The API caches prices for an hour; a changed one shows soon after. */
+export const revalidate = 600;
 
 interface LocaleFaqPageProps {
   params: Promise<{ locale: string }>;
@@ -42,11 +46,14 @@ export async function generateMetadata(
 
 export default async function LocaleFaqPage({ params }: LocaleFaqPageProps) {
   const locale = await resolveLocale(params);
+  const prices = await getModelPrices();
 
   return (
     <>
-      <script type="application/ld+json">{buildFaqJsonLd(locale)}</script>
-      <FAQContent locale={locale} />
+      <script type="application/ld+json">
+        {buildFaqJsonLd(locale, prices)}
+      </script>
+      <FAQContent locale={locale} prices={prices} />
     </>
   );
 }

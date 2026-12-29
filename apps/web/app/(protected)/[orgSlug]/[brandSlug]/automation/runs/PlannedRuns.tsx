@@ -44,10 +44,18 @@ export default function PlannedRuns({ query }: PlannedRunsProps) {
   const columns = useMemo<TableColumn<ScheduledItem>[]>(
     () => [
       {
-        className: 'w-full min-w-32 max-w-0',
+        className: 'w-full max-w-0',
         header: translate('columns.schedule'),
         key: 'name',
-        render: (item) => <ScheduledNameCell item={item} />,
+        render: (item) => (
+          <>
+            <ScheduledNameCell item={item} />
+            {/* A phone has no room for a column of its own. */}
+            <p className="truncate pl-7 text-xs text-muted-foreground md:hidden">
+              {formatScheduledTime(item.nextRunAt, item.timezone)}
+            </p>
+          </>
+        ),
         sortable: false,
       },
       {
@@ -58,7 +66,7 @@ export default function PlannedRuns({ query }: PlannedRunsProps) {
         sortable: false,
       },
       {
-        className: 'whitespace-nowrap text-right md:w-56',
+        className: 'hidden w-56 whitespace-nowrap text-right md:table-cell',
         header: translate('columns.nextRun'),
         key: 'nextRunAt',
         render: (item) => formatScheduledTime(item.nextRunAt, item.timezone),

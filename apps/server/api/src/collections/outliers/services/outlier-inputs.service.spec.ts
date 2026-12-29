@@ -72,6 +72,7 @@ function inputHarness() {
   const socialSource = {
     findMany: vi.fn().mockResolvedValue([{ id: 'source' }]),
   };
+  const socialMessage = { findMany: vi.fn().mockResolvedValue([]) };
   const queryRaw = vi.fn().mockResolvedValue([{ id: 'latest' }]);
   return {
     queryRaw,
@@ -82,6 +83,7 @@ function inputHarness() {
       asPrismaService({
         sourcePost,
         postAnalytics,
+        socialMessage,
         socialSource,
         $queryRaw: queryRaw,
       }),

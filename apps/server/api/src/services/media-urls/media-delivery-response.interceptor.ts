@@ -1,6 +1,7 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { getIsSuperAdmin } from '@api/helpers/utils/auth/auth.util';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
+import { ClipperFrameUrlService } from '@api/services/media-urls/clipper-frame-url.service';
 import { getRequestMediaScope } from '@api/services/media-urls/request-media-scope';
 import { isCloudDeployment } from '@genfeedai/config';
 import {
@@ -28,6 +29,7 @@ export class MediaDeliveryResponseInterceptor implements NestInterceptor {
   constructor(
     private readonly issuer: AuthorizedMediaUrlService,
     private readonly config: ConfigService,
+    private readonly clipperFrameUrls: ClipperFrameUrlService,
   ) {}
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
@@ -70,7 +72,8 @@ export class MediaDeliveryResponseInterceptor implements NestInterceptor {
     isPlatformAdmin: boolean,
     request: Request,
   ): Promise<unknown> {
-    const { assetIds, clipperIngredientIds, ingredientIds } = inventory;
+    const { assetIds, clipperFrames, clipperIngredientIds, ingredientIds } =
+      inventory;
     // Unauthenticated/public resources never receive an original grant.
     if (!user?.organizationId) {
       const [projections, assets] = await Promise.all([
@@ -107,7 +110,7 @@ export class MediaDeliveryResponseInterceptor implements NestInterceptor {
         : sessionScope;
     // A platform admin's cross-organization views (admin Library and
     // Generations) list other tenants' assets; those need grants too.
-    const [projections, assets, deletedIds] = await Promise.all([
+    const [projections, assets, deletedIds, frames] = await Promise.all([
       ingredientIds.length > 0
         ? isPlatformAdmin
           ? this.issuer.projectIngredientsForPlatformAdmin(scope, ingredientIds)
@@ -119,6 +122,7 @@ export class MediaDeliveryResponseInterceptor implements NestInterceptor {
       clipperIngredientIds.length > 0
         ? this.issuer.readDeletedIngredientIds(scope, clipperIngredientIds)
         : Promise.resolve([]),
+      this.clipperFrameUrls.projectFrames(scope, clipperFrames),
     ]);
     return projectMediaResponse(
       response,
@@ -126,6 +130,7 @@ export class MediaDeliveryResponseInterceptor implements NestInterceptor {
       true,
       assets,
       deletedIds,
+      frames,
     );
   }
 }

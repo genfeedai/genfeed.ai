@@ -27,6 +27,10 @@ GET {{baseUrl}}/public/models?provider=replicate
 GET {{baseUrl}}/public/models?category=video&provider=fal
 
 
+### Get one model: customer credit prices and the providers that serve it
+GET {{baseUrl}}/public/models/black-forest-labs-flux-3-image
+
+
 ########################################
 # Test Cases
 ########################################

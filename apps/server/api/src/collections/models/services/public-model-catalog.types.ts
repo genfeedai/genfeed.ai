@@ -1,5 +1,8 @@
 import type { ModelCategory, ModelProvider } from '@genfeedai/contracts';
-import type { CrunInputControls } from '@genfeedai/contracts/interfaces';
+import type {
+  CrunInputControls,
+  PublicModelCreditRate,
+} from '@genfeedai/contracts/interfaces';
 import type { Prisma } from '@genfeedai/prisma';
 
 export const PUBLIC_MODEL_CATALOG_SELECT = {
@@ -102,7 +105,12 @@ export type PublicModelCatalogDocument = Pick<
   | 'recommendedFor'
   | 'speedTier'
   | 'supportsFeatures'
-> & { aliases: string[]; cost: number; inputControls?: CrunInputControls };
+> & {
+  aliases: string[];
+  cost: number;
+  creditRates: PublicModelCreditRate[];
+  inputControls?: CrunInputControls;
+};
 
 export type PublicModelCatalogFilters = {
   category?: ModelCategory;

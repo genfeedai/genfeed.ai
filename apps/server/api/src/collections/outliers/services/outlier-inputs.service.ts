@@ -1,6 +1,10 @@
 import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import { mapPostCategoryToContentType } from '@api/collections/content-performance/utils/content-performance-category.util';
 import { latestOutlierAnalyticsIds } from '@api/collections/outliers/services/outlier-latest-analytics.query';
+import {
+  findCollectedReplies,
+  NOT_REPLACED,
+} from '@api/collections/source-posts/services/collected-replies/collected-reply.read';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
@@ -129,13 +133,15 @@ export class OutlierInputsService {
       take: 10_000,
       orderBy: { id: 'asc' },
     });
+    const sourceIds = sources.map((source) => source.id);
     for (let skip = 0; observations.length < 10_000; skip += 200) {
       const rows = await this.prisma.sourcePost.findMany({
-        where: {
+        where: scopedWhere(organizationId, {
           ...scopeWhere,
           platform,
-          sourceId: { in: sources.map((source) => source.id) },
-        },
+          ...NOT_REPLACED,
+          sourceId: { in: sourceIds },
+        }),
         select: {
           id: true,
           sourceId: true,
@@ -195,11 +201,12 @@ export class OutlierInputsService {
       );
     // One logical post can be read from an import and from analytics; it is a
     // reply when either source says so.
-    const replyIds = new Set(
-      observations.flatMap((observation) =>
+    const replyIds = new Set([
+      ...observations.flatMap((observation) =>
         observation.isReply ? [observation.id] : [],
       ),
-    );
+      ...(await this.readReplyIds(scope, sourceIds)),
+    ]);
     return this.selectLatest(observations)
       .slice(0, 10_000)
       .map((observation) =>
@@ -207,6 +214,19 @@ export class OutlierInputsService {
           ? { ...observation, isReply: true }
           : observation,
       );
+  }
+  /** The account's imported replies, which are comments and never a baseline. */
+  private async readReplyIds(
+    scope: OutlierResolvedAccount,
+    sourceIds: string[],
+  ): Promise<string[]> {
+    const replies = await findCollectedReplies(
+      this.prisma,
+      scope.organizationId,
+      { brandId: scope.brandId, platform: scope.platform, sourceIds },
+      { take: 10_000 },
+    );
+    return replies.map((reply) => `${scope.platform}:${reply.externalId}`);
   }
   private async readAnalytics(
     scope: OutlierResolvedAccount,

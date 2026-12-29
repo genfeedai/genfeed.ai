@@ -234,6 +234,12 @@ describe.skipIf(!connectionString)('comment ingestion on PostgreSQL', () => {
 
   it('counts an observed comment once when it reaches the brand', async () => {
     const observed = await storeHidden(brandA, SocialMessageDirection.OBSERVED);
+    // It is in the feed of a followed source, and must stay there.
+    const collected = { sourceIds: ['followed-source'] };
+    await prisma.socialMessage.update({
+      data: { metadata: { collected } },
+      where: { id: observed.id },
+    });
     await Promise.all([receive(brandA), receive(brandA), receive(brandA)]);
 
     expect(await messages()).toEqual([
@@ -241,6 +247,7 @@ describe.skipIf(!connectionString)('comment ingestion on PostgreSQL', () => {
         direction: 'inbound',
         id: observed.id,
         isInboxVisible: true,
+        metadata: expect.objectContaining({ collected }),
       }),
     ]);
     const threads = await listed();

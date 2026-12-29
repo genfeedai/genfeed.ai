@@ -33,6 +33,52 @@ export const CREATOR_ARTICLE_MARKDOWN_REWRITES = [
   },
 ];
 
+// Follows `CONTENT_PREVIEW_TOKEN_SEGMENT`. `next.config.ts` loads this file and
+// cannot resolve workspace TypeScript, so the pattern is repeated here.
+const INVITE_TOKEN_SEGMENT = ':token([A-Za-z0-9_-]{43})';
+
+/**
+ * The Markdown copy of a private page (`invite/[token]/markdown/route.ts`),
+ * reached like an article's. These must run before the catch-all below.
+ */
+export const CREATOR_INVITE_MARKDOWN_REWRITES = [
+  {
+    destination: `${CREATOR_PROFILE_ROUTE_PREFIX}/:handle/invite/:token/markdown`,
+    source: `/@${HANDLE_SEGMENT}/invite/${INVITE_TOKEN_SEGMENT}.md`,
+  },
+  {
+    destination: `${CREATOR_PROFILE_ROUTE_PREFIX}/:handle/invite/:token/markdown`,
+    has: [
+      {
+        key: 'accept',
+        type: 'header' as const,
+        value: '.*text/markdown.*',
+      },
+    ],
+    source: `/@${HANDLE_SEGMENT}/invite/${INVITE_TOKEN_SEGMENT}`,
+  },
+];
+
+/**
+ * The headers of a private link, on both of its addresses. They follow the
+ * site-wide ones, which say `index`, so they must be listed after those.
+ */
+export const CREATOR_INVITE_HEADERS = [
+  '/@:handle/invite/:path*',
+  `${CREATOR_PROFILE_ROUTE_PREFIX}/:handle/invite/:path*`,
+].map((source) => ({
+  headers: [
+    { key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' },
+    { key: 'Referrer-Policy', value: 'no-referrer' },
+    { key: 'Cache-Control', value: 'private, no-store, max-age=0' },
+    {
+      key: 'Content-Signal',
+      value: 'ai-train=no, search=no, ai-input=yes',
+    },
+  ],
+  source,
+}));
+
 /**
  * The wall's query keys, for the images and videos views. A profile with none
  * of them is the same page for everyone and sits in the route cache; one with

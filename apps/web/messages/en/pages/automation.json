@@ -640,6 +640,7 @@
       "notFound": "Run not found",
       "notFoundDescription": "This run does not exist or was removed.",
       "steps": "Steps",
+      "noStepsRan": "No step ran.",
       "noSteps": "No steps recorded yet",
       "stoppedAt": "This run stopped at {step}",
       "failed": "This run failed",

@@ -1,5 +1,5 @@
 import { PostGroupReopenService } from '@api/collections/post-groups/services/post-group-reopen.service';
-import { TargetExecutionState } from '@genfeedai/contracts';
+import { ReleaseStatus, TargetExecutionState } from '@genfeedai/contracts';
 import { ConflictException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -16,13 +16,17 @@ interface FakeTarget {
 }
 
 /** A release whose targets keep their state, so the outcome is what a reader sees. */
-function createFakeRelease(initial: TargetExecutionState[]) {
+function createFakeRelease(
+  initial: TargetExecutionState[],
+  status?: ReleaseStatus,
+) {
   const targets: FakeTarget[] = initial.map((executionState, index) => ({
     executionState,
     id: `target-${index + 1}`,
   }));
   const snapshot = () => ({
     id: 'group-1',
+    status,
     targets: targets.map((t) => ({ ...t })),
   });
   const postGroupsService = {
@@ -134,5 +138,16 @@ describe('PostGroupReopenService', () => {
     await expect(
       service.reopen('org-1', 'user-1', 'group-1'),
     ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('says to move a failed post instead of making a second one', async () => {
+    const { service } = createFakeRelease(
+      [TargetExecutionState.FAILED],
+      ReleaseStatus.FAILED,
+    );
+
+    await expect(service.reopen('org-1', 'user-1', 'group-1')).rejects.toThrow(
+      'change its scheduled date to send the same post again',
+    );
   });
 });

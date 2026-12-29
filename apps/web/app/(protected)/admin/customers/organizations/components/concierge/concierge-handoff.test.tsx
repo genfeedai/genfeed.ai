@@ -61,6 +61,10 @@ vi.mock('./concierge-preparation', () => ({
   default: () => <div>Preparation tools</div>,
 }));
 
+vi.mock('./concierge-private-links', () => ({
+  default: () => <div>Private link tools</div>,
+}));
+
 const pendingInvitation: IWarmupInvitation = {
   acceptedAt: null,
   createdAt: '2026-06-29T10:01:00.000Z',
@@ -141,6 +145,7 @@ describe('ConciergeHandoff', () => {
     expect(screen.getByText('Invitation status: Pending')).toBeVisible();
     expect(screen.getByText('lead@example.com')).toBeVisible();
     expect(screen.getByText('Preparation tools')).toBeVisible();
+    expect(screen.getByText('Private link tools')).toBeVisible();
   });
 
   it('keeps ids and diagnostics closed until asked for', async () => {

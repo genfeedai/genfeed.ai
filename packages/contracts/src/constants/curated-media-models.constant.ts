@@ -290,7 +290,7 @@ export const CURATED_MEDIA_MODELS = [
     qualityTier: QualityTier.HIGH,
     speedTier: SpeedTier.MEDIUM,
     description:
-      'sync lipsync-2 — re-times the mouth of an existing video to supplied audio. 17 credits per second, 85 for a 5 s clip.',
+      'sync lipsync-2 — re-times the mouth of an existing video to supplied audio.',
     isDefault: false,
     isHighlighted: false,
     key: MODEL_KEYS.REPLICATE_SYNC_LIPSYNC_2,
@@ -312,7 +312,7 @@ export const CURATED_MEDIA_MODELS = [
     qualityTier: QualityTier.ULTRA,
     speedTier: SpeedTier.MEDIUM,
     description:
-      'sync lipsync-2-pro — higher-fidelity lip-sync for an existing video, including teeth and facial detail. 28 credits per second, 140 for a 5 s clip.',
+      'sync lipsync-2-pro — higher-fidelity lip-sync for an existing video, including teeth and facial detail.',
     isDefault: false,
     isHighlighted: false,
     key: MODEL_KEYS.REPLICATE_SYNC_LIPSYNC_2_PRO,
@@ -1105,7 +1105,7 @@ export const CURATED_MEDIA_MODELS = [
     qualityTier: QualityTier.HIGH,
     speedTier: SpeedTier.SLOW,
     description:
-      'TRELLIS — turns a photo and its multi-angle sheet into a textured GLB. 27 credits per build.',
+      'TRELLIS — turns a photo and its multi-angle sheet into a textured GLB.',
     isDefault: false,
     isHighlighted: false,
     key: MODEL_KEYS.REPLICATE_FIRTOZ_TRELLIS,
@@ -1130,7 +1130,7 @@ export const CURATED_MEDIA_MODELS = [
     qualityTier: QualityTier.ULTRA,
     speedTier: SpeedTier.SLOW,
     description:
-      'Rodin Gen-2 — the high quality tier for photo-to-3D builds, textured GLB with PBR materials. 134 credits per build.',
+      'Rodin Gen-2 — the high quality tier for photo-to-3D builds, textured GLB with PBR materials.',
     isDefault: false,
     isHighlighted: false,
     key: MODEL_KEYS.REPLICATE_HYPER3D_RODIN,
@@ -1161,7 +1161,7 @@ export const CURATED_MEDIA_MODELS = [
     qualityTier: QualityTier.HIGH,
     speedTier: SpeedTier.MEDIUM,
     description:
-      'HeyGen Photo Avatar — animates a single photo into a talking video with Avatar IV. 13 credits per second, 65 for a 5 s clip.',
+      'HeyGen Photo Avatar — animates a single photo into a talking video with Avatar IV.',
     isDefault: false,
     isHighlighted: false,
     key: MODEL_KEYS.HEYGEN_AVATAR,
@@ -1188,7 +1188,7 @@ export const CURATED_MEDIA_MODELS = [
     qualityTier: QualityTier.HIGH,
     speedTier: SpeedTier.MEDIUM,
     description:
-      'HeyGen Avatar IV — talking-avatar video from a trained HeyGen look. 65 credits for a 5 s photo-avatar clip, 135 for digital twins and studio avatars.',
+      'HeyGen Avatar IV — talking-avatar video from a trained HeyGen look.',
     isDefault: false,
     isHighlighted: false,
     key: MODEL_KEYS.HEYGEN_AVATAR_IV,
@@ -1211,7 +1211,7 @@ export const CURATED_MEDIA_MODELS = [
     qualityTier: QualityTier.ULTRA,
     speedTier: SpeedTier.MEDIUM,
     description:
-      'HeyGen Avatar V — the highest-fidelity engine for digital-twin looks. 200 credits for a 5 s clip.',
+      'HeyGen Avatar V — the highest-fidelity engine for digital-twin looks.',
     isDefault: false,
     isHighlighted: false,
     key: MODEL_KEYS.HEYGEN_AVATAR_V,
@@ -1235,7 +1235,7 @@ export const CURATED_MEDIA_MODELS = [
     qualityTier: QualityTier.ULTRA,
     speedTier: SpeedTier.MEDIUM,
     description:
-      'HeyGen Avatar 6 — HeyGen’s newest avatar engine for trained looks, rendered at 1080p. 170 credits for a 5 s clip.',
+      'HeyGen Avatar 6 — HeyGen’s newest avatar engine for trained looks, rendered at 1080p.',
     isDefault: false,
     isHighlighted: true,
     key: MODEL_KEYS.HEYGEN_AVATAR_6,
@@ -1258,7 +1258,7 @@ export const CURATED_MEDIA_MODELS = [
     qualityTier: QualityTier.HIGH,
     speedTier: SpeedTier.MEDIUM,
     description:
-      'HeyGen Avatar 6 Turbo — the lower-cost Avatar 6 engine for trained looks, rendered at 1080p. 85 credits for a 5 s clip.',
+      'HeyGen Avatar 6 Turbo — the lower-cost Avatar 6 engine for trained looks, rendered at 1080p.',
     isDefault: true,
     isHighlighted: true,
     key: MODEL_KEYS.HEYGEN_AVATAR_6_TURBO,
@@ -1284,7 +1284,7 @@ export const CURATED_MEDIA_MODELS = [
     qualityTier: QualityTier.HIGH,
     speedTier: SpeedTier.MEDIUM,
     description:
-      'HeyGen Video Translation — dubs speech and lip-syncs an existing video into another language. 6 credits per second, 28 for a 5 s clip.',
+      'HeyGen Video Translation — dubs speech and lip-syncs an existing video into another language.',
     isDefault: false,
     isHighlighted: false,
     key: MODEL_KEYS.HEYGEN_VIDEO_TRANSLATION,
@@ -1312,7 +1312,7 @@ export const CURATED_MEDIA_MODELS = [
     qualityTier: QualityTier.HIGH,
     speedTier: SpeedTier.FAST,
     description:
-      'HeyGen Voice — speaks text of up to 5,000 characters in a HeyGen Voice clone your workspace owns. 10 credits per 1,000 characters.',
+      'HeyGen Voice — speaks text of up to 5,000 characters in a HeyGen Voice clone your workspace owns.',
     isDefault: false,
     isHighlighted: false,
     key: MODEL_KEYS.HEYGEN_VOICE,
@@ -1337,7 +1337,7 @@ export const CURATED_MEDIA_MODELS = [
     qualityTier: QualityTier.ULTRA,
     speedTier: SpeedTier.MEDIUM,
     description:
-      'ElevenLabs v4 — the most expressive ElevenLabs voice model, 90+ languages, up to 10,000 characters. 27 credits per 1,000 characters.',
+      'ElevenLabs v4 — the most expressive ElevenLabs voice model, 90+ languages, up to 10,000 characters.',
     isDefault: true,
     isHighlighted: true,
     key: MODEL_KEYS.ELEVENLABS_V4,
@@ -1361,7 +1361,7 @@ export const CURATED_MEDIA_MODELS = [
     qualityTier: QualityTier.HIGH,
     speedTier: SpeedTier.FAST,
     description:
-      'ElevenLabs v4 Turbo — the v4 voice family at about 100 ms latency and half the price, 90+ languages, up to 10,000 characters. 14 credits per 1,000 characters.',
+      'ElevenLabs v4 Turbo — the v4 voice family at about 100 ms latency and half the price, 90+ languages, up to 10,000 characters.',
     isDefault: false,
     isHighlighted: true,
     key: MODEL_KEYS.ELEVENLABS_V4_TURBO,
@@ -1379,7 +1379,7 @@ export const CURATED_MEDIA_MODELS = [
     qualityTier: QualityTier.HIGH,
     speedTier: SpeedTier.MEDIUM,
     description:
-      'ElevenLabs Multilingual v2 — stable long-form narration in 29 languages, up to 10,000 characters. 27 credits per 1,000 characters.',
+      'ElevenLabs Multilingual v2 — stable long-form narration in 29 languages, up to 10,000 characters.',
     isDefault: false,
     isHighlighted: false,
     key: MODEL_KEYS.ELEVENLABS_MULTILINGUAL_V2,
@@ -1397,7 +1397,7 @@ export const CURATED_MEDIA_MODELS = [
     qualityTier: QualityTier.STANDARD,
     speedTier: SpeedTier.FAST,
     description:
-      'ElevenLabs Flash v2.5 — fastest and cheapest ElevenLabs voice, 32 languages, up to 40,000 characters. 14 credits per 1,000 characters.',
+      'ElevenLabs Flash v2.5 — fastest and cheapest ElevenLabs voice, 32 languages, up to 40,000 characters.',
     isDefault: false,
     isHighlighted: false,
     key: MODEL_KEYS.ELEVENLABS_FLASH_V2_5,

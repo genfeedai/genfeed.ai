@@ -1,15 +1,47 @@
 import { findPublicModelDetailBySlug } from '@api/collections/models/utils/model-public-detail.util';
+import { toPublicModelCatalogDocuments } from '@api/collections/models/utils/public-model-catalog-document.util';
 import {
   AssetScope,
   IngredientCategory,
   IngredientStatus,
 } from '@genfeedai/contracts';
+import {
+  getRuntimeMarginMultiplier,
+  setRuntimeMarginMultiplier,
+} from '@genfeedai/pricing';
+import { ModelCatalogSerializer } from '@genfeedai/serializers';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@api/collections/models/utils/model-pricing-attention.util', () => ({
   withoutUnpriceableModels: vi.fn(async (_prisma, where) => where),
 }));
+
+/** Our cost and margin, chosen so that none of them can appear by chance. */
+const CONTRACT_USD = 0.0371;
+const CATALOG_USD = 0.0419;
+const MARGIN = 1.7;
+const PROMO_PCT = 43;
+
+function approvedContract(modelId: string, unitPriceUsd: number) {
+  return {
+    conditionalDimensions: null,
+    discoveredAt: new Date('2026-12-01T00:00:00Z'),
+    endpoint: 'black-forest-labs/flux-schnell',
+    lastSeenAt: new Date('2026-12-01T00:00:00Z'),
+    mappingStatus: 'supported',
+    modelId,
+    pricing: {
+      currency: 'USD',
+      rates: [{ component: 'output', unit: 'output', unitPriceUsd, when: {} }],
+      sourceUrl: 'https://provider.example/pricing',
+      verifiedAt: '2026-12-01T00:00:00.000Z',
+    },
+    provider: 'replicate',
+    reviewStatus: 'approved',
+    version: 'v1',
+  };
+}
 
 function buildMockPrisma(ingredientRows: unknown[] = []) {
   const modelRow = {
@@ -29,17 +61,27 @@ function buildMockPrisma(ingredientRows: unknown[] = []) {
     id: 'model-flux-schnell',
     isActive: true,
     isDefault: false,
+    isDeleted: false,
+    isFree: false,
     isHighlighted: true,
     key: 'black-forest-labs/flux-schnell',
     label: 'FLUX Schnell',
     maxOutputs: 4,
+    lifecycle: 'AVAILABLE',
     maxReferences: null,
+    minCost: null,
+    organizationId: null,
+    pendingProviderContractVersion: null,
+    pinnedProvider: null,
     pricingType: 'flat',
     provider: 'replicate',
-    providerContracts: [],
+    providerContracts: [approvedContract('model-flux-schnell', CONTRACT_USD)],
+    providerCostUsd: CATALOG_USD,
+    providerInputSchema: null,
     providerOffers: [],
     qualityTier: 'medium',
     recommendedFor: ['image'],
+    reviewedProviderContractVersion: 'v1',
     speedTier: 'fast',
     supportsFeatures: [],
   };
@@ -51,21 +93,38 @@ function buildMockPrisma(ingredientRows: unknown[] = []) {
     },
     model: {
       findFirst: vi.fn().mockResolvedValue(modelRow),
-      findMany: vi
-        .fn()
-        .mockResolvedValue([
-          { id: 'model-flux-schnell', key: 'black-forest-labs/flux-schnell' },
-        ]),
+      findMany: vi.fn().mockResolvedValue([modelRow]),
     },
     modelPriceObservation: {
-      findMany: vi.fn().mockResolvedValue([]),
+      findMany: vi.fn().mockResolvedValue([
+        {
+          billingUnit: 'output',
+          contractVersion: 'v1',
+          currency: 'USD',
+          endpoint: modelRow.endpoint,
+          eventType: 'PROMO_DETECTED',
+          id: 'observation-1',
+          isPromotion: true,
+          maxUnitPriceUsd: CONTRACT_USD,
+          minUnitPriceUsd: CONTRACT_USD,
+          observedAt: new Date(),
+          promoDiscountPct: PROMO_PCT,
+          promoEndsAt: null,
+          provider: 'replicate',
+          rates: modelRow.providerContracts[0]?.pricing.rates,
+          sourceUrl: 'https://provider.example/pricing',
+        },
+      ]),
+    },
+    modelProviderContract: {
+      findMany: vi.fn().mockResolvedValue(modelRow.providerContracts),
     },
     providerRoutingSetting: {
       findMany: vi.fn().mockResolvedValue([]),
     },
   });
 
-  return { ingredientFindMany, prisma };
+  return { ingredientFindMany, modelRow, prisma };
 }
 
 describe('findPublicModelDetailBySlug', () => {
@@ -129,5 +188,88 @@ describe('findPublicModelDetailBySlug', () => {
     ]);
     expect(detail?.sampleOutputs?.[0]).not.toHaveProperty('s3Key');
     expect(detail?.sampleOutputs?.[0]).not.toHaveProperty('thumbnailKey');
+  });
+});
+
+/** Every key and every number in a response, however deep. */
+function contentsOf(value: unknown): { keys: string[]; numbers: number[] } {
+  const keys: string[] = [];
+  const numbers: number[] = [];
+  JSON.stringify(value, (key, item: unknown) => {
+    if (key) keys.push(key);
+    if (typeof item === 'number') numbers.push(item);
+    return item;
+  });
+  return { keys, numbers };
+}
+
+describe('what the public model responses say about our cost', () => {
+  const previousMargin = getRuntimeMarginMultiplier();
+
+  beforeEach(() => {
+    setRuntimeMarginMultiplier(MARGIN);
+  });
+
+  afterEach(() => {
+    setRuntimeMarginMultiplier(previousMargin);
+  });
+
+  async function detailResponse() {
+    const { prisma } = buildMockPrisma();
+    return await findPublicModelDetailBySlug(
+      prisma,
+      'black-forest-labs-flux-schnell',
+    );
+  }
+
+  async function listResponse() {
+    const { modelRow, prisma } = buildMockPrisma();
+    const docs = await toPublicModelCatalogDocuments(prisma, [
+      modelRow as never,
+    ]);
+    return ModelCatalogSerializer.serialize(docs);
+  }
+
+  it('states what a customer pays, from the approved rate', async () => {
+    const creditRates = [{ creditsPerUnit: 6.307, unit: 'output', when: {} }];
+
+    expect((await detailResponse())?.creditRates).toEqual(creditRates);
+    expect(JSON.stringify(await listResponse())).toContain(
+      JSON.stringify(creditRates),
+    );
+  });
+
+  it.each([
+    ['detail', detailResponse],
+    ['list', listResponse],
+  ])(
+    'carries no cost, margin or provider rate in the %s',
+    async (_name, respond) => {
+      const { keys, numbers } = contentsOf(await respond());
+
+      expect(keys).toContain('creditsPerUnit');
+      expect(
+        keys.filter((key) =>
+          /usd|margin|markup|vendor|promo|discount|cheapest|history|^rates$|sourceUrl|providerCost|contract/i.test(
+            key,
+          ),
+        ),
+      ).toEqual([]);
+      for (const secret of [CONTRACT_USD, CATALOG_USD, MARGIN, PROMO_PCT]) {
+        expect(numbers).not.toContain(secret);
+      }
+    },
+  );
+
+  it('names the providers without saying which one is cheaper', async () => {
+    expect((await detailResponse())?.providers).toEqual([
+      {
+        endpoint: 'black-forest-labs/flux-schnell',
+        id: 'native',
+        isActive: true,
+        isPrimary: true,
+        provider: 'replicate',
+      },
+    ]);
   });
 });

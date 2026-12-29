@@ -23,6 +23,7 @@ vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', async () => ({
 }));
 const open = vi.fn();
 const publish = vi.fn();
+const retry = vi.fn();
 const remove = vi.fn();
 const create = vi.fn();
 const quote = vi.fn();
@@ -50,6 +51,7 @@ const show = (changes: Partial<IPost> = {}, scheduleCheckedAt?: number) =>
       onDelete={remove}
       onOpenDraft={open}
       onPublishNow={publish}
+      onRetryPublish={retry}
     />,
     { wrapper: queryClientWrapper() },
   );
@@ -85,7 +87,9 @@ describe('stopped schedule recovery', () => {
     stale.unmount();
     show(timing, Date.now());
     expect(
-      await screen.findByRole('button', { name: /Make a new post.*2 credits/ }),
+      await screen.findByRole('button', {
+        name: /Write a new version.*2 credits/,
+      }),
     ).toBeEnabled();
   });
 
@@ -98,7 +102,7 @@ describe('stopped schedule recovery', () => {
       screen.getByText(/18 December at 18:26 CET.*The video was too large/),
     ).toBeInTheDocument();
     const button = await screen.findByRole('button', {
-      name: /Make a new post.*2 credits/,
+      name: /Write a new version.*2 credits/,
     });
     expect(create).not.toHaveBeenCalled();
     await userEvent.dblClick(button);
@@ -107,6 +111,45 @@ describe('stopped schedule recovery', () => {
     ]);
     expect(open.mock.calls).toEqual([['draft']]);
     expect(publish).not.toHaveBeenCalled();
+  });
+  it('puts the post itself first when the brand Policy held it', async () => {
+    check.mockResolvedValue({
+      conversion: { state: 'ready' },
+      diagnostics: [],
+      isConvertible: true,
+    });
+    show({
+      targetExecutionState: TargetExecutionState.FAILED,
+      targetError: {
+        code: 'publish_validation_failed',
+        isRetryable: false,
+        message: 'This post is held: it breaks the brand Policy.',
+      },
+      policyViolations: [
+        {
+          detail: 'Video is always reviewed by a member before it publishes.',
+          rule: 'video_always_reviewed',
+        },
+        { detail: 'Sounds too formal.', rule: 'guardrail' },
+      ],
+    });
+    await screen.findByRole('button', {
+      name: /Write a new version.*2 credits/,
+    });
+    expect(
+      screen.getByText(/Video is always reviewed by a member/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Sounds too formal/)).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/pick a new time and press Schedule/),
+    ).toBeInTheDocument();
+    const names = screen
+      .getAllByRole('button')
+      .map((button) => button.textContent);
+    expect(names[0]).toBe('Post now');
+    await userEvent.click(screen.getByRole('button', { name: 'Post now' }));
+    expect(retry).toHaveBeenCalledOnce();
+    expect(create).not.toHaveBeenCalled();
   });
   it('uses the post publish and delete flows for a convertible video', async () => {
     show();
@@ -140,7 +183,7 @@ describe('stopped schedule recovery', () => {
     show();
     await screen.findByText(/couldn’t get the draft price/);
     expect(
-      screen.getByRole('button', { name: 'Make a new post' }),
+      screen.getByRole('button', { name: 'Write a new version' }),
     ).toBeDisabled();
     expect(
       screen.queryByRole('button', { name: /post now/i }),

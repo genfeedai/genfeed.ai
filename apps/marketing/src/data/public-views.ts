@@ -2,10 +2,12 @@ import { MAX_MEDIA_VIEW_BATCH } from '@genfeedai/contracts/constants';
 import { EnvironmentService } from '@services/core/environment.service';
 import { parseJsonResponse } from '@website-src/api/parse-json-response';
 
-export type PublicViewTarget = 'article' | 'profile';
+/** `invite` is a private link: its id is the token, which is the credential. */
+export type PublicViewTarget = 'article' | 'invite' | 'profile';
 
 const PUBLIC_VIEW_COLLECTIONS: Record<PublicViewTarget, string> = {
   article: 'articles',
+  invite: 'previews',
   profile: 'brands',
 };
 
@@ -21,9 +23,16 @@ export async function trackPublicView(
 ): Promise<number | null> {
   const response = await fetch(
     `${EnvironmentService.apiEndpoint}/public/${PUBLIC_VIEW_COLLECTIONS[target]}/${encodeURIComponent(id)}/views`,
-    { method: 'POST', signal },
+    {
+      method: 'POST',
+      signal,
+      ...(target === 'invite'
+        ? { referrerPolicy: 'no-referrer' as const }
+        : {}),
+    },
   );
-  if (!response.ok) {
+  // A private link answers no count at all.
+  if (!response.ok || response.status === 204) {
     return null;
   }
   const body = await parseJsonResponse<{

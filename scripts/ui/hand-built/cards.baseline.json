@@ -5,7 +5,7 @@
   "apps/marketing/app/(public)/benchmark/benchmark-arena.tsx": 3,
   "apps/marketing/app/(public)/models/[slug]/model-benchmark-comparison.tsx": 3,
   "apps/marketing/app/(public)/models/[slug]/model-detail-tabs.tsx": 1,
-  "apps/marketing/app/(public)/models/[slug]/model-pricing-explorer.tsx": 6,
+  "apps/marketing/app/(public)/models/[slug]/model-pricing-explorer.tsx": 3,
   "apps/marketing/src/components/christmas/christmas-flow.tsx": 1,
   "apps/marketing/src/components/christmas/film-order.tsx": 1,
   "apps/marketing/src/components/home/_trend-scene.tsx": 1,

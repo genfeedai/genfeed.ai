@@ -5,6 +5,7 @@ import {
 } from '@api/endpoints/admin/warmup-accounts/profile-claim.service';
 import type { AdminWarmupAccountsService } from '@api/endpoints/admin/warmup-accounts/warmup-accounts.service';
 import { warmupReadiness } from '@api/endpoints/admin/warmup-accounts/warmup-workspace';
+import type { WarmupAccount } from '@genfeedai/prisma';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -145,5 +146,53 @@ describe('ProfileClaimService', () => {
       status: 404,
     });
     expect(world.emails).toEqual([]);
+  });
+
+  // A private link already holds its own account: the brand stays private.
+  describe('an account reached by a private link', () => {
+    const account = () => world.state.account as unknown as WarmupAccount;
+
+    beforeEach(() => {
+      (world.state.brand as Row).scope = 'BRAND';
+    });
+
+    it('claims a private brand without loosening the public lookup', async () => {
+      await expect(world.service.isAccountClaimable(account())).resolves.toBe(
+        true,
+      );
+      await world.service.claim(account());
+      expect(world.emails).toEqual(['send:warmup_1']);
+
+      await expect(world.service.requestClaim(BRAND_ID)).rejects.toMatchObject({
+        status: 404,
+      });
+    });
+
+    it('shares the cooldown with the public button', async () => {
+      Object.assign(world.state.account as Row, {
+        invitationId: 'invite_1',
+        status: 'INVITED',
+      });
+      world.state.invitation.updatedAt = new Date();
+
+      await world.service.claim(account());
+
+      expect(world.emails).toEqual([]);
+    });
+
+    it('tells a visitor nothing about what still blocks the claim', async () => {
+      vi.mocked(warmupReadiness).mockResolvedValue({
+        blockers: ['Prepare one private LinkedIn article draft'],
+        ready: false,
+      } as never);
+
+      const failure = await world.service
+        .claim(account())
+        .catch((error: { response: unknown }) => error.response);
+
+      expect(failure).toMatchObject({ detail: 'Nothing to claim' });
+      expect(JSON.stringify(failure)).not.toMatch(/LinkedIn|blocker/i);
+      expect(world.emails).toEqual([]);
+    });
   });
 });

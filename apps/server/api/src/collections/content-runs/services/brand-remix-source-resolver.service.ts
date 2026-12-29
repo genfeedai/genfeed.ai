@@ -29,6 +29,7 @@ import {
   flattenPostIngredients,
   orderedPostIngredientLinks,
 } from '@api/collections/posts/services/post-ingredient-links.util';
+import { findFeedItem } from '@api/collections/source-posts/services/collected-replies/collected-reply.read';
 import { AdsResearchService } from '@api/endpoints/ads-research/ads-research.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
@@ -120,24 +121,13 @@ export class BrandRemixSourceResolverService {
     brandId: string,
     selector: Extract<BrandRemixSourceSelector, { kind: 'source_post' }>,
   ): Promise<ResolvedSource> {
-    const post = await this.prisma.sourcePost.findFirst({
-      select: {
-        authorHandle: true,
-        collectedAt: true,
-        contentType: true,
-        id: true,
-        mediaUrls: true,
-        metrics: true,
-        platform: true,
-        sourceUrl: true,
-        text: true,
-        thumbnailUrl: true,
-      },
-      where: scopedWhere(organizationId, {
-        brandId,
-        id: selector.sourcePostId,
-      }),
-    });
+    const found = await findFeedItem(
+      this.prisma,
+      organizationId,
+      selector.sourcePostId,
+      brandId,
+    );
+    const post = found?.item;
     if (!post || !remixText(post.text)) {
       throw new NotFoundException('Source post', selector.sourcePostId);
     }

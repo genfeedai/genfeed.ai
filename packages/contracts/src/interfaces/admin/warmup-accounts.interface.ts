@@ -3,6 +3,10 @@ import type {
   IBrandKitDraft,
 } from '../organization/brand-kit.interface';
 import type { InvitationStatus } from '../organization/member.interface';
+import type {
+  IContentPreview,
+  IContentPreviewDraft,
+} from './content-preview.interface';
 export type IWarmupAccountStatus =
   | 'DRAFT'
   | 'PROVISIONING'
@@ -72,6 +76,10 @@ export interface IWarmupAccount {
   invitation?: IWarmupInvitation;
   diagnostics: IWarmupAccountDiagnostics;
   readiness?: IWarmupReadiness;
+  /** Private links minted for this workspace, with view and claim counts. */
+  previews?: IContentPreview[];
+  /** Drafts that can be pinned to a private link; on the single-account view. */
+  draftPosts?: IContentPreviewDraft[];
   auditEvents: IWarmupAccountAuditEvent[];
   createdAt: string;
   updatedAt: string;

@@ -1,10 +1,5 @@
-import {
-  buildModelPriceHistory,
-  buildPublicModelProviders,
-  normalizePriceObservationRow,
-  type OfferSourceSnapshot,
-} from '@api/collections/models/utils/model-price-history.util';
 import { withoutUnpriceableModels } from '@api/collections/models/utils/model-pricing-attention.util';
+import { findPublicModelCreditRates } from '@api/collections/models/utils/public-credit-rates.util';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   AssetScope,
@@ -14,18 +9,14 @@ import {
 import { modelSlugFromKey } from '@genfeedai/contracts/constants';
 import type {
   PublicModelDetail,
+  PublicModelProviderOffer,
   PublicModelSampleOutput,
 } from '@genfeedai/contracts/interfaces';
-import {
-  getRuntimeMarginMultiplier,
-  resolveLiveModelCreditPricing,
-} from '@genfeedai/pricing';
 import { getTenantContext } from '@libs/prisma/tenant-context';
 import { traced } from '@libs/tracing/traced';
 
 const PUBLIC_CATALOG_MODEL_LIMIT = 500;
 const PROVIDER_ROUTING_SETTINGS_LIMIT = 100;
-const PRICE_OBSERVATION_HISTORY_LIMIT = 180;
 const PUBLIC_SAMPLE_OUTPUTS_LIMIT = 12;
 
 const VISUAL_MODEL_CATEGORIES = new Set([
@@ -136,8 +127,10 @@ export const findPublicSampleOutputs = traced(
 );
 
 /**
- * Look up a single public platform model by slug or key, assembling its live
- * multi-provider offers, active promotions, and chronological price history.
+ * Look up a single public platform model by slug or key, with its customer
+ * credit prices and the providers that serve it. Everything returned here is
+ * public: no provider rate, no margin, and nothing one could be read from, such
+ * as recorded price changes, promotions or a "cheapest" mark.
  */
 export const findPublicModelDetailBySlug = traced(
   'findPublicModelDetailBySlug',
@@ -172,11 +165,9 @@ export const findPublicModelDetailBySlug = traced(
     // tenant-scope-ignore: exact active public global model id resolved above
     const model = await prisma.model.findFirst({
       include: {
-        providerContracts: true,
         providerOffers: {
-          include: {
-            executionModel: { include: { providerContracts: true } },
-          },
+          include: { executionModel: true },
+          orderBy: [{ priority: 'asc' }, { id: 'asc' }],
         },
       },
       where: {
@@ -196,43 +187,30 @@ export const findPublicModelDetailBySlug = traced(
     const settingsByProvider = new Map(
       settings.map((setting) => [setting.provider, setting.isActive]),
     );
-    const sources: OfferSourceSnapshot[] = model.providerOffers.length
+    const sources = model.providerOffers.length
       ? model.providerOffers
       : [
           {
             executionModel: model,
             id: 'native',
             isActive: true,
-            priority: 0,
           },
         ];
-    const sourceIds = [
-      ...new Set([
-        model.id,
-        ...sources.map((offer) => offer.executionModel.id),
-      ]),
-    ];
-    // tenant-scope-ignore: price observations belong to platform catalog model ids resolved above
-    const rawObservations = prisma.modelPriceObservation?.findMany
-      ? await prisma.modelPriceObservation.findMany({
-          orderBy: { observedAt: 'desc' },
-          take: PRICE_OBSERVATION_HISTORY_LIMIT,
-          where: { modelId: { in: sourceIds } },
-        })
-      : [];
-    const normalizedObservations = rawObservations.map(
-      normalizePriceObservationRow,
-    );
-    const providers = buildPublicModelProviders(
-      model.id,
-      sources,
-      settingsByProvider,
-      normalizedObservations,
-    );
-    const priceHistory = buildModelPriceHistory(
-      sources,
-      normalizedObservations,
-    );
+    const providers = sources
+      .map(
+        ({ executionModel, id, isActive }): PublicModelProviderOffer => ({
+          endpoint: executionModel.endpoint,
+          id,
+          isActive:
+            isActive &&
+            executionModel.isActive &&
+            !executionModel.isDeleted &&
+            settingsByProvider.get(executionModel.provider) !== false,
+          isPrimary: executionModel.id === model.id,
+          provider: executionModel.provider,
+        }),
+      )
+      .sort((left, right) => Number(right.isActive) - Number(left.isActive));
     const sourceKeys = [
       ...new Set([
         model.key,
@@ -248,15 +226,14 @@ export const findPublicModelDetailBySlug = traced(
       sourceKeys,
       model.key,
     );
-    const liveCredits = resolveLiveModelCreditPricing(model);
+    const creditRates = await findPublicModelCreditRates(prisma, [model.id]);
 
     return {
       aspectRatios: model.aspectRatios,
       capabilities: model.capabilities,
       category: model.category,
-      cost: liveCredits.cost,
-      costPerUnit: liveCredits.costPerUnit,
       ...(model.costTier ? { costTier: model.costTier } : {}),
+      creditRates: creditRates.get(model.id) ?? [],
       ...(model.defaultAspectRatio
         ? { defaultAspectRatio: model.defaultAspectRatio }
         : {}),
@@ -273,13 +250,10 @@ export const findPublicModelDetailBySlug = traced(
       isHighlighted: model.isHighlighted,
       key: model.key,
       label: model.label,
-      marginMultiplier: getRuntimeMarginMultiplier(),
       ...(model.maxOutputs !== null ? { maxOutputs: model.maxOutputs } : {}),
       ...(model.maxReferences !== null
         ? { maxReferences: model.maxReferences }
         : {}),
-      minCost: liveCredits.minCost,
-      priceHistory,
       ...(model.pricingType ? { pricingType: model.pricingType } : {}),
       provider: model.provider,
       providers,
