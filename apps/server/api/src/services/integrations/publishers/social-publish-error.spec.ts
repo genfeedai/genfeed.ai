@@ -222,9 +222,9 @@ describe('toMetaPublishError', () => {
       'subcode 2207085',
     ],
   ])('keeps what Meta answered to %s', (_name, error, codes) => {
-    expect(toMetaPublishError(error)?.message).toContain(
-      `Graph said -1 (code -1, ${codes})`,
-    );
+    expect(toMetaPublishError(error)).toMatchObject({
+      message: expect.stringContaining(`Graph said -1 (code -1, ${codes})`),
+    });
   });
 
   it('reads how long to wait from the business use case header', () => {
