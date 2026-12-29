@@ -56,9 +56,6 @@ export interface IOrganizationSetting extends IBaseEntity {
   isNotificationsTelegramEnabled: boolean;
   isNotificationsEmailEnabled: boolean;
   isWatermarkEnabled: boolean;
-  isVerifyScriptEnabled: boolean;
-  isVerifyIngredientEnabled: boolean;
-  isVerifyVideoEnabled: boolean;
   isGenerateVideosEnabled: boolean;
   isGenerateArticlesEnabled: boolean;
   isGenerateImagesEnabled: boolean;

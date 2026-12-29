@@ -1,7 +1,7 @@
 import type { ModelCreditQuoteInput } from '@api/helpers/utils/credits/model-credit-quote.util';
-import { STANDBY_OFFERS } from '@genfeedai/contracts/constants';
+import { GPT_IMAGE_26_OFFERS } from '@genfeedai/contracts/constants';
 
-const GPT_IMAGE_26_ENDPOINTS: readonly string[] = STANDBY_OFFERS.map(
+const GPT_IMAGE_26_ENDPOINTS: readonly string[] = GPT_IMAGE_26_OFFERS.map(
   (offer) => offer.endpoint,
 );
 

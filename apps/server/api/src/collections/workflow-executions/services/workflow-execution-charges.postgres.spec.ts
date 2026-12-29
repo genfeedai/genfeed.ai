@@ -128,6 +128,10 @@ describe.skipIf(!connectionString)(
         trigger: 'scheduled',
       });
       await run('batch-parent', 'batch', 4);
+      await run('batch-of-a', 'batch', 512, {
+        createdAt: new Date('2026-12-03T00:00:00.000Z'),
+        metadata: { brandId: named('brand-a') },
+      });
       await run('agent-a', 'agent-turn', 8, {
         metadata: {
           ...proactive,
@@ -176,8 +180,18 @@ describe.skipIf(!connectionString)(
     });
 
     it.each([
-      ['no filter', () => ({}), 31],
-      ['a brand', () => ({ brandId: named('brand-a') }), 11],
+      ['no filter', () => ({}), 543],
+      ['a brand', () => ({ brandId: named('brand-a') }), 523],
+      ['another brand', () => ({ brandId: named('brand-b') }), 19],
+      [
+        'a brand and a date window',
+        () => ({
+          brandId: named('brand-a'),
+          createdFrom: '2026-12-03T00:00:00.000Z',
+          createdTo: '2026-12-04T00:00:00.000Z',
+        }),
+        512,
+      ],
       ['a status', () => ({ status: WorkflowExecutionStatus.FAILED }), 2],
       ['a trigger', () => ({ trigger: 'scheduled' as const }), 2],
       ['a strategy', () => ({ strategyId: named('strategy-b') }), 16],
@@ -227,12 +241,12 @@ describe.skipIf(!connectionString)(
     );
 
     it.each([
-      ['every run, without a limit', undefined, 'user', 31],
+      ['every run, without a limit', undefined, 'user', 543],
       [
         'the runs of their brand and their own batches',
         ['brand-a'],
         'user',
-        15,
+        527,
       ],
       ["no batch run of somebody else's", ['brand-a'], 'teammate', 11],
       ['no agent run without a brand of theirs', [], 'teammate', 3],

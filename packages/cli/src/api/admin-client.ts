@@ -118,7 +118,8 @@ export async function adminRequest<T>(
   method: 'DELETE' | 'GET' | 'PATCH' | 'POST' | 'PUT',
   path: string,
   body?: unknown,
-  baseUrl?: string
+  baseUrl?: string,
+  timeoutMs = REQUEST_TIMEOUT_MS
 ): Promise<T> {
   const apiUrl = await getApiUrl();
   const token = await mintAdminToken(apiUrl);
@@ -130,7 +131,7 @@ export async function adminRequest<T>(
       'Content-Type': 'application/json',
     },
     method,
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
   });
 
   if (!response.ok) {

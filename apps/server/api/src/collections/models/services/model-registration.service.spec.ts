@@ -414,6 +414,31 @@ describe('ModelRegistrationService.listCallableGenerationModels', () => {
     );
   });
 
+  it('says which video models cannot be muted (#14408)', async () => {
+    const { findMany, orgSettingsService, service } = makeListService();
+    vi.mocked(findUnpriceableModelIds).mockResolvedValue([]);
+    orgSettingsService.resolveEnabledModelIds.mockResolvedValue(['a', 'b']);
+    const row = (id: string, key: string) => ({
+      category: 'video',
+      id,
+      key,
+      label: key,
+    });
+    findMany.mockResolvedValue([
+      row('a', 'fal/kling/v4.5-preview/text-to-video'),
+      row('b', 'kwaivgi/kling-v4'),
+    ]);
+
+    const [preview, other] = await service.listCallableGenerationModels(
+      organizationId,
+      'video',
+    );
+
+    expect(preview?.note).toMatch(/always returns a video with sound/i);
+    expect(preview?.note).toMatch(/output size follows that image/i);
+    expect(other).not.toHaveProperty('note');
+  });
+
   it('limits the catalog to the requested generation type', async () => {
     const { findMany, orgSettingsService, service } = makeListService();
     vi.mocked(findUnpriceableModelIds).mockResolvedValue([]);

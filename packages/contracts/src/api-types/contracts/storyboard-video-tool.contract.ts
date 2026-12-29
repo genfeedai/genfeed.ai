@@ -158,9 +158,17 @@ export const storyboardVideoToolSchema = z.discriminatedUnion('action', [
       ...run,
       action: z.literal('edit_shots'),
       expectedRevision,
-      shots: z.array(shotEditSchema).min(1).max(12),
+      shots: z.array(shotEditSchema).min(1).max(12).optional(),
+      removeShotIds: shotIds.optional(),
     })
-    .strict(),
+    .strict()
+    .superRefine((input, ctx) => {
+      if (!input.shots && !input.removeShotIds)
+        ctx.addIssue({
+          code: 'custom',
+          message: 'Pass shots to change or removeShotIds.',
+        });
+    }),
   z
     .object({
       ...run,
@@ -230,7 +238,10 @@ export type StoryboardVideoToolInput = z.infer<
 export type StartStoryboardVideoToolInput = z.infer<
   typeof startStoryboardVideoToolSchema
 >;
-type ShotEdits = Extract<StoryboardVideoToolInput, { action: 'edit_shots' }>;
+type ShotEdits = Pick<
+  Extract<StoryboardVideoToolInput, { action: 'edit_shots' }>,
+  'shots' | 'removeShotIds'
+>;
 type AssetEdits = Extract<StoryboardVideoToolInput, { action: 'assets' }>;
 
 function assertVideoPlan(plan: StoryboardPlan): void {
@@ -239,24 +250,43 @@ function assertVideoPlan(plan: StoryboardPlan): void {
 }
 
 /**
- * Applies shot edits by id. Omitted fields stay; an empty or null
- * `videoPrompt` goes back to the compiled prompt. Still freshness is
- * decided by the plan edit.
+ * Removes shots and applies shot edits by id. Omitted fields stay; an empty or
+ * null `videoPrompt` goes back to the compiled prompt. Still freshness is
+ * decided by the plan edit. A shot that interpolated into a removed one cuts
+ * instead.
  */
 export function editStoryboardVideoShots(
   plan: StoryboardPlan,
-  edits: ShotEdits['shots'],
+  { shots: edits = [], removeShotIds = [] }: ShotEdits,
 ): StoryboardPlan {
   assertVideoPlan(plan);
   const changes = new Map(edits.map((edit) => [edit.id, edit]));
-  const unknown = [...changes.keys()].filter(
+  const removed = new Set(removeShotIds);
+  const unknown = [...changes.keys(), ...removed].filter(
     (id) => !plan.shots.some((shot) => shot.id === id),
   );
   if (unknown.length)
     throw new Error(`Unknown shot ids: ${unknown.join(', ')}`);
+  const conflicting = [...changes.keys()].filter((id) => removed.has(id));
+  if (conflicting.length)
+    throw new Error(
+      `Change or remove a shot, not both: ${conflicting.join(', ')}`,
+    );
+  const kept = plan.shots.flatMap((shot, index): StoryboardPlan['shots'] => {
+    if (removed.has(shot.id)) return [];
+    const next = plan.shots[index + 1];
+    return [
+      shot.transition === 'interpolate' && next && removed.has(next.id)
+        ? { ...shot, transition: 'cut' }
+        : shot,
+    ];
+  });
+  if (removed.size && !kept.length)
+    throw new Error('A plan keeps at least one shot.');
   return {
     ...plan,
-    shots: plan.shots.map((shot) => {
+    shots: kept.map((current, index) => {
+      const shot = { ...current, ordinal: index + 1 };
       const change = changes.get(shot.id);
       if (!change) return shot;
       const { id: _id, videoPrompt, ...fields } = change;

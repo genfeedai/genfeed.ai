@@ -506,6 +506,13 @@ export class StoryboardRunsService {
       throw new BadRequestException(
         'Plan drafting needs a written brief. This storyboard starts from a video, which is analysed instead.',
       );
+    if (
+      input.shotCount !== undefined &&
+      (config.plan.longForm || isStoryboardSlideshow(config.plan))
+    )
+      throw new BadRequestException(
+        'Only a shot-by-shot video takes a shot count.',
+      );
     const hasShots = config.plan.longForm
       ? config.plan.longForm.segments.length > 0
       : config.plan.shots.some((shot) => shot.action.length > 0);
@@ -606,6 +613,7 @@ export class StoryboardRunsService {
       runtimeBudgetSeconds:
         config.plan.runtimeBudgetSeconds ??
         STORYBOARD_DEFAULT_RUNTIME_BUDGET_SECONDS,
+      shotCount: input.shotCount,
     });
     return {
       ...(notice ? { notice } : {}),

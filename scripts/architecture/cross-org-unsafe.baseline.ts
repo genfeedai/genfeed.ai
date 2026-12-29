@@ -330,12 +330,12 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // (grantable organizations).
     {
       file: 'apps/server/api/src/collections/personas/services/persona-grants.service.ts',
-      line: 64,
+      line: 61,
     },
     // #6120: brands of organizations the actor was just proven to administer.
     {
       file: 'apps/server/api/src/collections/personas/services/persona-grants.service.ts',
-      line: 88,
+      line: 85,
     },
     // #6120: prior-paid check across the billing account's linked
     // organizations.

@@ -11,9 +11,11 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import type { ReferenceRow } from './library-elements.props';
 
-interface CharacterBrandOption {
+/** A brand or an organization as the character dialogs list it. */
+export interface CharacterBrandOption {
   id: string;
   label: string;
+  logoUrl?: string | null;
 }
 
 export interface CharacterAvailabilityDraft {

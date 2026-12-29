@@ -39,14 +39,44 @@ const plan: StoryboardPlan = {
 describe('storyboard video tool contract', () => {
   it('refuses an unknown shot id', () => {
     expect(() =>
-      editStoryboardVideoShots(plan, [{ id: 'shot-9', action: 'Run.' }]),
+      editStoryboardVideoShots(plan, {
+        shots: [{ id: 'shot-9', action: 'Run.' }],
+      }),
     ).toThrow('Unknown shot ids: shot-9');
   });
 
   it('refuses shot edits on a slideshow', () => {
     expect(() =>
-      editStoryboardVideoShots({ ...plan, kind: 'slideshow' }, []),
+      editStoryboardVideoShots({ ...plan, kind: 'slideshow' }, {}),
     ).toThrow('This storyboard is not a shot-by-shot video.');
+  });
+
+  it('cuts instead of interpolating into a removed shot', () => {
+    const [shot] = plan.shots;
+    const three: StoryboardPlan = {
+      ...plan,
+      shots: [
+        { ...shot, transition: 'interpolate' },
+        { ...shot, id: 'shot-2', ordinal: 2 },
+        { ...shot, id: 'shot-3', ordinal: 3 },
+      ],
+    };
+
+    expect(
+      editStoryboardVideoShots(three, { removeShotIds: ['shot-2'] }).shots,
+    ).toEqual([
+      { ...shot, transition: 'cut' },
+      { ...shot, id: 'shot-3', ordinal: 2 },
+    ]);
+  });
+
+  it('refuses to change a shot it removes', () => {
+    expect(() =>
+      editStoryboardVideoShots(plan, {
+        removeShotIds: ['shot-1'],
+        shots: [{ id: 'shot-1', action: 'Run.' }],
+      }),
+    ).toThrow('Change or remove a shot, not both: shot-1');
   });
 
   it('removes an entry by id', () => {
