@@ -381,13 +381,9 @@
     "elements": {
       "actions": {
         "edit": "Modifier",
-        "editFor": "Modifier {name}",
-        "remove": "Retirer",
-        "removeFor": "Retirer {name}"
+        "remove": "Retirer"
       },
       "columns": {
-        "files": "Fichiers de référence",
-        "name": "Nom",
         "type": "Type"
       },
       "create": {
@@ -399,13 +395,9 @@
         "save": "Enregistrer les modifications",
         "title": "Modifier l’élément"
       },
-      "empty": "Conservez ici les lieux, styles et accessoires que cette marque réutilise, chacun avec sa description et ses fichiers de référence.",
-      "emptyTitle": "Aucun élément pour le moment",
-      "noMatches": "Aucun élément correspondant",
       "errors": {
         "createFailed": "Impossible de créer l’élément. Vérifiez que l’identifiant est unique dans cette marque et réessayez.",
         "invalidHandle": "L’identifiant doit comporter de 2 à 32 caractères : lettres minuscules, chiffres, tirets ou tirets bas.",
-        "loadFailed": "Impossible de charger les éléments",
         "missingName": "Le nom est obligatoire.",
         "removeFailed": "Impossible de retirer l’élément. Réessayez.",
         "updateFailed": "Impossible d’enregistrer l’élément. Vérifiez que l’identifiant est unique dans cette marque et réessayez."
@@ -424,13 +416,11 @@
         "add": "Ajouter depuis la Bibliothèque",
         "cover": "Couverture",
         "count": "{count} images sur {max}. Liées, jamais copiées. La première sert de couverture.",
-        "empty": "Aucun fichier pour l’instant.",
         "galleryTitle": "Ajouter des fichiers de référence",
         "imageAlt": "Fichier de référence {position} de {name}",
         "limit": "Un élément peut avoir jusqu’à {max} fichiers. Retirez-en un pour en ajouter un autre.",
         "moveDown": "Descendre le fichier {position}",
         "moveUp": "Monter le fichier {position}",
-        "more": "+{count}",
         "remove": "Retirer le fichier {position}",
         "title": "Fichiers de référence"
       },
@@ -447,8 +437,13 @@
         "PROP": "Accessoire",
         "STYLE": "Style"
       },
-      "removed": "{name} retiré.",
-      "title": "Éléments"
+      "removed": "{name} retiré."
+    },
+    "list": {
+      "empty": "Créez un personnage ou enregistrez les lieux, styles et accessoires que cette marque réutilise. Utilisez chacun avec son @identifiant.",
+      "emptyTitle": "Aucune référence pour le moment",
+      "loadFailed": "Impossible de charger les références",
+      "noMatches": "Aucune référence correspondante"
     }
   },
   "overview": {

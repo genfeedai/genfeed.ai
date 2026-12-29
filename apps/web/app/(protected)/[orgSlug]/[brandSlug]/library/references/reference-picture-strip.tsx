@@ -6,29 +6,29 @@ import { Button } from '@ui/primitives/button';
 import { Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import IngredientThumbnail from '@/components/ingredients/ingredient-thumbnail/IngredientThumbnail';
-import type { CharacterPictureStripProps } from '@/props/characters/characters-page.props';
+import type { ReferencePictureStripProps } from '@/props/characters/characters-page.props';
 
-export const VISIBLE_CHARACTER_PICTURES = 4;
+export const VISIBLE_REFERENCE_PICTURES = 4;
 
-/** One person's pictures in order, with a tile that adds another. */
-export default function CharacterPictureStrip({
-  character,
+/** A reference's pictures in order, with a tile that adds another. */
+export default function ReferencePictureStrip({
+  reference,
   ingredients,
   onAdd,
-}: CharacterPictureStripProps) {
+}: ReferencePictureStripProps) {
   const translate = useTranslations('common.settings.characters');
-  const pictureIds = character.referenceIngredientIds;
-  const hiddenCount = pictureIds.length - VISIBLE_CHARACTER_PICTURES;
+  const pictureIds = reference.referenceIngredientIds;
+  const hiddenCount = pictureIds.length - VISIBLE_REFERENCE_PICTURES;
 
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center gap-2">
         {pictureIds
-          .slice(0, VISIBLE_CHARACTER_PICTURES)
+          .slice(0, VISIBLE_REFERENCE_PICTURES)
           .map((ingredientId, index) => (
             <IngredientThumbnail
               alt={translate('references.imageAlt', {
-                name: character.label,
+                name: reference.label,
                 position: index + 1,
               })}
               className="size-12 rounded object-cover outline-media"
@@ -46,11 +46,11 @@ export default function CharacterPictureStrip({
         {onAdd && pictureIds.length < MAX_CHARACTER_REFERENCES ? (
           <Button
             ariaLabel={translate('references.addFor', {
-              name: character.label,
+              name: reference.label,
             })}
             className="size-12"
             icon={<Plus className="size-4" />}
-            onClick={() => onAdd(character)}
+            onClick={() => onAdd(reference)}
             size={ButtonSize.ICON}
             tooltip={translate('references.addPictures')}
             variant={ButtonVariant.SECONDARY}
