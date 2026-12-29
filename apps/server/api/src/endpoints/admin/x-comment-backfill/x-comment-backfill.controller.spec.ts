@@ -1,6 +1,7 @@
 import { SuperAdminGuard } from '@api/common/guards/super-admin.guard';
 import { IpWhitelistGuard } from '@api/endpoints/admin/guards/ip-whitelist.guard';
 import { AdminXCommentBackfillController } from '@api/endpoints/admin/x-comment-backfill/x-comment-backfill.controller';
+import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { GUARDS_METADATA } from '@nestjs/common/constants';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -18,7 +19,7 @@ describe('X comment backfill operator boundary', () => {
   it('requires the IP allow-list and a platform super admin', () => {
     expect(
       Reflect.getMetadata(GUARDS_METADATA, AdminXCommentBackfillController),
-    ).toEqual([IpWhitelistGuard, SuperAdminGuard]);
+    ).toEqual([IpWhitelistGuard, SuperAdminGuard, RolesGuard]);
   });
 
   it.each([undefined, {}, { isDryRun: true }])(

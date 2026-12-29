@@ -1,4 +1,5 @@
 import { accountFieldsFromCredential } from '@api/collections/social-inbox/services/ingestion/inbound-message-ingestion';
+import { storeOwnReply } from '@api/collections/social-inbox/services/ingestion/x-reply-ingestion';
 import { boundLimit } from '@api/collections/social-inbox/services/social-inbox.helpers';
 import type { SocialInboxScope } from '@api/collections/social-inbox/services/social-inbox.types';
 import { SocialInboxIngestionService } from '@api/collections/social-inbox/services/social-inbox-ingestion.service';
@@ -246,7 +247,8 @@ export class SocialInboxFacebookIngestionService {
       // After the received ones, so each finds the comment it answers.
       for (const comment of listed) {
         if (!comment.isFromPage) continue;
-        await this.ingestionService.storeOwnReply(
+        await storeOwnReply(
+          this.ingestionService.replyPorts.prisma,
           credential,
           scope.organizationId,
           {

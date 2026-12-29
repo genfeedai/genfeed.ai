@@ -2,7 +2,9 @@ import { SocialInboxService } from '@api/collections/social-inbox/services/socia
 import type { XCommentBackfillResult } from '@api/collections/social-inbox/services/social-inbox-x-native-ingestion.service';
 import { SuperAdminGuard } from '@api/common/guards/super-admin.guard';
 import { IpWhitelistGuard } from '@api/endpoints/admin/guards/ip-whitelist.guard';
+import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { RateLimit } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { ApiKeyScope } from '@genfeedai/contracts';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
@@ -36,12 +38,13 @@ const bodySchema = z.discriminatedUnion('isDryRun', [
 @Controller(
   'admin/organizations/:organizationId/x-accounts/:credentialId/comment-backfill',
 )
-@UseGuards(IpWhitelistGuard, SuperAdminGuard)
+@UseGuards(IpWhitelistGuard, SuperAdminGuard, RolesGuard)
 export class AdminXCommentBackfillController {
   constructor(private readonly inbox: SocialInboxService) {}
 
   @Post()
   @HttpCode(200)
+  @RolesDecorator('superadmin')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @RateLimit({ limit: 10, scope: 'user', windowMs: 60_000 })
   async run(

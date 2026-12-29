@@ -9,14 +9,15 @@ import {
   type XCommentSync,
   type XCommentWindow,
 } from '@api/collections/social-inbox/services/ingestion/x-native-comment-windows';
+import {
+  type ConnectedCredential,
+  ingestXReplies,
+} from '@api/collections/social-inbox/services/ingestion/x-reply-ingestion';
 import type {
   SocialInboxScope,
   XReplyTargetPost,
 } from '@api/collections/social-inbox/services/social-inbox.types';
-import {
-  type ConnectedCredential,
-  SocialInboxIngestionService,
-} from '@api/collections/social-inbox/services/social-inbox-ingestion.service';
+import { SocialInboxIngestionService } from '@api/collections/social-inbox/services/social-inbox-ingestion.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
 import { CacheService } from '@api/services/cache/cache.service';
@@ -260,21 +261,27 @@ export class SocialInboxXNativeIngestionService {
           credential.id,
         ),
     );
-    const posts = await this.toTargetPosts(credential, scope, {
-      externalId: {
-        in: [...new Set(page.tweets.map((tweet) => tweet.conversationId))],
+    const posts = await this.toTargetPosts(
+      credential,
+      scope,
+      {
+        externalId: {
+          in: [...new Set(page.tweets.map((tweet) => tweet.conversationId))],
+        },
       },
-    });
+      BACKFILL_POST_LIMIT,
+    );
     const postsById = new Map(posts.map((post) => [post.externalId, post]));
     const replies = page.tweets.flatMap((reply) => {
       const post = postsById.get(reply.conversationId);
       return post ? [{ post, reply }] : [];
     });
-    await this.ingestionService.ingestXReplies(
+    await ingestXReplies(
       credential,
       scope,
       replies,
       counts,
+      this.ingestionService.replyPorts,
       isBackfill,
     );
     // Mentions open a thread without knowing the post it is under.
@@ -314,7 +321,9 @@ export class SocialInboxXNativeIngestionService {
       limit * 2,
     );
     const published = await this.prisma.post.findMany({
+      distinct: ['externalId'],
       select: { externalId: true },
+      take: native.length,
       where: scopedWhere(scope.organizationId, {
         brandId: credential.brandId ?? undefined,
         externalId: { in: native.map((post) => post.externalId) },
@@ -335,7 +344,7 @@ export class SocialInboxXNativeIngestionService {
       | undefined
       ? W
       : never,
-    take?: number,
+    limit: number,
   ): Promise<NativePost[]> {
     const rows = await this.prisma.sourcePost.findMany({
       orderBy: { publishedAt: 'desc' },
@@ -348,7 +357,7 @@ export class SocialInboxXNativeIngestionService {
         sourceUrl: true,
         text: true,
       },
-      take,
+      take: limit,
       where: scopedWhere(scope.organizationId, {
         ...where,
         brandId: credential.brandId ?? undefined,
