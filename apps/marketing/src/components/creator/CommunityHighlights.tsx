@@ -29,12 +29,15 @@ import { CAPTION_CLASS, MARK_CLASS } from './creator-tile.styles';
 
 interface HighlightTileProps extends CommunityPost {
   isLead: boolean;
+  /** Takes half the row, and the full width of a phone. */
+  isWide: boolean;
 }
 
 function HighlightTile({
   brand,
   handle,
   isLead,
+  isWide,
   post,
 }: HighlightTileProps): React.ReactElement | null {
   const media = getPostMedia(post.ingredients)[0];
@@ -49,9 +52,9 @@ function HighlightTile({
     <li
       className={cn(
         'group relative min-h-0 overflow-hidden rounded-lg bg-card outline-media',
-        isLead
-          ? 'col-span-2 aspect-[4/5] sm:aspect-video md:aspect-auto'
-          : 'aspect-[4/5] md:aspect-auto [&:nth-child(2):last-child]:col-span-2',
+        'aspect-[4/5] md:aspect-auto',
+        isWide && 'col-span-2',
+        isLead && 'sm:aspect-video',
       )}
     >
       <Frame className="absolute inset-0">
@@ -66,7 +69,7 @@ function HighlightTile({
             alt=""
             className="absolute inset-0 size-full object-cover object-[50%_25%] transition-transform duration-500 group-hover:scale-105"
             sizes={
-              isLead
+              isWide
                 ? '(min-width: 768px) 50vw, 100vw'
                 : '(min-width: 768px) 25vw, 50vw'
             }
@@ -144,7 +147,12 @@ export default function CommunityHighlights({
         )}
       >
         {posts.map((item, index) => (
-          <HighlightTile {...item} isLead={index === 0} key={item.post.id} />
+          <HighlightTile
+            {...item}
+            isLead={index === 0}
+            isWide={index === 0 || posts.length === 2}
+            key={item.post.id}
+          />
         ))}
       </ul>
     </section>
