@@ -1,5 +1,9 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { SelfHostedSeedService } from '@api/seeds/self-hosted-seed.service';
+import {
+  createInMemoryPrisma,
+  createInMemoryTables,
+  type Row,
+} from '@api/shared/testing/in-memory-tables';
 import {
   LOWEST_COST_AGENT_CHAT_MODEL_KEY,
   LOWEST_COST_IMAGE_MODEL_KEY,
@@ -8,235 +12,288 @@ import {
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 
-import { SelfHostedSeedService } from './self-hosted-seed.service';
+vi.unmock('@genfeedai/prisma');
 
-vi.mock('@genfeedai/config', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@genfeedai/config')>();
+const IMAGE = { defaultImageModel: LOWEST_COST_IMAGE_MODEL_KEY };
+const VIDEO = { defaultVideoModel: LOWEST_COST_VIDEO_MODEL_KEY };
+const CHAT = { defaultModel: LOWEST_COST_AGENT_CHAT_MODEL_KEY };
+const TABLES = [
+  'brand',
+  'credential',
+  'member',
+  'organization',
+  'organizationSetting',
+  'role',
+  'user',
+  'workflow',
+];
 
+function createWorld() {
+  const tables = createInMemoryTables({
+    defaults: { organization: { isDefault: false } },
+    unique: {
+      credential: ['brandId', 'platform'],
+      member: ['organizationId', 'userId'],
+      organizationSetting: ['organizationId'],
+      role: ['key'],
+      user: ['email'],
+    },
+  });
+  const service = new SelfHostedSeedService(
+    asPrismaService(createInMemoryPrisma(tables) as object),
+    createMockLogger(),
+  );
   return {
-    ...actual,
-    isSelfHostedDeployment: vi.fn(() => true),
+    all: () =>
+      structuredClone(
+        Object.fromEntries(TABLES.map((name) => [name, tables.table(name)])),
+      ),
+    boot: () => service.onApplicationBootstrap(),
+    insert: tables.insert,
+    table: tables.table,
   };
-});
+}
+
+/** The workspace of an installation from before members decided access. */
+function createOldInstallation() {
+  const world = createWorld();
+  const organization = world.insert('organization', {
+    id: 'org-1',
+    isDefault: true,
+    userId: 'owner',
+  });
+  const settings = world.insert('organizationSetting', {
+    id: 'settings-1',
+    organizationId: 'org-1',
+  });
+  const brand = (id: string, values: Row = {}) =>
+    world.insert('brand', {
+      createdAt: new Date('2026-02-01'),
+      id,
+      organizationId: 'org-1',
+      ...values,
+    });
+  return { ...world, brand, organization, settings };
+}
 
 describe('SelfHostedSeedService', () => {
-  const organizationId = 'org_default';
-  const userId = 'user_owner';
-  let prisma: {
-    brand: {
-      findFirst: ReturnType<typeof vi.fn>;
-      findMany: ReturnType<typeof vi.fn>;
-      update: ReturnType<typeof vi.fn>;
-    };
-    organization: { findFirst: ReturnType<typeof vi.fn> };
-    organizationSetting: {
-      findFirst: ReturnType<typeof vi.fn>;
-      update: ReturnType<typeof vi.fn>;
-    };
-    member: {
-      create: ReturnType<typeof vi.fn>;
-      findFirst: ReturnType<typeof vi.fn>;
-      update: ReturnType<typeof vi.fn>;
-    };
-    role: { upsert: ReturnType<typeof vi.fn> };
-  };
-  let service: SelfHostedSeedService;
-
   beforeEach(() => {
-    prisma = {
-      brand: {
-        findFirst: vi.fn().mockResolvedValue({ id: 'brand_default' }),
-        findMany: vi.fn().mockResolvedValue([
-          {
-            defaultImageModel: null,
-            defaultVideoModel: null,
-            id: 'brand_default',
-          },
-        ]),
-        update: vi.fn(),
-      },
-      member: {
-        create: vi.fn().mockResolvedValue({ id: 'member_owner' }),
-        findFirst: vi.fn().mockResolvedValue(null),
-        update: vi.fn(),
-      },
-      organization: {
-        findFirst: vi.fn().mockResolvedValue({
-          id: organizationId,
-          userId,
-        }),
-      },
-      organizationSetting: {
-        findFirst: vi.fn().mockResolvedValue({
-          defaultImageModel: null,
-          defaultModel: null,
-          defaultVideoModel: null,
-          id: 'setting_default',
-        }),
-        update: vi.fn(),
-      },
-      role: {
-        upsert: vi.fn().mockResolvedValue({
-          id: 'role_owner',
-          key: 'owner',
-        }),
-      },
-    };
-    const logger = createMockLogger();
-
-    service = new SelfHostedSeedService(asPrismaService(prisma), logger);
+    vi.stubEnv('GENFEED_CLOUD', '');
   });
 
-  it('does not clone system workflows on self-host bootstrap', () => {
-    const source = readFileSync(
-      resolve(__dirname, 'self-hosted-seed.service.ts'),
-      'utf8',
-    );
-
-    expect(source).not.toContain('provisionDefaultWorkflows');
-    expect(source).not.toContain('WorkflowTemplateSeederService');
-    expect(source).not.toContain('ensureDailyTrendsDigestWorkflow');
-    expect(source).not.toContain('ensureTrendNotificationWorkflows');
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
-  it('backfills an active owner member when the default workspace already exists', async () => {
-    await service.onApplicationBootstrap();
+  it('adds nothing to a hosted installation', async () => {
+    vi.stubEnv('GENFEED_CLOUD', 'true');
+    const world = createWorld();
 
-    expect(prisma.role.upsert).toHaveBeenCalledWith({
-      create: {
-        key: 'owner',
-        label: 'Owner',
-      },
-      update: {
-        isDeleted: false,
-      },
-      where: { key: 'owner' },
+    await world.boot();
+
+    expect(Object.values(world.all()).flat()).toEqual([]);
+  });
+
+  describe('the first start', () => {
+    it('creates one workspace that is ready to use', async () => {
+      const world = createWorld();
+
+      await world.boot();
+
+      const { brand, credential, member, organization, user, ...others } =
+        world.all();
+      expect(user).toMatchObject([
+        { isDefault: true, isOnboardingCompleted: true },
+      ]);
+      expect(organization).toMatchObject([
+        {
+          isDefault: true,
+          isSelected: true,
+          onboardingCompleted: true,
+          userId: user[0].id,
+        },
+      ]);
+      expect(others.organizationSetting).toMatchObject([
+        {
+          ...CHAT,
+          ...IMAGE,
+          ...VIDEO,
+          isFirstLogin: false,
+          organizationId: organization[0].id,
+        },
+      ]);
+      expect(brand).toMatchObject([
+        {
+          ...IMAGE,
+          ...VIDEO,
+          isDefault: true,
+          organizationId: organization[0].id,
+          userId: user[0].id,
+        },
+      ]);
+      expect(credential).toMatchObject([
+        {
+          brandId: brand[0].id,
+          externalHandle: brand[0].slug,
+          isConnected: true,
+          organizationId: organization[0].id,
+          platform: 'GENFEED',
+          userId: user[0].id,
+        },
+      ]);
+      const owner = others.role.find(({ key }) => key === 'owner');
+      expect(member).toMatchObject([
+        {
+          currentBrandId: brand[0].id,
+          isActive: true,
+          organizationId: organization[0].id,
+          roleId: owner?.id,
+          roleKey: 'owner',
+          userId: user[0].id,
+        },
+      ]);
+      // Signing up looks these roles up.
+      expect(others.role.map(({ key }) => key)).toEqual([
+        'owner',
+        'admin',
+        'user',
+      ]);
+      expect(others.workflow).toEqual([]);
     });
-    expect(prisma.role.upsert).toHaveBeenCalledWith({
-      create: {
-        key: 'admin',
-        label: 'Admin',
-      },
-      update: {
-        isDeleted: false,
-      },
-      where: { key: 'admin' },
+
+    it('changes nothing on the next start', async () => {
+      const world = createWorld();
+      await world.boot();
+      const before = world.all();
+
+      await world.boot();
+
+      const later = world.all();
+      expect({ ...later, role: [] }).toEqual({ ...before, role: [] });
+      expect(later.role).toHaveLength(3);
     });
-    expect(prisma.role.upsert).toHaveBeenCalledWith({
-      create: {
-        key: 'user',
-        label: 'User',
-      },
-      update: {
-        isDeleted: false,
-      },
-      where: { key: 'user' },
+  });
+
+  describe('an old installation', () => {
+    it('makes the owner a member, on the oldest brand that is left', async () => {
+      const world = createOldInstallation();
+      world.brand('newer');
+      world.brand('oldest', { createdAt: new Date('2026-01-02') });
+      world.brand('deleted', {
+        createdAt: new Date('2026-01-01'),
+        isDeleted: true,
+      });
+      world.brand('foreign', {
+        createdAt: new Date('2025-01-01'),
+        organizationId: 'org-2',
+      });
+
+      await world.boot();
+
+      expect(world.table('member')).toMatchObject([
+        {
+          currentBrandId: 'oldest',
+          isActive: true,
+          organizationId: 'org-1',
+          roleKey: 'owner',
+          userId: 'owner',
+        },
+      ]);
+      expect(world.table('user')).toEqual([]);
+      expect(world.table('organization')).toHaveLength(1);
     });
-    expect(prisma.brand.findFirst).toHaveBeenCalledWith({
-      orderBy: { createdAt: 'asc' },
-      select: { id: true },
-      where: { isDeleted: false, organizationId },
+
+    it('starts without a brand, but adds no member then', async () => {
+      const world = createOldInstallation();
+
+      await world.boot();
+
+      expect(world.table('member')).toEqual([]);
+      expect(world.table('role')).toHaveLength(3);
     });
-    expect(prisma.member.create).toHaveBeenCalledWith({
-      data: {
-        currentBrandId: 'brand_default',
+
+    it('lets a deactivated owner back in and keeps the rest of the row', async () => {
+      const world = createOldInstallation();
+      world.brand('brand-1');
+      const values = {
+        currentBrandId: 'brand-2',
+        isActive: false,
+        organizationId: 'org-1',
+        roleKey: 'admin',
+        userId: 'owner',
+      };
+      const others = [
+        world.insert('member', { ...values, organizationId: 'org-2' }),
+        world.insert('member', { ...values, userId: 'colleague' }),
+      ];
+      const owner = world.insert('member', values);
+
+      await world.boot();
+
+      expect(owner).toMatchObject({
+        currentBrandId: 'brand-2',
         isActive: true,
-        organizationId,
-        roleId: 'role_owner',
-        roleKey: 'owner',
-        userId,
-      },
-    });
-  });
-
-  it('does not duplicate an existing default workspace member', async () => {
-    prisma.member.findFirst.mockResolvedValue({
-      id: 'member_owner',
-      isActive: true,
+        roleKey: 'admin',
+      });
+      expect(others.map(({ isActive }) => isActive)).toEqual([false, false]);
+      expect(world.table('member')).toHaveLength(3);
     });
 
-    await service.onApplicationBootstrap();
+    it('brings back a deleted role instead of adding it twice', async () => {
+      const world = createOldInstallation();
+      const role = world.insert('role', {
+        isDeleted: true,
+        key: 'admin',
+        label: 'Administrators',
+      });
 
-    expect(prisma.member.create).not.toHaveBeenCalled();
-    expect(prisma.member.update).not.toHaveBeenCalled();
-    expect(prisma.role.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { key: 'admin' },
-      }),
-    );
-    expect(prisma.role.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { key: 'user' },
-      }),
-    );
-  });
+      await world.boot();
 
-  it('reactivates an inactive default workspace member', async () => {
-    prisma.member.findFirst.mockResolvedValue({
-      id: 'member_owner',
-      isActive: false,
+      expect(role).toMatchObject({ isDeleted: false, label: 'Administrators' });
+      expect(world.table('role')).toHaveLength(3);
     });
 
-    await service.onApplicationBootstrap();
+    it('fills in only the default models nobody chose', async () => {
+      const world = createOldInstallation();
+      world.settings.defaultModel = 'chosen/chat';
+      const empty = world.brand('empty');
+      const half = world.brand('half', { defaultImageModel: 'chosen/image' });
+      const chosen = world.brand('chosen', {
+        defaultImageModel: 'chosen/image',
+        defaultVideoModel: 'chosen/video',
+      });
+      const outside = [
+        world.brand('deleted', { isDeleted: true }),
+        world.brand('foreign', { organizationId: 'org-2' }),
+        world.insert('organizationSetting', { organizationId: 'org-2' }),
+      ];
+      const before = structuredClone([chosen, ...outside]);
 
-    expect(prisma.member.update).toHaveBeenCalledWith({
-      data: { isActive: true },
-      where: { id: 'member_owner' },
+      await world.boot();
+
+      expect(world.settings).toMatchObject({
+        ...IMAGE,
+        ...VIDEO,
+        defaultModel: 'chosen/chat',
+      });
+      expect(empty).toMatchObject({ ...IMAGE, ...VIDEO });
+      expect(half).toMatchObject({
+        ...VIDEO,
+        defaultImageModel: 'chosen/image',
+      });
+      expect([chosen, ...outside]).toEqual(before);
+
+      Object.assign(world.settings, {
+        defaultImageModel: 'chosen/image',
+        defaultModel: null,
+        defaultVideoModel: 'chosen/video',
+      });
+      await world.boot();
+      expect(world.settings).toMatchObject({
+        ...CHAT,
+        defaultImageModel: 'chosen/image',
+        defaultVideoModel: 'chosen/video',
+      });
     });
-    expect(prisma.member.create).not.toHaveBeenCalled();
-  });
-
-  it('fills empty org and brand model defaults with the lowest-cost keys', async () => {
-    prisma.member.findFirst.mockResolvedValue({
-      id: 'member_owner',
-      isActive: true,
-    });
-
-    await service.onApplicationBootstrap();
-
-    expect(prisma.organizationSetting.update).toHaveBeenCalledWith({
-      data: {
-        defaultImageModel: LOWEST_COST_IMAGE_MODEL_KEY,
-        defaultModel: LOWEST_COST_AGENT_CHAT_MODEL_KEY,
-        defaultVideoModel: LOWEST_COST_VIDEO_MODEL_KEY,
-      },
-      where: { id: 'setting_default', organizationId },
-    });
-    expect(prisma.brand.update).toHaveBeenCalledWith({
-      data: {
-        defaultImageModel: LOWEST_COST_IMAGE_MODEL_KEY,
-        defaultVideoModel: LOWEST_COST_VIDEO_MODEL_KEY,
-      },
-      where: {
-        id: 'brand_default',
-        isDeleted: false,
-        organizationId,
-      },
-    });
-  });
-
-  it('does not overwrite operator-chosen org or brand models', async () => {
-    prisma.member.findFirst.mockResolvedValue({
-      id: 'member_owner',
-      isActive: true,
-    });
-    prisma.organizationSetting.findFirst.mockResolvedValue({
-      defaultImageModel: 'google/nano-banana',
-      defaultModel: 'google/gemini-2.5-flash-lite',
-      defaultVideoModel: 'bytedance/seedance-2.5',
-      id: 'setting_default',
-    });
-    prisma.brand.findMany.mockResolvedValue([
-      {
-        defaultImageModel: 'google/nano-banana',
-        defaultVideoModel: 'bytedance/seedance-2.5',
-        id: 'brand_default',
-      },
-    ]);
-
-    await service.onApplicationBootstrap();
-
-    expect(prisma.organizationSetting.update).not.toHaveBeenCalled();
-    expect(prisma.brand.update).not.toHaveBeenCalled();
   });
 });
