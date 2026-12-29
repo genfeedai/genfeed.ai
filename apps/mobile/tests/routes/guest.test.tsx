@@ -36,7 +36,7 @@ beforeEach(() => {
     getToken: token,
   });
 });
-it('uses a preset for a single free preview with no paid request', async () => {
+it('makes one free image from a suggestion with no paid request', async () => {
   vi.mocked(tryImage).mockResolvedValue({
     status: 'ready',
     imageUrl: 'https://fal.media/image',
@@ -46,28 +46,40 @@ it('uses a preset for a single free preview with no paid request', async () => {
       <Guest />
     </GuestProvider>,
   );
-  fireEvent.click(screen.getByText('Create'));
-  fireEvent.click(screen.getByText('Founder story'));
-  expect(
-    screen.getByPlaceholderText('Describe an image…').getAttribute('value'),
-  ).toContain('founder');
-  fireEvent.click(screen.getByText('Generate free image'));
-  expect(await screen.findByText('Your first image')).toBeTruthy();
-  expect(screen.queryByText('Generate free image')).toBeNull();
+  fireEvent.click(screen.getByText('Product ad'));
+  expect(tryImage).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByLabelText('Generate free image'));
+  expect(await screen.findByLabelText('Your free image')).toBeTruthy();
+  expect(tryImage).toHaveBeenCalledWith('Make a product ad photo for');
+  expect(screen.queryByLabelText('Generate free image')).toBeNull();
   expect(apiRequest).not.toHaveBeenCalled();
 });
-it('requires login after a redeemed trial', async () => {
+it('shows a guest the prompt and no tabs', () => {
+  render(
+    <GuestProvider>
+      <Guest />
+    </GuestProvider>,
+  );
+  expect(screen.getByLabelText('Prompt')).toBeTruthy();
+  expect(screen.queryAllByRole('tab')).toEqual([]);
+});
+it('requires login after a redeemed trial and keeps the prompt', async () => {
+  const push = vi.fn();
+  vi.mocked(useRouter).mockReturnValue({ ...useRouter(), push });
   vi.mocked(tryImage).mockResolvedValue({ status: 'used' });
   render(
     <GuestProvider>
       <Guest />
     </GuestProvider>,
   );
-  fireEvent.click(screen.getByText('Create'));
-  fireEvent.click(screen.getByText('Product launch'));
-  fireEvent.click(screen.getByText('Generate free image'));
-  expect(await screen.findByText('Continue to sign in')).toBeTruthy();
-  expect(screen.queryByText('Generate free image')).toBeNull();
+  fireEvent.click(screen.getByText('Banner'));
+  fireEvent.click(screen.getByLabelText('Generate free image'));
+  fireEvent.click(await screen.findByLabelText('Sign in to send'));
+  expect(push).toHaveBeenCalledWith('/login');
+  expect(tryImage).toHaveBeenCalledTimes(1);
+  expect(screen.getByLabelText('Prompt').getAttribute('value')).toBe(
+    'Make a wide banner for ',
+  );
 });
 it('skips setup for a returning account without writing data', async () => {
   vi.mocked(apiRequest).mockResolvedValueOnce({
@@ -166,8 +178,7 @@ it('returns a guest with a draft to Agent after login without submitting it', as
       <Guest />
     </GuestProvider>,
   );
-  fireEvent.click(screen.getByText('Create'));
-  fireEvent.click(screen.getByText('Product launch'));
+  fireEvent.click(screen.getByText('Product ad'));
   page.rerender(
     <GuestProvider>
       <Welcome />
@@ -179,19 +190,15 @@ it('returns a guest with a draft to Agent after login without submitting it', as
   expect(tryImage).not.toHaveBeenCalled();
 });
 
-it('keeps the guest conversation separate from the image prompt across sign-in', () => {
+it('carries the guest prompt into the Agent across sign-in', () => {
   const page = render(
     <GuestProvider>
       <Guest />
     </GuestProvider>,
   );
-  fireEvent.change(screen.getByPlaceholderText('Describe it'), {
+  fireEvent.change(screen.getByLabelText('Prompt'), {
     target: { value: 'Plan my week' },
   });
-  fireEvent.click(screen.getByText('Create'));
-  fireEvent.click(screen.getByText('Founder story'));
-  fireEvent.click(screen.getByText('Agent'));
-  fireEvent.click(screen.getByText('Sign in to chat'));
   page.rerender(
     <GuestProvider>
       <Agent />
@@ -211,7 +218,6 @@ it('does not offer a free generation while the device trial is held', () => {
       <Guest />
     </GuestProvider>,
   );
-  fireEvent.click(screen.getByText('Create'));
-  expect(screen.queryByText('Generate free image')).toBeNull();
-  expect(screen.getByText('Continue to sign in')).toBeTruthy();
+  expect(screen.queryByLabelText('Generate free image')).toBeNull();
+  expect(screen.getByLabelText('Sign in to send')).toBeTruthy();
 });
