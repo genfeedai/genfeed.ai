@@ -300,10 +300,15 @@ export const PRODUCTIZED_SCHEDULER_PLATFORMS = [
 export type ProductizedSchedulerPlatform =
   (typeof PRODUCTIZED_SCHEDULER_PLATFORMS)[number];
 
+/** Shown when a YouTube post carries images instead of a video. */
+export const YOUTUBE_IMAGE_POSTS_OFF =
+  'YouTube image posts are off until Google opens them to Genfeed. Post a video instead.';
+
 const channelCapabilities = [
   {
     caption: { maxLength: 5_000, required: false },
-    description: 'Videos, Shorts, and Community image/carousel posts.',
+    description:
+      'Long-form or Shorts video publishing with explicit visibility settings.',
     helpers: [
       {
         key: 'youtube.credential',
@@ -325,8 +330,7 @@ const channelCapabilities = [
           'Animated images are not accepted; upload the animation as a video.',
         supported: false,
       },
-      images: { maxItems: 10, minItems: 1 },
-      kinds: ['video', 'short_video', 'image', 'carousel'],
+      kinds: ['video', 'short_video'],
       maxItems: 1,
       minItems: 1,
     },
@@ -1311,12 +1315,24 @@ function validateMedia(
   capability: ChannelCapability,
 ): ChannelValidationIssue[] {
   const media = input.media ?? [];
+  const isImagePost =
+    media.length > 0 &&
+    media.every((item) => item.kind === 'image' || item.kind === 'carousel');
+  if (capability.platform === CredentialPlatform.YOUTUBE && isImagePost) {
+    return [
+      {
+        code: 'channel_target.unsupported_media_kind',
+        field: 'media.0.kind',
+        message: YOUTUBE_IMAGE_POSTS_OFF,
+        severity: 'error',
+      },
+    ];
+  }
+
   const errors: ChannelValidationIssue[] = [];
   // A post of only images follows the channel's photo limits when it has any.
   const limits =
-    capability.media.images &&
-    media.length > 0 &&
-    media.every((item) => item.kind === 'image' || item.kind === 'carousel')
+    capability.media.images && isImagePost
       ? capability.media.images
       : capability.media;
 
