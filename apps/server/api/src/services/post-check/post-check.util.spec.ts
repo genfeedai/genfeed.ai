@@ -17,6 +17,7 @@ function look(report: Partial<VideoQaReport> = {}, detectLog = '') {
       durationSeconds: 10,
       freezeSegments: [],
       height: 1920,
+      streams: [{ codecType: 'video' }, { codecType: 'audio' }],
       width: 1080,
       ...report,
     } as VideoQaReport,
@@ -51,6 +52,19 @@ describe('what the post check says about a file', () => {
     ).toEqual([
       { code: 'black', message: 'The video is black from 0:03 to 0:07.' },
     ]);
+  });
+
+  it('calls a video silent only when it has a sound track with no sound', () => {
+    const signalAnalysis = {
+      silenceSegments: [{ end: 10, start: 0 }],
+    } as VideoQaReport['signalAnalysis'];
+    expect(codes(findFileFaults('video', look({ signalAnalysis })))).toEqual([
+      'silent',
+    ]);
+    const streams = [{ codecType: 'video' }] as VideoQaReport['streams'];
+    expect(findFileFaults('video', look({ signalAnalysis, streams }))).toEqual(
+      [],
+    );
   });
 
   it('does not also call a fully black video frozen', () => {
