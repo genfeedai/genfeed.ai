@@ -1,10 +1,12 @@
 'use client';
 
 import {
+  CampaignSkipReason,
   CampaignTargetStatus,
   CampaignType,
   formatEnumLabel,
 } from '@genfeedai/contracts';
+import { OUTREACH_MAX_POST_AGE_DAYS } from '@genfeedai/contracts/constants';
 import type { TableAction } from '@props/ui/display/table.props';
 import type { CampaignTarget } from '@services/automation/outreach-campaigns.service';
 import AppTable from '@ui/display/table/Table';
@@ -28,11 +30,42 @@ const targetStatusVariants: Record<
   [CampaignTargetStatus.FAILED]: 'destructive',
 };
 
+/** The skip reasons the server writes; another one shows its own name. */
+const TRANSLATED_SKIP_REASONS: ReadonlySet<string> = new Set([
+  CampaignSkipReason.CAMPAIGN_PAUSED,
+  CampaignSkipReason.CONTENT_TOO_OLD,
+  CampaignSkipReason.DM_NOT_ALLOWED,
+  CampaignSkipReason.MANUAL_SKIP,
+  CampaignSkipReason.USER_NOT_FOUND,
+]);
+
 type Props = {
   campaignType: CampaignType;
   targets: CampaignTarget[];
   isRefreshing: boolean;
 };
+
+function TargetStatus({ target }: { target: CampaignTarget }) {
+  const translate = useTranslations('pages.outreachCampaign.targets');
+  const { skipReason, status } = target;
+
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <Badge variant={targetStatusVariants[status] || 'secondary'}>
+        {formatEnumLabel(status)}
+      </Badge>
+      {status === CampaignTargetStatus.SKIPPED && skipReason && (
+        <span className="text-xs text-foreground/60">
+          {TRANSLATED_SKIP_REASONS.has(skipReason)
+            ? translate(`skipReasons.${skipReason}`, {
+                days: OUTREACH_MAX_POST_AGE_DAYS,
+              })
+            : formatEnumLabel(skipReason)}
+        </span>
+      )}
+    </div>
+  );
+}
 
 export default function OutreachCampaignTargetsTable({
   campaignType,
@@ -69,11 +102,7 @@ export default function OutreachCampaignTargetsTable({
       {
         header: translate('status'),
         key: 'status',
-        render: (target: CampaignTarget) => (
-          <Badge variant={targetStatusVariants[target.status] || 'secondary'}>
-            {formatEnumLabel(target.status)}
-          </Badge>
-        ),
+        render: (target: CampaignTarget) => <TargetStatus target={target} />,
       },
       {
         header: translate('engagement'),
@@ -142,9 +171,14 @@ export default function OutreachCampaignTargetsTable({
         header: translate('status'),
         key: 'status',
         render: (target: CampaignTarget) => (
-          <Badge variant={targetStatusVariants[target.status] || 'secondary'}>
-            {formatEnumLabel(target.status)}
-          </Badge>
+          <div className="flex flex-col items-start gap-1">
+            <TargetStatus target={target} />
+            {target.errorMessage && (
+              <InlineMessage as="span" role="none" tone="error">
+                {target.errorMessage}
+              </InlineMessage>
+            )}
+          </div>
         ),
       },
       {

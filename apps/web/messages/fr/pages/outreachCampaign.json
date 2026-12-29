@@ -68,7 +68,14 @@
     "viewReply": "Voir la réponse",
     "recipient": "Destinataire",
     "dmMessage": "Message privé",
-    "sentAt": "Envoyé le"
+    "sentAt": "Envoyé le",
+    "skipReasons": {
+      "campaign_paused": "La séquence était en pause",
+      "content_too_old": "La publication date de plus de {days} jours",
+      "dm_not_allowed": "N’accepte pas les messages",
+      "manual_skip": "Ignoré manuellement",
+      "user_not_found": "Compte introuvable"
+    }
   },
   "wizard": {
     "back": "Retour",
