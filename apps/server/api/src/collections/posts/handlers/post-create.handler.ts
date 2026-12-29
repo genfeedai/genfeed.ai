@@ -331,13 +331,9 @@ export async function createPost({
     value: (data.id as string).toString(),
   });
 
-  // Video uploads go through the async file queue immediately so YouTube's
-  // native publishAt timer can schedule them. Image / carousel Community posts
-  // publish via YouTubePublisherService when their scheduled time arrives.
   if (
     requestedExecutionState !== TargetExecutionState.DRAFT &&
-    domainPlatform === CredentialPlatform.YOUTUBE &&
-    data.category !== PostCategory.IMAGE
+    domainPlatform === CredentialPlatform.YOUTUBE
   ) {
     dependencies.postsService.handleYoutubePost(data).catch((error) => {
       dependencies.loggerService.error(

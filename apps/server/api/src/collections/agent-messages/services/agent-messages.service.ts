@@ -19,7 +19,7 @@ import {
   type AuthorizedAgentArtifactWrite,
   authorizeAgentArtifactWrite,
 } from '@api/shared/utils/agent-artifact-reference-write.util';
-import type { AgentMessageRole } from '@genfeedai/contracts';
+import { AgentMessageRole } from '@genfeedai/contracts';
 import type {
   AgentArtifactReference,
   ResolvedAgentArtifactReference,
@@ -111,7 +111,54 @@ export class AgentMessagesService extends BaseService<
     super(prisma, 'agentMessage', logger);
   }
 
-  private async prepareMessageData(dto: AddMessageDto) {
+  /**
+   * A run can replace a draft it made earlier in the same turn, which deletes
+   * the first one. Its reply then links only what is left. Every other link
+   * still has to pass the authorization below.
+   */
+  private async withoutDeletedPosts(
+    dto: AddMessageDto,
+  ): Promise<AddMessageDto> {
+    const inMetadata = dto.metadata?.artifactReferences;
+    const metadataLinks: AgentArtifactReference[] = Array.isArray(inMetadata)
+      ? inMetadata
+      : [];
+    const postIds = [...(dto.artifactReferences ?? []), ...metadataLinks]
+      .filter((link) => link?.kind === 'post')
+      .map((link) => link.recordId);
+    if (dto.role !== AgentMessageRole.ASSISTANT || !postIds.length) return dto;
+
+    const deleted = await this.prisma.post.findMany({
+      select: { id: true },
+      where: scopedWhere(dto.organizationId, {
+        ...(dto.brandId ? { brandId: dto.brandId } : {}),
+        id: { in: postIds },
+        isDeleted: true,
+      }),
+    });
+    if (!deleted.length) return dto;
+
+    const deletedIds = new Set(deleted.map((post) => post.id));
+    const isLeft = (link: AgentArtifactReference) =>
+      link?.kind !== 'post' || !deletedIds.has(link.recordId);
+    return {
+      ...dto,
+      ...(dto.artifactReferences
+        ? { artifactReferences: dto.artifactReferences.filter(isLeft) }
+        : {}),
+      ...(metadataLinks.length
+        ? {
+            metadata: {
+              ...dto.metadata,
+              artifactReferences: metadataLinks.filter(isLeft),
+            },
+          }
+        : {}),
+    };
+  }
+
+  private async prepareMessageData(message: AddMessageDto) {
+    const dto = await this.withoutDeletedPosts(message);
     const { room, activeRunId, ...rest } = dto;
     const artifactWrite = await authorizeAgentArtifactWrite({
       authorizer: this.agentArtifactReferenceService,
@@ -142,7 +189,7 @@ export class AgentMessagesService extends BaseService<
       isLegacyArtifactReferenceEligible: false,
     } as unknown as Partial<AgentMessageDocument>;
 
-    return { activeRunId, messageData };
+    return { activeRunId, messageData, metadata: dto.metadata };
   }
 
   /** Authorize artifacts before taking the execution and wallet locks. */
@@ -150,12 +197,12 @@ export class AgentMessagesService extends BaseService<
     dto: AddMessageDto,
     id: string,
   ): Promise<AgentReplySettlement['write']> {
-    const { messageData } = await this.prepareMessageData(dto);
+    const { messageData, metadata } = await this.prepareMessageData(dto);
     return async (tx, creditsRemaining) => {
       const data = this.normalizeData({
         ...messageData,
         id,
-        metadata: { ...dto.metadata, creditsRemaining },
+        metadata: { ...metadata, creditsRemaining },
       }) as Prisma.AgentMessageUncheckedCreateInput;
       // The reservation is stable across concurrent deliveries of this round.
       const inserted = await tx.agentMessage.createMany({
