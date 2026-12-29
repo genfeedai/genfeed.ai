@@ -1,6 +1,6 @@
 import { Writable } from 'node:stream';
+import { asConfigService } from '@libs/config/config.mock';
 import { LoggerService } from '@libs/logger/logger.service';
-import type { ConfigService } from '@mcp/config/config.service';
 import { BaseApiClient } from '@mcp/services/client/base-api-client';
 import type { ClientService } from '@mcp/services/client.service';
 import { logMcpFailure } from '@mcp/services/mcp-failure-log.util';
@@ -86,7 +86,7 @@ function buildApiClient(logger: LoggerService, status: number, marker: string) {
           axios.create({ ...defaults, adapter: http.defaults.adapter }),
       },
     } as unknown as HttpService,
-    { get: () => undefined } as unknown as ConfigService,
+    asConfigService({ get: () => undefined }),
   );
 }
 
