@@ -16,6 +16,10 @@ import { PERSONAL_SETTINGS_ANCHOR } from '@/config/personal-settings-anchor';
 
 const STATUS_POLL_MS = 2_000;
 
+/** The code opens below the button, often past the edge of the window. */
+const bringIntoView = (code: HTMLDivElement | null) =>
+  code?.scrollIntoView?.({ block: 'nearest' });
+
 /**
  * Settings → Personal: sign the phone app in by scanning a one-time code. The
  * phone that scans it shows a number, and nothing is signed in until the
@@ -173,6 +177,7 @@ export default function SettingsPhoneSignInCard() {
         <div
           className="ph-no-capture flex flex-col items-start gap-3"
           data-sentry-block=""
+          ref={bringIntoView}
         >
           <QRCodeSVG
             marginSize={4}

@@ -133,11 +133,13 @@ export default function Scan() {
         <Text accessibilityRole="header" style={styles.title}>
           Scan the code on your computer
         </Text>
-        <CameraView
-          barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-          onBarcodeScanned={({ data }) => void handleScan(data)}
-          style={styles.camera}
-        />
+        <View style={styles.frame}>
+          <CameraView
+            barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+            onBarcodeScanned={({ data }) => void handleScan(data)}
+            style={styles.camera}
+          />
+        </View>
         <Text
           accessibilityRole={error ? 'alert' : undefined}
           style={styles.help}
@@ -173,14 +175,15 @@ export default function Scan() {
 const createStyles = (colors: NativeThemeColors) =>
   StyleSheet.create({
     back: { alignSelf: 'flex-start', padding: 12 },
-    camera: {
+    camera: { inset: 0, position: 'absolute' },
+    container: { backgroundColor: colors.bgPrimary, flex: 1 },
+    content: { flex: 1, gap: 24, justifyContent: 'center', padding: 24 },
+    frame: {
       aspectRatio: 1,
       borderRadius: borderRadius.xxl,
       overflow: 'hidden',
       width: '100%',
     },
-    container: { backgroundColor: colors.bgPrimary, flex: 1 },
-    content: { flex: 1, gap: 24, justifyContent: 'center', padding: 24 },
     help: {
       color: colors.textMuted,
       fontSize: 16,

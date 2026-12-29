@@ -63,6 +63,22 @@ describe('SettingsPhoneSignInCard', () => {
     vi.useRealTimers();
   });
 
+  it('brings the code into view once', async () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      await showCode();
+      const qr = await screen.findByTitle(
+        'QR code that signs the Genfeed app in',
+      );
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(scrollIntoView).toHaveBeenCalledTimes(1);
+      expect(scrollIntoView.mock.contexts[0].contains(qr)).toBe(true);
+    } finally {
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    }
+  });
+
   it('signs the phone in with the number the person picks', async () => {
     await showCode();
     const qr = await screen.findByTitle(
