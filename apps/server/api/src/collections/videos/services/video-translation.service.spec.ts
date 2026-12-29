@@ -1,4 +1,10 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import {
+  isVersionRelation,
+  orderVersionHistory,
+  resolveActiveVersionId,
+  type VersionHistoryRow,
+} from '@api/collections/ingredients/utils/ingredient-version-history.util';
 import type { MetadataService } from '@api/collections/metadata/services/metadata.service';
 import type { AvatarVideoBillingService } from '@api/collections/videos/services/avatar-video-billing.service';
 import { VideoTranslationService } from '@api/collections/videos/services/video-translation.service';
@@ -175,6 +181,40 @@ describe('VideoTranslationService', () => {
       { externalId: 'heygen-translation:fr', isByok: false },
     ]);
     expect(context.failed).toEqual([]);
+  });
+
+  it('leaves the original as the active version of its history', async () => {
+    const { videos } = await context.service.translateVideo(user, 'video-1', {
+      languages: ['es'],
+    });
+
+    const original: VersionHistoryRow = {
+      activeVersionId: null,
+      createdAt: new Date('2026-12-28T10:00:00Z'),
+      id: 'video-1',
+      parentId: null,
+      relationKind: null,
+      version: 1,
+    };
+    const history = [
+      original,
+      ...videos
+        .filter(({ relationKind }) => isVersionRelation(relationKind))
+        .map(({ id, parentId, relationKind }) => ({
+          ...original,
+          createdAt: new Date('2026-12-29T10:00:00Z'),
+          id,
+          parentId,
+          relationKind,
+        })),
+    ];
+    expect(videos).toHaveLength(1);
+    expect(
+      resolveActiveVersionId(
+        orderVersionHistory(history),
+        original.activeVersionId,
+      ),
+    ).toBe('video-1');
   });
 
   it('refuses before funding any language when video generation is off', async () => {

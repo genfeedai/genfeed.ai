@@ -8,31 +8,31 @@ import {
   PageScope,
 } from '@genfeedai/contracts';
 import type { FilterMenuFacet } from '@genfeedai/props/ui/forms/filter-menu.props';
-import type { LibraryElement } from '@services/content/library-elements.service';
 import Card from '@ui/card/Card';
 import SearchField from '@ui/content/search-field/SearchField';
 import Container from '@ui/layout/container/Container';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import AutoPagination from '@ui/navigation/pagination/auto-pagination/AutoPagination';
-import Pagination from '@ui/navigation/pagination/Pagination';
 import { Button } from '@ui/primitives/button';
 import { Plus } from 'lucide-react';
 import dynamic from 'next/dynamic';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useRef, useState } from 'react';
 import type { CharacterLifecycleSession } from '@/props/characters/characters-page.props';
-import type { ElementDialogSession } from '@/props/characters/library-elements.props';
+import type {
+  ElementDialogSession,
+  ReferenceRow,
+} from '@/props/characters/library-elements.props';
 
 import CharacterAvailabilityDialog from './character-availability-dialog';
 import CharacterCreateDialog from './character-create-dialog';
 import CharacterReferencesDialog from './character-references-dialog';
-import CharactersTable from './characters-table';
 import ElementDialog from './element-dialog';
-import ElementsTable from './elements-table';
+import ReferencesTable from './references-table';
 import { useCharactersPage } from './use-characters-page';
 import { useLibraryElements } from './use-library-elements';
+import { useReferencesList } from './use-references-list';
 
 const CharacterDeleteDialog = dynamic(
   () => import('./character-delete-dialog'),
@@ -66,10 +66,8 @@ export default function LibraryCharactersPage({
   const [elementDialog, setElementDialog] = useState<ElementDialogSession>();
   const elementSessions = useRef(0);
   const appliedSearch = search.trim().replace(LEADING_AT, '');
-  const { replace } = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const elementControls = useLibraryElements(kinds, appliedSearch);
+  const elementControls = useLibraryElements();
+  const list = useReferencesList(scope, kinds, appliedSearch);
   const {
     applyReferences,
     approve,
@@ -79,8 +77,6 @@ export default function LibraryCharactersPage({
     candidate,
     canManageCharacter,
     canManageSharing,
-    characters,
-    pageTotals,
     create,
     createCharacter,
     discardCandidate,
@@ -88,33 +84,29 @@ export default function LibraryCharactersPage({
     isCreateDialogOpen,
     isCreating,
     isGenerating,
-    isLoading,
     openCreateDialog,
     refreshCharacters,
     setIsCreateDialogOpen,
     step,
-  } = useCharactersPage(scope, appliedSearch);
+  } = useCharactersPage(scope);
 
-  const showCharacters = kinds.length === 0 || kinds.includes('CHARACTER');
-  const showElements =
-    kinds.length === 0 || kinds.some((kind) => kind !== 'CHARACTER');
-  // A new search can leave the URL page past the last page of its results.
+  // A new search or type can leave the URL past the last page of its results.
   const changeSearch = (value: string) => {
     setSearch(value);
-    const params = new URLSearchParams(searchParams);
-    if (!params.has('page')) {
-      return;
-    }
-    params.delete('page');
-    const query = params.toString();
-    replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+    list.resetPage();
+  };
+  const changeKinds = (nextKinds: LibraryElementKind[]) => {
+    setKinds(nextKinds);
+    list.resetPage();
   };
   const typeFacets: FilterMenuFacet[] = [
     {
       key: 'type',
       label: translateElements('filters.type'),
       onChange: (values) =>
-        setKinds(LIBRARY_ELEMENT_KINDS.filter((kind) => values.includes(kind))),
+        changeKinds(
+          LIBRARY_ELEMENT_KINDS.filter((kind) => values.includes(kind)),
+        ),
       options: LIBRARY_ELEMENT_KINDS.map((kind) => ({
         label: translateElements(`kinds.${kind}`),
         value: kind,
@@ -123,7 +115,7 @@ export default function LibraryCharactersPage({
       values: kinds,
     },
   ];
-  const openElementDialog = (element?: LibraryElement) => {
+  const openElementDialog = (element?: ReferenceRow) => {
     elementSessions.current += 1;
     setElementDialog({ element, id: elementSessions.current });
   };
@@ -133,12 +125,20 @@ export default function LibraryCharactersPage({
       current?.id === sessionId ? undefined : current,
     );
 
+  const removeElement = async (element: ReferenceRow) => {
+    if (await elementControls.remove(element)) {
+      list.leaveEmptiedPage();
+    }
+  };
+
+  // The character is merged away or deleted, so its row is gone.
   const finishLifecycle = () => {
     setLifecycle(undefined);
+    list.leaveEmptiedPage();
     void refreshCharacters();
   };
 
-  const referencesCharacter = characters.find(
+  const referencesCharacter = list.references.find(
     (character) => character.id === referencesCharacterId,
   );
 
@@ -165,13 +165,16 @@ export default function LibraryCharactersPage({
             placeholder={translateElements('filters.searchPlaceholder')}
             value={search}
           >
-            <FilterMenu
-              clearLabel={translateElements('filters.clear')}
-              facets={typeFacets}
-              isAttached
-              label={translateElements('filters.type')}
-              onClear={() => setKinds([])}
-            />
+            {/* The organization page lists characters only. */}
+            {isOrganizationScope ? null : (
+              <FilterMenu
+                clearLabel={translateElements('filters.clear')}
+                facets={typeFacets}
+                isAttached
+                label={translateElements('filters.type')}
+                onClear={() => changeKinds([])}
+              />
+            )}
           </SearchField>
         }
         right={
@@ -187,92 +190,48 @@ export default function LibraryCharactersPage({
                 </Button>
               }
               secondaryActions={
-                !isLoading && (characters.length > 0 || appliedSearch) ? (
-                  <Button
-                    onClick={openCreateDialog}
-                    variant={ButtonVariant.SECONDARY}
-                    withWrapper={false}
-                  >
-                    <Plus /> {translate('create.title')}
-                  </Button>
-                ) : null
+                <Button
+                  onClick={openCreateDialog}
+                  variant={ButtonVariant.SECONDARY}
+                  withWrapper={false}
+                >
+                  <Plus /> {translate('create.title')}
+                </Button>
               }
             />
           )
         }
       >
-        <div className="flex flex-col gap-8">
-          {showCharacters ? (
-            <section className="flex flex-col gap-3">
-              {showElements ? (
-                <h2 className="text-sm font-semibold">
-                  {translate('list.title')}
-                </h2>
-              ) : null}
-              <CharactersTable
-                canManageCharacter={canManageCharacter}
-                canManageSharing={canManageSharing}
-                characters={characters}
-                isFiltered={Boolean(appliedSearch)}
-                isLoading={isLoading}
-                onCreate={
-                  isOrganizationScope || appliedSearch
-                    ? undefined
-                    : openCreateDialog
-                }
-                onManageAvailability={availabilityControls.open}
-                onManageReferences={(character) =>
-                  setReferencesCharacterId(character.id)
-                }
-                onMerge={(character) =>
-                  setLifecycle({ action: 'merge', character })
-                }
-                onRemove={(character) =>
-                  setLifecycle({ action: 'remove', character })
-                }
-              />
-              {!isLoading && characters.length > 0 ? (
-                <AutoPagination
-                  showTotal
-                  totalLabel={translateTotal('characters', {
-                    count: pageTotals.totalDocs,
-                  })}
-                  totals={pageTotals}
-                />
-              ) : null}
-            </section>
-          ) : null}
-          {showElements && !isOrganizationScope ? (
-            <section className="flex flex-col gap-3">
-              {showCharacters ? (
-                <h2 className="text-sm font-semibold">
-                  {translateElements('title')}
-                </h2>
-              ) : null}
-              <ElementsTable
-                elements={elementControls.elements}
-                isFiltered={Boolean(appliedSearch) || kinds.length > 0}
-                isLoadFailed={elementControls.isLoadFailed}
-                isLoading={elementControls.isLoading}
-                onCreate={() => openElementDialog()}
-                onEdit={openElementDialog}
-                onRemove={(element) => {
-                  void elementControls.remove(element);
-                }}
-                onRetry={elementControls.retry}
-              />
-              {elementControls.elements.length > 0 ? (
-                <Pagination
-                  currentPage={elementControls.currentPage}
-                  onPageChange={elementControls.setPage}
-                  totalItems={elementControls.pageTotals.totalDocs}
-                  totalLabel={translateTotal('elements', {
-                    count: elementControls.pageTotals.totalDocs,
-                  })}
-                  totalPages={elementControls.pageTotals.totalPages}
-                />
-              ) : null}
-            </section>
+        <div className="flex flex-col gap-3">
+          <ReferencesTable
+            canManageCharacter={canManageCharacter}
+            canManageSharing={canManageSharing}
+            isFiltered={Boolean(appliedSearch) || kinds.length > 0}
+            isLoadFailed={list.isLoadFailed}
+            isLoading={list.isLoading}
+            onEditElement={openElementDialog}
+            onManageAvailability={availabilityControls.open}
+            onManageReferences={(character) =>
+              setReferencesCharacterId(character.id)
+            }
+            onMerge={(character) =>
+              setLifecycle({ action: 'merge', character })
+            }
+            onRemove={(character) =>
+              setLifecycle({ action: 'remove', character })
+            }
+            onRemoveElement={removeElement}
+            onRetry={list.retry}
+            references={list.references}
+          />
+          {list.references.length > 0 ? (
+            <AutoPagination
+              showTotal
+              totalLabel={translateTotal('references', {
+                count: list.pageTotals.totalDocs,
+              })}
+              totals={list.pageTotals}
+            />
           ) : null}
         </div>
       </Container>

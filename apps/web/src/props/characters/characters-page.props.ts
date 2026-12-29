@@ -8,8 +8,8 @@ import type {
   CharacterReferenceItem,
   GrantableOrganization,
   IIngredient,
-  IPageTotals,
 } from '@genfeedai/contracts/interfaces';
+import type { ReferenceRow } from './library-elements.props';
 
 interface CharacterBrandOption {
   id: string;
@@ -49,7 +49,6 @@ interface CharacterAvailabilityControls {
 }
 
 export interface CharactersPageState {
-  pageTotals: IPageTotals;
   approve: {
     availability: CharacterAvailabilityDraft;
     handle: string;
@@ -68,7 +67,6 @@ export interface CharactersPageState {
   candidate: BrandCharacterCandidate | null;
   canManageCharacter: (character: BrandCharacterListItem) => boolean;
   canManageSharing: boolean;
-  characters: BrandCharacterListItem[];
   create: {
     description: string;
     isNonHumanoid: boolean;
@@ -84,33 +82,17 @@ export interface CharactersPageState {
   isCreateDialogOpen: boolean;
   isCreating: boolean;
   isGenerating: boolean;
-  isLoading: boolean;
   openCreateDialog: () => void;
   refreshCharacters: () => Promise<void>;
   setIsCreateDialogOpen: (isOpen: boolean) => void;
   step: BrandCharacterSheetStep;
 }
 
-export interface CharactersTableProps {
-  /** A search or kind filter is on, so empty means "no match", not "none yet". */
-  isFiltered?: boolean;
-  /** Whether the selected brand may manage the character; defaults to every non-granted one. */
-  canManageCharacter?: (character: BrandCharacterListItem) => boolean;
-  canManageSharing: boolean;
-  characters: BrandCharacterListItem[];
-  isLoading: boolean;
-  onCreate?: () => void;
-  onManageAvailability: (character: BrandCharacterListItem) => void;
-  onManageReferences: (character: BrandCharacterListItem) => void;
-  onMerge: (character: BrandCharacterListItem) => void;
-  onRemove: (character: BrandCharacterListItem) => void;
-}
-
-export interface CharacterPictureStripProps {
-  character: BrandCharacterListItem;
+export interface ReferencePictureStripProps {
+  reference: ReferenceRow;
   ingredients: ReadonlyMap<string, IIngredient>;
   /** Left out when the viewer may not change the pictures. */
-  onAdd?: (character: BrandCharacterListItem) => void;
+  onAdd?: (reference: ReferenceRow) => void;
 }
 
 /** The dialog a row's menu opened, and for which character. */

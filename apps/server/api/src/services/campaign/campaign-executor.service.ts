@@ -465,10 +465,11 @@ export class CampaignExecutorService implements OnModuleInit {
   }> {
     const [campaign, target] = await Promise.all([
       this.campaignsService.findOneById(state.campaignId, state.organizationId),
-      this.campaignTargetsService.findOne({
-        id: state.targetId,
-        organizationId: state.organizationId,
-      }),
+      this.campaignTargetsService.findById(
+        state.targetId,
+        state.organizationId,
+        state.campaignId,
+      ),
     ]);
     if (!campaign) throw new Error(`Campaign ${state.campaignId} not found`);
     if (!target) throw new Error(`Campaign target ${state.targetId} not found`);
@@ -521,10 +522,11 @@ export class CampaignExecutorService implements OnModuleInit {
     state: CampaignReplyWorkflowState,
     error: string,
   ): Promise<void> {
-    const target = await this.campaignTargetsService.findOne({
-      id: state.targetId,
-      organizationId: state.organizationId,
-    });
+    const target = await this.campaignTargetsService.findById(
+      state.targetId,
+      state.organizationId,
+      state.campaignId,
+    );
     await this.campaignTargetsService.markAsFailed(
       state.targetId,
       state.organizationId,

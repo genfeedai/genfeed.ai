@@ -7,7 +7,7 @@ import {
 } from '@contexts/ui/context-sidebar-context';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import CharactersTable from './characters-table';
+import ReferencesTable from './references-table';
 
 vi.mock('next/image', () => ({
   default: ({ alt, src }: { alt: string; src: string }) => (
@@ -17,9 +17,8 @@ vi.mock('next/image', () => ({
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
-  const translate = translateFromCatalog('common.settings.characters');
   return {
-    useTranslations: () => translate,
+    useTranslations: (namespace: string) => translateFromCatalog(namespace),
   };
 });
 
@@ -58,7 +57,7 @@ function readMenu(name: string) {
   return screen.getAllByRole('menuitem').map((item) => item.textContent);
 }
 
-describe('CharactersTable', () => {
+describe('ReferencesTable', () => {
   beforeEach(() => {
     mocks.ingredients = new Map();
   });
@@ -74,22 +73,24 @@ describe('CharactersTable', () => {
       ],
     ]);
     render(
-      <CharactersTable
+      <ReferencesTable
         canManageSharing={false}
-        characters={[
+        references={[
           {
             avatarIngredientId: 'img-1',
             id: 'p1',
+            kind: 'CHARACTER' as const,
             label: 'Anna',
             referenceIngredientIds: ['img-1', 'img-2'],
           },
         ]}
         isLoading={false}
-        onCreate={vi.fn()}
+        onEditElement={vi.fn()}
         onManageAvailability={vi.fn()}
         onManageReferences={vi.fn()}
         onMerge={vi.fn()}
         onRemove={vi.fn()}
+        onRemoveElement={vi.fn()}
       />,
     );
 
@@ -103,63 +104,65 @@ describe('CharactersTable', () => {
     ).not.toHaveAttribute('data-src');
   });
 
-  it('renders the empty state with a CTA when there are no characters', () => {
-    const onCreate = vi.fn();
+  it('says the list is empty when there are no references', () => {
     render(
-      <CharactersTable
+      <ReferencesTable
         canManageSharing={false}
-        characters={[]}
         isLoading={false}
-        onCreate={onCreate}
+        onEditElement={vi.fn()}
         onManageAvailability={vi.fn()}
         onManageReferences={vi.fn()}
         onMerge={vi.fn()}
         onRemove={vi.fn()}
+        onRemoveElement={vi.fn()}
+        references={[]}
       />,
     );
 
-    fireEvent.click(screen.getByText('New character'));
-    expect(onCreate).toHaveBeenCalledTimes(1);
-    expect(screen.getByText('No characters yet')).toBeInTheDocument();
+    expect(screen.getByText('No references yet')).toBeInTheDocument();
   });
 
   it('says nothing matches when a search leaves the list empty', () => {
     render(
-      <CharactersTable
+      <ReferencesTable
         canManageSharing={false}
-        characters={[]}
+        references={[]}
         isFiltered
         isLoading={false}
+        onEditElement={vi.fn()}
         onManageAvailability={vi.fn()}
         onManageReferences={vi.fn()}
         onMerge={vi.fn()}
         onRemove={vi.fn()}
+        onRemoveElement={vi.fn()}
       />,
     );
 
-    expect(screen.getByText('No characters match')).toBeInTheDocument();
-    expect(screen.queryByText('No characters yet')).not.toBeInTheDocument();
+    expect(screen.getByText('No references match')).toBeInTheDocument();
+    expect(screen.queryByText('No references yet')).not.toBeInTheDocument();
   });
 
   it('renders a row per character with avatar and handle', () => {
     render(
-      <CharactersTable
+      <ReferencesTable
         canManageSharing={false}
+        onEditElement={vi.fn()}
         onManageAvailability={vi.fn()}
         onManageReferences={vi.fn()}
         onMerge={vi.fn()}
         onRemove={vi.fn()}
-        characters={[
+        onRemoveElement={vi.fn()}
+        references={[
           {
             avatarIngredientId: 'img-1',
             handle: 'anna',
             id: 'p1',
+            kind: 'CHARACTER' as const,
             label: 'Anna',
             referenceIngredientIds: ['img-1'],
           },
         ]}
         isLoading={false}
-        onCreate={vi.fn()}
       />,
     );
 
@@ -169,18 +172,29 @@ describe('CharactersTable', () => {
 
   it('links each row to the Library filtered to that character', () => {
     render(
-      <CharactersTable
+      <ReferencesTable
         canManageSharing={false}
-        characters={[
-          { id: 'p1', label: 'Anna', referenceIngredientIds: [] },
-          { id: 'p2', label: 'Vincent', referenceIngredientIds: [] },
+        references={[
+          {
+            id: 'p1',
+            kind: 'CHARACTER' as const,
+            label: 'Anna',
+            referenceIngredientIds: [],
+          },
+          {
+            id: 'p2',
+            kind: 'CHARACTER' as const,
+            label: 'Vincent',
+            referenceIngredientIds: [],
+          },
         ]}
         isLoading={false}
-        onCreate={vi.fn()}
+        onEditElement={vi.fn()}
         onManageAvailability={vi.fn()}
         onManageReferences={vi.fn()}
         onMerge={vi.fn()}
         onRemove={vi.fn()}
+        onRemoveElement={vi.fn()}
       />,
     );
 
@@ -206,12 +220,13 @@ describe('CharactersTable', () => {
       ]),
     );
     render(
-      <CharactersTable
+      <ReferencesTable
         canManageSharing={false}
-        characters={[
+        references={[
           {
             avatarIngredientId: 'img-1',
             id: 'p1',
+            kind: 'CHARACTER' as const,
             label: 'Anna',
             referenceIngredientIds: [
               'img-1',
@@ -224,11 +239,12 @@ describe('CharactersTable', () => {
           },
         ]}
         isLoading={false}
-        onCreate={vi.fn()}
+        onEditElement={vi.fn()}
         onManageAvailability={vi.fn()}
         onManageReferences={vi.fn()}
         onMerge={vi.fn()}
         onRemove={vi.fn()}
+        onRemoveElement={vi.fn()}
       />,
     );
 
@@ -240,17 +256,23 @@ describe('CharactersTable', () => {
 
   it('opens the pictures from the add tile', () => {
     const onManageReferences = vi.fn();
-    const anna = { id: 'p1', label: 'Anna', referenceIngredientIds: [] };
+    const anna = {
+      id: 'p1',
+      kind: 'CHARACTER' as const,
+      label: 'Anna',
+      referenceIngredientIds: [],
+    };
     render(
-      <CharactersTable
+      <ReferencesTable
         canManageSharing={false}
-        characters={[anna]}
+        references={[anna]}
         isLoading={false}
-        onCreate={vi.fn()}
+        onEditElement={vi.fn()}
         onManageAvailability={vi.fn()}
         onManageReferences={onManageReferences}
         onMerge={vi.fn()}
         onRemove={vi.fn()}
+        onRemoveElement={vi.fn()}
       />,
     );
 
@@ -265,20 +287,22 @@ describe('CharactersTable', () => {
     const anna = {
       handle: 'anna',
       id: 'p1',
+      kind: 'CHARACTER' as const,
       label: 'Anna',
       referenceIngredientIds: ['img-1'],
     };
     render(
       <ContextSidebarProvider>
-        <CharactersTable
+        <ReferencesTable
           canManageSharing={false}
-          characters={[anna]}
+          references={[anna]}
           isLoading={false}
-          onCreate={vi.fn()}
+          onEditElement={vi.fn()}
           onManageAvailability={vi.fn()}
           onManageReferences={onManageReferences}
           onMerge={vi.fn()}
           onRemove={vi.fn()}
+          onRemoveElement={vi.fn()}
         />
         <ContextSidebarOutlet testId="rail" />
       </ContextSidebarProvider>,
@@ -302,20 +326,23 @@ describe('CharactersTable', () => {
     const anna = {
       handle: 'anna',
       id: 'p1',
+      kind: 'CHARACTER' as const,
       label: 'Anna',
       referenceIngredientIds: [],
     };
     render(
       <ContextSidebarProvider>
-        <CharactersTable
+        <ReferencesTable
           canManageCharacter={() => false}
           canManageSharing
-          characters={[anna]}
+          references={[anna]}
           isLoading={false}
+          onEditElement={vi.fn()}
           onManageAvailability={vi.fn()}
           onManageReferences={vi.fn()}
           onMerge={vi.fn()}
           onRemove={vi.fn()}
+          onRemoveElement={vi.fn()}
         />
         <ContextSidebarOutlet testId="rail" />
       </ContextSidebarProvider>,
@@ -341,5 +368,57 @@ describe('CharactersTable', () => {
       rail.queryByRole('button', { name: 'Add pictures of Anna' }),
     ).toBeNull();
     expect(rail.getByText('Assets of p1')).toBeVisible();
+  });
+
+  it('shows an element beside a character and edits or removes it', () => {
+    const loft = {
+      avatarIngredientId: 'img-1',
+      description: 'Bright loft',
+      handle: 'loft-studio',
+      id: 'el-1',
+      kind: 'LOCATION' as const,
+      label: 'Loft studio',
+      referenceIngredientIds: ['img-1'],
+    };
+    const edited: unknown[] = [];
+    const removed: unknown[] = [];
+    render(
+      <ContextSidebarProvider>
+        <ReferencesTable
+          canManageSharing
+          isLoading={false}
+          onEditElement={(element) => edited.push(element)}
+          onManageAvailability={vi.fn()}
+          onManageReferences={vi.fn()}
+          onMerge={vi.fn()}
+          onRemove={vi.fn()}
+          onRemoveElement={(element) => removed.push(element)}
+          references={[
+            {
+              id: 'p1',
+              kind: 'CHARACTER',
+              label: 'Anna',
+              referenceIngredientIds: [],
+            },
+            loft,
+          ]}
+        />
+        <ContextSidebarOutlet testId="rail" />
+      </ContextSidebarProvider>,
+    );
+
+    expect(screen.getByText('Character')).toBeInTheDocument();
+    expect(screen.getByText('Location')).toBeInTheDocument();
+    expect(readMenu('Loft studio')).toEqual(['Edit', 'Remove']);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Edit' }));
+    readMenu('Loft studio');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
+    expect(edited).toEqual([loft]);
+    expect(removed).toEqual([loft]);
+
+    fireEvent.click(screen.getByText('@loft-studio'));
+    const rail = within(screen.getByTestId('rail'));
+    expect(rail.getByText('Bright loft')).toBeVisible();
+    expect(rail.queryByText('Assets of el-1')).toBeNull();
   });
 });

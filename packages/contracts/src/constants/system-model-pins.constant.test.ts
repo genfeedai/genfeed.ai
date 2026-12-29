@@ -24,7 +24,6 @@ const UNSEEDED_PINNED_KEYS = [
   'grok-imagine-video-1.5',
   'kling-v2',
   'mureka-9',
-  'openai/whisper',
   'stability-ai/sdxl',
   'victor-upmeet/whisperx',
 ];

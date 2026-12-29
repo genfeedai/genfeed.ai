@@ -8,8 +8,10 @@ import { uniqueViolationIndex } from '@api/shared/utils/unique-violation.util';
 vi.unmock('@genfeedai/prisma');
 
 type Queries = Record<
+  | 'count'
   | 'create'
   | 'createManyAndReturn'
+  | 'deleteMany'
   | 'findMany'
   | 'findUnique'
   | 'groupBy'
@@ -123,26 +125,6 @@ describe('in-memory tables', () => {
     await expect(query(prisma)).rejects.toMatchObject({ code: 'P2002' });
 
     expect(tables.table('post')).toEqual(before);
-  });
-
-  it('finds the rows with none of some related rows', async () => {
-    const tables = createInMemoryTables({
-      relations: {
-        channel: {
-          posts: { from: 'id', isMany: true, table: 'post', to: 'channelId' },
-        },
-      },
-    });
-    for (const id of ['empty', 'live', 'old']) tables.insert('channel', { id });
-    tables.insert('post', { channelId: 'live' });
-    tables.insert('post', { channelId: 'live', isDeleted: true });
-    tables.insert('post', { channelId: 'old', isDeleted: true });
-    const { channel } = createInMemoryPrisma(tables) as Client;
-
-    const rows = await channel.findMany({
-      where: { posts: { none: { isDeleted: false } } },
-    });
-    expect((rows as Row[]).map(({ id }) => id)).toEqual(['empty', 'old']);
   });
 
   it('fills in defaults, stores rows created with their parent, and undoes both', async () => {
@@ -295,6 +277,52 @@ describe('in-memory tables', () => {
       { label: 'second' },
       { label: 'third' },
     ]);
+  });
+
+  it('deletes the rows it finds, and undoes it with its transaction', async () => {
+    const { ids, prisma } = createWorld();
+    const posts = (client: Client) =>
+      client.post.deleteMany({ where: { channel: null } });
+    await expect(
+      prisma.$transaction(async (tx) => {
+        await posts(tx);
+        throw new Error('Stopped');
+      }),
+    ).rejects.toThrow('Stopped');
+    expect(await ids({})).toEqual(['a', 'b', 'c']);
+    await expect(posts(prisma)).resolves.toEqual({ count: 2 });
+    expect(await ids({})).toEqual(['a']);
+  });
+
+  it('answers a list of queries in order', async () => {
+    const { prisma } = createWorld();
+    const { $transaction: runAll } = prisma as unknown as {
+      $transaction: (queries: unknown[]) => Promise<unknown>;
+    };
+    await expect(
+      runAll([prisma.post.count({}), prisma.channel.count({})]),
+    ).resolves.toEqual([3, 1]);
+  });
+
+  it('finds the rows without a related row that matches', async () => {
+    const tables = createInMemoryTables({
+      relations: {
+        channel: {
+          posts: { from: 'id', isMany: true, table: 'post', to: 'channelId' },
+        },
+      },
+    });
+    const { channel } = createInMemoryPrisma(tables) as Client;
+    for (const id of ['live', 'deleted', 'empty'])
+      tables.insert('channel', { id });
+    tables.insert('post', { channelId: 'live' });
+    tables.insert('post', { channelId: 'deleted', isDeleted: true });
+    const without = async (none: Row) =>
+      ((await channel.findMany({ where: { posts: { none } } })) as Row[]).map(
+        ({ id }) => id,
+      );
+    expect(await without({ isDeleted: false })).toEqual(['deleted', 'empty']);
+    expect(await without({})).toEqual(['empty']);
   });
 
   it('returns one page of the rows', async () => {

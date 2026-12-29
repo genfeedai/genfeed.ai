@@ -13,7 +13,11 @@ import { toAudioDataUri } from '@api/services/integrations/replicate/helpers/aud
 import { resolvePredictionTarget } from '@api/services/integrations/replicate/helpers/replicate-prediction-target.util';
 import { ReplicateQuotaCircuitBreaker } from '@api/services/integrations/replicate/helpers/replicate-quota-circuit-breaker';
 import { createPredictionRetryingThrottle } from '@api/services/integrations/replicate/helpers/replicate-throttle-retry.util';
-import { transcribeWithWordTimes } from '@api/services/integrations/replicate/helpers/replicate-word-transcription.util';
+import {
+  type SpeechSegmentation,
+  transcribeSpeech,
+  transcribeWithWordTimes,
+} from '@api/services/integrations/replicate/helpers/replicate-word-transcription.util';
 import {
   canReceiveProviderWebhooks,
   isCloudDeployment,
@@ -770,7 +774,7 @@ export class ReplicateService {
   }
 
   /**
-   * Transcribe audio using Whisper model via Replicate
+   * Transcribe audio using WhisperX via Replicate, in short timed lines by default
    * Supports both URL and buffer inputs
    *
    * @param options - Audio transcription options
@@ -786,6 +790,7 @@ export class ReplicateService {
       };
       language?: string;
       prompt?: string;
+      segmentation?: SpeechSegmentation;
     },
     apiKeyOverride?: string,
   ): Promise<{
@@ -825,72 +830,25 @@ export class ReplicateService {
         audioInput = options.audio.url;
       }
 
-      const input: Record<string, unknown> = {
-        audio: audioInput,
-      };
-
-      // Add optional language parameter (Whisper uses ISO 639-1 codes)
-      if (options.language && options.language !== 'auto') {
-        input.language = options.language;
-      }
-
-      // Add optional prompt parameter for context
-      if (options.prompt) {
-        input.initial_prompt = options.prompt;
-      }
-
-      // Community models require a pinned version; the model endpoint is official-only.
-      const client = this.getClientForRequest(apiKeyOverride);
-      const prediction = await this.observeSubmission(
-        client.predictions.create({
-          input,
-          version:
-            '8099696689d249cf8b122d833c36ac3f75505c666a395ca40ef26f68e7d3d16e',
-        }),
-        apiKeyOverride,
+      const { duration, id, language, segments, text } = await transcribeSpeech(
+        this.getClientForRequest(apiKeyOverride),
+        {
+          audio: audioInput,
+          language: options.language === 'auto' ? undefined : options.language,
+          prompt: options.prompt,
+        },
+        options.segmentation ?? 'lines',
+        (operation) => this.observeSubmission(operation, apiKeyOverride),
       );
-
-      // Wait for the prediction to complete
-      const result = await client.wait(prediction);
-
-      // Parse the Whisper output
-      const output = result.output as {
-        transcription?: string;
-        detected_language?: string;
-        text?: string;
-        language?: string;
-        segments?: Array<{
-          start: number;
-          end: number;
-          text: string;
-          words?: Array<{ start: number; end: number; word: string }>;
-        }>;
-      };
-
-      const text = output.transcription ?? output.text ?? '';
-      const language = output.detected_language ?? output.language ?? 'unknown';
-
-      // Calculate duration from segments if available
-      let duration = 0;
-      if (output.segments && output.segments.length > 0) {
-        const lastSegment = output.segments[output.segments.length - 1];
-        duration = lastSegment.end || 0;
-      }
 
       this.loggerService.log(`${url} completed`, {
         duration,
-        id: result.id,
+        id,
         language,
         textLength: text.length,
       });
 
-      return {
-        confidence: undefined, // Whisper doesn't provide confidence scores
-        duration,
-        language,
-        segments: output.segments,
-        text,
-      };
+      return { duration, language, segments, text };
     } catch (error: unknown) {
       this.loggerService.error(`${url} failed`, error);
       throw error;

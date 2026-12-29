@@ -14,5 +14,6 @@ export * from '@serializers/attributes/organizations/organization.attributes';
 export * from '@serializers/attributes/organizations/organization-apps-report.attributes';
 export * from '@serializers/attributes/organizations/organization-settings.attributes';
 export * from '@serializers/attributes/organizations/organizations-report.attributes';
+export * from '@serializers/attributes/organizations/output-quality.attributes';
 export * from '@serializers/attributes/organizations/publish-pipeline.attributes';
 export * from './brand-font-asset.attributes';
