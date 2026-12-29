@@ -188,6 +188,8 @@ export function useFirstDrafts(): FirstDraftsState {
       if (signal.aborted) return;
       setIsPaymentPending(false);
       setError('payment');
+      const late = 'Payment not credited after checkout';
+      logger.error(late, new Error(late));
     },
     [],
   );

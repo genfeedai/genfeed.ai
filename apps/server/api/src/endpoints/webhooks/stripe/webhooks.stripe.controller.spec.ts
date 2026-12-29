@@ -331,15 +331,17 @@ describe('StripeWebhookController', () => {
     'identity_conflict',
     'identity_ambiguous',
   ] as const)(
-    'acknowledges deterministic %s with one structured warning and keeps the key',
+    'acknowledges deterministic %s with one structured error and keeps the key',
     async (code) => {
-      failWith(new StripeWebhookBillingError(code));
+      const failure = new StripeWebhookBillingError(code);
+      failWith(failure);
 
       await expect(deliver()).resolves.toEqual({ success: true });
 
-      expect(warnings).toEqual([
+      expect(errors).toEqual([
         [
           expect.stringContaining('webhook billing acknowledged'),
+          failure,
           {
             code,
             errorName: 'StripeWebhookBillingError',
@@ -349,7 +351,7 @@ describe('StripeWebhookController', () => {
           },
         ],
       ]);
-      expect(errors).toEqual([]);
+      expect(warnings).toEqual([]);
       expect(releasedKeys).toEqual([]);
       expect(store.get('stripe:webhook:evt_1')?.ttl).toBe(86_400);
     },

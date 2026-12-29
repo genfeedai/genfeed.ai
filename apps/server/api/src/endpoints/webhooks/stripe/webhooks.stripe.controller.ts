@@ -154,10 +154,14 @@ export class StripeWebhookController {
       }
 
       if (mapping.shouldAcknowledge) {
-        this.loggerService.warn(
-          `${url} webhook ${mapping.kind.toLowerCase()} acknowledged`,
-          diagnostics,
-        );
+        const message = `${url} webhook ${mapping.kind.toLowerCase()} acknowledged`;
+        // Stripe never sends a dropped billing event again, so a payment may
+        // be left without its credits or plan.
+        if (mapping.kind === StripeWebhookErrorKind.BILLING) {
+          this.loggerService.error(message, error, diagnostics);
+        } else {
+          this.loggerService.warn(message, diagnostics);
+        }
         return { success: true };
       }
 

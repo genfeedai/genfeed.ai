@@ -31,6 +31,7 @@ import {
   buildScanFunnelProperties,
 } from '@api/endpoints/onboarding/utils/onboarding-funnel-events.util';
 import { buildOnboardingImageBrief } from '@api/endpoints/onboarding/utils/onboarding-image-brief.util';
+import { reportMissingFirstPosts } from '@api/endpoints/onboarding/utils/onboarding-missing-posts.util';
 import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { BrandedGenerationBlockedException } from '@api/helpers/exceptions/branded-generation-blocked/branded-generation-blocked.exception';
@@ -271,12 +272,14 @@ export class OnboardingFirstDraftsService {
           return this.generateOnce(user, brandId, dto, save);
         },
       );
-      if (didGenerate)
+      if (didGenerate) {
+        reportMissingFirstPosts(this.loggerService, brandId, result);
         this.captureFunnel(
           user,
           ONBOARDING_DRAFTS_GENERATED_EVENT,
           buildDraftsFunnelProperties(result, options),
         );
+      }
       return result;
     } catch (error: unknown) {
       if (didGenerate)

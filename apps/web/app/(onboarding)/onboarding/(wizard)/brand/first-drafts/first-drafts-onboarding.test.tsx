@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { logger } from '@services/core/logger.service';
 import '@testing-library/jest-dom/vitest';
 import { MemberRole } from '@genfeedai/contracts';
 import { ONBOARDING_CAMPAIGN_IMAGE_SLOTS } from '@genfeedai/contracts/constants';
@@ -1596,6 +1597,10 @@ describe('FirstDraftsOnboarding', () => {
             'Your payment is going through and your credits are not in yet. Try again in a moment.',
           ),
         ).toBeInTheDocument();
+        expect(logger.error).toHaveBeenCalledWith(
+          'Payment not credited after checkout',
+          expect.any(Error),
+        );
         expect(mocks.generateDrafts).not.toHaveBeenCalled();
         mocks.isNeverPaid = false;
         fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
