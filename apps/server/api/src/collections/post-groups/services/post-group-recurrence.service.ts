@@ -5,7 +5,7 @@ import { PostGroupsService } from '@api/collections/post-groups/services/post-gr
 import { scopedWhere } from '@api/index';
 import { PostApproverRequiredException } from '@api/publish-approvals/publish-approval-permission';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { ReleaseStatus } from '@genfeedai/contracts';
+import { ReleaseStatus, TargetExecutionState } from '@genfeedai/contracts';
 import {
   previewRecurrenceOccurrences,
   type RecurrencePreviewInput,
@@ -124,8 +124,12 @@ export class PostGroupRecurrenceService {
           userId,
           row.id,
         );
-        // A channel can refuse a post that stays paused without an error.
-        if (release.status !== ReleaseStatus.PAUSED) resumed.push(row);
+        // A channel can refuse its post, which stays paused without an error.
+        const isPartlyPaused = release.targets?.some(
+          ({ executionState }) =>
+            executionState === TargetExecutionState.PAUSED,
+        );
+        if (!isPartlyPaused) resumed.push(row);
       } catch (error: unknown) {
         const nextStep =
           error instanceof OpenApprovalConflictException

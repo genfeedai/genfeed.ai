@@ -71,7 +71,7 @@ describe('PostGroupRecurrenceService', () => {
   /** The releases with a post that still waits for approval. */
   let waiting: Set<string>;
   let refusal: Error;
-  /** The releases whose channel refuses the post, so it stays paused. */
+  /** The releases whose first channel refuses its post, so it stays paused. */
   let stuck: Set<string>;
 
   const group = (id: string, fields: Partial<Group> = {}): Group => ({
@@ -194,13 +194,13 @@ describe('PostGroupRecurrenceService', () => {
         move(id, [TargetExecutionState.SCHEDULED], TargetExecutionState.PAUSED),
       resume: async (_org: string, _user: string, id: string) => {
         if (waiting.has(id)) throw refusal;
-        if (!stuck.has(id))
-          move(
-            id,
-            [TargetExecutionState.PAUSED],
-            TargetExecutionState.SCHEDULED,
-          );
-        return deriveReleaseStatusProjectionFromTargets(statesOf(id));
+        move(id, [TargetExecutionState.PAUSED], TargetExecutionState.SCHEDULED);
+        const first = targets.find((row) => row.groupId === id);
+        if (first && stuck.has(id))
+          first.targetExecutionState = TargetExecutionState.PAUSED;
+        return {
+          targets: statesOf(id).map((executionState) => ({ executionState })),
+        };
       },
       update: async (
         _org: string,
@@ -307,22 +307,30 @@ describe('PostGroupRecurrenceService', () => {
     },
   );
 
-  it('names an earlier date as still paused when its channel refused it', async () => {
-    refusal = new OpenApprovalConflictException();
-    groups.push(
-      group('release-17', {
-        scheduledAt: new Date('2026-08-17T09:00:00.000Z'),
-      }),
-    );
-    targets.push(target('release-17', TargetExecutionState.SCHEDULED));
-    await service.pauseFuture(ORG, USER, ROOT);
-    stuck.add(NEXT);
-    waiting.add('release-17');
+  it.each([
+    ['its only channel', 0],
+    ['one of its two channels', 1],
+  ])(
+    'names an earlier date as still paused when %s refused it',
+    async (_what, otherChannels) => {
+      for (let count = 0; count < otherChannels; count += 1)
+        targets.push(target(NEXT, TargetExecutionState.SCHEDULED));
+      refusal = new OpenApprovalConflictException();
+      groups.push(
+        group('release-17', {
+          scheduledAt: new Date('2026-08-17T09:00:00.000Z'),
+        }),
+      );
+      targets.push(target('release-17', TargetExecutionState.SCHEDULED));
+      await service.pauseFuture(ORG, USER, ROOT);
+      stuck.add(NEXT);
+      waiting.add('release-17');
 
-    await expect(service.resumeFuture(ORG, USER, ROOT)).rejects.toThrow(
-      'Nothing was resumed. Still paused: August 10, 2026; August 17, 2026.',
-    );
-  });
+      await expect(service.resumeFuture(ORG, USER, ROOT)).rejects.toThrow(
+        'Nothing was resumed. Still paused: August 10, 2026; August 17, 2026.',
+      );
+    },
+  );
 
   it('cancels the future occurrence and exhausts the whole lineage', async () => {
     await service.cancelFuture(ORG, USER, ROOT);
