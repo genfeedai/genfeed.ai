@@ -4969,6 +4969,134 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
     verifiedAt: '2026-10-21T20:55:14.793Z',
   },
   {
+    endpoint: 'fal-ai/nano-banana-pro',
+    provider: 'fal',
+    rates: [
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.15,
+        when: { resolution: '1K' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.15,
+        when: { resolution: '2K' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.3,
+        when: { resolution: '4K' },
+      },
+    ],
+    sourceUrl: 'https://fal.ai/models/fal-ai/nano-banana-pro',
+    verifiedAt: '2026-12-29T00:00:00.000Z',
+  },
+  {
+    endpoint: 'fal-ai/nano-banana-pro/edit',
+    provider: 'fal',
+    rates: [
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.15,
+        when: { resolution: '1K' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.15,
+        when: { resolution: '2K' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.3,
+        when: { resolution: '4K' },
+      },
+    ],
+    sourceUrl: 'https://fal.ai/models/fal-ai/nano-banana-pro/edit',
+    verifiedAt: '2026-12-29T00:00:00.000Z',
+  },
+  {
+    endpoint: 'blackforestlabs/flux-3/text-to-image',
+    provider: 'fal',
+    rates: [
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.041,
+        when: { resolution: '768sq' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.048,
+        when: { resolution: '1k' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.07,
+        when: { resolution: '1.5k' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.1,
+        when: { resolution: '2k' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.607,
+        when: { resolution: '4k' },
+      },
+    ],
+    sourceUrl: 'https://fal.ai/models/blackforestlabs/flux-3/text-to-image',
+    verifiedAt: '2026-12-29T00:00:00.000Z',
+  },
+  {
+    endpoint: 'blackforestlabs/flux-3/edit-image',
+    provider: 'fal',
+    rates: [
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.041,
+        when: { resolution: '768sq' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.048,
+        when: { resolution: '1k' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.07,
+        when: { resolution: '1.5k' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.1,
+        when: { resolution: '2k' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.607,
+        when: { resolution: '4k' },
+      },
+    ],
+    sourceUrl: 'https://fal.ai/models/blackforestlabs/flux-3/edit-image',
+    verifiedAt: '2026-12-29T00:00:00.000Z',
+  },
+  {
     // fal bills GPT Image 2.6 per token ($30/M image output) and has published
     // no 2.6 per-image table (page checked 2026-11-05). These are fal's own
     // published GPT Image 2.5 figures at 1024x1024 (same token prices), the
