@@ -423,7 +423,8 @@ function batchReleases(
   });
 }
 
-function createReleasePayload(
+/** The release of a create call as it is sent to the API. */
+export function createReleasePayload(
   args: Record<string, unknown>,
 ): Record<string, unknown> {
   const release = requiredNonEmptyRecord(args, 'release');

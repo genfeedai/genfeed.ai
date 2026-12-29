@@ -55,6 +55,7 @@ function connect() {
         },
       };
     },
+    'POST /post-groups/validate': () => ({ error: null }),
   });
   const registry = withMergedToolCalls(
     new ToolRegistryService(api.client, api.logger, 'user'),
