@@ -277,6 +277,11 @@ export default function UserDetails({
             </DetailRow>
           </>
         ) : null}
+        {user.deletionRequestedAt ? (
+          <DetailRow label={translateStanding('deletionRequested')}>
+            {formatUserDate(user.deletionRequestedAt)}
+          </DetailRow>
+        ) : null}
         <DetailRow label={translateStanding('marketingEmail')}>
           {user.lifecycleEmailPreference?.marketingUnsubscribedAt
             ? translateStanding('unsubscribed')

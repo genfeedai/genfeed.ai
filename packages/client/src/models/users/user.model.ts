@@ -16,6 +16,7 @@ export class User extends BaseEntity implements IUser {
   declare public banned?: boolean;
   declare public banReason?: string | null;
   declare public banExpires?: string | null;
+  declare public deletionRequestedAt?: string | null;
   declare public lifecycleEmailPreference?: {
     marketingUnsubscribedAt?: string | null;
   } | null;
