@@ -150,6 +150,7 @@ describe('activity.enum', () => {
         'POST_FAILED',
         'POST_MANUAL_POST_NEEDED',
         'POST_PUBLISH_UNVERIFIED',
+        'POST_CHECK_FOUND',
         'POST_SCHEDULED',
         'POST_PUBLISHED',
         'POST_CREATED',

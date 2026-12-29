@@ -102,7 +102,22 @@ function setup(isRecipientAdmin = true) {
       },
     ),
   };
-  const service = new PersonaGrantsService(prisma as never, personas as never);
+  const readLogos = async (organizationIds: string[]) => {
+    guard('Asset', 'findMany', {
+      where: { isDeleted: false, parentOrgId: { in: organizationIds } },
+    });
+    return new Map<string, string>();
+  };
+  const organizationLogos = {
+    resolveBrandLogoUrls: async (brands: Map<string, string[]>) =>
+      await readLogos([...brands.keys()]),
+    resolveLogoUrls: readLogos,
+  };
+  const service = new PersonaGrantsService(
+    prisma as never,
+    personas as never,
+    organizationLogos as never,
+  );
   return { personas, prisma, service, tenantSeenByHandleCheck, tx };
 }
 
@@ -141,9 +156,10 @@ describe('PersonaGrantsService tenant guard (CLOUD)', () => {
 
     expect(result).toEqual([
       {
-        brands: [{ id: 'recipient-brand', label: undefined }],
+        brands: [{ id: 'recipient-brand', label: undefined, logoUrl: null }],
         id: RECIPIENT,
         label: 'Recipient',
+        logoUrl: null,
       },
     ]);
   });

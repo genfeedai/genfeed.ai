@@ -5,6 +5,7 @@ import type {
   IOnboardingFirstDraft,
   IOnboardingFirstDraftsResult,
   IOnboardingScanResult,
+  IPost,
   OnboardingDraftPlatform,
   SignupPrefillSummary,
 } from '@genfeedai/contracts/interfaces';
@@ -16,7 +17,7 @@ import type {
 /**
  * The onboarding steps map onto these phases: `url` and `context` are "Your
  * brand"; `trial` is "Start your trial"; `working` and `review` are "Your first
- * posts"; then `channels` and `desktop`.
+ * posts"; then `channels` and `publish`.
  */
 export type FirstDraftsPhase =
   | 'url'
@@ -26,18 +27,18 @@ export type FirstDraftsPhase =
   | 'interview'
   | 'trial'
   | 'channels'
-  | 'desktop';
+  | 'publish';
 
 /**
  * The steps in the top bar. `trial` shows only to an organization that never
- * paid, `desktop` only on a Mac browser outside the desktop app.
+ * paid.
  */
 export type FirstDraftsStepId =
   | 'brand'
   | 'trial'
   | 'posts'
   | 'channels'
-  | 'desktop';
+  | 'publish';
 
 /** How the member came back from Stripe Checkout, if they did. */
 export type FirstDraftsCheckout = 'success' | 'cancelled';
@@ -57,7 +58,6 @@ export type FirstDraftsError =
   | 'payment';
 
 export interface ResolveStepsOptions {
-  hasDesktop: boolean;
   hasTrial: boolean;
   savedPhase: FirstDraftsPhase;
   workingStep: FirstDraftsWorkingStep;
@@ -104,7 +104,8 @@ export interface FirstDraftsState {
   rewritingPlatform: OnboardingDraftPlatform | null;
   savingPostIds: readonly string[];
   isScanFailed: boolean;
-  likedDrafts: IOnboardingFirstDraft[];
+  /** The posts the member did not reject. */
+  keptDrafts: IOnboardingFirstDraft[];
   /** Drafting rounds allowed for this run, the first included. */
   maxRounds: number;
   phase: FirstDraftsPhase;
@@ -211,12 +212,6 @@ export interface FirstDraftsPostSlotProps {
   isFull?: boolean;
 }
 
-export interface FirstDraftsDesktopPreviewProps {
-  brandName: string;
-  /** The member's campaign images, shown as the versions in the drawing. */
-  imageUrls: readonly string[];
-}
-
 export interface ConnectPlatformsProps {
   brandId: string;
   /** Called with how many of the four channels hold an account once they load. */
@@ -321,7 +316,6 @@ export interface OnboardingDraftsTurnProps {
   hasTrial: boolean;
   isContinuing: boolean;
   isGenerating: boolean;
-  isLastStep: boolean;
   isPaymentPending: boolean;
   maxRounds: number;
   onAdvance: () => void;
@@ -348,8 +342,64 @@ export interface OnboardingChannelsTurnProps {
   canSkip: boolean;
   isActive: boolean;
   isContinuing: boolean;
-  isLastStep: boolean;
   isStartingCheckout: boolean;
   onAdvance: () => void;
   onConnectedChange: (count: number) => void;
+}
+
+/** Whether a post is still the member's to send, and how sending it went. */
+export type PublishDraftStatus =
+  | 'draft'
+  | 'publishing'
+  | 'published'
+  | 'scheduled'
+  | 'failed';
+
+/** `several`: the brand has more than one account there and none is chosen. */
+export interface PublishDraftChannel {
+  credentialId?: string;
+  state: 'missing' | 'ready' | 'reconnect' | 'several';
+}
+
+interface PublishDraftItem {
+  channel: PublishDraftChannel;
+  draft: IOnboardingFirstDraft;
+  /** Why the last publish or schedule of this post was refused. */
+  error?: string;
+  post: IPost;
+  status: PublishDraftStatus;
+}
+
+export interface UsePublishDraftsOptions {
+  brandId: string;
+  drafts: readonly IOnboardingFirstDraft[];
+}
+
+export interface PublishDraftsState {
+  busyPostId: string | null;
+  hasLoadError: boolean;
+  isLoading: boolean;
+  items: readonly PublishDraftItem[];
+  onReload: () => void;
+  send: (postId: string, scheduledAt?: string) => Promise<void>;
+}
+
+export interface PublishCardProps {
+  imageUrl: string | null;
+  isBusy: boolean;
+  isConnecting: boolean;
+  isDisabled: boolean;
+  item: PublishDraftItem;
+  onConnect: () => void;
+  /** Without a date the post goes out now. */
+  onSend: (scheduledAt?: string) => void;
+}
+
+export interface OnboardingPublishTurnProps {
+  brandId: string;
+  drafts: readonly IOnboardingFirstDraft[];
+  isContinuing: boolean;
+  /** Leaves onboarding; says whether a post was published or scheduled. */
+  onFinish: (hasSent: boolean) => void;
+  result: IOnboardingFirstDraftsResult;
 }

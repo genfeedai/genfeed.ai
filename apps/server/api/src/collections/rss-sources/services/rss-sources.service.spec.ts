@@ -15,6 +15,7 @@ import {
   SCOPE,
   sourceBody,
 } from '@api/collections/rss-sources/services/rss-sources.world.testing';
+import { MAX_FOR_EACH_ITEMS } from '@api/collections/workflows/system-workflow-for-each.util';
 import type { Row } from '@api/shared/testing/in-memory-tables';
 import {
   CredentialPlatform,
@@ -989,6 +990,24 @@ describe('RssSourcesService', () => {
 
       expect(titles()).toEqual(['Title a']);
       expect(broken.lastError).toContain('status 500');
+    });
+
+    it('reads every feed when there are more than one run can take', async () => {
+      publish(rss());
+      const first = await world.follow();
+      for (let index = 1; index <= MAX_FOR_EACH_ITEMS; index += 1)
+        world.seed('rssSource', { ...first, id: `feed-${index}` });
+      const unread = () =>
+        world.rows('rssSource').filter((row) => row.lastPolledAt === null);
+      expect(unread()).toHaveLength(MAX_FOR_EACH_ITEMS + 1);
+
+      await sweep();
+      expect(unread()).toHaveLength(1);
+      expect(world.queued).toHaveLength(1);
+
+      await world.runQueued();
+      expect(unread()).toEqual([]);
+      expect(world.queued).toEqual([]);
     });
 
     it('imports nothing while Publishing is switched off', async () => {

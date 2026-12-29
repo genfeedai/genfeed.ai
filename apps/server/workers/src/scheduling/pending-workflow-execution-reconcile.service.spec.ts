@@ -1,3 +1,4 @@
+import { AgentFailureReason } from '@genfeedai/contracts';
 import { PendingWorkflowExecutionReconcileService } from '@workers/scheduling/pending-workflow-execution-reconcile.service';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -620,6 +621,7 @@ describe('PendingWorkflowExecutionReconcileService', () => {
       expect(workflowExecutions.cancelExecution).toHaveBeenCalledWith(
         'execution-drained',
         'org-1',
+        undefined,
       );
       // completeExecution is the loud-failure path: it records the run and
       // can push a strategy already at 2 failures over the disable threshold.
@@ -711,6 +713,7 @@ describe('PendingWorkflowExecutionReconcileService', () => {
       expect(workflowExecutions.cancelExecution).toHaveBeenCalledWith(
         'execution-ancient-1',
         'org-1',
+        AgentFailureReason.TIMEOUT,
       );
       expect(workflowExecutions.completeExecution).not.toHaveBeenCalled();
       expect(logger.log).toHaveBeenCalledWith(
@@ -762,6 +765,7 @@ describe('PendingWorkflowExecutionReconcileService', () => {
       expect(workflowExecutions.cancelExecution).toHaveBeenCalledWith(
         'execution-old',
         'org-1',
+        AgentFailureReason.TIMEOUT,
       );
     });
 
@@ -1050,6 +1054,7 @@ describe('PendingWorkflowExecutionReconcileService', () => {
       expect(workflowExecutions.cancelExecution).toHaveBeenCalledWith(
         ancientOrphan.id,
         'org-1',
+        AgentFailureReason.TIMEOUT,
       );
       expect(workflowExecutions.cancelExecution).toHaveBeenCalledTimes(1);
       expect(workflowExecutions.completeExecution).not.toHaveBeenCalled();
@@ -1107,6 +1112,7 @@ describe('PendingWorkflowExecutionReconcileService', () => {
       expect(workflowExecutions.cancelExecution).toHaveBeenCalledWith(
         'user-run-ancient',
         'org-1',
+        AgentFailureReason.TIMEOUT,
       );
       expect(workflowExecutions.cancelExecution).toHaveBeenCalledTimes(1);
       expect(workflowExecutions.completeExecution).not.toHaveBeenCalled();
@@ -1152,6 +1158,7 @@ describe('PendingWorkflowExecutionReconcileService', () => {
       expect(workflowExecutions.cancelExecution).toHaveBeenCalledWith(
         'user-run-drained',
         'org-1',
+        undefined,
       );
       expect(workflowExecutions.completeExecution).not.toHaveBeenCalled();
     });

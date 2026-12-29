@@ -487,7 +487,7 @@ export const SYSTEM_MODEL_PINS: readonly SystemModelPin[] = [
     route: 'Replicate',
     status: SystemModelPinStatus.CURRENT,
     usedBy:
-      'Clipper, caption generation, media perception, ad dialogue check, localization, avatar word timings',
+      'Clipper, caption generation, media perception, voice checks by operators, localization, avatar word timings',
   },
   {
     area: 'Audio and vision',

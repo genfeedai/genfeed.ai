@@ -1,5 +1,6 @@
 import { CreditsModule } from '@api/collections/credits/credits.module';
 import { OrganizationSettingsModule } from '@api/collections/organization-settings/organization-settings.module';
+import { ConnectedAccountDraftsListener } from '@api/collections/posts/listeners/connected-account-drafts.listener';
 import { PostLifecycleModule } from '@api/collections/posts/post-lifecycle.module';
 import { AnalyticsAggregationService } from '@api/collections/posts/services/analytics-aggregation.service';
 import { PostsService } from '@api/collections/posts/services/posts.service';
@@ -23,6 +24,11 @@ import { Module } from '@nestjs/common';
     PublishApprovalsModule,
     QueuesModule,
   ],
-  providers: [AnalyticsAggregationService, PostsService, WhatWorkedService],
+  providers: [
+    AnalyticsAggregationService,
+    ConnectedAccountDraftsListener,
+    PostsService,
+    WhatWorkedService,
+  ],
 })
 export class PostsCoreModule {}

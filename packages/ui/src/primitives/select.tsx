@@ -85,6 +85,26 @@ function Select({ defaultValue, onValueChange, value, ...props }: SelectProps) {
   );
 }
 
+export type MultiSelectProps = Omit<
+  SelectRootProps<string, true>,
+  'defaultValue' | 'multiple' | 'onValueChange' | 'value'
+> & {
+  onValueChange: (value: string[]) => void;
+  value: readonly string[];
+};
+
+/** A `Select` that keeps its list open and holds several values. */
+function MultiSelect({ onValueChange, value, ...props }: MultiSelectProps) {
+  return (
+    <SelectRoot<string, true>
+      {...props}
+      multiple
+      onValueChange={(next) => onValueChange([...next])}
+      value={[...value]}
+    />
+  );
+}
+
 /**
  * What the trigger shows: the chosen option's text, or the placeholder while
  * nothing is chosen. An empty value is the sentinel, which ui-sdk would show as
@@ -293,7 +313,10 @@ function SelectNoMatch({
   return (
     <SelectEmpty
       ref={ref}
-      className={cn('px-2 py-1.5 text-sm text-muted-foreground', className)}
+      className={cn(
+        'px-2 py-1.5 text-sm text-muted-foreground empty:p-0',
+        className,
+      )}
       {...props}
     />
   );
@@ -527,6 +550,7 @@ function SelectField({
 }
 
 export {
+  MultiSelect,
   Select,
   SelectContent,
   SelectField,

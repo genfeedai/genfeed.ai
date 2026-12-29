@@ -421,8 +421,14 @@ describe('MediaDeliveryResponseInterceptor claimed Clipper projects', () => {
   /** Reads through the real signing service, over an in-memory Library. */
   async function readAs(
     user: Partial<AuthenticatedUser>,
-    storageExpiredAt: Date | null = null,
+    state: {
+      deletedIds?: string[];
+      idsUsedByPosts?: string[];
+      storageExpiredAt?: Date;
+    } = {},
   ) {
+    const { deletedIds = [], idsUsedByPosts = [] } = state;
+    const storageExpiredAt = state.storageExpiredAt ?? null;
     const config = asConfigService({
       isAuthorizedMediaDeliveryEnabled: true,
       isCdnSigningEnabled: true,
@@ -436,13 +442,22 @@ describe('MediaDeliveryResponseInterceptor claimed Clipper projects', () => {
         findMany: async ({
           where,
         }: {
-          where: { id: { in: string[] }; organizationId: string };
+          where: {
+            id: { in: string[] };
+            isDeleted?: boolean;
+            organizationId: string;
+          };
         }) =>
           rows
             .filter(
               (row) =>
                 where.id.in.includes(row.id) &&
-                row.organizationId === where.organizationId,
+                row.organizationId === where.organizationId &&
+                // Without a plain flag the read also takes what posts still use.
+                (where.isDeleted === undefined
+                  ? !deletedIds.includes(row.id) ||
+                    idsUsedByPosts.includes(row.id)
+                  : deletedIds.includes(row.id) === where.isDeleted),
             )
             .map((row) => ({ ...row, storageExpiredAt })),
       },
@@ -485,7 +500,7 @@ describe('MediaDeliveryResponseInterceptor claimed Clipper projects', () => {
   it('tells the member that a file has expired instead of signing a dead link', async () => {
     const result = await readAs(
       { id: 'user-1', organizationId: 'org-1' },
-      new Date('2026-12-27T00:00:00.000Z'),
+      { storageExpiredAt: new Date('2026-12-27T00:00:00.000Z') },
     );
 
     const storageExpiredAt = '2026-12-27T00:00:00.000Z';
@@ -495,4 +510,44 @@ describe('MediaDeliveryResponseInterceptor claimed Clipper projects', () => {
       storageExpiredAt,
     });
   });
+
+  const deletedIds = ['claimed-source', 'claimed-clip'];
+
+  it.each([
+    ['', []],
+    [' although a post still uses it', deletedIds],
+  ])(
+    'tells the member that a file was deleted from the Library%s',
+    async (_case, idsUsedByPosts) => {
+      const member = { id: 'user-1', organizationId: 'org-1' };
+      const result = await readAs(member, { deletedIds, idsUsedByPosts });
+
+      expect(result.clip).toEqual({
+        ...response.clip,
+        isDeletedFromLibrary: true,
+      });
+      expect(result.project.source).toEqual({
+        ...response.project.source,
+        isDeletedFromLibrary: true,
+      });
+
+      const restored = await readAs(member);
+      expect(restored.clip).not.toHaveProperty('isDeletedFromLibrary');
+      expect(restored.clip.videoUrl).toContain('?Signature=s');
+    },
+  );
+
+  it.each([
+    ['another organization', { id: 'user-2', organizationId: 'org-2' }],
+    [
+      'a teammate who may not see it',
+      { id: 'user-3', organizationId: 'org-1' },
+    ],
+  ])(
+    'answers %s the same for a deleted, a live and a missing record',
+    async (_who, user) => {
+      expect(await readAs(user, { deletedIds })).toEqual(response);
+      expect(await readAs(user)).toEqual(response);
+    },
+  );
 });

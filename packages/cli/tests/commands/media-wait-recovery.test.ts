@@ -1,101 +1,75 @@
 import { IngredientStatus } from '@genfeedai/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { type ApiRequest, reply, resource, serveApi } from '../support/fake-api';
+import { runGf, saveProfile } from '../support/run-gf';
 
-const mocks = vi.hoisted(() => ({
-  createImage: vi.fn(),
-  createVideo: vi.fn(),
-  getImage: vi.fn(),
-  getVideo: vi.fn(),
-  printJson: vi.fn(),
-}));
-vi.mock('@/api/images', () => ({ createImage: mocks.createImage, getImage: mocks.getImage }));
-vi.mock('@/api/videos', () => ({ createVideo: mocks.createVideo, getVideo: mocks.getVideo }));
-vi.mock('@/api/client', () => ({ requireAuth: vi.fn().mockResolvedValue('test-key') }));
-vi.mock('@/config/store', () => ({
-  getActiveBrand: vi.fn().mockResolvedValue('brand-1'),
-  getActiveProfile: vi.fn().mockResolvedValue({ profile: { defaults: {} } }),
-  getApiKey: vi.fn().mockResolvedValue('test-key'),
-  getApiUrl: vi.fn().mockResolvedValue('https://api.example.test/v1'),
-}));
-vi.mock('@/ui/theme', () => ({ formatLabel: vi.fn(), print: vi.fn(), printJson: mocks.printJson }));
+// No live update ever arrives: the result has to come from asking the API.
 vi.mock('socket.io-client', () => ({
-  io: vi.fn(() => ({ disconnect: vi.fn(), on: vi.fn(), removeAllListeners: vi.fn() })),
+  io: () => ({ disconnect() {}, on() {}, removeAllListeners() {} }),
 }));
-vi.mock('@/utils/errors', async (importOriginal) => {
-  const original = await importOriginal<typeof import('@/utils/errors')>();
-  return {
-    ...original,
-    handleError: (error: unknown) => {
-      throw error;
-    },
-  };
-});
 
-const processing = {
-  id: 'original-media',
-  model: 'test-model',
-  status: IngredientStatus.PROCESSING,
-};
-const generated = {
-  ...processing,
-  status: IngredientStatus.GENERATED,
-  url: 'https://cdn.example.test/original',
-};
+const URL_OF_RESULT = 'https://cdn.example.test/original';
 
-describe.each(['image', 'video'] as const)('%s generation command recovery', (kind) => {
-  beforeEach(() => {
+describe.each(['image', 'video'] as const)('gf gen %s without live updates', (kind) => {
+  let requests: ApiRequest[];
+  let created: unknown[];
+  let finishesAt: number;
+
+  beforeEach(async () => {
     vi.useFakeTimers();
-    vi.clearAllMocks();
-    vi.resetModules();
-  });
-  afterEach(() => {
-    vi.clearAllTimers();
-    vi.useRealTimers();
-  });
-
-  async function command() {
-    return kind === 'image'
-      ? (await import('@/commands/generate/image')).imageCommand
-      : (await import('@/commands/generate/video')).videoCommand;
-  }
-
-  it('creates once and recovers the original result without socket events', async () => {
-    const create = kind === 'image' ? mocks.createImage : mocks.createVideo;
-    const get = kind === 'image' ? mocks.getImage : mocks.getVideo;
-    create.mockResolvedValue(processing);
-    get.mockResolvedValueOnce(processing).mockResolvedValue(generated);
-    const selectedCommand = await command();
-    const promise = selectedCommand.parseAsync(['a landscape', '--json'], { from: 'user' });
-    await vi.advanceTimersByTimeAsync(2000);
-    await promise;
-    expect(create).toHaveBeenCalledTimes(1);
-    expect(create).toHaveBeenCalledWith(
-      expect.objectContaining({ brandId: 'brand-1', text: 'a landscape' })
-    );
-    expect(get).toHaveBeenCalledTimes(2);
-    expect(get).toHaveBeenCalledWith('original-media', expect.any(AbortSignal));
-    expect(get.mock.calls[0]?.[1].aborted).toBe(true);
-    expect(mocks.printJson).toHaveBeenCalledWith(
-      expect.objectContaining({
+    created = [];
+    finishesAt = Date.now() + 1500;
+    await saveProfile({ activeBrand: 'brand-1' });
+    ({ requests } = serveApi(({ body, method, path }) => {
+      const isFinished = Date.now() >= finishesAt;
+      const media = {
         id: 'original-media',
-        status: IngredientStatus.GENERATED,
-        url: generated.url,
-      })
-    );
+        model: 'test-model',
+        status: isFinished ? IngredientStatus.GENERATED : IngredientStatus.PROCESSING,
+        ...(isFinished ? { url: URL_OF_RESULT } : {}),
+      };
+      if (method === 'POST' && path === `/${kind}s`) {
+        created.push(body);
+        return reply({ data: resource(kind, media) });
+      }
+      if (method === 'GET' && path === `/${kind}s/original-media`) {
+        return reply({ data: resource(kind, media) });
+      }
+      return undefined;
+    }));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it('prints the finished result of the one generation it started', async () => {
+    const running = runGf('gen', kind, 'a landscape', '--json');
+    await vi.advanceTimersByTimeAsync(2500);
+    const run = await running;
+
+    expect(run.exitCode).toBe(0);
+    expect(JSON.parse(run.stdout)).toMatchObject({
+      id: 'original-media',
+      status: IngredientStatus.GENERATED,
+      url: URL_OF_RESULT,
+    });
+    expect(created).toEqual([expect.objectContaining({ brandId: 'brand-1', text: 'a landscape' })]);
+    // Nothing keeps the terminal busy afterwards.
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('leaves no-wait as one create with no observation', async () => {
-    const create = kind === 'image' ? mocks.createImage : mocks.createVideo;
-    const get = kind === 'image' ? mocks.getImage : mocks.getVideo;
-    create.mockResolvedValue(processing);
-    await (await command()).parseAsync(['a landscape', '--no-wait', '--json'], { from: 'user' });
-    expect(create).toHaveBeenCalledTimes(1);
-    expect(get).not.toHaveBeenCalled();
-    expect(mocks.printJson).toHaveBeenCalledWith({
+  it('returns at once with --no-wait', async () => {
+    const run = await runGf('gen', kind, 'a landscape', '--no-wait', '--json');
+
+    expect(JSON.parse(run.stdout)).toEqual({
       id: 'original-media',
       status: IngredientStatus.PROCESSING,
     });
+    expect(created).toHaveLength(1);
+    expect(requests).toHaveLength(1);
     expect(vi.getTimerCount()).toBe(0);
   });
 });

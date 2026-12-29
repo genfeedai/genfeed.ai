@@ -43,6 +43,36 @@ export function readPostMediaSources(
   });
 }
 
+/** Records of this organization that a member deleted from the Library. */
+export function readDeletedSources(
+  prisma: MediaSourceClient,
+  organizationId: string,
+  ingredientIds: readonly string[],
+): Promise<MediaDeliverySource[]> {
+  return findSources(prisma, organizationId, ingredientIds, {
+    isDeleted: true,
+  });
+}
+
+/** Live brand assets of the organization, as signing needs them. */
+export function readAssetRows(
+  prisma: Pick<PrismaService, 'asset'>,
+  parentOrgId: string,
+  ids: string[],
+) {
+  return prisma.asset.findMany({
+    select: {
+      category: true,
+      cloudObjectKey: true,
+      id: true,
+      parentBrandId: true,
+      parentType: true,
+      userId: true,
+    },
+    where: { id: { in: ids }, isDeleted: false, parentOrgId },
+  });
+}
+
 /** A cover image is named in the post's settings, not linked to the post. */
 export const readDeletedCoverSources = traced(
   'readDeletedCoverSources',

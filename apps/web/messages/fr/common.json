@@ -112,6 +112,7 @@
     "characters": {
       "availability": {
         "brandsLabel": "Marques pouvant utiliser ce personnage",
+        "brandsPlaceholder": "Choisir des marques",
         "cancel": "Annuler",
         "column": "Disponibilité",
         "description": "Choisissez quelles marques de cette organisation peuvent utiliser {name}. Les marques qui perdent l'accès conservent les ressources déjà générées.",
@@ -133,8 +134,10 @@
             "label": "Marques sélectionnées"
           }
         },
+        "noMatch": "Aucun résultat",
         "owner": "{brand} (propriétaire)",
         "save": "Enregistrer la disponibilité",
+        "searchBrands": "Rechercher une marque",
         "sharedBadge": "Partagé · {brand} · {count, plural, one {# marque} other {# marques}}",
         "sharedBadgeAllBrands": "Partagé par {brand} avec toutes les marques",
         "sharedBadgeAllBrandsUnnamed": "Partagé avec toutes les marques",
@@ -157,10 +160,12 @@
         "grantedByBadge": "Accordé par {organization}",
         "grantedTo": "Accordé à",
         "organization": "Organisation",
+        "organizationPlaceholder": "Choisir une organisation",
         "revoke": "Révoquer",
         "revokeError": "Impossible de révoquer l'accès.",
         "revokeFor": "Révoquer l'accès accordé à {name}",
         "revoked": "Accès révoqué.",
+        "searchOrganizations": "Rechercher une organisation",
         "selectedBrands": "Marques sélectionnées",
         "success": "Personnage accordé.",
         "title": "Accorder à une autre organisation"
@@ -169,6 +174,7 @@
         "description": "{brand} possède ce personnage. Transférez-en la propriété à une autre marque qui peut l'utiliser, par exemple avant de supprimer {brand}.",
         "error": "Impossible de transférer la propriété. Vérifiez que le nouveau propriétaire n'a pas de personnage avec le même @identifiant.",
         "move": "Transférer la propriété",
+        "placeholder": "Choisir une marque",
         "success": "Propriété transférée.",
         "title": "Marque propriétaire"
       },
@@ -1030,6 +1036,7 @@
       "skipped": "{operation, select, import {Importation des publications existantes depuis {articleSubject} ignorée} other {{articleSubject} ignoré}}"
     },
     "post": {
+      "check_found": "Vérifiez cette publication avant sa mise en ligne",
       "manual": "Publiez-la manuellement",
       "ready": "Le contenu est prêt à être examiné",
       "transition": "{fromState, select, none {État de la publication modifié} other {Publication passée de {fromState} à {toState}}}",
@@ -1921,6 +1928,10 @@
     "loading": "Chargement… {count} pour l'instant",
     "noPreview": "Aucun aperçu",
     "videoBadge": "Vidéo"
+  },
+  "videoDeleted": {
+    "title": "Supprimé de la bibliothèque",
+    "description": "Restaurez-le depuis la corbeille dans les {days} jours pour le lire à nouveau ici."
   },
   "videoRetention": {
     "title": "Vidéo expirée",

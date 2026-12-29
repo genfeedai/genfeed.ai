@@ -71,6 +71,7 @@
     "active": "Active",
     "banned": "Banned",
     "churned": "Churned",
+    "deletionRequested": "Deletion requested",
     "label": "Standing",
     "all": "All",
     "ban": "Ban user",

@@ -39,8 +39,6 @@ import type {
   FirstDraftsWorkingStep,
   FirstDraftVerdict,
 } from '@/features/onboarding/props/first-drafts.props';
-import { useIsDesktopClient } from '@/hooks/ui/use-is-desktop-client/use-is-desktop-client';
-import { useIsMacBrowser } from '@/hooks/ui/use-is-mac-browser/use-is-mac-browser';
 import { ONBOARDING_STORAGE_KEYS } from '@/lib/onboarding/onboarding-access.util';
 import {
   captureOnboardingStepOnce,
@@ -55,6 +53,7 @@ import {
   isValidOnboardingLink,
   resolveSteps,
   toOnboardingLink,
+  toReview,
   toStepId,
   waitFor,
 } from './first-drafts.util';
@@ -121,8 +120,6 @@ export function useFirstDrafts(): FirstDraftsState {
   const scanPromise = useRef<Promise<boolean> | null>(null);
   const scannedUrl = useRef('');
   const [checkout, setCheckout] = useState<FirstDraftsCheckout | null>(null);
-  const isMacBrowser = useIsMacBrowser();
-  const isDesktopClient = useIsDesktopClient();
   const [workingStep, setWorkingStep] =
     useState<FirstDraftsWorkingStep>('scanning');
   const [scan, setScan] = useState<IOnboardingScanResult | null>(null);
@@ -204,7 +201,7 @@ export function useFirstDrafts(): FirstDraftsState {
     if (run.result) {
       setRound((current) => Math.max(current, 1));
       setPhase((current) =>
-        initial || current === 'working' ? 'review' : current,
+        initial || current === 'working' ? toReview(current) : current,
       );
     }
     // The posts screen keeps its empty slots while the run is still being written.
@@ -356,7 +353,6 @@ export function useFirstDrafts(): FirstDraftsState {
   const hasTrial = isNeverPaid || checkout === 'success';
   const isPaid = !isNeverPaid || checkout === 'success';
   const { phase, stepIds } = resolveSteps({
-    hasDesktop: isMacBrowser && !isDesktopClient,
     hasTrial,
     savedPhase,
     workingStep,
@@ -497,7 +493,7 @@ export function useFirstDrafts(): FirstDraftsState {
         applyContext();
         setResult(next);
         setRound((current) => current + 1);
-        setPhase('review');
+        setPhase(toReview);
         setIsGenerating(
           Boolean(
             next.campaignImages?.some((image) => image.status === 'pending'),
@@ -522,7 +518,7 @@ export function useFirstDrafts(): FirstDraftsState {
         } catch {}
         setIsGenerating(false);
         setError('recovery');
-        setPhase(options.isPaidStart ? 'review' : 'url');
+        setPhase(options.isPaidStart ? toReview : 'url');
       }
     },
     [
@@ -751,8 +747,8 @@ export function useFirstDrafts(): FirstDraftsState {
       result.campaignImages?.length !==
         ONBOARDING_CAMPAIGN_IMAGE_SLOTS.length ||
       result.campaignImages.some((image) => image.status !== 'ready'));
-  const likedDrafts = (result?.drafts ?? []).filter(
-    (item) => verdicts[item.postId] === 'up',
+  const keptDrafts = (result?.drafts ?? []).filter(
+    (draft) => verdicts[draft.postId] !== 'down',
   );
   const finish = (isPlanChoiceSeen: boolean) => {
     if (isContinuing) return;
@@ -890,7 +886,7 @@ export function useFirstDrafts(): FirstDraftsState {
     error,
     isContinuing,
     isScanFailed: scan?.status === 'failed',
-    likedDrafts,
+    keptDrafts,
     maxRounds: ONBOARDING_MAX_DRAFT_ROUNDS,
     onCancelRedo: () => {
       if (result) stepTracker.skipNext();

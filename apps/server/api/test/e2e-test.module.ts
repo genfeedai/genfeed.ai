@@ -376,9 +376,6 @@ export const COLLECTION_E2E_MOCK_PROVIDERS = [
   {
     provide: DefaultRecurringContentService,
     useValue: {
-      ensureDefaultBundle: () =>
-        Promise.resolve({ isConfigured: false, items: [] }),
-      getStatus: () => Promise.resolve({ isConfigured: false, items: [] }),
       installContentEngineOnOptIn: () => Promise.resolve(),
     },
   },

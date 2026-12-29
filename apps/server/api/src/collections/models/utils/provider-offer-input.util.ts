@@ -1,5 +1,6 @@
 import { adaptBeatApiVideoRequest } from '@api/collections/models/utils/beatapi-video-offer.util';
 import { adaptFalHappyWanRequest } from '@api/collections/models/utils/fal-happy-wan-offer.util';
+import { mapFalImageStandbyInput } from '@api/collections/models/utils/fal-image-standby-offer.util';
 import { adaptFalKlingV3Request } from '@api/collections/models/utils/fal-kling-v3-offer.util';
 import { adaptFliqSeedanceRequest } from '@api/collections/models/utils/fliq-seedance-offer.util';
 import { adaptFliqSeedreamRequest } from '@api/collections/models/utils/fliq-seedream-offer.util';
@@ -104,6 +105,12 @@ export function mapProviderOfferInput(
     if (!mapped) return null;
     request = { ...request, providerInput: mapped };
   }
+  const falImage = mapFalImageStandbyInput(
+    offer?.endpoint,
+    request.providerInput,
+  );
+  if (falImage === null) return null;
+  if (falImage) request = { ...request, providerInput: falImage };
   if (offer?.provider === 'heygen') {
     if (offer.endpoint !== HEYGEN_VIDEO_OFFER.endpoint) return null;
     const mapped = mapHeyGenVideoOffer(request.providerInput);

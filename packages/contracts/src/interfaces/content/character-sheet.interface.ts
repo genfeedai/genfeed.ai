@@ -157,7 +157,8 @@ export interface CharacterGrantInput {
 }
 
 export interface GrantableOrganization {
-  brands: Array<{ id: string; label: string }>;
+  brands: Array<{ id: string; label: string; logoUrl: string | null }>;
   id: string;
   label: string;
+  logoUrl: string | null;
 }

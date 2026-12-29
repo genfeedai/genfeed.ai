@@ -58,10 +58,16 @@ export type ItemBatchQuote = {
   totalCredits: number | null;
 };
 
+type BatchChildWorkflow = {
+  brandId?: string | null;
+  id: string;
+  versionId: string;
+};
+
 type PreparedItemBatch = {
   baseInput: Record<string, unknown>;
   items: unknown[];
-  workflow: { id: string; versionId: string };
+  workflow: BatchChildWorkflow;
 };
 
 @Traced()
@@ -196,7 +202,7 @@ export class BatchWorkflowExecutionService implements OnModuleInit {
     organizationId: string;
     source: string;
     userId: string;
-    workflow: { id: string; versionId: string };
+    workflow: BatchChildWorkflow;
   }): Promise<string> {
     const { workflow } = input;
     const { executionId } = await this.workflowRunner.enqueueWorkflow(
@@ -219,6 +225,9 @@ export class BatchWorkflowExecutionService implements OnModuleInit {
             childWorkflowVersionId: workflow.versionId,
             itemCount: input.items.length,
           },
+          // The run sits on a shared system workflow, which has no brand. Its
+          // brand is the one of the workflow it repeats.
+          ...(workflow.brandId ? { brandId: workflow.brandId } : {}),
         },
         organizationId: input.organizationId,
         source: input.source,

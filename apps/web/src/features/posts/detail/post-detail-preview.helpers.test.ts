@@ -64,6 +64,25 @@ describe('buildPostTargetPreview', () => {
     );
     expect(preview?.target.settings).toEqual(targetSettings);
   });
+  it.each([
+    [undefined, IngredientCategory.IMAGE, 'feed'],
+    [undefined, IngredientCategory.VIDEO, 'reel'],
+    [{ placement: 'story' }, IngredientCategory.IMAGE, 'story'],
+  ])(
+    'shows an Instagram draft with settings %j and a %s as %s',
+    (targetSettings, category, placement) => {
+      const preview = buildPostTargetPreview(
+        makePost({
+          ingredients: [makeIngredient({ category })],
+          platform: Platform.INSTAGRAM,
+          targetSettings,
+        }),
+        '',
+        undefined,
+      );
+      expect(preview?.target.settings).toEqual({ placement });
+    },
+  );
   it('returns null when the post has no resolved platform', () => {
     expect(
       buildPostTargetPreview(makePost({ platform: undefined }), '', undefined),

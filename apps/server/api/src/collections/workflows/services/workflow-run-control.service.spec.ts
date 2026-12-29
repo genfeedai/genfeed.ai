@@ -198,6 +198,15 @@ describe('WorkflowRunControlService.validateCredits', () => {
     expect((await estimate()).totalCredits).toBe(0);
   });
 
+  it('counts collecting the result as free, so the run still has a total', async () => {
+    saveWorkflow([
+      step('image', 'imageGen'),
+      step('output', 'workflow.collect-output'),
+    ]);
+
+    expect(await estimate()).toMatchObject({ totalCredits: 12 });
+  });
+
   it('gives no total when the workflow is not ready to be priced', async () => {
     quoteRun.mockRejectedValue(new BusinessLogicException('Prompt is missing'));
     saveWorkflow([step('image', 'imageGen')]);

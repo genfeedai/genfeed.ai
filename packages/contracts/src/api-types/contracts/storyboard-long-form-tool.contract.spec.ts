@@ -76,6 +76,20 @@ describe('editLongFormScript', () => {
 });
 
 describe('long-form storyboard tool schemas', () => {
+  it('drafts a plan without a shot count, which only a shot-by-shot video has', () => {
+    const draft = {
+      action: 'draft_plan',
+      brandId: 'brand-1',
+      expectedRevision: 1,
+      runId: 'run-1',
+    };
+    expect(storyboardLongFormToolSchema.safeParse(draft).success).toBe(true);
+    expect(
+      storyboardLongFormToolSchema.safeParse({ ...draft, shotCount: 1 })
+        .success,
+    ).toBe(false);
+  });
+
   it('renders a long-form stage only with its quote hash, cutaways only with their ids', () => {
     const render = startStoryboardLongFormToolSchema;
     const input = {

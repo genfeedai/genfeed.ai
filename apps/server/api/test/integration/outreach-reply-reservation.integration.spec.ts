@@ -29,6 +29,7 @@ if (process.env.SKIP_PRISMA_DB === 'true') {
 }
 
 import { OutreachCampaignsService } from '@api/collections/outreach-campaigns/services/outreach-campaigns.service';
+import type { OutreachDispatcherService } from '@api/collections/outreach-campaigns/services/outreach-dispatcher.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   createTestOrganization,
@@ -72,7 +73,11 @@ describe('Outreach reply-slot reservation (real Postgres, #3409)', () => {
 
     dbHelper = createTestDatabaseHelper(moduleRef);
     prisma = moduleRef.get(PrismaService);
-    service = new OutreachCampaignsService(prisma, createMockLogger());
+    service = new OutreachCampaignsService(
+      prisma,
+      createMockLogger(),
+      {} as OutreachDispatcherService,
+    );
   });
 
   afterAll(async () => {
