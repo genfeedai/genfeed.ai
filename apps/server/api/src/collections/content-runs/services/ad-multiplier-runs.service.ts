@@ -30,7 +30,6 @@ import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   ActivitySource,
   INGREDIENT_READY_STATUSES,
-  IngredientRelationKind,
 } from '@genfeedai/contracts';
 import {
   AD_MULTIPLIER_RUN_CONTRACT,
@@ -493,7 +492,6 @@ export class AdMultiplierRunsService {
           idempotencyKey: operation.id,
           languages: [language],
           maximumCredits: operation.credits,
-          relationKind: IngredientRelationKind.DERIVATIVE,
         },
       );
       const assetId = videos[0]?.id;
