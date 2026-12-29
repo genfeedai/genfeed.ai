@@ -203,16 +203,17 @@ export class BetterAuthService {
     });
   }
 
-  /** Mint the exact Better Auth cookie the desktop shell must install. */
+  /** Mint the exact Better Auth cookie the desktop shell or phone must hold. */
   async createDesktopSessionCookie(
     userId: string,
+    device?: { ipAddress?: string; userAgent: string },
   ): Promise<IDesktopSessionCookieResult | null> {
     if (!this.instance) {
       return null;
     }
 
     const result = await this.instance.api.createDesktopSession({
-      body: { userId },
+      body: { device, userId },
       returnHeaders: true,
     });
 

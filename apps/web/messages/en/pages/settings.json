@@ -454,6 +454,27 @@
       "manual": "Manual — the Agent asks before spending credits, writing brand context, or running a gated action.",
       "plan": "Plan — the Agent drafts a plan with a credit estimate and runs it only after you approve."
     },
+    "phoneSignIn": {
+      "title": "Phone app",
+      "label": "Sign in on your phone",
+      "description": "Scan a code with the Genfeed app instead of typing your password.",
+      "show": "Show code",
+      "newCode": "New code",
+      "scanDescription": "Open the Genfeed app, tap Sign In, then Scan code from computer. Only scan it with your own phone.",
+      "qr": "QR code that signs the Genfeed app in",
+      "waiting": "Waiting for your phone. The code works until {time}.",
+      "confirmDescription": "{device} scanned the code. Tap the number your phone shows. If it shows no number, someone else scanned the code: cancel.",
+      "choices": "Number on your phone",
+      "approved": "Signing in on {device}…",
+      "signedIn": "{device} is signed in.",
+      "done": "Done",
+      "cancel": "Cancel",
+      "startError": "The code could not be created. Try again.",
+      "expired": "This code has expired or was cancelled.",
+      "wrongNumber": "That was not the number on the phone, so nobody was signed in.",
+      "confirmError": "The phone was not signed in. Try again.",
+      "cancelError": "The code could not be cancelled. Try again."
+    },
     "chatApps": {
       "title": "Chat apps",
       "description": "Write to Genfeed from the chat apps you already use. Only accounts you connect here can act for you.",

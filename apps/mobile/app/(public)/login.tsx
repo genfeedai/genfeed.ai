@@ -136,6 +136,14 @@ export default function Login() {
             </>
           )}
         </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          disabled={busy !== null || !isLoaded}
+          onPress={() => router.push('/scan')}
+          style={styles.link}
+        >
+          <Text style={styles.linkLabel}>Scan code from computer</Text>
+        </Pressable>
         {isEmailOpen ? (
           <>
             <TextInput
@@ -178,9 +186,9 @@ export default function Login() {
             accessibilityRole="button"
             disabled={busy !== null}
             onPress={() => setIsEmailOpen(true)}
-            style={styles.emailLink}
+            style={styles.link}
           >
-            <Text style={styles.emailLabel}>Sign in with email</Text>
+            <Text style={styles.linkLabel}>Sign in with email</Text>
           </Pressable>
         )}
         <LegalLinks />
@@ -194,8 +202,8 @@ const createStyles = (colors: NativeThemeColors) =>
     back: { alignSelf: 'flex-start', padding: 12 },
     container: { backgroundColor: colors.bgPrimary, flex: 1 },
     content: { flexGrow: 1, gap: 12, justifyContent: 'center', padding: 24 },
-    emailLabel: { color: colors.textMuted, fontSize: 16, fontWeight: '500' },
-    emailLink: {
+    linkLabel: { color: colors.textMuted, fontSize: 16, fontWeight: '500' },
+    link: {
       alignItems: 'center',
       justifyContent: 'center',
       minHeight: 48,

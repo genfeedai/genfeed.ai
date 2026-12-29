@@ -1,6 +1,8 @@
+import type { IPhoneSignInClaim } from '@genfeedai/contracts/interfaces';
 import * as Apple from 'expo-apple-authentication';
 import { AuthRequest } from 'expo-auth-session';
 import { randomUUID } from 'expo-crypto';
+import * as Device from 'expo-device';
 import * as SecureStore from 'expo-secure-store';
 import { API_URL } from '@/services/api/base-http.service';
 
@@ -9,6 +11,9 @@ const SET_COOKIE_SEPARATOR_PATTERN = /,(?=\s*[^;,=]+=[^;,]+)/;
 const AUTH_BASE_URL = `${API_URL.replace(/\/$/, '').replace(/\/v1$/, '')}/v1/auth`;
 const SESSION_COOKIE_KEY = 'genfeed.better-auth.session-cookie';
 const USER_KEY = 'genfeed.better-auth.user';
+const COMPUTER_CODE_PATTERN = /^genfeed:\/\/login#([A-Za-z0-9_-]{43})$/;
+const COMPUTER_POLL_MS = 2_000;
+const COMPUTER_WAIT_MS = 130_000;
 
 export interface MobileAuthUser {
   email: string | null;
@@ -30,6 +35,31 @@ interface BetterAuthSessionResponse {
     activeOrganizationId?: string | null;
   } | null;
   user?: BetterAuthUserResponse | null;
+}
+
+interface StoredSession {
+  cookieHeader: string;
+  user: MobileAuthUser;
+}
+
+interface IssuedSession {
+  cookieName: string;
+  cookieValue: string;
+}
+
+/** The API answered and refused, unlike a request that never arrived. */
+export class AuthRequestError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+
+  /** Asking again gives the same answer; false when throttled or down. */
+  get isFinal(): boolean {
+    return this.status < 429;
+  }
 }
 
 interface BetterAuthSignInResponse {
@@ -135,8 +165,9 @@ async function authFetch<T>(
   const data = await parseResponse<T>(response);
 
   if (!response.ok) {
-    throw new Error(
+    throw new AuthRequestError(
       getErrorMessage(data, `Auth request failed: ${response.status}`),
+      response.status,
     );
   }
 
@@ -148,10 +179,7 @@ async function authFetch<T>(
 
 export const mobileAuthService = {
   async clearStoredSession(): Promise<void> {
-    await Promise.all([
-      SecureStore.deleteItemAsync(SESSION_COOKIE_KEY),
-      SecureStore.deleteItemAsync(USER_KEY),
-    ]);
+    await inStorageOrder(deleteSession);
   },
 
   async getJwt(cookieHeader: string): Promise<string | null> {
@@ -180,12 +208,14 @@ export const mobileAuthService = {
   async refreshSession(
     cookieHeader: string,
     shouldPersist: () => boolean = () => true,
+    signal?: AbortSignal,
   ): Promise<MobileAuthUser | null> {
     const { data } = await authFetch<BetterAuthSessionResponse>(
       '/get-session',
       {
         cookieHeader,
         method: 'GET',
+        signal,
       },
     );
     const user = normalizeUser(
@@ -193,8 +223,12 @@ export const mobileAuthService = {
       data?.session?.activeOrganizationId ?? null,
     );
 
-    if (user && shouldPersist()) {
-      await SecureStore.setItemAsync(USER_KEY, JSON.stringify(user));
+    if (user) {
+      await inStorageOrder(async () => {
+        if (shouldPersist()) {
+          await SecureStore.setItemAsync(USER_KEY, JSON.stringify(user));
+        }
+      });
     }
 
     return user;
@@ -283,7 +317,7 @@ export const mobileAuthService = {
     )
       throw new Error('Invalid sign-in response. Try again.');
     const { data } = await authFetch<{
-      session?: { cookieName: string; cookieValue: string };
+      session?: IssuedSession;
     }>('/desktop/exchange', {
       method: 'POST',
       body: JSON.stringify({
@@ -293,22 +327,69 @@ export const mobileAuthService = {
         mobileSession: true,
       }),
     });
-    if (
-      !data?.session?.cookieValue ||
-      ![
-        'better-auth.session_token',
-        '__Secure-better-auth.session_token',
-      ].includes(data.session.cookieName)
-    )
-      throw new Error('Missing sign-in session.');
-    const cookieHeader = `${data.session.cookieName}=${data.session.cookieValue}`;
-    const user = await this.refreshSession(cookieHeader, () => false);
-    if (!user) throw new Error('Your session expired. Try again.');
-    await Promise.all([
-      SecureStore.setItemAsync(SESSION_COOKIE_KEY, cookieHeader),
-      SecureStore.setItemAsync(USER_KEY, JSON.stringify(user)),
-    ]);
-    return { cookieHeader, user };
+    return storeIssuedSession(data?.session);
+  },
+
+  /** The one-time code in a scanned QR code, or null for any other QR code. */
+  readComputerCode(scanned: string): string | null {
+    return COMPUTER_CODE_PATTERN.exec(scanned)?.[1] ?? null;
+  },
+
+  /** Use the code up. The person then picks `number` on their computer. */
+  async claimComputerCode(code: string): Promise<IPhoneSignInClaim> {
+    const { data } = await authFetch<IPhoneSignInClaim>('/phone/scan', {
+      method: 'POST',
+      body: JSON.stringify({
+        code,
+        deviceName: Device.modelName ?? Device.deviceName ?? 'Phone',
+      }),
+    });
+    if (!data) throw new Error('Missing sign-in number.');
+    return data;
+  },
+
+  /**
+   * Wait until the computer confirmed, then keep the session it allowed.
+   * Resolves with null when `signal` stops the wait or another sign-in took
+   * over (`isCurrent`); a session issued by then is ended, not stored.
+   */
+  async signInWithComputer(
+    claim: IPhoneSignInClaim,
+    signal: AbortSignal,
+    isCurrent: () => boolean,
+  ) {
+    // The server ends the request; the timer only stops a phone that stays
+    // offline or a request that never answers.
+    const stop = new AbortController();
+    const abort = () => stop.abort();
+    const timer = setTimeout(abort, COMPUTER_WAIT_MS);
+    signal.addEventListener('abort', abort);
+    if (signal.aborted) abort();
+    let session: IssuedSession | null = null;
+    try {
+      session = await collectComputerSession(claim, stop.signal);
+      const stored =
+        session &&
+        (await storeIssuedSession(
+          session,
+          () => !stop.signal.aborted && isCurrent(),
+          stop.signal,
+        ));
+      if (stored) return stored;
+    } catch (error) {
+      if (!stop.signal.aborted) throw error;
+    } finally {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', abort);
+    }
+    if (session) {
+      void authFetch('/sign-out', {
+        cookieHeader: `${session.cookieName}=${session.cookieValue}`,
+        method: 'POST',
+      }).catch(() => null);
+    }
+    if (signal.aborted || !isCurrent()) return null;
+    throw new Error('Nobody confirmed this phone in time.');
   },
 
   async signOut(cookieHeader: string | null): Promise<void> {
@@ -323,6 +404,90 @@ export const mobileAuthService = {
   },
 };
 
+let lastStorageStep: Promise<unknown> = Promise.resolve();
+
+/** One change to the stored session at a time, so the newest one stays. */
+function inStorageOrder<T>(step: () => Promise<T>): Promise<T> {
+  const result = lastStorageStep.then(step);
+  lastStorageStep = result.catch(() => null);
+  return result;
+}
+
+async function deleteSession(): Promise<void> {
+  await Promise.all([
+    SecureStore.deleteItemAsync(SESSION_COOKIE_KEY),
+    SecureStore.deleteItemAsync(USER_KEY),
+  ]);
+}
+
+async function writeSession({
+  cookieHeader,
+  user,
+}: StoredSession): Promise<void> {
+  await Promise.all([
+    SecureStore.setItemAsync(SESSION_COOKIE_KEY, cookieHeader),
+    SecureStore.setItemAsync(USER_KEY, JSON.stringify(user)),
+  ]);
+}
+
+/** Null when the sign-in was abandoned, also while its session was written. */
+function persistSession(
+  session: StoredSession,
+  isCurrent: () => boolean,
+): Promise<StoredSession | null> {
+  return inStorageOrder(async () => {
+    if (!isCurrent()) return null;
+    await writeSession(session);
+    if (isCurrent()) return session;
+    await deleteSession();
+    return null;
+  });
+}
+
+async function collectComputerSession(
+  { phoneSecret, requestId }: IPhoneSignInClaim,
+  signal: AbortSignal,
+): Promise<IssuedSession | null> {
+  const body = JSON.stringify({ phoneSecret, requestId });
+  while (!signal.aborted) {
+    try {
+      const { data } = await authFetch<{ session?: IssuedSession }>(
+        '/phone/session',
+        { body, method: 'POST', signal },
+      );
+      if (data?.session) return data.session;
+    } catch (error) {
+      // The computer cancelled, or the code ran out.
+      if (error instanceof AuthRequestError && error.isFinal) throw error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, COMPUTER_POLL_MS));
+  }
+  return null;
+}
+
+async function storeIssuedSession(
+  session: IssuedSession | undefined,
+  isCurrent: () => boolean = () => true,
+  signal?: AbortSignal,
+) {
+  if (
+    !session?.cookieValue ||
+    ![
+      'better-auth.session_token',
+      '__Secure-better-auth.session_token',
+    ].includes(session.cookieName)
+  )
+    throw new Error('Missing sign-in session.');
+  const cookieHeader = `${session.cookieName}=${session.cookieValue}`;
+  const user = await mobileAuthService.refreshSession(
+    cookieHeader,
+    () => false,
+    signal,
+  );
+  if (!user) throw new Error('Your session expired. Try again.');
+  return persistSession({ cookieHeader, user }, isCurrent);
+}
+
 async function createSession(path: string, body: Record<string, unknown>) {
   const { cookieHeader, data } = await authFetch<BetterAuthSignInResponse>(
     path,
@@ -334,10 +499,7 @@ async function createSession(path: string, body: Record<string, unknown>) {
     throw new Error('Sign in did not return a usable Better Auth session.');
   }
 
-  await Promise.all([
-    SecureStore.setItemAsync(SESSION_COOKIE_KEY, cookieHeader),
-    SecureStore.setItemAsync(USER_KEY, JSON.stringify(user)),
-  ]);
-
-  return { cookieHeader, user };
+  const session = { cookieHeader, user };
+  await inStorageOrder(() => writeSession(session));
+  return session;
 }

@@ -97,6 +97,27 @@
       "manual": "Manual: el agente pregunta antes de gastar créditos, escribir contexto de marca o ejecutar una acción protegida.",
       "plan": "Plan: el agente redacta un plan con una estimación de créditos y solo lo ejecuta después de tu aprobación."
     },
+    "phoneSignIn": {
+      "title": "App del teléfono",
+      "label": "Iniciar sesión en el teléfono",
+      "description": "Escanea un código con la app de Genfeed en lugar de escribir tu contraseña.",
+      "show": "Mostrar código",
+      "newCode": "Otro código",
+      "scanDescription": "Abre la app de Genfeed, toca Sign In y luego Scan code from computer. Escanéalo solo con tu propio teléfono.",
+      "qr": "Código QR que inicia sesión en la app de Genfeed",
+      "waiting": "Esperando a tu teléfono. El código funciona hasta las {time}.",
+      "confirmDescription": "{device} escaneó el código. Toca el número que aparece en tu teléfono. Si no aparece ninguno, otra persona escaneó el código: cancela.",
+      "choices": "Número en tu teléfono",
+      "approved": "Iniciando sesión en {device}…",
+      "signedIn": "Sesión iniciada en {device}.",
+      "done": "Listo",
+      "cancel": "Cancelar",
+      "startError": "No se pudo crear el código. Inténtalo de nuevo.",
+      "expired": "Este código caducó o se canceló.",
+      "wrongNumber": "Ese no era el número del teléfono, así que no se inició ninguna sesión.",
+      "confirmError": "No se inició sesión en el teléfono. Inténtalo de nuevo.",
+      "cancelError": "No se pudo cancelar el código. Inténtalo de nuevo."
+    },
     "chatApps": {
       "title": "Aplicaciones de chat",
       "description": "Escribe a Genfeed desde las aplicaciones de chat que ya usas. Solo las cuentas que conectes aquí pueden actuar por ti.",

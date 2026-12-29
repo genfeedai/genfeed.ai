@@ -277,6 +277,8 @@ vi.mock('expo-symbols', () => ({
     React.createElement('i', { 'data-symbol': name }),
 }));
 
+vi.mock('expo-device', () => ({ isDevice: true, modelName: 'iPhone 17' }));
+
 vi.mock('expo-crypto', () => ({
   randomUUID: vi.fn(() => globalThis.crypto.randomUUID()),
 }));

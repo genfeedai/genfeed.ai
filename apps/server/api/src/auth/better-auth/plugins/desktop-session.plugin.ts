@@ -3,6 +3,10 @@ import { setSessionCookie } from 'better-auth/cookies';
 import { z } from 'zod';
 
 const createDesktopSessionBodySchema = z.object({
+  /** The device the session is for, shown wherever sessions are listed. */
+  device: z
+    .object({ ipAddress: z.string().optional(), userAgent: z.string() })
+    .optional(),
   userId: z.string(),
 });
 
@@ -41,6 +45,8 @@ export function desktopSession() {
 
           const session = await ctx.context.internalAdapter.createSession(
             user.id,
+            false,
+            ctx.body.device,
           );
           if (!session) {
             throw APIError.from('INTERNAL_SERVER_ERROR', {
