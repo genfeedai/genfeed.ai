@@ -37,7 +37,6 @@ import { generateLabel } from '@api/shared/utils/label/label.util';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
   ApiKeyScope,
-  AssetScope,
   FileInputType,
   IngredientCategory,
   IngredientOrigin,
@@ -208,7 +207,6 @@ export class VideosCaptionsController {
         label: generateLabel(),
         organizationId: user.organizationId,
         parentId: videoId,
-        scope: AssetScope.USER,
         status: IngredientStatus.PROCESSING,
       });
 

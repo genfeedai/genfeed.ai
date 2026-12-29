@@ -1,5 +1,6 @@
 import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
+import type { AssetManager } from '@api/collections/ingredients/utils/ingredient-manage-access.util';
 import {
   POST_STATUS_SELECT,
   projectPostState,
@@ -34,7 +35,7 @@ export interface PostRemovalParams {
    */
   distributionBrandIds?: readonly string[];
   /** The caller, for the Library edit rule on each asset. */
-  editor: { brandId: string; userId: string };
+  editor: AssetManager;
   /** Also delete the media that only this post (and its thread replies) uses. */
   includeMedia: boolean;
   organizationId: string;

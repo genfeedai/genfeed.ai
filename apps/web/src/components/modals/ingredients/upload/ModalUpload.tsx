@@ -7,8 +7,9 @@ import Modal from '@ui/modals/modal/Modal';
 import { Button } from '@ui/primitives/button';
 import { DropzoneSurface } from '@ui/primitives/dropzone-surface';
 import { Form } from '@ui/primitives/form';
+import { Text } from '@ui/typography/text';
 import { useTranslations } from 'next-intl';
-import { ScopeSelector } from '@/components/assets/ScopeSelector';
+import MediaAccessSelect from '@/components/assets/MediaAccessSelect';
 import { useFocusFirstInput } from '@/hooks/ui/use-focus-first-input/use-focus-first-input';
 import { useModalAutoOpen } from '@/hooks/ui/use-modal-auto-open/use-modal-auto-open';
 import { useFormSubmitWithState } from '@/hooks/utils/use-form-submit/use-form-submit';
@@ -33,6 +34,7 @@ export default function ModalUpload({
   openKey,
 }: ModalUploadProps) {
   const translate = useTranslations('ui.uploadModal');
+  const translateAccess = useTranslations('ui.mediaAccess');
 
   useModalAutoOpen(ModalEnum.UPLOAD, { isOpen, openKey });
 
@@ -139,18 +141,21 @@ export default function ModalUpload({
           />
         ) : null}
 
-        {/* Privacy/Scope selector - only for media uploads, not assets like logos/banners */}
+        {/* Only for Library media, not for brand assets like logos and banners */}
         {category !== AssetCategory.LOGO &&
           category !== AssetCategory.BANNER &&
           category !== AssetCategory.REFERENCE &&
           !isVoiceLike && (
-            <ScopeSelector
-              value={scope}
-              onChange={setScope}
-              isDisabled={isSubmitting}
-              showLabel={false}
-              variant="segmented"
-            />
+            <div className="flex items-center justify-between gap-3">
+              <Text color="muted" size="sm">
+                {translateAccess('label')}
+              </Text>
+              <MediaAccessSelect
+                isDisabled={isSubmitting}
+                onChange={setScope}
+                value={scope}
+              />
+            </div>
           )}
 
         <ModalActions className="justify-between">

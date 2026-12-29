@@ -74,8 +74,12 @@ vi.mock('@ui/layout/container/Container', () => ({
     </main>
   ),
 }));
-vi.mock('./RunStatsStrip', () => ({
-  default: () => <div>Execution statistics</div>,
+vi.mock('./PlannedRuns', () => ({
+  default: () => <div>Planned runs</div>,
+}));
+
+vi.mock('@/hooks/media/use-ingredients-by-id', () => ({
+  useIngredientsById: () => new Map(),
 }));
 
 describe('MissionControl', () => {
@@ -113,7 +117,9 @@ describe('MissionControl', () => {
   it('keeps header tools available and offers retry without an empty-list message on failure', async () => {
     state.isError = true;
     render(<MissionControl controls={<div>Page controls</div>} />);
-    expect(screen.getByRole('heading', { name: 'Runs' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Runs' }),
+    ).toBeInTheDocument();
     expect(
       screen.getByPlaceholderText('Search runs').closest('header'),
     ).not.toBeNull();
@@ -126,10 +132,10 @@ describe('MissionControl', () => {
     });
     expect(state.refresh).toHaveBeenCalledOnce();
   });
-  it('lists a running run in the same table as the finished ones', () => {
+  it('puts what runs now above what has finished, in one table', () => {
     state.executions = [
-      { id: 'run-1', label: 'Live render', status: 'RUNNING' },
       { id: 'run-2', label: 'Weekly recap', status: 'COMPLETED' },
+      { id: 'run-1', label: 'Live render', status: 'RUNNING' },
     ].map(({ id, label, status }) => ({
       createdAt: '2026-10-01T10:00:00.000Z',
       id,
@@ -139,14 +145,23 @@ describe('MissionControl', () => {
     }));
     render(<MissionControl controls={<div>Page controls</div>} />);
     expect(screen.getAllByRole('table')).toHaveLength(1);
-    const table = within(screen.getByRole('table'));
-    expect(table.getByText('Live render')).toBeInTheDocument();
-    expect(table.getByText('Weekly recap')).toBeInTheDocument();
+    const rows = within(screen.getByRole('table'))
+      .getAllByRole('row')
+      .map((row) => row.textContent);
+    expect(rows.slice(1)).toEqual([
+      'Running now',
+      expect.stringContaining('Live render'),
+      'Finished',
+      expect.stringContaining('Weekly recap'),
+    ]);
   });
-  it('names the run history under the statistics', () => {
+  it('names the runs and says what one is', () => {
     render(<MissionControl controls={<div>Page controls</div>} />);
     expect(
-      screen.getByRole('heading', { name: 'Recent runs' }),
+      screen.getByRole('heading', { level: 2, name: 'Runs' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Each run is one time a workflow did its work.'),
     ).toBeInTheDocument();
   });
   it('distinguishes a filtered empty result and lets the user clear it', () => {

@@ -1,6 +1,6 @@
 import type { WorkflowNodeAccounting } from '@genfeedai/contracts/interfaces';
 import type { ReactNode } from 'react';
-import type { ExecutionNodeResult } from '@/features/workflows/services/workflow-api';
+import type { RunStepResultProps } from '@/features/workflows/props/run-detail.props';
 
 export interface ExecutionDetailPageProps {
   executionId: string;
@@ -21,11 +21,10 @@ export interface ExecutionFailureNoticeProps {
   stepName: string | null;
 }
 
-export interface ExecutionStepRowProps {
+export interface ExecutionStepRowProps extends RunStepResultProps {
   accounting?: WorkflowNodeAccounting;
   /** The run waits for a person to decide on this step. */
   isAwaitingApproval: boolean;
-  step: ExecutionNodeResult;
 }
 
 export interface ExecutionStepLabel {

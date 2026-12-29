@@ -12,6 +12,7 @@ import { useMemo } from 'react';
 import type {
   ScheduledItem,
   ScheduledItemActionsProps,
+  ScheduledItemProps,
   ScheduledTableProps,
 } from '@/features/automation/props/scheduled.props';
 import ScheduledInspector from './ScheduledInspector';
@@ -27,6 +28,26 @@ const KIND_ICONS = {
   conversation: MessageSquare,
   workflow: Workflow,
 } as const;
+
+/** What a schedule is called and what it starts. */
+export function ScheduledNameCell({ item }: ScheduledItemProps) {
+  const translate = useTranslations('pages.automation.scheduled');
+  const Icon = KIND_ICONS[item.kind];
+
+  return (
+    <div className="flex min-w-0 items-center gap-3">
+      <Icon aria-hidden="true" className="size-4 shrink-0 text-foreground/60" />
+      <div className="min-w-0">
+        <p className="truncate text-sm font-medium text-foreground">
+          {item.name}
+        </p>
+        <p className="truncate text-xs text-muted-foreground">
+          {translate(`kind.${item.kind}`)}
+        </p>
+      </div>
+    </div>
+  );
+}
 
 function ScheduledRowActions(props: ScheduledItemActionsProps) {
   const { item, onRunNow } = props;
@@ -65,25 +86,7 @@ export default function ScheduledTable({
         className: 'w-full min-w-48 max-w-0',
         header: translate('columns.schedule'),
         key: 'name',
-        render: (item) => {
-          const Icon = KIND_ICONS[item.kind];
-          return (
-            <div className="flex min-w-0 items-center gap-3">
-              <Icon
-                aria-hidden="true"
-                className="size-4 shrink-0 text-foreground/60"
-              />
-              <div className="min-w-0">
-                <p className="truncate text-sm font-medium text-foreground">
-                  {item.name}
-                </p>
-                <p className="truncate text-xs text-muted-foreground">
-                  {translate(`kind.${item.kind}`)}
-                </p>
-              </div>
-            </div>
-          );
-        },
+        render: (item) => <ScheduledNameCell item={item} />,
         sortValue: (item) => item.name.toLowerCase(),
       },
       {

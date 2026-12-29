@@ -4,6 +4,7 @@ import { buildImageListAggregate } from '@api/collections/images/controllers/ima
 import { ImagesQueryDto } from '@api/collections/images/dto/images-query.dto';
 import { ImagesService } from '@api/collections/images/services/images.service';
 import { IngredientCharacterFilterService } from '@api/collections/ingredients/services/ingredient-character-filter.service';
+import { toAssetManager } from '@api/collections/ingredients/utils/ingredient-manage-access.util';
 import { VotesService } from '@api/collections/votes/services/votes.service';
 import { Cache } from '@api/helpers/decorators/cache/cache.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
@@ -299,7 +300,11 @@ export class ImagesController {
     }
 
     const canonicalImageId = EntityIdUtil.resolveCanonicalId(image, imageId);
-    const data = await this.imagesService.remove(canonicalImageId);
+    const data = await this.imagesService.softDeleteOneScoped({
+      editor: toAssetManager(user),
+      id: canonicalImageId,
+      organizationId: user.organizationId,
+    });
     return data
       ? serializeSingle(request, IngredientSerializer, data)
       : returnNotFound(this.constructorName, imageId);

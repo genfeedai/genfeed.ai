@@ -5,6 +5,7 @@ import {
   type ReferenceBrandContext,
   referenceRuntimeBudgetSeconds,
 } from '@api/collections/content-runs/services/storyboard-reference-plan';
+import { BRAND_WORK_SCOPES } from '@api/collections/ingredients/utils/media-sharing.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
@@ -229,7 +230,7 @@ export class StoryboardReferenceAnalysisService {
         brandId: request.brandId,
         id: request.assetId,
         category: { in: ['VIDEO' as const, 'IMAGE' as const] },
-        scope: 'USER' as const,
+        scope: { in: BRAND_WORK_SCOPES },
         status: {
           in: ['UPLOADED' as const, 'GENERATED' as const, 'VALIDATED' as const],
         },

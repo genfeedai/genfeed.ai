@@ -1,6 +1,6 @@
-import { IngredientCategory } from '@genfeedai/contracts';
+import { AssetScope, IngredientCategory } from '@genfeedai/contracts';
 import { ApiProperty } from '@nestjs/swagger';
-import { IsEnum } from 'class-validator';
+import { IsEnum, IsOptional } from 'class-validator';
 
 export class UploadImageDto {
   @IsEnum(IngredientCategory)
@@ -11,4 +11,15 @@ export class UploadImageDto {
     required: true,
   })
   readonly category!: IngredientCategory;
+
+  @IsEnum(AssetScope)
+  @IsOptional()
+  @ApiProperty({
+    description:
+      'Who can see the upload: `USER` keeps it to the uploader. Everyone with access to the brand when left out.',
+    enum: AssetScope,
+    enumName: 'AssetScope',
+    required: false,
+  })
+  readonly scope?: AssetScope;
 }

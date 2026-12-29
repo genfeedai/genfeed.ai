@@ -24,6 +24,10 @@ import {
   SocialInboxReadStateService,
 } from '@api/collections/social-inbox/services/social-inbox-read-state.service';
 import { SocialInboxThreadsIngestionService } from '@api/collections/social-inbox/services/social-inbox-threads-ingestion.service';
+import {
+  SocialInboxXNativeIngestionService,
+  type XCommentBackfillResult,
+} from '@api/collections/social-inbox/services/social-inbox-x-native-ingestion.service';
 import type {
   SocialInboxAgentContextRecord,
   SocialInboxReference,
@@ -56,6 +60,7 @@ export class SocialInboxService {
     private readonly readStateService: SocialInboxReadStateService,
     private readonly facebookIngestionService: SocialInboxFacebookIngestionService,
     private readonly threadsIngestionService: SocialInboxThreadsIngestionService,
+    private readonly xNativeIngestionService: SocialInboxXNativeIngestionService,
   ) {}
 
   listConversations(
@@ -274,11 +279,33 @@ export class SocialInboxService {
     return this.ingestionService.ingestInstagramDms(scope, options);
   }
 
-  ingestXComments(
+  /** Mentions and replies on Genfeed posts, then on posts made on X itself. */
+  async ingestXComments(
     scope: SocialInboxScope,
     options: { credentialId?: string; limit?: number } = {},
   ): Promise<{ conversationsCreated: number; messagesCreated: number }> {
-    return this.ingestionService.ingestXComments(scope, options);
+    const known = await this.ingestionService.ingestXComments(scope, options);
+    const native = await this.xNativeIngestionService.ingestNativeXComments(
+      scope,
+      options,
+    );
+    return {
+      conversationsCreated:
+        known.conversationsCreated + native.conversationsCreated,
+      messagesCreated: known.messagesCreated + native.messagesCreated,
+    };
+  }
+
+  backfillNativeXComments(
+    organizationId: string,
+    credentialId: string,
+    options: { isDryRun: boolean; maxUsd: number },
+  ): Promise<XCommentBackfillResult> {
+    return this.xNativeIngestionService.backfillNativeXComments(
+      organizationId,
+      credentialId,
+      options,
+    );
   }
 
   ingestXPostReplies(

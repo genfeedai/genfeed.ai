@@ -2,6 +2,7 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { FoldersService } from '@api/collections/folders/services/folders.service';
 import { isFolderInScope } from '@api/collections/folders/utils/folder-scope.util';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
+import { toAssetManager } from '@api/collections/ingredients/utils/ingredient-manage-access.util';
 import { MusicQueryDto } from '@api/collections/musics/dto/music-query.dto';
 import { UpdateMusicDto } from '@api/collections/musics/dto/update-music.dto';
 import type { MusicDocument } from '@api/collections/musics/schemas/music.schema';
@@ -169,11 +170,15 @@ export class MusicsController {
     const existing = await this.musicsService.findOne(
       this.buildFindOneQuery(user, id),
     );
-    if (!existing || !this.canUserModifyEntity(user, existing)) {
+    if (!existing) {
       ErrorResponse.notFound('Music', id);
     }
 
-    const data = await this.musicsService.remove(existing.id);
+    const data = await this.ingredientsService.softDeleteOneScoped({
+      editor: toAssetManager(user),
+      id: existing.id,
+      organizationId: user.organizationId,
+    });
     if (!data) {
       ErrorResponse.notFound('Music', id);
     }

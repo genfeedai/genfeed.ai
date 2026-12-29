@@ -6,6 +6,7 @@ import {
 } from '@genfeedai/contracts';
 import type { FileUploadStatus } from '@genfeedai/contracts/interfaces/modals/file-upload-status.interface';
 import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { PropsWithChildren } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ModalUpload from '@/components/modals/ingredients/upload/ModalUpload';
@@ -23,6 +24,10 @@ vi.mock('next-intl', async () => {
   return {
     useTranslations: createTranslateFromCatalog({
       ui: {
+        mediaAccess: {
+          label: 'Who can see this',
+          options: { BRAND: 'Everyone on this brand', USER: 'Only me' },
+        },
         uploadModal: {
           browse: 'browse',
           cancel: 'Cancel',
@@ -99,7 +104,7 @@ function baseState(overrides: Record<string, unknown> = {}) {
     isVoiceLike: false,
     maxFiles: 10,
     maxSize: 50,
-    scope: AssetScope.USER,
+    scope: AssetScope.BRAND,
     selectedFileList: [] as File[],
     setError: vi.fn(),
     setScope: mocks.setScope,
@@ -223,14 +228,19 @@ describe('ModalUpload', () => {
     expect(screen.queryByText(/of 1 files/)).not.toBeInTheDocument();
   });
 
-  it('switches the access scope from the segmented control', () => {
+  it('shares with the brand and offers to keep the upload private', async () => {
+    const user = userEvent.setup();
     render(
       <ModalUpload category={IngredientCategory.IMAGE} onComplete={vi.fn()} />,
     );
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Organization' }));
+    const access = screen.getByRole('combobox', { name: 'Who can see this' });
+    expect(access).toHaveTextContent('Everyone on this brand');
+    await user.click(access);
+    expect(screen.getAllByRole('option')).toHaveLength(2);
+    await user.click(screen.getByRole('option', { name: 'Only me' }));
 
-    expect(mocks.setScope).toHaveBeenCalledWith(AssetScope.ORGANIZATION);
+    expect(mocks.setScope).toHaveBeenCalledWith(AssetScope.USER);
   });
 
   it('closes from the ghost Cancel button', () => {
@@ -250,7 +260,7 @@ describe('ModalUpload', () => {
     (category) => {
       render(<ModalUpload category={category} onComplete={vi.fn()} />);
 
-      expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+      expect(screen.queryByText('Who can see this')).not.toBeInTheDocument();
     },
   );
 

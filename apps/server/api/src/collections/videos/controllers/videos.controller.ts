@@ -3,6 +3,7 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { BrandCoverStyleService } from '@api/collections/brands/services/brand-cover-style.service';
 import { ContentEvaluationProjectionService } from '@api/collections/evaluations/services/content-evaluation-projection.service';
 import { IngredientCharacterFilterService } from '@api/collections/ingredients/services/ingredient-character-filter.service';
+import { toAssetManager } from '@api/collections/ingredients/utils/ingredient-manage-access.util';
 import { libraryCacheIdentity } from '@api/collections/ingredients/utils/library-brand-scope.util';
 import { MetadataService } from '@api/collections/metadata/services/metadata.service';
 import { buildVideoListAggregate } from '@api/collections/videos/controllers/video-list-query.util';
@@ -425,7 +426,11 @@ export class VideosController {
     }
 
     const canonicalVideoId = EntityIdUtil.resolveCanonicalId(video, videoId);
-    const data = await this.videosService.remove(canonicalVideoId);
+    const data = await this.videosService.softDeleteOneScoped({
+      editor: toAssetManager(user),
+      id: canonicalVideoId,
+      organizationId: user.organizationId,
+    });
 
     if (data) {
       await this.metadataService.removeByIngredient(

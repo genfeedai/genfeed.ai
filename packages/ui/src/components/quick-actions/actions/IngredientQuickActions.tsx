@@ -23,6 +23,7 @@ import {
 import { isVideoIngredient } from '@genfeedai/helpers/media/ingredient-type.helper';
 import { useAuthedService } from '@genfeedai/hooks/auth/use-authed-service/use-authed-service';
 import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
+import { useCanManageAsset } from '@genfeedai/hooks/ui/ingredient/use-can-manage-asset/use-can-manage-asset';
 import type { StudioQuickActionsProps } from '@genfeedai/props/studio/studio.props';
 import { IngredientsService } from '@genfeedai/services/content/ingredients.service';
 import { NotificationsService } from '@genfeedai/services/core/notifications.service';
@@ -62,6 +63,7 @@ const CHARACTER_SAVE_CATEGORIES = new Set<IngredientCategory>([
 
 function pickActionHandlers(
   props: StudioQuickActionsProps,
+  canManage: boolean,
   canCreateStoryboard: boolean,
   createStoryboardFromAsset: IActionHandlers['onRemixVideo'],
 ): Exhaustive<IActionHandlers> {
@@ -72,7 +74,7 @@ function pickActionHandlers(
     onConvertToVideo: props.onConvertToVideo,
     onCopy: props.onCopy,
     onCreateVariation: props.onCreateVariation,
-    onDelete: props.onDelete,
+    onDelete: canManage ? props.onDelete : undefined,
     onDownload: props.onDownload,
     onExtend: props.onExtend,
     onGenerateCaptions: props.onGenerateCaptions,
@@ -89,7 +91,7 @@ function pickActionHandlers(
     onRename: props.onRename,
     onRepostVariant: props.onRepostVariant,
     onResize: props.onResize,
-    onRestore: props.onRestore,
+    onRestore: canManage ? props.onRestore : undefined,
     onReverse: props.onReverse,
     onSeeDetails: props.onSeeDetails,
     onSetAsBanner: props.onSetAsBanner,
@@ -209,6 +211,7 @@ function IngredientQuickActionsContent(
     IngredientsService.getInstance(token),
   );
 
+  const canManage = useCanManageAsset(selectedIngredient);
   const storyboardEntry = useStoryboardEntry();
   const canCreateStoryboard = Boolean(
     selectedIngredient &&
@@ -218,6 +221,7 @@ function IngredientQuickActionsContent(
 
   const handlers = pickActionHandlers(
     props,
+    canManage,
     canCreateStoryboard,
     storyboardEntry.createFromAsset,
   );
