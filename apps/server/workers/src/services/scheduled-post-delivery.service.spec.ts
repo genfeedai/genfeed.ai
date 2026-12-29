@@ -1186,6 +1186,24 @@ describe('ScheduledPostDeliveryService', () => {
         () => {},
       ],
       [
+        'YouTube image posts are off',
+        'channel_target_invalid',
+        'YouTube image posts are off until Google opens them to Genfeed. Post a video instead.',
+        YOUTUBE,
+        (world) => {
+          Object.assign(world.row('post', 'post-1'), {
+            category: PostCategory.IMAGE,
+            targetSettings: { privacyStatus: 'public' },
+          });
+          world.addMedia('post-1', 'image-1', {
+            category: IngredientCategory.IMAGE,
+          });
+          world.addMedia('post-1', 'image-2', {
+            category: IngredientCategory.IMAGE,
+          });
+        },
+      ],
+      [
         'the platform has no such audience',
         'channel_target_invalid',
         expect.stringContaining('does not support private visibility'),

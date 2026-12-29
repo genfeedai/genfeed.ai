@@ -369,7 +369,7 @@ describe('visual breakout output pipeline', () => {
   });
 
   it('holds an unsupported platform/format before any model or paid read', async () => {
-    const h = fixture('carousel', Platform.FACEBOOK);
+    const h = fixture('image', Platform.YOUTUBE);
     expect(await h.service.generate(h.request)).toEqual({
       kind: 'stopped',
       reasonCode: 'format_unsupported_for_platform',
