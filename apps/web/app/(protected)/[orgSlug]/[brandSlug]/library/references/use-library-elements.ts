@@ -75,6 +75,7 @@ export function useLibraryElements(): LibraryElementsControls {
       if (isRemoved) {
         notifications.success(translate('removed', { name: element.label }));
       }
+      return isRemoved;
     },
     [notifications, run, translate],
   );

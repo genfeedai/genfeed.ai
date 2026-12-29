@@ -125,8 +125,16 @@ export default function LibraryCharactersPage({
       current?.id === sessionId ? undefined : current,
     );
 
+  const removeElement = async (element: ReferenceRow) => {
+    if (await elementControls.remove(element)) {
+      list.leaveEmptiedPage();
+    }
+  };
+
+  // The character is merged away or deleted, so its row is gone.
   const finishLifecycle = () => {
     setLifecycle(undefined);
+    list.leaveEmptiedPage();
     void refreshCharacters();
   };
 
@@ -212,9 +220,7 @@ export default function LibraryCharactersPage({
             onRemove={(character) =>
               setLifecycle({ action: 'remove', character })
             }
-            onRemoveElement={(element) => {
-              void elementControls.remove(element);
-            }}
+            onRemoveElement={removeElement}
             onRetry={list.retry}
             references={list.references}
           />

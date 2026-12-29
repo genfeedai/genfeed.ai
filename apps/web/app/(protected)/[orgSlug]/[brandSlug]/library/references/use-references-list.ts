@@ -10,7 +10,7 @@ import { LibraryElementsService } from '@services/content/library-elements.servi
 import { PersonasService } from '@services/content/personas.service';
 import { logger } from '@services/core/logger.service';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect } from 'react';
+import { useCallback } from 'react';
 import type {
   ReferenceRow,
   ReferencesList,
@@ -114,24 +114,22 @@ export function useReferencesList(
   const resetPage = useCallback(() => goToPage(1), [goToPage]);
 
   const page = query.data;
-  const lastPage = Math.max(1, page?.totalPages ?? 1);
-  const isPastLastPage =
-    page !== undefined && !query.isPlaceholderData && currentPage > lastPage;
-  // Removing the only row of the last page leaves nothing there to show.
-  // use-effect-audit: ignore redirects the route in the router
-  useEffect(() => {
-    if (isPastLastPage) {
-      goToPage(lastPage);
+  const references = page?.items ?? EMPTY_REFERENCES;
+  // Removing the only row of a page leaves nothing there to show.
+  const leaveEmptiedPage = () => {
+    if (references.length === 1 && currentPage > 1) {
+      goToPage(currentPage - 1);
     }
-  }, [goToPage, isPastLastPage, lastPage]);
+  };
 
   return {
     isLoadFailed: query.isError && page === undefined,
     isLoading: isEnabled && query.isPending,
+    leaveEmptiedPage,
     pageTotals: page
       ? { totalDocs: page.total, totalPages: page.totalPages }
       : EMPTY_PAGE_TOTALS,
-    references: page?.items ?? EMPTY_REFERENCES,
+    references,
     resetPage,
     retry: () => void query.refetch(),
   };

@@ -24,6 +24,8 @@ export interface ReferencesListServices {
 export interface ReferencesList {
   isLoadFailed: boolean;
   isLoading: boolean;
+  /** Call after a listed row was removed: steps back from a page it emptied. */
+  leaveEmptiedPage: () => void;
   pageTotals: IPageTotals;
   references: ReferenceRow[];
   /** Back to page 1, for a new search or type. */
@@ -67,6 +69,7 @@ export interface ElementDialogSession {
 export interface LibraryElementsControls {
   create: (input: CreateLibraryElementInput) => Promise<boolean>;
   isBusy: boolean;
-  remove: (element: ReferenceRow) => Promise<void>;
+  /** Resolves to whether the element is gone. */
+  remove: (element: ReferenceRow) => Promise<boolean>;
   update: (id: string, input: UpdateLibraryElementInput) => Promise<boolean>;
 }
