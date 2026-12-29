@@ -75,4 +75,6 @@ export interface ClipperSourceContract {
   sizeBytes?: number;
   /** Read live into responses once the stored file has expired; never stored. */
   storageExpiredAt?: string;
+  /** Read live into responses while the Library record is deleted; never stored. */
+  isDeletedFromLibrary?: boolean;
 }

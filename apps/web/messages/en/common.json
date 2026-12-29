@@ -1481,6 +1481,10 @@
     "noPreview": "No preview",
     "videoBadge": "Video"
   },
+  "videoDeleted": {
+    "title": "Deleted from the Library",
+    "description": "Restore it from the Trash within {days} days to play it here again."
+  },
   "videoRetention": {
     "title": "Video expired",
     "description": "Videos that were never posted are removed after {payg} days on pay-as-you-go and {subscriber} days on a subscription."

@@ -1929,6 +1929,10 @@
     "noPreview": "Sin vista previa",
     "videoBadge": "Vídeo"
   },
+  "videoDeleted": {
+    "title": "Eliminado de la biblioteca",
+    "description": "Restáuralo desde la papelera en un plazo de {days} días para volver a reproducirlo aquí."
+  },
   "videoRetention": {
     "title": "Vídeo caducado",
     "description": "Los vídeos que nunca se publicaron se eliminan a los {payg} días con pago por uso y a los {subscriber} días con suscripción."

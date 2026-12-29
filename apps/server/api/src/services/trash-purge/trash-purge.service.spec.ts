@@ -4,6 +4,7 @@ import {
   createInMemoryPrisma,
   createInMemoryTables,
 } from '@api/shared/testing/in-memory-tables';
+import { TRASH_RETENTION_DAYS } from '@genfeedai/contracts/constants';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 
@@ -25,7 +26,10 @@ describe('TrashPurgeService', () => {
   });
 
   /** One item past its 30 days, and the mark it carries during each delete. */
-  function createWorld(deleteFile: () => void = () => undefined) {
+  function createWorld(
+    deleteFile: () => void = () => undefined,
+    trashedAt = new Date('2026-11-01T00:00:00.000Z'),
+  ) {
     const post = (table: string) => ({
       from: 'id',
       isMany: true as const,
@@ -45,7 +49,7 @@ describe('TrashPurgeService', () => {
       isDeleted: true,
       organizationId: 'org-1',
       storagePurgedAt: null,
-      trashedAt: new Date('2026-11-01T00:00:00.000Z'),
+      trashedAt,
     });
     const marks: unknown[] = [];
     const files = {
@@ -70,6 +74,22 @@ describe('TrashPurgeService', () => {
 
     expect(marks).toEqual([CLAIMED_AT, CLAIMED_AT]);
     expect(item.storagePurgedAt).toEqual(CLAIMED_AT);
+  });
+
+  // The apps promise this many days to restore an item, so the sweep keeps to it.
+  it('keeps an item for the days the apps promise, then deletes it', async () => {
+    const promisedEnd = RUN_START.getTime() - TRASH_RETENTION_DAYS * 86_400_000;
+    const early = createWorld(undefined, new Date(promisedEnd + 60_000));
+    const due = createWorld(undefined, new Date(promisedEnd - 60_000));
+
+    expect(await early.service.sweep(RUN_START)).toEqual({
+      failed: 0,
+      purged: 0,
+    });
+    expect(await due.service.sweep(RUN_START)).toEqual({
+      failed: 0,
+      purged: 1,
+    });
   });
 
   it('takes the mark back when a delete fails', async () => {
