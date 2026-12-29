@@ -19,6 +19,8 @@ import {
 } from '@nestjs/common';
 
 const [DISPATCHER_TEMPLATE_ID] = AUTONOMOUS_PRODUCER_TEMPLATES.outreach;
+/** Copies of the dispatcher read per organization; one is normal. */
+const MAX_DISPATCHERS = 20;
 
 type Dispatcher = {
   currentVersion: { contentHash: string } | null;
@@ -61,6 +63,7 @@ export class OutreachDispatcherService {
         platformSeedKey: true,
         scheduleInitiatingActor: true,
       },
+      take: MAX_DISPATCHERS,
       where: {
         isDeleted: false,
         isScheduleEnabled: true,

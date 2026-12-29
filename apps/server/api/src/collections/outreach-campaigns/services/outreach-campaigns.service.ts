@@ -4,6 +4,7 @@ import type {
   CampaignRateLimits,
   OutreachCampaignDocument,
 } from '@api/collections/outreach-campaigns/schemas/outreach-campaign.schema';
+import { readOtherAccountUsage } from '@api/collections/outreach-campaigns/services/outreach-account-usage.util';
 import {
   normalizeDoc,
   normalizeDocs,
@@ -21,11 +22,9 @@ import {
 } from '@api/collections/outreach-campaigns/services/outreach-campaign-schedule.util';
 import { OutreachDispatcherService } from '@api/collections/outreach-campaigns/services/outreach-dispatcher.service';
 import {
-  type AccountUsage,
   countFreeReplySlots,
   evaluateReplySlotReservation,
   mergeReservedRateLimits,
-  sumReplySlotUsage,
 } from '@api/collections/outreach-campaigns/services/outreach-reply-slot.util';
 import { runSerializableWithRetry } from '@api/collections/workflows/utils/serializable-retry.util';
 import type { WorkflowSchedulePrincipal } from '@api/collections/workflows/utils/workflow-schedule-actor.util';
@@ -47,7 +46,6 @@ import {
 } from '@genfeedai/contracts';
 import type { Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
-import { runAcrossBrands } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
@@ -119,12 +117,11 @@ export class OutreachCampaignsService {
     } = {},
   ): Promise<boolean> {
     const { brandId, data } = options;
-    const where = scopedWhere(organizationId, {
-      id,
-      ...(brandId ? { brandId } : {}),
-    });
+    const scope = { id, ...(brandId ? { brandId } : {}) };
     return runSerializableWithRetry(this.prisma, async (tx) => {
-      const row = await tx.outreachCampaign.findFirst({ where });
+      const row = await tx.outreachCampaign.findFirst({
+        where: scopedWhere(organizationId, scope),
+      });
 
       if (!row) {
         return false;
@@ -140,7 +137,7 @@ export class OutreachCampaignsService {
           } as Prisma.InputJsonValue,
           updatedAt: new Date(),
         },
-        where,
+        where: scopedWhere(organizationId, scope),
       });
 
       return updated.count === 1;
@@ -173,52 +170,6 @@ export class OutreachCampaignsService {
     }
 
     return campaign;
-  }
-
-  /**
-   * What the other campaigns on the same connected account sent in their
-   * current windows, also those that are paused or deleted since. One account
-   * connected to two brands has two credentials with the same `externalId`.
-   */
-  private readOtherUsage(
-    client: Prisma.TransactionClient,
-    campaign: OutreachCampaignDocument,
-    now: Date,
-  ): Promise<AccountUsage> {
-    const { credentialId, id, organizationId } = campaign;
-    if (!credentialId) {
-      return Promise.resolve(sumReplySlotUsage([], now));
-    }
-    return runAcrossBrands(async () => {
-      // tenant-scope-ignore: a disconnected account still used its slots; the organization filter remains mandatory
-      const account = await client.credential.findFirst({
-        select: { externalId: true, platform: true },
-        where: { id: credentialId, organizationId },
-      });
-      // tenant-scope-ignore: a deleted campaign still used slots of the account; the organization filter remains mandatory
-      const others = await client.outreachCampaign.findMany({
-        select: { config: true },
-        where: {
-          id: { not: id },
-          organizationId,
-          ...(account?.externalId
-            ? {
-                credential: {
-                  externalId: account.externalId,
-                  platform: account.platform,
-                },
-              }
-            : { credentialId }),
-        },
-      });
-      return sumReplySlotUsage(
-        others.map(
-          ({ config }) =>
-            parseConfig(config).rateLimits as CampaignRateLimits | undefined,
-        ),
-        now,
-      );
-    });
   }
 
   private resolvePatchedSchedule(
@@ -707,13 +658,14 @@ export class OutreachCampaignsService {
     return countFreeReplySlots(
       campaign.rateLimits,
       now,
-      await this.readOtherUsage(this.prisma, campaign, now),
+      await readOtherAccountUsage(this.prisma, campaign, now),
     );
   }
 
   /**
    * Atomically reserve one reply slot of the connected account under campaign,
-   * organization, active, and non-deleted constraints. This is the final permission to call the provider.
+   * organization, active, and non-deleted constraints. This is the final
+   * permission to call the provider.
    * Consume-on-reserve: a granted slot is not released if the provider later fails.
    */
   async reserveReplySlot(
@@ -740,7 +692,7 @@ export class OutreachCampaignsService {
             const decision = evaluateReplySlotReservation(
               doc.rateLimits,
               now,
-              await this.readOtherUsage(tx, doc, now),
+              await readOtherAccountUsage(tx, doc, now),
             );
 
             if (!decision.allowed) {

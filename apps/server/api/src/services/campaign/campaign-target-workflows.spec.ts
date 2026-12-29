@@ -105,9 +105,6 @@ function createWorld(
       campaignTarget: {
         campaign: { from: 'campaignId', table: 'outreachCampaign', to: 'id' },
       },
-      outreachCampaign: {
-        credential: { from: 'credentialId', table: 'credential', to: 'id' },
-      },
     },
   });
   const campaign = tables.insert('outreachCampaign', {
@@ -435,23 +432,12 @@ describe('sending to one target of a campaign', () => {
     it.each([
       ['the same account', { credentialId: 'credential-1' }],
       [
-        'the same account in another brand',
-        { brandId: 'brand-2', credentialId: 'credential-2' },
-      ],
-      [
         'the same account, deleted since',
         { credentialId: 'credential-1', isDeleted: true },
       ],
     ])('shares the limit with a campaign on %s', async (_name, sibling) => {
       const { campaignsService, discover, provider, run, tables, target } =
         createWorld(kind, { config: { rateLimits: { maxPerHour: 1 } } });
-      tables.insert('credential', {
-        ...OWNER,
-        brandId: 'brand-2',
-        externalId: 'account-1',
-        id: 'credential-2',
-        platform: 'TWITTER',
-      });
       tables.insert('outreachCampaign', {
         ...OWNER,
         config: HOUR_USED_UP,
@@ -469,30 +455,48 @@ describe('sending to one target of a campaign', () => {
     });
 
     it.each([
-      ['another account', { credentialId: 'credential-2' }],
+      [
+        'another account',
+        { brandId: 'brand-1', credentialId: 'credential-2' },
+        'account-2',
+      ],
+      [
+        'the same account in another brand',
+        { brandId: 'brand-2', credentialId: 'credential-2' },
+        'account-1',
+      ],
       [
         'another organization',
-        { credentialId: 'credential-1', organizationId: 'org-2' },
+        {
+          brandId: 'brand-1',
+          credentialId: 'credential-1',
+          organizationId: 'org-2',
+        },
+        'account-1',
       ],
-    ])('does not share the limit with %s', async (_name, sibling) => {
-      const { run, tables } = createWorld(kind, {
-        config: { rateLimits: { maxPerHour: 1 } },
-      });
-      tables.insert('credential', {
-        ...OWNER,
-        externalId: 'account-2',
-        id: 'credential-2',
-        platform: 'TWITTER',
-      });
-      tables.insert('outreachCampaign', {
-        ...OWNER,
-        config: HOUR_USED_UP,
-        id: 'sibling',
-        status: CampaignStatus.ACTIVE,
-        ...sibling,
-      });
-      await expect(run()).resolves.toMatchObject({ success: true });
-    });
+    ])(
+      'does not share the limit with %s',
+      async (_name, sibling, externalId) => {
+        const { run, tables } = createWorld(kind, {
+          config: { rateLimits: { maxPerHour: 1 } },
+        });
+        tables.insert('credential', {
+          ...OWNER,
+          brandId: sibling.brandId,
+          externalId,
+          id: 'credential-2',
+          platform: 'TWITTER',
+        });
+        tables.insert('outreachCampaign', {
+          ...OWNER,
+          config: HOUR_USED_UP,
+          id: 'sibling',
+          status: CampaignStatus.ACTIVE,
+          ...sibling,
+        });
+        await expect(run()).resolves.toMatchObject({ success: true });
+      },
+    );
 
     it('fails when writing it breaks', async () => {
       const { campaign, provider, run, target, writer } = createWorld(kind, {
