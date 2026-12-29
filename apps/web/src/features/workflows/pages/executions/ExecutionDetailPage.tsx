@@ -3,6 +3,7 @@
 import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { getWorkflowExecutionLabel } from '@genfeedai/helpers/automation/workflow-execution.helper';
+import type { CollectionOverflowAction } from '@genfeedai/props/ui/collection/collection.props';
 import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import CollectionItemActions from '@ui/collection/CollectionItemActions';
 import CollectionSection from '@ui/collection/CollectionSection';
@@ -89,7 +90,8 @@ export default function ExecutionDetailPage({
   const { cancel, download, openWorkflow, resume, runAgain } = actions;
   const primaryAction = resume ?? cancel ?? runAgain;
   const overflow = [openWorkflow, runAgain, cancel, download].filter(
-    (action) => action !== undefined && action !== primaryAction,
+    (action): action is CollectionOverflowAction =>
+      action !== undefined && action !== primaryAction,
   );
   const primary = primaryAction ? (
     <Button

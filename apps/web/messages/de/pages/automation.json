@@ -686,7 +686,6 @@
       "useInPost": "In einem Beitrag verwenden",
       "download": "Herunterladen",
       "openInLibrary": "In der Bibliothek öffnen",
-      "deleted": "Gelöscht",
       "outputDeleted": "Dieses Ergebnis wurde aus der Bibliothek gelöscht.",
       "outputUnavailable": "Dieses Ergebnis konnte nicht geladen werden.",
       "outputFailed": "Dieses Ergebnis konnte nicht erstellt werden.",
@@ -766,7 +765,6 @@
       "schedulesFailed": "Einige Zeitpläne konnten nicht geladen werden. Anstehende Läufe können fehlen."
     },
     "viewLabel": "Ansicht",
-    "calendarRange": "Kalenderzeitraum",
     "planned": {
       "title": "Geplant",
       "description": "Zeitpläne starten diese Läufe.",

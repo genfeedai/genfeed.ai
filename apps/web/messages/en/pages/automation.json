@@ -686,7 +686,6 @@
       "useInPost": "Use in a post",
       "download": "Download",
       "openInLibrary": "Open in Library",
-      "deleted": "Deleted",
       "outputDeleted": "This result was deleted from the Library.",
       "outputUnavailable": "This result could not be loaded.",
       "outputFailed": "This result could not be made.",
@@ -766,7 +765,6 @@
       "schedulesFailed": "Some schedules could not be loaded, so upcoming runs may be missing."
     },
     "viewLabel": "View",
-    "calendarRange": "Calendar range",
     "planned": {
       "title": "Planned",
       "description": "Schedules start these runs.",

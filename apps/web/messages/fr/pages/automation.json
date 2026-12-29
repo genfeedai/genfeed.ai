@@ -686,7 +686,6 @@
       "useInPost": "Utiliser dans une publication",
       "download": "Télécharger",
       "openInLibrary": "Ouvrir dans la bibliothèque",
-      "deleted": "Supprimé",
       "outputDeleted": "Ce résultat a été supprimé de la bibliothèque.",
       "outputUnavailable": "Ce résultat n’a pas pu être chargé.",
       "outputFailed": "Ce résultat n’a pas pu être créé.",
@@ -766,7 +765,6 @@
       "schedulesFailed": "Certaines planifications n’ont pas pu être chargées. Des exécutions à venir peuvent manquer."
     },
     "viewLabel": "Vue",
-    "calendarRange": "Période du calendrier",
     "planned": {
       "title": "Prévues",
       "description": "Les planifications lancent ces exécutions.",

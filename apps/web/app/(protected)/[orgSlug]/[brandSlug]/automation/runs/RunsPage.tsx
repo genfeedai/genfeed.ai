@@ -10,6 +10,7 @@ import {
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { useQueryClient } from '@tanstack/react-query';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
+import ViewMenu from '@ui/navigation/view-menu/ViewMenu';
 import { Button } from '@ui/primitives/button';
 import {
   DropdownMenu,
@@ -118,14 +119,15 @@ export default function RunsPage() {
       views={
         <div className="flex items-center gap-2">
           {calendarView ? (
-            <SegmentedControl
-              ariaLabel={translate('calendarRange')}
-              onValueChange={handleViewChange}
-              options={CALENDAR_VIEWS.map((value) => ({
-                label: translate(`views.${value}`),
-                value,
+            <ViewMenu
+              activeView={calendarView}
+              onChange={handleViewChange}
+              options={CALENDAR_VIEWS.map((type) => ({
+                icon: null,
+                label: translate(`views.${type}`),
+                type,
               }))}
-              value={calendarView}
+              trigger="label"
             />
           ) : null}
           <SegmentedControl

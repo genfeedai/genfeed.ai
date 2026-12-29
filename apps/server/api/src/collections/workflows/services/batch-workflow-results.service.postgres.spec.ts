@@ -1,12 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { batchChildExecutionKey } from '@api/collections/turbo-projects/services/turbo-project-workflow-output.util';
-import {
-  BatchWorkflowResultsService,
-  WORKFLOW_RUN_OUTPUT_CATEGORIES,
-} from '@api/collections/workflows/services/batch-workflow-results.service';
+import { BatchWorkflowResultsService } from '@api/collections/workflows/services/batch-workflow-results.service';
 import {
   findWorkflowRunPreviews,
   listWorkflowRunOutputIngredients,
+  WORKFLOW_RUN_OUTPUT_CATEGORIES,
 } from '@api/collections/workflows/utils/workflow-run-output-ingredient.util';
 import { PrismaClient } from '@genfeedai/prisma';
 import { asPrismaService } from '@libs/prisma/prisma.mock';

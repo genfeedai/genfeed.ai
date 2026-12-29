@@ -1,7 +1,7 @@
 import { readWorkflowOutputIngredientIds } from '@api/collections/turbo-projects/services/turbo-project-workflow-output.util';
 import { scopedWhere } from '@api/index';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import type { IngredientCategory } from '@genfeedai/contracts';
+import { IngredientCategory } from '@genfeedai/contracts';
 import { traced } from '@libs/tracing/traced';
 
 export type WorkflowRunOutputIngredient = { category: string; id: string };
@@ -58,6 +58,14 @@ export const findWorkflowRunOutputIngredient = traced(
     });
   },
 );
+
+/** The kinds of media a run's results are shown for. */
+export const WORKFLOW_RUN_OUTPUT_CATEGORIES = [
+  IngredientCategory.IMAGE,
+  IngredientCategory.VIDEO,
+  IngredientCategory.MUSIC,
+  IngredientCategory.AUDIO,
+];
 
 /** The most media one run lists: a batch holds up to 100 items. */
 const MAX_RUN_OUTPUTS = 100;
@@ -214,3 +222,23 @@ export const findWorkflowRunPreviews = traced(
     return previews;
   },
 );
+
+/** A page of runs, each with the asset that stands for it, or null. */
+export async function withWorkflowRunPreviews<
+  TRun extends PreviewableRun,
+  TPage extends { docs: TRun[] },
+>(prisma: PrismaService, organizationId: string, page: TPage) {
+  const previews = await findWorkflowRunPreviews(
+    prisma,
+    organizationId,
+    page.docs,
+    WORKFLOW_RUN_OUTPUT_CATEGORIES,
+  );
+  return {
+    ...page,
+    docs: page.docs.map((run) => ({
+      ...run,
+      outputPreview: previews.get(run.id) ?? null,
+    })),
+  };
+}

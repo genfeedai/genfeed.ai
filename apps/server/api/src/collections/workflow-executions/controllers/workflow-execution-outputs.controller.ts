@@ -1,12 +1,10 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { buildReadableExecutionWhere } from '@api/collections/workflow-executions/services/workflow-execution-query.util';
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
-import {
-  BatchWorkflowResultsService,
-  WORKFLOW_RUN_OUTPUT_CATEGORIES,
-} from '@api/collections/workflows/services/batch-workflow-results.service';
+import { BatchWorkflowResultsService } from '@api/collections/workflows/services/batch-workflow-results.service';
 import {
   listWorkflowRunOutputIngredients,
+  WORKFLOW_RUN_OUTPUT_CATEGORIES,
   type WorkflowRunOutput,
 } from '@api/collections/workflows/utils/workflow-run-output-ingredient.util';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';

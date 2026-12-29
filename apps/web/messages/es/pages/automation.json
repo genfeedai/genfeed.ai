@@ -686,7 +686,6 @@
       "useInPost": "Usar en una publicación",
       "download": "Descargar",
       "openInLibrary": "Abrir en la biblioteca",
-      "deleted": "Eliminado",
       "outputDeleted": "Este resultado se eliminó de la biblioteca.",
       "outputUnavailable": "No se pudo cargar este resultado.",
       "outputFailed": "No se pudo crear este resultado.",
@@ -766,7 +765,6 @@
       "schedulesFailed": "No se pudieron cargar algunos horarios, así que pueden faltar próximas ejecuciones."
     },
     "viewLabel": "Vista",
-    "calendarRange": "Período del calendario",
     "planned": {
       "title": "Planificadas",
       "description": "Las programaciones inician estas ejecuciones.",

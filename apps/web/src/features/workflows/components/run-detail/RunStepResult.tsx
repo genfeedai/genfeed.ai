@@ -7,6 +7,7 @@ import {
 } from '@genfeedai/contracts';
 import { createLibraryAssetRoute } from '@genfeedai/contracts/constants';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { Alert } from '@ui/primitives/alert';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import IngredientThumbnail from '@/components/ingredients/ingredient-thumbnail/IngredientThumbnail';
@@ -73,9 +74,9 @@ export default function RunStepResult({
             return (
               <li key={output.id}>
                 {output.isDeleted ? (
-                  <p className="flex size-24 items-center justify-center rounded-md bg-muted p-2 text-center text-xs text-muted-foreground">
-                    {translate('deleted')}
-                  </p>
+                  <Alert size="sm" variant="note">
+                    {translate('outputDeleted')}
+                  </Alert>
                 ) : (
                   <Link
                     aria-label={name}

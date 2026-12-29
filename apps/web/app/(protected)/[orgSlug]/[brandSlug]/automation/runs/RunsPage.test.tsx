@@ -153,15 +153,8 @@ describe('RunsPage', () => {
     unmount();
 
     renderPage('view=month');
-    expect(names()).toEqual([
-      'Day',
-      'Week',
-      'Month',
-      'List',
-      'Schedules',
-      'Calendar',
-    ]);
-    expect(screen.getByRole('radio', { name: 'Month' })).toBeChecked();
+    expect(names()).toEqual(['List', 'Schedules', 'Calendar']);
+    expect(screen.getByRole('button', { name: /: Month$/ })).toBeVisible();
     expect(screen.getByRole('radio', { name: 'Calendar' })).toBeChecked();
   });
 

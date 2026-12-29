@@ -139,12 +139,19 @@ test.describe('Runs calendar', () => {
       }),
     ).toBeVisible();
 
-    for (const [name, view] of [
-      ['Calendar', 'week'],
-      ['Month', 'month'],
-      ['Day', 'day'],
+    for (const [name, view, current] of [
+      ['Calendar', 'week', null],
+      ['Month', 'month', 'Week'],
+      ['Day', 'day', 'Month'],
     ]) {
-      await authenticatedPage.getByRole('radio', { exact: true, name }).click();
+      if (current) {
+        await authenticatedPage
+          .getByRole('button', { name: new RegExp(`: ${current}$`) })
+          .click();
+      }
+      await authenticatedPage
+        .getByRole(current ? 'menuitemradio' : 'radio', { exact: true, name })
+        .click();
       await expect(authenticatedPage).toHaveURL(new RegExp(`view=${view}$`));
       await expect(
         authenticatedPage.getByText('Podcast clips').first(),
