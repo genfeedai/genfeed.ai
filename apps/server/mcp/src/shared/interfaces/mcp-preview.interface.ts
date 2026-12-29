@@ -109,6 +109,7 @@ export interface GenerationSummaryProps
   generation: McpCardGeneration;
   renderMedia: SummaryCardProps['renderMedia'];
 }
+export type ReadPosts = () => Promise<McpCardPost[]>;
 export interface PostListProps {
   followUps?: ReadonlyMap<string, FollowUpState>;
   isActionPending: boolean;
@@ -117,7 +118,7 @@ export interface PostListProps {
   origins: readonly string[];
   posts: McpCardPost[];
   /** Reads the posts again for fresh picture links; absent when they cannot be. */
-  onReread?(): Promise<McpCardPost[]>;
+  onReread?: ReadPosts;
   /** The control that opens a post, drawn by the card so it goes through the host. */
   renderLink(url: string, label: string): ReactNode;
 }

@@ -2854,6 +2854,22 @@ describe('a list of posts opened after its links expired', () => {
     expect(hostCalls('tools/call')).toHaveLength(1);
   });
 
+  it('reads the posts again when only an avatar fails to load', async () => {
+    // jsdom never loads images; this one always fails.
+    vi.stubGlobal(
+      'Image',
+      class extends EventTarget {
+        complete = false;
+        set src(_url: string) {
+          queueMicrotask(() => this.dispatchEvent(new Event('error')));
+        }
+      },
+    );
+    message('ui/notifications/tool-result', toolResult(show(now() - 60)));
+    await vi.advanceTimersByTimeAsync(10);
+    expect(hostCalls('tools/call')).toHaveLength(1);
+  });
+
   it('reads nothing again while the links still work', async () => {
     message('ui/notifications/tool-result', toolResult(show(now() + 900)));
     await vi.advanceTimersByTimeAsync(0);
