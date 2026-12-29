@@ -109,7 +109,7 @@ export interface GenerationSummaryProps
   generation: McpCardGeneration;
   renderMedia: SummaryCardProps['renderMedia'];
 }
-export type ReadPosts = () => Promise<McpCardPost[]>;
+type ReadPosts = () => Promise<McpCardPost[]>;
 export interface PostListProps {
   followUps?: ReadonlyMap<string, FollowUpState>;
   isActionPending: boolean;
