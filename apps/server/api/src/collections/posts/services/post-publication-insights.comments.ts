@@ -154,7 +154,8 @@ export const findCapturedReplies = traced(
         { id: 'asc' },
       ],
       select: REPLY_SELECT,
-      ...window,
+      skip: window.skip,
+      take: window.take,
       where: scopedWhere(scope.organizationId, { ...where }),
     });
     return rows.map((row) => {

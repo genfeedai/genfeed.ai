@@ -517,9 +517,10 @@ export async function listPublicationInsights(
   );
   const [posts, replies] = await Promise.all([
     prisma.post.findMany({
-      where: pageWhere,
+      where: scopedWhere(scope.organizationId, pageWhere),
       select: PUBLICATION_SELECT,
-      ...reads.first,
+      skip: reads.first.skip,
+      take: reads.first.take,
       orderBy: [
         { publicationDate: { sort: 'desc', nulls: 'last' } },
         { createdAt: 'desc' },
