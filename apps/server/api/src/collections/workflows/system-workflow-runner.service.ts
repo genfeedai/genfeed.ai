@@ -56,7 +56,7 @@ import {
   WORKFLOW_RUN_CHILD_ACTION_ID,
 } from '@api/collections/workflows/system-workflow-for-each.util';
 import { ensureHiddenSystemWorkflowMirror } from '@api/collections/workflows/system-workflow-mirror.util';
-import { findActionInputViolation } from '@api/collections/workflows/utils/action-input-violation.util';
+import { assertParametersAccepted } from '@api/collections/workflows/utils/action-input-violation.util';
 import { createSystemActionAdmission } from '@api/collections/workflows/utils/reserved-system-action-admission.util';
 import {
   findOrganizationOwner,
@@ -83,7 +83,6 @@ import { buildActionExecutionInput } from '@genfeedai/workflows/engine';
 import { crossOrgUnsafe } from '@libs/prisma/tenant-context';
 import { Traced } from '@libs/tracing/traced';
 import {
-  BadRequestException,
   Injectable,
   type OnApplicationBootstrap,
   type OnModuleInit,
@@ -312,13 +311,7 @@ export class SystemWorkflowRunnerService
     if (!definition) {
       throw new Error(`Unknown system workflow: ${input.canonicalId}`);
     }
-    if (input.areParametersCheckedFirst) {
-      const violation = findActionInputViolation(
-        input.actionType,
-        input.inputValues?.parameters,
-      );
-      if (violation) throw new BadRequestException(violation);
-    }
+    assertParametersAccepted(input);
     return this.executeDefinition<T>(definition, input);
   }
 
@@ -967,9 +960,7 @@ export class SystemWorkflowRunnerService
   private getEngineAdapter(): WorkflowEngineAdapterService {
     return this.moduleRef.get<WorkflowEngineAdapterService>(
       WORKFLOW_ENGINE_ADAPTER,
-      {
-        strict: false,
-      },
+      { strict: false },
     );
   }
 

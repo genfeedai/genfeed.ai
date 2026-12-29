@@ -1,3 +1,4 @@
+import type { RunSystemWorkflowInput } from '@api/collections/workflows/system-workflow-definition';
 import { getActionDefinition } from '@genfeedai/actions';
 import {
   type ActionContractJsonSchema,
@@ -5,6 +6,7 @@ import {
   buildActionExecutionInput,
   compileActionContract,
 } from '@genfeedai/workflows/engine';
+import { BadRequestException } from '@nestjs/common';
 import { toPlainJson } from '@serializers/helpers/plain-json.helper';
 
 const NO_RUN = {
@@ -45,4 +47,19 @@ export function findActionInputViolation(
       .join('; ');
     return `${actionId} did not run because its arguments are invalid. ${reasons}`;
   }
+}
+
+/** Refuses a run whose caller asked for its arguments to be checked first. */
+export function assertParametersAccepted(
+  input: Pick<
+    RunSystemWorkflowInput,
+    'actionType' | 'areParametersCheckedFirst' | 'inputValues'
+  >,
+): void {
+  if (!input.areParametersCheckedFirst) return;
+  const violation = findActionInputViolation(
+    input.actionType,
+    input.inputValues?.parameters,
+  );
+  if (violation) throw new BadRequestException(violation);
 }
