@@ -8,7 +8,7 @@ import {
   assertApiKeyPublishingScope,
 } from '@api/helpers/utils/auth/api-key-publishing-scope.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { TargetExecutionState } from '@genfeedai/contracts';
+import { ReleaseStatus, TargetExecutionState } from '@genfeedai/contracts';
 import type { IReleaseGroup } from '@genfeedai/contracts/interfaces';
 import { Traced } from '@libs/tracing/traced';
 import { ConflictException, Injectable } from '@nestjs/common';
@@ -60,7 +60,9 @@ export class PostGroupReopenService {
       .map((target) => target.id);
     if (cancelledIds.length === 0) {
       throw new ConflictException(
-        'This release has no cancelled post to reopen.',
+        current.status === ReleaseStatus.FAILED
+          ? 'Only a cancelled post can be reopened. This one failed: change its scheduled date to send the same post again.'
+          : 'This release has no cancelled post to reopen.',
       );
     }
 

@@ -113,7 +113,7 @@ for (const state of ['processing', 'ready'] as const) {
     });
     await expect(alert).toBeVisible({ timeout: 15000 });
     await expect(
-      page.getByRole('button', { name: /Make a new post/ }),
+      page.getByRole('button', { name: /Write a new version/ }),
     ).toHaveCount(0);
     const path = testInfo.outputPath(`conversion-${state}.png`);
     await alert.screenshot({ path });
