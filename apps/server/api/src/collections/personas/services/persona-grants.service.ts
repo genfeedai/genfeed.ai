@@ -102,22 +102,17 @@ export class PersonaGrantsService {
       id: member.organization.id,
       label: member.organization.label,
     }));
-    const [logoUrls, brandLogoUrls] = await crossOrgUnsafe(
-      async () =>
-        await Promise.all([
-          this.organizationLogos.resolveLogoUrls(
-            organizations.map(({ id }) => id),
-          ),
-          this.organizationLogos.resolveBrandLogoUrls(
-            new Map(
-              organizations.map((organization) => [
-                organization.id,
-                organization.brands.map(({ id }) => id),
-              ]),
-            ),
-          ),
-        ]),
-    );
+    const [logoUrls, brandLogoUrls] = await Promise.all([
+      this.organizationLogos.resolveLogoUrls(organizations.map(({ id }) => id)),
+      this.organizationLogos.resolveBrandLogoUrls(
+        new Map(
+          organizations.map((organization) => [
+            organization.id,
+            organization.brands.map(({ id }) => id),
+          ]),
+        ),
+      ),
+    ]);
     return organizations.map((organization) => ({
       brands: organization.brands.map(({ id, label }) => ({
         id,
