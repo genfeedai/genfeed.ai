@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { CapturedReplyAnalyticsService } from '@api/analytics/services/captured-reply-analytics.service';
+import { PostAnalyticsService } from '@api/collections/posts/services/post-analytics.service';
 import { recordExternalPublicationWrite } from '@api/collections/posts/services/post-publication-capture.write';
 import { linkExternalPublicationCredentialWrite } from '@api/collections/posts/services/post-publication-credential-link.write';
 import { listPublicationInsights } from '@api/collections/posts/services/post-publication-insights.read';
@@ -217,6 +218,27 @@ describe.skipIf(!connectionString)('replies on PostgreSQL', () => {
         { replacedByMessageId: comment?.id },
       ]);
     });
+
+    it.each([false, true])(
+      'stays a reply when the platform no longer says so (deleted by a person: %s)',
+      async (isDeleted) => {
+        const id = nextId();
+        await collect(id, { inReplyToId: 'someone' });
+        const [comment] = await commentsOf(id);
+        await client.socialMessage.updateMany({
+          data: { isDeleted },
+          where: { externalMessageId: id, organizationId },
+        });
+
+        const { posts } = await collect(id, {});
+
+        expect(posts.map((post) => post.id)).toEqual(
+          isDeleted ? [] : [comment?.id],
+        );
+        expect(await collectedRows(id)).toEqual([]);
+        expect(await commentsOf(id)).toMatchObject([{ isDeleted }]);
+      },
+    );
 
     it('does not bring back a reply a person deleted', async () => {
       const id = nextId();
@@ -484,6 +506,46 @@ describe.skipIf(!connectionString)('replies on PostgreSQL', () => {
       ]);
       expect(await claimed(id)).toEqual([]);
       expect(await client.postAnalytics.count({ where: { brandId } })).toBe(0);
+    });
+
+    it('are collected at once for the one someone asks to refresh', async () => {
+      const [id, otherId] = [nextId(), nextId()];
+      const { postId } = await captureReply(id);
+      await captureReply(otherId);
+      await claimed(id);
+      expect(await claimed(id)).toEqual([]);
+
+      const asked = await analytics.claimDue(organizationId, postId);
+
+      expect(asked.map((reply) => reply.id)).toEqual([postId]);
+      expect(
+        await analytics.find({ brandId, organizationId }, postId),
+      ).toMatchObject({ externalId: id, platform: 'twitter' });
+      expect(
+        await analytics.find({ brandId: 'other', organizationId }, postId),
+      ).toBeNull();
+      await analytics.record(
+        { brandId, credentialId, id: postId, organizationId },
+        NUMBERS,
+      );
+      type Unused = ConstructorParameters<typeof PostAnalyticsService>;
+      const unused = [{}, {}, {}, {}] as unknown as [
+        Unused[2],
+        Unused[3],
+        Unused[4],
+        Unused[5],
+      ];
+      const summaries = new PostAnalyticsService(
+        prisma,
+        createMockLogger(),
+        ...unused,
+      );
+      expect(
+        await summaries.getPostAnalyticsSummary(postId, organizationId, true),
+      ).toMatchObject({
+        platforms: { TWITTER: { totalLikes: 2 } },
+        totalViews: 100,
+      });
     });
 
     it('are asked for again after a failure, and keep what a sync stored', async () => {

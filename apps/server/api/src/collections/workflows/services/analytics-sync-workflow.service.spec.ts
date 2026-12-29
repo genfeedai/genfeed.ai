@@ -161,6 +161,32 @@ describe('AnalyticsSyncWorkflowService', () => {
     );
   });
 
+  it('refreshes one captured reply when no post has the id asked for', async () => {
+    capturedReplies.claimDue.mockImplementation(
+      async (_organizationId: string, replyId?: string) =>
+        replyId === 'comment-1'
+          ? [
+              {
+                brandId: 'brand-1',
+                credentialId: 'credential-1',
+                externalId: '1900000000000000001',
+                id: replyId,
+              },
+            ]
+          : [],
+    );
+
+    const discovered = await service.discoverPosts(
+      'org-1',
+      { platforms: ['twitter'], postId: 'comment-1' },
+      context,
+    );
+
+    expect(discovered.posts).toEqual([
+      expect.objectContaining({ id: 'comment-1', isComment: true }),
+    ]);
+  });
+
   it('retains Facebook video identity through discovery and the collection action', async () => {
     posts.findAll.mockResolvedValue({
       docs: [

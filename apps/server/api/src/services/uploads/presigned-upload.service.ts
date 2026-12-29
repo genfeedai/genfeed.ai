@@ -110,6 +110,8 @@ export class PresignedUploadService {
       filename: string;
       contentType: string;
       category?: IngredientCategory;
+      /** Who can see it; the brand when left out. */
+      scope?: AssetScope;
       /** Exact size in bytes; checked against the cap and signed into the URL. */
       sizeBytes?: number;
     },
@@ -146,7 +148,7 @@ export class PresignedUploadService {
         category: CategoryPrismaUtil.toIngredientCategory(category),
         extension: fileExtension,
         label: body.filename,
-        scope: AssetScope.USER,
+        scope: body.scope,
         status: IngredientStatus.PROCESSING,
       },
     );
@@ -220,7 +222,6 @@ export class PresignedUploadService {
         extension: resolveUploadExtension(input.contentType, input.label),
         label: input.label,
         origin: IngredientOrigin.UPLOADED,
-        scope: AssetScope.USER,
         size,
         status: IngredientStatus.PROCESSING,
       },

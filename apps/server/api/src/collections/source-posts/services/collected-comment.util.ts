@@ -1,3 +1,7 @@
+import {
+  readCollectedDetails,
+  withoutCollectedSource,
+} from '@api/collections/social-inbox/services/comments/comment-metadata.util';
 import { upsertComment } from '@api/collections/social-inbox/services/comments/upsert-comment';
 import type {
   CommentStore,
@@ -14,6 +18,9 @@ import {
 import type { Prisma, SourcePost } from '@genfeedai/prisma';
 import { readSourcePostReferences } from '@helpers/content/source-post-publication.helper';
 import { traced } from '@libs/tracing/traced';
+
+/** Reads again this often when others keep changing the same comment. */
+const MAX_DROPS = 10;
 
 /**
  * Stores a collected reply as a comment: the brand's own when it comes from its
@@ -75,12 +82,14 @@ export const storeCollectedReply = traced(
  */
 export const reactivateCollectedRow = traced(
   'reactivateCollectedRow',
-  async (
+  async <
+    Row extends { id: string; isDeleted?: boolean; organizationId: string },
+  >(
     db: Pick<Prisma.TransactionClient, 'sourcePost'>,
-    row: { id: string; isDeleted?: boolean; organizationId: string },
-  ): Promise<void> => {
-    if (!row.isDeleted) return;
-    await db.sourcePost.updateMany({
+    row: Row,
+  ): Promise<Row> => {
+    if (!row.isDeleted) return row;
+    const shown = await db.sourcePost.updateMany({
       data: { isDeleted: false },
       where: scopedWhere(row.organizationId, {
         id: row.id,
@@ -88,6 +97,44 @@ export const reactivateCollectedRow = traced(
         replacedByMessageId: null,
       }),
     });
+    return shown.count > 0 ? { ...row, isDeleted: false } : row;
+  },
+);
+
+/**
+ * The collected items that are stored as replies already. A provider does not
+ * always repeat that something is a reply, and it must not come back as a post.
+ * What a person deleted counts too: it stays deleted.
+ */
+export const findStoredReplyIds = traced(
+  'findStoredReplyIds',
+  async (
+    db: Pick<Prisma.TransactionClient, 'socialMessage'>,
+    scope: { brandId: string; organizationId: string },
+    platform: string,
+    externalIds: string[],
+  ): Promise<Set<string>> => {
+    if (externalIds.length === 0) return new Set();
+    const messages = await db.socialMessage.findMany({
+      select: { direction: true, externalMessageId: true, metadata: true },
+      take: externalIds.length * 2,
+      where: scopedWhere(scope.organizationId, {
+        brandId: scope.brandId,
+        externalMessageId: { in: externalIds },
+        isDeleted: undefined,
+        platform,
+      }),
+    });
+    return new Set(
+      messages.flatMap(({ direction, externalMessageId, metadata }) =>
+        externalMessageId &&
+        // A mention in the inbox can be a post of its own.
+        (direction === SocialMessageDirection.OBSERVED ||
+          readCollectedDetails(metadata))
+          ? [externalMessageId]
+          : [],
+      ),
+    );
   },
 );
 
@@ -123,4 +170,39 @@ export const recordCollectedReply = traced(
       );
       return found?.item ?? null;
     }),
+);
+
+/**
+ * Takes a reply out of one source's feed; the comment itself stays. It changes
+ * only what it has read, so a collection adding another source is not undone.
+ */
+export const dropCollectedSource = traced(
+  'dropCollectedSource',
+  async (
+    db: Pick<Prisma.TransactionClient, 'socialMessage'>,
+    scope: { brandId: string; organizationId: string },
+    commentId: string,
+    sourceId: string,
+  ): Promise<void> => {
+    for (let attempt = 0; attempt < MAX_DROPS; attempt += 1) {
+      const comment = await db.socialMessage.findFirst({
+        select: { metadata: true, updatedAt: true },
+        where: scopedWhere(scope.organizationId, {
+          brandId: scope.brandId,
+          id: commentId,
+        }),
+      });
+      if (!comment) return;
+      const dropped = await db.socialMessage.updateMany({
+        data: { metadata: withoutCollectedSource(comment.metadata, sourceId) },
+        where: scopedWhere(scope.organizationId, {
+          brandId: scope.brandId,
+          id: commentId,
+          updatedAt: comment.updatedAt,
+        }),
+      });
+      if (dropped.count > 0) return;
+    }
+    throw new Error('A reply keeps changing while it leaves a feed');
+  },
 );

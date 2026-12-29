@@ -17,6 +17,7 @@ import {
   IngredientStatus,
   LibraryAssetSort,
   LibraryShelf,
+  MemberRole,
   MetadataExtension,
 } from '@genfeedai/contracts';
 import {
@@ -237,6 +238,47 @@ describe.skipIf(!connectionString)('IngredientsService (PostgreSQL)', () => {
         modelUsed: 'black-forest-labs/flux-schnell',
         sources: [{ id: sourceId }],
       });
+    });
+
+    it('shares new media with its brand unless someone chose otherwise', async () => {
+      const create = async (
+        input: Partial<Parameters<typeof worker.create>[0]> = {},
+      ) => {
+        const { id } = await worker.create({
+          ...owner,
+          category: IngredientCategory.IMAGE,
+          origin: IngredientOrigin.GENERATED,
+          ...input,
+        });
+        return (await read(id)).scope;
+      };
+
+      await expect(create()).resolves.toBe(AssetScope.BRAND);
+      await expect(create({ scope: AssetScope.USER })).resolves.toBe(
+        AssetScope.USER,
+      );
+      // Voices are personal, and media without a brand has nobody to share with.
+      await expect(
+        create({ category: IngredientCategory.VOICE }),
+      ).resolves.toBe(AssetScope.USER);
+      await expect(create({ brandId: undefined })).resolves.toBe(
+        AssetScope.USER,
+      );
+    });
+
+    it('keeps a new version of a private asset private', async () => {
+      const versionOf = async (scope: AssetScope) => {
+        const { id } = await worker.create({
+          ...owner,
+          category: IngredientCategory.IMAGE,
+          origin: IngredientOrigin.GENERATED,
+          parentId: await seedAsset({ scope }),
+        });
+        return (await read(id)).scope;
+      };
+
+      await expect(versionOf(AssetScope.USER)).resolves.toBe(AssetScope.USER);
+      await expect(versionOf(AssetScope.BRAND)).resolves.toBe(AssetScope.BRAND);
     });
 
     it('stores nothing when its brand does not exist', async () => {
@@ -613,7 +655,28 @@ describe.skipIf(!connectionString)('IngredientsService (PostgreSQL)', () => {
   });
 
   describe('trash and restore', () => {
-    const editor = () => ({ brandId: owner.brandId, userId: owner.userId });
+    const editor = () => ({
+      brandId: owner.brandId,
+      userIds: [owner.userId],
+    });
+    const joinAsAdmin = async () => {
+      // Roles are shared reference rows: upserted, never deleted.
+      const role = await db.role.upsert({
+        create: { key: MemberRole.ADMIN, label: 'Admin' },
+        update: {},
+        where: { key: MemberRole.ADMIN },
+      });
+      await db.member.create({
+        data: {
+          currentBrandId: owner.brandId,
+          isActive: true,
+          organizationId: owner.organizationId,
+          roleId: role.id,
+          roleKey: MemberRole.ADMIN,
+          userId: owner.userId,
+        },
+      });
+    };
     const bulk = (ids: string[]) => ({
       editor: editor(),
       ids,
@@ -649,7 +712,21 @@ describe.skipIf(!connectionString)('IngredientsService (PostgreSQL)', () => {
       };
     }
 
-    it('trashes only the live assets the editor may edit and reports the rest', async () => {
+    it('leaves what colleagues share to them when the member is no admin', async () => {
+      const cases = await seedAccessCases();
+      const colleagues = [cases.shared, cases.brand, cases.public];
+
+      await expect(
+        inRequest(() =>
+          guarded.bulkSoftDeleteScoped(bulk([cases.mine, ...colleagues])),
+        ),
+      ).resolves.toEqual({ deleted: [cases.mine], failed: colleagues });
+      for (const id of colleagues)
+        expect((await read(id)).isDeleted).toBe(false);
+    });
+
+    it('trashes only the live assets an admin may manage and reports the rest', async () => {
+      await joinAsAdmin();
       const cases = await seedAccessCases();
       const trashed = await seedAsset({ isDeleted: true });
       const editable = [cases.mine, cases.shared, cases.brand, cases.public];
@@ -779,6 +856,7 @@ describe.skipIf(!connectionString)('IngredientsService (PostgreSQL)', () => {
           limit: 50,
           offset: 0,
           organizationId: owner.organizationId,
+          viewerId: owner.userId,
           ...params,
         }),
       );

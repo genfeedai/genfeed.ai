@@ -19,15 +19,16 @@ const NO_COUNTS: CopyCounts = {
   commentDeleted: 0,
   copied: 0,
   failed: 0,
+  originalDeleted: 0,
   threadDeleted: 0,
   threadSegment: 0,
   withoutPlatformId: 0,
 };
 
-/** Ends a dry run's transaction, with what it would have done. */
-class DryRun extends Error {
+/** Undoes one reply's transaction, and says what became of the reply. */
+class RolledBack extends Error {
   constructor(readonly outcome: CopyOutcome) {
-    super('dry run');
+    super(outcome);
   }
 }
 
@@ -66,11 +67,11 @@ export async function copyLegacyReplies(
         const outcome = await prisma
           .$transaction(async (tx) => {
             const result = await copy(tx, row);
-            if (!isLive) throw new DryRun(result);
+            if (!isLive) throw new RolledBack(result);
             return result;
           })
           .catch((error: unknown): CopyOutcome => {
-            if (error instanceof DryRun) return error.outcome;
+            if (error instanceof RolledBack) return error.outcome;
             const message =
               error instanceof Error ? error.message : String(error);
             failures.push({ id: row.id, message, table });
@@ -162,10 +163,11 @@ async function copyCollectedReply(
   });
   const target = comment?.id ?? (await findDeletedComment(tx, row));
   if (!target) return 'threadDeleted';
-  await tx.sourcePost.updateMany({
+  const pointed = await tx.sourcePost.updateMany({
     data: { replacedByMessageId: target },
     where: scopedWhere(row.organizationId, { id: row.id }),
   });
+  if (pointed.count === 0) throw new RolledBack('originalDeleted');
   return comment ? 'copied' : 'commentDeleted';
 }
 
@@ -253,10 +255,11 @@ async function copyCapturedReply(
       })),
       skipDuplicates: true,
     });
-  await tx.post.updateMany({
+  const pointed = await tx.post.updateMany({
     data: { replacedByMessageId: target },
     where: scopedWhere(row.organizationId, { id: row.id }),
   });
+  if (pointed.count === 0) throw new RolledBack('originalDeleted');
   return comment ? 'copied' : 'commentDeleted';
 }
 

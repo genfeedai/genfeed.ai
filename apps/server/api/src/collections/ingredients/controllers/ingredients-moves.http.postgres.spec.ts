@@ -405,8 +405,8 @@ describe.skipIf(!connectionString)('Library moves over HTTP', () => {
 
   // An unlimited key of a limited member follows the member.
   describe.each(['editor', 'editorKey'] as const)('a limited %s', (actor) => {
-    it('moves an item out of their brand, also to another organization', async () => {
-      const id = await asset(brandA1);
+    it('moves their own item out of their brand, also to another organization', async () => {
+      const id = await asset(brandA1, { userId: editor });
 
       const response = await move(actor, [id], brandB1).expect(200);
 
@@ -441,8 +441,20 @@ describe.skipIf(!connectionString)('Library moves over HTTP', () => {
       await expect(read(other)).resolves.toMatchObject({ brandId: brandA2 });
     });
 
-    it('moves an item that has no brand', async () => {
-      const id = await asset(null);
+    it('leaves a shared item to its creator and the admins', async () => {
+      const id = await asset(brandA1);
+
+      const response = await move(actor, [id], brandB1).expect(200);
+
+      expect(response.body).toMatchObject({
+        moved: [],
+        refused: [{ id, reason: 'not_editable' }],
+      });
+      await expect(read(id)).resolves.toMatchObject({ brandId: brandA1 });
+    });
+
+    it('moves their own item that has no brand', async () => {
+      const id = await asset(null, { userId: editor });
 
       await move(actor, [id], brandA1).expect(200);
 
@@ -453,7 +465,7 @@ describe.skipIf(!connectionString)('Library moves over HTTP', () => {
       const offered = await targetBrands(actor);
       const accepted: string[] = [];
       for (const brandId of [brandA1, brandA2, brandB1, brandB2]) {
-        const id = await asset(null);
+        const id = await asset(null, { userId: editor });
         const response = await move(actor, [id], brandId);
         if (response.status === 200 && response.body.moved.length === 1) {
           accepted.push(brandId);
@@ -495,7 +507,7 @@ describe.skipIf(!connectionString)('Library moves over HTTP', () => {
   });
 
   it('tells a limited member an item is in use by a post of a brand they do not have', async () => {
-    const id = await asset(null);
+    const id = await asset(null, { userId: editor });
     await raw.post.create({
       data: {
         brandId: brandA2,
@@ -519,7 +531,11 @@ describe.skipIf(!connectionString)('Library moves over HTTP', () => {
   });
 
   it('takes the prompt along and drops the tag when both are of another brand', async () => {
-    const id = await asset(brandA1, { promptId: promptA2, tagId: tagA2 });
+    const id = await asset(brandA1, {
+      promptId: promptA2,
+      tagId: tagA2,
+      userId: editor,
+    });
 
     const response = await move('editor', [id], brandB1).expect(200);
 

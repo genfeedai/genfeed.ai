@@ -324,6 +324,17 @@ describe('typed asset Storyboard entry', () => {
     expect(app.path).toBe('/library');
   });
 
+  it('offers a storyboard from a colleague’s shared asset', () => {
+    const { result } = renderHook(useStoryboardEntry);
+
+    expect(
+      result.current.canCreateFromAsset({
+        ...asset('shared'),
+        scope: AssetScope.BRAND,
+      }),
+    ).toBe(true);
+  });
+
   it.each([
     ['of another brand', { brandId: 'foreign' }],
     ['of another organization', { organizationId: 'foreign' }],

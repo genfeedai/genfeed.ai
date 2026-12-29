@@ -9,6 +9,7 @@ import {
 import { APP_ROUTES, EMPTY_PAGE_TOTALS } from '@genfeedai/contracts/constants';
 import type { IWorkflowExecution } from '@genfeedai/contracts/interfaces';
 import { getWorkflowExecutionLabel } from '@genfeedai/helpers/automation/workflow-execution.helper';
+import { cn } from '@helpers/formatting/cn/cn.util';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import type { TableColumn } from '@props/ui/display/table.props';
 import AppTable from '@ui/display/table/Table';
@@ -49,7 +50,7 @@ function detailColumns(
         formatExecutionDuration(getExecutionDurationMs(execution)),
     },
     {
-      className: 'whitespace-nowrap text-right md:w-28',
+      className: 'hidden w-28 text-right md:table-cell',
       header: translate('columnStarted'),
       key: 'createdAt',
       sortable: true,
@@ -122,11 +123,16 @@ export default function RunHistoryList({
               <p className="truncate text-sm font-medium text-foreground">
                 {getRunLabel(execution)}
               </p>
-              {isCompact ? (
-                <p className="truncate text-xs text-muted-foreground">
-                  {formatExecutionRelativeTime(execution.createdAt, translate)}
-                </p>
-              ) : isFailedRun(execution) ? (
+              {/* Narrow places have no room for a column of their own. */}
+              <p
+                className={cn(
+                  'truncate text-xs text-muted-foreground',
+                  !isCompact && 'md:hidden',
+                )}
+              >
+                {formatExecutionRelativeTime(execution.createdAt, translate)}
+              </p>
+              {!isCompact && isFailedRun(execution) ? (
                 <InlineMessage
                   className="truncate"
                   role="none"
@@ -173,7 +179,6 @@ export default function RunHistoryList({
         })}
         isLoading={isLoading && executions.length === 0}
         items={items}
-        density={isCompact ? 'compact' : 'comfortable'}
         hideHeader={isCompact}
         onSortChange={onSortChange}
         sortDirection={sortDirection}

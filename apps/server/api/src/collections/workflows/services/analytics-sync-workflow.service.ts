@@ -24,7 +24,10 @@ import { AnalyticsProviderCollectionService } from '@api/analytics/services/anal
 import { AnalyticsSocialCollectionService } from '@api/analytics/services/analytics-social-collection.service';
 import { AnalyticsTwitterCollectionService } from '@api/analytics/services/analytics-twitter-collection.service';
 import { AnalyticsYouTubeCollectionService } from '@api/analytics/services/analytics-youtube-collection.service';
-import { CapturedReplyAnalyticsService } from '@api/analytics/services/captured-reply-analytics.service';
+import {
+  CapturedReplyAnalyticsService,
+  type CapturedReplyRecord,
+} from '@api/analytics/services/captured-reply-analytics.service';
 import { PostAnalyticsCollectionStateService } from '@api/analytics/services/post-analytics-collection-state.service';
 import type { BrandAccessActor } from '@api/authorization/brand-access/brand-access.service';
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
@@ -292,6 +295,13 @@ export class AnalyticsSyncWorkflowService implements OnModuleInit {
     };
   }
 
+  findCapturedReply(
+    scope: { brandId: string; organizationId: string },
+    id: string,
+  ): Promise<CapturedReplyRecord | null> {
+    return this.capturedReplies.find(scope, id);
+  }
+
   async discoverPosts(
     organizationId: string,
     input: Record<string, unknown>,
@@ -391,8 +401,15 @@ export class AnalyticsSyncWorkflowService implements OnModuleInit {
       });
     }
 
-    if (!postId && platforms.includes(CredentialPlatform.TWITTER)) {
-      const replies = await this.capturedReplies.claimDue(organizationId);
+    // One item asked for by its id is a post, else a captured reply.
+    if (
+      platforms.includes(CredentialPlatform.TWITTER) &&
+      !(postId && posts.length > 0)
+    ) {
+      const replies = await this.capturedReplies.claimDue(
+        organizationId,
+        postId,
+      );
       posts.push(
         ...replies.map((reply) => ({
           ...reply,

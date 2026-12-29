@@ -38,7 +38,7 @@ function setup() {
   return { service, findFirst, source, probeMediaFromUrl };
 }
 describe('authorized scene analysis source', () => {
-  it('requires organization, brand, USER video and ready state in the query', async () => {
+  it('requires organization, brand, private or brand-shared video and ready state in the query', async () => {
     const { service, findFirst } = setup();
     await service.libraryAsset('org', 'brand', 'video');
     expect(findFirst).toHaveBeenCalledWith(
@@ -48,7 +48,7 @@ describe('authorized scene analysis source', () => {
           brandId: 'brand',
           isDeleted: false,
           category: 'VIDEO',
-          scope: 'USER',
+          scope: { in: ['USER', 'BRAND'] },
           status: { in: ['UPLOADED', 'GENERATED', 'VALIDATED'] },
         }),
       }),

@@ -18,6 +18,7 @@ export const warmupAccountAttributes = createEntityAttributes([
   'diagnostics',
   'readiness',
   'previews',
+  'draftPosts',
   'auditEvents',
   'createdAt',
   'updatedAt',

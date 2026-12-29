@@ -140,6 +140,29 @@ describe('PostAccountFanoutService', () => {
     ).toEqual(['twitter', 'linkedin']);
   });
 
+  it('gives an account on a platform without adapted texts the source, and still adapts the others', async () => {
+    credentials.findConnectedAccounts.mockImplementation(
+      async (_org: string, _brand: string, platform: string) => [
+        { id: platform },
+      ],
+    );
+    generator.generateContent.mockResolvedValue([
+      { content: 'Build a habit around one sharp observation.' },
+    ]);
+
+    const targets = await service.resolveTargets({
+      ...input,
+      platforms: ['twitter', 'youtube'],
+    });
+
+    expect(
+      targets.map(({ caption, credentialId }) => [credentialId, caption]),
+    ).toEqual([
+      ['twitter', 'Build a habit around one sharp observation.'],
+      ['youtube', input.caption],
+    ]);
+  });
+
   it('accepts an X post over 280 characters for a single account', async () => {
     credentials.findConnectedAccounts.mockResolvedValue([{ id: 'account-1' }]);
     await expect(

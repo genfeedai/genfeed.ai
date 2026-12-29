@@ -71,6 +71,7 @@ interface IngredientWhere {
   id?: { in: string[] };
   isDeleted?: boolean;
   organizationId?: string;
+  userId?: string;
 }
 
 const actor: LibraryAutoSortActor = {
@@ -103,6 +104,7 @@ function matchesIngredient(row: FakeAsset, where: IngredientWhere): boolean {
     (where.folderId === undefined || row.folderId === where.folderId) &&
     (where.id === undefined || where.id.in.includes(row.id)) &&
     (where.isDeleted === undefined || row.isDeleted === where.isDeleted) &&
+    (where.userId === undefined || row.userId === where.userId) &&
     (where.organizationId === undefined ||
       row.organizationId === where.organizationId)
   );
@@ -118,6 +120,7 @@ function createFakePrisma(state: {
   deletedPostIds: string[];
   folders: FakeFolder[];
   links: FakeLink[];
+  isAdmin: boolean;
   personaAvatars: string[];
 }) {
   let folderSeq = 100;
@@ -221,6 +224,11 @@ function createFakePrisma(state: {
         },
       ),
     },
+    member: {
+      findFirst: async () => ({
+        role: { key: state.isAdmin ? 'admin' : 'creator' },
+      }),
+    },
     persona: {
       findMany: vi.fn(async () =>
         state.personaAvatars.map((avatarIngredientId) => ({
@@ -295,6 +303,7 @@ describe('LibraryAutoSortService', () => {
       assets: [],
       deletedPostIds: [],
       folders: [],
+      isAdmin: false,
       links: [],
       personaAvatars: [],
     };
@@ -430,7 +439,22 @@ describe('LibraryAutoSortService', () => {
   });
 
   describe('apply and undo', () => {
-    it('files only unfiled assets of the brand the member may edit', async () => {
+    it('suggests and files a colleague’s shared asset for an admin only', async () => {
+      const shared = asset(1, { userId: OTHER_USER });
+      state.assets.push(shared);
+      const group = [{ ingredientIds: [shared.id], label: 'Products' }];
+
+      const asTeammate = await service.apply(actor, group);
+      expect(asTeammate.skippedIds).toEqual([shared.id]);
+      expect(shared.folderId).toBeNull();
+
+      state.isAdmin = true;
+      const asAdmin = await service.apply(actor, group);
+      expect(asAdmin.moves).toHaveLength(1);
+      expect(shared.folderId).not.toBeNull();
+    });
+
+    it('files only unfiled assets of the brand the member may move', async () => {
       const mine = asset(1);
       const filed = asset(2, { folderId: testId('folder', 9) });
       const otherBrand = asset(3, { brandId: OTHER_BRAND });

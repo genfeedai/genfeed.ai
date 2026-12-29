@@ -65,7 +65,7 @@ const TOKEN_SHAPES: readonly TokenShape[] = [
     // routes, not keys.
     name: 'api-key-in-path',
     pattern:
-      /(\/(?:email-media|email-performance\/click|public\/events\/(?:checkout-sessions|films|orders)|public\/newsletter\/(?:c|confirm|unsubscribe)|public\/youtube-clipper)\/)(?!(?:preview|resend)(?:[/?#\s]|$))[^/?#\s"'<>]+/gi,
+      /(\/(?:email-media|email-performance\/click|public\/events\/(?:checkout-sessions|films|orders)|public\/newsletter\/(?:c|confirm|unsubscribe)|public\/previews|public\/youtube-clipper)\/)(?!(?:preview|resend)(?:[/?#\s]|$))[^/?#\s"'<>]+/gi,
     replacement: `$1${REDACTED_VALUE}`,
   },
   {

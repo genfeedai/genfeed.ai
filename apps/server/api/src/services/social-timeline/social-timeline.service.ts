@@ -4,8 +4,9 @@ import {
   hiddenYoutubeWhere,
   isYoutubeHiddenFrom,
 } from '@api/action-origin/youtube-app-only.policy';
-import { withoutCollectedSource } from '@api/collections/social-inbox/services/comments/comment-metadata.util';
 import {
+  dropCollectedSource,
+  findStoredReplyIds,
   reactivateCollectedRow,
   recordCollectedReply,
 } from '@api/collections/source-posts/services/collected-comment.util';
@@ -150,13 +151,13 @@ export class SocialTimelineService implements OnModuleInit {
     const feeds = new Map(
       await Promise.all(
         sources.map(async ({ id, posts }) => {
+          const window = { take: FEED_LENGTH };
           const replies = await findCollectedReplies(
             this.prisma,
             scope.organizationId,
             { brandId: scope.brandId, sourceIds: [id] },
-            FEED_LENGTH,
+            window,
           );
-          const window = { skip: 0, take: FEED_LENGTH };
           return [id, mergeNewest(posts, replies, window)] as const;
         }),
       ),
@@ -391,12 +392,22 @@ export class SocialTimelineService implements OnModuleInit {
     credentialId: string,
     posts: TimelineCollectedPost[],
   ): Promise<void> {
+    const platform = posts[0]?.platform;
+    const storedReplies = platform
+      ? await findStoredReplyIds(
+          this.prisma,
+          scope,
+          platform,
+          posts.map((post) => post.externalId),
+        )
+      : new Set<string>();
     const columns = posts.map((post) => ({
       columns: toSourcePostColumns({ ...post, raw: post.raw }),
       post,
     }));
     const isReply = (item: (typeof columns)[number]) =>
-      item.columns.kind === SourcePostKind.REPLY;
+      item.columns.kind === SourcePostKind.REPLY ||
+      storedReplies.has(item.post.externalId);
     await this.prisma.$transaction(
       async (tx) => {
         for (const item of columns) {
@@ -441,19 +452,6 @@ export class SocialTimelineService implements OnModuleInit {
           }),
           data: { isDeleted: true },
         });
-        await tx.socialSource.updateMany({
-          where: scopedWhere(scope.organizationId, {
-            brandId: scope.brandId,
-            id: sourceId,
-          }),
-          data: {
-            lastSyncedAt: new Date(),
-            lastSyncStatus: posts.length
-              ? ConnectedTimelineSyncStatus.READY
-              : ConnectedTimelineSyncStatus.EMPTY,
-            lastSyncError: null,
-          },
-        });
       },
       { timeout: 30000 },
     );
@@ -478,6 +476,20 @@ export class SocialTimelineService implements OnModuleInit {
         sourceId,
       });
     }
+    // Last, because it lets the next refresh start.
+    await this.prisma.socialSource.updateMany({
+      where: scopedWhere(scope.organizationId, {
+        brandId: scope.brandId,
+        id: sourceId,
+      }),
+      data: {
+        lastSyncedAt: new Date(),
+        lastSyncStatus: posts.length
+          ? ConnectedTimelineSyncStatus.READY
+          : ConnectedTimelineSyncStatus.EMPTY,
+        lastSyncError: null,
+      },
+    });
   }
 
   private async dropRepliesNotIn(
@@ -490,29 +502,20 @@ export class SocialTimelineService implements OnModuleInit {
       this.prisma,
       scope.organizationId,
       inFeed,
-      await countCollectedReplies(this.prisma, scope.organizationId, inFeed),
+      {
+        take: await countCollectedReplies(
+          this.prisma,
+          scope.organizationId,
+          inFeed,
+        ),
+      },
     );
     const gone = shown.filter(
       (reply) => !externalIds.includes(reply.externalId),
     );
     if (gone.length === 0) return;
-    const comments = await this.prisma.socialMessage.findMany({
-      select: { id: true, metadata: true },
-      take: gone.length,
-      where: scopedWhere(scope.organizationId, {
-        brandId: scope.brandId,
-        id: { in: gone.map((reply) => reply.id) },
-      }),
-    });
-    for (const comment of comments) {
-      await this.prisma.socialMessage.updateMany({
-        data: { metadata: withoutCollectedSource(comment.metadata, sourceId) },
-        where: scopedWhere(scope.organizationId, {
-          brandId: scope.brandId,
-          id: comment.id,
-        }),
-      });
-    }
+    for (const { id } of gone)
+      await dropCollectedSource(this.prisma, scope, id, sourceId);
   }
 
   async act(

@@ -311,7 +311,7 @@ describe('PresignedUploadService', () => {
         organizationId: ORG,
         origin: IngredientOrigin.UPLOADED,
         s3Key: `ingredients/images/${key}`,
-        scope: AssetScope.USER,
+        scope: AssetScope.BRAND,
         status: IngredientStatus.PROCESSING,
         userId: USER_ID,
       });

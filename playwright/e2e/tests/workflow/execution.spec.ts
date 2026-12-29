@@ -210,9 +210,7 @@ test.describe('Workflow Execution', () => {
     // "Steps" renders whether or not there are any step results — assert the
     // fixture's 5 logs actually produced 5 rendered steps (4 "generate" and a
     // final "publish"), not the empty state.
-    await expect(
-      authenticatedPage.getByText('No steps recorded yet'),
-    ).toHaveCount(0);
+    await expect(authenticatedPage.getByText(/^No steps? /)).toHaveCount(0);
     const main = authenticatedPage.getByRole('main');
     await expect(main.getByText('Generate', { exact: true })).toHaveCount(
       execution.logs.length - 1,

@@ -39,6 +39,17 @@ export interface CapturedReplyTarget {
   id: string;
 }
 
+export interface CapturedReplyRecord {
+  brandId: string | null;
+  credentialId: string | null;
+  externalId: string | null;
+  id: string;
+  organizationId: string;
+  platform: string;
+  source: 'extension';
+  targetSettings: Prisma.JsonValue;
+}
+
 /**
  * The numbers of a reply the extension captured. The reply is a comment, so its
  * schedule sits with the capture in `metadata.extensionCapture`, on the same
@@ -51,11 +62,46 @@ export class CapturedReplyAnalyticsService
 {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** A captured reply by its comment's id, in the shape of a captured post. */
+  async find(
+    scope: { brandId: string; organizationId: string },
+    id: string,
+  ): Promise<CapturedReplyRecord | null> {
+    const row = await this.prisma.socialMessage.findFirst({
+      select: {
+        brandId: true,
+        credentialId: true,
+        externalMessageId: true,
+        id: true,
+        metadata: true,
+        organizationId: true,
+        platform: true,
+      },
+      where: scopedWhere(scope.organizationId, {
+        brandId: scope.brandId,
+        id,
+        metadata: { equals: 1, path: ['extensionCapture', 'version'] },
+      }),
+    });
+    if (!row) return null;
+    const { externalMessageId, metadata, ...reply } = row;
+    return {
+      ...reply,
+      externalId: externalMessageId,
+      source: 'extension',
+      targetSettings: metadata,
+    };
+  }
+
   /**
    * The replies due now, and pushes their next time ahead: a run that overlaps
-   * this one must not pay for the same read again.
+   * this one must not pay for the same read again. With a reply's id: that one,
+   * due or not, because someone asked for it.
    */
-  async claimDue(organizationId: string): Promise<CapturedReplyTarget[]> {
+  async claimDue(
+    organizationId: string,
+    replyId?: string,
+  ): Promise<CapturedReplyTarget[]> {
     const now = new Date();
     const rows = await this.prisma.socialMessage.findMany({
       orderBy: { id: 'asc' },
@@ -71,12 +117,24 @@ export class CapturedReplyAnalyticsService
       where: scopedWhere(organizationId, {
         AND: [
           { metadata: { equals: 1, path: ['extensionCapture', 'version'] } },
-          {
-            OR: [
-              { metadata: { equals: Prisma.AnyNull, path: NEXT_COLLECT_PATH } },
-              { metadata: { lte: now.toISOString(), path: NEXT_COLLECT_PATH } },
-            ],
-          },
+          replyId
+            ? { id: replyId }
+            : {
+                OR: [
+                  {
+                    metadata: {
+                      equals: Prisma.AnyNull,
+                      path: NEXT_COLLECT_PATH,
+                    },
+                  },
+                  {
+                    metadata: {
+                      lte: now.toISOString(),
+                      path: NEXT_COLLECT_PATH,
+                    },
+                  },
+                ],
+              },
         ],
         credentialId: { not: null },
         externalMessageId: { not: null },
@@ -98,7 +156,7 @@ export class CapturedReplyAnalyticsService
       const isClaimed = await this.saveSchedule(
         { brandId, id, organizationId },
         (capture) =>
-          readDate(capture.nextCollectAt) > now
+          !replyId && readDate(capture.nextCollectAt) > now
             ? null
             : {
                 nextCollectAt: new Date(

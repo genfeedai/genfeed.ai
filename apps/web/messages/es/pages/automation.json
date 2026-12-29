@@ -640,6 +640,7 @@
       "notFound": "Ejecución no encontrada",
       "notFoundDescription": "Esta ejecución no existe o se eliminó.",
       "steps": "Pasos",
+      "noStepsRan": "No se ejecutó ningún paso.",
       "noSteps": "Aún no hay pasos registrados",
       "stoppedAt": "Esta ejecución se detuvo en {step}",
       "failed": "Esta ejecución falló",

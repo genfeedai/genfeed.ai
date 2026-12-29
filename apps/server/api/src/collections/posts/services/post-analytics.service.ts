@@ -51,7 +51,10 @@ import { CONTENT_LEARNING_ACTION_IDS } from '@api/collections/workflows/template
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BaseService } from '@api/shared/services/base/base.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
-import { fromPrismaCredentialPlatform } from '@genfeedai/contracts';
+import {
+  fromPrismaCredentialPlatform,
+  toPrismaCredentialPlatform,
+} from '@genfeedai/contracts';
 import type {
   AnalyticsPersistenceContext,
   BreakoutPublicationSourceInput,
@@ -69,6 +72,20 @@ import { isRecord } from '@genfeedai/utils/data/extract.util';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, Optional } from '@nestjs/common';
+
+type AnalyticsSummaryRow = Pick<
+  PostAnalytics,
+  | 'engagementRate'
+  | 'impressions'
+  | 'totalComments'
+  | 'totalLikes'
+  | 'totalSaves'
+  | 'totalShares'
+  | 'totalViews'
+> &
+  Partial<
+    Pick<PostAnalytics, 'linkedInMemberStatistics' | 'redditUpvoteRatio'>
+  > & { platform: string };
 
 @Traced()
 @Injectable()
@@ -452,9 +469,11 @@ export class PostAnalyticsService extends BaseService<
     }
   }
 
+  /** A captured reply's numbers belong to its comment, whose id names it then. */
   async getPostAnalyticsSummary(
     postId: string,
     organizationId: string,
+    isReply = false,
   ): Promise<{
     redditUpvoteRatio?: number;
     linkedInMemberStatistics?: Prisma.JsonValue;
@@ -479,13 +498,23 @@ export class PostAnalyticsService extends BaseService<
       }
     >;
   }> {
-    const allDocs = await this.prisma.postAnalytics.findMany({
-      orderBy: { date: 'desc' },
-      where: scopedWhere(organizationId, {
-        postId,
-        ...hiddenYoutubeWhere('YOUTUBE'),
-      }),
-    });
+    const allDocs: AnalyticsSummaryRow[] = isReply
+      ? (
+          await this.prisma.socialMessageAnalytics.findMany({
+            orderBy: { date: 'desc' },
+            where: scopedWhere(organizationId, { socialMessageId: postId }),
+          })
+        ).map((row) => ({
+          ...row,
+          platform: toPrismaCredentialPlatform(row.platform) ?? row.platform,
+        }))
+      : await this.prisma.postAnalytics.findMany({
+          orderBy: { date: 'desc' },
+          where: scopedWhere(organizationId, {
+            postId,
+            ...hiddenYoutubeWhere('YOUTUBE'),
+          }),
+        });
 
     const platformMap = new Map<
       string,

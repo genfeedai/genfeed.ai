@@ -66,9 +66,26 @@ export interface CreatorHeaderProps {
   reach?: CreatorReach | null;
 }
 
-export interface ClaimProfileButtonProps {
-  brandId: string;
+/** A public profile is claimed by its brand, a private link by its token. */
+export type ProfileClaimTarget =
+  | { brandId: string; inviteToken?: never }
+  | { brandId?: never; inviteToken: string };
+
+export type ClaimProfileButtonProps = ProfileClaimTarget & {
   className?: string;
+};
+
+export interface CreatorFrameProps {
+  bannerAlt: string;
+  bannerUrl?: string | null;
+  children: ReactNode;
+}
+
+export interface CreatorIdentityProps {
+  avatarSrc?: string;
+  description?: string | null;
+  handle: string;
+  label: string;
 }
 
 export interface CreatorAccountsProps {
@@ -77,7 +94,7 @@ export interface CreatorAccountsProps {
 }
 
 export interface ViewTrackerProps {
-  /** The brand id for a profile, the article id for an article. */
+  /** The brand id, the article id, or a private link's token. */
   id: string;
   target: PublicViewTarget;
 }

@@ -5,13 +5,13 @@ import {
   GENFEED_BRAND_HANDLE,
 } from '@genfeedai/contracts/constants';
 import type { CreatorHeaderProps } from '@props/content/creator.props';
-import { BrandAvatar } from '@ui/primitives/brand-avatar';
 import { buttonVariants } from '@ui/primitives/button.variants';
 import ProfileSubscribe from '@web-components/profile/ProfileSubscribe';
 import { BarChart3 } from 'lucide-react';
 import Link from 'next/link';
 import ClaimProfileButton from './ClaimProfileButton';
 import CreatorAccounts from './CreatorAccounts';
+import CreatorIdentity from './CreatorIdentity';
 import CreatorReach from './CreatorReach';
 import ShareProfileButton from './ShareProfileButton';
 import SupportCreatorButton from './SupportCreatorButton';
@@ -45,25 +45,12 @@ export default function CreatorHeader({
         <ShareProfileButton handle={handle} profileUrl={profileUrl} />
       </div>
 
-      <BrandAvatar
-        alt={`${label} logo`}
-        name={label}
-        size="3xl"
-        src={brandAvatarSrc(brand)}
+      <CreatorIdentity
+        avatarSrc={brandAvatarSrc(brand)}
+        description={brand.description}
+        handle={handle}
+        label={label}
       />
-
-      <div className="min-w-0">
-        <h1 className="break-words text-2xl font-semibold leading-tight text-foreground">
-          {label}
-        </h1>
-        <p className="text-sm text-foreground/60">@{handle}</p>
-      </div>
-
-      {brand.description ? (
-        <p className="max-w-md text-balance text-sm leading-relaxed text-foreground/80">
-          {brand.description}
-        </p>
-      ) : null}
 
       <CreatorReach reach={reach} />
 

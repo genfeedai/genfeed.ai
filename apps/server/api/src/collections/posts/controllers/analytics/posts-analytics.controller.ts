@@ -270,7 +270,7 @@ export class PostsAnalyticsController {
       throw new BadRequestException(
         'An authenticated organization and selected brand are required',
       );
-    const post = await this.postsService.findOne(
+    const stored = await this.postsService.findOne(
       scopedWhere(user.organizationId, {
         id: postId,
         brandId: selectedBrandId,
@@ -280,6 +280,16 @@ export class PostsAnalyticsController {
         },
       }),
     );
+
+    // A captured reply is a comment, which an old post id can still lead to.
+    const reply =
+      stored && !stored.replacedByMessageId
+        ? null
+        : await this.analyticsSyncWorkflowService.findCapturedReply(
+            { brandId: selectedBrandId, organizationId: user.organizationId },
+            stored?.replacedByMessageId ?? postId,
+          );
+    const post = reply ?? stored;
 
     if (!post) {
       return returnNotFound(this.constructorName, postId);
@@ -360,7 +370,7 @@ export class PostsAnalyticsController {
     const refresh = await this.analyticsSyncWorkflowService.queuePostRefresh({
       organizationId,
       platform: credential.platform as CredentialPlatform,
-      postId,
+      postId: post.id,
       userId: user.userId,
     });
 
@@ -373,8 +383,9 @@ export class PostsAnalyticsController {
 
     // Get updated analytics
     const summary = await this.postAnalyticsService.getPostAnalyticsSummary(
-      postId,
+      post.id,
       user.organizationId,
+      Boolean(reply),
     );
 
     return {

@@ -10,6 +10,7 @@ export interface LegacyRepliesArgs {
 /**
  * - `copied`: it has a comment now, new or already stored.
  * - `commentDeleted`: a person deleted its comment; it points there and stays so.
+ * - `originalDeleted`: deleted while the copy ran, so nothing was copied.
  * - `threadDeleted`: a person deleted its thread, so it is left as it is.
  * - `threadSegment`: part of the brand's own thread, which stays a post.
  * - `withoutPlatformId`: nothing names it on the platform; left as it is.
@@ -18,6 +19,7 @@ export type CopyOutcome =
   | 'commentDeleted'
   | 'copied'
   | 'failed'
+  | 'originalDeleted'
   | 'threadDeleted'
   | 'threadSegment'
   | 'withoutPlatformId';

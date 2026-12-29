@@ -1,8 +1,18 @@
 import { readFile } from 'node:fs/promises';
+import {
+  DEFAULT_CONTENT_PREVIEW_DAYS,
+  MAX_CONTENT_PREVIEW_DAYS,
+  MAX_CONTENT_PREVIEW_ITEMS,
+} from '@genfeedai/contracts/constants/content-preview.constant';
+import type { IContentPreview } from '@genfeedai/contracts/interfaces';
 import { Command } from 'commander';
 import {
   createWarmupAccount,
+  createWarmupPrivateLink,
+  extendWarmupPrivateLink,
   prepareWarmupAccount,
+  readWarmupAccount,
+  revokeWarmupPrivateLink,
   type WarmupAccountInput,
   type WarmupContextDecisions,
   type WarmupPrepareInput,
@@ -65,6 +75,164 @@ async function readContextDecisions(path: string): Promise<WarmupContextDecision
     }
   }
   return parsed as WarmupContextDecisions;
+}
+
+function parseDays(value: string): number {
+  const days = Number(value);
+  if (!Number.isInteger(days) || days < 1 || days > MAX_CONTENT_PREVIEW_DAYS) {
+    throw new GenfeedError(`--days must be a whole number from 1 to ${MAX_CONTENT_PREVIEW_DAYS}`);
+  }
+  return days;
+}
+
+function describeLink(link: IContentPreview): string {
+  const state = link.claimedAt
+    ? 'claimed'
+    : link.revokedAt
+      ? 'revoked'
+      : new Date(link.expiresAt).getTime() <= Date.now()
+        ? 'expired'
+        : 'active';
+  return `${state}, expires ${link.expiresAt}, views ${link.viewCount}, claim clicks ${link.ctaClickCount}`;
+}
+
+function createLinkCommand(): Command {
+  return new Command('link')
+    .description('Private links that show pinned drafts to the lead without signing in')
+    .addCommand(
+      new Command('list')
+        .description('List the links with their counts, and the drafts a new link can show')
+        .argument('<accountId>', 'Warm-up account id')
+        .option('--json', 'Output as JSON')
+        .action(async (accountId: string, _options: unknown, command: Command) => {
+          try {
+            const account = await readWarmupAccount(accountId);
+            const links = account.previews ?? [];
+            const drafts = account.draftPosts ?? [];
+            if (wantsJson(command)) {
+              printJson({ drafts, links });
+              return;
+            }
+            print(formatHeader('Private links\n'));
+            for (const link of links) print(formatLabel(link.id, describeLink(link)));
+            if (links.length === 0) print('None yet.');
+            print(formatHeader('\nDrafts you can show\n'));
+            for (const draft of drafts)
+              print(formatLabel(draft.id, `${draft.platform ?? 'no platform'}: ${draft.text}`));
+            if (drafts.length === 0) print('No drafts.');
+          } catch (error) {
+            handleError(error);
+          }
+        })
+    )
+    .addCommand(
+      new Command('mint')
+        .description('Create a link and print its address once (preview unless --yes)')
+        .argument('<accountId>', 'Warm-up account id')
+        .requiredOption(
+          '--post <id...>',
+          `Draft post ids to show, in order (at most ${MAX_CONTENT_PREVIEW_ITEMS})`
+        )
+        .option('--days <days>', 'Lifetime in days', String(DEFAULT_CONTENT_PREVIEW_DAYS))
+        .option('--yes', 'Create the link')
+        .option('--json', 'Output as JSON')
+        .action(
+          async (
+            accountId: string,
+            options: { days: string; post: string[]; yes?: boolean },
+            command: Command
+          ) => {
+            try {
+              const expiresInDays = parseDays(options.days);
+              if (!options.yes) {
+                print(formatHeader('Private link (preview)\n'));
+                print(formatLabel('Account', accountId));
+                print(formatLabel('Drafts', options.post.join(', ')));
+                print(formatLabel('Lifetime', `${expiresInDays} days`));
+                print(formatWarning('Re-run with --yes to create the link. No email is sent.'));
+                return;
+              }
+              const link = await createWarmupPrivateLink(accountId, {
+                expiresInDays,
+                postIds: options.post,
+              });
+              if (wantsJson(command)) {
+                printJson(link);
+                return;
+              }
+              print(formatSuccess(`Private link ${link.id} created`));
+              print(link.url ?? '');
+              print(formatWarning('Copy the address now. It is not shown again.'));
+            } catch (error) {
+              handleError(error);
+            }
+          }
+        )
+    )
+    .addCommand(
+      new Command('revoke')
+        .description('Close a link at once (preview unless --yes)')
+        .argument('<accountId>', 'Warm-up account id')
+        .argument('<linkId>', 'Link id')
+        .option('--yes', 'Revoke the link')
+        .option('--json', 'Output as JSON')
+        .action(
+          async (
+            accountId: string,
+            linkId: string,
+            options: { yes?: boolean },
+            command: Command
+          ) => {
+            try {
+              if (!options.yes) {
+                print(formatWarning(`Re-run with --yes to revoke link ${linkId}.`));
+                return;
+              }
+              const link = await revokeWarmupPrivateLink(accountId, linkId);
+              if (wantsJson(command)) {
+                printJson(link);
+                return;
+              }
+              print(formatSuccess(`Private link ${link.id} revoked`));
+            } catch (error) {
+              handleError(error);
+            }
+          }
+        )
+    )
+    .addCommand(
+      new Command('extend')
+        .description('Keep a link open longer (preview unless --yes)')
+        .argument('<accountId>', 'Warm-up account id')
+        .argument('<linkId>', 'Link id')
+        .option('--days <days>', 'Days to add', String(DEFAULT_CONTENT_PREVIEW_DAYS))
+        .option('--yes', 'Extend the link')
+        .option('--json', 'Output as JSON')
+        .action(
+          async (
+            accountId: string,
+            linkId: string,
+            options: { days: string; yes?: boolean },
+            command: Command
+          ) => {
+            try {
+              const days = parseDays(options.days);
+              if (!options.yes) {
+                print(formatWarning(`Re-run with --yes to extend link ${linkId} by ${days} days.`));
+                return;
+              }
+              const link = await extendWarmupPrivateLink(accountId, linkId, days);
+              if (wantsJson(command)) {
+                printJson(link);
+                return;
+              }
+              print(formatSuccess(`Private link ${link.id} now expires ${link.expiresAt}`));
+            } catch (error) {
+              handleError(error);
+            }
+          }
+        )
+    );
 }
 
 export function createWarmupCommand(): Command {
@@ -166,5 +334,6 @@ export function createWarmupCommand(): Command {
             handleError(error);
           }
         })
-    );
+    )
+    .addCommand(createLinkCommand());
 }

@@ -201,7 +201,7 @@ function build(options: {
 }
 
 const params = {
-  editor: { brandId: 'brand-1', userId: 'user-1' },
+  editor: { brandId: 'brand-1', userIds: ['user-1'] },
   organizationId: 'org-1',
 };
 

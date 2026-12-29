@@ -15,6 +15,7 @@ import { BrandRenderFontStagingService } from '@api/services/brand-render-eviden
 import { BrandRenderLogoStagingService } from '@api/services/brand-render-evidence/brand-render-logo-staging.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
+  AssetScope,
   IngredientCategory,
   IngredientOrigin,
   IngredientStatus,
@@ -227,6 +228,7 @@ export class VisualProjectAssetsService {
           ? IngredientCategory.VIDEO
           : IngredientCategory.IMAGE,
       origin: IngredientOrigin.GENERATED,
+      scope: AssetScope.BRAND,
       status: IngredientStatus.PROCESSING,
       s3Key: `visual-code/${revision.organizationId}/${revision.brandId}/${revision.id}/outputs/${index}.${item.format}`,
       mimeType: item.format === 'mp4' ? 'video/mp4' : `image/${item.format}`,

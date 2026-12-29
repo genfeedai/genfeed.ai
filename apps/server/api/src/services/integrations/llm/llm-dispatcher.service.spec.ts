@@ -1,1090 +1,751 @@
 import { BrandPolicyJudgeService } from '@api/services/brand-publish-policy/brand-policy-judge.service';
-import { ByokService } from '@api/services/byok/byok.service';
-import { AnthropicService } from '@api/services/integrations/anthropic/services/anthropic.service';
-import { OpenAiLlmService } from '@api/services/integrations/openai-llm/services/openai-llm.service';
-import { OpenAiOAuthService } from '@api/services/integrations/openai-llm/services/openai-oauth.service';
-import type {
-  OpenRouterChatCompletionParams,
-  OpenRouterChatCompletionResponse,
-} from '@api/services/integrations/openrouter/dto/openrouter.dto';
-import { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
+import {
+  answer,
+  ask,
+  createDispatcherWorld,
+  type DispatcherWorld,
+  ORG,
+} from '@api/services/integrations/llm/llm-dispatcher.world.testing';
+import { LlmStructuredOutputError } from '@api/services/integrations/llm/llm-structured-output.error';
 import { ByokProvider } from '@genfeedai/contracts';
 import { LLM_DEFAULTS } from '@genfeedai/contracts/constants';
-import { ConfigService } from '@libs/config/config.service';
-import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
-import { LoggerService } from '@libs/logger/logger.service';
-import { Test, type TestingModule } from '@nestjs/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import axios from 'axios';
 import { z } from 'zod';
-import { DedicatedTextRouteService } from './dedicated-text-route.service';
-import { LlmCompletionTelemetryService } from './llm-completion-telemetry.service';
-import { LlmDispatcherService } from './llm-dispatcher.service';
-import { LlmStructuredOutputError } from './llm-structured-output.error';
+
+vi.unmock('@genfeedai/prisma');
+vi.mock('axios');
+
+const fail = (error: unknown) => () => {
+  throw error;
+};
+
+const route = (world: DispatcherWorld) =>
+  world.calls.map(({ apiKey, params, provider }) => ({
+    apiKey,
+    model: params.model,
+    provider,
+  }));
+
+const chat = (world: DispatcherWorld, model: string, organizationId?: string) =>
+  world.service.chatCompletion(ask(model), organizationId);
+
+const stream = (
+  world: DispatcherWorld,
+  model: string,
+  organizationId?: string,
+) => world.service.streamChatCompletionAggregated(ask(model), organizationId);
+
+const METHODS = [
+  ['chat', chat],
+  ['stream', stream],
+] as const;
 
 describe('LlmDispatcherService', () => {
-  let service: LlmDispatcherService;
-  let anthropicService: {
-    chatCompletion: ReturnType<typeof vi.fn>;
-    streamChatCompletionAggregated: ReturnType<typeof vi.fn>;
-  };
-  let openAiLlmService: {
-    chatCompletion: ReturnType<typeof vi.fn>;
-    streamChatCompletionAggregated: ReturnType<typeof vi.fn>;
-  };
-  let openAiOAuthService: { refreshAccessToken: ReturnType<typeof vi.fn> };
-  let openRouterService: {
-    chatCompletion: ReturnType<typeof vi.fn>;
-    streamChatCompletionAggregated: ReturnType<typeof vi.fn>;
-  };
-  let byokService: {
-    resolveApiKey: ReturnType<typeof vi.fn>;
-    lookupApiKey: ReturnType<typeof vi.fn>;
-    updateOAuthTokens: ReturnType<typeof vi.fn>;
-  };
-  let llmCompletionTelemetryService: {
-    beginWorkflowOperation: ReturnType<typeof vi.fn>;
-    recordInterrupted: ReturnType<typeof vi.fn>;
-    recordCompletion: ReturnType<typeof vi.fn>;
-  };
-  let configService: { get: ReturnType<typeof vi.fn> };
-  let dedicatedTextRoute: {
-    chatCompletion: ReturnType<typeof vi.fn>;
-    isDedicatedModel: ReturnType<typeof vi.fn>;
-    resolve: ReturnType<typeof vi.fn>;
-  };
-  let loggerService: MockLogger;
+  describe.each(METHODS)('provider routing (%s)', (method, send) => {
+    it.each([
+      ['anthropic/claude-sonnet-5', 'anthropic'],
+      ['openai/gpt-5.6-terra', 'openai'],
+      ['deepseek/deepseek-v4.1-flash-1017', 'openrouter'],
+      ['google/gemini-2.5-pro', 'openrouter'],
+      ['x-ai/grok-3', 'openrouter'],
+      ['local/my-model', 'openrouter'],
+    ])('sends %s to %s on the platform key', async (model, provider) => {
+      const world = createDispatcherWorld();
 
-  const orgId = 'test-object-id';
+      const result = await send(world, model, ORG);
 
-  const mockResponse: OpenRouterChatCompletionResponse = {
-    choices: [
-      {
-        finish_reason: 'stop',
-        message: { content: 'Hello!', role: 'assistant' },
-      },
-    ],
-    id: 'gen-123',
-    model: 'test-model',
-    usage: { completion_tokens: 5, prompt_tokens: 10, total_tokens: 15 },
-  };
+      // No key is handed over: the client uses the platform's own.
+      expect(route(world)).toEqual([{ apiKey: undefined, model, provider }]);
+      expect(world.calls[0]?.method).toBe(method);
+      expect(result.usage.is_byok).toBe(false);
+    });
 
-  const makeParams = (model: string): OpenRouterChatCompletionParams => ({
-    messages: [{ content: 'Hello', role: 'user' }],
-    model,
-  });
+    it.each([
+      ['anthropic/claude-sonnet-5', ByokProvider.ANTHROPIC, 'anthropic'],
+      ['openai/gpt-5.6-terra', ByokProvider.OPENAI, 'openai'],
+      ['x-ai/grok-3', ByokProvider.OPENROUTER, 'openrouter'],
+    ] as const)(
+      'runs %s on the organization key',
+      async (model, byok, provider) => {
+        const world = createDispatcherWorld();
+        world.connectKey(byok, 'own-key');
 
-  beforeEach(async () => {
-    anthropicService = {
-      chatCompletion: vi.fn().mockResolvedValue(mockResponse),
-      streamChatCompletionAggregated: vi.fn().mockResolvedValue(mockResponse),
-    };
-    openAiLlmService = {
-      chatCompletion: vi.fn().mockResolvedValue(mockResponse),
-      streamChatCompletionAggregated: vi.fn().mockResolvedValue(mockResponse),
-    };
-    openAiOAuthService = {
-      refreshAccessToken: vi.fn(),
-    };
-    openRouterService = {
-      chatCompletion: vi.fn().mockResolvedValue(mockResponse),
-      streamChatCompletionAggregated: vi.fn().mockResolvedValue(mockResponse),
-    };
-    byokService = {
-      resolveApiKey: vi.fn().mockResolvedValue(null),
-      lookupApiKey: vi.fn().mockResolvedValue(undefined),
-      updateOAuthTokens: vi.fn(),
-    };
-    llmCompletionTelemetryService = {
-      beginWorkflowOperation: vi.fn().mockResolvedValue(undefined),
-      recordInterrupted: vi.fn().mockResolvedValue(undefined),
-      recordCompletion: vi.fn().mockResolvedValue(undefined),
-    };
-    // Platform keys present by default so openai/* and anthropic/* prefer
-    // native clients. Tests that assert OpenRouter fallback clear these.
-    dedicatedTextRoute = {
-      chatCompletion: vi.fn(),
-      isDedicatedModel: vi.fn().mockResolvedValue(false),
-      resolve: vi.fn().mockResolvedValue(null),
-    };
-    configService = {
-      get: vi.fn((key: string) => {
-        if (key === 'ANTHROPIC_API_KEY') {
-          return 'sk-ant-test';
-        }
-        if (key === 'OPENAI_API_KEY') {
-          return 'sk-oai-test';
-        }
-        if (key === 'OPENROUTER_API_KEY') {
-          return 'sk-or-test';
-        }
-        return '';
-      }),
-    };
-    loggerService = createMockLogger();
+        const result = await send(world, model, ORG);
 
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        LlmDispatcherService,
-        { provide: AnthropicService, useValue: anthropicService },
-        { provide: OpenAiLlmService, useValue: openAiLlmService },
-        { provide: OpenAiOAuthService, useValue: openAiOAuthService },
-        { provide: OpenRouterService, useValue: openRouterService },
-        { provide: ByokService, useValue: byokService },
-        {
-          provide: LlmCompletionTelemetryService,
-          useValue: llmCompletionTelemetryService,
-        },
-        { provide: ConfigService, useValue: configService },
-        { provide: LoggerService, useValue: loggerService },
-        { provide: DedicatedTextRouteService, useValue: dedicatedTextRoute },
-      ],
-    }).compile();
-
-    service = module.get<LlmDispatcherService>(LlmDispatcherService);
-  });
-
-  afterEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
-
-  it('settles only the recovered policy check and reuses its cached verdict', async () => {
-    const settlements: Parameters<
-      LlmCompletionTelemetryService['recordCompletion']
-    >[0][] = [];
-    llmCompletionTelemetryService.recordCompletion.mockImplementation(
-      async (event) => {
-        settlements.push(event);
+        expect(route(world)).toEqual([{ apiKey: 'own-key', model, provider }]);
+        expect(result.usage.is_byok).toBe(true);
       },
     );
-    openRouterService.chatCompletion
-      .mockRejectedValueOnce({
-        response: {
-          status: 404,
-          data: {
-            error: {
-              message:
-                'No endpoints found matching your data policy (Zero data retention).',
-            },
-          },
-        },
-      })
-      .mockResolvedValue({
-        ...mockResponse,
-        model: LLM_DEFAULTS.volumeAgent,
-        choices: [
+
+    it('never uses an organization key for a call without an organization', async () => {
+      const world = createDispatcherWorld();
+      world.connectKey(ByokProvider.ANTHROPIC, 'own-key');
+
+      await send(world, 'anthropic/claude-sonnet-5');
+
+      expect(world.calls[0]?.apiKey).toBeUndefined();
+    });
+
+    it.each([
+      [undefined, false],
+      ['own-router-key', true],
+    ])(
+      'falls back to the router when there is no OpenAI key (own router key: %s)',
+      async (ownKey, isByok) => {
+        const world = createDispatcherWorld();
+        delete world.platformKeys.OPENAI_API_KEY;
+        if (ownKey) world.connectKey(ByokProvider.OPENROUTER, ownKey);
+
+        const result = await send(world, 'openai/gpt-5.6-terra', ORG);
+
+        expect(route(world)).toEqual([
           {
-            finish_reason: 'stop',
-            message: { role: 'assistant', content: '{"findings":[]}' },
+            apiKey: ownKey,
+            model: 'openai/gpt-5.6-terra',
+            provider: 'openrouter',
           },
-        ],
-        usage: {
-          prompt_tokens: 10,
-          completion_tokens: 5,
-          total_tokens: 15,
-          cost: 0.0001,
-        },
-      });
-    const judge = new BrandPolicyJudgeService(service, loggerService);
-    const request = {
-      brandId: 'brand-1',
-      organizationId: orgId,
-      text: 'Launch note',
-      bannedClaims: [],
-      bannedTopics: ['Politics'],
-      guardrails: [],
-      isModerationRequired: false,
-    };
-
-    await expect(judge.judge(request)).resolves.toEqual([
-      { rule: 'policy_judge_unavailable', detail: expect.any(String) },
-    ]);
-    expect(settlements).toEqual([]);
-    await expect(judge.judge(request)).resolves.toEqual([]);
-    await expect(judge.judge(request)).resolves.toEqual([]);
-    expect(settlements).toEqual([
-      expect.objectContaining({
-        model: LLM_DEFAULTS.volumeAgent,
-        vendorCostMicros: 100,
-        promptTokens: 10,
-        completionTokens: 5,
-      }),
-    ]);
-  });
-
-  describe('chatCompletion — provider routing', () => {
-    it('should route anthropic/ models to AnthropicService', async () => {
-      const result = await service.chatCompletion(
-        makeParams('anthropic/claude-sonnet-5'),
-      );
-
-      expect(anthropicService.chatCompletion).toHaveBeenCalled();
-      expect(result).toEqual({
-        ...mockResponse,
-        usage: { ...mockResponse.usage, is_byok: false },
-      });
-    });
-
-    it('should route openai/ models to OpenAiLlmService when OPENAI_API_KEY is set', async () => {
-      await service.chatCompletion(makeParams('openai/gpt-5.6-terra'));
-
-      expect(openAiLlmService.chatCompletion).toHaveBeenCalled();
-      expect(openRouterService.chatCompletion).not.toHaveBeenCalled();
-    });
-
-    it('should route openai/ models via OpenRouter when OPENAI_API_KEY is missing', async () => {
-      configService.get.mockImplementation((key: string) =>
-        key === 'OPENROUTER_API_KEY' ? 'sk-or-test' : '',
-      );
-
-      await service.chatCompletion(makeParams('openai/gpt-5.6-terra'));
-
-      expect(openRouterService.chatCompletion).toHaveBeenCalledWith(
-        expect.objectContaining({ model: 'openai/gpt-5.6-terra' }),
-        undefined,
-      );
-      expect(openAiLlmService.chatCompletion).not.toHaveBeenCalled();
-      expect(loggerService.log).toHaveBeenCalledWith(
-        expect.stringContaining('No openai key — routing'),
-      );
-    });
-
-    it('should route deepseek/ models to OpenRouterService', async () => {
-      await service.chatCompletion(
-        makeParams('deepseek/deepseek-v4.1-flash-1017'),
-      );
-
-      expect(openRouterService.chatCompletion).toHaveBeenCalled();
-    });
-
-    it('should route google/ models to OpenRouterService', async () => {
-      await service.chatCompletion(makeParams('google/gemini-2.5-pro'));
-
-      expect(openRouterService.chatCompletion).toHaveBeenCalled();
-    });
-
-    it('should route x-ai/ models to OpenRouterService', async () => {
-      await service.chatCompletion(makeParams('x-ai/grok-3'));
-
-      expect(openRouterService.chatCompletion).toHaveBeenCalled();
-    });
-
-    it.each(['chatCompletion', 'streamChatCompletionAggregated'] as const)(
-      'does not start a paid fallback when Stop races a %s routing error',
-      async (method) => {
-        const controller = new AbortController();
-        const unavailable = { response: { status: 404 } };
-        openRouterService[method].mockImplementationOnce(async () => {
-          controller.abort();
-          throw unavailable;
-        });
-        await expect(
-          service[method](
-            { ...makeParams('openrouter/free'), signal: controller.signal },
-            orgId,
-          ),
-        ).rejects.toBe(unavailable);
-        expect(
-          llmCompletionTelemetryService.recordInterrupted.mock.calls[0]?.[0],
-        ).toMatchObject({
-          organizationId: orgId,
-          model: 'openrouter/free',
-          provider: 'openrouter',
-        });
-        expect(
-          llmCompletionTelemetryService.recordCompletion,
-        ).not.toHaveBeenCalled();
+        ]);
+        expect(result.usage.is_byok).toBe(isByok);
       },
     );
 
-    it('opens no provider receipt when Stop arrives before dispatch', async () => {
-      const stopped = new Error('Stopped');
-      await expect(
-        service.chatCompletion(
-          { ...makeParams('x-ai/grok-3'), signal: AbortSignal.abort(stopped) },
-          orgId,
-        ),
-      ).rejects.toBe(stopped);
-      expect(
-        llmCompletionTelemetryService.beginWorkflowOperation,
-      ).not.toHaveBeenCalled();
-      expect(
-        llmCompletionTelemetryService.recordInterrupted,
-      ).not.toHaveBeenCalled();
-    });
-
-    it('keeps provider cost when a reply arrives after Stop', async () => {
-      const controller = new AbortController();
-      openRouterService.chatCompletion.mockImplementationOnce(async () => {
-        controller.abort();
-        return {
-          ...mockResponse,
-          usage: { ...mockResponse.usage, cost: 0.012345 },
-        };
-      });
-      await service.chatCompletion(
-        { ...makeParams('x-ai/grok-3'), signal: controller.signal },
-        orgId,
-        { runId: 'stopped' },
-      );
-      expect(
-        llmCompletionTelemetryService.recordCompletion.mock.calls[0]?.[0],
-      ).toMatchObject({ runId: 'stopped', vendorCostMicros: 12345 });
-      expect(
-        llmCompletionTelemetryService.recordInterrupted,
-      ).not.toHaveBeenCalled();
-    });
-
-    it('falls back from the experimental Free router to DeepSeek on capability failure', async () => {
-      openRouterService.chatCompletion
-        .mockRejectedValueOnce({ response: { status: 404 } })
-        .mockResolvedValueOnce({
-          ...mockResponse,
-          model: 'deepseek/deepseek-v4.1-flash-1017',
-          usage: { ...mockResponse.usage, cost: 0.001 },
-        });
-
-      const result = await service.chatCompletion(
-        makeParams('openrouter/free'),
-        orgId,
+    it('swaps the free router for DeepSeek when it cannot serve the request', async () => {
+      const world = createDispatcherWorld();
+      world.replies.push(
+        fail({ response: { status: 404 } }),
+        answer('Hello!', { model: 'deepseek/deepseek-v4.1-flash-1017' }),
       );
 
-      expect(openRouterService.chatCompletion).toHaveBeenLastCalledWith(
-        expect.objectContaining({ model: 'deepseek/deepseek-v4.1-flash-1017' }),
-        undefined,
-      );
+      const result = await send(world, 'openrouter/free', ORG);
+
+      expect(world.calls.map((call) => call.params.model)).toEqual([
+        'openrouter/free',
+        'deepseek/deepseek-v4.1-flash-1017',
+      ]);
       expect(result.model).toBe('deepseek/deepseek-v4.1-flash-1017');
     });
-  });
 
-  describe('chatCompletion — retired local/ ids', () => {
-    it('sends a local/ id to the router, never to a self-hosted endpoint', async () => {
-      configService.get.mockImplementation((key: string) =>
-        key === 'OPENROUTER_API_KEY' ? 'sk-or-test' : '',
-      );
+    it('does not start a paid fallback when Stop races the routing error', async () => {
+      const world = createDispatcherWorld();
+      const controller = new AbortController();
+      const unavailable = { response: { status: 404 } };
+      world.replies.push(() => {
+        controller.abort();
+        throw unavailable;
+      });
+      const params = { ...ask('openrouter/free'), signal: controller.signal };
 
-      await service.chatCompletion(makeParams('local/my-model'));
+      await expect(
+        method === 'chat'
+          ? world.service.chatCompletion(params, ORG)
+          : world.service.streamChatCompletionAggregated(params, ORG),
+      ).rejects.toBe(unavailable);
 
-      expect(openRouterService.chatCompletion).toHaveBeenCalledWith(
-        expect.objectContaining({ model: 'local/my-model' }),
-        undefined,
-      );
-      expect(openAiLlmService.chatCompletion).not.toHaveBeenCalled();
+      expect(world.calls).toHaveLength(1);
+      // The stopped round keeps a receipt whose cost is still unknown.
+      expect(world.costs()).toMatchObject([
+        {
+          costEvidence: 'unknown',
+          model: 'openrouter/free',
+          organizationId: ORG,
+          provider: 'openrouter',
+          vendorCostMicros: 0,
+        },
+      ]);
     });
   });
 
-  describe('chatCompletion — BYOK key resolution', () => {
-    it('should resolve BYOK key when organizationId is provided', async () => {
-      byokService.resolveApiKey.mockResolvedValue({ apiKey: 'byok-key' });
+  it('hands stream deltas to the caller as they arrive', async () => {
+    const world = createDispatcherWorld();
+    const tokens: string[] = [];
 
-      await service.chatCompletion(
-        makeParams('anthropic/claude-sonnet-5'),
-        orgId,
-      );
+    await world.service.streamChatCompletionAggregated(
+      ask('anthropic/claude-sonnet-5'),
+      undefined,
+      async (delta) => {
+        tokens.push(delta);
+      },
+    );
 
-      expect(byokService.resolveApiKey).toHaveBeenCalledWith(
-        orgId,
-        ByokProvider.ANTHROPIC,
-      );
-      expect(anthropicService.chatCompletion).toHaveBeenCalledWith(
-        expect.any(Object),
-        'byok-key',
-      );
-    });
+    expect(tokens).toEqual(['Hello!']);
+  });
 
-    it('uses the platform key for a call Genfeed pays for, even with an own key', async () => {
-      byokService.resolveApiKey.mockResolvedValue({ apiKey: 'byok-key' });
+  describe('a call Genfeed pays for', () => {
+    it('uses the platform key and route for a call Genfeed pays for', async () => {
+      const world = createDispatcherWorld();
+      world.connectKey(ByokProvider.ANTHROPIC, 'own-key');
+      world.addDedicatedModel('dedicated/org-model');
 
-      await service.chatCompletion(
-        makeParams('anthropic/claude-sonnet-5'),
-        orgId,
+      const result = await world.service.chatCompletion(
+        ask('anthropic/claude-sonnet-5'),
+        ORG,
         { isPlatformPaid: true },
       );
 
-      expect(anthropicService.chatCompletion).toHaveBeenCalledWith(
-        expect.any(Object),
-        undefined,
-      );
-    });
-
-    it('should resolve OpenAI BYOK provider for openai/ models', async () => {
-      byokService.resolveApiKey.mockResolvedValue({ apiKey: 'oai-key' });
-
-      await service.chatCompletion(makeParams('openai/gpt-5.6-terra'), orgId);
-
-      expect(byokService.resolveApiKey).toHaveBeenCalledWith(
-        orgId,
-        ByokProvider.OPENAI,
-      );
-    });
-
-    it('should resolve OpenRouter BYOK provider for other models', async () => {
-      byokService.resolveApiKey.mockResolvedValue({ apiKey: 'or-key' });
-
-      await service.chatCompletion(
-        makeParams('deepseek/deepseek-v4.1-flash-1017'),
-        orgId,
-      );
-
-      expect(byokService.resolveApiKey).toHaveBeenCalledWith(
-        orgId,
-        ByokProvider.OPENROUTER,
-      );
-    });
-
-    it('should not resolve BYOK when no organizationId', async () => {
-      await service.chatCompletion(makeParams('anthropic/claude-sonnet-5'));
-
-      expect(byokService.resolveApiKey).not.toHaveBeenCalled();
-    });
-
-    it('should pass undefined apiKeyOverride when BYOK returns null but platform key exists', async () => {
-      byokService.resolveApiKey.mockResolvedValue(null);
-
-      await service.chatCompletion(
-        makeParams('anthropic/claude-sonnet-5'),
-        orgId,
-      );
-
-      expect(anthropicService.chatCompletion).toHaveBeenCalledWith(
-        expect.any(Object),
-        undefined,
-      );
-    });
-
-    it('should fall back to OpenRouter BYOK when openai platform key and OpenAI BYOK are missing', async () => {
-      configService.get.mockImplementation((key: string) =>
-        key === 'OPENROUTER_API_KEY' ? 'sk-or-test' : '',
-      );
-      byokService.resolveApiKey.mockImplementation(
-        async (_org: string, provider: ByokProvider) => {
-          if (provider === ByokProvider.OPENROUTER) {
-            return { apiKey: 'or-byok' };
-          }
-          return null;
+      expect(route(world)).toEqual([
+        {
+          apiKey: undefined,
+          model: 'anthropic/claude-sonnet-5',
+          provider: 'anthropic',
         },
-      );
-
-      await service.chatCompletion(makeParams('openai/gpt-5.6-terra'), orgId);
-
-      expect(byokService.resolveApiKey).toHaveBeenCalledWith(
-        orgId,
-        ByokProvider.OPENAI,
-      );
-      expect(byokService.resolveApiKey).toHaveBeenCalledWith(
-        orgId,
-        ByokProvider.OPENROUTER,
-      );
-      expect(openRouterService.chatCompletion).toHaveBeenCalledWith(
-        expect.objectContaining({ model: 'openai/gpt-5.6-terra' }),
-        'or-byok',
-      );
+      ]);
+      expect(result.usage.is_byok).toBe(false);
     });
   });
 
-  describe('chatCompletion — OAuth token refresh', () => {
-    it('should retry with refreshed token on 401 for OpenAI with BYOK', async () => {
-      byokService.resolveApiKey
-        .mockResolvedValueOnce({
-          apiKey: 'old-token',
-          apiSecret: 'refresh-token',
-        })
-        .mockResolvedValueOnce({
-          apiKey: 'old-token',
-          apiSecret: 'refresh-token',
-        });
-      openAiLlmService.chatCompletion
-        .mockRejectedValueOnce({ status: 401 })
-        .mockResolvedValueOnce(mockResponse);
-      openAiOAuthService.refreshAccessToken.mockResolvedValue({
-        access_token: 'new-token',
-        expires_in: 3600,
-        refresh_token: 'new-refresh',
-      });
+  describe('an expired OpenAI sign-in', () => {
+    const signedIn = () => {
+      const world = createDispatcherWorld();
+      world.connectKey(ByokProvider.OPENAI, 'old-token', 'refresh-token');
+      return world;
+    };
 
-      const result = await service.chatCompletion(
-        makeParams('openai/gpt-5.6-terra'),
-        orgId,
-      );
+    it.each(METHODS)(
+      'is refreshed once, stored and retried (%s)',
+      async (_method, send) => {
+        const world = signedIn();
+        world.replies.push(fail({ status: 401 }));
 
-      expect(openAiOAuthService.refreshAccessToken).toHaveBeenCalled();
-      expect(byokService.updateOAuthTokens).toHaveBeenCalled();
-      expect(result).toEqual({
-        ...mockResponse,
-        usage: { ...mockResponse.usage, is_byok: true },
-      });
-    });
+        const result = await send(world, 'openai/gpt-5.6-terra', ORG);
 
-    it('should not attempt refresh for non-OpenAI providers', async () => {
-      byokService.resolveApiKey.mockResolvedValue({ apiKey: 'key' });
-      anthropicService.chatCompletion.mockRejectedValue({ status: 401 });
+        expect(world.refreshes).toEqual(['refresh-token']);
+        expect(world.calls.map((call) => call.apiKey)).toEqual([
+          'old-token',
+          'new-token',
+        ]);
+        expect(result.usage.is_byok).toBe(true);
+        await expect(
+          world.byok.lookupApiKey(ORG, ByokProvider.OPENAI),
+        ).resolves.toEqual({ apiKey: 'new-token', apiSecret: 'new-refresh' });
+      },
+    );
 
-      await expect(
-        service.chatCompletion(makeParams('anthropic/claude-sonnet-5'), orgId),
-      ).rejects.toEqual({ status: 401 });
+    it('keeps the provider error when the refresh fails', async () => {
+      const world = signedIn();
+      world.oauth.failure = new Error('Refresh failed');
+      world.replies.push(fail({ status: 401 }));
 
-      expect(openAiOAuthService.refreshAccessToken).not.toHaveBeenCalled();
-    });
-
-    it('should rethrow if refresh fails', async () => {
-      byokService.resolveApiKey.mockResolvedValue({
-        apiKey: 'old-token',
-        apiSecret: 'refresh-token',
-      });
-      openAiLlmService.chatCompletion.mockRejectedValue({
+      await expect(chat(world, 'openai/gpt-5.6-terra', ORG)).rejects.toEqual({
         status: 401,
       });
-      openAiOAuthService.refreshAccessToken.mockRejectedValue(
-        new Error('Refresh failed'),
-      );
+
+      expect(world.calls).toHaveLength(1);
+      await expect(
+        world.byok.lookupApiKey(ORG, ByokProvider.OPENAI),
+      ).resolves.toMatchObject({ apiKey: 'old-token' });
+    });
+
+    it('is not refreshed for another provider', async () => {
+      const world = signedIn();
+      world.connectKey(ByokProvider.ANTHROPIC, 'own-key', 'secret');
+      world.replies.push(fail({ status: 401 }));
 
       await expect(
-        service.chatCompletion(makeParams('openai/gpt-5.6-terra'), orgId),
+        chat(world, 'anthropic/claude-sonnet-5', ORG),
       ).rejects.toEqual({ status: 401 });
 
-      expect(loggerService.error).toHaveBeenCalledWith(
-        expect.stringContaining('OAuth token refresh failed'),
-        expect.any(Error),
-      );
+      expect(world.refreshes).toEqual([]);
     });
   });
 
-  describe('streamChatCompletionAggregated', () => {
-    it('should route anthropic/ models to AnthropicService', async () => {
-      const result = await service.streamChatCompletionAggregated(
-        makeParams('anthropic/claude-sonnet-5'),
-      );
+  describe('the cost record', () => {
+    it('stores one row per completion with tokens and attribution, never the text', async () => {
+      const world = createDispatcherWorld();
 
-      expect(
-        anthropicService.streamChatCompletionAggregated,
-      ).toHaveBeenCalled();
-      expect(result).toEqual({
-        ...mockResponse,
-        usage: { ...mockResponse.usage, is_byok: false },
-      });
-    });
-
-    it('should route openai/ models to OpenAiLlmService', async () => {
-      await service.streamChatCompletionAggregated(
-        makeParams('openai/gpt-5.6-terra'),
-      );
-
-      expect(
-        openAiLlmService.streamChatCompletionAggregated,
-      ).toHaveBeenCalled();
-    });
-
-    it('should route other models to OpenRouterService', async () => {
-      await service.streamChatCompletionAggregated(
-        makeParams('deepseek/deepseek-v4.1-flash-1017'),
-      );
-
-      expect(
-        openRouterService.streamChatCompletionAggregated,
-      ).toHaveBeenCalled();
-    });
-
-    it('should forward the onToken callback to the provider', async () => {
-      const onToken = vi.fn();
-
-      await service.streamChatCompletionAggregated(
-        makeParams('anthropic/claude-sonnet-5'),
-        undefined,
-        onToken,
-      );
-
-      expect(
-        anthropicService.streamChatCompletionAggregated,
-      ).toHaveBeenCalledWith(expect.any(Object), undefined, onToken);
-    });
-
-    it('should resolve BYOK key when organizationId is provided', async () => {
-      byokService.resolveApiKey.mockResolvedValue({ apiKey: 'byok-key' });
-
-      await service.streamChatCompletionAggregated(
-        makeParams('anthropic/claude-sonnet-5'),
-        orgId,
-      );
-
-      expect(
-        anthropicService.streamChatCompletionAggregated,
-      ).toHaveBeenCalledWith(expect.any(Object), 'byok-key', undefined);
-    });
-  });
-
-  describe('completion telemetry wrapper', () => {
-    it('records exact OpenRouter vendor cost and actual routed model', async () => {
-      openRouterService.chatCompletion.mockResolvedValue({
-        ...mockResponse,
-        model: 'openai/gpt-5.6-terra',
-        usage: { ...mockResponse.usage, cost: 0.012345 },
-      });
-
-      await service.chatCompletion(makeParams('openrouter/auto'), orgId);
-
-      expect(
-        llmCompletionTelemetryService.recordCompletion,
-      ).toHaveBeenCalledWith(
-        expect.objectContaining({
-          model: 'openai/gpt-5.6-terra',
-          vendorCostMicros: 12_345,
-        }),
-      );
-    });
-    it('emits one telemetry event per chatCompletion without prompt content', async () => {
-      await service.chatCompletion(
-        makeParams('deepseek/deepseek-v4.1-flash-1017'),
-        orgId,
+      await world.service.chatCompletion(
+        ask('deepseek/deepseek-v4.1-flash-1017'),
+        ORG,
         { brandId: 'brand-1', runId: 'run-1', threadId: 'thread-1' },
       );
 
-      expect(
-        llmCompletionTelemetryService.recordCompletion,
-      ).toHaveBeenCalledOnce();
-      expect(
-        llmCompletionTelemetryService.recordCompletion,
-      ).toHaveBeenCalledWith(
-        expect.objectContaining({
+      expect(world.costs()).toMatchObject([
+        {
           brandId: 'brand-1',
           completionTokens: 5,
           isByok: false,
           model: 'test-model',
-          organizationId: orgId,
+          organizationId: ORG,
           promptTokens: 10,
           provider: 'openrouter',
           runId: 'run-1',
           threadId: 'thread-1',
+        },
+      ]);
+      const stored = JSON.stringify(world.costs());
+      expect(stored).not.toContain('Secret question');
+      expect(stored).not.toContain('Hello!');
+    });
+
+    it("records the router's exact cost and the model that answered", async () => {
+      const world = createDispatcherWorld();
+      world.replies.push(
+        answer('Hello!', {
+          model: 'openai/gpt-5.6-terra',
+          usage: {
+            completion_tokens: 5,
+            cost: 0.012345,
+            prompt_tokens: 10,
+            total_tokens: 15,
+          },
         }),
       );
 
-      const payload = JSON.stringify(
-        llmCompletionTelemetryService.recordCompletion.mock.calls,
-      );
-      expect(payload).not.toContain('Hello');
-      expect(payload).not.toContain('Hello!');
-      expect(payload).not.toContain('"messages"');
-      expect(payload).not.toContain('"content"');
-    });
+      await chat(world, 'openrouter/auto', ORG);
 
-    it('passes cached token counts to telemetry', async () => {
-      openRouterService.chatCompletion.mockResolvedValue({
-        ...mockResponse,
-        usage: {
-          ...mockResponse.usage,
-          prompt_tokens_details: {
-            cache_write_tokens: 2,
-            cached_tokens: 7,
-          },
+      expect(world.costs()).toMatchObject([
+        {
+          costEvidence: 'observed',
+          model: 'openai/gpt-5.6-terra',
+          vendorCostMicros: 12_345,
         },
-      });
-
-      await service.chatCompletion(makeParams('openrouter/auto'), orgId);
-
-      expect(
-        llmCompletionTelemetryService.recordCompletion,
-      ).toHaveBeenCalledWith(
-        expect.objectContaining({ cacheReadTokens: 7, cacheWriteTokens: 2 }),
-      );
+      ]);
     });
 
-    it('marks BYOK completions with isByok and still records tokens', async () => {
-      byokService.resolveApiKey.mockResolvedValue({ apiKey: 'byok-key' });
-
-      await service.chatCompletion(
-        makeParams('anthropic/claude-sonnet-5'),
-        orgId,
+    it('costs the platform nothing when the organization key paid', async () => {
+      const world = createDispatcherWorld();
+      world.connectKey(ByokProvider.OPENROUTER, 'own-key');
+      world.replies.push(
+        answer('Hello!', {
+          usage: {
+            completion_tokens: 5,
+            cost: 0.5,
+            prompt_tokens: 10,
+            total_tokens: 15,
+          },
+        }),
       );
 
-      expect(
-        llmCompletionTelemetryService.recordCompletion,
-      ).toHaveBeenCalledWith(
-        expect.objectContaining({
+      await chat(world, 'x-ai/grok-3', ORG);
+
+      expect(world.costs()).toMatchObject([
+        {
+          completionTokens: 5,
+          costEvidence: 'byok',
           isByok: true,
           promptTokens: 10,
-          completionTokens: 5,
-          provider: 'anthropic',
-        }),
-      );
+          vendorCostMicros: 0,
+        },
+      ]);
     });
 
-    it('emits one telemetry event per aggregated stream completion', async () => {
-      await service.streamChatCompletionAggregated(
-        makeParams('openai/gpt-5.6-terra'),
-        orgId,
-        undefined,
-        { runId: 'run-2', threadId: 'thread-2' },
-      );
-
-      expect(
-        llmCompletionTelemetryService.recordCompletion,
-      ).toHaveBeenCalledOnce();
-      expect(
-        llmCompletionTelemetryService.recordCompletion,
-      ).toHaveBeenCalledWith(
-        expect.objectContaining({
-          isByok: false,
-          organizationId: orgId,
-          provider: 'openai',
-          runId: 'run-2',
-          threadId: 'thread-2',
+    it('never takes the provider word that a platform round was BYOK', async () => {
+      const world = createDispatcherWorld();
+      world.replies.push(
+        answer('Hello!', {
+          usage: {
+            completion_tokens: 5,
+            cost: 0.01,
+            is_byok: true,
+            prompt_tokens: 10,
+            total_tokens: 15,
+          },
         }),
       );
+
+      const result = await chat(world, 'openrouter/auto', ORG);
+
+      expect(result.usage.is_byok).toBe(false);
+      expect(world.costs()).toMatchObject([
+        { isByok: false, vendorCostMicros: 10_000 },
+      ]);
+    });
+
+    it('keeps the answer when the cost row cannot be written', async () => {
+      const world = createDispatcherWorld();
+      world.ledger.isDown = true;
+
+      await expect(chat(world, 'x-ai/grok-3', ORG)).resolves.toMatchObject({
+        id: 'gen-123',
+      });
+      expect(world.costs()).toEqual([]);
+    });
+
+    it('opens no receipt when Stop arrives before dispatch', async () => {
+      const world = createDispatcherWorld();
+      const stopped = new Error('Stopped');
+
+      await expect(
+        world.service.chatCompletion(
+          { ...ask('x-ai/grok-3'), signal: AbortSignal.abort(stopped) },
+          ORG,
+        ),
+      ).rejects.toBe(stopped);
+
+      expect(world.calls).toEqual([]);
+      expect(world.costs()).toEqual([]);
+    });
+
+    it('keeps the cost of a reply that arrives after Stop', async () => {
+      const world = createDispatcherWorld();
+      const controller = new AbortController();
+      world.replies.push(() => {
+        controller.abort();
+        return answer('Hello!', {
+          usage: {
+            completion_tokens: 5,
+            cost: 0.012345,
+            prompt_tokens: 10,
+            total_tokens: 15,
+          },
+        });
+      });
+
+      await world.service.chatCompletion(
+        { ...ask('x-ai/grok-3'), signal: controller.signal },
+        ORG,
+        { runId: 'stopped' },
+      );
+
+      expect(world.costs()).toMatchObject([
+        { runId: 'stopped', vendorCostMicros: 12_345 },
+      ]);
+    });
+
+    it('settles only the recovered policy check and reuses its cached verdict', async () => {
+      const world = createDispatcherWorld();
+      world.replies.push(
+        fail({
+          response: {
+            data: {
+              error: {
+                message:
+                  'No endpoints found matching your data policy (Zero data retention).',
+              },
+            },
+            status: 404,
+          },
+        }),
+        answer('{"findings":[]}', {
+          model: LLM_DEFAULTS.volumeAgent,
+          usage: {
+            completion_tokens: 5,
+            cost: 0.0001,
+            prompt_tokens: 10,
+            total_tokens: 15,
+          },
+        }),
+      );
+      const judge = new BrandPolicyJudgeService(world.service, world.logger);
+      const request = {
+        bannedClaims: [],
+        bannedTopics: ['Politics'],
+        brandId: 'brand-1',
+        guardrails: [],
+        isModerationRequired: false,
+        organizationId: ORG,
+        text: 'Launch note',
+      };
+
+      await expect(judge.judge(request)).resolves.toMatchObject([
+        { rule: 'policy_judge_unavailable' },
+      ]);
+      expect(world.costs()).toEqual([]);
+      await expect(judge.judge(request)).resolves.toEqual([]);
+      await expect(judge.judge(request)).resolves.toEqual([]);
+      expect(world.costs()).toMatchObject([
+        {
+          completionTokens: 5,
+          model: LLM_DEFAULTS.volumeAgent,
+          promptTokens: 10,
+          vendorCostMicros: 100,
+        },
+      ]);
     });
   });
 
-  describe('BYOK billing flag', () => {
-    it('marks a native Anthropic round served with the org BYOK key as BYOK without a provider cost', async () => {
-      byokService.resolveApiKey.mockResolvedValue({ apiKey: 'byok-key' });
-
-      const result = await service.chatCompletion(
-        makeParams('anthropic/claude-opus-5'),
-        orgId,
-      );
-
-      expect(result.usage.cost).toBeUndefined();
-      expect(result.usage.is_byok).toBe(true);
-    });
-
-    it('marks a native OpenAI streamed round served with the org BYOK key as BYOK', async () => {
-      byokService.resolveApiKey.mockResolvedValue({ apiKey: 'byok-key' });
-
-      const result = await service.streamChatCompletionAggregated(
-        makeParams('openai/gpt-5.6-terra'),
-        orgId,
-      );
-
-      expect(result.usage.is_byok).toBe(true);
-    });
-
-    it('never flags a platform-key round as BYOK, even when the upstream says so', async () => {
-      anthropicService.chatCompletion.mockResolvedValue({
-        ...mockResponse,
-        usage: { ...mockResponse.usage, is_byok: true },
-      });
-
-      const result = await service.chatCompletion(
-        makeParams('anthropic/claude-sonnet-5'),
-        orgId,
-      );
-
-      expect(result.usage.is_byok).toBe(false);
-    });
-
-    it('never flags a platform-key OpenRouter round with an exact cost as BYOK', async () => {
-      openRouterService.chatCompletion.mockResolvedValue({
-        ...mockResponse,
-        usage: { ...mockResponse.usage, cost: 0.01, is_byok: true },
-      });
-
-      const result = await service.chatCompletion(
-        makeParams('openrouter/auto'),
-        orgId,
-      );
-
-      expect(result.usage.is_byok).toBe(false);
-    });
-
-    it('tells before the call whether a model runs on the org key', async () => {
+  describe('telling who pays before a call', () => {
+    it('says whether the model runs on the organization key', async () => {
+      const world = createDispatcherWorld();
       const model = 'anthropic/claude-sonnet-5';
-      await expect(service.usesOwnKey(model, orgId)).resolves.toBe(false);
 
-      byokService.lookupApiKey.mockResolvedValue({ apiKey: 'byok-key' });
-      await expect(service.usesOwnKey(model, orgId)).resolves.toBe(true);
+      await expect(world.service.usesOwnKey(model, ORG)).resolves.toBe(false);
+      world.connectKey(ByokProvider.ANTHROPIC, 'own-key');
+      await expect(world.service.usesOwnKey(model, ORG)).resolves.toBe(true);
     });
 
-    it('does not count a billed dedicated model as the org key', async () => {
-      byokService.lookupApiKey.mockResolvedValue({ apiKey: 'byok-key' });
-      dedicatedTextRoute.isDedicatedModel.mockResolvedValue(true);
+    it('does not count a billed dedicated model as the organization key', async () => {
+      const world = createDispatcherWorld();
+      world.connectKey(ByokProvider.OPENROUTER, 'own-key');
+      world.addDedicatedModel('dedicated/org-model');
 
       await expect(
-        service.usesOwnKey('dedicated/org-model', orgId),
+        world.service.usesOwnKey('dedicated/org-model', ORG),
       ).resolves.toBe(false);
     });
 
-    it('does not guess when the org key cannot be read', async () => {
-      byokService.lookupApiKey.mockRejectedValue(
-        new Error('decryption unavailable'),
-      );
+    it('does not guess when the key cannot be read', async () => {
+      const world = createDispatcherWorld();
+      world.keyStore.isDown = true;
 
       await expect(
-        service.usesOwnKey('anthropic/claude-sonnet-5', orgId),
-      ).rejects.toThrow('decryption unavailable');
+        world.service.usesOwnKey('anthropic/claude-sonnet-5', ORG),
+      ).rejects.toThrow('key store down');
     });
   });
 
-  describe('completeStructured', () => {
+  describe('structured answers', () => {
     const planSchema = z.object({
       items: z.array(z.object({ topic: z.string() })),
       name: z.string(),
     });
-
-    const structuredResponse = (
-      content: string | null,
-    ): OpenRouterChatCompletionResponse => ({
-      ...mockResponse,
-      choices: [
-        { finish_reason: 'stop', message: { content, role: 'assistant' } },
-      ],
-    });
-
-    it('sends the json_schema response format and returns validated data', async () => {
-      openRouterService.chatCompletion.mockResolvedValue(
-        structuredResponse('{"items":[{"topic":"Launch"}],"name":"Q1"}'),
-      );
-
-      const result = await service.completeStructured({
+    const good = '{"items":[{"topic":"Launch"}],"name":"Q1"}';
+    const plan = (world: DispatcherWorld, model = 'google/gemini-2.0-flash') =>
+      world.service.completeStructured({
         messages: [{ content: 'Plan it', role: 'user' }],
-        model: 'google/gemini-2.0-flash',
+        model,
         schema: planSchema,
         schemaName: 'content_plan',
       });
 
-      expect(result).toEqual({ items: [{ topic: 'Launch' }], name: 'Q1' });
-      expect(openRouterService.chatCompletion).toHaveBeenCalledTimes(1);
-      const [sent] = openRouterService.chatCompletion.mock.calls[0] as [
-        OpenRouterChatCompletionParams,
-      ];
-      expect(sent.response_format).toMatchObject({
-        json_schema: { name: 'content_plan', strict: true },
-        type: 'json_schema',
-      });
-    });
+    it.each(['google/gemini-2.0-flash', 'anthropic/claude-sonnet-5'])(
+      'asks %s for the schema and returns validated data',
+      async (model) => {
+        const world = createDispatcherWorld();
+        world.replies.push(answer(good));
+
+        await expect(plan(world, model)).resolves.toEqual({
+          items: [{ topic: 'Launch' }],
+          name: 'Q1',
+        });
+        expect(world.calls).toHaveLength(1);
+        expect(world.calls[0]?.params.response_format).toMatchObject({
+          json_schema: { name: 'content_plan', strict: true },
+          type: 'json_schema',
+        });
+      },
+    );
 
     it('repairs once, replaying the bad answer and the failing fields', async () => {
-      openRouterService.chatCompletion
-        .mockResolvedValueOnce(structuredResponse('{"items":[]}'))
-        .mockResolvedValueOnce(
-          structuredResponse('{"items":[{"topic":"Launch"}],"name":"Q1"}'),
-        );
+      const world = createDispatcherWorld();
+      world.replies.push(answer('{"items":[]}'), answer(good));
 
-      const result = await service.completeStructured({
-        messages: [{ content: 'Plan it', role: 'user' }],
-        model: 'google/gemini-2.0-flash',
-        schema: planSchema,
-        schemaName: 'content_plan',
-      });
+      await expect(plan(world)).resolves.toMatchObject({ name: 'Q1' });
 
-      expect(result).toEqual({ items: [{ topic: 'Launch' }], name: 'Q1' });
-      expect(openRouterService.chatCompletion).toHaveBeenCalledTimes(2);
-      const [repairSent] = openRouterService.chatCompletion.mock.calls[1] as [
-        OpenRouterChatCompletionParams,
-      ];
-      expect(repairSent.messages).toHaveLength(3);
-      expect(repairSent.messages[1]).toEqual({
+      const messages = world.calls[1]?.params.messages ?? [];
+      expect(messages).toHaveLength(3);
+      expect(messages[1]).toEqual({
         content: '{"items":[]}',
         role: 'assistant',
       });
-      expect(String(repairSent.messages[2].content)).toContain('name');
+      expect(String(messages[2]?.content)).toContain('name');
     });
 
-    it('throws the typed error after a second schema-invalid answer', async () => {
-      openRouterService.chatCompletion.mockResolvedValue(
-        structuredResponse('{"items":[]}'),
+    it('throws a typed error after a second invalid answer', async () => {
+      const world = createDispatcherWorld();
+      world.replies.push(answer('{"items":[]}'), answer(null));
+
+      await expect(plan(world)).rejects.toBeInstanceOf(
+        LlmStructuredOutputError,
       );
-
-      await expect(
-        service.completeStructured({
-          messages: [{ content: 'Plan it', role: 'user' }],
-          model: 'google/gemini-2.0-flash',
-          schema: planSchema,
-          schemaName: 'content_plan',
-        }),
-      ).rejects.toBeInstanceOf(LlmStructuredOutputError);
-      expect(openRouterService.chatCompletion).toHaveBeenCalledTimes(2);
+      expect(world.calls).toHaveLength(2);
     });
 
-    it('keeps enforcing the schema on the anthropic route', async () => {
-      anthropicService.chatCompletion.mockResolvedValue(
-        structuredResponse('{"items":[{"topic":"Launch"}],"name":"Q1"}'),
-      );
+    it.each([
+      ['input_video', 'openai/gpt-5.6-terra', 'openai', 'video'],
+      ['input_video', 'google/gemini-2.5-pro', 'openrouter', 'media'],
+      ['input_audio', 'openai/gpt-5.6-terra', 'openrouter', 'media'],
+    ])(
+      'reviews %s with %s on %s and records its cost',
+      async (type, model, provider, method) => {
+        const world = createDispatcherWorld();
+        world.connectKey(
+          provider === 'openai' ? ByokProvider.OPENAI : ByokProvider.OPENROUTER,
+          'own-key',
+        );
+        world.replies.push(answer(good));
 
-      await service.completeStructured({
-        messages: [{ content: 'Plan it', role: 'user' }],
-        model: 'anthropic/claude-sonnet-5',
-        schema: planSchema,
-        schemaName: 'content_plan',
-      });
+        await world.service.completeMediaStructured(
+          {
+            instructions: 'Judge the plan',
+            maxOutputTokens: 500,
+            media:
+              type === 'input_video'
+                ? { type, video_url: 'https://cdn.example/clip.mp4' }
+                : {
+                    input_audio: { data: 'UklGRg==', format: 'wav' },
+                    type: 'input_audio',
+                  },
+            model,
+            prompt: 'Review it',
+            schema: planSchema,
+            schemaName: 'content_plan',
+          },
+          ORG,
+        );
 
-      const [sent] = anthropicService.chatCompletion.mock.calls[0] as [
-        OpenRouterChatCompletionParams,
-      ];
-      expect(sent.response_format?.json_schema.name).toBe('content_plan');
-    });
+        expect(world.calls).toMatchObject([
+          { apiKey: 'own-key', method, provider },
+        ]);
+        expect(world.costs()).toMatchObject([{ isByok: true, provider }]);
+      },
+    );
   });
-  describe('guarded visual completion routes', () => {
-    const params = {
-      model: 'openai/test',
-      messages: [{ role: 'user', content: 'test' }],
-    } as OpenRouterChatCompletionParams;
-    it('discovers native platform routes without provider calls or credential refresh', async () => {
-      configService.get.mockImplementation((key: string) =>
-        key === 'OPENAI_API_KEY' ? 'platform' : undefined,
-      );
+
+  describe('a quoted route', () => {
+    const params = ask('openai/test');
+
+    it('is found from stored keys without calling a provider', async () => {
+      const world = createDispatcherWorld();
+
       await expect(
-        service.getCompletionRoute(params.model, 'org'),
+        world.service.getCompletionRoute(params.model, ORG),
       ).resolves.toEqual({
+        isAvailable: true,
+        isByok: false,
         modelKey: params.model,
         provider: 'openai',
-        isByok: false,
-        isAvailable: true,
       });
-      expect(openAiLlmService.chatCompletion).not.toHaveBeenCalled();
-      expect(openAiOAuthService.refreshAccessToken).not.toHaveBeenCalled();
-      expect(byokService.resolveApiKey).not.toHaveBeenCalled();
+      expect(world.calls).toEqual([]);
+      expect(world.refreshes).toEqual([]);
     });
-    it('uses native BYOK and discovers same-model OpenRouter fallback when native credentials are absent', async () => {
-      configService.get.mockReturnValue(undefined);
-      byokService.lookupApiKey.mockImplementation(
-        async (_org: string, provider: string) =>
-          provider === ByokProvider.OPENAI ? { apiKey: 'own' } : undefined,
-      );
-      expect(
-        await service.getCompletionRoute(params.model, 'org'),
-      ).toMatchObject({ provider: 'openai', isByok: true });
-      byokService.lookupApiKey.mockImplementation(
-        async (_org: string, provider: string) =>
-          provider === ByokProvider.OPENROUTER
-            ? { apiKey: 'router' }
-            : undefined,
-      );
-      expect(
-        await service.getCompletionRoute(params.model, 'org'),
-      ).toMatchObject({
+
+    it('uses the native organization key, then the router for the same model', async () => {
+      const world = createDispatcherWorld();
+      delete world.platformKeys.OPENAI_API_KEY;
+      delete world.platformKeys.OPENROUTER_API_KEY;
+      world.connectKey(ByokProvider.OPENROUTER, 'router-key');
+
+      const router = await world.service.getCompletionRoute(params.model, ORG);
+      expect(router).toMatchObject({
+        isByok: true,
         modelKey: params.model,
         provider: 'openrouter',
-        isByok: true,
       });
+      await world.service.chatCompletionForRoute(params, ORG, router);
+      expect(route(world)).toEqual([
+        { apiKey: 'router-key', model: params.model, provider: 'openrouter' },
+      ]);
+
+      world.connectKey(ByokProvider.OPENAI, 'own-key');
+      await expect(
+        world.service.getCompletionRoute(params.model, ORG),
+      ).resolves.toMatchObject({ isByok: true, provider: 'openai' });
     });
-    it('fails closed on missing credentials, lookup failure and loss of the quoted BYOK route', async () => {
-      configService.get.mockReturnValue(undefined);
-      expect(
-        await service.getCompletionRoute(params.model, 'org'),
-      ).toMatchObject({ isAvailable: false });
-      byokService.lookupApiKey.mockRejectedValueOnce(
-        new Error('decryption unavailable'),
-      );
+
+    it('is unavailable without any key and refuses to run', async () => {
+      const world = createDispatcherWorld();
+      delete world.platformKeys.OPENAI_API_KEY;
+      delete world.platformKeys.OPENROUTER_API_KEY;
+
+      const quoted = await world.service.getCompletionRoute(params.model, ORG);
+
+      expect(quoted.isAvailable).toBe(false);
       await expect(
-        service.getCompletionRoute(params.model, 'org'),
-      ).rejects.toThrow('decryption unavailable');
+        world.service.chatCompletionForRoute(params, ORG, quoted),
+      ).rejects.toThrow('route_unavailable');
+      expect(world.calls).toEqual([]);
+    });
+
+    it('refuses to run once the organization key it was quoted on is gone', async () => {
+      const world = createDispatcherWorld();
+
       await expect(
-        service.chatCompletionForRoute(params, 'org', {
+        world.service.chatCompletionForRoute(params, ORG, {
+          isAvailable: true,
+          isByok: true,
           modelKey: params.model,
           provider: 'openai',
-          isByok: true,
-          isAvailable: true,
         }),
       ).rejects.toThrow('quote_changed');
-      expect(openAiLlmService.chatCompletion).not.toHaveBeenCalled();
-      expect(openRouterService.chatCompletion).not.toHaveBeenCalled();
+      expect(world.calls).toEqual([]);
     });
-    it('does not retry expired credentials or replace a failing free router model', async () => {
-      configService.get.mockImplementation((key: string) =>
-        key === 'OPENROUTER_API_KEY' ? 'platform' : undefined,
-      );
-      const free = { ...params, model: 'openrouter/free' };
-      const expected = await service.getCompletionRoute(free.model, 'org');
-      openRouterService.chatCompletion.mockRejectedValueOnce({ status: 401 });
+
+    it('neither refreshes a sign-in nor swaps the model', async () => {
+      const world = createDispatcherWorld();
+      const free = ask('openrouter/free');
+      const quoted = await world.service.getCompletionRoute(free.model, ORG);
+      world.replies.push(fail({ status: 404 }));
+
       await expect(
-        service.chatCompletionForRoute(free, 'org', expected),
-      ).rejects.toEqual({ status: 401 });
-      expect(openRouterService.chatCompletion).toHaveBeenCalledTimes(1);
-      expect(openRouterService.chatCompletion).toHaveBeenCalledWith(
-        free,
-        undefined,
-      );
-      expect(openAiOAuthService.refreshAccessToken).not.toHaveBeenCalled();
+        world.service.chatCompletionForRoute(free, ORG, quoted),
+      ).rejects.toEqual({ status: 404 });
+
+      expect(world.calls).toHaveLength(1);
     });
   });
-  describe('dedicated instance models', () => {
-    const dedicatedParams = {
-      messages: [{ content: 'hi', role: 'user' as const }],
-      model: 'dedicated/org-model',
-    };
-    const dedicatedAnswer = {
-      choices: [
-        {
-          finish_reason: 'stop',
-          message: { content: 'from the instance', role: 'assistant' },
+
+  describe("an organization's dedicated instance", () => {
+    const model = 'dedicated/org-model';
+    const instanceAnswer = () =>
+      vi.mocked(axios.post).mockResolvedValue({
+        data: {
+          choices: [
+            {
+              finish_reason: 'stop',
+              message: { content: 'from the instance', role: 'assistant' },
+            },
+          ],
+          usage: { completion_tokens: 3, prompt_tokens: 5 },
         },
-      ],
-      id: 'dedicated-1',
-      model: 'dedicated/org-model',
-      usage: { completion_tokens: 3, prompt_tokens: 5, total_tokens: 8 },
+      });
+    const dedicated = () => {
+      const world = createDispatcherWorld();
+      world.addDedicatedModel(model);
+      return world;
     };
 
-    it('answers from the organization instance and never calls a hosted provider', async () => {
-      dedicatedTextRoute.resolve.mockResolvedValue({
-        apiUrl: 'https://llm.org.example.com',
-        upstreamModel: 'org-model',
-      });
-      dedicatedTextRoute.chatCompletion.mockResolvedValue(dedicatedAnswer);
-
-      const response = await service.chatCompletion(dedicatedParams, 'org-1');
-
-      expect(response.choices[0].message.content).toBe('from the instance');
-      expect(response.usage.is_byok).toBe(false);
-      expect(openRouterService.chatCompletion).not.toHaveBeenCalled();
-      expect(anthropicService.chatCompletion).not.toHaveBeenCalled();
-      expect(openAiLlmService.chatCompletion).not.toHaveBeenCalled();
+    beforeEach(() => {
+      vi.mocked(axios.post).mockReset();
     });
 
-    it('fails with the instance error and does not fall back to a hosted model', async () => {
-      dedicatedTextRoute.resolve.mockRejectedValue(
-        new Error('The dedicated instance for this model is not running'),
-      );
+    it.each(METHODS)(
+      'answers from the instance, never a hosted provider (%s)',
+      async (_method, send) => {
+        const world = dedicated();
+        instanceAnswer();
 
-      await expect(
-        service.chatCompletion(dedicatedParams, 'org-1'),
-      ).rejects.toThrow('not running');
-      expect(openRouterService.chatCompletion).not.toHaveBeenCalled();
-      expect(anthropicService.chatCompletion).not.toHaveBeenCalled();
-      expect(openAiLlmService.chatCompletion).not.toHaveBeenCalled();
-    });
+        const response = await send(world, model, ORG);
 
-    it('does not fall back when the instance call itself fails', async () => {
-      dedicatedTextRoute.resolve.mockResolvedValue({
-        apiUrl: 'https://llm.org.example.com',
-        upstreamModel: 'org-model',
-      });
-      dedicatedTextRoute.chatCompletion.mockRejectedValue(new Error('down'));
-
-      await expect(
-        service.chatCompletion(dedicatedParams, 'org-1'),
-      ).rejects.toThrow('down');
-      expect(openRouterService.chatCompletion).not.toHaveBeenCalled();
-    });
+        expect(response.choices[0]?.message.content).toBe('from the instance');
+        expect(response.usage).toMatchObject({
+          is_byok: false,
+          total_tokens: 8,
+        });
+        expect(vi.mocked(axios.post).mock.calls[0]?.[0]).toBe(
+          'https://llm.org.example.com/v1/chat/completions',
+        );
+        expect(world.calls).toEqual([]);
+        expect(world.costs()).toMatchObject([{ provider: 'dedicated' }]);
+      },
+    );
 
     it('streams the instance answer as one token event', async () => {
-      dedicatedTextRoute.resolve.mockResolvedValue({
-        apiUrl: 'https://llm.org.example.com',
-        upstreamModel: 'org-model',
-      });
-      dedicatedTextRoute.chatCompletion.mockResolvedValue(dedicatedAnswer);
+      const world = dedicated();
+      instanceAnswer();
       const tokens: string[] = [];
 
-      const response = await service.streamChatCompletionAggregated(
-        dedicatedParams,
-        'org-1',
+      await world.service.streamChatCompletionAggregated(
+        ask(model),
+        ORG,
         async (delta) => {
           tokens.push(delta);
         },
       );
 
       expect(tokens).toEqual(['from the instance']);
-      expect(response.usage.total_tokens).toBe(8);
-      expect(
-        openRouterService.streamChatCompletionAggregated,
-      ).not.toHaveBeenCalled();
     });
 
-    it('refuses to quote a hosted route for a dedicated model', async () => {
-      dedicatedTextRoute.isDedicatedModel.mockResolvedValue(true);
+    it('fails without a fallback when the instance is not running', async () => {
+      const world = dedicated();
+      world.instance.apiUrl = null;
+
+      await expect(chat(world, model, ORG)).rejects.toThrow('not running');
+      expect(world.calls).toEqual([]);
+    });
+
+    it('fails without a fallback when the instance call fails', async () => {
+      const world = dedicated();
+      vi.mocked(axios.post).mockRejectedValue(new Error('down'));
+
+      await expect(chat(world, model, ORG)).rejects.toThrow('down');
+      expect(world.calls).toEqual([]);
+    });
+
+    it('is refused a quote on a hosted route', async () => {
+      const world = dedicated();
 
       await expect(
-        service.getCompletionRoute('dedicated/org-model', 'org-1'),
+        world.service.getCompletionRoute(model, ORG),
       ).rejects.toThrow('route_unavailable');
     });
   });

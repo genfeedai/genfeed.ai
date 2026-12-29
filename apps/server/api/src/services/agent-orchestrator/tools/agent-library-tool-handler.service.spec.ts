@@ -112,6 +112,8 @@ function folder(id: string, overrides: Partial<Folder> = {}): Folder {
 
 describe('AgentLibraryToolHandler', () => {
   let assets: Asset[];
+  /** Whether the caller runs the organization. */
+  let isAdmin: boolean;
   let folders: Folder[];
   let cacheInvalidations: number;
   let tagCalls: Array<{ action: TagBulkAction; ids: string[]; tagId: string }>;
@@ -119,6 +121,7 @@ describe('AgentLibraryToolHandler', () => {
 
   beforeEach(() => {
     cacheInvalidations = 0;
+    isAdmin = true;
     tagCalls = [];
     assets = [
       asset('a1'),
@@ -181,6 +184,12 @@ describe('AgentLibraryToolHandler', () => {
         return { deleted, failed: ids.filter((id) => !deleted.includes(id)) };
       },
       find: async (where: Where) => assets.filter((row) => matches(row, where)),
+      findManageableIds: async (_organizationId: string, rows: Asset[]) =>
+        new Set(
+          rows
+            .filter((row) => isAdmin || row.userId === USER)
+            .map((row) => row.id),
+        ),
       invalidateLibraryListCache: async () => {
         cacheInvalidations += 1;
       },
@@ -320,6 +329,20 @@ describe('AgentLibraryToolHandler', () => {
       name: 'Launch week',
     });
     expect(cacheInvalidations).toBe(2);
+  });
+
+  it('moves only the caller’s own assets when they are not an admin', async () => {
+    isAdmin = false;
+    assets.push(asset('mine', { userId: USER }));
+
+    const moved = await handler.execute(
+      'move_assets_to_folder',
+      { assetIds: ['mine', 'a1'], folderId: 'f-brand' },
+      ctx,
+    );
+
+    expect(moved.data).toMatchObject({ failed: ['a1'], moved: ['mine'] });
+    expect(byId('a1').folderId).toBeNull();
   });
 
   it('never renames, moves, trashes or restores another tenant or brand asset', async () => {
