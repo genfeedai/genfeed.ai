@@ -5,7 +5,7 @@ import { Video } from '@genfeedai/models/ingredients/video.model';
 import type { IngredientsService } from '@services/content/ingredients.service';
 import { MediaPreviewBatchService } from '@services/content/media-preview-batch.service';
 import { renderHook } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   isStudioPreviewPending,
   useStudioPendingPreviews,
@@ -34,20 +34,42 @@ const pendingJob: StudioPlaygroundJob = {
   type: 'image',
 };
 
+const ready = (url = 'https://cdn/ready') => grant('READY', url);
+
+type Answer = MediaDeliveryGrant | Promise<MediaDeliveryGrant>;
+
+/**
+ * The cards over the real preview batch reader. The API answers each read with
+ * the next grant, then keeps answering with the last one. A card shows the URL
+ * it recovered.
+ */
 function renderPreviews(
-  previewGrant: ReturnType<typeof vi.fn>,
+  answers: Answer[],
   jobs: readonly StudioPlaygroundJob[] = [pendingJob],
 ) {
-  const recoverPreview = vi.fn();
-  const service = { previewGrant } as unknown as IngredientsService;
-  const getIngredientsService = vi.fn().mockResolvedValue(service);
+  const api = { reads: 0 };
+  const batch = new MediaPreviewBatchService(async () => {
+    const answer = await answers[Math.min(api.reads++, answers.length - 1)];
+    return [new Image({ id: answer.id, mediaDelivery: answer })];
+  });
+  const service = {
+    previewGrant: (id: string, signal: AbortSignal) =>
+      batch.request(id, signal),
+  } as unknown as IngredientsService;
+  const getIngredientsService = async () => service;
+  const recovered: Array<[jobId: string, url: string]> = [];
+  const recoverPreview = (job: StudioPlaygroundJob, url: string) => {
+    recovered.push([job.id, url]);
+  };
   const view = renderHook(
     ({ jobs }) =>
       useStudioPendingPreviews({ getIngredientsService, jobs, recoverPreview }),
     { initialProps: { jobs } },
   );
-  return { ...view, getIngredientsService, recoverPreview };
+  return { ...view, api, recovered };
 }
+
+const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 
 afterEach(() => vi.useRealTimers());
 
@@ -137,203 +159,139 @@ describe('isStudioPreviewPending', () => {
 });
 
 describe('useStudioPendingPreviews', () => {
-  it('hands the ready preview back to the card once the API issues it', async () => {
+  beforeEach(() => {
     vi.useFakeTimers();
-    const previewGrant = vi
-      .fn()
-      .mockResolvedValueOnce(grant('PENDING'))
-      .mockResolvedValue(grant('READY', 'https://cdn/ready.png'));
-    const { recoverPreview } = renderPreviews(previewGrant);
-
-    await vi.advanceTimersByTimeAsync(0);
-    expect(recoverPreview).not.toHaveBeenCalled();
-
-    await vi.advanceTimersByTimeAsync(4_000);
-
-    expect(previewGrant).toHaveBeenCalledTimes(2);
-    expect(previewGrant).toHaveBeenCalledWith('ing-1', expect.any(AbortSignal));
-    expect(recoverPreview).toHaveBeenCalledWith(
-      pendingJob,
-      'https://cdn/ready.png',
-    );
   });
 
-  it.each(['image-edit', 'video'] as const)(
-    'observes backend recovery after reload for a %s without retrying a failed render',
+  it('shows the preview once the API has it ready', async () => {
+    const { recovered } = renderPreviews([grant('PENDING'), ready()]);
+
+    await wait(1_000);
+    expect(recovered).toEqual([]);
+
+    await wait(4_000);
+    expect(recovered).toEqual([['job-1', 'https://cdn/ready']]);
+  });
+
+  it.each(['image', 'image-edit', 'video'] as const)(
+    'shows a failed %s preview once the worker recovers, and only once',
     async (type) => {
-      vi.useFakeTimers();
-      const ingredient =
-        type === 'video'
-          ? new Video({ id: 'ing-1', mediaDelivery: grant('FAILED') })
-          : new Image({ id: 'ing-1', mediaDelivery: grant('FAILED') });
-      const job: StudioPlaygroundJob = {
-        ...pendingJob,
-        type,
-        ingredient,
-        url: ingredient.thumbnailUrl,
-      };
-      const read = vi
-        .fn()
-        .mockResolvedValueOnce([
-          new Image({ id: 'ing-1', mediaDelivery: grant('FAILED') }),
-        ])
-        .mockResolvedValueOnce([
-          new Image({ id: 'ing-1', mediaDelivery: grant('PENDING') }),
-        ])
-        .mockResolvedValue([
-          new Image({
-            id: 'ing-1',
-            mediaDelivery: grant('READY', 'https://cdn/ready'),
-          }),
-        ]);
-      const batch = new MediaPreviewBatchService(read);
-      const previewGrant = vi.fn(batch.request.bind(batch));
-      const { recoverPreview } = renderPreviews(previewGrant, [job]);
-
-      await vi.advanceTimersByTimeAsync(25);
-      expect(read).toHaveBeenCalledTimes(1);
-      expect(recoverPreview).not.toHaveBeenCalled();
-      await vi.advanceTimersByTimeAsync(60_000);
-
-      expect(read).toHaveBeenCalledTimes(3);
-      expect(recoverPreview).toHaveBeenCalledExactlyOnceWith(
-        job,
-        'https://cdn/ready',
+      const Ingredient = type === 'video' ? Video : Image;
+      const ingredient = new Ingredient({
+        id: 'ing-1',
+        mediaDelivery: grant('FAILED'),
+      });
+      const { recovered } = renderPreviews(
+        [grant('FAILED'), grant('PENDING'), ready()],
+        [{ ...pendingJob, ingredient, type, url: ingredient.thumbnailUrl }],
       );
-      expect(previewGrant.mock.calls.every((call) => call.length === 2)).toBe(
-        true,
-      );
+
+      await wait(1_000);
+      expect(recovered).toEqual([]);
+
+      await wait(120_000);
+      expect(recovered).toEqual([['job-1', 'https://cdn/ready']]);
     },
   );
 
-  it('keeps observing a pending preview through a transient failed worker attempt', async () => {
-    vi.useFakeTimers();
-    const previewGrant = vi
-      .fn()
-      .mockResolvedValueOnce(grant('FAILED'))
-      .mockResolvedValueOnce(grant('PENDING'))
-      .mockResolvedValue(grant('READY', 'https://cdn/ready'));
-    const { recoverPreview } = renderPreviews(previewGrant);
+  it('gives up on a preview that keeps failing', async () => {
+    const { api, recovered } = renderPreviews([grant('FAILED')]);
 
-    await vi.advanceTimersByTimeAsync(60_000);
+    await wait(1_300_000);
+    expect(api.reads).toBe(40);
 
-    expect(previewGrant).toHaveBeenCalledTimes(3);
-    expect(recoverPreview).toHaveBeenCalledExactlyOnceWith(
-      pendingJob,
-      'https://cdn/ready',
-    );
+    await wait(600_000);
+    expect(api.reads).toBe(40);
+    expect(recovered).toEqual([]);
   });
 
-  it('bounds passive reads for a permanently failed render', async () => {
-    vi.useFakeTimers();
-    const read = vi
-      .fn()
-      .mockResolvedValue([
-        new Image({ id: 'ing-1', mediaDelivery: grant('FAILED') }),
-      ]);
-    const batch = new MediaPreviewBatchService(read);
-    const previewGrant = vi.fn(batch.request.bind(batch));
-    const { recoverPreview } = renderPreviews(previewGrant);
+  it('stops asking for a preview that is not supported', async () => {
+    const { recovered } = renderPreviews([grant('UNSUPPORTED'), ready()]);
 
-    await vi.advanceTimersByTimeAsync(1_300_000);
+    await wait(600_000);
 
-    expect(read).toHaveBeenCalledTimes(40);
-    expect(recoverPreview).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(read).toHaveBeenCalledTimes(40);
-  });
-
-  it('stops asking once the API reports an unsupported preview', async () => {
-    vi.useFakeTimers();
-    const previewGrant = vi.fn().mockResolvedValue(grant('UNSUPPORTED'));
-    const { recoverPreview } = renderPreviews(previewGrant);
-
-    await vi.advanceTimersByTimeAsync(60_000);
-
-    expect(previewGrant).toHaveBeenCalledTimes(1);
-    expect(recoverPreview).not.toHaveBeenCalled();
+    expect(recovered).toEqual([]);
   });
 
   it.each([
-    { ...grant('READY', 'https://cdn/foreign'), id: 'another-ingredient' },
-    {
-      ...grant('READY', 'https://cdn/public'),
-      purpose: 'public-share' as const,
-    },
-  ])(
-    'does not adopt a grant for another asset or purpose (%j)',
-    async (response) => {
-      vi.useFakeTimers();
-      const previewGrant = vi.fn().mockResolvedValue(response);
-      const { recoverPreview } = renderPreviews(previewGrant);
-
-      await vi.advanceTimersByTimeAsync(60_000);
-
-      expect(recoverPreview).not.toHaveBeenCalled();
-    },
-  );
-
-  it('aborts and ignores a late grant when the saved generation is cancelled or deleted', async () => {
-    vi.useFakeTimers();
-    let resolve: (value: MediaDeliveryGrant) => void = () => {};
-    const previewGrant = vi.fn<IngredientsService['previewGrant']>(
-      () =>
-        new Promise<MediaDeliveryGrant>((accept) => {
-          resolve = accept;
-        }),
+    { ...ready('https://cdn/foreign'), id: 'another-ingredient' },
+    { ...ready('https://cdn/public'), purpose: 'public-share' as const },
+  ])('never shows media meant for elsewhere (%j)', async (answer) => {
+    // Straight from the API: the batch reader drops foreign answers itself.
+    const recovered: string[] = [];
+    const service = {
+      previewGrant: async () => answer,
+    } as unknown as IngredientsService;
+    const getIngredientsService = async () => service;
+    const recoverPreview = (_job: StudioPlaygroundJob, url: string) => {
+      recovered.push(url);
+    };
+    const jobs = [pendingJob];
+    renderHook(() =>
+      useStudioPendingPreviews({ getIngredientsService, jobs, recoverPreview }),
     );
-    const { recoverPreview, rerender } = renderPreviews(previewGrant);
-    await vi.advanceTimersByTimeAsync(0);
-    const signal: AbortSignal = previewGrant.mock.calls[0][1];
 
-    rerender({
-      jobs: [
-        { ...pendingJob, status: IngredientStatus.FAILED, phase: 'cancelled' },
-      ],
-    });
-    expect(signal.aborted).toBe(true);
-    resolve(grant('READY', 'https://cdn/late'));
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(recoverPreview).not.toHaveBeenCalled();
-    expect(previewGrant).toHaveBeenCalledTimes(1);
+    await wait(60_000);
 
-    rerender({
-      jobs: [
-        {
-          ...pendingJob,
-          ingredient: new Image({
-            id: 'ing-1',
-            isDeleted: true,
-            mediaDelivery: grant('FAILED'),
-          }),
-        },
-      ],
-    });
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(previewGrant).toHaveBeenCalledTimes(1);
+    expect(recovered).toEqual([]);
   });
 
-  it('does not poll when nothing is pending, and stops on unmount', async () => {
-    vi.useFakeTimers();
-    const idle = vi.fn();
-    renderPreviews(idle, [
+  it.each([
+    [
+      'cancelled',
+      { phase: 'cancelled' as const, status: IngredientStatus.FAILED },
+    ],
+    [
+      'deleted',
       {
-        ...pendingJob,
-        url: 'https://cdn/p.png',
         ingredient: new Image({
           id: 'ing-1',
-          mediaDelivery: grant('READY', 'https://cdn/p.png'),
+          isDeleted: true,
+          mediaDelivery: grant('FAILED'),
         }),
       },
+    ],
+  ])('ignores a late answer for a %s generation', async (_name, changes) => {
+    let answer: (value: MediaDeliveryGrant) => void = () => undefined;
+    const { recovered, rerender } = renderPreviews([
+      new Promise<MediaDeliveryGrant>((resolve) => {
+        answer = resolve;
+      }),
+      ready(),
     ]);
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(idle).not.toHaveBeenCalled();
+    await wait(1_000);
 
-    const previewGrant = vi.fn().mockResolvedValue(grant('PENDING'));
-    const { unmount } = renderPreviews(previewGrant);
-    await vi.advanceTimersByTimeAsync(0);
+    rerender({ jobs: [{ ...pendingJob, ...changes }] });
+    answer(ready('https://cdn/late'));
+    await wait(60_000);
+
+    expect(recovered).toEqual([]);
+  });
+
+  it('asks for nothing when every preview is ready', async () => {
+    const { api } = renderPreviews(
+      [ready()],
+      [
+        {
+          ...pendingJob,
+          ingredient: new Image({ id: 'ing-1', mediaDelivery: ready() }),
+          url: 'https://cdn/ready',
+        },
+      ],
+    );
+
+    await wait(60_000);
+
+    expect(api.reads).toBe(0);
+  });
+
+  it('stops when the cards are closed', async () => {
+    const { recovered, unmount } = renderPreviews([grant('PENDING'), ready()]);
+    await wait(1_000);
+
     unmount();
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(previewGrant).toHaveBeenCalledTimes(1);
+    await wait(60_000);
+
+    expect(recovered).toEqual([]);
   });
 });

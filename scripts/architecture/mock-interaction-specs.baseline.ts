@@ -3,20 +3,14 @@
  * Entries may only shrink; see check-mock-interaction-specs.ts.
  */
 export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
-  'apps/web/app/(onboarding)/onboarding/(wizard)/brand/brand-content.behavior.test.tsx',
   // keep: Navigation is the behaviour: each router.replace or push is the redirect the route performs.
   'apps/web/app/(onboarding)/onboarding/(wizard)/page.test.tsx',
   // keep: The effect is opening the linked asset through the page callback; the alert for a failed lookup is asserted by role.
   'apps/web/app/(protected)/[orgSlug]/[brandSlug]/library/assets/asset-deep-link.test.tsx',
-  'apps/web/app/(protected)/[orgSlug]/[brandSlug]/library/voices/library-voices-page.test.tsx',
   // keep: The hook returns no data: it subscribes to the scoped inbox event and calls back with a debounced refresh and the sync result.
   'apps/web/app/(protected)/[orgSlug]/[brandSlug]/messages/use-messages-realtime.test.ts',
-  'apps/web/app/(protected)/[orgSlug]/[brandSlug]/workspace/workspace-task-composer.test.tsx',
   // keep: Navigation is the behaviour: each router.replace or push is the redirect the route performs.
   'apps/web/app/(protected)/[orgSlug]/~/agent/AgentWorkspaceLayoutClient.spec.tsx',
-  'apps/web/app/(protected)/[orgSlug]/~/settings/(pages)/organization/subscription/upgrade-plan.test.tsx',
-  'apps/web/app/(protected)/admin/content/tags/tags-list.test.tsx',
-  'apps/web/app/(protected)/admin/content/folders/folders-list.test.tsx',
   // keep: Navigation is the behaviour: each router.replace or push is the redirect the route performs.
   'apps/web/app/(protected)/root-resolver-client.test.tsx',
   // keep: The effect is opening the remix dialog for the linked post and stripping the param with router.replace.
@@ -25,9 +19,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/web/src/features/settings/search/use-settings-navigation.test.ts',
   'apps/web/src/components/analytics/AnalyticsOrganizationSync.test.tsx',
   'apps/web/src/components/analytics/AnalyticsPublicRouteSync.test.tsx',
-  'apps/web/src/features/agents/campaigns/AgentCampaignNewPage.test.tsx',
-  'apps/web/src/features/studio/playground/hooks/useStudioPendingPreviews.test.ts',
-  'apps/web/src/features/studio/playground/hooks/useStudioPlaygroundDraft.test.ts',
   // keep: The modal requests nothing while closed and queries the videos service for the brand when opened; the requests are the behaviour.
   'apps/web/src/features/trends/list/components/HookRemixModal.test.tsx',
   // keep: The analytics event is the behaviour: which event is emitted, and when.
@@ -235,7 +226,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   // keep: The logger's output is the behaviour: what reaches the console and Sentry, with which tags and fingerprint.
   'packages/services/core/logger.service.test.ts',
   'packages/storage/src/local-storage.provider.spec.ts',
-  'apps/web/src/components/modals/content/post/PostDraftGenerator.test.tsx',
   // keep: Renders nothing; the behaviour is when it subscribes to live balance events and refreshes the balances.
   'apps/web/src/components/topbars/credits-bar/CreditsLiveSync.test.tsx',
   // keep: The helper's output channel is the injected stores and API client; it returns nothing.
