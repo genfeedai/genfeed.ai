@@ -359,7 +359,7 @@ export default function PostDetailNeedsYou({
               data-testid={`post-needs-you-row-${item.id}`}
               description={item.detail}
               key={item.id}
-              title={item.message}
+              title={<span className="whitespace-normal">{item.message}</span>}
               trailing={renderAction(item)}
             />
           ))}
