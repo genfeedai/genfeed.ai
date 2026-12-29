@@ -2,7 +2,13 @@ import type { SchedulerTx } from '@api/collections/post-groups/services/post-gro
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
-import { PostCategory } from '@genfeedai/contracts';
+import {
+  CredentialPlatform,
+  PostCategory,
+  TargetExecutionState,
+} from '@genfeedai/contracts';
+import { withInstagramPlacement } from '@genfeedai/contracts/api-types/contracts/instagram-publishing.contract';
+import type { Prisma } from '@genfeedai/prisma';
 
 /** Aborts the binding transaction when another caller bound the root first. */
 export class ReleaseBindingLostError extends Error {
@@ -25,6 +31,41 @@ export function buildReleaseMedia(post: {
     kind,
     order,
   }));
+}
+
+/**
+ * Gives an Instagram draft the placement Instagram requires. A draft written
+ * outside the composer (onboarding, the agent, the API) has none, and nothing
+ * on its page asks for one. An approval covers the settings, so an approved
+ * post keeps the ones it was approved with.
+ */
+export async function ensureInstagramPlacement(
+  db: Pick<PrismaService, 'post'>,
+  organizationId: string,
+  post: {
+    category: string;
+    id: string;
+    ingredients: readonly { id: string }[];
+    platform: string | null;
+    targetSettings: Prisma.JsonValue;
+  },
+): Promise<void> {
+  if (post.platform !== CredentialPlatform.INSTAGRAM) return;
+  const settings = (post.targetSettings ?? {}) as Prisma.JsonObject;
+  const media = buildReleaseMedia(post);
+  const placed = withInstagramPlacement(
+    settings,
+    media.length === 1 && media[0]?.kind === 'video',
+  );
+  if (placed === settings) return;
+  await db.post.updateMany({
+    data: { targetSettings: placed as Prisma.InputJsonObject },
+    where: scopedWhere(organizationId, {
+      id: post.id,
+      publishApprovalId: null,
+      targetExecutionState: TargetExecutionState.DRAFT,
+    }),
+  });
 }
 
 /**
