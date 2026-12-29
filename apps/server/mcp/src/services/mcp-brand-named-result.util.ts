@@ -6,6 +6,7 @@ import {
   withBrandNames,
 } from '@mcp/services/mcp-brand-names.util';
 import { listCallerBrands } from '@mcp/services/mcp-caller-brands.util';
+import { logMcpFailure } from '@mcp/services/mcp-failure-log.util';
 
 /** Results that already list brands by name, so they need no extra lookup. */
 const BRAND_NAMED_TOOL_NAMES: ReadonlySet<string> = new Set<string>([
@@ -35,7 +36,12 @@ export async function nameBrands(
     );
     return { ...result, data: withBrandNames(result.data, names) };
   } catch (error: unknown) {
-    logger.warn('Could not name brands in a tool result', error);
+    logMcpFailure(
+      logger,
+      'warn',
+      'Could not name brands in a tool result',
+      error,
+    );
     return result;
   }
 }

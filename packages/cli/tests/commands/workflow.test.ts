@@ -117,4 +117,18 @@ describe('gf workflow', () => {
 
     expect(JSON.parse(run.stdout).map((row: StoredRun) => row.id)).toEqual(['run-1']);
   });
+
+  it('says so when no run matches', async () => {
+    const run = await runGf('workflow', 'runs', '--status', 'failed');
+
+    expect(run.stdout).toBe('No workflow runs found.\n');
+  });
+
+  it('shows the name and key of one workflow', async () => {
+    const { stdout } = await runGf('workflow', 'show', 'workflow-2');
+
+    expect(stdout).toMatch(/ID.*workflow-2/);
+    expect(stdout).toMatch(/Label.*Content 2/);
+    expect(stdout).toMatch(/Key.*content-2/);
+  });
 });

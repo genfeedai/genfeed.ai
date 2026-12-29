@@ -241,6 +241,7 @@ describe('ClipperProjectsController', () => {
         clipperGenerationRequestService,
         clipperIdentityResolutionService as ClipperIdentityResolutionService,
         clipperResultsService as unknown as ClipperResultsService,
+        createMockLogger(),
       ),
       hookClipApprovalService as unknown as HookClipApprovalService,
     );

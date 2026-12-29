@@ -495,7 +495,9 @@
     "statsCancelled": "Abgebrochen",
     "statsFailed": "Fehlgeschlagen",
     "statsDegraded": "Die Statistiken sind möglicherweise veraltet; neuer Versuch läuft.",
-    "paginationLabel": "Läufe"
+    "paginationLabel": "Läufe",
+    "runningNow": "Läuft gerade",
+    "pastRuns": "Beendet"
   },
   "workflowRun": {
     "bindingPreview": "Die Zuordnungsvorschau listet noch: {slots} – Formularwerte füllen sie beim Absenden.",
@@ -549,9 +551,6 @@
     },
     "detail": {
       "loadingEditor": "Editor wird geladen…"
-    },
-    "executions": {
-      "viewDetails": "Details ansehen"
     },
     "library": {
       "autopilot": "Agent",
@@ -654,9 +653,7 @@
       "currentStep": "Aktueller Schritt",
       "timeLeft": "Verbleibende Zeit",
       "stepDetails": "Details",
-      "output": "Ausgabe",
       "model": "Modell",
-      "provider": "Anbieter",
       "retries": "{count, plural, one {# Wiederholung} other {# Wiederholungen}}",
       "statusSkipped": "Übersprungen",
       "cancel": "Ausführung abbrechen",
@@ -676,6 +673,35 @@
       "reject": "Ablehnen",
       "approvalFailed": "Deine Entscheidung konnte nicht gespeichert werden. Versuche es erneut.",
       "panelTabs": "Bereiche der Ausführung",
+      "workflow": "Workflow",
+      "text": "Text",
+      "prompt": "Prompt",
+      "inputs": "Eingaben",
+      "references": "Referenzen",
+      "format": "Format",
+      "length": "Länge",
+      "copyText": "{label} kopieren",
+      "showAll": "Alles anzeigen",
+      "showLess": "Weniger anzeigen",
+      "useInPost": "In einem Beitrag verwenden",
+      "download": "Herunterladen",
+      "openInLibrary": "In der Bibliothek öffnen",
+      "outputDeleted": "Dieses Ergebnis wurde aus der Bibliothek gelöscht.",
+      "outputUnavailable": "Dieses Ergebnis konnte nicht geladen werden.",
+      "outputFailed": "Dieses Ergebnis konnte nicht erstellt werden.",
+      "outputProcessing": "Dieses Ergebnis wird noch erstellt.",
+      "emptyRunning": "Ergebnisse erscheinen hier, sobald Schritte fertig sind.",
+      "emptyWaiting": "Ergebnisse erscheinen hier, sobald du über den Schritt oben entschieden hast.",
+      "emptyCancelled": "Dieser Lauf wurde abgebrochen, bevor er etwas erstellt hat.",
+      "emptyFailed": "Dieser Lauf wurde gestoppt, bevor er etwas erstellt hat.",
+      "emptyCompleted": "Dieser Lauf wurde ohne gespeichertes Ergebnis beendet.",
+      "stepWaiting": "Wartet auf den Schritt davor.",
+      "stepRunning": "Wird gerade bearbeitet.",
+      "stepAwaitingApproval": "Wartet auf deine Entscheidung.",
+      "stepNotStarted": "Nicht ausgeführt, weil der Lauf vorher endete.",
+      "stepInterrupted": "Vor dem Abschluss gestoppt.",
+      "stepFailed": "Fehlgeschlagen, daher gibt es kein Ergebnis.",
+      "stepFinishedLate": "Erst fertig, als der Lauf schon beendet war.",
       "cancelled": "Dieser Lauf wurde abgebrochen. Der Grund wurde nicht gespeichert.",
       "cancelledByPerson": "Dieser Lauf wurde von einer Person abgebrochen.",
       "cancelledNotStarted": "Dieser Lauf wurde abgebrochen, weil er nicht rechtzeitig gestartet ist.",
@@ -706,8 +732,9 @@
       "day": "Tag",
       "week": "Woche",
       "month": "Monat",
-      "runs": "Laufverlauf",
-      "schedules": "Zeitpläne"
+      "runs": "Liste",
+      "schedules": "Zeitpläne",
+      "calendar": "Kalender"
     },
     "new": {
       "label": "Neu",
@@ -736,6 +763,15 @@
       "showPaused": "Pausierte anzeigen",
       "truncated": "Dieser Zeitraum enthält zu viele Läufe, um alle anzuzeigen. Die ältesten fehlen.",
       "schedulesFailed": "Einige Zeitpläne konnten nicht geladen werden. Anstehende Läufe können fehlen."
+    },
+    "planned": {
+      "title": "Geplant",
+      "description": "Zeitpläne starten diese Läufe.",
+      "all": "Alle Zeitpläne"
+    },
+    "runs": {
+      "title": "Läufe",
+      "description": "Jeder Lauf ist eine Ausführung eines Workflows."
     }
   }
 }

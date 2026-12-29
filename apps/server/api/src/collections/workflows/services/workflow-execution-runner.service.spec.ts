@@ -1,363 +1,293 @@
-import { sumPersistedNodeCredits } from '@api/collections/workflow-executions/services/workflow-node-credits';
-import { WorkflowExecutionGraphService } from '@api/collections/workflows/services/workflow-execution-graph.service';
-import { WorkflowExecutionRunnerService } from '@api/collections/workflows/services/workflow-execution-runner.service';
 import type { DelayResumeJobData } from '@api/collections/workflows/services/workflow-executor.types';
+import {
+  actionNode,
+  createWorkflowRunWorld,
+  link,
+  stepNode,
+} from '@api/collections/workflows/services/workflow-run.world.testing';
 import {
   WorkflowExecutionStatus,
   WorkflowExecutionTrigger,
   WorkflowStatus,
 } from '@genfeedai/contracts';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock(
-  '@api/collections/workflow-executions/services/workflow-node-credits',
-  () => ({
-    sumPersistedNodeCredits: vi.fn(),
-  }),
-);
+vi.unmock('@genfeedai/prisma');
 
-describe('WorkflowExecutionRunnerService.resumeAfterDelay — never strands a running execution (#4307)', () => {
-  const prisma = {
-    $transaction: vi.fn(),
-    member: { findFirst: vi.fn() },
-    workflow: { update: vi.fn() },
-    workflowExecution: { count: vi.fn() },
-  };
-  const logger = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
-  const engineAdapter = {
-    applyRuntimeInputValues: vi.fn(),
-    convertToExecutableWorkflow: vi.fn(),
-  };
-  const executionsService = {
-    completeExecution: vi.fn(),
-    findOne: vi.fn(),
-    getRuntimeState: vi.fn(),
-  };
-  const documentService = {
-    findPinnedWorkflow: vi.fn(),
-    getWorkflowLabel: vi.fn(),
-  };
-  const progressService = {
-    clearEtaPlan: vi.fn(),
-    emitEvent: vi.fn(),
-    extractEstimatedDurationMs: vi.fn(),
-    extractEtaFromMetadata: vi.fn(),
-    publishWorkflowStatus: vi.fn(),
-    publishWorkflowTaskUpdate: vi.fn(),
-    trackNodeResult: vi.fn(),
-  };
-  const finalizer = {
-    finalizeExecution: vi.fn(),
-    mapRunResultToExecutionStatus: vi.fn(),
-    settleClipChainReservationForWorkflow: vi.fn(),
-  };
-  const graphRunner = { executeNodeGraph: vi.fn() };
-  const renewFunding = vi.fn<(...run: string[]) => Promise<void>>();
-
-  // An owner reaches every brand, so no brand limit stops these runs.
-  const ownerMember = { brands: [], id: 'member-1', role: { key: 'owner' } };
-
-  let runner: WorkflowExecutionRunnerService;
-
-  const jobData: DelayResumeJobData = {
-    delayNodeId: 'delay-1',
-    executionId: 'execution-1',
-    nodeOutputCache: {},
-    organizationId: 'org-1',
-    remainingNodeIds: ['publish'],
-    triggerEvent: {
-      data: {},
-      organizationId: 'org-1',
-      platform: 'internal',
-      type: 'manual',
-      userId: 'user-1',
+/** A run that drafted, paused on a delay and queued its own resume. */
+async function pausedRun({ brandId }: { brandId?: string } = {}) {
+  const world = createWorkflowRunWorld({
+    brandId,
+    edges: [link('draft', 'wait'), link('wait', 'publish')],
+    nodes: [
+      actionNode('draft'),
+      stepNode('wait', 'delay'),
+      actionNode('publish', 'publish'),
+    ],
+    workflow: {
+      metadata: { credits: { reservationId: 'hold-1', reservedCredits: 50 } },
     },
-    userId: 'user-1',
-    workflowId: 'workflow-1',
+  });
+  world.answers.set('draft', () => ({ creditsUsed: 7 }));
+  world.answers.set('wait', () => ({
+    output: {
+      delayMs: 60_000,
+      paused: true,
+      resumeAt: new Date(Date.now() + 60_000).toISOString(),
+    },
+  }));
+  /** The settlements of the credits held for the whole clip chain. */
+  const settled: unknown[] = [];
+  /** The funding renewals, and anything else a test records, in order. */
+  const steps: string[] = [];
+  const funding = { isClosed: false };
+  const executor = world.createExecutor(
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    {
+      settleClipChainReservation: async (settlement: unknown) => {
+        settled.push(settlement);
+      },
+    },
+    {
+      admitClaimedNode: async () => undefined,
+      recordResume: async () => undefined,
+      renewAdmission: async (executionId: string, organizationId: string) => {
+        if (funding.isClosed) throw new Error('Funding is closed');
+        steps.push(`renew ${executionId} ${organizationId}`);
+      },
+    },
+  );
+  await executor.executeManualWorkflow('workflow-1', 'user-1', 'org-1');
+  const job = world.delayed[0]?.data as unknown as DelayResumeJobData;
+  const before = world.published.length;
+  return {
+    executor,
+    funding,
+    job,
+    /** What the screens were told after the pause. */
+    said: () => JSON.stringify(world.published.slice(before)),
+    settled,
+    steps,
+    world,
   };
+}
 
-  beforeEach(() => {
-    vi.clearAllMocks();
-    prisma.$transaction.mockImplementation(
-      async (work: (tx: typeof prisma) => Promise<unknown>) => work(prisma),
-    );
-    prisma.workflowExecution.count.mockResolvedValue(0);
-    prisma.member.findFirst.mockResolvedValue(ownerMember);
-    executionsService.findOne.mockResolvedValue({
-      startedAt: new Date('2026-01-01T00:00:00.000Z'),
-      userId: 'user-1',
-      workflowVersionId: 'version-1',
-    });
-    executionsService.getRuntimeState.mockResolvedValue({
-      metadata: undefined,
-      startedAt: new Date('2026-01-01T00:00:00.000Z'),
-    });
-    executionsService.completeExecution.mockResolvedValue({
-      metadata: undefined,
-    });
-    vi.mocked(sumPersistedNodeCredits).mockResolvedValue(12);
-    documentService.findPinnedWorkflow.mockResolvedValue({ brandId: null });
-    documentService.getWorkflowLabel.mockReturnValue('Test workflow');
-    engineAdapter.convertToExecutableWorkflow.mockReturnValue({
-      edges: [],
-      emitSharedEvents: true,
-      id: 'workflow-1',
-      lockedNodeIds: [],
-      nodes: [],
-      organizationId: 'org-1',
-      userId: 'user-1',
-      versionId: 'version-1',
-    });
-    engineAdapter.applyRuntimeInputValues.mockImplementation(
-      (_doc: unknown, executableWorkflow: unknown) => executableWorkflow,
-    );
-    progressService.extractEstimatedDurationMs.mockReturnValue(undefined);
-    progressService.extractEtaFromMetadata.mockReturnValue(undefined);
-    progressService.clearEtaPlan.mockReturnValue(undefined);
-    progressService.publishWorkflowStatus.mockResolvedValue(undefined);
-    finalizer.finalizeExecution.mockResolvedValue({
-      completedAt: new Date(),
-      error: null,
-      executionId: 'execution-1',
-      nodeResults: [],
-      startedAt: new Date(),
-      status: WorkflowExecutionStatus.COMPLETED,
-      totalCreditsUsed: 3,
-      workflowId: 'workflow-1',
-    });
+const RUN_FAILED = {
+  error: 'Funding is closed',
+  status: WorkflowExecutionStatus.FAILED,
+};
 
-    runner = new WorkflowExecutionRunnerService(
-      prisma as never,
-      logger as never,
-      engineAdapter as never,
-      executionsService as never,
-      documentService as never,
-      new WorkflowExecutionGraphService(),
-      progressService as never,
-      finalizer as never,
-      graphRunner as never,
-      undefined,
-      undefined,
-      renewFunding,
-    );
+describe('resuming a delayed workflow run', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
-  it('renews the funding before the graph continues, as the delay may outlast it', async () => {
-    const steps: string[] = [];
-    renewFunding.mockImplementation(async (...run: string[]) => {
-      steps.push(`renew ${run.join(' ')}`);
-    });
-    graphRunner.executeNodeGraph.mockImplementation(async () => {
-      steps.push('run');
-      return { status: 'completed' };
+  it('renews the funding before the next step, as the delay may outlast it', async () => {
+    const { executor, job, steps, world } = await pausedRun();
+    world.answers.set('publish', () => {
+      steps.push('publish');
+      return {};
     });
 
-    await runner.resumeAfterDelay(jobData);
+    const result = await executor.resumeAfterDelay(job);
 
-    expect(steps).toEqual(['renew execution-1 org-1', 'run']);
+    expect(steps).toEqual([`renew ${job.executionId} org-1`, 'publish']);
+    expect(result.status).toBe(WorkflowExecutionStatus.COMPLETED);
+    expect(world.run().status).toBe(WorkflowExecutionStatus.COMPLETED);
+    expect(world.workflow.status).toBe(WorkflowStatus.COMPLETED);
+    expect(world.ranIds()).toEqual(['draft', 'wait', 'publish']);
   });
 
-  it('uses the recorded delay actor for hydration, graph context, event and failure settlement', async () => {
+  it('records that the delay is over before the run goes on (#14345)', async () => {
+    const { executor, job, world } = await pausedRun();
+    let delayStep: Record<string, unknown> = {};
+    world.answers.set('publish', () => {
+      delayStep = { ...world.step('wait') };
+      return {};
+    });
+
+    await executor.resumeAfterDelay(job);
+
+    expect(delayStep.status).toBe('COMPLETED');
+    expect(delayStep.output).not.toHaveProperty('paused');
+  });
+
+  it('runs, settles and reports as the recorded actor, not the one on the queued job', async () => {
+    const { executor, job, said, settled, world } = await pausedRun();
     const actor = ' recorded-delay-actor ';
-    executionsService.findOne.mockResolvedValue({
-      userId: actor,
-      workflowVersionId: 'version-1',
-    });
-    const doc = { brandId: null, userId: 'creator' };
-    documentService.findPinnedWorkflow.mockResolvedValue(doc);
-    engineAdapter.convertToExecutableWorkflow.mockImplementation(
-      (workflow) => ({ nodes: [], edges: [], userId: workflow.userId }),
-    );
-    graphRunner.executeNodeGraph.mockRejectedValue(
-      new Error('provider failed'),
-    );
+    world.addMember(actor);
+    world.run().userId = actor;
     const queued = {
-      ...jobData,
+      ...job,
+      triggerEvent: { ...job.triggerEvent, userId: 'queue-event-actor' },
       userId: 'queue-actor',
-      triggerEvent: { ...jobData.triggerEvent, userId: 'queue-event-actor' },
     };
-    await runner.resumeAfterDelay(queued);
-    expect(documentService.findPinnedWorkflow).toHaveBeenCalledWith(
-      'workflow-1',
-      'version-1',
-      'org-1',
-      actor,
-    );
-    expect(graphRunner.executeNodeGraph).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: actor }),
-      expect.objectContaining({ userId: actor }),
-      'execution-1',
-      expect.anything(),
-    );
-    expect(
-      finalizer.settleClipChainReservationForWorkflow,
-    ).toHaveBeenCalledWith(expect.objectContaining({ actorUserId: actor }));
-    expect(progressService.emitEvent).toHaveBeenCalledWith(
-      expect.anything(),
-      actor,
-      'error',
-      expect.anything(),
-    );
+
+    await executor.resumeAfterDelay(queued);
+
+    expect(world.ran.at(-1)).toMatchObject({
+      actorUserId: actor,
+      nodeId: 'publish',
+    });
+    expect(settled).toMatchObject([{ actorUserId: actor }]);
+    expect(said()).toContain(actor);
+    expect(said()).not.toContain('queue-');
     expect(queued.triggerEvent.userId).toBe('queue-event-actor');
-    expect(doc.userId).toBe('creator');
+    expect(world.workflow.userId).toBe('user-1');
+    expect(world.version.userId).toBe('user-1');
   });
 
   it.each([undefined, null, 42, {}, '', '  \t'])(
-    'blocks delay with invalid recorded actor %j before hydration or settlement',
+    'blocks a resume whose recorded actor is %j and leaves the run as it is',
     async (actor) => {
-      executionsService.findOne.mockResolvedValue({
-        userId: actor,
-        workflowVersionId: 'version-1',
-      });
-      await expect(runner.resumeAfterDelay(jobData)).rejects.toThrow(
-        'execution-1',
+      const { executor, job, said, settled, steps, world } = await pausedRun();
+      world.run().userId = actor;
+
+      await expect(executor.resumeAfterDelay(job)).rejects.toThrow(
+        job.executionId,
       );
-      expect(documentService.findPinnedWorkflow).not.toHaveBeenCalled();
-      expect(graphRunner.executeNodeGraph).not.toHaveBeenCalled();
-      expect(
-        finalizer.settleClipChainReservationForWorkflow,
-      ).not.toHaveBeenCalled();
-      expect(progressService.publishWorkflowTaskUpdate).not.toHaveBeenCalled();
+
+      expect(world.ranIds()).toEqual(['draft', 'wait']);
+      expect(world.run().status).toBe(WorkflowExecutionStatus.RUNNING);
+      expect(steps).toEqual([]);
+      expect(settled).toEqual([]);
+      expect(said()).toBe('[]');
     },
   );
 
-  it('fails a delayed resume without running nodes when the recorded actor was removed from the organization (#5892)', async () => {
-    prisma.member.findFirst.mockResolvedValue(null);
+  it('does not resume a run through another organization', async () => {
+    const { executor, job, steps, world } = await pausedRun();
 
-    const result = await runner.resumeAfterDelay(jobData);
-
-    expect(prisma.member.findFirst).toHaveBeenCalledWith({
-      select: { id: true },
-      where: {
-        isActive: true,
-        isDeleted: false,
-        organizationId: 'org-1',
-        userId: 'user-1',
-      },
-    });
-    expect(result.status).toBe(WorkflowExecutionStatus.FAILED);
-    expect(result.error).toContain('no longer an active member');
-    expect(executionsService.completeExecution).toHaveBeenCalledWith(
-      'execution-1',
-      'org-1',
-      expect.stringContaining('no longer an active member'),
-    );
-    expect(documentService.findPinnedWorkflow).not.toHaveBeenCalled();
-    expect(graphRunner.executeNodeGraph).not.toHaveBeenCalled();
-  });
-
-  it('stops a delayed run before funding or running anything when its actor lost the brand (#14732)', async () => {
-    vi.stubEnv('GENFEED_CLOUD', '1');
-    prisma.member.findFirst.mockResolvedValue({
-      brands: [{ id: 'brand-kept' }],
-      id: 'member-1',
-      role: { key: 'creator' },
-    });
-    executionsService.findOne.mockResolvedValue({
-      metadata: { brandLimit: ['brand-lost'] },
-      status: WorkflowExecutionStatus.PENDING,
-      userId: 'user-1',
-      workflowVersionId: 'version-1',
-    });
-
-    const result = await runner.resumeAfterDelay(jobData);
-    vi.unstubAllEnvs();
-
-    expect(result.status).toBe(WorkflowExecutionStatus.FAILED);
-    expect(result.error).toContain('no longer has access to a brand');
-    expect(renewFunding).not.toHaveBeenCalled();
-    expect(graphRunner.executeNodeGraph).not.toHaveBeenCalled();
-  });
-
-  it('blocks a missing delayed execution before hydration without a queued actor fallback', async () => {
-    executionsService.findOne.mockResolvedValue(null);
-    await expect(runner.resumeAfterDelay(jobData)).rejects.toThrow(
-      'execution-1',
-    );
-    expect(documentService.findPinnedWorkflow).not.toHaveBeenCalled();
-    expect(
-      finalizer.settleClipChainReservationForWorkflow,
-    ).not.toHaveBeenCalled();
-  });
-
-  it('marks the execution and workflow failed instead of leaving it running when the resumed graph pass throws', async () => {
-    graphRunner.executeNodeGraph.mockRejectedValue(
-      new Error('lease lost mid-resume'),
-    );
-
-    const result = await runner.resumeAfterDelay(jobData);
-
-    expect(result.status).toBe(WorkflowExecutionStatus.FAILED);
-    expect(result.error).toBe('lease lost mid-resume');
-    expect(executionsService.completeExecution).toHaveBeenCalledWith(
-      'execution-1',
-      'org-1',
-      'lease lost mid-resume',
-    );
-    expect(prisma.workflow.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: { status: WorkflowStatus.FAILED },
+    await expect(
+      executor.resumeAfterDelay({
+        ...job,
+        organizationId: 'org-2',
+        triggerEvent: { ...job.triggerEvent, organizationId: 'org-2' },
       }),
-    );
-    expect(progressService.publishWorkflowTaskUpdate).toHaveBeenCalledWith(
-      expect.objectContaining({ executionId: 'execution-1', status: 'failed' }),
-    );
-    expect(sumPersistedNodeCredits).toHaveBeenCalledWith(
-      prisma,
-      'execution-1',
-      'org-1',
-    );
-    expect(
-      finalizer.settleClipChainReservationForWorkflow,
-    ).toHaveBeenCalledWith({
-      actorUserId: 'user-1',
-      organizationId: 'org-1',
-      totalCreditsUsed: 12,
-      workflowId: 'workflow-1',
-    });
-    expect(result.totalCreditsUsed).toBe(12);
+    ).rejects.toThrow(job.executionId);
+
+    expect(world.ranIds()).toEqual(['draft', 'wait']);
+    expect(world.run().status).toBe(WorkflowExecutionStatus.RUNNING);
+    expect(steps).toEqual([]);
   });
 
-  it('settles completed clip-chain credits when a delayed pinned workflow is gone', async () => {
-    documentService.findPinnedWorkflow.mockResolvedValue(null);
+  it('fails the run of an actor who was removed from the organization (#5892)', async () => {
+    const { executor, job, settled, steps, world } = await pausedRun();
+    world.member.isActive = false;
 
-    const result = await runner.resumeAfterDelay(jobData);
+    const result = await executor.resumeAfterDelay(job);
 
-    expect(result.status).toBe(WorkflowExecutionStatus.FAILED);
-    expect(
-      finalizer.settleClipChainReservationForWorkflow,
-    ).toHaveBeenCalledWith({
-      actorUserId: 'user-1',
-      organizationId: 'org-1',
-      totalCreditsUsed: 12,
-      workflowId: 'workflow-1',
+    expect(result).toMatchObject({
+      error: expect.stringContaining('no longer an active member'),
+      status: WorkflowExecutionStatus.FAILED,
+      totalCreditsUsed: 7,
     });
-    expect(result.totalCreditsUsed).toBe(12);
+    expect(world.run()).toMatchObject({
+      error: result.error,
+      status: WorkflowExecutionStatus.FAILED,
+    });
+    expect(world.ranIds()).toEqual(['draft', 'wait']);
+    expect(steps).toEqual([]);
+    expect(settled).toEqual([
+      {
+        actorUserId: 'user-1',
+        actualCredits: 7,
+        organizationId: 'org-1',
+        reservationId: 'hold-1',
+        reservedCredits: 50,
+      },
+    ]);
   });
 
-  it('still returns the finalized result when the resumed graph pass succeeds', async () => {
-    graphRunner.executeNodeGraph.mockResolvedValue({
-      completedAt: new Date(),
-      nodeResults: new Map(),
-      runId: 'execution-1',
-      startedAt: new Date(),
-      status: 'completed',
-      totalCreditsUsed: 3,
-      workflowId: 'workflow-1',
+  it('stops before funding or running anything when the actor lost the brand (#14732)', async () => {
+    const { executor, job, steps, world } = await pausedRun({
+      brandId: 'brand-lost',
     });
-    finalizer.mapRunResultToExecutionStatus.mockReturnValue(
-      WorkflowExecutionStatus.COMPLETED,
-    );
+    Object.assign(world.member, {
+      brands: [{ id: 'brand-kept' }],
+      roleId: 'creator',
+    });
+    vi.stubEnv('GENFEED_CLOUD', '1');
 
-    const result = await runner.resumeAfterDelay(jobData);
+    const result = await executor.resumeAfterDelay(job);
 
-    expect(result.status).toBe(WorkflowExecutionStatus.COMPLETED);
-    expect(prisma.workflow.update).not.toHaveBeenCalled();
+    expect(result).toMatchObject({
+      error: expect.stringContaining('no longer has access to a brand'),
+      status: WorkflowExecutionStatus.FAILED,
+    });
+    expect(steps).toEqual([]);
+    expect(world.ranIds()).toEqual(['draft', 'wait']);
+  });
+
+  it('fails the run and its workflow when the resume breaks, and settles what the steps spent', async () => {
+    const { executor, funding, job, said, settled, world } = await pausedRun();
+    funding.isClosed = true;
+
+    const result = await executor.resumeAfterDelay(job);
+
+    expect(result).toMatchObject({ ...RUN_FAILED, totalCreditsUsed: 7 });
+    expect(world.run()).toMatchObject(RUN_FAILED);
+    expect(world.workflow.status).toBe(WorkflowStatus.FAILED);
+    expect(world.ranIds()).toEqual(['draft', 'wait']);
+    expect(settled).toMatchObject([
+      { actualCredits: 7, actorUserId: 'user-1' },
+    ]);
+    expect(said()).toContain('"status":"failed"');
+    expect(said()).toContain('Funding is closed');
+  });
+
+  it.each([
+    [WorkflowExecutionTrigger.EVENT, WorkflowStatus.ACTIVE],
+    [WorkflowExecutionTrigger.SCHEDULED, WorkflowStatus.ACTIVE],
+    [WorkflowExecutionTrigger.MANUAL, WorkflowStatus.FAILED],
+  ])(
+    'leaves the workflow of a resumed %s run that breaks %s (#14337)',
+    async (trigger, expected) => {
+      const { executor, funding, job, world } = await pausedRun();
+      world.run().trigger = trigger;
+      funding.isClosed = true;
+
+      await executor.resumeAfterDelay(job);
+
+      expect(world.workflow.status).toBe(expected);
+    },
+  );
+
+  it('fails the run and settles its credits when the pinned version is gone', async () => {
+    const { executor, job, settled, world } = await pausedRun();
+    world.version.workflowId = 'workflow-2';
+
+    const result = await executor.resumeAfterDelay(job);
+
+    expect(result).toMatchObject({
+      error: 'Workflow workflow-1 not found for delay resume',
+      status: WorkflowExecutionStatus.FAILED,
+      totalCreditsUsed: 7,
+    });
+    expect(world.run().status).toBe(WorkflowExecutionStatus.FAILED);
+    expect(settled).toMatchObject([{ actualCredits: 7 }]);
+  });
+
+  it('fails the run with the reason when its workflow was retired', async () => {
+    const { executor, job, world } = await pausedRun();
+    world.workflow.isDeleted = true;
+    const reason =
+      'Workflow workflow-1 is retired and cannot resume pinned version version-1';
+
+    const result = await executor.resumeAfterDelay(job);
+
+    expect(result).toMatchObject({
+      error: reason,
+      status: WorkflowExecutionStatus.FAILED,
+    });
+    expect(world.run()).toMatchObject({
+      error: reason,
+      status: WorkflowExecutionStatus.FAILED,
+    });
+    expect(world.ranIds()).toEqual(['draft', 'wait']);
   });
 
   it.each([
@@ -366,60 +296,15 @@ describe('WorkflowExecutionRunnerService.resumeAfterDelay — never strands a ru
   ])(
     'runs nothing for a run that settled as %s while it waited (#14337)',
     async (status) => {
-      executionsService.findOne.mockResolvedValue({
-        startedAt: new Date('2026-01-01T00:00:00.000Z'),
-        status,
-        userId: 'user-1',
-        workflowVersionId: 'version-1',
-      });
+      const { executor, job, steps, world } = await pausedRun();
+      Object.assign(world.run(), { completedAt: new Date(), status });
 
-      const result = await runner.resumeAfterDelay(jobData);
+      const result = await executor.resumeAfterDelay(job);
 
       expect(result.status).toBe(status);
-      expect(graphRunner.executeNodeGraph).not.toHaveBeenCalled();
-      expect(executionsService.completeExecution).not.toHaveBeenCalled();
-    },
-  );
-
-  it('records that the delay is over before the run goes on (#14345)', async () => {
-    const steps: string[] = [];
-    progressService.trackNodeResult.mockImplementation(
-      async (_run, nodeId, _type, result) => {
-        steps.push(`${nodeId}: ${JSON.stringify(result.output)}`);
-      },
-    );
-    graphRunner.executeNodeGraph.mockImplementation(async () => {
-      steps.push('graph');
-      throw new Error('stop here');
-    });
-
-    await runner.resumeAfterDelay({
-      ...jobData,
-      nodeOutputCache: { 'delay-1': { data: 'brief', delayMs: 5 } },
-    });
-
-    expect(steps).toEqual(['delay-1: {"data":"brief","delayMs":5}', 'graph']);
-  });
-
-  it.each([
-    [WorkflowExecutionTrigger.EVENT, WorkflowStatus.ACTIVE],
-    [WorkflowExecutionTrigger.SCHEDULED, WorkflowStatus.ACTIVE],
-    [WorkflowExecutionTrigger.MANUAL, WorkflowStatus.FAILED],
-  ])(
-    'leaves the workflow of a resumed %s run that fails %s (#14337)',
-    async (trigger, expected) => {
-      executionsService.findOne.mockResolvedValue({
-        trigger,
-        userId: 'user-1',
-        workflowVersionId: 'version-1',
-      });
-      graphRunner.executeNodeGraph.mockRejectedValue(new Error('node failed'));
-
-      await runner.resumeAfterDelay(jobData);
-
-      expect(prisma.workflow.update).toHaveBeenCalledWith(
-        expect.objectContaining({ data: { status: expected } }),
-      );
+      expect(world.run().status).toBe(status);
+      expect(world.ranIds()).toEqual(['draft', 'wait']);
+      expect(steps).toEqual([]);
     },
   );
 });

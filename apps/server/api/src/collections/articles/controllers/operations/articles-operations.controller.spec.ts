@@ -1,705 +1,589 @@
-import { BetterAuthGuard } from '@api/auth/better-auth/guards/better-auth.guard';
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
 import { ArticlesOperationsController } from '@api/collections/articles/controllers/operations/articles-operations.controller';
-import type { GenerateArticlesDto } from '@api/collections/articles/dto/generate-articles.dto';
-import type { Article } from '@api/collections/articles/schemas/article.schema';
+import {
+  ArticleGenerationType,
+  type GenerateArticlesDto,
+} from '@api/collections/articles/dto/generate-articles.dto';
 import { ArticleGenerationActivityService } from '@api/collections/articles/services/article-generation-activity.service';
 import { ArticleGenerationCreditsService } from '@api/collections/articles/services/article-generation-credits.service';
 import { ArticlesService } from '@api/collections/articles/services/articles.service';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
-import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
+import {
+  BRAND,
+  createCreditsWorld,
+  MEMBER,
+  ORG,
+} from '@api/collections/credits/services/credits.world.testing';
 import { MembersService } from '@api/collections/members/services/members.service';
 import { ModelsService } from '@api/collections/models/services/models.service';
+import { PersonalDefaultModelService } from '@api/collections/models/services/personal-default-model.service';
+import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
+import { DEFAULT_MINI_TEXT_MODEL } from '@api/constants/default-mini-text-model.constant';
 import { REQUEST_TIMEOUT_MS } from '@api/helpers/decorators/request-timeout/request-timeout.decorator';
-import { CreditsGuard } from '@api/helpers/guards/credits/credits.guard';
-import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
-import { SubscriptionGuard } from '@api/helpers/guards/subscription/subscription.guard';
-import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
 import { TimeoutInterceptor } from '@api/interceptors/timeout.interceptor';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
-import { ByokService } from '@api/services/byok/byok.service';
+import { AgentChatModelRegistryService } from '@api/services/agent-orchestrator/agent-chat-model-registry.service';
+import type { ByokService } from '@api/services/byok/byok.service';
 import { TextGenerationCreditsService } from '@api/services/byok/text-generation-credits.service';
-import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
-import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
+import type { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
+import type { WorkflowNotificationQueueService } from '@api/services/notifications/workflow-notifications/workflow-notification-queue.service';
 import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
 import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
-import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
-import {
-  ActivityKey,
-  ArticleCategory,
-  AssetScope,
-  ByokProvider,
-  ModelCategory,
-} from '@genfeedai/contracts';
-import { MODEL_KEYS } from '@genfeedai/contracts/constants';
-import { testId } from '@helpers/testing/test-id.helper';
-import { createMockLogger } from '@libs/logger/logger.mock';
-import { LoggerService } from '@libs/logger/logger.service';
-import { HttpStatus } from '@nestjs/common';
+import type { Row } from '@api/shared/testing/in-memory-tables';
+import { ActivityKey, ModelCategory } from '@genfeedai/contracts';
+import { LLM_DEFAULTS } from '@genfeedai/contracts/constants';
+import { asConfigService } from '@libs/config/config.mock';
+import type { ModuleRef } from '@nestjs/core';
 import { Reflector } from '@nestjs/core';
-import { Test, type TestingModule } from '@nestjs/testing';
 import type { Request } from 'express';
 import { delay, firstValueFrom, of } from 'rxjs';
 
-describe('ArticlesOperationsController', () => {
-  it('lets a generation outlast the 30 second default request deadline', async () => {
-    const handler = ArticlesOperationsController.prototype.generateArticles;
-    const budget = Reflect.getMetadata(REQUEST_TIMEOUT_MS, handler);
-    expect(budget).toBe(290_000);
+vi.unmock('@genfeedai/prisma');
 
-    vi.useFakeTimers();
-    try {
-      const context = {
-        getHandler: () => handler,
-      } as unknown as Parameters<TimeoutInterceptor['intercept']>[0];
-      const response = firstValueFrom(
-        new TimeoutInterceptor(new Reflector()).intercept(context, {
-          handle: () => of({ generated: true }).pipe(delay(67_000)),
-        }),
-      );
-      await vi.advanceTimersByTimeAsync(67_000);
-      await expect(response).resolves.toEqual({ generated: true });
-    } finally {
-      vi.useRealTimers();
-    }
-  });
+const ACCOUNT_ID = 'account-id-of-the-member';
+const WRITER = LLM_DEFAULTS.contentWriting;
+const OWN_WRITER = 'vendor/own-writer';
 
-  it('lets a review outlast the 30 second default request deadline', async () => {
-    const handler = ArticlesOperationsController.prototype.reviewArticle;
-    const budget = Reflect.getMetadata(REQUEST_TIMEOUT_MS, handler);
-    expect(budget).toBe(120_000);
+const member = {
+  brandId: BRAND,
+  id: ACCOUNT_ID,
+  organizationId: ORG,
+  userId: MEMBER,
+} as unknown as User;
 
-    vi.useFakeTimers();
-    try {
-      const context = {
-        getHandler: () => handler,
-      } as unknown as Parameters<TimeoutInterceptor['intercept']>[0];
-      const response = firstValueFrom(
-        new TimeoutInterceptor(new Reflector()).intercept(context, {
-          handle: () => of({ score: 92 }).pipe(delay(45_000)),
-        }),
-      );
-      await vi.advanceTimersByTimeAsync(45_000);
-      await expect(response).resolves.toEqual({ score: 92 });
-    } finally {
-      vi.useRealTimers();
-    }
-  });
+/** An API-key call, with the brand the guard filled in on its own. */
+const apiKeyCaller = {
+  ...member,
+  apiKeyId: 'key-1',
+  brandId: 'any-brand-of-the-organization',
+  isApiKey: true,
+} as unknown as User;
 
-  let controller: ArticlesOperationsController;
-  let service: ArticlesService;
+type BrandsDependency<Index extends number> = ConstructorParameters<
+  typeof BrandsService
+>[Index];
+type ArticlesDependency<Index extends number> = ConstructorParameters<
+  typeof ArticlesService
+>[Index];
 
-  const mockByokService = {
-    resolveApiKey: vi.fn().mockResolvedValue(undefined),
-  };
-  const articleId = testId('article');
-  const activityId = testId('activity');
+/** A collaborator that no path of these routes reaches. */
+const unused = <Service>(): Service => ({}) as unknown as Service;
 
-  const mockPublicMetadata = {
-    brand: testId('brand'),
-    organization: testId('org'),
-    user: testId('user'),
-  };
-
-  const mockUser = {
-    brandId: mockPublicMetadata.brand,
-    id: 'user_123',
-    organizationId: mockPublicMetadata.organization,
-    userId: mockPublicMetadata.user,
-  } as unknown as User;
-
-  const mockRequest = {
+/** A request whose charge the credits interceptor deferred. */
+function deferredRequest() {
+  return {
+    creditsConfig: { amount: 0, deferred: true },
     originalUrl: '/api/articles',
     query: {},
-  } as Request;
-
-  const mockArticle = {
-    id: articleId,
-    brand: mockPublicMetadata.brand,
-    category: ArticleCategory.POST,
-    content: 'This is the article content',
-    createdAt: new Date(),
-    isDeleted: false,
-    label: 'Test Article',
-    organization: mockPublicMetadata.organization,
-    scope: AssetScope.USER,
-    slug: 'test-article',
-    status: 'draft',
-    summary: 'A test article summary',
-    tags: [],
-    updatedAt: new Date(),
-    user: mockPublicMetadata.user,
-  } as unknown as Article;
-
-  const mockArticlesService = {
-    findAll: vi.fn(),
-    generateArticles: vi.fn(),
-    resolveArticleCycleModelConfig: vi.fn(),
-    reviewArticle: vi.fn(),
+  } as unknown as Request & {
+    creditsConfig: {
+      amount?: number;
+      deferred?: boolean;
+      isByokBypass?: boolean;
+      maxOverdraftCredits?: number;
+    };
   };
+}
 
-  const mockActivitiesService = {
-    record: vi.fn(),
-    update: vi.fn(),
+/**
+ * The routes on the real admission, brand, model, article and activity
+ * services, with a real credit wallet. The workflow runner, the organization's
+ * key vault, the queue and the sockets are stand-ins.
+ */
+function createRoutes() {
+  const credits = createCreditsWorld({
+    defaults: { organizationSetting: { isGenerateArticlesEnabled: true } },
+  });
+  const { logger, prisma } = credits;
+  for (const id of [BRAND, 'brand-2', 'key-brand', 'owner-brand']) {
+    if (id !== BRAND) credits.seed('brand', { id, organizationId: ORG });
+  }
+  credits.seed('brand', { id: 'their-brand', organizationId: 'org-9' });
+  for (const [key, category, values] of [
+    [WRITER, ModelCategory.TEXT, {}],
+    [DEFAULT_MINI_TEXT_MODEL, ModelCategory.TEXT, {}],
+    [OWN_WRITER, ModelCategory.TEXT, {}],
+    ['vendor/retired', ModelCategory.TEXT, { isLegacy: true }],
+    ['vendor/disabled', ModelCategory.TEXT, { isActive: false }],
+    ['vendor/painter', ModelCategory.IMAGE, {}],
+  ] as const) {
+    credits.seed('model', {
+      category,
+      cost: 10,
+      isActive: true,
+      isLegacy: false,
+      key,
+      organizationId: null,
+      ...values,
+    });
+  }
+
+  const workflows = {
+    /** Every run that was started, oldest first. */
+    runs: [] as Row[],
+    answer: async (_run: Row): Promise<unknown> => ({
+      articles: [{ id: 'article-1' }],
+      billedCredits: 7,
+    }),
   };
+  const keyVault: { apiKey?: string } = {};
+  const tasks: Row[] = [];
 
-  const mockWebsocketService = {
-    publishBackgroundTaskUpdate: vi.fn(),
-  };
-
-  const generationKinds = generationKindsWithOff();
-
-  const mockModelsService = {
-    findOne: vi.fn(),
-  };
-
-  const mockApiKeysService = {
-    findOne: vi.fn(),
-  };
-
-  const mockBrandsService = {
-    findOne: vi.fn(),
-  };
-
-  const mockMembersService = {
-    findOne: vi.fn(),
-  };
-
-  beforeEach(async () => {
-    vi.clearAllMocks();
-    mockArticlesService.findAll.mockResolvedValue({ docs: [mockArticle] });
-    mockModelsService.findOne.mockResolvedValue(null);
-    mockMembersService.findOne.mockResolvedValue(null);
-    // Permissive by default (org-scoped, matching `BaseService.findOne`'s
-    // real org + non-deleted filter): resolves any brandId for this org, so
-    // existing tests keep exercising `mockUser.brandId` /
-    // `GenerateArticlesDto.brandId` unchanged. The dedicated "brand
-    // resolution" tests below override this with stricter stubs.
-    mockBrandsService.findOne.mockImplementation(
-      async (query: { id?: unknown; organizationId?: unknown }) =>
-        query.organizationId === mockPublicMetadata.organization &&
-        typeof query.id === 'string'
-          ? { id: query.id }
-          : null,
-    );
-
-    const module: TestingModule = await Test.createTestingModule({
-      controllers: [ArticlesOperationsController],
-      providers: [
-        { provide: GenerationKindAccessService, useValue: generationKinds },
-        { provide: TextTaskModelService, useValue: testTextTaskModel() },
-        ArticleGenerationCreditsService,
-        TextGenerationCreditsService,
-        { provide: ByokService, useValue: mockByokService },
-        {
-          provide: ActivityRecorderService,
-          useValue: mockActivitiesService,
+  const config = asConfigService({});
+  const settings = new OrganizationSettingsService(
+    prisma,
+    logger,
+    unused<ModuleRef>(),
+    config,
+  );
+  const models = new ModelsService(prisma, logger);
+  const textTaskModel = new TextTaskModelService(
+    new AgentChatModelRegistryService(prisma, logger),
+    prisma,
+    new PersonalDefaultModelService(
+      {
+        validateModelForOrg: async () => undefined,
+      } as unknown as ConstructorParameters<
+        typeof PersonalDefaultModelService
+      >[0],
+      prisma,
+    ),
+  );
+  const sockets = {
+    publishBackgroundTaskUpdate: async (task: Row) => {
+      tasks.push(task);
+    },
+    publishInboxUpdate: async () => undefined,
+  } as unknown as NotificationsPublisherService;
+  const articles = new ArticlesService(
+    prisma,
+    logger,
+    config,
+    unused<ArticlesDependency<3>>(),
+    unused<ArticlesDependency<4>>(),
+    unused<ArticlesDependency<5>>(),
+    textTaskModel,
+    undefined,
+    settings,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    {
+      get: () => ({
+        runWorkflow: async (run: Row) => {
+          workflows.runs.push(run);
+          return { result: await workflows.answer(run) };
         },
+      }),
+    } as unknown as ModuleRef,
+  );
+  const controller = new ArticlesOperationsController(
+    new ArticleGenerationActivityService(
+      new ActivityRecorderService(
+        prisma,
         {
-          provide: ApiKeysService,
-          useValue: mockApiKeysService,
-        },
-        {
-          provide: ArticlesService,
-          useValue: mockArticlesService,
-        },
-        {
-          provide: BrandsService,
-          useValue: mockBrandsService,
-        },
-        {
-          provide: CreditsUtilsService,
-          useValue: {
-            checkOrganizationCreditsAvailable: vi.fn().mockResolvedValue(true),
-            getOrganizationCreditsBalance: vi.fn().mockResolvedValue(0),
+          enqueue: async () => undefined,
+        } as unknown as WorkflowNotificationQueueService,
+        sockets,
+        logger,
+      ),
+      logger,
+      sockets,
+    ),
+    new ApiKeysService(prisma, logger, config, unused(), unused(), unused()),
+    new ArticleGenerationCreditsService(
+      articles,
+      credits.service,
+      models,
+      new TextGenerationCreditsService({
+        resolveApiKey: async () =>
+          keyVault.apiKey ? { apiKey: keyVault.apiKey } : undefined,
+      } as unknown as ByokService),
+    ),
+    articles,
+    new BrandsService(
+      prisma,
+      logger,
+      unused<BrandsDependency<2>>(),
+      unused<BrandsDependency<3>>(),
+      unused<BrandsDependency<4>>(),
+      unused<BrandsDependency<5>>(),
+      unused<BrandsDependency<6>>(),
+      unused<BrandsDependency<7>>(),
+      unused<BrandsDependency<8>>(),
+      unused<BrandsDependency<9>>(),
+      unused<BrandsDependency<10>>(),
+      unused<BrandsDependency<11>>(),
+      unused<BrandsDependency<12>>(),
+      unused<BrandsDependency<13>>(),
+      unused<BrandsDependency<14>>(),
+    ),
+    new MembersService(prisma, logger, unused()),
+    models,
+    new GenerationKindAccessService(prisma),
+    textTaskModel,
+  );
+
+  return {
+    activities: () => credits.rows('activity'),
+    credits,
+    generate: (
+      dto: Partial<GenerateArticlesDto> = {},
+      caller: User = member,
+      request: Request = deferredRequest(),
+    ) =>
+      controller.generateArticles(
+        request,
+        { prompt: 'AI Technology', ...dto } as GenerateArticlesDto,
+        caller,
+      ),
+    keyVault,
+    review: (request: Request = deferredRequest()) =>
+      controller.reviewArticle(
+        request,
+        'article-9',
+        { focus: 'clarity' },
+        member,
+      ),
+    tasks,
+    workflows,
+  };
+}
+
+type Routes = ReturnType<typeof createRoutes>;
+
+const startedInput = (routes: Routes) =>
+  routes.workflows.runs[0].inputValues as { brandId: string; dto: Row };
+
+const expectNothingStarted = (routes: Routes) => {
+  expect(routes.workflows.runs).toEqual([]);
+  expect(routes.activities()).toEqual([]);
+  expect(routes.tasks).toEqual([]);
+};
+
+describe('ArticlesOperationsController', () => {
+  it.each([
+    ['generation', 'generateArticles', 290_000, 67_000],
+    ['review', 'reviewArticle', 120_000, 45_000],
+  ] as const)(
+    'lets a %s outlast the 30 second default request deadline',
+    async (_name, route, budget, duration) => {
+      const handler = ArticlesOperationsController.prototype[route];
+      expect(Reflect.getMetadata(REQUEST_TIMEOUT_MS, handler)).toBe(budget);
+
+      vi.useFakeTimers();
+      try {
+        const context = {
+          getHandler: () => handler,
+        } as unknown as Parameters<TimeoutInterceptor['intercept']>[0];
+        const response = firstValueFrom(
+          new TimeoutInterceptor(new Reflector()).intercept(context, {
+            handle: () => of('finished').pipe(delay(duration)),
+          }),
+        );
+        await vi.advanceTimersByTimeAsync(duration);
+        await expect(response).resolves.toBe('finished');
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  describe('generating articles', () => {
+    it('starts the generation for the member and reports each finished article', async () => {
+      const routes = createRoutes();
+      routes.workflows.answer = async () => ({
+        articles: [{ id: 'article-1' }, { id: 'article-2' }],
+        billedCredits: 7,
+      });
+      const request = deferredRequest();
+
+      const response = await routes.generate({ count: 2 }, member, request);
+
+      expect(routes.workflows.runs).toEqual([
+        expect.objectContaining({ organizationId: ORG, userId: MEMBER }),
+      ]);
+      expect(startedInput(routes)).toMatchObject({
+        brandId: BRAND,
+        dto: { count: 2, prompt: 'AI Technology' },
+      });
+      expect(response.data).toMatchObject([
+        { id: 'article-1' },
+        { id: 'article-2' },
+      ]);
+      expect(request.creditsConfig).toMatchObject({
+        amount: 7,
+        deferred: false,
+        maxOverdraftCredits: 5,
+      });
+      expect(routes.activities()).toEqual(
+        ['article-1', 'article-2'].map((id) =>
+          expect.objectContaining({
+            brandId: BRAND,
+            entityId: id,
+            action: ActivityKey.ARTICLE_GENERATED,
+            organizationId: ORG,
+            userId: MEMBER,
+          }),
+        ),
+      );
+      expect(
+        routes.tasks.map(({ status, userId }) => [status, userId]),
+      ).toEqual([
+        ['processing', ACCOUNT_ID],
+        ['completed', ACCOUNT_ID],
+        ['completed', ACCOUNT_ID],
+      ]);
+    });
+
+    it('answers an X article request with the one article', async () => {
+      const routes = createRoutes();
+
+      const response = await routes.generate({
+        type: ArticleGenerationType.X_ARTICLE,
+      });
+
+      expect(response.data).toMatchObject({ id: 'article-1' });
+      expect(routes.tasks[0]).toMatchObject({ label: 'X Article Generation' });
+    });
+
+    it('records the failure and passes the error on when the workflow fails', async () => {
+      const routes = createRoutes();
+      routes.workflows.answer = async () => {
+        throw new Error('provider is down');
+      };
+      const request = deferredRequest();
+
+      await expect(routes.generate({}, member, request)).rejects.toThrow(
+        'provider is down',
+      );
+
+      expect(routes.activities()).toEqual([
+        expect.objectContaining({ action: ActivityKey.ARTICLE_FAILED }),
+      ]);
+      expect(routes.tasks.at(-1)).toMatchObject({
+        error: 'provider is down',
+        status: 'failed',
+      });
+      // The charge stays deferred, so nothing is billed.
+      expect(request.creditsConfig).toMatchObject({ deferred: true });
+    });
+
+    it('generates for the brand the request names', async () => {
+      const routes = createRoutes();
+
+      await routes.generate({ brandId: 'brand-2' });
+
+      expect(startedInput(routes).brandId).toBe('brand-2');
+      expect(routes.activities()[0]).toMatchObject({ brandId: 'brand-2' });
+    });
+
+    it('runs the model the request picks', async () => {
+      const routes = createRoutes();
+
+      await routes.generate({ model: OWN_WRITER });
+
+      expect(startedInput(routes).dto.model).toBe(OWN_WRITER);
+    });
+
+    it("runs the member's own writing model when the request picks none", async () => {
+      const routes = createRoutes();
+      routes.credits.seed('setting', {
+        defaultCopywritingModel: OWN_WRITER,
+        userId: MEMBER,
+      });
+
+      await routes.generate();
+
+      expect(startedInput(routes).dto.model).toBe(OWN_WRITER);
+    });
+
+    it('leaves the model open when neither the request nor the member picks one', async () => {
+      const routes = createRoutes();
+
+      await routes.generate();
+
+      expect(startedInput(routes).dto.model).toBeUndefined();
+    });
+
+    it.each([
+      ['unknown', 'vendor/not-there'],
+      ['retired', 'vendor/retired'],
+      ['disabled', 'vendor/disabled'],
+      ['not a text model', 'vendor/painter'],
+    ])(
+      'refuses a model that is %s before anything starts',
+      async (_why, model) => {
+        const routes = createRoutes();
+
+        await expect(routes.generate({ model })).rejects.toMatchObject({
+          response: {
+            detail: `Unknown text model for article generation: ${model}`,
           },
-        },
-        ArticleGenerationActivityService,
-        { provide: LoggerService, useValue: createMockLogger() },
-        {
-          provide: MembersService,
-          useValue: mockMembersService,
-        },
-        {
-          provide: ModelsService,
-          useValue: mockModelsService,
-        },
-        {
-          provide: NotificationsPublisherService,
-          useValue: mockWebsocketService,
-        },
-      ],
-    })
-      .overrideGuard(BetterAuthGuard)
-      .useValue({ canActivate: () => true })
-      .overrideGuard(RolesGuard)
-      .useValue({ canActivate: () => true })
-      .overrideGuard(SubscriptionGuard)
-      .useValue({ canActivate: () => true })
-      .overrideGuard(CreditsGuard)
-      .useValue({ canActivate: () => true })
-      .overrideInterceptor(CreditsInterceptor)
-      .useValue({
-        intercept: (_ctx: unknown, next: { handle: () => unknown }) =>
-          next.handle(),
-      })
-      .compile();
+          status: 400,
+        });
 
-    controller = module.get<ArticlesOperationsController>(
-      ArticlesOperationsController,
+        expectNothingStarted(routes);
+      },
     );
-    service = module.get<ArticlesService>(ArticlesService);
-  });
 
-  afterEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it('should be defined', () => {
-    expect(controller).toBeDefined();
-  });
-
-  describe('generateArticles', () => {
-    it('should generate articles from prompts', async () => {
-      const dto: GenerateArticlesDto = {
-        category: ArticleCategory.POST,
-        count: 3,
-        prompt: 'AI Technology',
-      };
-
-      const generatedArticles = [mockArticle, mockArticle, mockArticle];
-      mockArticlesService.generateArticles.mockResolvedValue({
-        articles: generatedArticles,
-        billedCredits: 0,
-      });
-      mockArticlesService.resolveArticleCycleModelConfig.mockResolvedValue({
-        generationModel: 'default-text-model',
-        reviewModel: 'default-text-model',
-        updateModel: 'default-text-model',
-      });
-      mockActivitiesService.record.mockResolvedValue({
-        id: activityId,
-      });
-      mockWebsocketService.publishBackgroundTaskUpdate.mockResolvedValue(
-        undefined,
-      );
-
-      const result = await controller.generateArticles(
-        mockRequest,
-        dto,
-        mockUser,
-      );
-
-      expect(service.generateArticles).toHaveBeenCalledWith(
-        dto,
-        mockPublicMetadata.user,
-        mockPublicMetadata.organization,
-        mockPublicMetadata.brand,
-        undefined,
-      );
-      expect(result).toBeDefined();
-    });
-
-    it('uses the requested brandId throughout article generation', async () => {
-      const requestedBrandId = testId('brand', 2);
-      const dto: GenerateArticlesDto = {
-        brandId: requestedBrandId,
-        prompt: 'AI Technology',
-      };
-
-      mockArticlesService.generateArticles.mockResolvedValue({
-        articles: [mockArticle],
-        billedCredits: 0,
-      });
-      mockArticlesService.resolveArticleCycleModelConfig.mockResolvedValue({
-        generationModel: 'default-text-model',
-        reviewModel: 'default-text-model',
-        updateModel: 'default-text-model',
-      });
-      mockActivitiesService.record.mockResolvedValue({
-        id: activityId,
-      });
-      mockWebsocketService.publishBackgroundTaskUpdate.mockResolvedValue(
-        undefined,
-      );
-
-      await controller.generateArticles(mockRequest, dto, mockUser);
-
-      expect(service.generateArticles).toHaveBeenCalledWith(
-        dto,
-        mockPublicMetadata.user,
-        mockPublicMetadata.organization,
-        requestedBrandId,
-        undefined,
-      );
-      expect(mockActivitiesService.record).toHaveBeenNthCalledWith(
-        1,
-        expect.objectContaining({ brandId: requestedBrandId }),
-      );
-      expect(mockActivitiesService.update).toHaveBeenCalledWith(
-        expect.objectContaining({ id: activityId }),
-        expect.objectContaining({
-          brandId: requestedBrandId,
-          key: ActivityKey.ARTICLE_GENERATED,
-          entityId: mockArticle.id,
-        }),
-      );
-    });
-
-    it('resolves the credit pre-flight against the per-request model', async () => {
-      const dto: GenerateArticlesDto = {
-        model: MODEL_KEYS.REPLICATE_GOOGLE_GEMINI_3_PRO,
-        prompt: 'AI Technology',
-      };
-
-      mockModelsService.findOne.mockResolvedValue({
-        category: ModelCategory.TEXT,
-        cost: 1,
-        key: MODEL_KEYS.REPLICATE_GOOGLE_GEMINI_3_PRO,
-      });
-      mockArticlesService.generateArticles.mockResolvedValue({
-        articles: [mockArticle],
-        billedCredits: 0,
-      });
-      mockArticlesService.resolveArticleCycleModelConfig.mockResolvedValue({
-        generationModel: MODEL_KEYS.REPLICATE_GOOGLE_GEMINI_3_PRO,
-        reviewModel: 'default-text-model',
-        updateModel: 'default-text-model',
-      });
-      mockActivitiesService.record.mockResolvedValue({
-        id: activityId,
-      });
-      mockWebsocketService.publishBackgroundTaskUpdate.mockResolvedValue(
-        undefined,
-      );
-
-      await controller.generateArticles(mockRequest, dto, mockUser);
-
-      expect(service.resolveArticleCycleModelConfig).toHaveBeenCalledWith(
-        mockPublicMetadata.organization,
-        mockPublicMetadata.brand,
-        MODEL_KEYS.REPLICATE_GOOGLE_GEMINI_3_PRO,
-      );
-      expect(service.generateArticles).toHaveBeenCalledWith(
-        dto,
-        mockPublicMetadata.user,
-        mockPublicMetadata.organization,
-        mockPublicMetadata.brand,
-        undefined,
-      );
-    });
-
-    it('rejects a generation model that is not a known text model', async () => {
-      const dto: GenerateArticlesDto = {
-        model: 'not-a-real-model',
-        prompt: 'AI Technology',
-      };
-
-      mockModelsService.findOne.mockResolvedValue(null);
-
-      await expect(
-        controller.generateArticles(mockRequest, dto, mockUser),
-      ).rejects.toMatchObject({ status: HttpStatus.BAD_REQUEST });
-
-      expect(service.resolveArticleCycleModelConfig).not.toHaveBeenCalled();
-      expect(service.generateArticles).not.toHaveBeenCalled();
-    });
-
-    it('gates the model against active, non-legacy registry rows only', async () => {
-      // Phase C registry policy (#2479): retired (isLegacy) or disabled
-      // (isActive: false) keys must not route through even when they exist
-      // and are TEXT-category. The registry lookup itself carries the filter,
-      // so such rows come back as null and the gate rejects.
-      const dto: GenerateArticlesDto = {
-        model: MODEL_KEYS.REPLICATE_GOOGLE_GEMINI_3_PRO,
-        prompt: 'AI Technology',
-      };
-
-      mockModelsService.findOne.mockResolvedValue(null);
-
-      await expect(
-        controller.generateArticles(mockRequest, dto, mockUser),
-      ).rejects.toMatchObject({ status: HttpStatus.BAD_REQUEST });
-
-      expect(mockModelsService.findOne).toHaveBeenCalledWith(
-        expect.objectContaining({
-          isActive: true,
-          isDeleted: false,
-          isLegacy: false,
-        }),
-      );
-      expect(service.generateArticles).not.toHaveBeenCalled();
-    });
-
-    it('rejects a generation model from a non-text category', async () => {
-      const dto: GenerateArticlesDto = {
-        model: MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_KONTEXT_PRO,
-        prompt: 'AI Technology',
-      };
-
-      mockModelsService.findOne.mockResolvedValue({
-        category: ModelCategory.IMAGE,
-        key: MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_KONTEXT_PRO,
+    it('refuses while the organization has article generation switched off', async () => {
+      const routes = createRoutes();
+      await routes.credits.prisma.organizationSetting.update({
+        data: { isGenerateArticlesEnabled: false },
+        where: { organizationId: ORG },
       });
 
-      await expect(
-        controller.generateArticles(mockRequest, dto, mockUser),
-      ).rejects.toMatchObject({ status: HttpStatus.BAD_REQUEST });
-
-      expect(service.generateArticles).not.toHaveBeenCalled();
-    });
-
-    it('passes no override to model resolution when the request omits one', async () => {
-      const dto: GenerateArticlesDto = {
-        prompt: 'AI Technology',
-      };
-
-      mockArticlesService.generateArticles.mockResolvedValue({
-        articles: [mockArticle],
-        billedCredits: 0,
-      });
-      mockArticlesService.resolveArticleCycleModelConfig.mockResolvedValue({
-        generationModel: 'default-text-model',
-        reviewModel: 'default-text-model',
-        updateModel: 'default-text-model',
-      });
-      mockActivitiesService.record.mockResolvedValue({
-        id: activityId,
-      });
-      mockWebsocketService.publishBackgroundTaskUpdate.mockResolvedValue(
-        undefined,
-      );
-
-      await controller.generateArticles(mockRequest, dto, mockUser);
-
-      expect(service.resolveArticleCycleModelConfig).toHaveBeenCalledWith(
-        mockPublicMetadata.organization,
-        mockPublicMetadata.brand,
-        undefined,
-      );
-    });
-
-    it('fails closed when ensured organization settings keep article generation disabled', async () => {
-      const dto: GenerateArticlesDto = {
-        prompt: 'AI Technology',
-      };
-      vi.spyOn(
-        generationKinds,
-        'assertGenerationKindAllowed',
-      ).mockImplementationOnce(
-        generationKindsWithOff('article').assertGenerationKindAllowed,
-      );
-
-      await expect(
-        controller.generateArticles(mockRequest, dto, mockUser),
-      ).rejects.toMatchObject({
+      await expect(routes.generate()).rejects.toMatchObject({
         message:
           'Article generation is turned off for this organization. An owner or admin can turn it on in Settings.',
-        status: HttpStatus.FORBIDDEN,
+        status: 403,
       });
 
-      expect(mockModelsService.findOne).not.toHaveBeenCalled();
-      expect(service.resolveArticleCycleModelConfig).not.toHaveBeenCalled();
-      expect(service.generateArticles).not.toHaveBeenCalled();
-      expect(mockActivitiesService.record).not.toHaveBeenCalled();
+      expectNothingStarted(routes);
     });
 
-    describe('brand resolution (#5292 — no "any brand in this org" fallback for API keys)', () => {
-      beforeEach(() => {
-        mockArticlesService.generateArticles.mockResolvedValue({
-          articles: [mockArticle],
-          billedCredits: 0,
-        });
-        mockArticlesService.resolveArticleCycleModelConfig.mockResolvedValue({
-          generationModel: 'default-text-model',
-          reviewModel: 'default-text-model',
-          updateModel: 'default-text-model',
-        });
-        mockActivitiesService.record.mockResolvedValue({ id: activityId });
-        mockWebsocketService.publishBackgroundTaskUpdate.mockResolvedValue(
-          undefined,
-        );
-      });
+    it('refuses when the wallet cannot cover every text step', async () => {
+      const routes = createRoutes();
+      // Three steps of 10 credits each.
+      routes.credits.wallet.balance = 29;
 
-      it('resolves an API-key caller\'s brand from the key\'s validated defaultBrandId, never the ambient "any org brand" convenience', async () => {
-        const apiKeyUser = {
-          ...mockUser,
-          apiKeyId: 'apikey-1',
-          isApiKey: true,
-          // Ambient ApiKeyAuthGuard convenience value — must not be trusted
-          // as the generation brand for an API-key caller.
-          brandId: 'any-org-brand-ambient-fallback',
-        } as unknown as User;
-        mockApiKeysService.findOne.mockResolvedValue({
-          defaultBrandId: 'key-default-brand',
-        });
-        const dto: GenerateArticlesDto = { prompt: 'AI Technology' };
+      await expect(routes.generate()).rejects.toMatchObject({ status: 402 });
 
-        await controller.generateArticles(mockRequest, dto, apiKeyUser);
+      expectNothingStarted(routes);
+    });
 
-        expect(mockApiKeysService.findOne).toHaveBeenCalledWith({
-          id: 'apikey-1',
-        });
-        expect(service.generateArticles).toHaveBeenCalledWith(
-          dto,
-          mockPublicMetadata.user,
-          mockPublicMetadata.organization,
-          'key-default-brand',
-          undefined,
-        );
-      });
+    it("runs on the organization's own key without needing credits", async () => {
+      const routes = createRoutes();
+      routes.keyVault.apiKey = 'their-key';
+      routes.credits.wallet.balance = 0;
+      const request = deferredRequest();
 
-      it("falls back to the key owner's member currentBrandId when the key has no valid default brand", async () => {
-        const apiKeyUser = {
-          ...mockUser,
-          apiKeyId: 'apikey-1',
-          isApiKey: true,
-          brandId: 'any-org-brand-ambient-fallback',
-        } as unknown as User;
-        mockApiKeysService.findOne.mockResolvedValue({ defaultBrandId: null });
-        mockMembersService.findOne.mockResolvedValue({
-          currentBrandId: 'owner-current-brand',
-        });
-        const dto: GenerateArticlesDto = { prompt: 'AI Technology' };
+      await routes.generate({}, member, request);
 
-        await controller.generateArticles(mockRequest, dto, apiKeyUser);
-
-        expect(mockMembersService.findOne).toHaveBeenCalledWith({
-          organizationId: mockPublicMetadata.organization,
-          userId: mockPublicMetadata.user,
-        });
-        expect(service.generateArticles).toHaveBeenCalledWith(
-          dto,
-          mockPublicMetadata.user,
-          mockPublicMetadata.organization,
-          'owner-current-brand',
-          undefined,
-        );
-      });
-
-      it('rejects an API-key caller whose key has no valid default brand and whose owner has no current brand — never widens to "any brand in the org"', async () => {
-        const apiKeyUser = {
-          ...mockUser,
-          apiKeyId: 'apikey-1',
-          isApiKey: true,
-          brandId: 'any-org-brand-ambient-fallback',
-        } as unknown as User;
-        mockApiKeysService.findOne.mockResolvedValue({ defaultBrandId: null });
-        mockMembersService.findOne.mockResolvedValue(null);
-        const dto: GenerateArticlesDto = { prompt: 'AI Technology' };
-
-        await expect(
-          controller.generateArticles(mockRequest, dto, apiKeyUser),
-        ).rejects.toThrow(
-          'brandId is required to generate articles. Configure a default brand for this API key, or pass brandId explicitly.',
-        );
-        expect(service.generateArticles).not.toHaveBeenCalled();
-      });
-
-      it('rejects an API-key caller whose explicit brandId belongs to another organization', async () => {
-        const apiKeyUser = {
-          ...mockUser,
-          apiKeyId: 'apikey-1',
-          isApiKey: true,
-        } as unknown as User;
-        mockApiKeysService.findOne.mockResolvedValue({ defaultBrandId: null });
-        mockMembersService.findOne.mockResolvedValue(null);
-        // No stub matches 'other-org-brand' for this organization, so the
-        // permissive default `mockBrandsService.findOne` still correctly
-        // rejects — override it explicitly here to make the intent obvious.
-        mockBrandsService.findOne.mockResolvedValue(null);
-        const dto: GenerateArticlesDto = {
-          brandId: 'other-org-brand',
-          prompt: 'AI Technology',
-        };
-
-        await expect(
-          controller.generateArticles(mockRequest, dto, apiKeyUser),
-        ).rejects.toThrow('Brand not found');
-        expect(service.generateArticles).not.toHaveBeenCalled();
-      });
-
-      it('rejects a session/app caller when no brandId resolves at all', async () => {
-        const brandlessUser = {
-          ...mockUser,
-          brandId: undefined,
-        } as unknown as User;
-        mockMembersService.findOne.mockResolvedValue(null);
-        const dto: GenerateArticlesDto = { prompt: 'AI Technology' };
-
-        await expect(
-          controller.generateArticles(mockRequest, dto, brandlessUser),
-        ).rejects.toThrow('brandId is required to generate articles.');
-        expect(service.generateArticles).not.toHaveBeenCalled();
-      });
+      expect(request.creditsConfig.isByokBypass).toBe(true);
+      expect(routes.workflows.runs).toHaveLength(1);
     });
   });
 
-  describe('reviewArticle', () => {
-    it('should review an article', async () => {
-      const id = articleId;
-      const review = { notes: ['tighten the intro'], score: 72 };
-
-      mockArticlesService.resolveArticleCycleModelConfig.mockResolvedValue({
-        generationModel: 'default-text-model',
-        reviewModel: 'default-text-model',
-        updateModel: 'default-text-model',
-      });
-      mockArticlesService.reviewArticle.mockResolvedValue({
-        billedCredits: 0,
-        review,
+  describe('brand of an API-key caller', () => {
+    const addKey = (routes: Routes, values: Row) =>
+      routes.credits.seed('apiKey', {
+        id: 'key-1',
+        organizationId: ORG,
+        userId: MEMBER,
+        ...values,
       });
 
-      const result = await controller.reviewArticle(
-        mockRequest,
-        id,
-        { focus: 'clarity' },
-        mockUser,
-      );
+    it("takes the key's default brand, not the brand the guard filled in", async () => {
+      const routes = createRoutes();
+      addKey(routes, { defaultBrandId: 'key-brand' });
 
-      expect(service.reviewArticle).toHaveBeenCalledWith(
-        id,
-        mockPublicMetadata.user,
-        mockPublicMetadata.organization,
-        'clarity',
-        undefined,
-      );
-      expect(result).toEqual(review);
+      await routes.generate({}, apiKeyCaller);
+
+      expect(startedInput(routes).brandId).toBe('key-brand');
     });
 
-    it("forwards the org's key to the review workflow and skips the credit floor", async () => {
-      mockArticlesService.resolveArticleCycleModelConfig.mockResolvedValue({
-        generationModel: 'anthropic/claude-sonnet-5',
-        reviewModel: 'anthropic/claude-sonnet-5',
-        updateModel: 'anthropic/claude-sonnet-5',
+    it("falls back to the key owner's current brand", async () => {
+      const routes = createRoutes();
+      addKey(routes, { defaultBrandId: null });
+      routes.credits.seed('member', {
+        currentBrandId: 'owner-brand',
+        organizationId: ORG,
+        userId: MEMBER,
       });
-      mockArticlesService.reviewArticle.mockResolvedValue({
-        billedCredits: 2,
-        review: { score: 80 },
-      });
-      mockByokService.resolveApiKey.mockResolvedValueOnce({
-        apiKey: 'org-or-key',
-      });
-      const request = {
-        creditsConfig: { amount: 0, deferred: true },
-      } as unknown as Request & {
-        creditsConfig: { isByokBypass?: boolean; amount?: number };
-      };
 
-      await controller.reviewArticle(
-        request,
-        articleId,
-        { focus: 'clarity' },
-        mockUser,
+      await routes.generate({}, apiKeyCaller);
+
+      expect(startedInput(routes).brandId).toBe('owner-brand');
+    });
+
+    it('refuses when neither gives a brand, without picking one of the organization', async () => {
+      const routes = createRoutes();
+      addKey(routes, { defaultBrandId: null });
+
+      await expect(routes.generate({}, apiKeyCaller)).rejects.toThrow(
+        'brandId is required to generate articles. Configure a default brand for this API key, or pass brandId explicitly.',
       );
 
-      expect(service.reviewArticle).toHaveBeenCalledWith(
-        articleId,
-        mockPublicMetadata.user,
-        mockPublicMetadata.organization,
-        'clarity',
-        { keys: { [ByokProvider.OPENROUTER]: 'org-or-key' } },
+      expectNothingStarted(routes);
+    });
+
+    it('answers 404 for a brand of another organization', async () => {
+      const routes = createRoutes();
+      addKey(routes, { defaultBrandId: null });
+
+      await expect(
+        routes.generate({ brandId: 'their-brand' }, apiKeyCaller),
+      ).rejects.toMatchObject({ status: 404 });
+
+      expectNothingStarted(routes);
+    });
+
+    it('refuses a signed-in member for whom no brand resolves', async () => {
+      const routes = createRoutes();
+
+      await expect(
+        routes.generate({}, {
+          ...member,
+          brandId: undefined,
+        } as unknown as User),
+      ).rejects.toThrow('brandId is required to generate articles.');
+
+      expectNothingStarted(routes);
+    });
+  });
+
+  describe('reviewing an article', () => {
+    const review = { notes: ['tighten the intro'], score: 72 };
+
+    const createReviewRoutes = () => {
+      const routes = createRoutes();
+      routes.workflows.answer = async () => ({ billedCredits: 2, review });
+      return routes;
+    };
+
+    it('returns the review and settles what the model billed', async () => {
+      const routes = createReviewRoutes();
+      const request = deferredRequest();
+
+      await expect(routes.review(request)).resolves.toEqual(review);
+
+      expect(routes.workflows.runs).toEqual([
+        expect.objectContaining({
+          inputValues: { articleId: 'article-9', focus: 'clarity' },
+          organizationId: ORG,
+          userId: MEMBER,
+        }),
+      ]);
+      expect(request.creditsConfig).toMatchObject({
+        amount: 2,
+        deferred: false,
+      });
+    });
+
+    it('refuses when the wallet cannot cover the review', async () => {
+      const routes = createReviewRoutes();
+      routes.credits.wallet.balance = 9;
+
+      await expect(routes.review()).rejects.toMatchObject({ status: 402 });
+
+      expect(routes.workflows.runs).toEqual([]);
+    });
+
+    it("hands the organization's key to the review and skips the credit floor", async () => {
+      const routes = createReviewRoutes();
+      routes.keyVault.apiKey = 'their-key';
+      routes.credits.wallet.balance = 0;
+      const request = deferredRequest();
+
+      await routes.review(request);
+
+      expect(JSON.stringify(routes.workflows.runs[0].runtimeContext)).toContain(
+        'their-key',
       );
       expect(request.creditsConfig).toMatchObject({
         amount: 2,

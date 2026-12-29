@@ -283,8 +283,7 @@ function createWorld(platform: CredentialPlatform = TWITTER) {
     get: (token: { name: string }) => services[token.name],
   } as never;
   const wallet = {
-    checkOrganizationCreditsAvailable: async (_org: string, cost: number) =>
-      world.balance >= cost,
+    getOrganizationCreditsBalance: async () => world.balance,
     deductCreditsFromOrganization: async (
       organizationId: string,
       userId: string,
@@ -1184,6 +1183,24 @@ describe('ScheduledPostDeliveryService', () => {
         'YouTube requires at least 1 media item(s).',
         YOUTUBE,
         () => {},
+      ],
+      [
+        'YouTube image posts are off',
+        'channel_target_invalid',
+        'YouTube image posts are off until Google opens them to Genfeed. Post a video instead.',
+        YOUTUBE,
+        (world) => {
+          Object.assign(world.row('post', 'post-1'), {
+            category: PostCategory.IMAGE,
+            targetSettings: { privacyStatus: 'public' },
+          });
+          world.addMedia('post-1', 'image-1', {
+            category: IngredientCategory.IMAGE,
+          });
+          world.addMedia('post-1', 'image-2', {
+            category: IngredientCategory.IMAGE,
+          });
+        },
       ],
       [
         'the platform has no such audience',
@@ -2999,6 +3016,78 @@ describe('ScheduledPostDeliveryService', () => {
           ['x-post-publish:first', 3],
         ].reverse(),
       );
+    });
+
+    it.each([
+      ['a reply that goes out with it', null],
+      ['a delayed comment', 15],
+    ])(
+      'are not sent, nor is the post, when the wallet cannot pay for %s',
+      async (_name, threadDelayMinutes) => {
+        const world = createWorld();
+        const post = world.addPost();
+        const reply = world.addReply('reply-1', { threadDelayMinutes });
+        world.balance = 5;
+
+        await world.deliver();
+
+        expect(world.replies).toEqual([]);
+        expect(world.charges).toEqual([]);
+        expect(post).toMatchObject({
+          externalId: null,
+          targetError: {
+            code: 'x_posting_insufficient_credits',
+            message: expect.stringContaining(
+              'This needs 6 credits and you have 5.',
+            ),
+          },
+          targetExecutionState: FAILED,
+        });
+        expect(reply).toMatchObject({
+          targetError: { code: 'parent_failed' },
+          targetExecutionState: FAILED,
+        });
+      },
+    );
+
+    it('are sent and charged in full from a wallet with exactly enough', async () => {
+      const world = createWorld();
+      world.addPost();
+      for (const order of [1, 2, 3, 4, 5]) {
+        world.addReply(`reply-${order}`, { order });
+      }
+      world.balance = 18;
+
+      await world.deliver();
+
+      expect(world.replies).toHaveLength(5);
+      expect(world.charges).toHaveLength(6);
+      expect(world.balance).toBe(0);
+    });
+
+    it('stay behind when the wallet was spent while the post went out', async () => {
+      const world = createWorld();
+      const post = world.addPost();
+      const reply = world.addReply('reply-1', { order: 1 });
+      const delayed = world.addReply('reply-2', {
+        order: 2,
+        threadDelayMinutes: 15,
+      });
+      const publish = world.onPublish;
+      world.onPublish = async (...args: Parameters<typeof publish>) => {
+        world.balance = 3;
+        return publish(...args);
+      };
+
+      await world.deliver();
+
+      expect(post.targetExecutionState).toBe(PUBLISHED);
+      expect(world.replies).toEqual([]);
+      expect(reply).toMatchObject({
+        targetError: { code: 'x_posting_insufficient_credits' },
+        targetExecutionState: FAILED,
+      });
+      expect(delayed.targetExecutionState).toBe(SCHEDULED);
     });
 
     it('never overtake the one before them', async () => {

@@ -194,6 +194,20 @@ describe('PostGroupsService creating a release', () => {
     },
   );
 
+  it('saves whether media sent without a kind is a picture or a video (#11425)', async () => {
+    world.seed('ingredient', {
+      category: IngredientCategory.VIDEO,
+      id: 'video-1',
+      organizationId: ORG,
+    });
+
+    const { id } = await create(draft({ media: [{ assetId: 'video-1' }] }));
+
+    expect(world.row('postGroup', id).media).toMatchObject([
+      { assetId: 'video-1', kind: 'video' },
+    ]);
+  });
+
   it('links the release media to the post, which takes its category', async () => {
     world.seed('ingredient', {
       category: IngredientCategory.VIDEO,

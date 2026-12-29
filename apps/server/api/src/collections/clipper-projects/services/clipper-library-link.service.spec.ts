@@ -1,397 +1,276 @@
-import type { CaptionsService } from '@api/collections/captions/services/captions.service';
-import type { ClipperProjectsService } from '@api/collections/clipper-projects/clipper-projects.service';
-import { ClipperLibraryLinkService } from '@api/collections/clipper-projects/services/clipper-library-link.service';
-import type { ClipperResultsService } from '@api/collections/clipper-results/clipper-results.service';
-import type { ClipperResultDocument } from '@api/collections/clipper-results/schemas/clipper-result.schema';
-import type { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
-import type { MetadataService } from '@api/collections/metadata/services/metadata.service';
-import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
+import { CaptionsService } from '@api/collections/captions/services/captions.service';
 import {
-  CaptionFormat,
-  CaptionLanguage,
-  IngredientCategory,
-  IngredientStatus,
-  MetadataExtension,
-} from '@genfeedai/contracts';
+  createClipperWorld,
+  ORG,
+  OTHER_ORG,
+  USER,
+} from '@api/collections/clipper-projects/services/clipper.world.testing';
+import { ClipperLibraryLinkService } from '@api/collections/clipper-projects/services/clipper-library-link.service';
+import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
+import { MetadataService } from '@api/collections/metadata/services/metadata.service';
+import type { Row } from '@api/shared/testing/in-memory-tables';
 import { clipperResultGenerationSource } from '@genfeedai/contracts/interfaces';
-import { createMockLogger } from '@libs/logger/logger.mock';
+import type { ModuleRef } from '@nestjs/core';
 
-function makeClip(
-  overrides: Partial<ClipperResultDocument> = {},
-): ClipperResultDocument {
-  return {
-    captionSrt: '1\n00:00:00,000 --> 00:00:03,000\nLaunch',
-    captionedVideoS3Key: 'videos/clip-1-captioned.mp4',
-    captionedVideoUrl: 'https://cdn.genfeed.ai/videos/clip-1-captioned.mp4',
-    createdAt: new Date('2026-08-14T00:00:00.000Z'),
-    data: {},
-    duration: 10,
-    endTime: 20,
-    id: 'clip-1',
-    isDeleted: false,
-    isSelected: false,
+vi.unmock('@genfeedai/prisma');
+
+const SRT = '1\n00:00:00,000 --> 00:00:03,000\nLaunch';
+
+function setup(clip: Row = {}, data: Row = {}) {
+  const world = createClipperWorld();
+  world.addProject('project-1', { brandId: 'brand-1' });
+  world.addClip('clip-1', {
+    data: {
+      captionedVideoS3Key: 'videos/clip-1-captioned.mp4',
+      captionedVideoUrl: 'https://cdn.test/videos/clip-1-captioned.mp4',
+      captionSrt: SRT,
+      duration: 10,
+      providerName: 'raw-cut',
+      summary: 'A launch moment',
+      title: 'Launch clip',
+      videoS3Key: 'videos/clip-1.mp4',
+      videoUrl: 'https://cdn.test/videos/clip-1.mp4',
+      ...data,
+    },
     mode: 'raw-cut',
-    organizationId: 'org-1',
-    projectId: 'project-1',
-    providerJobId: 'raw-cut-caption-clip-1',
-    providerName: 'raw-cut',
-    readiness: {},
-    startTime: 10,
-    status: 'completed',
-    summary: 'A launch moment',
-    terminalAt: new Date('2026-08-14T00:00:00.000Z'),
-    title: 'Launch clip',
-    updatedAt: new Date('2026-08-14T00:00:00.000Z'),
-    userId: 'user-1',
-    viralityScore: 88,
-    ...overrides,
-  } as ClipperResultDocument;
+    ...clip,
+  });
+  const service = new ClipperLibraryLinkService(
+    new CaptionsService(world.prisma, world.logger),
+    world.projects,
+    world.results,
+    new IngredientsService(world.prisma, world.logger, {
+      get: () => ({}),
+    } as unknown as ModuleRef),
+    world.logger,
+    new MetadataService(world.prisma, world.logger),
+  );
+  const addAsset = (id: string, values: Row = {}) =>
+    world.tables.insert('ingredient', {
+      generationSource: clipperResultGenerationSource('clip-1'),
+      id,
+      organizationId: ORG,
+      s3Key: 'videos/clip-1-captioned.mp4',
+      ...values,
+    });
+  return {
+    ...world,
+    addAsset,
+    assets: () => world.tables.table('ingredient'),
+    link: (organizationId = ORG) =>
+      service.linkReadyClip({ clipperResultId: 'clip-1', organizationId }),
+  };
 }
 
+const linked = (ingredientId: string) => ({
+  clipperResultId: 'clip-1',
+  ingredientId,
+  status: 'linked',
+});
+
 describe('ClipperLibraryLinkService', () => {
-  let service: ClipperLibraryLinkService;
-  let captionsService: {
-    create: ReturnType<typeof vi.fn>;
-    patchOneWhere: ReturnType<typeof vi.fn>;
-  };
-  let clipperProjectsService: {
-    findOne: ReturnType<typeof vi.fn>;
-    findOneSelect: ReturnType<typeof vi.fn>;
-  };
-  let clipperResultsService: {
-    claimLibraryIngredient: ReturnType<typeof vi.fn>;
-    findOne: ReturnType<typeof vi.fn>;
-    findOneSelect: ReturnType<typeof vi.fn>;
-    markLibraryLinkState: ReturnType<typeof vi.fn>;
-  };
-  let ingredientsService: {
-    create: ReturnType<typeof vi.fn>;
-    findOne: ReturnType<typeof vi.fn>;
-    findOneSelect: ReturnType<typeof vi.fn>;
-    patch: ReturnType<typeof vi.fn>;
-  };
-  let metadataService: {
-    create: ReturnType<typeof vi.fn>;
-    patch: ReturnType<typeof vi.fn>;
-  };
+  it('adds the finished clip to the Library with its rendered media and transcript', async () => {
+    const world = setup();
 
-  beforeEach(() => {
-    captionsService = {
-      create: vi.fn().mockResolvedValue({ id: 'caption-1' }),
-      patchOneWhere: vi.fn().mockResolvedValue({ id: 'caption-1' }),
-    };
-    clipperProjectsService = {
-      findOne: vi.fn().mockResolvedValue({
-        brandId: 'brand-1',
-        id: 'project-1',
-        organizationId: 'org-1',
-      }),
-      findOneSelect: delegateFindOneSelect(),
-    };
-    clipperResultsService = {
-      claimLibraryIngredient: vi.fn().mockResolvedValue(true),
-      findOne: vi.fn(),
-      findOneSelect: delegateFindOneSelect(),
-      markLibraryLinkState: vi.fn().mockResolvedValue(undefined),
-    };
-    ingredientsService = {
-      create: vi.fn().mockResolvedValue({ id: 'ingredient-1' }),
-      findOne: vi.fn().mockResolvedValue(null),
-      findOneSelect: delegateFindOneSelect(),
-      patch: vi.fn().mockResolvedValue(undefined),
-    };
-    metadataService = {
-      create: vi.fn().mockResolvedValue({ id: 'metadata-1' }),
-      patch: vi.fn().mockResolvedValue(undefined),
-    };
+    const result = await world.link();
 
-    service = new ClipperLibraryLinkService(
-      captionsService as unknown as CaptionsService,
-      clipperProjectsService as unknown as ClipperProjectsService,
-      clipperResultsService as unknown as ClipperResultsService,
-      ingredientsService as unknown as IngredientsService,
-      createMockLogger(),
-      metadataService as unknown as MetadataService,
-    );
-  });
-
-  it('creates one canonical video Ingredient that reuses rendered media keys', async () => {
-    clipperResultsService.findOne.mockResolvedValue(makeClip());
-
-    await expect(
-      service.linkReadyClip({
-        clipperResultId: 'clip-1',
-        organizationId: 'org-1',
-      }),
-    ).resolves.toEqual({
-      clipperResultId: 'clip-1',
-      ingredientId: 'ingredient-1',
-      status: 'linked',
+    const [asset] = world.assets();
+    expect(result).toEqual(linked(String(asset?.id)));
+    expect(asset).toMatchObject({
+      brandId: 'brand-1',
+      category: 'VIDEO',
+      generationPrompt: 'Launch clip',
+      generationSource: clipperResultGenerationSource('clip-1'),
+      generationStage: 'raw-cut',
+      mimeType: 'video/mp4',
+      modelUsed: 'raw-cut',
+      organizationId: ORG,
+      s3Key: 'videos/clip-1-captioned.mp4',
+      status: 'GENERATED',
+      userId: USER,
+      workflowUsed: 'clipper-project:project-1',
     });
-
-    expect(metadataService.create).toHaveBeenCalledWith({
+    expect(world.stored('metadata', String(asset?.metadataId))).toMatchObject({
       description: 'A launch moment',
       duration: 10,
-      extension: MetadataExtension.MP4,
       externalId: 'clip-1',
       externalProvider: 'clipper-result',
       hasAudio: true,
       label: 'Launch clip',
-      result: 'https://cdn.genfeed.ai/videos/clip-1-captioned.mp4',
+      result: 'https://cdn.test/videos/clip-1-captioned.mp4',
     });
-    expect(ingredientsService.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        brandId: 'brand-1',
-        category: IngredientCategory.VIDEO,
-        generationPrompt: 'Launch clip',
-        generationSource: clipperResultGenerationSource('clip-1'),
-        generationStage: 'raw-cut',
-        metadataId: 'metadata-1',
-        mimeType: 'video/mp4',
-        modelUsed: 'raw-cut',
-        organizationId: 'org-1',
-        s3Key: 'videos/clip-1-captioned.mp4',
-        status: IngredientStatus.GENERATED,
-        userId: 'user-1',
-        workflowUsed: 'clipper-project:project-1',
-      }),
-    );
-    expect(captionsService.create).toHaveBeenCalledWith({
-      format: CaptionFormat.SRT,
-      ingredientId: 'ingredient-1',
-      isDeleted: false,
-      language: CaptionLanguage.EN,
-      organizationId: 'org-1',
-      userId: 'user-1',
-    });
-    expect(captionsService.patchOneWhere).toHaveBeenCalledWith(
-      { id: 'caption-1', isDeleted: false, organizationId: 'org-1' },
-      { content: '1\n00:00:00,000 --> 00:00:03,000\nLaunch' },
-    );
-    expect(clipperResultsService.claimLibraryIngredient).toHaveBeenCalledWith({
-      clipperResultId: 'clip-1',
-      ingredientId: 'ingredient-1',
-      organizationId: 'org-1',
-    });
-    expect(clipperResultsService.markLibraryLinkState).not.toHaveBeenCalledWith(
-      expect.objectContaining({ status: 'failed' }),
-    );
-  });
-
-  it('resolves the existing asset on a repeated completion instead of duplicating', async () => {
-    clipperResultsService.findOne.mockResolvedValue(
-      makeClip({
-        ingredientId: 'ingredient-1',
-        libraryLinkStatus: 'linked',
-      }),
-    );
-    ingredientsService.findOne.mockResolvedValue({
-      cdnUrl: 'https://cdn.genfeed.ai/videos/clip-1-captioned.mp4',
-      id: 'ingredient-1',
-      isDeleted: false,
-      organizationId: 'org-1',
-      s3Key: 'videos/clip-1-captioned.mp4',
-    });
-
-    await expect(
-      service.linkReadyClip({
-        clipperResultId: 'clip-1',
-        organizationId: 'org-1',
-      }),
-    ).resolves.toEqual({
-      clipperResultId: 'clip-1',
-      ingredientId: 'ingredient-1',
-      status: 'linked',
-    });
-
-    expect(ingredientsService.create).not.toHaveBeenCalled();
-    expect(metadataService.create).not.toHaveBeenCalled();
-    expect(clipperResultsService.claimLibraryIngredient).toHaveBeenCalledWith({
-      clipperResultId: 'clip-1',
-      ingredientId: 'ingredient-1',
-      organizationId: 'org-1',
+    expect(world.tables.table('caption')).toMatchObject([
+      {
+        content: SRT,
+        format: 'srt',
+        ingredientId: asset?.id,
+        language: 'en',
+        organizationId: ORG,
+        userId: USER,
+      },
+    ]);
+    expect(world.clip('clip-1')).toMatchObject({
+      data: { libraryLinkError: null, libraryLinkStatus: 'linked' },
+      ingredientId: asset?.id,
     });
   });
 
-  it('finds an existing generation-source Ingredient when the FK is not yet claimed', async () => {
-    clipperResultsService.findOne.mockResolvedValue(makeClip());
-    ingredientsService.findOne.mockResolvedValue({
-      cdnUrl: 'https://cdn.genfeed.ai/videos/clip-1-captioned.mp4',
-      id: 'ingredient-existing',
-      isDeleted: false,
-      organizationId: 'org-1',
-      s3Key: 'videos/clip-1-captioned.mp4',
-    });
+  it('adds it only once when the completion is delivered again', async () => {
+    const world = setup();
+    const first = await world.link();
 
-    await expect(
-      service.linkReadyClip({
-        clipperResultId: 'clip-1',
-        organizationId: 'org-1',
-      }),
-    ).resolves.toEqual({
-      clipperResultId: 'clip-1',
-      ingredientId: 'ingredient-existing',
-      status: 'linked',
-    });
+    await expect(world.link()).resolves.toEqual(first);
 
-    expect(ingredientsService.findOne).toHaveBeenCalledWith({
-      generationSource: clipperResultGenerationSource('clip-1'),
-      isDeleted: false,
-      organizationId: 'org-1',
-    });
-    expect(ingredientsService.create).not.toHaveBeenCalled();
-    expect(clipperResultsService.claimLibraryIngredient).toHaveBeenCalledWith({
-      clipperResultId: 'clip-1',
-      ingredientId: 'ingredient-existing',
-      organizationId: 'org-1',
+    expect(world.assets()).toHaveLength(1);
+    expect(world.tables.table('metadata')).toHaveLength(1);
+    expect(world.tables.table('caption')).toHaveLength(1);
+  });
+
+  it('keeps the asset already linked to the clip', async () => {
+    const world = setup({ ingredientId: 'asset-linked' });
+    world.addAsset('asset-linked', { generationSource: null });
+
+    await expect(world.link()).resolves.toEqual(linked('asset-linked'));
+
+    expect(world.assets()).toHaveLength(1);
+    expect(world.clip('clip-1').data).toMatchObject({
+      libraryLinkStatus: 'linked',
     });
   });
 
-  it('keeps the ready clip and records a retryable failure when linking throws', async () => {
-    clipperResultsService.findOne.mockResolvedValue(makeClip());
-    ingredientsService.create.mockRejectedValue(
-      new Error('Library write failed'),
-    );
+  it('adopts the asset made for this clip but never recorded on it', async () => {
+    const world = setup();
+    world.addAsset('asset-orphan');
 
-    await expect(
-      service.linkReadyClip({
-        clipperResultId: 'clip-1',
-        organizationId: 'org-1',
-      }),
-    ).resolves.toEqual({
+    await expect(world.link()).resolves.toEqual(linked('asset-orphan'));
+
+    expect(world.assets()).toHaveLength(1);
+    expect(world.clip('clip-1').ingredientId).toBe('asset-orphan');
+  });
+
+  it.each([
+    ['deleted', { isDeleted: true }],
+    ["another organization's", { organizationId: OTHER_ORG }],
+    ['without media', { s3Key: null }],
+  ])('makes a new asset instead of adopting one that is %s', async (_l, v) => {
+    const world = setup();
+    world.addAsset('asset-old', v);
+
+    const result = await world.link();
+
+    expect(result.ingredientId).not.toBe('asset-old');
+    expect(world.assets()).toHaveLength(2);
+  });
+
+  it('retires its duplicate when another worker links first', async () => {
+    const world = setup();
+    let isRaced = false;
+    world.hooks.onQuery = (statement) => {
+      // The other worker claims the clip just after this one made its asset.
+      if (statement !== 'ingredient.create' || isRaced) return;
+      isRaced = true;
+      world.clip('clip-1').ingredientId = 'asset-winner';
+    };
+
+    await expect(world.link()).resolves.toEqual(linked('asset-winner'));
+
+    expect(world.assets()).toMatchObject([{ isDeleted: true }]);
+    expect(world.tables.table('metadata')).toMatchObject([{ isDeleted: true }]);
+    expect(world.tables.table('caption')).toEqual([]);
+  });
+
+  it('keeps the ready clip and records why linking failed', async () => {
+    const world = setup();
+    world.hooks.onQuery = (statement) => {
+      if (statement === 'ingredient.create') {
+        throw new Error('Library write failed');
+      }
+    };
+
+    await expect(world.link()).resolves.toEqual({
       clipperResultId: 'clip-1',
       error: 'Library write failed',
       status: 'failed',
     });
 
-    expect(clipperResultsService.markLibraryLinkState).toHaveBeenCalledWith({
-      clipperResultId: 'clip-1',
-      error: 'Library write failed',
-      organizationId: 'org-1',
-      status: 'failed',
+    expect(world.clip('clip-1')).toMatchObject({
+      data: {
+        libraryLinkError: 'Library write failed',
+        libraryLinkStatus: 'failed',
+      },
+      ingredientId: null,
+      status: 'completed',
     });
-    expect(clipperResultsService.findOne).toHaveBeenCalledWith({
-      id: 'clip-1',
-      isDeleted: false,
-      organizationId: 'org-1',
-    });
+    expect(world.tables.table('metadata')).toMatchObject([{ isDeleted: true }]);
   });
 
-  it('does not create a Library asset for a clip that is not ready', async () => {
-    clipperResultsService.findOne.mockResolvedValue(
-      makeClip({ status: 'failed' }),
+  it('records a clip that has no media', async () => {
+    const world = setup(
+      {},
+      {
+        captionedVideoS3Key: undefined,
+        captionedVideoUrl: undefined,
+        videoS3Key: undefined,
+        videoUrl: undefined,
+      },
     );
 
-    await expect(
-      service.linkReadyClip({
-        clipperResultId: 'clip-1',
-        organizationId: 'org-1',
-      }),
-    ).resolves.toEqual({
-      clipperResultId: 'clip-1',
+    await expect(world.link()).resolves.toMatchObject({
+      error: 'Clip result has no reusable media identity.',
+      status: 'failed',
+    });
+
+    expect(world.assets()).toEqual([]);
+  });
+
+  it('does not add a clip that is not ready', async () => {
+    const world = setup({ status: 'failed' });
+
+    await expect(world.link()).resolves.toMatchObject({
       error: 'Clip result is not ready for Library linking.',
       status: 'failed',
     });
 
-    expect(ingredientsService.create).not.toHaveBeenCalled();
+    expect(world.assets()).toEqual([]);
   });
 
-  it('does not leak a clip from another organization', async () => {
-    clipperResultsService.findOne.mockResolvedValue(null);
+  it("does not touch another organization's clip", async () => {
+    const world = setup();
 
-    await expect(
-      service.linkReadyClip({
-        clipperResultId: 'clip-1',
-        organizationId: 'org-other',
-      }),
-    ).resolves.toEqual({
-      clipperResultId: 'clip-1',
+    await expect(world.link(OTHER_ORG)).resolves.toMatchObject({
       error: 'Clip result was not found in this organization.',
       status: 'failed',
     });
 
-    expect(ingredientsService.create).not.toHaveBeenCalled();
-    expect(clipperResultsService.markLibraryLinkState).not.toHaveBeenCalled();
+    expect(world.assets()).toEqual([]);
+    expect(world.clip('clip-1').data).not.toHaveProperty('libraryLinkStatus');
   });
 
-  it('soft-deletes a racing duplicate Ingredient and keeps the claimed winner', async () => {
-    clipperResultsService.findOne
-      .mockResolvedValueOnce(makeClip())
-      .mockResolvedValueOnce(
-        makeClip({
-          ingredientId: 'ingredient-winner',
-          libraryLinkStatus: 'linked',
-        }),
-      );
-    clipperResultsService.claimLibraryIngredient.mockResolvedValue(false);
-    ingredientsService.findOne
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce({
-        cdnUrl: 'https://cdn.genfeed.ai/videos/clip-1-captioned.mp4',
-        id: 'ingredient-winner',
-        isDeleted: false,
-        organizationId: 'org-1',
-        s3Key: 'videos/clip-1-captioned.mp4',
-      });
-
-    await expect(
-      service.linkReadyClip({
-        clipperResultId: 'clip-1',
-        organizationId: 'org-1',
-      }),
-    ).resolves.toEqual({
-      clipperResultId: 'clip-1',
-      ingredientId: 'ingredient-winner',
-      status: 'linked',
-    });
-
-    expect(ingredientsService.patch).toHaveBeenCalledWith('ingredient-1', {
-      isDeleted: true,
-    });
-    expect(metadataService.patch).toHaveBeenCalledWith('metadata-1', {
-      isDeleted: true,
-    });
-  });
-
-  it('links an avatar clip from the provider URL without copying media bytes', async () => {
-    clipperResultsService.findOne.mockResolvedValue(
-      makeClip({
-        captionSrt: undefined,
+  it('links an avatar clip by the provider URL without copying media', async () => {
+    const world = setup(
+      { mode: 'avatar' },
+      {
         captionedVideoS3Key: undefined,
         captionedVideoUrl: undefined,
-        mode: 'avatar',
+        captionSrt: undefined,
         providerName: 'argil',
         videoS3Key: undefined,
         videoUrl: 'https://cdn.argil.ai/video-1.mp4',
-      }),
+      },
     );
 
-    await expect(
-      service.linkReadyClip({
-        clipperResultId: 'clip-1',
-        organizationId: 'org-1',
-      }),
-    ).resolves.toEqual({
-      clipperResultId: 'clip-1',
-      ingredientId: 'ingredient-1',
-      status: 'linked',
+    await world.link();
+
+    const [asset] = world.assets();
+    expect(asset).toMatchObject({
+      generationStage: 'avatar',
+      modelUsed: 'argil',
+      s3Key: null,
     });
-
-    // Provider-hosted media has no object key; its link lives on the
-    // metadata row, and reads fall back to it.
-    expect(ingredientsService.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        generationStage: 'avatar',
-        modelUsed: 'argil',
-        s3Key: undefined,
-      }),
+    expect(asset).not.toHaveProperty('cdnUrl');
+    expect(world.stored('metadata', String(asset?.metadataId)).result).toBe(
+      'https://cdn.argil.ai/video-1.mp4',
     );
-    expect(ingredientsService.create.mock.calls[0]?.[0]).not.toHaveProperty(
-      'cdnUrl',
-    );
-    expect(metadataService.create).toHaveBeenCalledWith(
-      expect.objectContaining({ result: 'https://cdn.argil.ai/video-1.mp4' }),
-    );
-    expect(captionsService.create).not.toHaveBeenCalled();
+    expect(world.tables.table('caption')).toEqual([]);
   });
 });

@@ -1,5 +1,6 @@
 import type { LoggerService } from '@libs/logger/logger.service';
 import type { ClientService } from '@mcp/services/client.service';
+import { logMcpFailure } from '@mcp/services/mcp-failure-log.util';
 import type {
   McpAppResult,
   McpCardComposerChoice,
@@ -53,7 +54,12 @@ export async function withBriefModels<T extends McpAppResult>(
       },
     };
   } catch (error: unknown) {
-    logger.warn('Could not read the models for a brief card', error);
+    logMcpFailure(
+      logger,
+      'warn',
+      'Could not read the models for a brief card',
+      error,
+    );
     return result;
   }
 }

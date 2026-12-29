@@ -1,1284 +1,717 @@
-const billingConfig = vi.hoisted(() => ({
-  hasOrganizationBilling: vi.fn(() => false),
-}));
-vi.mock('@genfeedai/config', async (original) => ({
-  ...(await original<typeof import('@genfeedai/config')>()),
-  hasOrganizationBilling: billingConfig.hasOrganizationBilling,
-}));
-vi.mock('@api/helpers/utils/response/response.util', () => ({
-  returnNotFound: vi.fn((type, id) => ({
-    errors: [
-      { detail: `${type} ${id} not found`, status: '404', title: 'Not Found' },
-    ],
-    statusCode: 404,
-  })),
-  serializeCollection: vi.fn((_req, _serializer, data) => data.docs || data),
-  serializeSingle: vi.fn((_req, _serializer, data) => data),
-}));
-
-vi.mock(
-  '@api/collections/organization-settings/dto/update-organization-setting.dto',
-  () => ({
-    UpdateOrganizationSettingDto: class UpdateOrganizationSettingDto {},
-  }),
-);
-
+import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
+import { MembersService } from '@api/collections/members/services/members.service';
 import { DefaultModelFieldsService } from '@api/collections/models/services/default-model-fields.service';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import { PublishingQuotaTierService } from '@api/collections/organization-settings/services/publishing-quota-tier.service';
 import { VoyagerOrgModelsService } from '@api/collections/organization-settings/services/voyager-org-models.service';
-import { ORGANIZATION_ONBOARDING_FINISHED_EVENT } from '@api/collections/organizations/constants/organization-events.constants';
 import { OrganizationsSettingsController } from '@api/collections/organizations/controllers/organizations-settings.controller';
-import { AgentPolicyOverridesService } from '@api/collections/organizations/services/agent-policy-overrides.service';
-import type { RequestWithContext as Request } from '@api/common/middleware/request-context.middleware';
 import {
-  type AccessBootstrapCachePayload,
-  AccessBootstrapCacheService,
-} from '@api/common/services/access-bootstrap-cache.service';
+  CALLER_USER_ID,
+  createOrganizationSettingsWorld,
+  HOME_BRAND_ID,
+  HOME_ORG_ID,
+  MODEL_KEYS_BY_TYPE,
+  type OrganizationSettingsWorld,
+  OTHER_BRAND_ID,
+  OTHER_ORG_ID,
+  WEBHOOK_URL,
+} from '@api/collections/organizations/controllers/organizations-settings.world.testing';
+import { AgentPolicyOverridesService } from '@api/collections/organizations/services/agent-policy-overrides.service';
+import { AccessBootstrapCacheService } from '@api/common/services/access-bootstrap-cache.service';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { ByokService } from '@api/services/byok/byok.service';
 import { WebhookDispatchService } from '@api/services/webhook-client/webhook-client.module';
-import { ByokProvider } from '@genfeedai/contracts';
 import {
-  type ISubscriptionOssReadModel,
-  type ISubscriptionsService,
-  SUBSCRIPTIONS_SERVICE,
-} from '@genfeedai/contracts/interfaces/billing';
-import { testId } from '@helpers/testing/test-id.helper';
+  ApiKeyScope,
+  ByokProvider,
+  MemberRole,
+  MetadataExtension,
+} from '@genfeedai/contracts';
+import { SUBSCRIPTIONS_SERVICE } from '@genfeedai/contracts/interfaces/billing';
 import { LoggerService } from '@libs/logger/logger.service';
-import { RedisService } from '@libs/redis/redis.service';
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
+import type { INestApplication } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { Test, TestingModule } from '@nestjs/testing';
+import { Test } from '@nestjs/testing';
+import type { NextFunction, Request, Response } from 'express';
+import request from 'supertest';
+
+vi.unmock('@genfeedai/prisma');
+
+const deployment = vi.hoisted(() => ({ isBilled: false }));
+vi.mock('@genfeedai/config', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@genfeedai/config')>()),
+  hasOrganizationBilling: () => deployment.isBilled,
+  isSelfHostedDeployment: () => false,
+  usesMeteredCredits: () => deployment.isBilled,
+}));
+
+const ORDINARY_ROLES = [
+  MemberRole.USER,
+  MemberRole.CREATOR,
+  MemberRole.ANALYTICS,
+  MemberRole.SUPPORT,
+];
+const MANAGER_ROLES = [MemberRole.OWNER, MemberRole.ADMIN];
 
 describe('OrganizationsSettingsController', () => {
-  let controller: OrganizationsSettingsController;
-  let organizationSettingsService: OrganizationSettingsService;
-  let subscriptionsService: ISubscriptionsService;
-  let mockReq: Request;
-
-  const mockOrganizationSettings = {
-    createdAt: new Date(),
-    id: testId('setting'),
-    isVoiceControlEnabled: false,
-    organizationId: testId('org'),
-    updatedAt: new Date(),
-  };
-
-  const mockSubscription = {
-    cancelAtPeriodEnd: false,
-    id: testId('subscription'),
-    isDeleted: false,
-    organizationId: testId('org'),
-    plan: 'pro',
-    status: 'active',
-    userId: testId('user'),
-  } satisfies ISubscriptionOssReadModel;
-
-  const mockEventEmitter = { emitAsync: vi.fn() };
-  const mockRoles = { assertRoles: vi.fn() };
-  const mockLoggerService = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
-
-  const mockOrganizationSettingsService = {
-    prisma: { member: { findFirst: vi.fn() } },
-    ensureForOrganization: vi.fn(),
-    findOne: vi.fn(),
-    patch: vi.fn(),
-    // Like the real one: the plain patch, then the overrides when there are any.
-    patchWithModelOverrides: vi.fn(
-      async (id: string, dto: unknown, overrides: object | null) => ({
-        ...(await mockOrganizationSettingsService.patch(id, dto)),
-        ...overrides,
-      }),
-    ),
-    prepareModelSave: vi.fn().mockResolvedValue({
-      enabledModelIds: ['model_1'],
-      overrides: null,
-    }),
-  };
-
-  const mockPublishingQuotaTiers = {
-    resolve: vi.fn().mockResolvedValue('unmetered'),
-  };
-
-  const mockBrandsService = {
-    findOne: vi.fn(),
-  };
-
-  const mockIngredientsService = {
-    findAvatarImageById: vi.fn(),
-  };
-
-  const mockAgentPolicyOverridesService = {
-    normalizeOverrides: vi.fn((settingsDto) => settingsDto),
-    validateOverrides: vi.fn().mockResolvedValue(undefined),
-  };
-
-  const mockSubscriptionsService = {
-    findOne: vi.fn(),
-  };
-
-  const mockByokService = {
-    getStatus: vi.fn().mockResolvedValue([]),
-    removeKey: vi.fn().mockResolvedValue(undefined),
-    saveKey: vi.fn().mockResolvedValue(undefined),
-    validateKey: vi.fn().mockResolvedValue({ isValid: true }),
-  };
-
-  const mockVoyagerOrgModels = {
-    onKeyRemoved: vi.fn().mockResolvedValue(undefined),
-    onKeySaved: vi.fn().mockResolvedValue(undefined),
-  };
-
-  const mockWebhookDispatchService = {
-    sendTestDelivery: vi.fn(),
-  };
-
-  /**
-   * In-memory Redis covering the commands AccessBootstrapCacheService uses, so
-   * the real cache service runs against a warmed snapshot.
-   */
-  function createInMemoryRedis() {
-    const values = new Map<string, string>();
-    const sets = new Map<string, Set<string>>();
-    const matches = (pattern: string, key: string) =>
-      new RegExp(
-        `^${pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}$`,
-      ).test(key);
-
-    return {
-      expire: vi.fn(async () => 1),
-      get: vi.fn(async (key: string) => values.get(key) ?? null),
-      sadd: vi.fn(async (key: string, member: string) => {
-        const members = sets.get(key) ?? new Set<string>();
-        members.add(member);
-        sets.set(key, members);
-        return 1;
-      }),
-      scan: vi.fn(async (_cursor: string, _match: string, pattern: string) => [
-        '0',
-        [...values.keys()].filter((key) => matches(pattern, key)),
-      ]),
-      setex: vi.fn(async (key: string, _ttl: number, value: string) => {
-        values.set(key, value);
-        return 'OK';
-      }),
-      smembers: vi.fn(async (key: string) => [...(sets.get(key) ?? [])]),
-      unlink: vi.fn(async (keys: string[]) => {
-        for (const key of keys) {
-          values.delete(key);
-          sets.delete(key);
-        }
-        return keys.length;
-      }),
-    };
-  }
-
-  let redis: ReturnType<typeof createInMemoryRedis>;
-  let accessBootstrapCacheService: AccessBootstrapCacheService;
-  const bootstrapUserId = testId('user');
-  const bootstrapSnapshot = {
-    access: {},
-    brands: [],
-    currentUser: null,
-    fleetCapabilities: null,
-    settings: { defaultAvatarIngredientId: 'avatar-before-save' },
-    streak: null,
-  } as unknown as AccessBootstrapCachePayload;
-
-  const organizationA = testId('org-a');
-  const organizationB = testId('org-b');
-
-  const memberRequest = (activeOrganizationId: string): Request =>
-    ({
-      context: { isSuperAdmin: false, organizationId: activeOrganizationId },
-    }) as Request;
-
-  const superAdminRequest = (activeOrganizationId: string): Request =>
-    ({
-      context: { isSuperAdmin: true, organizationId: activeOrganizationId },
-    }) as Request;
+  let app: INestApplication;
+  let world: OrganizationSettingsWorld;
+  let principal: AuthenticatedUser;
 
   beforeEach(async () => {
-    mockReq = {} as Request;
-    redis = createInMemoryRedis();
-
-    const module: TestingModule = await Test.createTestingModule({
+    deployment.isBilled = false;
+    world = createOrganizationSettingsWorld();
+    principal = {
+      brandId: HOME_BRAND_ID,
+      id: CALLER_USER_ID,
+      organizationId: HOME_ORG_ID,
+      userId: CALLER_USER_ID,
+    };
+    const { services } = world;
+    const moduleRef = await Test.createTestingModule({
       controllers: [OrganizationsSettingsController],
       providers: [
+        Reflector,
+        { provide: MembersService, useValue: services.members },
+        { provide: RolesGuard, useValue: services.roles },
+        { provide: OrganizationSettingsService, useValue: services.settings },
+        { provide: PublishingQuotaTierService, useValue: services.quotaTiers },
+        { provide: BrandsService, useValue: services.brands },
+        { provide: IngredientsService, useValue: services.ingredients },
         {
-          provide: LoggerService,
-          useValue: mockLoggerService,
-        },
-        {
-          provide: OrganizationSettingsService,
-          useValue: mockOrganizationSettingsService,
-        },
-        {
-          provide: PublishingQuotaTierService,
-          useValue: mockPublishingQuotaTiers,
-        },
-        {
-          provide: BrandsService,
-          useValue: mockBrandsService,
-        },
-        {
-          provide: IngredientsService,
-          useValue: mockIngredientsService,
+          provide: AgentPolicyOverridesService,
+          useValue: services.agentPolicyOverrides,
         },
         {
           provide: DefaultModelFieldsService,
-          useValue: new DefaultModelFieldsService({
-            findAvailableModels: async () => [
-              { category: 'image', key: 'provider/image' },
-              { category: 'text', key: 'provider/text' },
-            ],
-          } as never),
+          useValue: services.defaultModelFields,
         },
-        {
-          provide: AgentPolicyOverridesService,
-          useValue: mockAgentPolicyOverridesService,
-        },
-        {
-          provide: SUBSCRIPTIONS_SERVICE,
-          useValue: mockSubscriptionsService,
-        },
-        {
-          provide: ByokService,
-          useValue: mockByokService,
-        },
+        { provide: SUBSCRIPTIONS_SERVICE, useValue: services.subscriptions },
+        { provide: ByokService, useValue: services.byok },
         {
           provide: VoyagerOrgModelsService,
-          useValue: mockVoyagerOrgModels,
+          useValue: services.voyagerOrgModels,
         },
+        { provide: WebhookDispatchService, useValue: services.webhooks },
         {
-          provide: WebhookDispatchService,
-          useValue: mockWebhookDispatchService,
+          provide: AccessBootstrapCacheService,
+          useValue: services.bootstrapCache,
         },
-        AccessBootstrapCacheService,
-        { provide: EventEmitter2, useValue: mockEventEmitter },
-        { provide: RolesGuard, useValue: mockRoles },
-        {
-          provide: RedisService,
-          useValue: { getPublisher: () => redis },
-        },
+        { provide: EventEmitter2, useValue: services.events },
+        { provide: LoggerService, useValue: services.logger },
       ],
     })
       .overrideGuard(RolesGuard)
-      .useValue({ ...mockRoles, canActivate: () => true })
+      .useValue(services.roles)
       .compile();
-
-    controller = module.get<OrganizationsSettingsController>(
-      OrganizationsSettingsController,
-    );
-    organizationSettingsService = module.get<OrganizationSettingsService>(
-      OrganizationSettingsService,
-    );
-    subscriptionsService = module.get<ISubscriptionsService>(
-      SUBSCRIPTIONS_SERVICE,
-    );
-    accessBootstrapCacheService = module.get(AccessBootstrapCacheService);
-  });
-
-  afterEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it('should be defined', () => {
-    expect(controller).toBeDefined();
-  });
-
-  describe('getSettings', () => {
-    const organizationId = testId('org');
-
-    it('rejects a member addressing an organization other than their active one', async () => {
-      await expect(
-        controller.getSettings(memberRequest(organizationA), organizationB),
-      ).rejects.toMatchObject({ status: 403 });
-      expect(
-        organizationSettingsService.ensureForOrganization,
-      ).not.toHaveBeenCalled();
-    });
-
-    it('reads the URL organization for a superadmin active in another org', async () => {
-      mockOrganizationSettingsService.findOne.mockResolvedValue(
-        mockOrganizationSettings,
-      );
-
-      await controller.getSettings(
-        superAdminRequest(organizationA),
-        organizationB,
-      );
-
-      expect(organizationSettingsService.findOne).toHaveBeenCalledWith(
-        { organizationId: organizationB },
-        [],
-        { includePaidHint: true },
-      );
-      expect(
-        organizationSettingsService.ensureForOrganization,
-      ).not.toHaveBeenCalled();
-    });
-
-    it('serializes the setting returned by the canonical get-or-create policy', async () => {
-      mockOrganizationSettingsService.ensureForOrganization.mockResolvedValue(
-        mockOrganizationSettings,
-      );
-
-      const result = await controller.getSettings(
-        memberRequest(organizationId),
-        organizationId,
-      );
-
-      expect(
-        organizationSettingsService.ensureForOrganization,
-      ).toHaveBeenCalledWith(organizationId, { includePaidHint: true });
-      expect(result).toEqual({
-        ...mockOrganizationSettings,
-        hasByokKeys: false,
-        hasByokOpenrouterApiKey: false,
-        hasWebhookSecret: false,
+    app = moduleRef.createNestApplication();
+    app.use((req: Request, _res: Response, next: NextFunction) => {
+      Object.assign(req, {
+        context: {
+          isSuperAdmin: principal.isSuperAdmin === true,
+          organizationId: principal.organizationId,
+        },
+        user: principal,
       });
+      next();
+    });
+    await app.init();
+  });
+
+  afterEach(async () => {
+    await app?.close();
+  });
+
+  const http = () => request(app.getHttpServer());
+  const url = (organizationId: string, path: string) =>
+    `/organizations/${organizationId}/${path}`;
+  const read = (path: string, organizationId = HOME_ORG_ID) =>
+    http().get(url(organizationId, path));
+  const save = (body: object, organizationId = HOME_ORG_ID) =>
+    http().patch(url(organizationId, 'settings')).send(body);
+  const callerBecomes = (role: MemberRole) => {
+    world.caller.roleId = role;
+  };
+  const asSuperAdmin = () => {
+    principal = { ...principal, isSuperAdmin: true };
+  };
+  const asApiKey = (...scopes: string[]) => {
+    principal = { ...principal, isApiKey: true, scopes };
+  };
+  const joinOtherOrganization = (role: MemberRole) =>
+    world.seed('member', {
+      organizationId: OTHER_ORG_ID,
+      roleId: role,
+      userId: CALLER_USER_ID,
+    });
+  const storedSettings = () =>
+    structuredClone(world.rows('organizationSetting'));
+  const dropSettings = (organizationId: string) =>
+    Object.assign(world.settingsOf(organizationId), {
+      organizationId: 'nobody',
+    });
+
+  /** Every route that only an owner, an admin or a superadmin may call. */
+  const managerRoutes = [
+    [
+      'a webhook test',
+      (org: string) =>
+        http()
+          .post(url(org, 'settings/webhooks/test'))
+          .send({ event: 'target.published' }),
+    ],
+    ['the BYOK status', (org: string) => read('settings/byok', org)],
+    [
+      'one BYOK status',
+      (org: string) => read(`settings/byok/${ByokProvider.OPENAI}`, org),
+    ],
+    [
+      'a BYOK key check',
+      (org: string) =>
+        http()
+          .post(url(org, `settings/byok/${ByokProvider.OPENAI}/validate`))
+          .send({ apiKey: 'sk-test' }),
+    ],
+    [
+      'saving a BYOK key',
+      (org: string) =>
+        http()
+          .put(url(org, `settings/byok/${ByokProvider.OPENAI}`))
+          .send({ apiKey: 'sk-test' }),
+    ],
+    [
+      'removing a BYOK key',
+      (org: string) =>
+        http().delete(url(org, `settings/byok/${ByokProvider.OPENAI}`)),
+    ],
+    [
+      'a settings save',
+      (org: string) => save({ isVoiceControlEnabled: true }, org),
+    ],
+  ] as const;
+
+  const expectUntouched = (before: unknown) => {
+    expect(storedSettings()).toEqual(before);
+    expect(world.webhookJobs).toEqual([]);
+    expect(world.providerCalls).toEqual([]);
+    expect(world.finished).toEqual([]);
+  };
+
+  describe.each(managerRoutes)('%s', (_name, send) => {
+    it.each(ORDINARY_ROLES)('is refused to a %s member', async (role) => {
+      callerBecomes(role);
+      const before = storedSettings();
+      await send(HOME_ORG_ID).expect(403);
+      expectUntouched(before);
+    });
+
+    it.each(MANAGER_ROLES)('is open to an %s', async (role) => {
+      callerBecomes(role);
+      const response = await send(HOME_ORG_ID);
+      expect(response.status).toBeLessThan(300);
+    });
+
+    it('is refused for an organization the caller is not in', async () => {
+      const before = storedSettings();
+      await send(OTHER_ORG_ID).expect(403);
+      expectUntouched(before);
+    });
+
+    it('is refused for another organization where the caller is ordinary', async () => {
+      joinOtherOrganization(MemberRole.CREATOR);
+      const before = storedSettings();
+      await send(OTHER_ORG_ID).expect(403);
+      expectUntouched(before);
+    });
+
+    it('is refused to an API key of an owner without the admin scope', async () => {
+      asApiKey();
+      const before = storedSettings();
+      await send(HOME_ORG_ID).expect(403);
+      expectUntouched(before);
+    });
+
+    it('is refused to an API key that targets another organization', async () => {
+      joinOtherOrganization(MemberRole.OWNER);
+      asApiKey(ApiKeyScope.ADMIN);
+      const before = storedSettings();
+      await send(OTHER_ORG_ID).expect(403);
+      expectUntouched(before);
+    });
+  });
+
+  describe('reading settings', () => {
+    it('creates the settings of the active organization when missing', async () => {
+      dropSettings(HOME_ORG_ID);
+      callerBecomes(MemberRole.USER);
+      await read('settings').expect(200);
+      expect(world.settingsOf(HOME_ORG_ID)).toBeDefined();
     });
 
     it('reports secrets as set without returning them', async () => {
-      mockOrganizationSettingsService.ensureForOrganization.mockResolvedValue({
-        ...mockOrganizationSettings,
-        byokKeys: { openrouter: { apiKey: 'encrypted-provider-key' } },
+      Object.assign(world.settingsOf(HOME_ORG_ID), {
+        byokKeys: {
+          openrouter: { apiKey: EncryptionUtil.encrypt('sk-or-secret') },
+        },
         byokOpenrouterApiKey: 'encrypted-openrouter-key',
-        webhookSecret: 'signing-secret',
       });
-
-      const result = await controller.getSettings(
-        memberRequest(organizationId),
-        organizationId,
-      );
-
-      expect(result).toStrictEqual({
-        ...mockOrganizationSettings,
+      const response = await read('settings').expect(200);
+      expect(response.body.data.attributes).toMatchObject({
         hasByokKeys: true,
         hasByokOpenrouterApiKey: true,
         hasWebhookSecret: true,
       });
+      expect(response.text).not.toContain('signing secret');
+      expect(response.text).not.toContain('encrypted-openrouter-key');
+    });
+
+    it.each(['a member', 'a superadmin'])(
+      'gives %s the other organization without creating anything',
+      async (who) => {
+        if (who === 'a member') joinOtherOrganization(MemberRole.USER);
+        else asSuperAdmin();
+        const response = await read('settings', OTHER_ORG_ID).expect(200);
+        expect(response.body.data.id).toBe(`settings of ${OTHER_ORG_ID}`);
+
+        dropSettings(OTHER_ORG_ID);
+        const count = world.rows('organizationSetting').length;
+        await read('settings', OTHER_ORG_ID).expect(404);
+        expect(world.rows('organizationSetting')).toHaveLength(count);
+      },
+    );
+
+    it('refuses an organization the caller is not in', async () => {
+      await read('settings', OTHER_ORG_ID).expect(403);
+    });
+
+    it('refuses an API key that targets another organization', async () => {
+      joinOtherOrganization(MemberRole.OWNER);
+      asApiKey(ApiKeyScope.ADMIN);
+      await read('settings', OTHER_ORG_ID).expect(403);
     });
   });
 
-  describe('updateSettings', () => {
-    it.each(['owner', 'admin'])(
-      'accepts a marketplace spending change from a workspace %s',
-      async (role) => {
-        const organizationId = testId('org');
-        mockOrganizationSettingsService.prisma.member.findFirst.mockResolvedValueOnce(
-          {
-            organization: { isDeleted: false, settings: null },
-            user: { handle: 'sam', banned: false, isDeleted: false },
-            role: { key: role, isDeleted: false },
-            brands: [],
-          },
-        );
-        mockOrganizationSettingsService.ensureForOrganization.mockResolvedValue(
-          mockOrganizationSettings,
-        );
-        const change = { isMarketplaceMemberPurchaseEnabled: true };
-        mockOrganizationSettingsService.patch.mockResolvedValue({
-          ...mockOrganizationSettings,
-          ...change,
-        });
-        await controller.updateSettings(
-          {
-            context: { organizationId },
-            user: { id: 'user-1', userId: 'user-1', organizationId },
-          } as unknown as Request,
-          organizationId,
-          change,
-        );
-        expect(mockOrganizationSettingsService.patch).toHaveBeenCalledWith(
-          mockOrganizationSettings.id,
-          expect.objectContaining(change),
-        );
-      },
-    );
-
-    it('denies marketplace spending changes without a live workspace management role', async () => {
-      const organizationId = testId('org');
-      mockOrganizationSettingsService.prisma.member.findFirst.mockResolvedValueOnce(
-        {
-          organization: { isDeleted: false, settings: null },
-          user: { handle: 'sam', banned: false, isDeleted: false },
-          role: { key: 'creator', isDeleted: false },
-          brands: [{ id: 'brand' }],
-        },
-      );
-      await expect(
-        controller.updateSettings(
-          {
-            context: { isSuperAdmin: true, organizationId },
-            user: { userId: 'user-1', organizationId },
-          } as unknown as Request,
-          organizationId,
-          { isMarketplaceMemberPurchaseEnabled: true },
-        ),
-      ).rejects.toMatchObject({ status: 403 });
-      expect(mockOrganizationSettingsService.patch).not.toHaveBeenCalled();
-    });
-
-    it.each(['onboardingJourneyMissions', 'onboardingJourneyCompletedAt'])(
-      'rejects externally authored %s before creating or updating settings',
-      async (field) => {
-        await expect(
-          controller.updateSettings(mockReq, testId('org'), { [field]: null }),
-        ).rejects.toMatchObject({ status: 400 });
-        expect(
-          mockOrganizationSettingsService.ensureForOrganization,
-        ).not.toHaveBeenCalled();
-        expect(mockOrganizationSettingsService.patch).not.toHaveBeenCalled();
-      },
-    );
-
-    describe('daily publishing caps', () => {
-      const capRequest = (organizationId: string) =>
-        ({
-          context: { organizationId },
-          user: { id: 'user-1', organizationId, userId: 'user-1' },
-        }) as unknown as Request;
-
-      it('refuses a cap change from an organization that never paid', async () => {
-        mockPublishingQuotaTiers.resolve.mockResolvedValueOnce('trial');
-        const organizationId = testId('org');
-
-        await expect(
-          controller.updateSettings(
-            capRequest(organizationId),
-            organizationId,
-            {
-              quotaTwitter: 3,
-            },
-          ),
-        ).rejects.toMatchObject({ status: 400 });
-        expect(mockOrganizationSettingsService.patch).not.toHaveBeenCalled();
-      });
-
-      it.each([
-        ['credits', 'quotaInstagram', 6],
-        ['credits', 'quotaTwitter', 0],
-        ['plan', 'quotaTwitter', 26],
-        ['plan', 'quotaTiktok', 11],
-      ])('refuses %s setting %s to %i', async (tier, key, value) => {
-        mockPublishingQuotaTiers.resolve.mockResolvedValueOnce(tier);
-        const organizationId = testId('org');
-
-        await expect(
-          controller.updateSettings(
-            capRequest(organizationId),
-            organizationId,
-            {
-              [key]: value,
-            },
-          ),
-        ).rejects.toMatchObject({ status: 400 });
-        expect(mockOrganizationSettingsService.patch).not.toHaveBeenCalled();
-      });
-
-      it('saves a cap inside the plan ceiling', async () => {
-        mockPublishingQuotaTiers.resolve.mockResolvedValueOnce('plan');
-        const organizationId = testId('org');
-        mockOrganizationSettingsService.ensureForOrganization.mockResolvedValue(
-          mockOrganizationSettings,
-        );
-        mockOrganizationSettingsService.patch.mockResolvedValue({
-          ...mockOrganizationSettings,
-          quotaTwitter: 25,
-        });
-
-        await controller.updateSettings(
-          capRequest(organizationId),
-          organizationId,
-          {
-            quotaTwitter: 25,
-          },
-        );
-
-        expect(mockOrganizationSettingsService.patch).toHaveBeenCalledWith(
-          expect.anything(),
-          expect.objectContaining({ quotaTwitter: 25 }),
-        );
-      });
-    });
-
-    const organizationId = testId('org');
-    const updateDto = {
-      isVoiceControlEnabled: true,
-    };
-
-    it('starts the free trial (grants trial credits) when onboarding is skipped', async () => {
-      mockOrganizationSettingsService.ensureForOrganization.mockResolvedValue(
-        mockOrganizationSettings,
-      );
-      mockOrganizationSettingsService.patch.mockResolvedValue({
-        ...mockOrganizationSettings,
-        isFirstLogin: false,
-      });
-
-      await controller.updateSettings(
-        {
-          context: { organizationId },
-          user: { id: 'user-1', organizationId, userId: 'user-1' },
-        } as unknown as Request,
-        organizationId,
-        { isFirstLogin: false },
-      );
-
-      expect(mockEventEmitter.emitAsync).toHaveBeenCalledWith(
-        ORGANIZATION_ONBOARDING_FINISHED_EVENT,
-        { organizationId, outcome: 'skipped', userId: 'user-1' },
+  describe('saving settings', () => {
+    it('stores the change on the addressed organization only', async () => {
+      await save({ isVoiceControlEnabled: true }).expect(200);
+      expect(world.settingsOf(HOME_ORG_ID).isVoiceControlEnabled).toBe(true);
+      expect(world.settingsOf(OTHER_ORG_ID)).not.toHaveProperty(
+        'isVoiceControlEnabled',
       );
     });
 
-    it('does not announce an onboarding finish for any other settings write', async () => {
-      mockOrganizationSettingsService.ensureForOrganization.mockResolvedValue(
-        mockOrganizationSettings,
+    it('lets an admin of another organization save its settings', async () => {
+      joinOtherOrganization(MemberRole.ADMIN);
+      await save({ isVoiceControlEnabled: true }, OTHER_ORG_ID).expect(200);
+      expect(world.settingsOf(OTHER_ORG_ID).isVoiceControlEnabled).toBe(true);
+      expect(world.settingsOf(HOME_ORG_ID)).not.toHaveProperty(
+        'isVoiceControlEnabled',
       );
-      mockOrganizationSettingsService.patch.mockResolvedValue(
-        mockOrganizationSettings,
-      );
-
-      await controller.updateSettings(
-        {
-          context: { organizationId },
-          user: { id: 'user-1', organizationId, userId: 'user-1' },
-        } as unknown as Request,
-        organizationId,
-        { isFirstLogin: true, isVoiceControlEnabled: true },
-      );
-
-      expect(mockEventEmitter.emitAsync).not.toHaveBeenCalled();
     });
 
-    it('patches the setting returned by the canonical get-or-create policy', async () => {
-      mockOrganizationSettingsService.ensureForOrganization.mockResolvedValue(
-        mockOrganizationSettings,
-      );
-      mockOrganizationSettingsService.patch.mockResolvedValue({
-        ...mockOrganizationSettings,
-        ...updateDto,
-      });
+    it('lets a superadmin save an organization they are not in', async () => {
+      asSuperAdmin();
+      await save({ seatsLimit: 10 }, OTHER_ORG_ID).expect(200);
+      expect(world.settingsOf(OTHER_ORG_ID).seatsLimit).toBe(10);
+      expect(world.settingsOf(HOME_ORG_ID)).not.toHaveProperty('seatsLimit');
+    });
 
-      const result = await controller.updateSettings(
-        mockReq,
-        organizationId,
-        updateDto,
-      );
+    it('accepts an API key with the settings scope on the live role', async () => {
+      asApiKey(ApiKeyScope.ORGANIZATION_SETTINGS_WRITE);
+      await save({ isVoiceControlEnabled: true }).expect(200);
 
-      expect(
-        organizationSettingsService.ensureForOrganization,
-      ).toHaveBeenCalledWith(organizationId);
-      expect(organizationSettingsService.patch).toHaveBeenCalledWith(
-        mockOrganizationSettings.id,
-        updateDto,
-      );
-      expect(result).toEqual({
-        hasByokKeys: false,
-        hasByokOpenrouterApiKey: false,
-        hasWebhookSecret: false,
-        ...mockOrganizationSettings,
-        ...updateDto,
-        enabledModelIds: ['model_1'],
-      });
+      callerBecomes(MemberRole.CREATOR);
+      await save({ isVoiceControlEnabled: false }).expect(403);
+      expect(world.settingsOf(HOME_ORG_ID).isVoiceControlEnabled).toBe(true);
     });
 
     it('never echoes a saved webhook secret back', async () => {
-      mockOrganizationSettingsService.ensureForOrganization.mockResolvedValue(
-        mockOrganizationSettings,
-      );
-      mockOrganizationSettingsService.patch.mockResolvedValue({
-        ...mockOrganizationSettings,
+      const response = await save({
         webhookSecret: 'replacement-secret',
-      });
-
-      const result = await controller.updateSettings(
-        {
-          context: { organizationId },
-          user: { id: 'user-1', organizationId, userId: 'user-1' },
-        } as unknown as Request,
-        organizationId,
-        { webhookSecret: 'replacement-secret' } as never,
+      }).expect(200);
+      expect(world.settingsOf(HOME_ORG_ID).webhookSecret).toBe(
+        'replacement-secret',
       );
-
-      expect(result).not.toHaveProperty('webhookSecret');
-      expect(result).toHaveProperty('hasWebhookSecret', true);
+      expect(response.text).not.toContain('replacement-secret');
+      expect(response.body.data.attributes.hasWebhookSecret).toBe(true);
     });
 
-    describe('billing-controlled fields', () => {
-      const billingPatches = [
-        { subscriptionTier: 'enterprise' },
-        { seatsLimit: 999 },
-        { brandsLimit: 999 },
-      ];
-
-      it.each(billingPatches)(
-        'rejects an org owner setting %o',
-        async (billingPatch) => {
-          await expect(
-            controller.updateSettings(
-              memberRequest(organizationA),
-              organizationA,
-              { isVoiceControlEnabled: true, ...billingPatch },
-            ),
-          ).rejects.toMatchObject({ status: 400 });
-          expect(
-            mockOrganizationSettingsService.ensureForOrganization,
-          ).not.toHaveBeenCalled();
-          expect(mockOrganizationSettingsService.patch).not.toHaveBeenCalled();
-        },
-      );
-
-      it.each(billingPatches)(
-        'lets a superadmin set %o',
-        async (billingPatch) => {
-          mockOrganizationSettingsService.ensureForOrganization.mockResolvedValue(
-            mockOrganizationSettings,
-          );
-          mockOrganizationSettingsService.patch.mockResolvedValue({
-            ...mockOrganizationSettings,
-            ...billingPatch,
-          });
-
-          await controller.updateSettings(
-            superAdminRequest(organizationA),
-            organizationA,
-            billingPatch,
-          );
-
-          expect(organizationSettingsService.patch).toHaveBeenCalledWith(
-            mockOrganizationSettings.id,
-            billingPatch,
-          );
-        },
-      );
-    });
-
-    describe('release preview', () => {
-      beforeEach(() => {
-        billingConfig.hasOrganizationBilling.mockReturnValue(true);
-        mockOrganizationSettingsService.ensureForOrganization.mockResolvedValue(
-          {
-            ...mockOrganizationSettings,
-            isReleasePreviewEnabled: false,
-            moduleOverrides: { messages: true },
-          },
-        );
-        mockOrganizationSettingsService.patch.mockResolvedValue(
-          mockOrganizationSettings,
-        );
-      });
-      afterEach(() => {
-        billingConfig.hasOrganizationBilling.mockReturnValue(false);
-      });
-
-      it('refuses an owner changing release preview', async () => {
-        await expect(
-          controller.updateSettings(
-            memberRequest(organizationA),
-            organizationA,
-            { isReleasePreviewEnabled: true },
-          ),
-        ).rejects.toMatchObject({ status: 403 });
-        expect(mockOrganizationSettingsService.patch).not.toHaveBeenCalled();
-      });
-
-      it('lets a superadmin turn release preview on', async () => {
-        await controller.updateSettings(
-          superAdminRequest(organizationA),
-          organizationA,
-          { isReleasePreviewEnabled: true },
-        );
-        expect(organizationSettingsService.patch).toHaveBeenCalledWith(
-          mockOrganizationSettings.id,
-          { isReleasePreviewEnabled: true },
-        );
-      });
-
-      it('saves module visibility for an owner, released or not', async () => {
-        // A switch only hides an app; admission gates unreleased work.
-        await controller.updateSettings(
-          memberRequest(organizationA),
-          organizationA,
-          { moduleOverrides: { automation: true, messages: true } },
-        );
-        expect(organizationSettingsService.patch).toHaveBeenCalledWith(
-          mockOrganizationSettings.id,
-          { moduleOverrides: { automation: true, messages: true } },
-        );
-      });
-    });
-
-    describe('target organization', () => {
-      it('writes the URL organization when a superadmin is active in another org', async () => {
-        const organizationBSettings = {
-          ...mockOrganizationSettings,
-          id: testId('setting-b'),
-          organizationId: organizationB,
-        };
-        mockOrganizationSettingsService.ensureForOrganization.mockResolvedValue(
-          organizationBSettings,
-        );
-        mockOrganizationSettingsService.patch.mockResolvedValue(
-          organizationBSettings,
-        );
-
-        await controller.updateSettings(
-          superAdminRequest(organizationA),
-          organizationB,
-          { seatsLimit: 10 },
-        );
-
-        expect(
-          organizationSettingsService.ensureForOrganization,
-        ).toHaveBeenCalledWith(organizationB);
-        expect(
-          organizationSettingsService.ensureForOrganization,
-        ).not.toHaveBeenCalledWith(organizationA);
-        expect(organizationSettingsService.patch).toHaveBeenCalledWith(
-          organizationBSettings.id,
-          { seatsLimit: 10 },
-        );
-      });
-
-      it('rejects a member of org A patching org B', async () => {
-        await expect(
-          controller.updateSettings(
-            memberRequest(organizationA),
-            organizationB,
-            updateDto,
-          ),
-        ).rejects.toMatchObject({ status: 403 });
-        expect(
-          mockOrganizationSettingsService.ensureForOrganization,
-        ).not.toHaveBeenCalled();
-        expect(mockOrganizationSettingsService.patch).not.toHaveBeenCalled();
-      });
-
-      it('patches the active organization for a member addressing it', async () => {
-        mockOrganizationSettingsService.ensureForOrganization.mockResolvedValue(
-          mockOrganizationSettings,
-        );
-        mockOrganizationSettingsService.patch.mockResolvedValue(
-          mockOrganizationSettings,
-        );
-
-        await controller.updateSettings(
-          memberRequest(organizationA),
-          organizationA,
-          updateDto,
-        );
-
-        expect(
-          organizationSettingsService.ensureForOrganization,
-        ).toHaveBeenCalledWith(organizationA);
-      });
-    });
-
-    it('rejects invalid avatar defaults before creating missing settings', async () => {
-      mockIngredientsService.findAvatarImageById.mockResolvedValue(null);
-
-      await expect(
-        controller.updateSettings(mockReq, organizationId, {
-          defaultAvatarIngredientId: 'invalid-avatar-id',
-        }),
-      ).rejects.toThrow(
-        'Default avatar must reference an avatar image ingredient in this organization',
-      );
-
-      expect(mockIngredientsService.findAvatarImageById).toHaveBeenCalledWith(
-        'invalid-avatar-id',
-        organizationId,
-      );
-      expect(
-        organizationSettingsService.ensureForOrganization,
-      ).not.toHaveBeenCalled();
-      expect(organizationSettingsService.patch).not.toHaveBeenCalled();
-    });
-
-    describe('model changes', () => {
-      beforeEach(() => {
-        mockOrganizationSettingsService.ensureForOrganization.mockResolvedValue(
-          mockOrganizationSettings,
-        );
-      });
-
-      it('saves the overrides a toggle produces and returns the recomputed models', async () => {
-        const overrides = {
-          disabledModelKeys: ['google/veo-3'],
-          enabledModelKeys: [],
-        };
-        mockOrganizationSettingsService.prepareModelSave.mockResolvedValueOnce({
-          enabledModelIds: ['model_2'],
-          overrides,
-        });
-        mockOrganizationSettingsService.patch.mockResolvedValue(
-          mockOrganizationSettings,
-        );
-        const modelChanges = [{ isEnabled: false, modelKey: 'google/veo-3' }];
-
-        const result = await controller.updateSettings(
-          mockReq,
-          organizationId,
-          { modelChanges },
-        );
-
-        expect(
-          organizationSettingsService.prepareModelSave,
-        ).toHaveBeenCalledWith(mockOrganizationSettings, modelChanges);
-        expect(
-          organizationSettingsService.patchWithModelOverrides,
-        ).toHaveBeenCalledWith(mockOrganizationSettings.id, {}, overrides);
-        expect(result).toMatchObject({
-          disabledModelKeys: ['google/veo-3'],
-          enabledModelIds: ['model_2'],
-        });
-      });
-
-      it('saves nothing when a change is refused', async () => {
-        mockOrganizationSettingsService.prepareModelSave.mockRejectedValueOnce(
-          new BadRequestException(
-            'At least one model must remain enabled for the organization',
-          ),
-        );
-
-        await expect(
-          controller.updateSettings(mockReq, organizationId, {
-            modelChanges: [{ isEnabled: false, modelKey: 'google/veo-3' }],
-          }),
-        ).rejects.toThrow(
-          'At least one model must remain enabled for the organization',
-        );
-
-        expect(
-          organizationSettingsService.patchWithModelOverrides,
-        ).not.toHaveBeenCalled();
-        expect(organizationSettingsService.patch).not.toHaveBeenCalled();
-      });
-    });
-
-    it('refuses an unknown or mistyped default model and saves nothing', async () => {
-      mockOrganizationSettingsService.ensureForOrganization.mockResolvedValue(
-        mockOrganizationSettings,
-      );
-
-      for (const defaultModel of ['provider/gone', 'provider/image']) {
-        await expect(
-          controller.updateSettings(mockReq, testId('org'), { defaultModel }),
-        ).rejects.toMatchObject({ status: 400 });
-      }
-
-      expect(organizationSettingsService.patch).not.toHaveBeenCalled();
-    });
-
-    describe('agent policy model override delegation (#5228, #5317)', () => {
-      const organizationId = testId('org');
-
-      beforeEach(() => {
-        mockOrganizationSettingsService.ensureForOrganization.mockResolvedValue(
-          mockOrganizationSettings,
-        );
-        mockOrganizationSettingsService.patch.mockResolvedValue(
-          mockOrganizationSettings,
-        );
-      });
-
-      // Normalization and catalog-validation behavior (whitespace preserve
-      // rule, category checks, stale-override preserve rule, etc.) is unit
-      // tested against AgentPolicyOverridesService directly in
-      // agent-policy-overrides.service.spec.ts. This controller only needs to
-      // prove it wires the extracted service correctly.
-      it('normalizes the incoming settings before validating and persisting them', async () => {
-        const rawSettingsDto = {
-          agentPolicy: { thinkingModelOverride: '  provider/text-model  ' },
-        };
-        const normalizedSettingsDto = {
-          agentPolicy: { thinkingModelOverride: 'provider/text-model' },
-        };
-        mockAgentPolicyOverridesService.normalizeOverrides.mockReturnValue(
-          normalizedSettingsDto,
-        );
-
-        await controller.updateSettings(
-          mockReq,
-          organizationId,
-          rawSettingsDto,
-        );
-
-        expect(
-          mockAgentPolicyOverridesService.normalizeOverrides,
-        ).toHaveBeenCalledWith(rawSettingsDto);
-        expect(
-          mockAgentPolicyOverridesService.validateOverrides,
-        ).toHaveBeenCalledWith(
-          mockOrganizationSettings,
-          normalizedSettingsDto,
-          ['model_1'],
-        );
-        expect(organizationSettingsService.patch).toHaveBeenCalledWith(
-          mockOrganizationSettings.id,
-          normalizedSettingsDto,
-        );
-      });
-
-      it('rejects the save when override validation fails, without persisting', async () => {
-        mockAgentPolicyOverridesService.validateOverrides.mockRejectedValueOnce(
-          new BadRequestException(
-            'thinkingModelOverride "unknown/not-enabled" is not an enabled model for its category',
-          ),
-        );
-
-        await expect(
-          controller.updateSettings(mockReq, organizationId, {
-            agentPolicy: { thinkingModelOverride: 'unknown/not-enabled' },
-          }),
-        ).rejects.toMatchObject({ status: 400 });
-
-        expect(organizationSettingsService.patch).not.toHaveBeenCalled();
-      });
-    });
-  });
-
-  describe('testWebhookDelivery', () => {
-    const organizationId = testId('org');
-
-    it('queues a publish webhook test delivery for organization owners', async () => {
-      mockWebhookDispatchService.sendTestDelivery.mockResolvedValue({
-        deliveryId: 'webhook-test:org-1:target.published:abc',
-        event: 'target.published',
-        isTest: true,
-        status: 'queued',
-      });
-
-      const result = await controller.testWebhookDelivery(
-        memberRequest(organizationId),
-        organizationId,
-        { event: 'target.published' },
-      );
-
-      expect(mockWebhookDispatchService.sendTestDelivery).toHaveBeenCalledWith({
-        event: 'target.published',
-        organizationId,
-      });
-      expect(result).toEqual({
-        data: {
-          deliveryId: 'webhook-test:org-1:target.published:abc',
-          event: 'target.published',
-          isTest: true,
-          status: 'queued',
-        },
-      });
-    });
-
-    it.each(['generation.completed', 'workflow.execution.failed'] as const)(
-      'queues a %s test delivery',
-      async (event) => {
-        mockWebhookDispatchService.sendTestDelivery.mockResolvedValue({
-          deliveryId: `webhook-test:org-1:${event}:abc`,
-          event,
-          isTest: true,
-          status: 'queued',
-        });
-
-        const result = await controller.testWebhookDelivery(
-          memberRequest(organizationId),
-          organizationId,
-          { event },
-        );
-
-        expect(
-          mockWebhookDispatchService.sendTestDelivery,
-        ).toHaveBeenCalledWith({
-          event,
-          organizationId,
-        });
-        expect(result.data.event).toBe(event);
+    it.each(['onboardingJourneyMissions', 'onboardingJourneyCompletedAt'])(
+      'rejects externally written %s before anything is created',
+      async (field) => {
+        dropSettings(HOME_ORG_ID);
+        const before = storedSettings();
+        await save({ [field]: null }).expect(400);
+        expectUntouched(before);
       },
     );
 
-    it('rejects a test delivery for an organization other than the active one', async () => {
-      await expect(
-        controller.testWebhookDelivery(
-          memberRequest(organizationA),
-          organizationB,
-          { event: 'target.published' },
-        ),
-      ).rejects.toMatchObject({ status: 403 });
-      expect(
-        mockWebhookDispatchService.sendTestDelivery,
-      ).not.toHaveBeenCalled();
-    });
-  });
+    it.each([
+      { subscriptionTier: 'enterprise' },
+      { seatsLimit: 999 },
+      { brandsLimit: 999 },
+    ])('keeps %o to superadmins', async (billing) => {
+      const before = storedSettings();
+      await save({ isVoiceControlEnabled: true, ...billing }).expect(400);
+      expectUntouched(before);
 
-  describe('BYOK routes', () => {
-    it("rejects a member reading another organization's BYOK status", async () => {
-      await expect(
-        controller.getByokAllProviders(
-          memberRequest(organizationA),
-          organizationB,
-        ),
-      ).rejects.toMatchObject({ status: 403 });
-      expect(mockByokService.getStatus).not.toHaveBeenCalled();
+      asSuperAdmin();
+      await save(billing).expect(200);
+      expect(world.settingsOf(HOME_ORG_ID)).toMatchObject(billing);
     });
 
-    it('saves a superadmin BYOK key on the URL organization', async () => {
-      await controller.saveByokProviderKey(
-        superAdminRequest(organizationA),
-        organizationB,
-        ByokProvider.OPENAI,
-        { apiKey: ' sk-test ' },
-      );
+    it('keeps release preview to superadmins', async () => {
+      const before = storedSettings();
+      await save({ isReleasePreviewEnabled: true }).expect(403);
+      expectUntouched(before);
 
-      expect(mockByokService.saveKey).toHaveBeenCalledWith(
-        organizationB,
-        ByokProvider.OPENAI,
-        'sk-test',
-        undefined,
+      asSuperAdmin();
+      await save({ isReleasePreviewEnabled: true }).expect(200);
+      expect(world.settingsOf(HOME_ORG_ID).isReleasePreviewEnabled).toBe(true);
+    });
+
+    it('lets an owner hide apps, released or not', async () => {
+      const moduleOverrides = { automation: true, messages: true };
+      await save({ moduleOverrides }).expect(200);
+      expect(world.settingsOf(HOME_ORG_ID).moduleOverrides).toEqual(
+        moduleOverrides,
       );
     });
-  });
 
-  describe('updateSettings role check', () => {
-    beforeEach(() => {
-      mockRoles.assertRoles.mockReset();
-    });
+    it('announces a skipped onboarding, and nothing for other saves', async () => {
+      await save({ isFirstLogin: true }).expect(200);
+      expect(world.finished).toEqual([]);
 
-    it('changes nothing when the owner or admin check refuses the caller', async () => {
-      mockRoles.assertRoles.mockRejectedValue(new ForbiddenException());
-
-      await expect(
-        controller.updateSettings(memberRequest(organizationA), organizationA, {
-          isVoiceControlEnabled: true,
-        }),
-      ).rejects.toBeInstanceOf(ForbiddenException);
-
-      expect(mockOrganizationSettingsService.patch).not.toHaveBeenCalled();
-    });
-
-    it('runs the check with the roles superadmin, owner and admin', async () => {
-      mockRoles.assertRoles.mockResolvedValue(true);
-      mockOrganizationSettingsService.ensureForOrganization.mockResolvedValue(
-        mockOrganizationSettings,
-      );
-      mockOrganizationSettingsService.patch.mockResolvedValue(
-        mockOrganizationSettings,
-      );
-
-      await controller.updateSettings(
-        memberRequest(organizationA),
-        organizationA,
+      await save({ isFirstLogin: false }).expect(200);
+      expect(world.finished).toEqual([
         {
-          isVoiceControlEnabled: true,
+          organizationId: HOME_ORG_ID,
+          outcome: 'skipped',
+          userId: CALLER_USER_ID,
+        },
+      ]);
+    });
+
+    describe('marketplace spending', () => {
+      const change = { isMarketplaceMemberPurchaseEnabled: true };
+
+      it.each(MANAGER_ROLES)('is changed by a workspace %s', async (role) => {
+        callerBecomes(role);
+        await save(change).expect(200);
+        expect(world.settingsOf(HOME_ORG_ID)).toMatchObject(change);
+      });
+
+      it('is not opened by a platform role without a workspace management role', async () => {
+        callerBecomes(MemberRole.CREATOR);
+        world.seed('brand', {
+          assignedMemberId: world.caller.id,
+          organizationId: HOME_ORG_ID,
+        });
+        asSuperAdmin();
+        const before = storedSettings();
+        await save(change).expect(403);
+        expectUntouched(before);
+      });
+    });
+
+    describe('daily publishing caps', () => {
+      beforeEach(() => {
+        deployment.isBilled = true;
+      });
+
+      /** An organization that never paid has no subscription row. */
+      const onTier = (tier: 'trial' | 'credits' | 'plan') => {
+        if (tier === 'trial')
+          Object.assign(world.rows('subscription')[0], { isDeleted: true });
+        if (tier === 'credits') world.gated.add(HOME_ORG_ID);
+      };
+
+      it.each([
+        ['trial', { quotaTwitter: 3 }],
+        ['credits', { quotaInstagram: 6 }],
+        ['credits', { quotaTwitter: 0 }],
+        ['plan', { quotaTwitter: 26 }],
+        ['plan', { quotaTiktok: 11 }],
+      ] as const)('refuses on %s the change %o', async (tier, change) => {
+        onTier(tier);
+        const before = storedSettings();
+        await save(change).expect(400);
+        expectUntouched(before);
+      });
+
+      it('saves a cap inside the plan ceiling', async () => {
+        await save({ quotaTwitter: 25 }).expect(200);
+        expect(world.settingsOf(HOME_ORG_ID).quotaTwitter).toBe(25);
+      });
+    });
+
+    describe('default avatar', () => {
+      const avatar = (organizationId: string) => {
+        world.seed('metadata', {
+          extension: MetadataExtension.JPG,
+          id: 'metadata',
+        });
+        return world.seed('ingredient', {
+          category: 'AVATAR',
+          id: 'avatar',
+          metadataId: 'metadata',
+          organizationId,
+        });
+      };
+
+      it('accepts an avatar image of the organization', async () => {
+        avatar(HOME_ORG_ID);
+        await save({ defaultAvatarIngredientId: 'avatar' }).expect(200);
+        expect(world.settingsOf(HOME_ORG_ID).defaultAvatarIngredientId).toBe(
+          'avatar',
+        );
+      });
+
+      it('rejects one of another organization before creating settings', async () => {
+        avatar(OTHER_ORG_ID);
+        dropSettings(HOME_ORG_ID);
+        const before = storedSettings();
+        const response = await save({
+          defaultAvatarIngredientId: 'avatar',
+        }).expect(400);
+        expect(response.body.message).toContain(
+          'Default avatar must reference an avatar image ingredient',
+        );
+        expectUntouched(before);
+      });
+    });
+
+    describe('models', () => {
+      const off = (modelKey: string) => ({ isEnabled: false, modelKey });
+
+      it('stores a turned-off model and returns the models that remain', async () => {
+        const response = await save({
+          modelChanges: [off(MODEL_KEYS_BY_TYPE.image)],
+        }).expect(200);
+        expect(world.settingsOf(HOME_ORG_ID).disabledModelKeys).toEqual([
+          MODEL_KEYS_BY_TYPE.image,
+        ]);
+        expect(response.body.data.attributes.enabledModelIds).toEqual([
+          `id of ${MODEL_KEYS_BY_TYPE.otherImage}`,
+          `id of ${MODEL_KEYS_BY_TYPE.text}`,
+        ]);
+      });
+
+      it('saves nothing when the last model would be turned off', async () => {
+        const before = storedSettings();
+        await save({
+          modelChanges: [
+            off(MODEL_KEYS_BY_TYPE.image),
+            off(MODEL_KEYS_BY_TYPE.otherImage),
+            off(MODEL_KEYS_BY_TYPE.text),
+          ],
+        }).expect(400);
+        expectUntouched(before);
+      });
+
+      it.each(['provider/gone', MODEL_KEYS_BY_TYPE.image])(
+        'refuses %s as the default text model',
+        async (defaultModel) => {
+          const before = storedSettings();
+          await save({ defaultModel }).expect(400);
+          expectUntouched(before);
         },
       );
 
-      expect(mockRoles.assertRoles).toHaveBeenCalledWith(
-        expect.anything(),
-        ['superadmin', 'owner', 'admin'],
-        false,
-        {
-          allowTargetOrganizationMembership: true,
-          targetOrganizationId: organizationA,
-        },
-      );
+      it('stores a trimmed agent model override', async () => {
+        await save({
+          agentPolicy: {
+            thinkingModelOverride: `  ${MODEL_KEYS_BY_TYPE.text}  `,
+          },
+        }).expect(200);
+        expect(world.settingsOf(HOME_ORG_ID).agentPolicy).toMatchObject({
+          thinkingModelOverride: MODEL_KEYS_BY_TYPE.text,
+        });
+      });
+
+      it('refuses an override for a model the same save turns off', async () => {
+        const before = storedSettings();
+        await save({
+          agentPolicy: { thinkingModelOverride: MODEL_KEYS_BY_TYPE.text },
+          modelChanges: [off(MODEL_KEYS_BY_TYPE.text)],
+        }).expect(400);
+        expectUntouched(before);
+      });
     });
   });
 
-  describe('bootstrap snapshot invalidation (#5416)', () => {
-    async function warmBootstrapSnapshots(): Promise<void> {
-      await accessBootstrapCacheService.set(
-        bootstrapUserId,
-        organizationA,
-        bootstrapSnapshot,
-      );
-      await accessBootstrapCacheService.set(
-        bootstrapUserId,
-        organizationB,
-        bootstrapSnapshot,
-      );
-    }
-
-    async function expectOnlyOrganizationASnapshotDropped(): Promise<void> {
-      await expect(
-        accessBootstrapCacheService.get(bootstrapUserId, organizationA),
-      ).resolves.toBeNull();
-      await expect(
-        accessBootstrapCacheService.get(bootstrapUserId, organizationB),
-      ).resolves.toEqual(bootstrapSnapshot);
-    }
-
-    it('drops the saved organization bootstrap snapshot after a settings save', async () => {
-      await warmBootstrapSnapshots();
-      mockOrganizationSettingsService.ensureForOrganization.mockResolvedValue(
-        mockOrganizationSettings,
-      );
-      mockOrganizationSettingsService.patch.mockResolvedValue(
-        mockOrganizationSettings,
-      );
-
-      await controller.updateSettings(
-        memberRequest(organizationA),
-        organizationA,
-        { isVoiceControlEnabled: true },
-      );
-
-      await expectOnlyOrganizationASnapshotDropped();
-    });
-
-    it('keeps the snapshot when the settings save is rejected', async () => {
-      await warmBootstrapSnapshots();
-      mockAgentPolicyOverridesService.normalizeOverrides.mockImplementationOnce(
-        (settingsDto) => settingsDto,
-      );
-      mockOrganizationSettingsService.prepareModelSave.mockRejectedValueOnce(
-        new BadRequestException(
-          'At least one model must remain enabled for the organization',
-        ),
-      );
-
-      await expect(
-        controller.updateSettings(memberRequest(organizationA), organizationA, {
-          modelChanges: [{ isEnabled: false, modelKey: 'google/veo-3' }],
-        }),
-      ).rejects.toBeInstanceOf(BadRequestException);
-
-      await expect(
-        accessBootstrapCacheService.get(bootstrapUserId, organizationA),
-      ).resolves.toEqual(bootstrapSnapshot);
-    });
-
-    it('drops the snapshot after saving and removing a BYOK key', async () => {
-      await warmBootstrapSnapshots();
-      await controller.saveByokProviderKey(
-        memberRequest(organizationA),
-        organizationA,
-        ByokProvider.OPENAI,
-        { apiKey: 'sk-test' },
-      );
-      await expectOnlyOrganizationASnapshotDropped();
-
-      await warmBootstrapSnapshots();
-      await controller.removeByokProviderKey(
-        memberRequest(organizationA),
-        organizationA,
-        ByokProvider.OPENAI,
-      );
-      await expectOnlyOrganizationASnapshotDropped();
-    });
-
-    it('tells the Voyager model opt-in about every saved and removed key', async () => {
-      await controller.saveByokProviderKey(
-        memberRequest(organizationA),
-        organizationA,
-        ByokProvider.VOYAGER,
-        { apiKey: ' vy-test ' },
-      );
-      expect(mockVoyagerOrgModels.onKeySaved).toHaveBeenCalledWith(
-        organizationA,
-        ByokProvider.VOYAGER,
-        'vy-test',
-      );
-
-      await controller.removeByokProviderKey(
-        memberRequest(organizationA),
-        organizationA,
-        ByokProvider.VOYAGER,
-      );
-      expect(mockVoyagerOrgModels.onKeyRemoved).toHaveBeenCalledWith(
-        organizationA,
-        ByokProvider.VOYAGER,
-      );
-    });
-
-    it('drops the snapshot after recording a webhook test delivery', async () => {
-      await warmBootstrapSnapshots();
-      mockWebhookDispatchService.sendTestDelivery.mockResolvedValue({
-        deliveryId: 'webhook-test:abc',
-        event: 'target.published',
+  describe('webhook test delivery', () => {
+    it.each([
+      'target.published',
+      'generation.completed',
+      'workflow.execution.failed',
+    ])('queues a %s sample for the organization endpoint', async (event) => {
+      const response = await http()
+        .post(url(HOME_ORG_ID, 'settings/webhooks/test'))
+        .send({ event })
+        .expect(200);
+      expect(response.body.data).toMatchObject({
+        event,
         isTest: true,
         status: 'queued',
       });
-
-      await controller.testWebhookDelivery(
-        memberRequest(organizationA),
-        organizationA,
-        { event: 'target.published' },
+      expect(world.webhookJobs).toEqual([
+        expect.objectContaining({
+          endpoint: WEBHOOK_URL,
+          organizationId: HOME_ORG_ID,
+          secret: `signing secret of ${HOME_ORG_ID}`,
+        }),
+      ]);
+      expect(world.settingsOf(HOME_ORG_ID).webhookDeliveryStatus).toMatchObject(
+        { event, status: 'queued' },
       );
-
-      await expectOnlyOrganizationASnapshotDropped();
     });
   });
 
-  describe('findOneSubscription', () => {
-    const organizationId = testId('org');
+  describe('BYOK keys', () => {
+    const keyUrl = (provider: ByokProvider, organizationId = HOME_ORG_ID) =>
+      url(organizationId, `settings/byok/${provider}`);
+    const storedKeys = (organizationId = HOME_ORG_ID) =>
+      (world.settingsOf(organizationId).byokKeys ?? {}) as Record<
+        string,
+        { apiKey: string }
+      >;
 
-    it('should return organization subscription', async () => {
-      mockSubscriptionsService.findOne.mockResolvedValue(mockSubscription);
+    it('checks a trimmed key with the provider and stores it encrypted', async () => {
+      await http()
+        .put(keyUrl(ByokProvider.OPENAI))
+        .send({ apiKey: ' sk-test ' })
+        .expect(200);
+      const { apiKey } = storedKeys()[ByokProvider.OPENAI];
+      expect(apiKey).not.toContain('sk-test');
+      expect(EncryptionUtil.decrypt(apiKey)).toBe('sk-test');
+      expect(world.providerCalls).toEqual([
+        expect.objectContaining({
+          headers: { Authorization: 'Bearer sk-test' },
+        }),
+      ]);
+    });
 
-      const result = await controller.findOneSubscription(
-        mockReq,
-        organizationId,
-      );
+    it('saves a superadmin key on the addressed organization', async () => {
+      asSuperAdmin();
+      await http()
+        .put(keyUrl(ByokProvider.OPENAI, OTHER_ORG_ID))
+        .send({ apiKey: 'sk-test' })
+        .expect(200);
+      expect(storedKeys(OTHER_ORG_ID)).toHaveProperty(ByokProvider.OPENAI);
+      expect(storedKeys()).toEqual({});
+    });
 
-      expect(subscriptionsService.findOne).toHaveBeenCalledWith({
-        organizationId,
-        isDeleted: false,
+    it('requires a key', async () => {
+      await http()
+        .put(keyUrl(ByokProvider.OPENAI))
+        .send({ apiKey: '  ' })
+        .expect(400);
+      const response = await http()
+        .post(`${keyUrl(ByokProvider.OPENAI)}/validate`)
+        .send({ apiKey: '  ' })
+        .expect(200);
+      expect(response.body).toEqual({
+        error: 'API key is required',
+        isValid: false,
       });
-      expect(result).toBeDefined();
+      expect(world.providerCalls).toEqual([]);
+    });
+
+    it('opts Voyager models in with the key and out when it is removed', async () => {
+      await http()
+        .put(keyUrl(ByokProvider.VOYAGER))
+        .send({ apiKey: ' vy-test ' })
+        .expect(200);
+      expect(world.settingsOf(HOME_ORG_ID).enabledModelKeys).toEqual([
+        MODEL_KEYS_BY_TYPE.voyager,
+      ]);
+
+      await http().delete(keyUrl(ByokProvider.VOYAGER)).expect(200);
+      expect(world.settingsOf(HOME_ORG_ID).enabledModelKeys).toEqual([]);
+      expect(storedKeys()).toEqual({});
     });
   });
 
-  describe('getFleetCapabilities', () => {
-    const organizationId = testId('org');
-    const brandId = testId('brand');
+  describe('the cached bootstrap', () => {
+    beforeEach(async () => {
+      await world.warmBootstrap();
+    });
 
-    it('should return brand flag without probing managed fleet runtime', async () => {
-      mockBrandsService.findOne.mockResolvedValue({
-        id: brandId,
-        isFleetEnabled: true,
-      });
+    it.each([
+      ['a settings save', () => save({ isVoiceControlEnabled: true })],
+      [
+        'saving a BYOK key',
+        () =>
+          http()
+            .put(url(HOME_ORG_ID, `settings/byok/${ByokProvider.OPENAI}`))
+            .send({ apiKey: 'sk-test' }),
+      ],
+      [
+        'removing a BYOK key',
+        () =>
+          http().delete(
+            url(HOME_ORG_ID, `settings/byok/${ByokProvider.OPENAI}`),
+          ),
+      ],
+      [
+        'a webhook test',
+        () =>
+          http()
+            .post(url(HOME_ORG_ID, 'settings/webhooks/test'))
+            .send({ event: 'target.published' }),
+      ],
+    ])('is dropped for that organization by %s', async (_name, send) => {
+      await send().expect(200);
+      await expect(world.cachedBootstraps()).resolves.toEqual([OTHER_ORG_ID]);
+    });
 
-      const result = await controller.getFleetCapabilities(
-        mockReq,
-        organizationId,
-        brandId,
-      );
+    it('is kept when a save is rejected', async () => {
+      await save({ defaultModel: 'provider/gone' }).expect(400);
+      await expect(world.cachedBootstraps()).resolves.toEqual([
+        HOME_ORG_ID,
+        OTHER_ORG_ID,
+      ]);
+    });
+  });
 
-      expect(mockBrandsService.findOne).toHaveBeenCalledWith(
-        {
-          id: brandId,
-          organizationId,
-          isDeleted: false,
-        },
-        'none',
-      );
-      expect(result).toMatchObject({
+  describe('subscription and fleet capabilities', () => {
+    it('returns the subscription of the organization', async () => {
+      const response = await read('subscription').expect(200);
+      expect(response.body.data.id).toBe(`subscription of ${HOME_ORG_ID}`);
+    });
+
+    it('gives a superadmin the subscription of the organization named', async () => {
+      asSuperAdmin();
+      const response = await read('subscription', OTHER_ORG_ID).expect(200);
+      expect(response.body.data.id).toBe(`subscription of ${OTHER_ORG_ID}`);
+    });
+
+    it('returns the fleet flag of the brand', async () => {
+      const response = await read(
+        `brands/${HOME_BRAND_ID}/fleet-capabilities`,
+      ).expect(200);
+      expect(response.body.data.attributes).toMatchObject({
         brandEnabled: true,
-        brandId,
-        id: `fleet-capabilities:${organizationId}:${brandId}`,
-        organizationId,
+        brandId: HOME_BRAND_ID,
+        organizationId: HOME_ORG_ID,
       });
     });
 
-    it('rejects brand lookups outside the active organization', async () => {
-      await expect(
-        controller.getFleetCapabilities(
-          memberRequest(organizationA),
-          organizationB,
-          brandId,
-        ),
-      ).rejects.toMatchObject({ status: 403 });
-      expect(mockBrandsService.findOne).not.toHaveBeenCalled();
+    it('does not find a brand of another organization', async () => {
+      await read(`brands/${OTHER_BRAND_ID}/fleet-capabilities`).expect(404);
     });
+
+    it.each(['subscription', `brands/${OTHER_BRAND_ID}/fleet-capabilities`])(
+      'refuses %s of another organization, also to its member',
+      async (path) => {
+        joinOtherOrganization(MemberRole.OWNER);
+        await read(path, OTHER_ORG_ID).expect(403);
+      },
+    );
   });
 });

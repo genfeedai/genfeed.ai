@@ -3,417 +3,440 @@ import {
   IN_APP_CALLERS,
   OUTSIDE_CALLERS,
 } from '@api/action-origin/youtube-app-only.testing';
-import type { ContextEmbeddingAdmissionPrincipal } from '@api/collections/contexts/interfaces/context-embedding-write.interface';
+import type {
+  PerformanceContentItem,
+  PerformanceSummaryService,
+} from '@api/collections/content-performance/services/performance-summary.service';
+import type {
+  ContextEmbeddingAdmissionPrincipal,
+  ContextEmbeddingWriteInput,
+} from '@api/collections/contexts/interfaces/context-embedding-write.interface';
+import type { ContextEmbeddingWriteService } from '@api/collections/contexts/services/context-embedding-write.service';
+import { ContextsService } from '@api/collections/contexts/services/contexts.service';
 import { HarnessWinnerPromotionService } from '@api/services/harness/harness-winner-promotion.service';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { guardTenant } from '@api/shared/testing/guard-tenant';
+import {
+  createInMemoryPrisma,
+  createInMemoryTables,
+  type Row,
+} from '@api/shared/testing/in-memory-tables';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
-describe('HarnessWinnerPromotionService', () => {
-  const prisma = {
-    contextBase: {
-      create: vi.fn(),
-      findFirst: vi.fn(),
-    },
-    contextEntry: {
-      create: vi.fn(),
-      findMany: vi.fn(),
-    },
-  };
-  const performanceSummaryService = {
-    getWeeklySummary: vi.fn(),
-  };
-  const contextsService = {
-    addEntry: vi.fn().mockResolvedValue({ id: 'entry-1' }),
-  };
+vi.unmock('@genfeedai/prisma');
 
-  const writer = { write: vi.fn().mockResolvedValue({ id: 'entry-1' }) };
-  const principal: ContextEmbeddingAdmissionPrincipal = {
-    origin: 'CODE_OWNED_WORKFLOW',
-    provenance: {
-      organizationId: 'org-1',
-      userId: 'server-workflow-owner',
-      executionId: 'durable-execution',
-      workflowId: 'pinned-workflow',
-      workflowVersionId: 'pinned-version',
-      nodeId: 'execute',
-      actionId: 'harness.winners.promote-item',
-    },
-  };
-  let service: HarnessWinnerPromotionService;
+const NOW = new Date('2026-08-05T09:00:00.000Z');
+const DAY = 24 * 60 * 60 * 1000;
+const daysAgo = (days: number) => new Date(NOW.getTime() - days * DAY);
+const SCOPE = { brandId: 'brand-1', organizationId: 'org-1' };
+const PRINCIPAL: ContextEmbeddingAdmissionPrincipal = {
+  origin: 'CODE_OWNED_WORKFLOW',
+  provenance: {
+    actionId: 'harness.winners.promote-item',
+    executionId: 'run-1',
+    nodeId: 'execute',
+    organizationId: 'org-1',
+    userId: 'user-1',
+    workflowId: 'workflow-1',
+    workflowVersionId: 'version-1',
+  },
+};
 
-  beforeEach(() => {
-    vi.clearAllMocks();
-    service = new HarnessWinnerPromotionService(
-      prisma as never,
-      writer as never,
-      performanceSummaryService as never,
-      contextsService as never,
-    );
-  });
+type Measured = Partial<PerformanceContentItem> & {
+  data?: { authorClosedLoops: number };
+  measuredAt?: Date;
+};
 
-  async function executeAtomicWinnerBatch(
-    input: Parameters<
-      HarnessWinnerPromotionService['discoverTopPerformers']
-    >[0],
-  ) {
-    const discovery = await service.discoverTopPerformers(input);
-    const results = [];
-    for (const candidate of discovery.items) {
-      results.push(
-        await service.promoteTopPerformer(
-          input.organizationId,
-          discovery.contextBaseId,
-          candidate,
-          principal,
-        ),
-      );
-    }
-    return {
-      contextBaseId: discovery.contextBaseId,
-      promoted: results.reduce((total, result) => total + result.promoted, 0),
-      skipped:
-        discovery.skipped +
-        results.reduce((total, result) => total + result.skipped, 0),
-    };
-  }
-
-  it('looks back thirty days, not the weekly default, for measured posts', async () => {
-    const now = Date.UTC(2026, 11, 4, 9);
-    vi.useFakeTimers();
-    vi.setSystemTime(now);
-    try {
-      performanceSummaryService.getWeeklySummary.mockResolvedValue({
-        topPerformers: [],
+/**
+ * The real promotion on fake tables. The ranking of measured posts and the
+ * embedding of an entry have their own specs and are stand-ins here.
+ */
+function createWorld(...posts: Measured[]) {
+  const tables = createInMemoryTables();
+  const prisma = asPrismaService(
+    createInMemoryPrisma(tables, { onQuery: guardTenant }) as object,
+  );
+  const principals: unknown[] = [];
+  const writer = {
+    write: async ({
+      contextBaseId,
+      dto,
+      organizationId,
+      principal,
+    }: ContextEmbeddingWriteInput) => {
+      principals.push(principal);
+      return tables.insert('contextEntry', {
+        contextBaseId,
+        data: { ...dto },
+        organizationId,
       });
-      prisma.contextBase.findFirst.mockResolvedValue({ id: 'ctx-1' });
-
-      await service.discoverTopPerformers({
-        brandId: 'brand-1',
-        organizationId: 'org-1',
-      });
-
-      expect(performanceSummaryService.getWeeklySummary).toHaveBeenCalledWith(
-        'org-1',
-        'brand-1',
-        expect.objectContaining({
-          startDate: new Date(Date.UTC(2026, 10, 4, 9)),
-        }),
-      );
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it.each([
-    ['no measured post in the window', [], 'no_measured_posts_in_window'],
-    [
-      'only posts with no usable text',
-      [{ description: '', platform: 'twitter', postId: 'post-1', title: '' }],
-      'no_usable_content',
-    ],
-  ])(
-    'names why a brand with %s has nothing to promote',
-    async (_name, topPerformers, reason) => {
-      performanceSummaryService.getWeeklySummary.mockResolvedValue({
-        topPerformers,
-      });
-      prisma.contextBase.findFirst.mockResolvedValue({ id: 'ctx-1' });
-
-      const discovery = await service.discoverTopPerformers({
-        brandId: 'brand-1',
-        organizationId: 'org-1',
-      });
-
-      expect(discovery.items).toEqual([]);
-      expect(discovery.reason).toBe(reason);
     },
+  } as unknown as ContextEmbeddingWriteService;
+  const logger = createMockLogger();
+  const service = new HarnessWinnerPromotionService(
+    prisma,
+    writer,
+    {
+      getWeeklySummary: async (
+        organizationId: string,
+        brandId: string,
+        { startDate, topN }: { startDate: Date; topN: number },
+      ) => ({
+        topPerformers:
+          organizationId === 'org-1' && brandId === 'brand-1'
+            ? posts
+                .filter(({ measuredAt = NOW }) => measuredAt >= startDate)
+                .slice(0, topN)
+            : [],
+      }),
+    } as unknown as PerformanceSummaryService,
+    new ContextsService(
+      prisma,
+      logger,
+      {} as unknown as ConstructorParameters<typeof ContextsService>[2],
+      writer,
+    ),
   );
 
-  it('creates a winners context base and promotes unique top performers', async () => {
-    performanceSummaryService.getWeeklySummary.mockResolvedValue({
-      topPerformers: [
-        {
-          description: '',
-          engagementRate: 4.2,
-          platform: 'twitter',
-          postId: 'post-1',
-          title: 'Ship the OS, not another wrapper.',
-        },
-        {
-          description: '',
-          engagementRate: 4.1,
-          platform: 'twitter',
-          postId: 'post-1',
-          title: 'Ship the OS, not another wrapper.',
-        },
-      ],
-    });
-    prisma.contextBase.findFirst.mockResolvedValue(null);
-    prisma.contextBase.create.mockResolvedValue({ id: 'ctx-1' });
-    prisma.contextEntry.findMany.mockResolvedValue([]);
-    prisma.contextEntry.create.mockResolvedValue({ id: 'entry-1' });
-
-    const result = await executeAtomicWinnerBatch({
-      brandId: 'brand-1',
-      organizationId: 'org-1',
-      limit: 5,
-    });
-
-    expect(prisma.contextBase.create).toHaveBeenCalled();
-    expect(contextsService.addEntry).toHaveBeenCalledTimes(1);
-    expect(contextsService.addEntry).toHaveBeenCalledWith(
-      'ctx-1',
-      expect.objectContaining({
-        content: expect.stringContaining('Ship the OS'),
-        metadata: expect.objectContaining({
-          kind: 'performance_winner',
-          postId: 'post-1',
-        }),
-      }),
-      'org-1',
-      undefined,
-      principal,
-    );
-    expect(result).toEqual({
-      contextBaseId: 'ctx-1',
-      promoted: 1,
-      skipped: 1,
-    });
-  });
-
-  it('skips when the performer has no text', async () => {
-    performanceSummaryService.getWeeklySummary.mockResolvedValue({
-      topPerformers: [{ engagementRate: 9, postId: 'post-empty' }],
-    });
-    prisma.contextBase.findFirst.mockResolvedValue({ id: 'ctx-1' });
-    prisma.contextEntry.findMany.mockResolvedValue([]);
-
-    const result = await executeAtomicWinnerBatch({
-      brandId: 'brand-1',
-      organizationId: 'org-1',
-    });
-
-    expect(prisma.contextEntry.create).not.toHaveBeenCalled();
-    expect(result.promoted).toBe(0);
-    expect(result.skipped).toBe(1);
-  });
-
-  it('prefers high-conversation X posts over like-farming when promoting', async () => {
-    performanceSummaryService.getWeeklySummary.mockResolvedValue({
-      topPerformers: [
-        {
-          comments: 0,
-          description: '',
-          engagementRate: 12,
-          likes: 500,
-          platform: 'twitter',
-          postId: 'like-farm',
-          saves: 0,
-          shares: 0,
-          title: 'Like farm post with huge vanity likes',
-          views: 10_000,
-        },
-        {
-          comments: 40,
-          description: '',
-          engagementRate: 3,
-          likes: 20,
-          platform: 'twitter',
-          postId: 'conversation',
-          saves: 15,
-          shares: 8,
-          title: 'Conversation magnet with real replies',
-          views: 5000,
-        },
-      ],
-    });
-    prisma.contextBase.findFirst.mockResolvedValue({ id: 'ctx-1' });
-    prisma.contextEntry.findMany.mockResolvedValue([]);
-
-    await executeAtomicWinnerBatch({
-      brandId: 'brand-1',
-      organizationId: 'org-1',
-      limit: 1,
-    });
-
-    expect(contextsService.addEntry).toHaveBeenCalledTimes(1);
-    expect(contextsService.addEntry).toHaveBeenCalledWith(
-      'ctx-1',
-      expect.objectContaining({
-        content: expect.stringContaining('Conversation magnet'),
-        metadata: expect.objectContaining({ postId: 'conversation' }),
-      }),
-      'org-1',
-      undefined,
-      principal,
-    );
-  });
-
-  it('ranks author closed loops above raw likes via the Heavy Ranker weight', async () => {
-    performanceSummaryService.getWeeklySummary.mockResolvedValue({
-      topPerformers: [
-        {
-          comments: 5,
-          data: { authorClosedLoops: 0 },
-          description: '',
-          engagementRate: 10,
-          likes: 500,
-          platform: 'twitter',
-          postId: 'like-heavy',
-          saves: 2,
-          shares: 2,
-          title: 'Like-heavy post nobody talked back to',
-          views: 10_000,
-        },
-        {
-          comments: 6,
-          data: { authorClosedLoops: 4 },
-          description: '',
-          engagementRate: 2,
-          likes: 30,
-          platform: 'twitter',
-          postId: 'looped',
-          saves: 3,
-          shares: 1,
-          title: 'Loop-rich post where the author kept replying',
-          views: 10_000,
-        },
-      ],
-    });
-    prisma.contextBase.findFirst.mockResolvedValue({ id: 'ctx-1' });
-    prisma.contextEntry.findMany.mockResolvedValue([]);
-
-    await executeAtomicWinnerBatch({
-      brandId: 'brand-1',
-      organizationId: 'org-1',
-      limit: 1,
-    });
-
-    expect(contextsService.addEntry).toHaveBeenCalledTimes(1);
-    expect(contextsService.addEntry).toHaveBeenCalledWith(
-      'ctx-1',
-      expect.objectContaining({
-        content: expect.stringContaining('Loop-rich post'),
-        metadata: expect.objectContaining({ postId: 'looped' }),
-      }),
-      'org-1',
-      undefined,
-      principal,
-    );
-  });
-
-  describe('listPromotedWinners', () => {
-    it('returns [] without creating a context base when the brand has no winners history', async () => {
-      prisma.contextBase.findFirst.mockResolvedValue(null);
-
-      const result = await service.listPromotedWinners({
-        brandId: 'brand-1',
-        from: new Date('2026-08-01T00:00:00.000Z'),
+  return {
+    addBase: (values: Row = {}, purpose = 'harness-performance-winners') =>
+      tables.insert('contextBase', {
+        data: { brandId: 'brand-1', purpose },
         organizationId: 'org-1',
-        to: new Date('2026-08-07T23:59:59.999Z'),
-      });
-
-      expect(result).toEqual([]);
-      expect(prisma.contextBase.create).not.toHaveBeenCalled();
-      expect(prisma.contextEntry.findMany).not.toHaveBeenCalled();
-    });
-
-    it('scopes the read by organization and returns only entries inside the window, sorted by engagement', async () => {
-      prisma.contextBase.findFirst.mockResolvedValue({ id: 'ctx-1' });
-      prisma.contextEntry.findMany.mockResolvedValue([
-        {
-          data: {
-            content:
-              'Winning post on twitter (4.20% engagement): In window, lower score',
-            metadata: {
-              engagementRate: 4.2,
-              platform: 'twitter',
-              postId: 'post-1',
-              promotedAt: '2026-08-03T00:00:00.000Z',
-            },
-          },
-        },
-        {
-          data: {
-            content:
-              'Winning post on tiktok (9.10% engagement): In window, higher score',
-            metadata: {
-              engagementRate: 9.1,
-              platform: 'tiktok',
-              postId: 'post-2',
-              promotedAt: '2026-08-05T00:00:00.000Z',
-            },
-          },
-        },
-        {
-          data: {
-            content:
-              'Winning post on instagram (7.00% engagement): Outside the window',
-            metadata: {
-              engagementRate: 7,
-              platform: 'instagram',
-              postId: 'post-3',
-              promotedAt: '2026-07-01T00:00:00.000Z',
-            },
-          },
-        },
-      ]);
-
-      const result = await service.listPromotedWinners({
-        brandId: 'brand-1',
-        from: new Date('2026-08-01T00:00:00.000Z'),
+        ...values,
+      }),
+    /** A winner from before, promoted on this day. */
+    addWinner: (base: Row, content: string, metadata: Row, values: Row = {}) =>
+      tables.insert('contextEntry', {
+        contextBaseId: base.id,
+        createdAt: NOW,
+        data: { content, metadata },
         organizationId: 'org-1',
-        to: new Date('2026-08-07T23:59:59.999Z'),
-      });
-
-      expect(prisma.contextEntry.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({
-            contextBaseId: 'ctx-1',
-            isDeleted: false,
-            organizationId: 'org-1',
-          }),
-        }),
-      );
-      expect(result).toEqual([
-        expect.objectContaining({ platform: 'tiktok', postId: 'post-2' }),
-        expect.objectContaining({ platform: 'twitter', postId: 'post-1' }),
-      ]);
-    });
-  });
-
-  it.each([
-    ...OUTSIDE_CALLERS.map(
-      ([name, origin]) => [name, origin, ['tiktok']] as const,
-    ),
-    ...IN_APP_CALLERS.map(
-      ([name, origin]) => [name, origin, ['youtube', 'tiktok']] as const,
-    ),
-  ])('lists the winners %s may see', async (_caller, origin, expected) => {
-    prisma.contextBase.findFirst.mockResolvedValue({ id: 'ctx-1' });
-    prisma.contextEntry.findMany.mockResolvedValue(
-      [
-        ['youtube', 9],
-        ['tiktok', 4],
-      ].map(([platform, engagementRate]) => ({
-        data: {
-          content: `Winning post on ${platform}`,
-          metadata: {
-            engagementRate,
-            platform,
-            postId: `post-${platform}`,
-            promotedAt: '2026-08-03T00:00:00.000Z',
-          },
-        },
-      })),
-    );
-    const winners = await runWithActionOrigin(origin, () =>
+        ...values,
+      }),
+    bases: () => tables.table('contextBase'),
+    discover: (values: { limit?: number; platform?: string } = {}) =>
+      service.discoverTopPerformers({ ...SCOPE, ...values }),
+    list: (values = {}) =>
       service.listPromotedWinners({
-        brandId: 'brand-1',
-        from: new Date('2026-08-01T00:00:00.000Z'),
-        organizationId: 'org-1',
-        to: new Date('2026-08-07T23:59:59.999Z'),
+        ...SCOPE,
+        from: daysAgo(7),
+        to: NOW,
+        ...values,
       }),
+    principals,
+    /** Finds the winners and promotes each, as the workflow does. */
+    promote: async (values: { limit?: number; platform?: string } = {}) => {
+      const found = await service.discoverTopPerformers({
+        ...SCOPE,
+        ...values,
+      });
+      let promoted = 0;
+      let { skipped } = found;
+      for (const candidate of found.items) {
+        const result = await service.promoteTopPerformer(
+          'org-1',
+          found.contextBaseId,
+          candidate,
+          PRINCIPAL,
+        );
+        promoted += result.promoted;
+        skipped += result.skipped;
+      }
+      return { promoted, skipped };
+    },
+    winners: () => tables.table('contextEntry').map(({ data }) => data as Row),
+  };
+}
+
+const post = (postId: string, values: Measured = {}): Measured => ({
+  engagementRate: 4,
+  platform: 'instagram',
+  postId,
+  title: `Title of ${postId}`,
+  ...values,
+});
+const promotedIds = ({ winners }: ReturnType<typeof createWorld>) =>
+  winners().map(({ metadata }) => (metadata as Row).postId);
+
+describe('HarnessWinnerPromotionService', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  describe('promoting', () => {
+    it('stores a winner for the brand, with where it came from', async () => {
+      const world = createWorld(
+        post('post-1', { engagementRate: 4.2, origin: 'imported' }),
+      );
+
+      await expect(world.promote()).resolves.toEqual({
+        promoted: 1,
+        skipped: 0,
+      });
+
+      expect(world.bases()).toMatchObject([
+        {
+          data: {
+            brandId: 'brand-1',
+            isActive: true,
+            purpose: 'harness-performance-winners',
+            type: 'content_library',
+          },
+          organizationId: 'org-1',
+          sourceBrandId: 'brand-1',
+        },
+      ]);
+      expect(world.winners()).toEqual([
+        {
+          content:
+            'Winning post on instagram (imported from your account) (4.20% engagement): Title of post-1',
+          metadata: {
+            engagementRate: 4.2,
+            kind: 'performance_winner',
+            origin: 'imported',
+            platform: 'instagram',
+            postId: 'post-1',
+            promotedAt: NOW.toISOString(),
+            source: expect.any(String),
+          },
+          relevanceWeight: 1,
+        },
+      ]);
+      expect(world.principals).toEqual([PRINCIPAL]);
+    });
+
+    it('adds each winner once, also over several runs', async () => {
+      const world = createWorld(
+        post('post-1'),
+        post('post-1', { title: 'Another day of it' }),
+        post('post-2', { title: 'Title of post-1' }),
+        post('post-3'),
+      );
+
+      await expect(world.promote()).resolves.toEqual({
+        promoted: 2,
+        skipped: 2,
+      });
+      await expect(world.promote()).resolves.toEqual({
+        promoted: 0,
+        skipped: 4,
+      });
+
+      expect(promotedIds(world)).toEqual(['post-1', 'post-3']);
+      expect(world.bases()).toHaveLength(1);
+    });
+
+    it('does not touch the winners of others, or a deleted list', async () => {
+      const world = createWorld(post('post-1'));
+      const others = [
+        world.addBase({ organizationId: 'org-2' }),
+        world.addBase({ isDeleted: true }),
+        world.addBase({
+          data: { brandId: 'brand-2', purpose: 'harness-performance-winners' },
+        }),
+        world.addBase({}, 'something-else'),
+      ];
+
+      const { contextBaseId } = await world.discover();
+
+      expect(others.map(({ id }) => id)).not.toContain(contextBaseId);
+      expect(world.bases()).toHaveLength(5);
+    });
+
+    it('looks back thirty days', async () => {
+      const world = createWorld(
+        post('recent', { measuredAt: daysAgo(30) }),
+        post('old', { measuredAt: daysAgo(31) }),
+      );
+
+      await world.promote();
+
+      expect(promotedIds(world)).toEqual(['recent']);
+    });
+
+    it.each<[string, Measured[], string]>([
+      ['nothing was measured', [], 'no_measured_posts_in_window'],
+      [
+        'no post has text',
+        [post('post-1', { description: ' ', title: '' })],
+        'no_usable_content',
+      ],
+    ])('says why there is no winner when %s', async (_case, posts, reason) => {
+      await expect(createWorld(...posts).discover()).resolves.toMatchObject({
+        items: [],
+        reason,
+        skipped: posts.length,
+      });
+    });
+
+    it('can be limited to a platform and to a number', async () => {
+      const world = createWorld(
+        post('post-1'),
+        post('post-2', { platform: 'TikTok' }),
+      );
+
+      const { items } = await world.discover({ platform: 'tiktok' });
+      expect(items.map(({ item }) => item.postId)).toEqual(['post-2']);
+
+      await expect(world.promote({ limit: 1 })).resolves.toEqual({
+        promoted: 1,
+        skipped: 0,
+      });
+      expect(promotedIds(world)).toEqual(['post-1']);
+    });
+
+    it('cuts a long text', async () => {
+      const world = createWorld(
+        post('post-1', { description: 'x'.repeat(500), title: '' }),
+      );
+
+      await world.promote();
+
+      expect(String(world.winners()[0].content).match(/x+$/)?.[0]).toHaveLength(
+        400,
+      );
+    });
+  });
+
+  describe('the order of posts on X', () => {
+    const onX = (postId: string, values: Measured) =>
+      post(postId, {
+        comments: 0,
+        likes: 0,
+        platform: 'twitter',
+        saves: 0,
+        shares: 0,
+        views: 10_000,
+        ...values,
+      });
+    const order = async (...posts: Measured[]) =>
+      (await createWorld(...posts).discover()).items.map(
+        ({ item }) => item.postId,
+      );
+
+    it('puts conversation above likes', async () => {
+      await expect(
+        order(
+          onX('liked', { engagementRate: 12, likes: 500 }),
+          onX('discussed', {
+            comments: 40,
+            engagementRate: 3,
+            likes: 20,
+            saves: 15,
+            shares: 8,
+            views: 5000,
+          }),
+        ),
+      ).resolves.toEqual(['discussed', 'liked']);
+    });
+
+    it('puts answers by the author above likes', async () => {
+      await expect(
+        order(
+          onX('liked', { comments: 5, likes: 500, saves: 2, shares: 2 }),
+          onX('answered', {
+            comments: 6,
+            data: { authorClosedLoops: 4 },
+            likes: 30,
+            saves: 3,
+            shares: 1,
+          }),
+        ),
+      ).resolves.toEqual(['answered', 'liked']);
+    });
+
+    it('puts X first, and leaves other platforms by engagement', async () => {
+      await expect(
+        order(
+          post('low', { engagementRate: 1 }),
+          post('high', { engagementRate: 9 }),
+          onX('on-x', { likes: 1 }),
+        ),
+      ).resolves.toEqual(['on-x', 'high', 'low']);
+      await expect(
+        order(
+          post('first', { engagementRate: 1 }),
+          post('second', { engagementRate: 9 }),
+        ),
+      ).resolves.toEqual(['first', 'second']);
+    });
+  });
+
+  describe('listing', () => {
+    const on = (days: number, values: Row = {}) => ({
+      platform: 'tiktok',
+      promotedAt: daysAgo(days).toISOString(),
+      ...values,
+    });
+
+    it('returns the winners of the period, the best first', async () => {
+      const world = createWorld();
+      const base = world.addBase();
+      world.addWinner(base, 'Good', on(2, { engagementRate: 4 }));
+      world.addWinner(base, 'Best', on(0, { engagementRate: 9, postId: 'p' }));
+      world.addWinner(base, 'Unknown', on(7));
+      world.addWinner(base, 'Too old', on(8, { engagementRate: 9 }));
+      world.addWinner(base, 'Not yet', on(-1, { engagementRate: 9 }));
+      world.addWinner(base, 'No date', { engagementRate: 9 });
+      world.addWinner(base, '', on(1));
+      world.addWinner(base, 'Deleted', on(1), { isDeleted: true });
+
+      const winners = await world.list();
+
+      expect(winners.map(({ content }) => content)).toEqual([
+        'Best',
+        'Good',
+        'Unknown',
+      ]);
+      expect(winners[0]).toEqual({
+        content: 'Best',
+        engagementRate: 9,
+        platform: 'tiktok',
+        postId: 'p',
+        promotedAt: NOW.toISOString(),
+      });
+      await expect(world.list({ limit: 1 })).resolves.toHaveLength(1);
+    });
+
+    it.each<[string, Row]>([
+      ['another organization', { organizationId: 'org-2' }],
+      ['another brand', { brandId: 'brand-2' }],
+    ])(
+      'shows nothing to %s, and creates no list for it',
+      async (_case, scope) => {
+        const world = createWorld();
+        world.addWinner(world.addBase(), 'Good', on(1));
+
+        await expect(world.list(scope)).resolves.toEqual([]);
+        expect(world.bases()).toHaveLength(1);
+      },
     );
-    expect(winners.map((winner) => winner.platform)).toEqual(expected);
+
+    it.each([
+      ...OUTSIDE_CALLERS.map(
+        ([name, origin]) => [name, origin, ['tiktok']] as const,
+      ),
+      ...IN_APP_CALLERS.map(
+        ([name, origin]) => [name, origin, ['youtube', 'tiktok']] as const,
+      ),
+    ])('shows what %s may see', async (_caller, origin, expected) => {
+      const world = createWorld();
+      const base = world.addBase();
+      world.addWinner(
+        base,
+        'Video',
+        on(1, { engagementRate: 9, platform: 'youtube' }),
+      );
+      world.addWinner(base, 'Clip', on(1, { engagementRate: 4 }));
+
+      const winners = await runWithActionOrigin(origin, () => world.list());
+
+      expect(winners.map(({ platform }) => platform)).toEqual(expected);
+    });
   });
 });

@@ -272,8 +272,11 @@ describe('AgentCampaignNewPage', () => {
     fireEvent.change(screen.getByLabelText(/Credits/), {
       target: { value: '250' },
     });
+    const hint = 'Select at least one agent for a blank Program.';
+    expect(await screen.findByText(hint)).toBeInTheDocument();
     expect(createButton()).toBeDisabled();
     await user.click(await existingAgent());
+    expect(screen.queryByText(hint)).toBeNull();
 
     await user.click(createButton());
 
@@ -311,6 +314,26 @@ describe('AgentCampaignNewPage', () => {
     expect(screen.getByLabelText(/Brief/)).toHaveValue(
       getAgentProgramTemplate('creator-studio')?.description,
     );
+  });
+
+  it('creates one Program from an impatient double click', async () => {
+    const user = userEvent.setup();
+    let showList: () => void = () => undefined;
+    openPage(`${NEW_PROGRAM}?template=creator-studio`);
+    await existingAgent();
+    setStartDate();
+    world.server.listGate = new Promise((resolve) => {
+      showList = resolve;
+    });
+
+    const button = createButton();
+    await user.dblClick(button);
+    await waitFor(() => expect(world.server.programs).toHaveLength(1));
+    expect(button).toBeDisabled();
+
+    showList();
+    await waitFor(() => expect(window.location.pathname).not.toBe(NEW_PROGRAM));
+    expect(world.server.programs).toHaveLength(1);
   });
 
   it('stays on the filled-in form when the Program cannot be created', async () => {

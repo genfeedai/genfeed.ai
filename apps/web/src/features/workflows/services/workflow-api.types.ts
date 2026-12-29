@@ -224,6 +224,10 @@ export interface ExecutionResult {
 export interface ExecutionOutput {
   category: string;
   id: string;
+  /** The run made it and someone deleted it since. */
+  isDeleted: boolean;
+  /** The steps that returned it. Empty for media only linked to the run. */
+  nodeIds: string[];
 }
 
 export interface WorkflowCreditsEstimate {

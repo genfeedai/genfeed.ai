@@ -1,1497 +1,788 @@
 import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
 import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
-import { rowsMatchingPlatformWhere } from '@api/action-origin/youtube-rows.testing';
-import type { BrandsService } from '@api/collections/brands/services/brands.service';
-import type { MembersService } from '@api/collections/members/services/members.service';
-import { ORGANIZATION_ONBOARDING_FINISHED_EVENT } from '@api/collections/organizations/constants/organization-events.constants';
-import type { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
-import type { SettingsService } from '@api/collections/settings/services/settings.service';
-import { UsersController } from '@api/collections/users/controllers/users.controller';
-import { UsersRelationshipsController } from '@api/collections/users/controllers/users-relationships.controller';
+import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
+import {
+  ACCOUNT_USER_ID,
+  ACTIVE_ORG_ID,
+  ASSIGNED_BRAND_ID,
+  createUsersAccountWorld,
+  IMAGE_MODEL_KEY,
+  OTHER_USER_ID,
+  SECOND_ORG_BRAND_ID,
+  SECOND_ORG_ID,
+  UNASSIGNED_BRAND_ID,
+  type UsersAccountWorld,
+} from '@api/collections/users/controllers/users-account.world.testing';
 import { UpdateUserDto } from '@api/collections/users/dto/update-user.dto';
-import { UserOnboardingCompletionService } from '@api/collections/users/services/user-onboarding-completion.service';
-import type { UsersService } from '@api/collections/users/services/users.service';
-import type { AccessBootstrapCacheService } from '@api/common/services/access-bootstrap-cache.service';
-import type { BetterAuthIdentityCacheService } from '@api/common/services/better-auth-identity-cache.service';
-import type { MembershipAccessCacheService } from '@api/common/services/membership-access-cache.service';
-import type { RequestContextCacheService } from '@api/common/services/request-context-cache.service';
-import { UserAccessCacheService } from '@api/common/services/user-access-cache.service';
 import { ValidationPipe } from '@api/helpers/pipes/validation.pipe';
-import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
-import { brandAccessFixture } from '@api/shared/testing/brand-access.fixture';
-import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
-import type { ISubscriptionsService } from '@genfeedai/contracts/interfaces/billing';
-import { testId } from '@helpers/testing/test-id.helper';
-import { createMockLogger } from '@libs/logger/logger.mock';
+import type { Row } from '@api/shared/testing/in-memory-tables';
+import { MemberRole } from '@genfeedai/contracts';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
-import { assertTenantScopedQuery } from '@libs/prisma/tenant-guard';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 
+vi.unmock('@genfeedai/prisma');
+
+const deployment = vi.hoisted(() => ({ isCloud: true }));
+vi.mock('@genfeedai/config', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@genfeedai/config')>()),
+  isCloudDeployment: () => deployment.isCloud,
+}));
+
+const ALL_CACHES = ['request', 'bootstrap', 'identity', 'membership'];
+
+type Request = Parameters<UsersAccountWorld['controller']['findMe']>[0];
+type Body<M extends 'updateMe' | 'updateOnboardingStatus'> = Parameters<
+  UsersAccountWorld['controller'][M]
+>[M extends 'updateMe' ? 2 : 3];
+type SettingsBody = Parameters<
+  UsersAccountWorld['relationships']['updateMeSettings']
+>[2];
+
 describe('UsersController', () => {
-  let controller: UsersController;
-  let relationshipsController: UsersRelationshipsController;
-  let usersService: Record<string, ReturnType<typeof vi.fn>>;
-  let settingsService: Record<string, ReturnType<typeof vi.fn>>;
-  let brandsService: Record<
-    | 'clearBrandSelectionForUser'
-    | 'findAll'
-    | 'findOne'
-    | 'findOneSelect'
-    | 'selectBrandForUser',
-    ReturnType<typeof vi.fn>
-  > & {
-    brandAccessService: ReturnType<typeof brandAccessFixture>;
-  };
-  let organizationsService: Record<string, ReturnType<typeof vi.fn>>;
-  let subscriptionsService: Record<string, ReturnType<typeof vi.fn>>;
-  let membersService: Record<string, ReturnType<typeof vi.fn>>;
-  let filesClientService: Record<string, ReturnType<typeof vi.fn>>;
-  let requestContextCacheService: Record<string, ReturnType<typeof vi.fn>>;
-  let accessBootstrapCacheService: Record<string, ReturnType<typeof vi.fn>>;
-  let betterAuthIdentityCacheService: Record<string, ReturnType<typeof vi.fn>>;
-  let notificationPreferenceService: Record<string, ReturnType<typeof vi.fn>>;
-  let serverFunnelCaptureService: Record<string, ReturnType<typeof vi.fn>>;
-  let eventEmitter: { emitAsync: ReturnType<typeof vi.fn> };
-
-  const userId = testId('user');
-  const orgId = userId;
-  const settingsId = userId;
-
-  const mockUser = {
-    id: 'user_subject_123',
-    organizationId: orgId,
-    userId: userId,
-  } as never;
-
-  const mockRequest = {
-    get: vi.fn().mockReturnValue('localhost'),
-    headers: {},
-    path: '/users',
-    protocol: 'https',
-  } as never;
-
-  const mockLogger = createMockLogger();
-
-  const defaultModelFields = { validate: vi.fn() };
+  let t: UsersAccountWorld;
+  let user: AuthenticatedUser;
+  let superAdmin: AuthenticatedUser;
+  let request: Request;
 
   beforeEach(() => {
-    usersService = {
-      findAll: vi.fn(),
-      findOne: vi.fn(),
-      findOneSelect: delegateFindOneSelect(),
-      hasOnboardingField: vi.fn(),
-      patch: vi.fn(),
-      updateAdminProfile: vi.fn(),
-      resetOnboarding: vi.fn(),
-      patchAll: vi.fn().mockResolvedValue({ modifiedCount: 1 }),
-      recordSignupAttribution: vi.fn().mockResolvedValue(true),
-    };
-    settingsService = {
-      findOne: vi.fn(),
-      findOneSelect: delegateFindOneSelect(),
-      patch: vi.fn(),
-      patchWithFavoriteWorkflowIds: vi.fn(),
-      withLiveFavoriteWorkflowIds: vi
-        .fn()
-        .mockImplementation(async (settings: unknown) => settings),
-    };
-    brandsService = {
-      brandAccessService: brandAccessFixture(),
-      clearBrandSelectionForUser: vi.fn(),
-      findAll: vi.fn(),
-      findOne: vi.fn(),
-      findOneSelect: delegateFindOneSelect(),
-      selectBrandForUser: vi.fn(),
-    };
-    organizationsService = {
-      findAll: vi.fn(),
-      findOne: vi.fn(),
-      findOneSelect: delegateFindOneSelect(),
-      patch: vi.fn(),
-    };
-    subscriptionsService = {
-      findOne: vi.fn(),
-      findOneSelect: delegateFindOneSelect(),
-    };
-    membersService = {
-      findOne: vi.fn(),
-      findOneSelect: delegateFindOneSelect(),
-      setCurrentBrand: vi.fn().mockResolvedValue({}),
-    };
-    filesClientService = {
-      getPresignedUploadUrl: vi.fn().mockResolvedValue({
-        publicUrl: 'https://cdn.example.com/avatar.jpg',
-        s3Key: 'avatars/key',
-        uploadUrl: 'https://s3.example.com/upload',
-      }),
-    };
-    requestContextCacheService = {
-      invalidateForUser: vi.fn().mockResolvedValue(undefined),
-    };
-    accessBootstrapCacheService = {
-      invalidateForUser: vi.fn().mockResolvedValue(undefined),
-    };
-    betterAuthIdentityCacheService = {
-      invalidateForUser: vi.fn().mockResolvedValue(undefined),
-    };
-    notificationPreferenceService = {
-      findForUser: vi.fn().mockResolvedValue({
-        channel: 'email',
-        id: 'preference-1',
-        isEnabled: false,
-        topic: 'workflow.status',
-        userId,
-      }),
-      setForUser: vi.fn().mockResolvedValue({
-        channel: 'email',
-        id: 'preference-1',
-        isEnabled: true,
-        topic: 'workflow.status',
-        userId,
-      }),
-    };
-    serverFunnelCaptureService = {
-      capture: vi.fn().mockResolvedValue(undefined),
-    };
-    eventEmitter = { emitAsync: vi.fn().mockResolvedValue([]) };
-    // The real fan-out over mocked caches, so the assertions below still prove
-    // each individual cache is busted rather than just that the facade was hit.
-    const userAccessCacheService = new UserAccessCacheService(
-      requestContextCacheService as unknown as RequestContextCacheService,
-      accessBootstrapCacheService as unknown as AccessBootstrapCacheService,
-      betterAuthIdentityCacheService as unknown as BetterAuthIdentityCacheService,
-      {
-        invalidateForUser: vi.fn().mockResolvedValue(undefined),
-      } as unknown as MembershipAccessCacheService,
-    );
-    controller = new UsersController(
-      brandsService as unknown as BrandsService,
-      usersService as unknown as UsersService,
-      subscriptionsService as unknown as ISubscriptionsService,
-      filesClientService as unknown as FilesClientService,
-      userAccessCacheService,
-      settingsService as unknown as SettingsService,
-      new UserOnboardingCompletionService(
-        usersService as unknown as UsersService,
-        userAccessCacheService,
-        eventEmitter as never,
-        organizationsService as never,
-        serverFunnelCaptureService as never,
-      ),
-    );
-    relationshipsController = new UsersRelationshipsController(
-      brandsService as unknown as BrandsService,
-      usersService as unknown as UsersService,
-      organizationsService as unknown as OrganizationsService,
-      settingsService as unknown as SettingsService,
-      mockLogger,
-      membersService as unknown as MembersService,
-      userAccessCacheService,
-      notificationPreferenceService as never,
-      defaultModelFields as never,
-    );
+    deployment.isCloud = true;
+    t = createUsersAccountWorld();
+    user = {
+      id: 'user_subject_123',
+      organizationId: ACTIVE_ORG_ID,
+      userId: ACCOUNT_USER_ID,
+    } as AuthenticatedUser;
+    superAdmin = { ...user, isSuperAdmin: true };
+    request = {
+      get: () => 'localhost',
+      headers: {},
+      path: '/users',
+      protocol: 'https',
+    } as unknown as Request;
   });
 
-  afterEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it('should be defined', () => {
-    expect(controller).toBeDefined();
-    expect(relationshipsController).toBeDefined();
-  });
-
-  describe('workflow email notification preference', () => {
-    it('reads the current account preference', async () => {
-      await relationshipsController.findWorkflowEmailNotificationPreference(
-        mockRequest,
-        mockUser,
-      );
-
-      expect(notificationPreferenceService.findForUser).toHaveBeenCalledWith(
-        userId,
-      );
+  const requestIn = (organizationId: string) =>
+    ({ ...request, context: { organizationId } }) as Request;
+  const dropsFor = (userId: string) =>
+    ALL_CACHES.map((name) => `${name} ${userId}`);
+  const updateMe = (body: object) =>
+    t.controller.updateMe(request, user, body as Body<'updateMe'>);
+  const saveMine = (body: object) =>
+    t.relationships.updateMeSettings(request, user, body as SettingsBody);
+  const saveFor = (
+    userId: string,
+    body: object,
+    caller: AuthenticatedUser = user,
+    from: Request = request,
+  ) =>
+    t.relationships.updateSettings(from, caller, userId, body as SettingsBody);
+  const notFound = { status: 404 };
+  const snapshot = () =>
+    structuredClone({
+      members: t.rows('member'),
+      settings: t.rows('setting'),
+      users: t.rows('user'),
     });
 
-    it('updates only the current account preference', async () => {
-      await relationshipsController.updateWorkflowEmailNotificationPreference(
-        mockRequest,
-        mockUser,
-        { isEnabled: true },
+  describe('notification preferences', () => {
+    it('reads the default, then stores the change for the caller only', async () => {
+      const read = () =>
+        t.relationships.findWorkflowEmailNotificationPreference(request, user);
+      const isEnabled = async () =>
+        ((await read()).data?.attributes as { isEnabled?: boolean } | undefined)
+          ?.isEnabled;
+      const before = await isEnabled();
+
+      await t.relationships.updateWorkflowEmailNotificationPreference(
+        request,
+        user,
+        { isEnabled: !before },
       );
 
-      expect(notificationPreferenceService.setForUser).toHaveBeenCalledWith(
-        userId,
-        true,
-      );
+      expect(await isEnabled()).toBe(!before);
+      expect(t.rows('notificationPreference')).toEqual([
+        expect.objectContaining({ userId: ACCOUNT_USER_ID }),
+      ]);
     });
   });
 
-  describe('relationship reads and selection', () => {
+  describe('my brands', () => {
+    const list = async () => {
+      const response = await t.relationships.findMeBrands(
+        user,
+        request,
+        {} as Parameters<typeof t.relationships.findMeBrands>[2],
+      );
+      return JSON.stringify(response);
+    };
+    const listed = async () => {
+      const response = await list();
+      return [
+        ASSIGNED_BRAND_ID,
+        UNASSIGNED_BRAND_ID,
+        SECOND_ORG_BRAND_ID,
+      ].filter((id) => response.includes(id));
+    };
+
+    it('shows a member the brands assigned to them', async () => {
+      await expect(listed()).resolves.toEqual([ASSIGNED_BRAND_ID]);
+    });
+
+    it('shows an owner every brand of the active organization only', async () => {
+      t.member.roleId = MemberRole.OWNER;
+
+      await expect(listed()).resolves.toEqual([
+        ASSIGNED_BRAND_ID,
+        UNASSIGNED_BRAND_ID,
+      ]);
+    });
+
+    it('shows nothing to somebody who is not a member', async () => {
+      t.member.isDeleted = true;
+
+      await expect(list()).rejects.toThrow(ForbiddenException);
+    });
+
     it.each(OUTSIDE_CALLERS)(
-      'leaves YouTube channels out of the brands %s lists',
+      'leaves YouTube channels out of what %s lists',
       async (_name, caller) => {
-        membersService.findOne.mockResolvedValue(null);
-        brandsService.findAll.mockResolvedValue({ docs: [] });
+        for (const platform of ['YOUTUBE', 'INSTAGRAM'])
+          t.seed('credential', {
+            brandId: ASSIGNED_BRAND_ID,
+            id: `credential ${platform}`,
+            platform,
+          });
 
-        await runWithActionOrigin(caller, () =>
-          relationshipsController.findMeBrands(mockUser, mockRequest, {
-            limit: 20,
-          } as never),
-        );
+        const response = await runWithActionOrigin(caller, list);
 
-        const { include } = brandsService.findAll.mock.calls[0][0];
-        expect(
-          rowsMatchingPlatformWhere(
-            [{ platform: 'YOUTUBE' }, { platform: 'INSTAGRAM' }],
-            include.credentials.where,
-          ),
-        ).toEqual([{ platform: 'INSTAGRAM' }]);
+        expect(response).toContain('credential INSTAGRAM');
+        expect(response).not.toContain('credential YOUTUBE');
       },
     );
+  });
 
-    it('scopes visible brands to the current organization and member restrictions', async () => {
-      membersService.findOne.mockResolvedValue({
-        brands: ['brand-1', 'brand-2'],
-      });
-      brandsService.findAll.mockResolvedValue({ docs: [] });
+  describe('choosing a brand', () => {
+    const select = (brandId: string) =>
+      t.relationships.updateBrandSelection(request, user, brandId);
 
-      await relationshipsController.findMeBrands(mockUser, mockRequest, {
-        limit: 20,
-      } as never);
+    it('stores the brand on the membership and drops the access caches', async () => {
+      await select(ASSIGNED_BRAND_ID);
 
-      expect(brandsService.findAll).toHaveBeenCalledWith(
-        expect.objectContaining({
-          include: { credentials: { where: {} } },
-          where: {
-            AND: [
-              { isDeleted: false, organizationId: orgId },
-              {
-                id: { in: ['brand-1', 'brand-2'] },
-                isDeleted: false,
-                organizationId: orgId,
-              },
-            ],
-          },
-        }),
-        expect.any(Object),
+      expect(t.member.currentBrandId).toBe(ASSIGNED_BRAND_ID);
+      expect(t.dropped).toEqual(dropsFor(ACCOUNT_USER_ID));
+    });
+
+    it.each([
+      ['an unassigned brand', UNASSIGNED_BRAND_ID],
+      ['a brand of another organization', SECOND_ORG_BRAND_ID],
+    ])('refuses %s', async (_name, brandId) => {
+      await expect(select(brandId)).rejects.toThrow(ForbiddenException);
+      await expect(updateMe({ selectedBrandId: brandId })).rejects.toThrow(
+        ForbiddenException,
       );
+
+      expect(t.member).not.toHaveProperty('currentBrandId');
+      expect(t.dropped).toEqual([]);
+    });
+
+    it('selects through the profile route without touching the profile', async () => {
+      const profile = structuredClone(t.userOf(ACCOUNT_USER_ID));
+
+      const response = await updateMe({ selectedBrandId: ASSIGNED_BRAND_ID });
+
+      expect(response.data?.id).toBe(ACCOUNT_USER_ID);
+      expect(t.member.currentBrandId).toBe(ASSIGNED_BRAND_ID);
+      expect(t.userOf(ACCOUNT_USER_ID)).toEqual(profile);
+      expect(t.dropped).toEqual(dropsFor(ACCOUNT_USER_ID));
+    });
+
+    it('cannot clear the selection', async () => {
+      const before = snapshot();
+
+      await expect(updateMe({ selectedBrandId: null })).rejects.toThrow(
+        'selectedBrandId cannot be cleared: choose another brand instead.',
+      );
+      await expect(updateMe({ selectedBrandId: '' })).rejects.toThrow(
+        'selectedBrandId must be a brand id or null',
+      );
+
+      expect(snapshot()).toEqual(before);
+      expect(t.dropped).toEqual([]);
     });
   });
 
-  describe('findOne (superadmin)', () => {
-    it('loads the signup attribution alongside the settings', async () => {
-      usersService.findOne.mockResolvedValue({
-        id: userId,
-        signupAttribution: { referrerDomain: 'google.com' },
+  describe('reading an account', () => {
+    it('gives a superadmin the settings and signup attribution', async () => {
+      t.seed('userSignupAttribution', {
+        referrerDomain: 'google.com',
+        userId: OTHER_USER_ID,
       });
 
-      const result = await controller.findOne(mockRequest, userId);
-
-      expect(usersService.findOne).toHaveBeenCalledWith(
-        { id: userId, isDeleted: false },
-        [
-          { path: 'settings' },
-          { path: 'signupAttribution' },
-          { path: 'lifecycleEmailPreference' },
-        ],
+      const response = JSON.stringify(
+        await t.controller.findOne(request, OTHER_USER_ID),
       );
-      expect(result).toBeDefined();
-    });
-  });
 
-  describe('findMe', () => {
-    it('should return current user data', async () => {
-      subscriptionsService.findOne.mockResolvedValue(null);
-      usersService.findOne.mockResolvedValue({
-        id: userId,
-        isOnboardingCompleted: true,
-      });
-
-      const result = await controller.findMe(mockRequest, mockUser);
-
-      expect(usersService.findOne).toHaveBeenCalled();
-      expect(result).toBeDefined();
+      expect(response).toContain('google.com');
+      expect(response).toContain(`settings of ${OTHER_USER_ID}`);
     });
 
-    describe('tenant isolation guard (CLOUD)', () => {
-      const guardSubscriptionLookup = (where: Record<string, unknown>) =>
-        assertTenantScopedQuery({
-          args: { where },
-          isCloud: true,
-          model: 'Subscription',
-          operation: 'findFirst',
-          tenantModelNames: new Set(['Subscription']),
-        });
+    it('returns the current account', async () => {
+      const response = await t.controller.findMe(request, user);
 
-      beforeEach(() => {
-        usersService.findOne.mockResolvedValue({
-          id: userId,
-          isOnboardingCompleted: true,
-        });
+      expect(response.data?.id).toBe(ACCOUNT_USER_ID);
+    });
+
+    it('does not find a missing account', async () => {
+      t.userOf(ACCOUNT_USER_ID).isDeleted = true;
+
+      await expect(t.controller.findMe(request, user)).rejects.toMatchObject(
+        notFound,
+      );
+      await expect(
+        t.controller.findOne(request, ACCOUNT_USER_ID),
+      ).rejects.toMatchObject(notFound);
+    });
+
+    describe('onboarding completed by a paid subscription', () => {
+      const subscribe = (
+        organizationId: string,
+        userId = ACCOUNT_USER_ID,
+        status = 'ACTIVE',
+      ) => t.seed('subscription', { organizationId, status, userId });
+      const isOnboarded = async (
+        from: Request = request,
+        caller: AuthenticatedUser = user,
+        tenant = ACTIVE_ORG_ID,
+      ) => {
+        await runWithTenantContext({ organizationId: tenant }, () =>
+          t.controller.findMe(from, caller),
+        );
+        return t.userOf(ACCOUNT_USER_ID).isOnboardingCompleted;
+      };
+
+      it.each([ACCOUNT_USER_ID, OTHER_USER_ID])(
+        'counts a subscription of the active organization held by %s',
+        async (holder) => {
+          subscribe(ACTIVE_ORG_ID, holder);
+
+          await expect(isOnboarded()).resolves.toBe(true);
+          expect(t.dropped).toEqual(dropsFor(ACCOUNT_USER_ID));
+        },
+      );
+
+      it('ignores the subscription of another organization', async () => {
+        subscribe(SECOND_ORG_ID);
+
+        await expect(isOnboarded()).resolves.toBe(false);
+        expect(t.dropped).toEqual([]);
       });
 
-      it('looks the subscription up inside the request organization', async () => {
-        subscriptionsService.findOne.mockImplementation(async (where) => {
-          guardSubscriptionLookup(where);
-          return null;
-        });
+      it('ignores a subscription that has ended', async () => {
+        subscribe(ACTIVE_ORG_ID, ACCOUNT_USER_ID, 'CANCELLED');
+
+        await expect(isOnboarded()).resolves.toBe(false);
+      });
+
+      it('follows the request organization when the token lags behind a switch', async () => {
+        subscribe(SECOND_ORG_ID);
 
         await expect(
-          runWithTenantContext({ organizationId: orgId }, () =>
-            controller.findMe(mockRequest, mockUser),
-          ),
-        ).resolves.toBeDefined();
-
-        expect(subscriptionsService.findOne).toHaveBeenCalledWith({
-          organizationId: orgId,
-          userId,
-        });
+          isOnboarded(requestIn(SECOND_ORG_ID), user, SECOND_ORG_ID),
+        ).resolves.toBe(true);
       });
 
-      it('scopes by the request-context organization when the token lags behind a switch', async () => {
-        const switchedOrgId = testId('switched-org');
-        subscriptionsService.findOne.mockImplementation(async (where) => {
-          guardSubscriptionLookup(where);
-          return null;
-        });
+      it('looks by user alone when the session has no organization', async () => {
+        subscribe(SECOND_ORG_ID);
+        const { organizationId: _none, ...caller } = user;
 
-        await expect(
-          runWithTenantContext({ organizationId: switchedOrgId }, () =>
-            controller.findMe(
-              {
-                ...(mockRequest as object),
-                context: { organizationId: switchedOrgId },
-              } as never,
-              mockUser,
-            ),
-          ),
-        ).resolves.toBeDefined();
+        await t.controller.findMe(request, caller as AuthenticatedUser);
 
-        expect(subscriptionsService.findOne).toHaveBeenCalledWith({
-          organizationId: switchedOrgId,
-          userId,
-        });
+        expect(t.userOf(ACCOUNT_USER_ID).isOnboardingCompleted).toBe(true);
       });
 
-      it('keeps the user-only lookup when the session has no organization', async () => {
-        subscriptionsService.findOne.mockResolvedValue(null);
-
-        await controller.findMe(mockRequest, {
-          id: 'user_subject_123',
-          userId,
-        } as never);
-
-        expect(subscriptionsService.findOne).toHaveBeenCalledWith({ userId });
+      it('counts a platform superadmin as entitled', async () => {
+        await expect(isOnboarded(request, superAdmin)).resolves.toBe(true);
       });
-    });
-
-    it('should throw when user does not exist', async () => {
-      subscriptionsService.findOne.mockResolvedValue(null);
-      usersService.findOne.mockResolvedValue(null);
-
-      await expect(controller.findMe(mockRequest, mockUser)).rejects.toThrow();
-    });
-
-    it('should auto-complete onboarding when user has subscription', async () => {
-      subscriptionsService.findOne.mockResolvedValue({
-        status: 'active',
-      });
-      usersService.findOne.mockResolvedValue({
-        id: userId,
-        isOnboardingCompleted: false,
-      });
-      usersService.hasOnboardingField.mockResolvedValue(false);
-      usersService.patch.mockResolvedValue({
-        id: userId,
-        isOnboardingCompleted: true,
-      });
-
-      const result = await controller.findMe(mockRequest, mockUser);
-
-      expect(usersService.patch).toHaveBeenCalled();
-      expect(requestContextCacheService.invalidateForUser).toHaveBeenCalledWith(
-        userId,
-      );
-      expect(
-        accessBootstrapCacheService.invalidateForUser,
-      ).toHaveBeenCalledWith(userId);
-      expect(result).toBeDefined();
     });
   });
 
-  describe('recordMeSignupAttribution', () => {
-    it('records attribution for the canonical current user id', async () => {
-      await controller.recordMeSignupAttribution(mockUser, {
+  describe('profile and account flags', () => {
+    it('saves the profile of the caller', async () => {
+      await updateMe({ firstName: 'Updated' });
+
+      expect(t.userOf(ACCOUNT_USER_ID).firstName).toBe('Updated');
+      expect(t.userOf(OTHER_USER_ID)).not.toHaveProperty('firstName');
+    });
+
+    it('fails for a caller without an account', async () => {
+      user = { ...user, userId: 'gone' };
+
+      await expect(updateMe({ firstName: 'X' })).rejects.toThrow();
+    });
+
+    // The global pipe hands the controller a class instance on which fields
+    // UpdateUserDto declares itself exist as `undefined` when left out.
+    describe('with a body from the global validation pipe', () => {
+      const parse = (body: Record<string, unknown>) =>
+        new ValidationPipe().transform(body, {
+          metatype: UpdateUserDto,
+          type: 'body',
+        }) as Promise<object>;
+
+      it('updates the profile when no brand selection was sent', async () => {
+        await updateMe(await parse({ firstName: 'Updated' }));
+
+        expect(t.userOf(ACCOUNT_USER_ID).firstName).toBe('Updated');
+        expect(t.member).not.toHaveProperty('currentBrandId');
+      });
+
+      it('writes no profile fields when only a brand was selected', async () => {
+        const profile = structuredClone(t.userOf(ACCOUNT_USER_ID));
+
+        await updateMe(await parse({ selectedBrandId: ASSIGNED_BRAND_ID }));
+
+        expect(t.userOf(ACCOUNT_USER_ID)).toEqual(profile);
+        expect(t.member.currentBrandId).toBe(ASSIGNED_BRAND_ID);
+      });
+
+      it('still rejects clearing the brand selection', async () => {
+        await expect(
+          updateMe(await parse({ selectedBrandId: null })),
+        ).rejects.toThrow(BadRequestException);
+      });
+    });
+
+    it('records the signup attribution of the current user once', async () => {
+      await t.controller.recordMeSignupAttribution(user, {
         utmSource: 'chatgpt',
       });
+      await t.controller.recordMeSignupAttribution(user, {
+        utmSource: 'other',
+      });
 
-      expect(usersService.recordSignupAttribution).toHaveBeenCalledWith(
-        userId,
-        { utmSource: 'chatgpt' },
-      );
+      expect(t.rows('userSignupAttribution')).toEqual([
+        expect.objectContaining({
+          userId: ACCOUNT_USER_ID,
+          utmSource: 'chatgpt',
+        }),
+      ]);
+    });
+
+    it('dismisses the asset gate and drops every access cache', async () => {
+      await t.controller.updateMeAssetGate(request, user, {
+        hasDismissedAssetGate: true,
+      });
+
+      expect(t.userOf(ACCOUNT_USER_ID).hasDismissedAssetGate).toBe(true);
+      expect(t.dropped).toEqual(dropsFor(ACCOUNT_USER_ID));
+    });
+
+    it('signs an avatar upload under the organization and user', async () => {
+      const response = await t.controller.getAvatarUploadUrl(user, {
+        contentType: 'image/png',
+      });
+
+      expect(response).toEqual({
+        publicUrl: 'https://cdn.test/avatar',
+        s3Key: 'avatars/key',
+        uploadUrl: 'https://storage.test/upload',
+      });
+      expect(t.uploads).toEqual([
+        [
+          expect.stringMatching(
+            new RegExp(`^${ACTIVE_ORG_ID}/${ACCOUNT_USER_ID}-\\d+$`),
+          ),
+          'avatars',
+          'image/png',
+        ],
+      ]);
     });
   });
 
-  describe('updateMeAssetGate', () => {
-    it('persists the escape hatch and invalidates the user access caches', async () => {
-      usersService.patch.mockResolvedValue({
-        hasDismissedAssetGate: true,
-        id: userId,
-      });
+  describe('completing onboarding', () => {
+    const complete = () => updateMe({ isOnboardingCompleted: true });
+    const event = {
+      organizationId: ACTIVE_ORG_ID,
+      outcome: 'completed',
+      userId: ACCOUNT_USER_ID,
+    };
 
-      const result = await controller.updateMeAssetGate(mockRequest, mockUser, {
-        hasDismissedAssetGate: true,
-      });
+    it('marks the user and organization, announces it and counts it once', async () => {
+      const response = await complete();
 
-      expect(usersService.patch).toHaveBeenCalledWith(userId, {
-        hasDismissedAssetGate: true,
+      expect(response.data?.id).toBe(ACCOUNT_USER_ID);
+      expect(t.userOf(ACCOUNT_USER_ID)).toMatchObject({
+        isOnboardingCompleted: true,
+        onboardingCompletedAt: expect.any(Date),
+        onboardingStepsCompleted: ['brand', 'providers', 'summary'],
       });
-      // invalidateAll busts all three per-user caches so the next
-      // /auth/bootstrap reflects the dismissal immediately.
-      expect(
-        accessBootstrapCacheService.invalidateForUser,
-      ).toHaveBeenCalledWith(userId);
-      expect(requestContextCacheService.invalidateForUser).toHaveBeenCalledWith(
-        userId,
-      );
-      expect(
-        betterAuthIdentityCacheService.invalidateForUser,
-      ).toHaveBeenCalledWith(userId);
-      expect(result).toBeDefined();
-    });
-  });
-
-  describe('findMeSettings', () => {
-    it('should return user settings', async () => {
-      usersService.findOne.mockResolvedValue({
-        id: userId,
-        settings: {
-          id: settingsId,
-          isSidebarProgressCollapsed: true,
-          theme: 'dark',
+      expect(t.rows('organization')[0].onboardingCompleted).toBe(true);
+      expect(t.announced).toEqual([event]);
+      expect(t.captured).toEqual([
+        {
+          distinctId: ACCOUNT_USER_ID,
+          event: 'onboarding_completed',
+          organizationId: ACTIVE_ORG_ID,
         },
-      });
-
-      const result = await relationshipsController.findMeSettings(
-        mockRequest,
-        mockUser,
-      );
-
-      expect(result).toBeDefined();
-      expect(usersService.findOne).toHaveBeenCalled();
+      ]);
+      expect(t.dropped).toEqual(dropsFor(ACCOUNT_USER_ID));
     });
 
-    it('should throw when user has no settings', async () => {
-      usersService.findOne.mockResolvedValue({
-        id: userId,
-        settings: null,
-      });
+    it('announces a repeat again, without moving or counting the completion', async () => {
+      await complete();
+      const completedAt = t.userOf(ACCOUNT_USER_ID).onboardingCompletedAt;
 
-      await expect(
-        relationshipsController.findMeSettings(mockRequest, mockUser),
-      ).rejects.toThrow();
+      await complete();
+
+      expect(t.userOf(ACCOUNT_USER_ID).onboardingCompletedAt).toEqual(
+        completedAt,
+      );
+      expect(t.announced).toEqual([event, event]);
+      expect(t.captured).toHaveLength(1);
+    });
+
+    it('counts once when two tabs finish at the same moment', async () => {
+      await Promise.all([complete(), complete()]);
+
+      expect(t.captured).toHaveLength(1);
+    });
+
+    it('is rejected when the account is missing', async () => {
+      t.userOf(ACCOUNT_USER_ID).isDeleted = true;
+
+      await expect(complete()).rejects.toThrow('User account not found');
+
+      expect(t.userOf(ACCOUNT_USER_ID).isOnboardingCompleted).toBe(false);
+      expect([t.announced, t.captured]).toEqual([[], []]);
     });
   });
 
-  describe('updateMeSettings', () => {
-    it.each(['personal', 'favorites', 'admin'])(
-      'invalidates the saved user snapshots after a %s settings write',
-      async (route) => {
-        const targetUserId = route === 'admin' ? 'other-user' : userId;
-        usersService.findOne.mockResolvedValue({
-          id: targetUserId,
-          settings: { id: settingsId },
-        });
-        const saved = { id: settingsId, isAdvancedMode: false };
-        settingsService.patch.mockResolvedValue(saved);
-        settingsService.patchWithFavoriteWorkflowIds.mockResolvedValue(saved);
+  describe('onboarding status', () => {
+    const update = (userId: string, body: object, caller = user) =>
+      t.controller.updateOnboardingStatus(
+        request,
+        caller,
+        userId,
+        body as Body<'updateOnboardingStatus'>,
+      );
 
-        if (route === 'admin') {
-          await relationshipsController.updateSettings(
-            mockRequest,
-            {
-              id: 'admin-subject',
-              userId,
-              organizationId: orgId,
-              isSuperAdmin: true,
-            } as never,
-            targetUserId,
-            { isAdvancedMode: false } as never,
-          );
-        } else {
-          await relationshipsController.updateMeSettings(
-            mockRequest,
-            mockUser,
-            (route === 'favorites'
-              ? { favoriteWorkflowIds: [] }
-              : { isAdvancedMode: false }) as never,
-          );
-        }
+    it('is read by its owner and by a superadmin', async () => {
+      await expect(
+        t.controller.getOnboardingStatus(request, user, ACCOUNT_USER_ID),
+      ).resolves.toMatchObject({ data: { id: ACCOUNT_USER_ID } });
+      await expect(
+        t.controller.getOnboardingStatus(request, superAdmin, OTHER_USER_ID),
+      ).resolves.toMatchObject({ data: { id: OTHER_USER_ID } });
+    });
 
-        expect(
-          accessBootstrapCacheService.invalidateForUser,
-        ).toHaveBeenCalledWith(targetUserId);
-        expect(
-          requestContextCacheService.invalidateForUser,
-        ).toHaveBeenCalledWith(targetUserId);
-        expect(
-          betterAuthIdentityCacheService.invalidateForUser,
-        ).toHaveBeenCalledWith(targetUserId);
+    it.each([OTHER_USER_ID, 'user_subject_123'])(
+      'hides %s from a caller who is somebody else',
+      async (userId) => {
+        const before = snapshot();
+
+        await expect(
+          t.controller.getOnboardingStatus(request, user, userId),
+        ).rejects.toMatchObject(notFound);
+        await expect(
+          update(userId, { isOnboardingCompleted: true }),
+        ).rejects.toMatchObject(notFound);
+
+        expect(snapshot()).toEqual(before);
+        expect(t.dropped).toEqual([]);
       },
     );
 
-    it('does not invalidate snapshots when the settings write fails', async () => {
-      usersService.findOne.mockResolvedValue({
-        id: userId,
-        settings: { id: settingsId },
+    it('records when onboarding started and ended', async () => {
+      await update(ACCOUNT_USER_ID, { isOnboardingCompleted: true });
+
+      expect(t.userOf(ACCOUNT_USER_ID)).toMatchObject({
+        isOnboardingCompleted: true,
+        onboardingCompletedAt: expect.any(Date),
+        onboardingStartedAt: expect.any(Date),
       });
-      settingsService.patch.mockRejectedValue(new Error('write failed'));
-
-      await expect(
-        relationshipsController.updateMeSettings(mockRequest, mockUser, {
-          isAdvancedMode: false,
-        } as never),
-      ).rejects.toThrow('write failed');
-
-      expect(
-        accessBootstrapCacheService.invalidateForUser,
-      ).not.toHaveBeenCalled();
+      expect(t.dropped).toEqual(dropsFor(ACCOUNT_USER_ID));
     });
 
-    it('should update user settings and return serialized data', async () => {
-      usersService.findOne.mockResolvedValue({
-        id: userId,
-        settings: { id: settingsId },
-      });
-      settingsService.patch.mockResolvedValue({
-        id: settingsId,
-        isSidebarProgressCollapsed: true,
-        theme: 'light',
-      });
+    it('keeps the first start time', async () => {
+      const startedAt = new Date('2026-01-01T00:00:00Z');
+      t.userOf(ACCOUNT_USER_ID).onboardingStartedAt = startedAt;
 
-      const result = await relationshipsController.updateMeSettings(
-        mockRequest,
-        mockUser,
-        {
-          isSidebarProgressCollapsed: true,
-          theme: 'light',
-        } as never,
-      );
+      await update(ACCOUNT_USER_ID, { onboardingStepsCompleted: ['brand'] });
 
-      expect(settingsService.patch).toHaveBeenCalledWith(
-        settingsId,
-        expect.objectContaining({
-          isSidebarProgressCollapsed: true,
-          theme: 'light',
-        }),
-      );
-      expect(result).toBeDefined();
-    });
-
-    it('should patch the sidebar progress collapsed field independently', async () => {
-      usersService.findOne.mockResolvedValue({
-        id: userId,
-        settings: { id: settingsId },
-      });
-      settingsService.patch.mockResolvedValue({
-        id: settingsId,
-        isSidebarProgressCollapsed: false,
-      });
-
-      const result = await relationshipsController.updateMeSettings(
-        mockRequest,
-        mockUser,
-        {
-          isSidebarProgressCollapsed: false,
-        } as never,
-      );
-
-      expect(settingsService.patch).toHaveBeenCalledWith(
-        settingsId,
-        expect.objectContaining({
-          isSidebarProgressCollapsed: false,
-        }),
-      );
-      expect(result).toBeDefined();
-    });
-
-    it('should update settings from the canonical relation id', async () => {
-      usersService.findOne.mockResolvedValue({
-        id: 'prisma-user-id',
-        settings: { id: settingsId },
-      });
-      settingsService.patch.mockResolvedValue({
-        id: settingsId,
-        isSidebarProgressCollapsed: true,
-      });
-
-      const result = await relationshipsController.updateMeSettings(
-        mockRequest,
-        mockUser,
-        {
-          isSidebarProgressCollapsed: true,
-        } as never,
-      );
-
-      expect(settingsService.patch).toHaveBeenCalledWith(
-        settingsId,
-        expect.objectContaining({
-          isSidebarProgressCollapsed: true,
-        }),
-      );
-      expect(result).toBeDefined();
-    });
-
-    it('should find settings by Prisma user id when relation is not populated', async () => {
-      usersService.findOne.mockResolvedValue({
-        id: 'prisma-user-id',
-        settings: null,
-      });
-      settingsService.findOne.mockResolvedValue({
-        id: settingsId,
-        theme: 'dark',
-      });
-      settingsService.patch.mockResolvedValue({
-        id: settingsId,
-        theme: 'light',
-      });
-
-      const result = await relationshipsController.updateMeSettings(
-        mockRequest,
-        mockUser,
-        {
-          theme: 'light',
-        } as never,
-      );
-
-      expect(settingsService.findOne).toHaveBeenCalledWith({
-        userId: 'prisma-user-id',
-      });
-      expect(settingsService.patch).toHaveBeenCalledWith(
-        settingsId,
-        expect.objectContaining({
-          theme: 'light',
-        }),
-      );
-      expect(result).toBeDefined();
+      expect(t.userOf(ACCOUNT_USER_ID).onboardingStartedAt).toEqual(startedAt);
     });
   });
 
-  describe('updateSettings', () => {
-    it('updates the settings when the route user is the caller', async () => {
-      usersService.findOne.mockResolvedValue({
-        id: 'prisma-user-id',
-        settings: { id: settingsId },
-      });
-      settingsService.patch.mockResolvedValue({
-        id: settingsId,
-        theme: 'light',
-      });
+  describe('my settings', () => {
+    it('returns them', async () => {
+      t.settingsOf(ACCOUNT_USER_ID).theme = 'dark';
 
-      const result = await relationshipsController.updateSettings(
-        mockRequest,
-        mockUser,
-        userId,
-        {
-          theme: 'light',
-        } as never,
+      const response = await t.relationships.findMeSettings(request, user);
+
+      expect(response.data?.attributes).toMatchObject({ theme: 'dark' });
+    });
+
+    it('are not found for a user without any', async () => {
+      t.settingsOf(ACCOUNT_USER_ID).userId = 'somebody else';
+
+      await expect(
+        t.relationships.findMeSettings(request, user),
+      ).rejects.toMatchObject(notFound);
+      await expect(saveMine({ theme: 'light' })).rejects.toMatchObject(
+        notFound,
       );
+    });
 
-      expect(usersService.findOne).toHaveBeenCalledWith({
-        id: userId,
-      });
-      expect(settingsService.patch).toHaveBeenCalledWith(
-        settingsId,
-        expect.objectContaining({
+    it.each([
+      { isSidebarProgressCollapsed: true, theme: 'light' },
+      { isSidebarProgressCollapsed: false },
+      { isAdvancedMode: false },
+    ])('saves %o for the caller only', async (change) => {
+      const response = await saveMine(change);
+
+      expect(t.settingsOf(ACCOUNT_USER_ID)).toMatchObject(change);
+      expect(t.settingsOf(OTHER_USER_ID)).not.toHaveProperty(
+        Object.keys(change)[0],
+      );
+      expect(response.data?.id).toBe(`settings of ${ACCOUNT_USER_ID}`);
+      expect(t.dropped).toEqual(dropsFor(ACCOUNT_USER_ID));
+    });
+
+    it('keeps the caches when the write fails', async () => {
+      t.world.onQuery = (statement) => {
+        if (statement === 'setting.update') throw new Error('write failed');
+      };
+
+      await expect(saveMine({ isAdvancedMode: false })).rejects.toThrow(
+        'write failed',
+      );
+      expect(t.dropped).toEqual([]);
+    });
+  });
+
+  describe('settings of a named user', () => {
+    it('are saved when the route user is the caller', async () => {
+      await saveFor(ACCOUNT_USER_ID, { theme: 'light' });
+
+      expect(t.settingsOf(ACCOUNT_USER_ID).theme).toBe('light');
+    });
+
+    it.each([OTHER_USER_ID, 'user_subject_123'])(
+      'are refused for %s',
+      async (userId) => {
+        const before = snapshot();
+
+        await expect(saveFor(userId, { theme: 'light' })).rejects.toThrow(
+          ForbiddenException,
+        );
+
+        expect(snapshot()).toEqual(before);
+        expect(t.dropped).toEqual([]);
+      },
+    );
+
+    it('are saved by a superadmin, dropping the caches of that user', async () => {
+      await saveFor(OTHER_USER_ID, { theme: 'dark' }, superAdmin);
+
+      expect(t.settingsOf(OTHER_USER_ID).theme).toBe('dark');
+      expect(t.settingsOf(ACCOUNT_USER_ID)).not.toHaveProperty('theme');
+      expect(t.dropped).toEqual(dropsFor(OTHER_USER_ID));
+    });
+
+    it('are refused when the request context revokes superadmin', async () => {
+      const revoked = {
+        ...request,
+        context: { isSuperAdmin: false },
+      } as unknown as Request;
+
+      await expect(
+        saveFor(OTHER_USER_ID, { theme: 'dark' }, superAdmin, revoked),
+      ).rejects.toThrow(ForbiddenException);
+      expect(t.settingsOf(OTHER_USER_ID)).not.toHaveProperty('theme');
+    });
+
+    it('refuses a default model the member cannot use', async () => {
+      t.settingsOf(ACCOUNT_USER_ID).defaultImageModel = 'x/retired';
+
+      await expect(
+        saveFor(ACCOUNT_USER_ID, {
+          defaultImageModel: 'x/wrong',
           theme: 'light',
         }),
-      );
-      expect(result).toBeDefined();
-    });
-
-    it('saves nothing when a default model is not one the member can use', async () => {
-      usersService.findOne.mockResolvedValue({
-        id: userId,
-        settings: { defaultImageModel: 'x/old', id: settingsId },
-      });
-      defaultModelFields.validate.mockRejectedValueOnce(
-        new BadRequestException('not an available image model'),
-      );
-
-      await expect(
-        relationshipsController.updateSettings(mockRequest, mockUser, userId, {
-          defaultImageModel: 'x/wrong',
-        } as never),
       ).rejects.toBeInstanceOf(BadRequestException);
+      expect(t.settingsOf(ACCOUNT_USER_ID)).not.toHaveProperty('theme');
 
-      expect(defaultModelFields.validate.mock.calls.at(-1)?.[0]).toMatchObject({
-        changes: { defaultImageModel: 'x/wrong' },
-        stored: { defaultImageModel: 'x/old' },
+      // A form resends the stored value, which must not block the save.
+      await saveFor(ACCOUNT_USER_ID, {
+        defaultImageModel: 'x/retired',
+        theme: 'light',
       });
-      expect(settingsService.patch).not.toHaveBeenCalled();
-    });
-
-    it('rejects updating another user settings with 403', async () => {
-      const otherUserId = testId('other-user');
-
-      await expect(
-        relationshipsController.updateSettings(
-          mockRequest,
-          mockUser,
-          otherUserId,
-          { theme: 'light' } as never,
-        ),
-      ).rejects.toBeInstanceOf(ForbiddenException);
-
-      expect(usersService.findOne).not.toHaveBeenCalled();
-      expect(settingsService.findOne).not.toHaveBeenCalled();
-      expect(settingsService.patch).not.toHaveBeenCalled();
-    });
-
-    it('rejects a route user matching only the auth subject id', async () => {
-      await expect(
-        relationshipsController.updateSettings(
-          mockRequest,
-          mockUser,
-          'user_subject_123',
-          { theme: 'light' } as never,
-        ),
-      ).rejects.toBeInstanceOf(ForbiddenException);
-
-      expect(settingsService.patch).not.toHaveBeenCalled();
-    });
-
-    it('lets a superadmin update another user settings', async () => {
-      const otherUserId = testId('other-user');
-      const otherSettingsId = testId('other-settings');
-      usersService.findOne.mockResolvedValue({
-        id: otherUserId,
-        settings: { id: otherSettingsId },
+      await saveFor(ACCOUNT_USER_ID, { defaultImageModel: IMAGE_MODEL_KEY });
+      expect(t.settingsOf(ACCOUNT_USER_ID)).toMatchObject({
+        defaultImageModel: IMAGE_MODEL_KEY,
+        theme: 'light',
       });
-      settingsService.patch.mockResolvedValue({
-        id: otherSettingsId,
-        theme: 'dark',
-      });
-
-      const result = await relationshipsController.updateSettings(
-        mockRequest,
-        { ...(mockUser as object), isSuperAdmin: true } as never,
-        otherUserId,
-        { theme: 'dark' } as never,
-      );
-
-      expect(usersService.findOne).toHaveBeenCalledWith({ id: otherUserId });
-      expect(settingsService.patch).toHaveBeenCalledWith(
-        otherSettingsId,
-        expect.objectContaining({ theme: 'dark' }),
-      );
-      expect(result).toBeDefined();
-    });
-
-    it('honours a request context that revokes superadmin', async () => {
-      await expect(
-        relationshipsController.updateSettings(
-          {
-            ...(mockRequest as object),
-            context: { isSuperAdmin: false },
-          } as never,
-          { ...(mockUser as object), isSuperAdmin: true } as never,
-          testId('other-user'),
-          { theme: 'dark' } as never,
-        ),
-      ).rejects.toBeInstanceOf(ForbiddenException);
-
-      expect(settingsService.patch).not.toHaveBeenCalled();
-    });
-
-    it('validates favorite workflows against the caller organization', async () => {
-      usersService.findOne.mockResolvedValue({
-        id: 'prisma-user-id',
-        settings: { id: settingsId },
-      });
-      settingsService.patchWithFavoriteWorkflowIds.mockResolvedValue({
-        id: settingsId,
-      });
-
-      await relationshipsController.updateSettings(
-        mockRequest,
-        mockUser,
-        userId,
-        { favoriteWorkflowIds: ['workflow-1'] } as never,
-      );
-
-      expect(settingsService.patchWithFavoriteWorkflowIds).toHaveBeenCalledWith(
-        settingsId,
-        { favoriteWorkflowIds: ['workflow-1'] },
-        orgId,
-      );
-      expect(settingsService.patch).not.toHaveBeenCalled();
     });
   });
 
   describe('favorite workflows', () => {
-    it('rejects invalid favorites before writing anything', async () => {
-      usersService.findOne.mockResolvedValue({
-        id: userId,
-        settings: { id: settingsId },
-      });
-      settingsService.patchWithFavoriteWorkflowIds.mockRejectedValue(
-        new BadRequestException('not available in this organization'),
-      );
+    beforeEach(() => {
+      for (const [id, organizationId] of [
+        ['workflow-1', ACTIVE_ORG_ID],
+        ['workflow-2', ACTIVE_ORG_ID],
+        ['other-org-workflow', SECOND_ORG_ID],
+      ])
+        t.seed('workflow', { id, organizationId });
+    });
 
+    const stored = () => t.settingsOf(ACCOUNT_USER_ID).favoriteWorkflowIds;
+    const favorites = (response: Awaited<ReturnType<typeof saveMine>>) =>
+      (response.data?.attributes as Row | undefined)?.favoriteWorkflowIds;
+
+    it.each([
+      ['a workflow of another organization', ['other-org-workflow']],
+      ['null', null],
+    ])('rejects %s before writing anything', async (_name, ids) => {
       await expect(
-        relationshipsController.updateMeSettings(mockRequest, mockUser, {
-          favoriteWorkflowIds: ['foreign-workflow'],
-        } as never),
+        saveMine({ favoriteWorkflowIds: ids, theme: 'dark' }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      await expect(
+        saveFor(ACCOUNT_USER_ID, { favoriteWorkflowIds: ids }),
       ).rejects.toBeInstanceOf(BadRequestException);
 
-      expect(settingsService.patchWithFavoriteWorkflowIds).toHaveBeenCalledWith(
-        settingsId,
-        { favoriteWorkflowIds: ['foreign-workflow'] },
-        orgId,
-      );
-      expect(settingsService.patch).not.toHaveBeenCalled();
+      expect(stored()).toEqual([]);
+      expect(t.settingsOf(ACCOUNT_USER_ID)).not.toHaveProperty('theme');
+      expect(t.dropped).toEqual([]);
     });
 
-    it('routes a null favorites list through validation instead of writing it', async () => {
-      usersService.findOne.mockResolvedValue({
-        id: userId,
-        settings: { id: settingsId },
-      });
-      settingsService.patchWithFavoriteWorkflowIds.mockRejectedValue(
-        new BadRequestException('favoriteWorkflowIds must be an array'),
-      );
+    it('keeps those of other organizations and returns only the live own ones', async () => {
+      t.settingsOf(ACCOUNT_USER_ID).favoriteWorkflowIds = [
+        'other-org-workflow',
+      ];
 
-      await expect(
-        relationshipsController.updateMeSettings(mockRequest, mockUser, {
-          favoriteWorkflowIds: null,
-        } as never),
-      ).rejects.toBeInstanceOf(BadRequestException);
-
-      expect(settingsService.patchWithFavoriteWorkflowIds).toHaveBeenCalledWith(
-        settingsId,
-        { favoriteWorkflowIds: null },
-        orgId,
-      );
-      expect(settingsService.patch).not.toHaveBeenCalled();
-    });
-
-    it('uses the plain patch when the patch does not touch favorites', async () => {
-      usersService.findOne.mockResolvedValue({
-        id: userId,
-        settings: { id: settingsId },
-      });
-      settingsService.patch.mockResolvedValue({ id: settingsId });
-
-      await relationshipsController.updateMeSettings(mockRequest, mockUser, {
+      const response = await saveMine({
+        favoriteWorkflowIds: ['workflow-1', 'workflow-2'],
         theme: 'dark',
-      } as never);
-
-      expect(
-        settingsService.patchWithFavoriteWorkflowIds,
-      ).not.toHaveBeenCalled();
-      expect(settingsService.patch).toHaveBeenCalledWith(
-        settingsId,
-        expect.objectContaining({ theme: 'dark' }),
-      );
-    });
-
-    it('returns not found when the settings record vanished before the locked write', async () => {
-      usersService.findOne.mockResolvedValue({
-        id: userId,
-        settings: { id: settingsId },
-      });
-      settingsService.patchWithFavoriteWorkflowIds.mockResolvedValue(null);
-
-      await expect(
-        relationshipsController.updateMeSettings(mockRequest, mockUser, {
-          favoriteWorkflowIds: ['workflow-1'],
-        } as never),
-      ).rejects.toThrow();
-      expect(
-        settingsService.withLiveFavoriteWorkflowIds,
-      ).not.toHaveBeenCalled();
-    });
-
-    it('returns only the live favorites of the locked write', async () => {
-      usersService.findOne.mockResolvedValue({
-        id: userId,
-        settings: { id: settingsId },
-      });
-      settingsService.patchWithFavoriteWorkflowIds.mockResolvedValue({
-        favoriteWorkflowIds: ['other-org-workflow', 'workflow-1', 'workflow-2'],
-        id: settingsId,
-      });
-      settingsService.withLiveFavoriteWorkflowIds.mockImplementation(
-        async (settings: Record<string, unknown>) => ({
-          ...settings,
-          favoriteWorkflowIds: ['workflow-1'],
-        }),
-      );
-
-      const result = await relationshipsController.updateMeSettings(
-        mockRequest,
-        mockUser,
-        { favoriteWorkflowIds: ['workflow-1', 'workflow-2'] } as never,
-      );
-
-      expect(settingsService.withLiveFavoriteWorkflowIds).toHaveBeenCalledWith(
-        expect.objectContaining({ id: settingsId }),
-        orgId,
-      );
-      expect(result).toMatchObject({
-        data: { attributes: { favoriteWorkflowIds: ['workflow-1'] } },
-      });
-    });
-
-    it('sends other settings fields through the same locked write', async () => {
-      usersService.findOne.mockResolvedValue({
-        id: userId,
-        settings: { id: settingsId },
-      });
-      settingsService.patchWithFavoriteWorkflowIds.mockResolvedValue({
-        id: settingsId,
       });
 
-      await relationshipsController.updateMeSettings(mockRequest, mockUser, {
-        favoriteWorkflowIds: ['workflow-1'],
-        theme: 'dark',
-      } as never);
-
-      expect(settingsService.patchWithFavoriteWorkflowIds).toHaveBeenCalledWith(
-        settingsId,
-        { favoriteWorkflowIds: ['workflow-1'], theme: 'dark' },
-        orgId,
-      );
-      expect(settingsService.patch).not.toHaveBeenCalled();
-    });
-
-    it('drops deleted favorites when settings are read', async () => {
-      usersService.findOne.mockResolvedValue({
-        id: userId,
-        settings: {
-          favoriteWorkflowIds: ['workflow-1', 'deleted-workflow'],
-          id: settingsId,
-        },
-      });
-      settingsService.withLiveFavoriteWorkflowIds.mockImplementation(
-        async (settings: Record<string, unknown>) => ({
-          ...settings,
-          favoriteWorkflowIds: ['workflow-1'],
-        }),
-      );
-
-      const result = await relationshipsController.findMeSettings(
-        mockRequest,
-        mockUser,
-      );
-
-      expect(settingsService.withLiveFavoriteWorkflowIds).toHaveBeenCalledWith(
-        expect.objectContaining({ id: settingsId }),
-        orgId,
-      );
-      expect(result).toMatchObject({
-        data: { attributes: { favoriteWorkflowIds: ['workflow-1'] } },
-      });
-    });
-
-    it('drops deleted favorites from the nested settings of GET /users/me', async () => {
-      subscriptionsService.findOne.mockResolvedValue(null);
-      usersService.findOne.mockResolvedValue({
-        id: userId,
-        isOnboardingCompleted: true,
-        settings: {
-          favoriteWorkflowIds: ['workflow-1', 'deleted-workflow'],
-          id: settingsId,
-        },
-      });
-      settingsService.withLiveFavoriteWorkflowIds.mockImplementation(
-        async (settings: Record<string, unknown>) => ({
-          ...settings,
-          favoriteWorkflowIds: ['workflow-1'],
-        }),
-      );
-
-      await controller.findMe(mockRequest, mockUser);
-
-      expect(settingsService.withLiveFavoriteWorkflowIds).toHaveBeenCalledWith(
-        expect.objectContaining({
-          favoriteWorkflowIds: ['workflow-1', 'deleted-workflow'],
-          id: settingsId,
-        }),
-        orgId,
-      );
-    });
-  });
-
-  describe('updateMe', () => {
-    it('should update user profile', async () => {
-      usersService.patch.mockResolvedValue({
-        id: userId,
-        firstName: 'Updated',
-      });
-
-      const result = await controller.updateMe(mockRequest, mockUser, {
-        firstName: 'Updated',
-      } as never);
-
-      expect(usersService.patch).toHaveBeenCalledWith(userId, {
-        firstName: 'Updated',
-      });
-      expect(result).toBeDefined();
-    });
-
-    it('should throw when patch returns null', async () => {
-      usersService.patch.mockResolvedValue(null);
-
-      await expect(
-        controller.updateMe(mockRequest, mockUser, {
-          firstName: 'X',
-        } as never),
-      ).rejects.toThrow();
-    });
-
-    it('completes onboarding using the canonical database user id', async () => {
-      usersService.findOne
-        .mockResolvedValueOnce({
-          id: 'user_canonical_1',
-          isOnboardingCompleted: false,
-        })
-        .mockResolvedValueOnce({
-          id: 'user_canonical_1',
-          isOnboardingCompleted: true,
-        });
-      usersService.patchAll.mockResolvedValue({ modifiedCount: 1 });
-
-      const result = await controller.updateMe(mockRequest, mockUser, {
-        isOnboardingCompleted: true,
-      } as never);
-
-      expect(usersService.findOne).toHaveBeenNthCalledWith(1, {
-        id: userId,
-      });
-      // genfeedai/genfeed.ai#5311: the false->true transition is claimed
-      // atomically (isOnboardingCompleted: false in the WHERE clause), not a
-      // read-then-write `patch`.
-      expect(usersService.patchAll).toHaveBeenCalledWith(
-        { id: 'user_canonical_1', isOnboardingCompleted: false },
-        expect.objectContaining({ isOnboardingCompleted: true }),
-      );
-      expect(usersService.patch).not.toHaveBeenCalled();
-      expect(requestContextCacheService.invalidateForUser).toHaveBeenCalledWith(
-        'user_canonical_1',
-      );
-      expect(usersService.findOne).toHaveBeenNthCalledWith(2, {
-        id: 'user_canonical_1',
-      });
-      expect(result).toBeDefined();
-      // genfeedai/genfeed.ai#5311: the funnel event is captured server-side,
-      // gated on actually winning the atomic claim (modifiedCount === 1).
-      expect(serverFunnelCaptureService.capture).toHaveBeenCalledTimes(1);
-      expect(serverFunnelCaptureService.capture).toHaveBeenCalledWith({
-        distinctId: 'user_canonical_1',
-        event: 'onboarding_completed',
-        organizationId: orgId,
-      });
-      // Finishing onboarding starts the free trial: the CreditsModule listener
-      // grants the trial credits (idempotently) off this event.
-      expect(eventEmitter.emitAsync).toHaveBeenCalledWith(
-        ORGANIZATION_ONBOARDING_FINISHED_EVENT,
-        {
-          organizationId: orgId,
-          outcome: 'completed',
-          userId: 'user_canonical_1',
-        },
-      );
-    });
-
-    it('re-announces a repeated completion so a failed trial grant is retried', async () => {
-      usersService.findOne.mockResolvedValue({
-        id: 'user_canonical_1',
-        isOnboardingCompleted: true,
-      });
-      usersService.patchAll.mockResolvedValue({ modifiedCount: 0 });
-
-      await controller.updateMe(mockRequest, mockUser, {
-        isOnboardingCompleted: true,
-      } as never);
-
-      expect(serverFunnelCaptureService.capture).not.toHaveBeenCalled();
-      expect(eventEmitter.emitAsync).toHaveBeenCalledTimes(1);
-    });
-
-    it('rejects onboarding completion when the canonical user is missing', async () => {
-      usersService.findOne.mockResolvedValue(null);
-
-      await expect(
-        controller.updateMe(mockRequest, mockUser, {
-          isOnboardingCompleted: true,
-        } as never),
-      ).rejects.toThrow('User account not found');
-
-      expect(usersService.patch).not.toHaveBeenCalled();
-      expect(usersService.patchAll).not.toHaveBeenCalled();
-      expect(serverFunnelCaptureService.capture).not.toHaveBeenCalled();
-    });
-
-    it('leaves the prior completion untouched and does not re-emit on a repeated onboarding-completion call', async () => {
-      usersService.findOne.mockResolvedValue({
-        id: 'user_canonical_1',
-        isOnboardingCompleted: true,
-      });
-      usersService.patchAll.mockResolvedValue({ modifiedCount: 0 });
-
-      await controller.updateMe(mockRequest, mockUser, {
-        isOnboardingCompleted: true,
-      } as never);
-      await controller.updateMe(mockRequest, mockUser, {
-        isOnboardingCompleted: true,
-      } as never);
-
-      expect(usersService.patchAll).toHaveBeenCalledTimes(2);
-      expect(usersService.patchAll).toHaveBeenCalledWith(
-        { id: 'user_canonical_1', isOnboardingCompleted: false },
-        expect.objectContaining({ isOnboardingCompleted: true }),
-      );
-      expect(serverFunnelCaptureService.capture).not.toHaveBeenCalled();
-    });
-
-    it('emits onboarding_completed at most once when two wizard tabs race to complete the same user (genfeedai/genfeed.ai#5311)', async () => {
-      usersService.findOne.mockResolvedValue({
-        id: 'user_canonical_1',
-        isOnboardingCompleted: false,
-      });
-
-      // Model the real Postgres guarantee: `isOnboardingCompleted: false` is
-      // part of the WHERE clause, so only the first of two racing updateMany
-      // calls (e.g. two browser tabs both finishing the wizard) can match the
-      // still-false row.
-      let claimed = false;
-      usersService.patchAll.mockImplementation(
-        async (filter: { isOnboardingCompleted?: boolean }) => {
-          if (filter.isOnboardingCompleted === false && !claimed) {
-            claimed = true;
-            return { modifiedCount: 1 };
-          }
-          return { modifiedCount: 0 };
-        },
-      );
-
-      await Promise.all([
-        controller.updateMe(mockRequest, mockUser, {
-          isOnboardingCompleted: true,
-        } as never),
-        controller.updateMe(mockRequest, mockUser, {
-          isOnboardingCompleted: true,
-        } as never),
+      expect(stored()).toEqual([
+        'other-org-workflow',
+        'workflow-1',
+        'workflow-2',
       ]);
-
-      expect(usersService.patchAll).toHaveBeenCalledTimes(2);
-      expect(serverFunnelCaptureService.capture).toHaveBeenCalledTimes(1);
-      expect(serverFunnelCaptureService.capture).toHaveBeenCalledWith({
-        distinctId: 'user_canonical_1',
-        event: 'onboarding_completed',
-        organizationId: orgId,
-      });
-    });
-  });
-
-  describe('getAvatarUploadUrl', () => {
-    it('should return presigned upload URL for avatar', async () => {
-      const result = await controller.getAvatarUploadUrl(mockUser, {
-        contentType: 'image/png',
-      });
-
-      expect(filesClientService.getPresignedUploadUrl).toHaveBeenCalled();
-      expect(result).toHaveProperty('uploadUrl');
-      expect(result).toHaveProperty('publicUrl');
-      expect(result).toHaveProperty('s3Key');
-    });
-  });
-
-  describe('updateBrandSelection', () => {
-    it('persists the selected canonical brand id', async () => {
-      const canonicalId = 'clbrandcuid000000000000001';
-      brandsService.selectBrandForUser.mockResolvedValue({
-        id: canonicalId,
-        label: 'Selected Brand',
-      });
-
-      const result = await relationshipsController.updateBrandSelection(
-        mockRequest,
-        mockUser,
-        canonicalId,
-      );
-
-      expect(brandsService.selectBrandForUser).toHaveBeenCalledWith(
-        canonicalId,
-        userId,
-        orgId,
-        mockUser,
-      );
-      expect(requestContextCacheService.invalidateForUser).toHaveBeenCalledWith(
-        userId,
-      );
-      expect(
-        accessBootstrapCacheService.invalidateForUser,
-      ).toHaveBeenCalledWith(userId);
-      expect(result).toBeDefined();
-    });
-  });
-
-  // The global pipe hands the controller a class instance on which fields
-  // UpdateUserDto declares itself exist as `undefined` when left out.
-  describe('updateMe with a body from the global validation pipe', () => {
-    const parse = async (body: Record<string, unknown>) =>
-      (await new ValidationPipe().transform(body, {
-        metatype: UpdateUserDto,
-        type: 'body',
-      })) as UpdateUserDto;
-
-    it('updates the profile when no brand selection was sent', async () => {
-      usersService.patch.mockResolvedValue({
-        firstName: 'Updated',
-        id: userId,
-      });
-
-      const result = await controller.updateMe(
-        mockRequest,
-        mockUser,
-        await parse({ firstName: 'Updated' }),
-      );
-
-      expect(result).toBeDefined();
-      expect(usersService.patch).toHaveBeenCalledWith(
-        userId,
-        expect.objectContaining({ firstName: 'Updated' }),
-      );
-      expect(brandsService.selectBrandForUser).not.toHaveBeenCalled();
+      expect(t.settingsOf(ACCOUNT_USER_ID).theme).toBe('dark');
+      expect(favorites(response)).toEqual(['workflow-1', 'workflow-2']);
     });
 
-    it('writes no profile fields when only a brand was selected', async () => {
-      const selectedBrandId = testId('selected-brand');
-      brandsService.selectBrandForUser.mockResolvedValue({
-        id: selectedBrandId,
-        label: 'Selected Brand',
-      });
-      usersService.findOne.mockResolvedValue({ id: userId });
+    it('are left alone by a save that does not name them', async () => {
+      t.settingsOf(ACCOUNT_USER_ID).favoriteWorkflowIds = [
+        'other-org-workflow',
+        'workflow-1',
+      ];
 
-      await controller.updateMe(
-        mockRequest,
-        mockUser,
-        await parse({ selectedBrandId }),
-      );
+      const response = await saveMine({ theme: 'dark' });
 
-      expect(brandsService.selectBrandForUser).toHaveBeenCalledOnce();
-      expect(usersService.patch).not.toHaveBeenCalled();
+      expect(stored()).toEqual(['other-org-workflow', 'workflow-1']);
+      expect(favorites(response)).toEqual(['workflow-1']);
     });
 
-    it('still rejects clearing the brand selection', async () => {
-      await expect(
-        controller.updateMe(
-          mockRequest,
-          mockUser,
-          await parse({ selectedBrandId: null }),
-        ),
-      ).rejects.toThrow(BadRequestException);
-    });
-  });
-
-  describe('updateMe brand selection', () => {
-    it('rejects clearing the brand selection: currentBrandId is a required per-member invariant', async () => {
-      await expect(
-        controller.updateMe(mockRequest, mockUser, {
-          selectedBrandId: null,
-        } as never),
-      ).rejects.toThrow(
-        'selectedBrandId cannot be cleared: choose another brand instead.',
-      );
-
-      expect(brandsService.clearBrandSelectionForUser).not.toHaveBeenCalled();
-      expect(brandsService.selectBrandForUser).not.toHaveBeenCalled();
-      expect(
-        requestContextCacheService.invalidateForUser,
-      ).not.toHaveBeenCalled();
-      expect(usersService.patch).not.toHaveBeenCalled();
-    });
-
-    it('should select a brand and persist last-used brand from PATCH /users/me', async () => {
-      const canonicalId = 'clbrandcuid000000000000002';
-      brandsService.selectBrandForUser.mockResolvedValue({
-        id: canonicalId,
-        label: 'Selected Brand',
-      });
-      usersService.findOne.mockResolvedValue({
-        id: userId,
-        firstName: 'Current',
-      });
-
-      const result = await controller.updateMe(mockRequest, mockUser, {
-        selectedBrandId: canonicalId,
-      } as never);
-
-      expect(brandsService.selectBrandForUser).toHaveBeenCalledWith(
-        canonicalId,
-        userId,
-        orgId,
-        mockUser,
-      );
-      expect(requestContextCacheService.invalidateForUser).toHaveBeenCalledWith(
-        userId,
-      );
-      expect(
-        accessBootstrapCacheService.invalidateForUser,
-      ).toHaveBeenCalledWith(userId);
-      expect(usersService.patch).not.toHaveBeenCalled();
-      expect(result).toBeDefined();
-    });
-  });
-
-  describe('getOnboardingStatus', () => {
-    it('should return onboarding status for own user', async () => {
-      usersService.findOne.mockResolvedValue({
-        id: userId,
-        isOnboardingCompleted: false,
-        onboardingStepsCompleted: ['brand'],
-      });
-
-      const result = await controller.getOnboardingStatus(
-        mockRequest,
-        mockUser,
-        userId,
-      );
-
-      expect(result).toBeDefined();
-    });
-
-    it('should throw for unauthorized user', async () => {
-      const otherUserId = userId;
+    it('is not found when the settings vanish before the locked write', async () => {
+      t.world.onQuery = (statement, args) => {
+        if (
+          statement === 'setting.findFirst' &&
+          (args.select as { favoriteWorkflowIds?: true } | undefined)
+            ?.favoriteWorkflowIds
+        )
+          t.settingsOf(ACCOUNT_USER_ID).isDeleted = true;
+      };
 
       await expect(
-        controller.getOnboardingStatus(mockRequest, mockUser, otherUserId),
-      ).rejects.toThrow();
+        saveMine({ favoriteWorkflowIds: ['workflow-1'] }),
+      ).rejects.toMatchObject(notFound);
+      expect(stored()).toEqual([]);
+      expect(t.dropped).toEqual([]);
+    });
+
+    it('drops deleted ones when settings or the account are read', async () => {
+      t.settingsOf(ACCOUNT_USER_ID).favoriteWorkflowIds = [
+        'workflow-1',
+        'deleted-workflow',
+        'other-org-workflow',
+      ];
+
+      const settings = await t.relationships.findMeSettings(request, user);
+      const me = JSON.stringify(await t.controller.findMe(request, user));
+
+      expect(favorites(settings)).toEqual(['workflow-1']);
+      expect(me).not.toContain('deleted-workflow');
+      expect(me).not.toContain('other-org-workflow');
     });
   });
 
-  describe('updateOnboardingStatus', () => {
-    it('should update onboarding and set timestamps', async () => {
-      usersService.findOne.mockResolvedValue({
-        id: userId,
-        isOnboardingCompleted: false,
-        onboardingStartedAt: null,
+  describe('admin card edits', () => {
+    const profile = { firstName: 'Jane', handle: 'jane', lastName: 'Example' };
+
+    it('are refused to anybody but a platform superadmin', async () => {
+      const before = snapshot();
+
+      await expect(
+        t.controller.updateAdminProfile(request, user, OTHER_USER_ID, profile),
+      ).rejects.toThrow(ForbiddenException);
+      await expect(
+        t.controller.resetOnboarding(request, user, OTHER_USER_ID),
+      ).rejects.toThrow(ForbiddenException);
+
+      expect(snapshot()).toEqual(before);
+      expect(t.dropped).toEqual([]);
+    });
+
+    it('update the profile and drop all identity and access caches', async () => {
+      const response = await t.controller.updateAdminProfile(
+        request,
+        superAdmin,
+        OTHER_USER_ID,
+        profile,
+      );
+
+      expect(t.userOf(OTHER_USER_ID)).toMatchObject({
+        ...profile,
+        name: 'Jane Example',
       });
-      usersService.patch.mockResolvedValue({
-        id: userId,
+      expect(response.data?.id).toBe(OTHER_USER_ID);
+      expect(t.dropped).toEqual(dropsFor(OTHER_USER_ID));
+    });
+
+    it('reset onboarding without announcing or counting a completion', async () => {
+      Object.assign(t.userOf(OTHER_USER_ID), {
         isOnboardingCompleted: true,
         onboardingCompletedAt: new Date(),
-        onboardingStartedAt: new Date(),
       });
 
-      const result = await controller.updateOnboardingStatus(
-        mockRequest,
-        mockUser,
-        userId,
-        {
-          isOnboardingCompleted: true,
-          onboardingStepsCompleted: ['brand', 'providers', 'summary'],
-        } as never,
-      );
+      await t.controller.resetOnboarding(request, superAdmin, OTHER_USER_ID);
 
-      expect(usersService.patch).toHaveBeenCalled();
-      expect(result).toBeDefined();
-    });
-  });
-  describe('admin card edits', () => {
-    const admin = {
-      id: 'admin',
-      userId: 'admin',
-      organizationId: 'org',
-      brandId: 'brand',
-      isSuperAdmin: true,
-    };
-    const regular = { ...admin, isSuperAdmin: false };
-    const profile = { firstName: 'Jane', lastName: 'Example', handle: 'jane' };
-
-    it('denies non-platform-admin profile edits and resets before any lookup/write', async () => {
-      await expect(
-        controller.updateAdminProfile(
-          mockRequest,
-          regular,
-          'opaque-user-id',
-          profile,
-        ),
-      ).rejects.toThrow(ForbiddenException);
-      await expect(
-        controller.resetOnboarding(mockRequest, regular, 'opaque-user-id'),
-      ).rejects.toThrow(ForbiddenException);
-      expect(usersService.findOne).not.toHaveBeenCalled();
-      expect(usersService.updateAdminProfile).not.toHaveBeenCalled();
-      expect(usersService.resetOnboarding).not.toHaveBeenCalled();
-    });
-
-    it('updates an opaque canonical user id and invalidates all identity/access caches', async () => {
-      usersService.findOne.mockResolvedValue({
-        id: 'opaque-user-id',
-        ...profile,
-      });
-      await controller.updateAdminProfile(
-        mockRequest,
-        admin,
-        'opaque-user-id',
-        profile,
-      );
-      expect(usersService.findOne).toHaveBeenCalledWith({
-        id: 'opaque-user-id',
-        isDeleted: false,
-      });
-      expect(usersService.updateAdminProfile).toHaveBeenCalledWith(
-        'opaque-user-id',
-        profile,
-      );
-      expect(requestContextCacheService.invalidateForUser).toHaveBeenCalledWith(
-        'opaque-user-id',
-      );
-      expect(
-        accessBootstrapCacheService.invalidateForUser,
-      ).toHaveBeenCalledWith('opaque-user-id');
-      expect(
-        betterAuthIdentityCacheService.invalidateForUser,
-      ).toHaveBeenCalledWith('opaque-user-id');
-    });
-
-    it('resets without invoking completion, emitting completion events or starting a trial', async () => {
-      usersService.findOne.mockResolvedValue({
-        id: 'opaque-user-id',
+      expect(t.userOf(OTHER_USER_ID)).toMatchObject({
         isOnboardingCompleted: false,
+        onboardingCompletedAt: null,
       });
-      await controller.resetOnboarding(mockRequest, admin, 'opaque-user-id');
-      expect(usersService.resetOnboarding).toHaveBeenCalledWith(
-        'opaque-user-id',
-      );
-      expect(
-        accessBootstrapCacheService.invalidateForUser,
-      ).toHaveBeenCalledWith('opaque-user-id');
-      expect(requestContextCacheService.invalidateForUser).toHaveBeenCalledWith(
-        'opaque-user-id',
-      );
-      expect(
-        betterAuthIdentityCacheService.invalidateForUser,
-      ).toHaveBeenCalledWith('opaque-user-id');
-      expect(eventEmitter.emitAsync).not.toHaveBeenCalled();
-      expect(usersService.patchAll).not.toHaveBeenCalled();
+      expect(t.dropped).toEqual(dropsFor(OTHER_USER_ID));
+      expect([t.announced, t.captured]).toEqual([[], []]);
     });
 
-    it('does not write to missing or deleted users', async () => {
-      usersService.findOne.mockResolvedValue(null);
-      await expect(
-        controller.updateAdminProfile(mockRequest, admin, 'missing', profile),
-      ).rejects.toThrow();
-      await expect(
-        controller.resetOnboarding(mockRequest, admin, 'missing'),
-      ).rejects.toThrow();
-      expect(usersService.updateAdminProfile).not.toHaveBeenCalled();
-      expect(usersService.resetOnboarding).not.toHaveBeenCalled();
-    });
+    it.each(['missing', OTHER_USER_ID])(
+      'do not write to the missing or deleted user %s',
+      async (userId) => {
+        t.userOf(OTHER_USER_ID).isDeleted = true;
+        const before = snapshot();
+
+        await expect(
+          t.controller.updateAdminProfile(request, superAdmin, userId, profile),
+        ).rejects.toMatchObject(notFound);
+        await expect(
+          t.controller.resetOnboarding(request, superAdmin, userId),
+        ).rejects.toMatchObject(notFound);
+
+        expect(snapshot()).toEqual(before);
+      },
+    );
   });
 });

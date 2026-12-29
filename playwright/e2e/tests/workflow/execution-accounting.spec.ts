@@ -113,14 +113,10 @@ test.describe('Workflow accounting display', () => {
         await expect(runFacts).not.toContainText('Credits used');
       }
 
-      await authenticatedPage
-        .getByRole('button', { name: 'Details: Image' })
-        .click();
-      const stepFacts = authenticatedPage
-        .getByTestId('record-fact-line')
-        .filter({ hasText: 'Provider' });
-      await expect(stepFacts).toContainText('Modelexample-model');
-      await expect(stepFacts).toContainText('Providerreplicate');
+      const step = authenticatedPage
+        .getByRole('main')
+        .getByText('example-model · replicate');
+      await expect(step).toBeVisible();
       // Missing figures are left out, never shown as a placeholder.
       await expect(
         authenticatedPage.getByRole('main').getByText(/unavailable|variance/i),
@@ -132,7 +128,7 @@ test.describe('Workflow accounting display', () => {
       await authenticatedPage.setViewportSize({ width: 390, height: 844 });
       await runFacts.scrollIntoViewIfNeeded();
       await expect(runFacts).toBeVisible();
-      await expect(stepFacts).toBeVisible();
+      await expect(step).toBeVisible();
       await authenticatedPage.screenshot({
         path: testInfo.outputPath('accounting.png'),
         fullPage: true,

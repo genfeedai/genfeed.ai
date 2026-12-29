@@ -1,3 +1,4 @@
+import { TargetExecutionState } from '@genfeedai/contracts';
 import type { IOnboardingDraftRun } from '@genfeedai/contracts/interfaces';
 import type { Page } from '@playwright/test';
 import { createPlaywrightMockApiRoutePattern } from '../config/environment';
@@ -13,8 +14,8 @@ const PLATFORMS = ['twitter', 'instagram', 'linkedin'] as const;
 
 /**
  * Mocks the onboarding endpoints behind the output-first page: the link scan,
- * the first drafts and the empty API key list the agent step polls. Registered per page, so a test sees only its own
- * requests.
+ * the first drafts, the posts saved behind them and the empty API key list the
+ * agent step polls. Registered per page, so a test sees only its own requests.
  */
 export async function setupOnboardingFirstDraftsMocks(
   page: Page,
@@ -101,6 +102,32 @@ export async function setupOnboardingFirstDraftsMocks(
     };
     await route.fulfill({ json: saved.result });
   });
+
+  // The publish step reads each kept draft back as its saved post.
+  await page.route(
+    createPlaywrightMockApiRoutePattern('posts/post-[a-z]+-\\d+(?:[?]|$)'),
+    async (route) => {
+      const id = new URL(route.request().url()).pathname.split('/').at(-1);
+      const draft = saved?.result?.drafts.find(({ postId }) => postId === id);
+      if (route.request().method() !== 'GET' || !draft) {
+        await route.fallback();
+        return;
+      }
+      await route.fulfill({
+        json: {
+          data: {
+            attributes: {
+              description: draft.text,
+              platform: draft.platform,
+              targetExecutionState: TargetExecutionState.DRAFT,
+            },
+            id: draft.postId,
+            type: 'post',
+          },
+        },
+      });
+    },
+  );
 
   return { draftRequests };
 }
