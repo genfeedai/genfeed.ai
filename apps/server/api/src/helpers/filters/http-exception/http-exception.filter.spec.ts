@@ -10,7 +10,12 @@ import { FalOutOfCreditError } from '@api/services/integrations/fal/errors/fal-o
 import { CredentialPlatform } from '@genfeedai/contracts';
 import { runWithWideEvent } from '@libs/logger/wide-event/wide-event.context';
 import { startWideEvent } from '@libs/logger/wide-event/wide-event.lifecycle';
-import { type ArgumentsHost, HttpException, HttpStatus } from '@nestjs/common';
+import {
+  type ArgumentsHost,
+  BadRequestException,
+  HttpException,
+  HttpStatus,
+} from '@nestjs/common';
 
 /** What was reported to Sentry, with its grouping. */
 const reported = vi.hoisted(
@@ -182,6 +187,58 @@ describe('HttpExceptionFilter', () => {
       expect(reported).toEqual(isReported ? [{ error: exception }] : []);
     },
   );
+
+  describe('a refused checkout', () => {
+    const path = '/v1/services/stripe/checkout';
+    const belowMinimum = () =>
+      new BadRequestException({
+        errors: [
+          {
+            constraints: { min: 'quantity must not be less than 1000' },
+            property: 'quantity',
+          },
+        ],
+        message: 'Validation failed',
+      });
+
+    it.each([path, '/v1/services/stripe/credits/checkout'])(
+      'is reported to Sentry with the refused fields: %s',
+      (checkoutPath) => {
+        const exception = belowMinimum();
+
+        expect(answer(exception, { path: checkoutPath }).status).toBe(400);
+        expect(reported).toEqual([
+          {
+            error: exception,
+            extra: {
+              detail: 'Validation failed',
+              fieldErrors: [
+                {
+                  field: 'quantity',
+                  message: 'quantity must not be less than 1000',
+                },
+              ],
+            },
+            fingerprint: ['checkout-refused', '400', 'quantity'],
+            tags: { flow: 'checkout' },
+          },
+        ]);
+      },
+    );
+
+    it.each([401, 403, 429])('stays out of Sentry when answered %i', (code) => {
+      answer(new HttpException('Refused', code), { path });
+
+      expect(reported).toEqual([]);
+    });
+
+    it('stays out of Sentry in development and on other addresses', () => {
+      answer(belowMinimum(), { environment: 'development', path });
+      answer(belowMinimum(), { path: '/v1/services/stripe/portal' });
+
+      expect(reported).toEqual([]);
+    });
+  });
 
   it('keeps a server error out of Sentry in development, and on the wide event', () => {
     const { event } = answer(new HttpException('Development error', 500), {

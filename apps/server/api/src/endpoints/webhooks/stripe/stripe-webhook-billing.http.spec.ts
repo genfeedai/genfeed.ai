@@ -433,13 +433,13 @@ describe('Stripe billing HTTP composition', () => {
 
       expect(subscription).toEqual(SUBSCRIPTION);
       expect(reconciled).toEqual([]);
-      expect(warnings).toEqual([
+      expect(errors).toEqual([
         [
           expect.stringContaining('webhook billing acknowledged'),
           expect.objectContaining({ code: 'invalid_payload' }),
         ],
       ]);
-      expect(errors).toEqual([]);
+      expect(warnings).toEqual([]);
       expect(releasedKeys).toEqual([]);
     },
   );

@@ -76,7 +76,7 @@ export function mapStripeWebhookError(
 
     // Deterministic identity/payload failures are acknowledged like a replay:
     // the event key stays acquired so the same delivery is not reprocessed,
-    // and the controller logs one structured warning carrying the code.
+    // and the controller logs one structured error carrying the code.
     return {
       kind: StripeWebhookErrorKind.BILLING,
       shouldAcknowledge: true,

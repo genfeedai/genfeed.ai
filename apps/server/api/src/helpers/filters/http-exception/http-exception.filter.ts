@@ -14,6 +14,7 @@ import {
   HttpException,
   HttpStatus,
 } from '@nestjs/common';
+import * as Sentry from '@sentry/nestjs';
 import type { Request as ExpressRequest } from 'express';
 
 interface ValidatorFieldError {
@@ -65,6 +66,20 @@ function readValidatorFieldErrors(
   return errors;
 }
 
+const CHECKOUT_PATH = /\/services\/stripe\/(?:credits\/)?checkout\/?$/;
+
+/**
+ * Our own pages build every checkout request, so one refused for its content
+ * is our bug and a lost sale. A signed-out caller, a member who may not pay
+ * and a rate limit are answers we mean to give.
+ */
+const CHECKOUT_FAULT_STATUSES: ReadonlySet<number> = new Set([
+  HttpStatus.BAD_REQUEST,
+  HttpStatus.NOT_FOUND,
+  HttpStatus.CONFLICT,
+  HttpStatus.UNPROCESSABLE_ENTITY,
+]);
+
 @Catch(HttpException)
 export class HttpExceptionFilter extends AllExceptionFilter {
   public catch(exception: HttpException, host: ArgumentsHost) {
@@ -114,10 +129,22 @@ export class HttpExceptionFilter extends AllExceptionFilter {
 
     // 4xx are expected client/bot traffic (bad input, 404 probes such as
     // /favicon.ico): they ride on the wide event as a client error and never
-    // page Sentry — mirrors AllExceptionFilter's 4xx handling.
+    // page Sentry — mirrors AllExceptionFilter's 4xx handling. A refused
+    // checkout is the exception.
     recordWideEventError(exception, { code, message: detail, status });
     if (status >= 500 && this.SENTRY_ENVIRONMENT !== 'development') {
       this.captureServerError(exception);
+    } else if (
+      this.SENTRY_ENVIRONMENT !== 'development' &&
+      CHECKOUT_FAULT_STATUSES.has(status) &&
+      CHECKOUT_PATH.test(req.path)
+    ) {
+      const fields = fieldErrors.map(({ field }) => field).sort();
+      Sentry.captureException(exception, {
+        extra: { detail: redactSensitiveString(detail), fieldErrors },
+        fingerprint: ['checkout-refused', String(status), ...fields],
+        tags: { flow: 'checkout' },
+      });
     }
 
     const outcome = readReleaseOutcome(exception);
