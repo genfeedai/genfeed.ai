@@ -17,6 +17,7 @@ import {
   IngredientCategory,
   IngredientStatus,
   MemberRole,
+  MetadataExtension,
 } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
 import { asConfigService } from '@libs/config/config.mock';
@@ -137,7 +138,7 @@ describe.skipIf(!connectionString)('Sharing pictures on a brand', () => {
   /** A picture made the way every generation and upload makes one. */
   const picture = async (scope?: AssetScope): Promise<string> => {
     const metadata = await raw.metadata.create({
-      data: { label: 'Padel court' },
+      data: { extension: MetadataExtension.PNG, label: 'Padel court' },
       select: { id: true },
     });
     const row = await runWithTenantContext({ organizationId: org }, () =>

@@ -504,7 +504,7 @@ describe('VideosController', () => {
             findOneSelect: delegateFindOneSelect(),
             patch: vi.fn().mockResolvedValue(mockVideo),
             patchAll: vi.fn().mockResolvedValue({ modifiedCount: 1 }),
-            remove: vi.fn(),
+            softDeleteOneScoped: vi.fn(),
           },
         },
         {

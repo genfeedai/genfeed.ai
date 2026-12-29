@@ -303,6 +303,7 @@ describe('LibraryAutoSortService', () => {
       assets: [],
       deletedPostIds: [],
       folders: [],
+      isAdmin: false,
       links: [],
       personaAvatars: [],
     };

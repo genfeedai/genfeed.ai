@@ -1,6 +1,7 @@
 import {
   AssetCategory,
   AssetParent,
+  AssetScope,
   IngredientCategory,
   UploadStatus,
 } from '@genfeedai/contracts';
