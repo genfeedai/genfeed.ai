@@ -63,6 +63,7 @@ import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import {
   BadRequestException,
+  type InjectionToken,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
@@ -165,7 +166,7 @@ async function createFixture(preparedText: string) {
   };
   const unavailableProvider = { supports: () => false };
   const schedule = async () => undefined;
-  const instances: [unknown, unknown][] = [
+  const instances: [InjectionToken, unknown][] = [
     [GenerationKindAccessService, generationKindsWithOff()],
     [GenerationBillingService, world.billing],
     [IngredientsService, world.ingredients],
@@ -186,9 +187,11 @@ async function createFixture(preparedText: string) {
     [
       BrandsService,
       new BrandsService(
-        prisma,
-        logger,
-        ...(Array.from({ length: 13 }, () => ({})) as [never, never]),
+        ...([
+          prisma,
+          logger,
+          ...Array.from({ length: 13 }, () => ({})),
+        ] as unknown as ConstructorParameters<typeof BrandsService>),
       ),
     ],
     [

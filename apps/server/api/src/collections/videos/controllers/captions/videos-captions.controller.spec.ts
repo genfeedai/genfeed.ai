@@ -16,7 +16,7 @@ import {
   createInMemoryTables,
   type Row,
 } from '@api/shared/testing/in-memory-tables';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import type { ModuleRef } from '@nestjs/core';
 import type { Request } from 'express';
@@ -125,12 +125,12 @@ describe('VideosCaptionsController', () => {
     const metadata = new MetadataService(prisma, logger);
 
     controller = new VideosCaptionsController(
-      {
+      asConfigService({
         get isAuthorizedMediaDeliveryEnabled() {
           return isDeliveryAuthorized;
         },
         ingredientsEndpoint: 'https://api.example.com',
-      } as unknown as ConfigService,
+      }),
       {
         uploadToS3: async (id: string, folder: string, source: unknown) => {
           uploads.push({ folder, id, source });

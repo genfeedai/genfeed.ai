@@ -119,9 +119,11 @@ describe('BatchInterpolationController', () => {
       generationKindsWithOff(),
       world.activityRecorder,
       new BrandsService(
-        prisma,
-        logger,
-        ...(Array.from({ length: 13 }, () => ({})) as [never, never]),
+        ...([
+          prisma,
+          logger,
+          ...Array.from({ length: 13 }, () => ({})),
+        ] as unknown as ConstructorParameters<typeof BrandsService>),
       ),
       world.service,
       world.failedGenerations,

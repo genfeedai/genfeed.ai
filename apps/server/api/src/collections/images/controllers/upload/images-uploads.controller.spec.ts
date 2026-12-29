@@ -18,7 +18,7 @@ import {
   IngredientOrigin,
   IngredientStatus,
 } from '@genfeedai/contracts';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { ValidationConfigService } from '@libs/config/services/validation.config';
 import { BadRequestException } from '@nestjs/common';
 import type { Request } from 'express';
@@ -75,10 +75,10 @@ describe('ImagesUploadsController', () => {
     };
     world = createMediaBillingWorld();
 
-    const config = {
+    const config = asConfigService({
       get: (key: string) => settings[key],
       isAuthorizedMediaDeliveryEnabled: false,
-    } as unknown as ConfigService;
+    });
     const files = {
       getPresignedDownloadUrlForObjectKey: async (key: string) =>
         `https://storage.test/${key}?grant`,
@@ -319,7 +319,10 @@ describe('ImagesUploadsController', () => {
     const uploadNft = () =>
       controller.uploadNFT(request, world.user, { address: 'nft-address' });
 
-    const answer = (body: string | Uint8Array, contentType?: string) => {
+    const answer = (
+      body: string | Uint8Array<ArrayBuffer>,
+      contentType?: string,
+    ) => {
       network.response = new Response(body, {
         headers: contentType ? { 'content-type': contentType } : {},
       });

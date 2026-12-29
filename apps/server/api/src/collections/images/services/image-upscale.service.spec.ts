@@ -24,6 +24,7 @@ import {
   UpscaleFactor,
 } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
+import { asConfigService } from '@libs/config/config.mock';
 import type { ConfigService } from '@libs/config/config.service';
 import { HttpStatus } from '@nestjs/common';
 
@@ -62,11 +63,11 @@ describe('ImageUpscaleService.upscaleImage', () => {
     world = createMediaBillingWorld();
     runs = [];
     answer = async () => 'replicate-1';
-    config = {
+    config = asConfigService({
       get: () => undefined,
       ingredientsEndpoint: 'https://media.test',
       isDevelopment: false,
-    } as unknown as ConfigService;
+    });
     world.seed('metadata', { id: 'source-metadata' });
     world.seed('ingredient', {
       brandId: MEDIA_BRAND,
