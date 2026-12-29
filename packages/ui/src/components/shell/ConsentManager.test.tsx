@@ -102,6 +102,22 @@ describe('ConsentManager', () => {
     expect(screen.queryByText('Your privacy choice')).not.toBeInTheDocument();
   });
 
+  it('asks inside the place a shell keeps for it, over nothing else', async () => {
+    stubRegion(true);
+    const slot = document.createElement('div');
+    document.body.append(slot);
+    const { rerender } = render(<ConsentManager {...COPY} slot={slot} />);
+
+    const bar = await screen.findByRole('region');
+    expect(slot).toContainElement(bar);
+    expect(bar).not.toHaveClass('fixed');
+
+    rerender(<ConsentManager {...COPY} slot={null} />);
+    expect(slot).toBeEmptyDOMElement();
+    expect(screen.getByRole('region')).toHaveClass('fixed');
+    slot.remove();
+  });
+
   it('shows the banner again when the footer asks to reopen it', async () => {
     document.cookie = 'genfeed_consent=granted; Path=/';
     render(<ConsentManager {...COPY} />);

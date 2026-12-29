@@ -48,5 +48,14 @@ describe('UpdateArticleDto', () => {
     ])('validates paid access %o', async (body, expected) => {
       await expect(accessErrorsFor(body)).resolves.toEqual(expected);
     });
+
+    it('caps the article body', async () => {
+      await expect(
+        accessErrorsFor({ content: 'a'.repeat(1_000_000) }),
+      ).resolves.toEqual([]);
+      await expect(
+        accessErrorsFor({ content: 'a'.repeat(1_000_001) }),
+      ).resolves.toEqual(['content']);
+    });
   });
 });

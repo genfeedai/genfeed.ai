@@ -125,7 +125,7 @@
     "firstSystem": {
       "title": "Votre premier système de contenu",
       "description": "Genfeed rédige une semaine de contenu à partir de votre positionnement et de votre corpus. Rien n’est publié sans votre approbation : les éléments approuvés vont dans votre file de relecture.",
-      "cost": "La génération utilise {credits} crédits.",
+      "cost": "La génération est déduite de votre quota.",
       "generate": "Générer mon premier système",
       "generating": "Rédaction à partir de votre positionnement et de votre corpus…",
       "missingTitle": "Il manque encore quelques éléments",
@@ -330,7 +330,7 @@
       "description": "Pour que votre agent puisse y publier. Vous pourrez en ajouter d’autres plus tard.",
       "seeAll": "Voir tous les canaux",
       "allTitle": "Tous les canaux auxquels Genfeed se connecte",
-      "allDescription": "Connectez ceux que vous utilisez aujourd’hui. D’autres sont à un clic dans Connecteurs."
+      "allDescription": "Connectez ceux que vous utilisez aujourd’hui. D’autres sont à un clic dans les paramètres."
     },
     "trial": {
       "title": "Démarrez votre essai",
@@ -401,15 +401,22 @@
       "newBrand": "Nouvelle marque",
       "searchLabel": "Rechercher",
       "editBrandKit": "Modifier le Brand Kit",
-      "appsLabel": "Applications",
       "notificationsLabel": "Notifications",
       "panelLabel": "Panneau",
-      "creditsZero": "0 crédits",
+      "creditsZero": "Aucune utilisation",
       "creditsActive": "Crédits actifs",
       "paymentPending": "Confirmation du paiement…",
       "rewriteBusy": "Attendez la fin du brouillon en cours avant de demander une autre réécriture.",
       "rewriteUnavailable": "Il ne reste plus de réécriture pour ce canal.",
       "threadLabel": "Conversation d'onboarding",
+      "startTitle": "Créons votre Brand Kit",
+      "examples": {
+        "title": "Ce que vous pourrez créer une fois votre Brand Kit prêt",
+        "portraits": "Portraits",
+        "animations": "Animations",
+        "banners": "Bannières",
+        "thumbnails": "Miniatures"
+      },
       "welcome": "Bienvenue sur Genfeed. Déposez l'URL de votre site et j'analyserai votre page pour créer votre Brand Kit — ou décrivez ce que vous construisez.",
       "quickStartHeader": "Démarrage rapide",
       "quickStartPrompt": "Choisissez comment commencer, ou collez un lien ci-dessous.",
@@ -500,6 +507,7 @@
   "plans": {
     "title": "Choisissez comment commencer.",
     "body": "Rien ne se génère avant votre premier paiement : 5 $ pour démarrer (ils achètent 10 $ de crédits), ou un forfait.",
+    "payingFor": "Vous payez pour {organization}.",
     "choiceLabel": "Offre",
     "planCredits": "{target}. {credits} chaque mois.",
     "perMonth": "{price}/mois",
@@ -541,7 +549,6 @@
   "yourPlan": "Votre offre",
   "subscription": "Abonnement",
   "status": "Statut",
-  "creditsBalance": "Solde de crédits",
   "installSummary": "Résumé de l’installation",
   "auth": "Authentification",
   "workspace": "Espace de travail",

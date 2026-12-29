@@ -4,6 +4,7 @@ import type {
   GlobalModalRenderer,
   GlobalModalsProviderProps,
 } from '@genfeedai/props/modals/global-modals.props';
+import { DialogWindowBridge } from '@ui/primitives/dialog';
 import {
   LazyModalBrandCreate,
   LazyModalConfirm,
@@ -62,7 +63,7 @@ export default function GlobalModalsRenderer({
   uploadTrigger,
 }: GlobalModalsRendererProps) {
   return (
-    <>
+    <DialogWindowBridge>
       {/* Mounted only while open, like the other modals: rendering it closed
           still downloads its chunk on every protected page. */}
       {publishIngredients.length > 0 &&
@@ -93,7 +94,10 @@ export default function GlobalModalsRenderer({
             isError={currentConfirm.isError}
             isOpen={Boolean(currentConfirm)}
             openKey={currentConfirm.id}
-            onClose={closeConfirm}
+            onClose={() => {
+              currentConfirm.onClose?.();
+              closeConfirm();
+            }}
             onConfirm={async () => {
               await currentConfirm.onConfirm();
               closeConfirm();
@@ -260,6 +264,6 @@ export default function GlobalModalsRenderer({
             onClose={closePostTranslateModal}
           />,
         )}
-    </>
+    </DialogWindowBridge>
   );
 }

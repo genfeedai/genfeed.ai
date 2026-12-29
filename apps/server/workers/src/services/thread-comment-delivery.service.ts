@@ -173,11 +173,22 @@ export class ThreadCommentDeliveryService {
               { lastAttemptAt: { lte: backoffThreshold } },
             ],
           },
+          // Comments a creator delayed, and ones the publish worker sent with
+          // the parent that the provider refused for now. An untried comment
+          // without a delay still belongs to the publish worker.
+          {
+            OR: [
+              { scheduledDate: { lte: now }, threadDelayMinutes: { gt: 0 } },
+              {
+                OR: [{ threadDelayMinutes: null }, { threadDelayMinutes: 0 }],
+                retryCount: { gt: 0 },
+              },
+            ],
+          },
         ],
         isDeleted: false,
-        // Only comments a creator actually delayed. The ones that go out with
-        // the parent are published inline by the publish worker. A parent the
-        // provider still holds as a draft has nothing to reply to yet.
+        // A parent the provider still holds as a draft has nothing to reply
+        // to yet.
         parent: {
           is: {
             externalId: { not: null },
@@ -186,8 +197,6 @@ export class ThreadCommentDeliveryService {
           },
         },
         parentId: { not: null },
-        scheduledDate: { lte: now },
-        threadDelayMinutes: { gt: 0 },
       },
     });
 

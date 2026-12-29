@@ -8,8 +8,8 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { type ComponentProps, useState, useSyncExternalStore } from 'react';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const storeState = {
   activeThreadId: null as string | null,
@@ -53,10 +53,6 @@ vi.mock('@genfeedai/agent/hooks/use-content-mentions', () => ({
   }),
 }));
 
-vi.mock('@genfeedai/agent/hooks/use-brand-mentions', () => ({
-  useBrandMentions: () => ({ isLoading: false, mentions: [] }),
-}));
-
 vi.mock('@genfeedai/agent/hooks/use-team-mentions', () => ({
   useTeamMentions: () => ({ isLoading: false, mentions: [] }),
 }));
@@ -84,6 +80,43 @@ vi.mock('@genfeedai/agent/stores/agent-chat.store', () => ({
     selector(storeState),
 }));
 
+/** Holds the editor back, for the time before its code arrives. */
+const editorCode = vi.hoisted(() => ({
+  isHeld: false,
+  onArrival: new Set<() => void>(),
+}));
+
+vi.mock(
+  '@genfeedai/agent/components/AgentChatEditor',
+  async (importOriginal) => {
+    const { default: AgentChatEditor } =
+      await importOriginal<
+        typeof import('@genfeedai/agent/components/AgentChatEditor')
+      >();
+    return {
+      default: (props: ComponentProps<typeof AgentChatEditor>) => {
+        const isHeld = useSyncExternalStore(
+          (onArrival) => {
+            editorCode.onArrival.add(onArrival);
+            return () => editorCode.onArrival.delete(onArrival);
+          },
+          () => editorCode.isHeld,
+        );
+        return isHeld ? null : <AgentChatEditor {...props} />;
+      },
+    };
+  },
+);
+
+function deliverEditorCode() {
+  act(() => {
+    editorCode.isHeld = false;
+    for (const onArrival of editorCode.onArrival) {
+      onArrival();
+    }
+  });
+}
+
 import { AgentChatInput } from '@genfeedai/agent/components/AgentChatInput';
 import { ConversationComposerShellProvider } from '@genfeedai/agent/components/ConversationComposerShellContext';
 
@@ -108,9 +141,16 @@ function SwapsComposerOnSend() {
 }
 
 describe('AgentChatInput', () => {
+  // They load on use; a busy machine can take longer than a test waits.
+  beforeAll(async () => {
+    await import('@genfeedai/agent/components/AgentChatEditor');
+    await import('@genfeedai/agent/components/ContentLibraryPicker');
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     sessionStorage.clear();
+    editorCode.isHeld = false;
     storeState.activeThreadId = null;
     storeState.composerSeed = null;
     storeState.threads = [];
@@ -122,6 +162,69 @@ describe('AgentChatInput', () => {
     expect(screen.getByTestId('agent-chat-input-shell')).toBeTruthy();
   });
 
+  it('keeps a send from before the editor and sends the text once', async () => {
+    editorCode.isHeld = true;
+    const onSend = vi.fn(() => true);
+    render(<AgentChatInput onSend={onSend} />);
+    const field = screen.getByRole('textbox', { name: 'Conversation prompt' });
+    expect(field.tagName).toBe('TEXTAREA');
+    const send = () => screen.getByRole('button', { name: 'Send message' });
+    expect(send()).toBeDisabled();
+
+    fireEvent.change(field, { target: { value: 'Make a reel' } });
+    expect(send()).toBeEnabled();
+    fireEvent.click(send());
+    expect(send()).toHaveAttribute('aria-busy', 'true');
+    fireEvent.click(send());
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(field).toHaveValue('Make a reel');
+    expect(onSend).not.toHaveBeenCalled();
+
+    deliverEditorCode();
+    await waitFor(() => expect(onSend).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(
+        screen.getByRole('textbox', { name: 'Conversation prompt' })
+          .textContent,
+      ).toBe(''),
+    );
+    expect(onSend).toHaveBeenCalledExactlyOnceWith(
+      'Make a reel',
+      undefined,
+      undefined,
+      expect.anything(),
+    );
+    expect(send()).not.toHaveAttribute('aria-busy');
+  });
+
+  it('keeps the text of an early send the host turns down', async () => {
+    editorCode.isHeld = true;
+    const onSend = vi.fn(() => false);
+    render(<AgentChatInput onSend={onSend} />);
+    const field = screen.getByRole('textbox', { name: 'Conversation prompt' });
+    fireEvent.change(field, { target: { value: 'Make a reel' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+
+    deliverEditorCode();
+    await waitFor(() => expect(onSend).toHaveBeenCalledOnce());
+    expect(
+      await screen.findByRole('textbox', { name: 'Conversation prompt' }),
+    ).toHaveTextContent('Make a reel');
+  });
+
+  it('leaves the placeholder to the shared editor, so one that wraps is not cut off', () => {
+    render(<AgentChatInput onSend={vi.fn()} />);
+
+    const ownRules = Array.from(document.styleSheets)
+      .flatMap((sheet) => Array.from(sheet.cssRules))
+      .map((rule) => rule.cssText);
+
+    expect(ownRules.some((rule) => rule.includes('.mention'))).toBe(true);
+    expect(ownRules.filter((rule) => rule.includes('is-editor-empty'))).toEqual(
+      [],
+    );
+  });
+
   it('hides the agent-only toolbar controls when the host is not an Agent conversation', () => {
     render(<AgentChatInput isAgentControlsHidden onSend={vi.fn()} />);
 
@@ -129,7 +232,7 @@ describe('AgentChatInput', () => {
     expect(screen.getByTestId('agent-chat-input-shell')).toBeTruthy();
   });
 
-  it('shows an explicit Knowledge selection as a chip that reopens the library', () => {
+  it('shows an explicit Knowledge selection as a chip that reopens the library', async () => {
     render(
       <AgentChatInput
         knowledgeSection={<section aria-label="Knowledge">Sources</section>}
@@ -145,7 +248,7 @@ describe('AgentChatInput', () => {
       screen.getByRole('button', { name: 'Knowledge · 2 selected' }),
     );
     expect(
-      screen.getByRole('region', { name: 'Knowledge' }),
+      await screen.findByRole('region', { name: 'Knowledge' }),
     ).toBeInTheDocument();
   });
 
@@ -221,10 +324,13 @@ describe('AgentChatInput', () => {
       />,
     );
 
-    const editor = await screen.findByRole('textbox');
+    // The field that holds the editor's place leaves when the editor arrives.
     await waitFor(() => {
-      expect(editor).toHaveTextContent('A pitch for a sneaker drop');
+      expect(screen.getByRole('textbox')).toHaveTextContent(
+        'A pitch for a sneaker drop',
+      );
     });
+    const editor = screen.getByRole('textbox');
     expect(onSend).not.toHaveBeenCalled();
 
     rerender(
@@ -752,6 +858,29 @@ describe('AgentChatInput', () => {
     fireEvent.keyDown(composer, { key: 'Enter', shiftKey: true });
 
     expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it('adds a line break instead of sending on Cmd/Ctrl+Enter', async () => {
+    const onSend = vi.fn();
+    storeState.composerSeed = {
+      content: 'First line',
+      nonce: 1,
+      threadId: null,
+    };
+
+    render(<AgentChatInput onSend={onSend} />);
+
+    const composer = screen.getByRole('textbox');
+    await waitFor(() => expect(composer).toHaveTextContent('First line'));
+    const breaksBefore = composer.querySelectorAll('br').length;
+
+    // The editor reads "Mod" as Ctrl outside macOS, which is what jsdom reports.
+    fireEvent.keyDown(composer, { ctrlKey: true, key: 'Enter' });
+
+    expect(onSend).not.toHaveBeenCalled();
+    expect(composer.querySelectorAll('br').length).toBeGreaterThan(
+      breaksBefore,
+    );
   });
 
   it('does not send on Enter when the composer is empty', () => {

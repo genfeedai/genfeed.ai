@@ -66,6 +66,7 @@ import {
 import type { PopulateOption } from '@genfeedai/contracts/interfaces';
 import type { AggregationOptions } from '@libs/interfaces/query.interface';
 import { LoggerService } from '@libs/logger/logger.service';
+import { getFullBrandLimit } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import {
   BadRequestException,
@@ -235,7 +236,7 @@ export class WorkflowsService extends BaseService<
         transaction,
         workflow as VersionedWorkflowIdentityInput,
         definition,
-        { platformSeedKey },
+        { brandLimit: getFullBrandLimit(), platformSeedKey },
       ),
     );
 
@@ -318,7 +319,13 @@ export class WorkflowsService extends BaseService<
     });
 
     const updated = await this.prisma.$transaction((transaction) =>
-      appendWorkflowVersion(transaction, existing, nextDefinition, scalarPatch),
+      appendWorkflowVersion(
+        transaction,
+        existing,
+        nextDefinition,
+        scalarPatch,
+        getFullBrandLimit(),
+      ),
     );
 
     return this.normalizeDocument(updated);

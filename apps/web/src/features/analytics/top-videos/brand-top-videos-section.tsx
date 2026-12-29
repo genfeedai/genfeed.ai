@@ -37,6 +37,7 @@ export default function BrandTopVideosSection() {
   const quickActions = useTranslations('ui.quickActions');
   const translateCommon = useTranslations('common.errors');
   const translateTopVideos = useTranslations('pages.analytics.topVideos');
+  const translateTotal = useTranslations('ui.listTotals');
   const {
     hasReadError,
     isBrandReady,
@@ -239,7 +240,7 @@ export default function BrandTopVideosSection() {
         currentPage={currentPage}
         onPageChange={goToPage}
         totalItems={rankedVideos.length}
-        totalLabel={translateTopVideos('totalLabel')}
+        totalLabel={translateTotal('videos', { count: rankedVideos.length })}
         totalPages={totalPages}
       />
 

@@ -22,8 +22,7 @@ vi.mock('./LibrarySourcePreview', () => ({
   default: ({ record }: { record: IIngredient }) => (
     <div data-testid={`source-preview-${record.id}`} />
   ),
-  getLibrarySourceLabel: (record: IIngredient) =>
-    record.metadataLabel || record.id,
+  getLibrarySourceLabel: (record: IIngredient) => record.metadataLabel ?? '',
 }));
 
 vi.mock('./use-library-picker', () => ({
@@ -132,6 +131,23 @@ describe('LibraryPickerOverlay', () => {
 
     expect(select).toHaveBeenCalledWith(source);
     expect(loadMore).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers an unnamed source as untitled', () => {
+    mocks.result = pickerResult({
+      state: {
+        hasMore: false,
+        items: [{ ...ingredient('image-1'), metadataLabel: undefined }],
+        status: 'ready',
+        total: 1,
+      },
+    });
+
+    render(<LibraryPickerOverlay onSelect={vi.fn()} />);
+
+    expect(
+      screen.getByRole('button', { name: 'Select untitled' }),
+    ).toBeInTheDocument();
   });
 
   it('keeps stale selection failures recoverable in the overlay', () => {

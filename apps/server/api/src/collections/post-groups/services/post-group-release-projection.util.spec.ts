@@ -1,6 +1,14 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import type { SchedulerPostTarget } from '@api/collections/post-groups/services/post-group.types';
 import {
+  assertTargetsAvailable,
   deriveReleaseTitle,
+  readReleaseTransitions,
   toSyntheticReleaseGroup,
 } from '@api/collections/post-groups/services/post-group-release-projection.util';
 
@@ -51,5 +59,43 @@ describe('toSyntheticReleaseGroup', () => {
     expect(toSyntheticReleaseGroup(target(null), 'org-1')?.scheduledAt).toEqual(
       slot,
     );
+  });
+});
+
+describe('assertTargetsAvailable', () => {
+  const targetsOn = (...platforms: string[]) =>
+    platforms.map((platform) => ({ platform })) as SchedulerPostTarget[];
+
+  it.each(OUTSIDE_CALLERS)(
+    'refuses a release with a YouTube target for %s',
+    (_name, caller) => {
+      runWithActionOrigin(caller, () => {
+        expect(() =>
+          assertTargetsAvailable(targetsOn('instagram', 'youtube')),
+        ).toThrow(YoutubeAppOnlyException);
+        expect(() =>
+          assertTargetsAvailable(targetsOn('instagram')),
+        ).not.toThrow();
+      });
+    },
+  );
+
+  it.each(IN_APP_CALLERS)('lets every release through for %s', (_n, caller) => {
+    expect(() =>
+      runWithActionOrigin(caller, () =>
+        assertTargetsAvailable(targetsOn('instagram', 'youtube')),
+      ),
+    ).not.toThrow();
+  });
+});
+
+describe('readReleaseTransitions', () => {
+  it('keeps the stored transitions and drops anything else', () => {
+    const transition = { at: '2026-07-19T10:00:00.000Z', to: 'scheduled' };
+
+    expect(
+      readReleaseTransitions([transition, null, 'scheduled', { to: 'paused' }]),
+    ).toEqual([transition]);
+    expect(readReleaseTransitions(null)).toEqual([]);
   });
 });

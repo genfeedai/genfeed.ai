@@ -144,7 +144,15 @@ function toPreview(
 export function toLinkedInAdsReportRow(
   element: LinkedInAdsAnalyticsElement,
 ): LinkedInAdsReportRow {
+  const start = element.dateRange?.start;
   return {
+    ...(start && {
+      date: [
+        start.year,
+        String(start.month).padStart(2, '0'),
+        String(start.day).padStart(2, '0'),
+      ].join('-'),
+    }),
     clicks: element.clicks ?? 0,
     conversions: element.externalWebsiteConversions,
     conversionValue: readAmount(element.conversionValueInLocalCurrency),

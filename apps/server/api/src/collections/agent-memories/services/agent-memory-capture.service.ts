@@ -70,13 +70,6 @@ export class AgentMemoryCaptureService {
       organizationId,
       payload.brandId,
     );
-    const memory = await this.agentMemoriesService.createMemory(
-      userId,
-      organizationId,
-      payload,
-      { verifyProvenance: authority.origin === 'ACTOR' },
-    );
-
     const shouldWriteBrandInsight =
       Boolean(payload.brandId) &&
       (payload.scope === KnowledgeMemoryScope.BRAND ||
@@ -90,6 +83,19 @@ export class AgentMemoryCaptureService {
         payload.contentType === 'newsletter' ||
         payload.kind === 'reference' ||
         payload.kind === 'positive_example');
+
+    if (shouldWriteContextMemory) {
+      await this.embeddingWriter.assertMemoryCampaign(
+        { brandId: payload.brandId, campaignId: payload.campaignId, userId },
+        organizationId,
+      );
+    }
+    const memory = await this.agentMemoriesService.createMemory(
+      userId,
+      organizationId,
+      payload,
+      { verifyProvenance: authority.origin === 'ACTOR' },
+    );
 
     if (shouldWriteBrandInsight && payload.brandId) {
       await this.brandMemoryService.addInsight(

@@ -327,7 +327,11 @@ describe('ArticleDetail', () => {
 
     render(<ArticleDetail articleId="wrong-id" />);
 
-    expect(screen.getByText('Failed to load article')).toBeVisible();
+    expect(screen.getByText('This article could not be loaded')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Back to posts' })).toHaveAttribute(
+      'href',
+      '/org-123/brand-123/publishing/posts',
+    );
   });
 
   it('renders the page shell while the article is loading', () => {
@@ -584,7 +588,7 @@ describe('ArticleDetail', () => {
     render(<ArticleDetail articleId="article-1" />);
 
     expect(screen.getByTestId('article-facts')).toHaveTextContent(
-      '820 words · 4 min read',
+      '820 words 4 min read',
     );
     expect(screen.queryByText('Article Info')).not.toBeInTheDocument();
   });

@@ -3,6 +3,7 @@ import type { BrandAccessService } from '@api/authorization/brand-access/brand-a
 import { resolveAllBrandsFilter } from '@api/collections/ingredients/utils/library-brand-scope.util';
 import type { PersonasQueryDto } from '@api/collections/personas/dto/personas-query.dto';
 import { brandAvailabilityWhere } from '@api/collections/personas/utils/persona-availability.util';
+import { personaSearchWhere } from '@api/collections/personas/utils/persona-search.util';
 import { getIsSuperAdmin } from '@api/helpers/utils/auth/auth.util';
 import { CollectionFilterUtil } from '@api/helpers/utils/collection-filter/collection-filter.util';
 import { handleQuerySort } from '@api/helpers/utils/sort/sort.util';
@@ -10,6 +11,8 @@ import type { PrismaFindAllInput } from '@api/shared/services/base/base.service'
 import { PersonaAvailabilityMode, PersonaStatus } from '@genfeedai/contracts';
 import { traced } from '@libs/tracing/traced';
 import type { Request } from 'express';
+
+const LEADING_AT = /^@/;
 
 /**
  * Brands an `allBrands` read is limited to: every brand of the organization
@@ -113,11 +116,23 @@ export function buildPersonasFindAllQuery(
     ];
   }
 
-  const input: PrismaFindAllInput & { grantedToBrandId?: string } = {
+  const search = query.search?.trim().replace(LEADING_AT, '');
+  if (search) {
+    match.AND = [
+      ...((match.AND as unknown[] | undefined) ?? []),
+      personaSearchWhere(search),
+    ];
+  }
+
+  const input: PrismaFindAllInput & {
+    grantedSearch?: string;
+    grantedToBrandId?: string;
+  } = {
     orderBy: handleQuerySort(query.sort),
     where: match,
   };
-  // Characters granted to the organization join the unfiltered brand list.
+  // Characters granted to the organization join the brand list, narrowed by
+  // the same search, but not the filtered views below.
   const hasFilters = Boolean(
     query.status ||
       query.avatarProvider ||
@@ -127,6 +142,9 @@ export function buildPersonasFindAllQuery(
   );
   if (typeof brandId === 'string' && !hasFilters) {
     input.grantedToBrandId = brandId;
+    if (search) {
+      input.grantedSearch = search;
+    }
   }
   return input;
 }

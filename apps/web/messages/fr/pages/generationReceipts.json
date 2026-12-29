@@ -106,5 +106,6 @@
       "ruleId": "ID de la règle",
       "evidenceIds": "ID des preuves"
     }
-  }
+  },
+  "retry": "Réessayer"
 }

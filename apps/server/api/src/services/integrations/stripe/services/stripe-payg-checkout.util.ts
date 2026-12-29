@@ -1,7 +1,6 @@
 import {
   type CheckoutOffer,
   creditPackTotalCredits,
-  ONBOARDING_STARTER_OFFER,
   ONBOARDING_STARTER_PACK,
   PAYG_CREDITS_PER_USD,
   PAYG_MAX_PURCHASE_USD,
@@ -39,19 +38,16 @@ export function assertPaygQuantityWithinBounds(quantity: number): void {
 
 /**
  * What a PAYG checkout sells: the credits paid for and the credits granted,
- * bonus included. The $5 start sets its own amount below the top-up minimum
- * (the caller already checked the organization never paid); any other amount
- * must sit within the top-up bounds.
+ * bonus included. A first-payment offer sets its own $5 amount below the top-up
+ * minimum (the caller already checked the organization never paid); any other
+ * amount must sit within the top-up bounds.
  */
 export function resolvePaygCheckout(
   quantity: number,
   offer?: CheckoutOffer,
 ): { paidCredits: number; totalCredits: number } {
-  const isStarterOffer = offer === ONBOARDING_STARTER_OFFER;
-  const paidCredits = isStarterOffer
-    ? ONBOARDING_STARTER_PACK.credits
-    : quantity;
-  if (!isStarterOffer) assertPaygQuantityWithinBounds(paidCredits);
+  const paidCredits = offer ? ONBOARDING_STARTER_PACK.credits : quantity;
+  if (!offer) assertPaygQuantityWithinBounds(paidCredits);
   const pack = resolvePaygCreditPack(paidCredits, offer);
   return {
     paidCredits,

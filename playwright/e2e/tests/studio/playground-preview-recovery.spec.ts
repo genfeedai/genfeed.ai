@@ -10,7 +10,7 @@ import { expect, test } from '../../fixtures/auth.fixture';
 import { buildProtectedAppBootstrapPayload } from '../../utils/api-interceptor';
 import {
   mockGenerationQuote,
-  selectAdvancedModel,
+  pickSpecificModel,
 } from '../../utils/generation-setup';
 import { expectNoErrorOverlay } from '../../utils/route-assertions';
 
@@ -119,7 +119,9 @@ async function mountPlayground(page: Page) {
         });
   });
   await page.route('**/v1/auth/bootstrap**', (route) => {
-    const bootstrap = buildProtectedAppBootstrapPayload();
+    const bootstrap = buildProtectedAppBootstrapPayload({
+      isChoosingModels: true,
+    });
     return route.fulfill({
       json: {
         ...bootstrap,
@@ -354,7 +356,7 @@ test('a rejected submit keeps the prompt for another attempt', async ({
     .getByTestId('studio-playground-prompt')
     .getByRole('textbox');
   await expect(editor).toBeVisible();
-  await selectAdvancedModel(page, 'FLUX.3');
+  await pickSpecificModel(page, 'FLUX.3');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
 

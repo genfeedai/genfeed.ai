@@ -41,8 +41,15 @@ export interface ModelSelectionOptions {
     height?: number;
   };
   duration?: number;
+  /** Restricts video routing to models that offer this resolution, at a length they can run there. */
+  resolution?: string;
   speech?: string;
   outputs?: number;
+  /**
+   * Whether the request starts from an image: not every model takes one, and
+   * some cannot run without one. Left out when the caller does not know.
+   */
+  hasImageInput?: boolean;
   /** Restricts video routing to models that accept an end frame. */
   requiresEndFrame?: boolean;
   /** Restricts video routing to models with a native clip-continuation endpoint (e.g. Muse Video 2, Seedance 2.5). */
@@ -80,20 +87,47 @@ export interface ModelResolutionRequest {
   /**
    * Preferred keys in precedence order — typically the explicit request, then
    * the brand default, then the organization default. Each is honoured only if
-   * the registry carries it as an active, non-legacy row for the category.
+   * the registry carries it as an active, non-legacy row for the category. A
+   * saved result such as HD counts as the model Genfeed recommends for it today.
    */
   candidates?: Array<string | null | undefined>;
+  /** The request starts from an image, which not every model takes. */
+  hasImageInput?: boolean;
   /** Same scoping rule as `ModelSelectionOptions.organizationId`. */
   organizationId?: string;
 }
 
+export interface GenerationChoiceRequest {
+  /** Models that can run this request. Leaves the choice to the rest of them. */
+  eligibleModelKeys?: readonly string[];
+  /** The request starts from an image, which not every model takes. */
+  hasImageInput?: boolean;
+  organizationId?: string;
+}
+
 export interface ModelResolution {
+  /** The preferred value that won, as it was saved. Set for a `candidate`. */
+  candidate?: string;
   key: string;
   source: ModelResolutionSource;
 }
 
+/** What a balanced Auto video starts from, by how long it is. */
+export interface AutoVideoDefault {
+  /** Seconds, inclusive. */
+  maxDuration: number;
+  modelKey: string;
+  /** Used when the request names none. Absent: the model's own default. */
+  resolution?: string;
+}
+
 export interface ModelRecommendation {
   selectedModel: string;
+  /**
+   * The resolution Auto chose because the request named none. Callers must
+   * quote and generate at it. Absent: the model's own default applies.
+   */
+  resolution?: string;
   /** What put the model ahead of the next best one. */
   autoModel: GenerationAutoModelChoice;
   /** `autoModel` in plain English. */

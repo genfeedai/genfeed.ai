@@ -8,6 +8,13 @@ import { StudioProjectCard } from './StudioProjectCard';
 
 const routeScope = vi.hoisted(() => ({ brandSlug: '', orgSlug: '' }));
 
+const location = vi.hoisted(() => ({ pathname: '', search: '' }));
+
+vi.mock('next/navigation', () => ({
+  usePathname: () => location.pathname,
+  useSearchParams: () => new URLSearchParams(location.search),
+}));
+
 vi.mock('@hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => routeScope,
 }));
@@ -43,6 +50,8 @@ vi.mock('@ui/layouts/lightbox/MediaLightbox', () => ({
 beforeEach(() => {
   routeScope.orgSlug = 'acme';
   routeScope.brandSlug = 'studio';
+  location.pathname = '/acme/studio/posts';
+  location.search = '';
 });
 
 function editorCard(
@@ -83,6 +92,36 @@ describe('StudioProjectCard', () => {
     expect(
       screen.getByRole('link', { name: 'Open Launch cut in Editor' }),
     ).toHaveAttribute('href', '/acme/studio/editor/project-1');
+  });
+
+  it('opens the project beside the conversation, on its own page', () => {
+    location.pathname = '/acme/studio/agent/thread-1';
+    location.search = 'keep=1';
+    render(<StudioProjectCard action={editorCard()} />);
+
+    for (const link of screen.getAllByRole('link')) {
+      expect(link).toHaveAttribute(
+        'href',
+        '/acme/studio/agent/thread-1?keep=1&tool=editor%3Aproject-1',
+      );
+    }
+  });
+
+  it('keeps the page link for an app without a panel', () => {
+    location.pathname = '/acme/studio/agent/thread-1';
+    render(
+      <StudioProjectCard
+        action={editorCard({
+          app: 'storyboard',
+          openHref: '/storyboard/run-1',
+          projectId: 'run-1',
+        })}
+      />,
+    );
+
+    for (const link of screen.getAllByRole('link')) {
+      expect(link).toHaveAttribute('href', '/acme/studio/storyboard/run-1');
+    }
   });
 
   it('shows the project, its state, each clip and the facts', () => {

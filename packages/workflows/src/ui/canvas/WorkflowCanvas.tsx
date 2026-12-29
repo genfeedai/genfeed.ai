@@ -7,7 +7,6 @@ import {
   ConnectionMode,
   type EdgeChangeset,
   type EdgeTypes,
-  type FitViewOptions,
   MiniMap,
   type Node,
   type NodeChangeset,
@@ -33,7 +32,6 @@ import {
   ContextMenuTrigger,
 } from '@genfeedai/ui/primitives/context-menu';
 import { ContextMenuItems } from '../components/context-menu/ContextMenuItems';
-import { GlobalImageHistory } from '../components/GlobalImageHistory';
 import { MultiSelectToolbar } from '../components/MultiSelectToolbar';
 import { useAddCatalogNode } from '../hooks/useAddCatalogNode';
 import { useCanvasKeyboardShortcuts } from '../hooks/useCanvasKeyboardShortcuts';
@@ -45,6 +43,7 @@ import {
   isEventFromHandle,
   supportsImageInput,
 } from '../lib';
+import { getCanvasFitViewOptions } from '../lib/fitPadding';
 import {
   decodeWorkflowNodeTransfer,
   WORKFLOW_NODE_TRANSFER_TYPE,
@@ -93,22 +92,6 @@ const edgeTypesMap: EdgeTypes = {
 };
 
 const MINIMAP_HIDE_DELAY = 1500;
-
-// The tool row ends about 48px below the canvas top; the run bar starts about
-// 68px above its bottom. The first fit keeps nodes between them, so titles stay
-// readable and a node's own buttons stay clickable.
-function getFitViewOptions(
-  hasCanvasTools: boolean,
-  hasBottomBar: boolean,
-): FitViewOptions {
-  return {
-    padding: {
-      bottom: hasBottomBar ? '88px' : 0.1,
-      top: hasCanvasTools ? '72px' : 0.1,
-      x: 0.1,
-    },
-  };
-}
 
 interface StyledWorkflowEdgesOptions {
   activeNodeExecutions: ReturnType<
@@ -318,7 +301,6 @@ function useMinimapVisibility(showMinimap: boolean) {
 }
 
 interface WorkflowCanvasHandlersOptions {
-  addNode: ReturnType<typeof useWorkflowStore.getState>['addNode'];
   createGroup: ReturnType<typeof useWorkflowStore.getState>['createGroup'];
   deleteGroup: ReturnType<typeof useWorkflowStore.getState>['deleteGroup'];
   edges: WorkflowEdge[];
@@ -353,7 +335,6 @@ interface WorkflowCanvasHandlersOptions {
 }
 
 function useWorkflowCanvasHandlers({
-  addNode,
   createGroup,
   deleteGroup,
   edges,
@@ -411,7 +392,7 @@ function useWorkflowCanvasHandlers({
   }, [nodes, edges, selectedNodeIdLookup, onNodesChange, onEdgesChange]);
 
   useCanvasKeyboardShortcuts({
-    addNode,
+    addCatalogNode,
     createGroup,
     deleteGroup,
     deleteSelectedElements,
@@ -497,31 +478,6 @@ function useWorkflowCanvasHandlers({
     (event: React.DragEvent) => {
       event.preventDefault();
 
-      const historyData = event.dataTransfer.getData(
-        'application/history-image',
-      );
-      if (historyData) {
-        try {
-          const parsed = JSON.parse(historyData) as {
-            image: string;
-            prompt?: string;
-          };
-          const position = reactFlow.screenToFlowPosition({
-            x: event.clientX,
-            y: event.clientY,
-          });
-          const nodeId = addNode('imageInput' as NodeType, position);
-          if (nodeId && parsed.image) {
-            useWorkflowStore
-              .getState()
-              .updateNodeData(nodeId, { outputImage: parsed.image });
-          }
-        } catch {
-          // Invalid history data
-        }
-        return;
-      }
-
       const transfer = decodeWorkflowNodeTransfer(
         event.dataTransfer.getData(WORKFLOW_NODE_TRANSFER_TYPE),
       );
@@ -535,7 +491,7 @@ function useWorkflowCanvasHandlers({
         }),
       );
     },
-    [addCatalogNode, addNode, reactFlow],
+    [addCatalogNode, reactFlow],
   );
 
   const handleDragOver = useCallback((event: React.DragEvent) => {
@@ -675,7 +631,7 @@ interface WorkflowCanvasProps {
 export function WorkflowCanvas({
   hasBottomBar = false,
   hasCanvasTools = false,
-  nodeTypes: nodeTypesProp,
+  nodeTypes = defaultNodeTypes,
   onDownloadAsZip,
 }: WorkflowCanvasProps = {}) {
   const {
@@ -686,7 +642,6 @@ export function WorkflowCanvas({
     onConnect,
     isValidConnection,
     findCompatibleHandle,
-    addNode,
     selectedNodeIds,
     setSelectedNodeIds,
     toggleNodeLock,
@@ -727,7 +682,7 @@ export function WorkflowCanvas({
     openPaneMenu,
     openSelectionMenu,
     close: closeContextMenu,
-  } = useContextMenu();
+  } = useContextMenu(nodeTypes);
 
   // A touch long-press opens the Radix menu without a React Flow context-menu
   // event, so remember the last pointer-down and fall back to the node or pane
@@ -808,7 +763,6 @@ export function WorkflowCanvas({
     handleSelectionChange,
     handleSelectionContextMenu,
   } = useWorkflowCanvasHandlers({
-    addNode,
     createGroup,
     deleteGroup,
     edges,
@@ -837,7 +791,7 @@ export function WorkflowCanvas({
   });
 
   const fitViewOptions = useMemo(
-    () => getFitViewOptions(hasCanvasTools, hasBottomBar),
+    () => getCanvasFitViewOptions(hasCanvasTools, hasBottomBar),
     [hasBottomBar, hasCanvasTools],
   );
   const { markTouched, markTouchedOnUserMove, refitAfterResize } =
@@ -899,7 +853,7 @@ export function WorkflowCanvas({
             onNodeDragStop={handleNodeDragStop}
             onEdgeClick={handleEdgeClick}
             isValidConnection={checkValidConnection}
-            nodeTypes={nodeTypesProp ?? defaultNodeTypes}
+            nodeTypes={nodeTypes}
             edgeTypes={edgeTypesMap}
             fitView
             fitViewOptions={fitViewOptions}
@@ -952,8 +906,7 @@ export function WorkflowCanvas({
           <NodeDetailModal />
           <ShortcutHelpModal />
           <NodeSearch />
-          <ConnectionDropMenu />
-          <GlobalImageHistory />
+          <ConnectionDropMenu nodeTypes={nodeTypes} />
         </div>
       </ContextMenuTrigger>
       {isContextMenuOpen ? (

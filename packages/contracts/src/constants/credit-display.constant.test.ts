@@ -6,6 +6,7 @@ import {
   formatCreditCost,
   formatCreditCostEstimate,
   formatCreditsUsed,
+  getUsageCostNotice,
   isCompactCreditBalance,
 } from './credit-display.constant';
 
@@ -104,5 +105,33 @@ describe('formatCreditCost', () => {
       '≈ 0.2 credits',
     );
     expect(formatCreditCostEstimate(0)).toBe('Free');
+  });
+});
+
+describe('getUsageCostNotice', () => {
+  it('says nothing about an ordinary job', () => {
+    expect(getUsageCostNotice(19, 100)).toBeNull();
+    expect(getUsageCostNotice(0, 0)).toBeNull();
+  });
+
+  it('gives the share a large job takes of what is left', () => {
+    expect(getUsageCostNotice(20, 100)).toEqual({ kind: 'large', percent: 20 });
+    expect(getUsageCostNotice(100, 100)).toEqual({
+      kind: 'large',
+      percent: 100,
+    });
+  });
+
+  it('says when a job needs more than is left', () => {
+    expect(getUsageCostNotice(101, 100)).toEqual({ kind: 'notEnough' });
+    expect(getUsageCostNotice(1, 0)).toEqual({ kind: 'notEnough' });
+    expect(getUsageCostNotice(1, -5)).toEqual({ kind: 'notEnough' });
+  });
+
+  it('never warns on an unknown cost or balance', () => {
+    expect(getUsageCostNotice(null, 100)).toBeNull();
+    expect(getUsageCostNotice(50, null)).toBeNull();
+    expect(getUsageCostNotice(Number.NaN, 100)).toBeNull();
+    expect(getUsageCostNotice(50, undefined)).toBeNull();
   });
 });

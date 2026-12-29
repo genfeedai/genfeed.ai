@@ -220,7 +220,7 @@ describe('BrandKitSlotsCard', () => {
     );
 
     expect(await screen.findByRole('status')).toHaveTextContent(
-      'filled {"count":1} · fillFailed {"slots":"slot.YOUTUBE_BANNER"}',
+      'filled {"count":1} fillFailed {"slots":"slot.YOUTUBE_BANNER"}',
     );
     expect(fillPlatformImagesFromMaster).toHaveBeenCalledWith('brand-1', [
       BrandKitSlot.X_PROFILE,

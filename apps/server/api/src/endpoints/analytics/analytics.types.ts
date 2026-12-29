@@ -5,7 +5,6 @@
  * barrel exports while other agents are concurrently editing the workspace.
  */
 
-import { CredentialPlatform } from '@genfeedai/contracts';
 import type { IEntityAnalyticsStats } from '@genfeedai/contracts/interfaces';
 
 /** Stable projection serialized by GET /analytics. */
@@ -149,7 +148,9 @@ export interface ExportPostData {
   scheduledDate?: Date;
   publicationDate?: Date;
   tags?: string[];
-  views?: number;
+  publishedAt?: Date;
+  platform?: string | null;
+  credential?: { platform: string } | null;
   isRepeat?: boolean;
   repeatFrequency?: string;
   repeatInterval?: number;
@@ -157,19 +158,6 @@ export interface ExportPostData {
   maxRepeats?: number;
   createdAt: Date;
   updatedAt: Date;
-  externalId?: string;
-  credential: {
-    /**
-     * Which of the brand's accounts published this post. A brand may hold
-     * several accounts on one platform, so stats have to be fetched as the
-     * publishing account rather than as the brand default.
-     */
-    id: string;
-    platform: CredentialPlatform;
-  };
-  ingredient: {
-    metadata: string;
-  };
   metadata?: {
     label?: string;
     description?: string;
@@ -186,12 +174,12 @@ export interface ProcessedExportData {
   title: string;
   description?: string;
   status: string;
-  platform: CredentialPlatform;
+  platform: string;
   scheduledDate?: Date;
   publicationDate?: Date;
-  views: number;
-  likes: number;
-  comments: number;
+  views?: number;
+  likes?: number;
+  comments?: number;
   tags: string;
   videoLabel: string;
   videoDescription: string;
@@ -207,12 +195,32 @@ export interface ProcessedExportData {
   updatedAt: Date;
 }
 
+export const ANALYTICS_EXPORT_FIELDS = new Set<string>([
+  'comments',
+  'createdAt',
+  'description',
+  'extension',
+  'id',
+  'isRepeat',
+  'likes',
+  'maxRepeats',
+  'model',
+  'platform',
+  'publicationDate',
+  'repeatCount',
+  'repeatFrequency',
+  'repeatInterval',
+  'scheduledDate',
+  'status',
+  'style',
+  'tags',
+  'title',
+  'updatedAt',
+  'videoDescription',
+  'videoLabel',
+  'views',
+] satisfies readonly (keyof ProcessedExportData)[]);
+
 export interface ExportRowData {
   [key: string]: string | number | Date | boolean | undefined;
-}
-
-export interface PlatformStats {
-  comments: number;
-  likes: number;
-  views: number;
 }

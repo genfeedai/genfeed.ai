@@ -11,7 +11,6 @@ import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { CommandItem } from '@ui/primitives/command';
 import { InlineMessage } from '@ui/primitives/inline-message';
-import { SelectionMark } from '@ui/primitives/selection-mark';
 import {
   Tooltip,
   TooltipContent,
@@ -25,21 +24,17 @@ import { memo, useCallback, useRef } from 'react';
  * Clean, scannable model row: brand avatar, model label (with inline credit-lock
  * reason when unavailable), compact capability icons, cost tier, favorite star,
  * and selection state. Full specs live in the hover spec card so the row stays
- * readable inside narrow 360–380px popovers.
+ * readable on a phone.
  */
 const ModelSelectorModelItem = memo(function ModelSelectorModelItem({
   option,
   isSelected,
   onToggle,
   onFavoriteToggle,
-  selectionMode = 'multi',
   isLocked = false,
   lockReason,
-  isCategoryVisible = true,
-  isLegacyBadgeVisible = true,
 }: ModelSelectorModelItemProps) {
   const { model, brandLabel, costTier, isFavorite } = option;
-  const isSingleSelect = selectionMode === 'single';
   const capabilities = getModelRowCapabilities(model);
   const didSelectOnPointerDownRef = useRef(false);
 
@@ -64,16 +59,11 @@ const ModelSelectorModelItem = memo(function ModelSelectorModelItem({
 
   const handlePointerDown = useCallback(
     (event: PointerEvent) => {
-      if (
-        !isSingleSelect ||
-        isLocked ||
-        event.pointerType === 'touch' ||
-        event.button !== 0
-      ) {
+      if (isLocked || event.pointerType === 'touch' || event.button !== 0) {
         return;
       }
 
-      // cmdk can swallow the first mouse click inside a Radix popover before
+      // cmdk can swallow the first mouse click inside a Radix dialog before
       // its onSelect fires. Commit mouse clicks on pointerdown and suppress the
       // duplicate follow-up onSelect; touch scrolling stays unaffected.
       event.preventDefault();
@@ -83,7 +73,7 @@ const ModelSelectorModelItem = memo(function ModelSelectorModelItem({
         didSelectOnPointerDownRef.current = false;
       });
     },
-    [isLocked, isSingleSelect, model.key, onToggle],
+    [isLocked, model.key, onToggle],
   );
 
   const handleFavoritePointerDown = useCallback((event: PointerEvent) => {
@@ -106,12 +96,8 @@ const ModelSelectorModelItem = memo(function ModelSelectorModelItem({
             isLocked && 'cursor-not-allowed opacity-60',
           )}
         >
-          {!isSingleSelect ? (
-            <SelectionMark isChecked={isSelected} size="sm" />
-          ) : null}
-
           <ModelAvatar
-            isCategoryVisible={isCategoryVisible}
+            isCategoryVisible={false}
             isProviderVisible={false}
             model={model}
             testId="model-row-provider-icon"
@@ -155,7 +141,7 @@ const ModelSelectorModelItem = memo(function ModelSelectorModelItem({
             </Badge>
           ) : null}
 
-          {option.isDeprecated && isLegacyBadgeVisible ? (
+          {option.isDeprecated ? (
             <Badge className="shrink-0" variant="warning">
               Legacy
             </Badge>
@@ -180,7 +166,7 @@ const ModelSelectorModelItem = memo(function ModelSelectorModelItem({
             />
           </Button>
 
-          {isSingleSelect && isSelected ? (
+          {isSelected ? (
             <Check className="size-3.5 shrink-0 text-primary" aria-hidden />
           ) : null}
         </CommandItem>

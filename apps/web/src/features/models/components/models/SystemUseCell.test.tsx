@@ -17,16 +17,16 @@ describe('SystemUseCell', () => {
   });
 
   it('names the operation when one operation pins the model', () => {
-    render(<SystemUseCell modelKey="google/veo-3" />);
+    render(<SystemUseCell modelKey="ideogram-ai/ideogram-4-5" />);
 
-    expect(screen.getByText('Upgrade')).toBeInTheDocument();
-    expect(screen.getByText('CLI defaults')).toBeInTheDocument();
+    expect(screen.getByText('Unverified')).toBeInTheDocument();
+    expect(screen.getByText('Mask edit and seeded edit')).toBeInTheDocument();
   });
 
   it('counts the operations when several pin the model', () => {
-    render(<SystemUseCell modelKey="google/imagen-4" />);
+    render(<SystemUseCell modelKey="google/nano-banana-2.1" />);
 
-    expect(screen.getByText('Upgrade')).toBeInTheDocument();
+    expect(screen.getByText('Current')).toBeInTheDocument();
     expect(screen.getByText(/\d+ operations/)).toBeInTheDocument();
   });
 });

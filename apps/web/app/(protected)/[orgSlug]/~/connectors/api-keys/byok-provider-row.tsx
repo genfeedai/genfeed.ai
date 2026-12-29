@@ -111,17 +111,18 @@ export default function ByokProviderRow({
     <ListRow
       data-testid={`provider-${providerStatus.provider}`}
       density="compact"
-      description={
-        isConnected && !isMixed && providerStatus.maskedKey ? (
-          <code className="font-mono text-xs">{providerStatus.maskedKey}</code>
-        ) : undefined
-      }
+      description={providerStatus.description || undefined}
       leading={
         <ProviderLogo
           docsUrl={providerStatus.docsUrl}
           label={providerStatus.label}
           provider={providerStatus.provider}
         />
+      }
+      meta={
+        isConnected && !isMixed && providerStatus.maskedKey ? (
+          <code className="font-mono text-xs">{providerStatus.maskedKey}</code>
+        ) : undefined
       }
       title={providerStatus.label}
       trailing={
@@ -199,7 +200,7 @@ export default function ByokProviderRow({
 
 /**
  * The key form for one provider, shown in place above the list: never a
- * dialog over the Connectors modal.
+ * dialog over the Settings modal.
  */
 export function ByokProviderKeyForm({
   apiKeyValue,

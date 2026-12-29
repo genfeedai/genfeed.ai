@@ -1,8 +1,10 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { isAgentExternalRuntimeKey } from '@genfeedai/contracts/constants/agent-external-runtime.constant';
+import { isModelChoices } from '@genfeedai/contracts/constants/generation-choices.constant';
 import { isRecord } from '@genfeedai/contracts/constants/type-guards.constant';
 import type {
   DesktopCliAgentErrorCode,
+  IDesktopCliAgentPermissionResponse,
   IDesktopCliAgentToolCall,
   IDesktopCliAgentTurnRequest,
 } from '@genfeedai/contracts/desktop';
@@ -47,6 +49,38 @@ function readOptionalEntityId(value: unknown, field: string): string | null {
   }
 
   return value;
+}
+
+export function parseDesktopCliAgentPermissionResponse(
+  rawResponse: unknown,
+): IDesktopCliAgentPermissionResponse {
+  if (!isRecord(rawResponse)) {
+    throw new Error('Invalid permission response.');
+  }
+
+  const requestId =
+    typeof rawResponse.requestId === 'string' ? rawResponse.requestId : '';
+  const turnId =
+    typeof rawResponse.turnId === 'string' ? rawResponse.turnId : '';
+  const decision = rawResponse.decision;
+  if (
+    !requestId ||
+    !turnId ||
+    (decision !== 'allow-once' &&
+      decision !== 'allow-always-workspace' &&
+      decision !== 'deny')
+  ) {
+    throw new Error('Invalid permission response.');
+  }
+
+  return {
+    decision,
+    ...(typeof rawResponse.optionId === 'string'
+      ? { optionId: rawResponse.optionId }
+      : {}),
+    requestId,
+    turnId,
+  };
 }
 
 /** Validates renderer input; the renderer is never trusted with CLI args. */
@@ -136,11 +170,22 @@ export function parseDesktopCliAgentTurnRequest(
             );
           })();
 
+  const parentThreadId = readOptionalEntityId(
+    value.parentThreadId,
+    'parent thread id',
+  );
+
+  if (value.modelChoices !== undefined && !isModelChoices(value.modelChoices)) {
+    throw new DesktopCliAgentRequestError('Invalid model choices.');
+  }
+
   return {
     brandId: readOptionalEntityId(value.brandId, 'brand id'),
     ...(configValues ? { configValues } : {}),
     ...(model ? { model } : {}),
+    ...(value.modelChoices ? { modelChoices: value.modelChoices } : {}),
     ...(pageContext ? { pageContext } : {}),
+    ...(parentThreadId ? { parentThreadId } : {}),
     prompt,
     runtimeKey: value.runtimeKey,
     ...(specialistRole ? { specialistRole } : {}),
@@ -216,19 +261,23 @@ export function killDesktopCliProcessTree(child: ChildProcess): void {
   forceKill.unref();
 }
 
+/** The part of a tool call that leaves the computer, with its texts cleaned. */
 export function toPersistedToolCall(
   toolCall: IDesktopCliAgentToolCall,
+  cleanText: (value: string) => string,
 ): IAgentExternalTurnToolCall {
   const isFailed = toolCall.status !== 'completed';
 
   return {
-    ...(toolCall.argsSummary ? { argsSummary: toolCall.argsSummary } : {}),
+    ...(toolCall.argsSummary
+      ? { argsSummary: cleanText(toolCall.argsSummary) }
+      : {}),
     ...(isFailed
-      ? { error: toolCall.error ?? 'The tool call did not finish.' }
+      ? { error: cleanText(toolCall.error ?? 'The tool call did not finish.') }
       : {}),
     name: toolCall.name,
     ...(toolCall.resultSummary
-      ? { resultSummary: toolCall.resultSummary }
+      ? { resultSummary: cleanText(toolCall.resultSummary) }
       : {}),
     status: isFailed ? 'failed' : 'completed',
   };

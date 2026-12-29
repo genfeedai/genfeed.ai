@@ -1,3 +1,5 @@
+import { isReviewedEditSaved } from '@api/services/ads-gateway/ads-reviewed-edit.util';
+import type { AdsReviewedValues } from '@genfeedai/contracts/interfaces';
 import { traced } from '@libs/tracing/traced';
 import { BadRequestException } from '@nestjs/common';
 import type {
@@ -7,7 +9,11 @@ import type {
 } from '../interfaces/meta-ads.interface';
 import { META_AD_CREATIVE_EXPANSION } from './meta-ad-creative-read.util';
 import { META_AD_SET_FIELDS } from './meta-ad-set.util';
-import { buildMetaBudget, hasMetaBudget } from './meta-budget.util';
+import {
+  buildMetaBudget,
+  hasMetaBudget,
+  readMetaBudget,
+} from './meta-budget.util';
 
 export const META_CAMPAIGN_FIELDS =
   'id,name,objective,status,daily_budget,lifetime_budget,special_ad_categories,start_time,stop_time';
@@ -29,7 +35,10 @@ export type MetaEditRow = MetaGraphAdSet & {
   adset_id?: string;
   creative?: MetaGraphAdCreative;
 };
-export type MetaEditInput = UpdateCampaignParams & { endTime?: string };
+export type MetaEditInput = UpdateCampaignParams & {
+  endTime?: string;
+  expected?: AdsReviewedValues;
+};
 export type MetaEditLevel = keyof typeof fields;
 
 export function assertMetaPaused(status: unknown) {
@@ -90,8 +99,12 @@ export const editMetaEntity = traced(
         );
       return { row, identityValue: row[key] };
     };
-    await read(
-      level === 'adset' ? 'id,campaign_id,billing_event' : `id,${key}`,
+    const before = await read(
+      input.expected
+        ? fields[level]
+        : level === 'adset'
+          ? 'id,campaign_id,billing_event'
+          : `id,${key}`,
     );
     let offset: number | undefined;
     if (budget !== undefined) {
@@ -106,16 +119,26 @@ export const editMetaEntity = traced(
         );
       Object.assign(data, converted);
     }
+    const withOffset = async ({ row, identityValue }: typeof before) => ({
+      row,
+      identityValue,
+      offset:
+        offset ??
+        (row.daily_budget || row.lifetime_budget ? await graph.offset() : 1),
+    });
+    if (input.expected) {
+      const { row } = before;
+      const current = {
+        name: row.name,
+        dailyBudget: readMetaBudget(row.daily_budget, offset ?? 1),
+        lifetimeBudget: readMetaBudget(row.lifetime_budget, offset ?? 1),
+        endTime: row.end_time,
+      };
+      if (isReviewedEditSaved(current, input)) return withOffset(before);
+    }
     await graph.write(data);
     try {
-      const { row, identityValue } = await read(fields[level]);
-      return {
-        row,
-        identityValue,
-        offset:
-          offset ??
-          (row.daily_budget || row.lifetime_budget ? await graph.offset() : 1),
-      };
+      return await withOffset(await read(fields[level]));
     } catch {
       graph.refreshFailed();
       return null;

@@ -29,7 +29,7 @@ const LEADING_AT_SIGN_PATTERN = /^@/;
  * Each method returns a bound function that can be injected directly into executors.
  *
  * Implemented:
- * - ReplyPublisher (postTweet with inReplyToTweetId)
+ * - ReplyPublisher (postTweet or uploadMedia with inReplyToTweetId)
  * - DmSender (sendCommentReplyDm)
  * - MentionChecker (searchRecentTweets with @username query)
  *
@@ -50,37 +50,23 @@ export class TwitterSocialAdapter {
   ) {}
 
   /**
-   * Resolves which of the brand's X accounts a trigger watches.
-   *
-   * With a brand in scope the shared resolver applies: an explicit
-   * `credentialId` reads as that account, otherwise the brand's default answers
-   * and the resolver logs the accounts it passed over. A node saved before
-   * brand scoping existed has no brand at all, so it keeps the org-wide lookup
-   * — correct only while the org holds a single X account, which is why it
-   * warns.
+   * Resolves which of the brand's X accounts a trigger watches: the one
+   * `credentialId` names, otherwise the brand's default. Without a brand there
+   * is no right account to pick, so the trigger fails.
    */
-  private async resolveAccount(
+  private resolveAccount(
     organizationId: string,
     brandId?: string,
     credentialId?: string,
   ) {
-    if (brandId) {
-      return this.credentialsService.resolveBrandAccount({
-        brandId,
-        credentialId,
-        organizationId,
-        platform: CredentialPlatform.TWITTER,
-      });
+    if (!brandId) {
+      throw new Error('brandId is required to watch an X account');
     }
 
-    this.loggerService.warn(
-      `${this.logContext} resolving an X account without brand scope`,
-      { credentialId, organizationId },
-    );
-
-    return this.credentialsService.findOne({
-      ...(credentialId ? { id: credentialId } : {}),
-      organizationId: organizationId,
+    return this.credentialsService.resolveBrandAccount({
+      brandId,
+      credentialId,
+      organizationId,
       platform: CredentialPlatform.TWITTER,
     });
   }
@@ -91,17 +77,12 @@ export class TwitterSocialAdapter {
    */
   createReplyPublisher(): ReplyPublisher {
     return async (params) => {
-      const {
-        organizationId,
-        brandId: explicitBrandId,
-        credentialId,
-        userId,
-        postId,
-        text,
-        mediaUrl,
-      } = params;
+      const { organizationId, brandId, credentialId, postId, text, mediaUrl } =
+        params;
 
-      const brandId = explicitBrandId ?? userId;
+      if (!brandId) {
+        throw new Error('brandId is required for Twitter reply publishing');
+      }
 
       this.loggerService.debug(`${this.logContext} replying to tweet`, {
         brandId,
@@ -115,7 +96,7 @@ export class TwitterSocialAdapter {
           brandId,
           [mediaUrl],
           text,
-          'image/jpeg',
+          'detect',
           undefined,
           {},
           credentialId,
@@ -123,6 +104,7 @@ export class TwitterSocialAdapter {
           // configured media origin there. SaaS keeps raw workflow URLs
           // public-only so one tenant cannot read another's stored media.
           isSelfHostedDeployment() ? 'publisher' : 'external',
+          postId,
         );
         return {
           replyId: tweetId,
@@ -152,16 +134,12 @@ export class TwitterSocialAdapter {
    */
   createDmSender(): DmSender {
     return async (params) => {
-      const {
-        organizationId,
-        brandId: explicitBrandId,
-        credentialId,
-        userId,
-        recipientId,
-        text,
-      } = params;
+      const { organizationId, brandId, credentialId, recipientId, text } =
+        params;
 
-      const brandId = explicitBrandId ?? userId;
+      if (!brandId) {
+        throw new Error('brandId is required for Twitter DM sending');
+      }
       if (!recipientId) {
         throw new Error('recipientId is required for Twitter DM sending');
       }

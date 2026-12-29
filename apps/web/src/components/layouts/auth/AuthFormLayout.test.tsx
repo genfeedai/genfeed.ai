@@ -62,6 +62,8 @@ describe('AuthFormLayout', () => {
     expect(rootElement).toHaveClass('flex-col');
     expect(rootElement).toHaveClass('justify-center');
     expect(rootElement).toHaveClass('items-center');
+    // Keeps forms and text off the screen edge on a phone.
+    expect(rootElement).toHaveClass('px-4');
   });
 
   it('should render logo from mocked hook', () => {

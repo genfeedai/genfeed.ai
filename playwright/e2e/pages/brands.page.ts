@@ -1,5 +1,7 @@
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { Locator, Page } from '@playwright/test';
 import { expect } from '@playwright/test';
+import { orgPath } from '../utils/app-chrome';
 
 /**
  * Page Object Model for the Brands Page
@@ -11,7 +13,7 @@ import { expect } from '@playwright/test';
  */
 export class BrandsPage {
   readonly page: Page;
-  readonly url = '/settings/brands';
+  readonly url = orgPath(APP_ROUTES.SETTINGS.BRANDS);
 
   // Main layout
   readonly mainContent: Locator;
@@ -153,14 +155,6 @@ export class BrandsPage {
     await this.waitForPageLoad();
   }
 
-  async gotoBrandDetail(brandId: string): Promise<void> {
-    await this.page.goto(`/settings/brands/${brandId}`, {
-      timeout: 60000,
-      waitUntil: 'domcontentloaded',
-    });
-    await this.waitForPageLoad();
-  }
-
   async waitForPageLoad(): Promise<void> {
     await this.page.waitForLoadState('domcontentloaded');
     await this.mainContent
@@ -201,7 +195,7 @@ export class BrandsPage {
   }
 
   async isDisplayed(): Promise<boolean> {
-    return this.page.url().includes('/settings/brands');
+    return this.page.url().includes('settings=organization%2Fbrands');
   }
 
   async assertBrandsVisible(minCount = 1): Promise<void> {

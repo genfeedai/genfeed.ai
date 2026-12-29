@@ -102,6 +102,7 @@ vi.mock('next/dynamic', () => ({
 }));
 
 vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(),
   usePathname: () => '/',
   useRouter: () => ({ push: pushMock }),
 }));
@@ -313,6 +314,9 @@ describe('AnalyticsOrganizationOverview', () => {
       screen.getByText('No organization activity yet'),
     ).toBeInTheDocument();
     expect(
+      screen.getByRole('button', { name: 'Create your first brand' }),
+    ).toHaveClass('bg-primary');
+    expect(
       screen.queryByRole('region', { name: 'Organization metrics' }),
     ).not.toBeInTheDocument();
   });
@@ -392,6 +396,27 @@ describe('AnalyticsOrganizationOverview', () => {
       within(sidebar).getByText('No engagement in this period'),
     ).toBeInTheDocument();
   });
+
+  it("opens the brand's page from the row where there is no sidebar", async () => {
+    render(
+      <AnalyticsOrganizationOverview
+        basePath="/acme/~/analytics"
+        hasBrandSidebar={false}
+      />,
+    );
+
+    // The link covers the whole row, so it takes every click on it.
+    const link = await screen.findByRole('link', {
+      name: 'Open Acme analytics',
+    });
+    expect(link).toHaveAttribute('href', '/acme/~/analytics/brands/brand-1');
+    expect(link).toHaveClass('absolute', 'inset-0');
+    fireEvent.click(
+      within(link.closest('tr') as HTMLElement).getByText('4.2K'),
+    );
+    expect(screen.queryByTestId('context-sidebar')).not.toBeInTheDocument();
+  });
+
   it('keeps narrowed organization reports free of unfiltered brand/platform comparisons', () => {
     contextFilters = {
       platform: 'twitter',

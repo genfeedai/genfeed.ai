@@ -30,6 +30,7 @@ describe('PlatformSettingsService', () => {
     platformSetting: { updateMany: vi.fn() },
   };
   const brandVisionModels = { resolve: vi.fn() };
+  const xMentionAccounts = { isSelectable: vi.fn() };
   const redisService = { publish: vi.fn(), subscribe: vi.fn() };
   const logger: Partial<LoggerService> = {
     debug: vi.fn(),
@@ -48,6 +49,7 @@ describe('PlatformSettingsService', () => {
         get: vi.fn((key: string) => env[key] ?? ''),
       }),
       brandVisionModels as never,
+      xMentionAccounts as never,
       redisService as never,
     );
   }
@@ -149,6 +151,93 @@ describe('PlatformSettingsService', () => {
     });
   });
 
+  describe('the X account that receives mentions', () => {
+    /** Keeps the row, so each test reads what ends up stored. */
+    function store(
+      row: {
+        xMentionCredentialId?: string;
+        xMentionOrganizationId?: string;
+      } = {},
+    ) {
+      const stored: Record<string, unknown> = {
+        id: 'ps-1',
+        key: PLATFORM_SETTING_KEY,
+        marginMultiplierAgentChat: 1.7,
+        marginMultiplierGeneration: 3.33,
+        xMentionCredentialId: null,
+        xMentionOrganizationId: null,
+        ...row,
+      };
+      vi.spyOn(service, 'getSingleton').mockImplementation(
+        async () => ({ ...stored }) as never,
+      );
+      vi.spyOn(service, 'patch').mockImplementation(async (_id, data) => {
+        Object.assign(stored, data);
+        return { ...stored } as never;
+      });
+      xMentionAccounts.isSelectable.mockImplementation(
+        async (organizationId: string, credentialId: string) =>
+          organizationId === 'org-own' && credentialId === 'cred-own',
+      );
+      return stored;
+    }
+
+    it("stores the operator's own connected account with its organization", async () => {
+      const stored = store();
+
+      await service.updateSingleton(
+        { xMentionCredentialId: 'cred-own' },
+        'org-own',
+      );
+
+      expect(stored).toMatchObject({
+        xMentionCredentialId: 'cred-own',
+        xMentionOrganizationId: 'org-own',
+      });
+    });
+
+    it('refuses an account of another organization and stores nothing from the save', async () => {
+      const stored = store();
+
+      await expect(
+        service.updateSingleton(
+          { marginMultiplierGeneration: 4, xMentionCredentialId: 'cred-other' },
+          'org-own',
+        ),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      expect(stored).toMatchObject({
+        marginMultiplierGeneration: 3.33,
+        xMentionCredentialId: null,
+        xMentionOrganizationId: null,
+      });
+    });
+
+    it.each([
+      ['the stored account, resent by a page save', 'cred-own'],
+      ['no account', null],
+    ])(
+      'keeps the stored account when another organization sends %s',
+      async (_name, xMentionCredentialId) => {
+        const stored = store({
+          xMentionCredentialId: 'cred-own',
+          xMentionOrganizationId: 'org-own',
+        });
+
+        await service.updateSingleton(
+          { marginMultiplierGeneration: 4, xMentionCredentialId },
+          'org-elsewhere',
+        );
+
+        expect(stored).toMatchObject({
+          marginMultiplierGeneration: 4,
+          xMentionCredentialId: 'cred-own',
+          xMentionOrganizationId: 'org-own',
+        });
+      },
+    );
+  });
+
   describe('updateSingleton', () => {
     it('patches the generation multiplier and hydrates its own runtime only', async () => {
       const current = {
@@ -163,9 +252,12 @@ describe('PlatformSettingsService', () => {
         .spyOn(service, 'patch')
         .mockResolvedValue(updated as never);
 
-      const result = await service.updateSingleton({
-        marginMultiplierGeneration: 4,
-      });
+      const result = await service.updateSingleton(
+        {
+          marginMultiplierGeneration: 4,
+        },
+        'org-own',
+      );
 
       expect(patch).toHaveBeenCalledWith('ps-1', {
         marginMultiplierGeneration: 4,
@@ -188,9 +280,12 @@ describe('PlatformSettingsService', () => {
         .spyOn(service, 'patch')
         .mockResolvedValue(updated as never);
 
-      const result = await service.updateSingleton({
-        marginMultiplierAgentChat: 2.1,
-      });
+      const result = await service.updateSingleton(
+        {
+          marginMultiplierAgentChat: 2.1,
+        },
+        'org-own',
+      );
 
       expect(patch).toHaveBeenCalledWith('ps-1', {
         marginMultiplierAgentChat: 2.1,
@@ -213,7 +308,10 @@ describe('PlatformSettingsService', () => {
         marginMultiplierGeneration: 4,
       } as never);
 
-      await service.updateSingleton({ marginMultiplierGeneration: 4 });
+      await service.updateSingleton(
+        { marginMultiplierGeneration: 4 },
+        'org-own',
+      );
 
       expect(redisService.publish).toHaveBeenCalledWith(
         PLATFORM_MARGIN_UPDATED_CHANNEL,
@@ -235,7 +333,10 @@ describe('PlatformSettingsService', () => {
         marginInputMode: 'MARKUP',
       } as never);
 
-      await service.updateSingleton({ marginInputMode: 'MARKUP' as never });
+      await service.updateSingleton(
+        { marginInputMode: 'MARKUP' as never },
+        'org-own',
+      );
 
       expect(redisService.publish).not.toHaveBeenCalled();
     });
@@ -254,7 +355,7 @@ describe('PlatformSettingsService', () => {
         marginInputMode: 'MARKUP',
       } as never);
 
-      await service.updateSingleton({ marginInputMode: 'MARKUP' });
+      await service.updateSingleton({ marginInputMode: 'MARKUP' }, 'org-own');
 
       expect(patch).toHaveBeenCalledWith('ps-1', {
         marginInputMode: 'MARKUP',
@@ -274,10 +375,13 @@ describe('PlatformSettingsService', () => {
         marginMultiplierGeneration: 2,
       } as never);
 
-      await service.updateSingleton({
-        key: 'rogue',
-        marginMultiplierGeneration: 2,
-      } as never);
+      await service.updateSingleton(
+        {
+          key: 'rogue',
+          marginMultiplierGeneration: 2,
+        } as never,
+        'org-own',
+      );
 
       expect(patch).toHaveBeenCalledWith('ps-1', {
         marginMultiplierGeneration: 2,
@@ -298,7 +402,10 @@ describe('PlatformSettingsService', () => {
         typedDecisionProvider: 'jev',
       } as never);
 
-      await service.updateSingleton({ typedDecisionProvider: 'jev' });
+      await service.updateSingleton(
+        { typedDecisionProvider: 'jev' },
+        'org-own',
+      );
 
       expect(patch).toHaveBeenCalledWith('ps-1', {
         typedDecisionProvider: 'jev',
@@ -311,7 +418,7 @@ describe('PlatformSettingsService', () => {
       const patch = vi.spyOn(keyless, 'patch');
 
       await expect(
-        keyless.updateSingleton({ typedDecisionProvider: 'jev' }),
+        keyless.updateSingleton({ typedDecisionProvider: 'jev' }, 'org-own'),
       ).rejects.toThrow('TYPESAFE_API_KEY');
 
       expect(getSingleton).not.toHaveBeenCalled();
@@ -333,7 +440,10 @@ describe('PlatformSettingsService', () => {
         typedDecisionProvider: 'none',
       } as never);
 
-      await keyless.updateSingleton({ typedDecisionProvider: 'none' });
+      await keyless.updateSingleton(
+        { typedDecisionProvider: 'none' },
+        'org-own',
+      );
 
       expect(patch).toHaveBeenCalledWith('ps-1', {
         typedDecisionProvider: 'none',
@@ -350,7 +460,7 @@ describe('PlatformSettingsService', () => {
       vi.spyOn(service, 'getSingleton').mockResolvedValue(current as never);
       const patch = vi.spyOn(service, 'patch');
 
-      const result = await service.updateSingleton({});
+      const result = await service.updateSingleton({}, 'org-own');
 
       expect(result).toBe(current);
       expect(patch).not.toHaveBeenCalled();
@@ -422,7 +532,10 @@ describe('PlatformSettingsService', () => {
         isMediaPerceptionEnabled: true,
       } as never);
 
-      await service.updateSingleton({ isMediaPerceptionEnabled: true });
+      await service.updateSingleton(
+        { isMediaPerceptionEnabled: true },
+        'org-own',
+      );
 
       await expect(service.getFeatureSettings()).resolves.toMatchObject({
         isMediaPerceptionEnabled: true,
@@ -445,7 +558,10 @@ describe('PlatformSettingsService', () => {
         ...row,
         isMediaPerceptionEnabled: true,
       } as never);
-      await service.updateSingleton({ isMediaPerceptionEnabled: true });
+      await service.updateSingleton(
+        { isMediaPerceptionEnabled: true },
+        'org-own',
+      );
       resolveRead(row);
       await expect(staleRead).resolves.toMatchObject({
         isMediaPerceptionEnabled: true,
@@ -524,14 +640,17 @@ describe('PlatformSettingsService', () => {
       vi.spyOn(service, 'getSingleton').mockResolvedValue(row as never);
       const patch = vi.spyOn(service, 'patch').mockResolvedValue(row as never);
 
-      await service.updateSingleton({
-        isEmailVerificationRequired: true,
-        mediaPerceptionVisionModel: '  ',
-        moderationMode: 'live',
-        moderationThresholds: { violence: 0.6 },
-        systemEventsEnabledAt: '2026-09-28T08:00:00.000Z',
-        taskRoutingMinConfidence: 0.7,
-      });
+      await service.updateSingleton(
+        {
+          isEmailVerificationRequired: true,
+          mediaPerceptionVisionModel: '  ',
+          moderationMode: 'live',
+          moderationThresholds: { violence: 0.6 },
+          systemEventsEnabledAt: '2026-09-28T08:00:00.000Z',
+          taskRoutingMinConfidence: 0.7,
+        },
+        'org-own',
+      );
 
       expect(patch).toHaveBeenCalledWith('ps-1', {
         isEmailVerificationRequired: true,
@@ -551,7 +670,7 @@ describe('PlatformSettingsService', () => {
       const patch = vi.spyOn(service, 'patch');
 
       await expect(
-        service.updateSingleton({ flags: { studio: false } }),
+        service.updateSingleton({ flags: { studio: false } }, 'org-own'),
       ).resolves.toBe(saved);
 
       // One jsonb `||` statement, never a read-modify-write of the whole map:
@@ -577,10 +696,13 @@ describe('PlatformSettingsService', () => {
       vi.spyOn(service, 'getSingleton').mockResolvedValue(row as never);
       const patch = vi.spyOn(service, 'patch').mockResolvedValue(row as never);
 
-      await service.updateSingleton({
-        flags: { agent: false },
-        moderationMode: 'live',
-      });
+      await service.updateSingleton(
+        {
+          flags: { agent: false },
+          moderationMode: 'live',
+        },
+        'org-own',
+      );
 
       expect(prisma.$executeRaw).toHaveBeenCalledTimes(1);
       expect(patch).toHaveBeenCalledWith('ps-1', { moderationMode: 'live' });
@@ -590,7 +712,7 @@ describe('PlatformSettingsService', () => {
       vi.spyOn(service, 'getSingleton').mockResolvedValue(row as never);
       const patch = vi.spyOn(service, 'patch').mockResolvedValue(row as never);
 
-      await service.updateSingleton({ systemEventsEnabledAt: null });
+      await service.updateSingleton({ systemEventsEnabledAt: null }, 'org-own');
 
       expect(patch).toHaveBeenCalledWith('ps-1', {
         systemEventsEnabledAt: null,
@@ -601,9 +723,12 @@ describe('PlatformSettingsService', () => {
       vi.spyOn(service, 'getSingleton').mockResolvedValue(row as never);
       const patch = vi.spyOn(service, 'patch');
 
-      await service.updateSingleton({
-        isMediaPerceptionEnabled: null,
-      } as never);
+      await service.updateSingleton(
+        {
+          isMediaPerceptionEnabled: null,
+        } as never,
+        'org-own',
+      );
 
       expect(patch).not.toHaveBeenCalled();
     });
@@ -613,7 +738,7 @@ describe('PlatformSettingsService', () => {
       const patch = vi.spyOn(keyless, 'patch');
 
       await expect(
-        keyless.updateSingleton({ moderationProvider: 'openai' }),
+        keyless.updateSingleton({ moderationProvider: 'openai' }, 'org-own'),
       ).rejects.toThrow('OPENAI_API_KEY');
       expect(patch).not.toHaveBeenCalled();
     });
@@ -623,7 +748,7 @@ describe('PlatformSettingsService', () => {
       vi.spyOn(keyless, 'getSingleton').mockResolvedValue(row as never);
       const patch = vi.spyOn(keyless, 'patch').mockResolvedValue(row as never);
 
-      await keyless.updateSingleton({ moderationProvider: 'none' });
+      await keyless.updateSingleton({ moderationProvider: 'none' }, 'org-own');
 
       expect(patch).toHaveBeenCalledWith('ps-1', {
         moderationProvider: 'none',
@@ -664,7 +789,10 @@ describe('PlatformSettingsService', () => {
       brandVisionModels.resolve.mockResolvedValue(option);
       const patch = vi.spyOn(service, 'patch').mockResolvedValue(row as never);
 
-      await service.updateSingleton({ brandVisionOcrModelKey: ' acme/other ' });
+      await service.updateSingleton(
+        { brandVisionOcrModelKey: ' acme/other ' },
+        'org-own',
+      );
 
       expect(brandVisionModels.resolve).toHaveBeenCalledWith(
         'ocr',
@@ -679,9 +807,12 @@ describe('PlatformSettingsService', () => {
       brandVisionModels.resolve.mockResolvedValue(option);
       vi.spyOn(service, 'patch').mockResolvedValue(row as never);
 
-      await service.updateSingleton({
-        brandVisionDetectModelKey: 'acme/other',
-      });
+      await service.updateSingleton(
+        {
+          brandVisionDetectModelKey: 'acme/other',
+        },
+        'org-own',
+      );
 
       expect(brandVisionModels.resolve).toHaveBeenCalledWith(
         'detect',
@@ -694,10 +825,16 @@ describe('PlatformSettingsService', () => {
       const patch = vi.spyOn(service, 'patch');
 
       await expect(
-        service.updateSingleton({ brandVisionOcrModelKey: 'acme/unknown' }),
+        service.updateSingleton(
+          { brandVisionOcrModelKey: 'acme/unknown' },
+          'org-own',
+        ),
       ).rejects.toThrow(BadRequestException);
       await expect(
-        service.updateSingleton({ brandVisionOcrModelKey: 'acme/unknown' }),
+        service.updateSingleton(
+          { brandVisionOcrModelKey: 'acme/unknown' },
+          'org-own',
+        ),
       ).rejects.toThrow('brand-ocr');
       expect(patch).not.toHaveBeenCalled();
     });
@@ -705,10 +842,13 @@ describe('PlatformSettingsService', () => {
     it('clears a selection with null or an empty key without a catalog lookup', async () => {
       const patch = vi.spyOn(service, 'patch').mockResolvedValue(row as never);
 
-      await service.updateSingleton({
-        brandVisionDetectModelKey: null,
-        brandVisionOcrModelKey: '  ',
-      });
+      await service.updateSingleton(
+        {
+          brandVisionDetectModelKey: null,
+          brandVisionOcrModelKey: '  ',
+        },
+        'org-own',
+      );
 
       expect(brandVisionModels.resolve).not.toHaveBeenCalled();
       expect(patch).toHaveBeenCalledWith('ps-1', {
@@ -721,10 +861,13 @@ describe('PlatformSettingsService', () => {
       brandVisionModels.resolve.mockResolvedValue(null);
       const patch = vi.spyOn(service, 'patch').mockResolvedValue(row as never);
 
-      await service.updateSingleton({
-        brandVisionOcrModelKey: 'acme/florence',
-        isBrandVisualAnalysisEnabled: true,
-      });
+      await service.updateSingleton(
+        {
+          brandVisionOcrModelKey: 'acme/florence',
+          isBrandVisualAnalysisEnabled: true,
+        },
+        'org-own',
+      );
 
       expect(brandVisionModels.resolve).not.toHaveBeenCalled();
       expect(patch).toHaveBeenCalledWith('ps-1', {
@@ -738,7 +881,10 @@ describe('PlatformSettingsService', () => {
       const saved = { ...row, brandVisionOcrModelKey: 'acme/other' };
       vi.spyOn(service, 'patch').mockResolvedValue(saved as never);
 
-      await service.updateSingleton({ brandVisionOcrModelKey: 'acme/other' });
+      await service.updateSingleton(
+        { brandVisionOcrModelKey: 'acme/other' },
+        'org-own',
+      );
 
       await expect(service.getFeatureSettings()).resolves.toMatchObject({
         brandVisionDetectModelKey: 'acme/owl',

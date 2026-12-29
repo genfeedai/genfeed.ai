@@ -14,7 +14,9 @@ import {
   SYSTEM_WORKFLOW_PRINCIPAL_ID,
 } from '@api/collections/workflows/system-workflow.contract';
 import { resolveApiKeyEffectiveMemberRole } from '@api/helpers/utils/auth/api-key-role.util';
+import type { AgentRunPublishing } from '@api/services/agent-orchestrator/interfaces/agent-publish-approval.interface';
 import type { AgentPrepareToolHandler } from '@api/services/agent-orchestrator/tools/agent-prepare-tool-handler.service';
+import { AgentPublishApprovalService } from '@api/services/agent-orchestrator/tools/agent-publish-approval.service';
 import { readPublishContentId } from '@api/services/agent-orchestrator/tools/agent-publish-mcp-draft-only.util';
 import type { AgentPublishToolHandler } from '@api/services/agent-orchestrator/tools/agent-publish-tool-handler.service';
 import type { AgentRouteRewriteService } from '@api/services/agent-orchestrator/tools/agent-route-rewrite.service';
@@ -27,6 +29,7 @@ import type {
   AgentMutationAuthorization,
   ProactiveTextPostGrant,
 } from '@api/services/agent-orchestrator/tools/agent-tool-mutation-policy.types';
+import { workflowChangedRefusal } from '@api/services/agent-orchestrator/tools/agent-workflow-fingerprint-argument.util';
 import { buildMutationApprovalCard } from '@api/services/agent-orchestrator/tools/mutation-approval-card';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { PopulateBuilder } from '@api/shared/utils/populate/populate.util';
@@ -36,6 +39,7 @@ import type {
 } from '@genfeedai/actions';
 import {
   AGENT_ACTION_CLASS,
+  canStartPublishing,
   getAgentActionClass,
   getToolByName,
   getVisualGenerationReviewType,
@@ -107,6 +111,8 @@ export class AgentToolMutationAuthorizationService {
     private readonly membersService?: MembersService,
     @Optional()
     private readonly mcpApprovalPolicy?: McpApprovalPolicyService,
+    @Optional()
+    private readonly publishApproval?: AgentPublishApprovalService,
   ) {}
 
   /**
@@ -183,6 +189,7 @@ export class AgentToolMutationAuthorizationService {
       toolName,
       agentMode,
       definition?.mutationPolicy,
+      parameters,
     );
     // An explicit capture redemption keeps the approved write's claim/replay contract
     // even if the thread changed from Manual to Auto after the confirmation.
@@ -229,6 +236,23 @@ export class AgentToolMutationAuthorizationService {
     ) {
       effectivePolicy = 'approval-required';
     }
+    let approvalParameters = parameters;
+    let publishingRun: AgentRunPublishing | undefined;
+    if (canStartPublishing(toolName)) {
+      if (!this.publishApproval) {
+        throw new Error('Publishing approval checks are unavailable.');
+      }
+      const gate = await this.publishApproval.gate(
+        toolName,
+        parameters,
+        context,
+        agentMode,
+      );
+      if (gate.isChanged) return workflowChangedRefusal();
+      if (gate.isApprovalRequired) effectivePolicy = 'approval-required';
+      approvalParameters = gate.approvalParameters;
+      publishingRun = gate.run;
+    }
     if (
       isAvailableOnSurface &&
       !context.approvedApprovalId &&
@@ -251,10 +275,11 @@ export class AgentToolMutationAuthorizationService {
 
     return this.resolveApprovalDecision(
       toolName,
-      parameters,
+      approvalParameters,
       context,
       effectivePolicy,
       isAvailableOnSurface,
+      publishingRun,
     );
   }
 
@@ -544,6 +569,7 @@ export class AgentToolMutationAuthorizationService {
     context: ToolExecutionContext,
     effectivePolicy: ReturnType<typeof resolveEffectiveMutationPolicy>,
     isAvailableOnSurface: boolean,
+    publishingRun?: AgentRunPublishing,
   ): Promise<AgentMutationAuthorization> {
     const idempotencyKey = buildLogicalWriteKey({
       arguments: parameters,
@@ -642,7 +668,12 @@ export class AgentToolMutationAuthorizationService {
       };
     }
 
-    return this.createMutationApproval(toolName, parameters, context);
+    return this.createMutationApproval(
+      toolName,
+      parameters,
+      context,
+      publishingRun,
+    );
   }
 
   /**
@@ -764,6 +795,7 @@ export class AgentToolMutationAuthorizationService {
     toolName: CuratedActionName,
     parameters: Record<string, unknown>,
     context: ToolExecutionContext,
+    publishingRun?: AgentRunPublishing,
   ): Promise<AgentMutationAuthorization> {
     if (!this.mcpApprovalsService) {
       throw new Error(
@@ -811,6 +843,7 @@ export class AgentToolMutationAuthorizationService {
             parameters,
             context,
             approvalGenerationQuote(approval.pricingQuote),
+            publishingRun,
           ),
         ],
         success: true,

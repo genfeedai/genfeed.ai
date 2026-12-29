@@ -2,6 +2,7 @@ import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { resolveGenerationBrand } from '@api/collections/brands/utils/resolve-generation-brand.util';
 import { MembersService } from '@api/collections/members/services/members.service';
 import { AdsResearchService } from '@api/endpoints/ads-research/ads-research.service';
+import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { resolveOptionalProvider } from '@api/helpers/utils/module-ref/resolve-optional-provider.util';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import {
@@ -19,6 +20,7 @@ import type {
   AdsChannel,
   AdsResearchFilters,
   AdsResearchPlatform,
+  AdsResearchResponse,
   AdsResearchSource,
 } from '@genfeedai/contracts/interfaces/integrations/ads-research.interface';
 import { Traced } from '@libs/tracing/traced';
@@ -43,6 +45,31 @@ function adsPlatformHref(platform: AdsResearchPlatform | 'all'): string {
   return platform === 'all'
     ? ADS_HUB_HREF
     : (PLATFORM_ADS_HREFS[platform] ?? ADS_HUB_HREF);
+}
+
+/** Tells the user, and the model, what the search covered and what to do next. */
+function describeAdsSearch(
+  { summary }: AdsResearchResponse,
+  search: { ignoredIndustry?: string; source?: AdsResearchFilters['source'] },
+): string {
+  if (summary.publicCount + summary.connectedCount === 0) {
+    const publicHelp =
+      'This search only covers ads already saved to Genfeed. Open the ads hub and watch competitors to add their public ads.';
+    const connectedHelp =
+      'To include your own campaigns, check that this brand has an ad account connected.';
+    if (search.source === 'my_accounts') {
+      return `No connected-account ads found. ${connectedHelp}`;
+    }
+    return search.source === 'public'
+      ? `No saved public ads matched. ${publicHelp}`
+      : `No saved public ads or connected-account ads matched. ${publicHelp} ${connectedHelp}`;
+  }
+
+  const found = `Found ${summary.publicCount} public winners and ${summary.connectedCount} connected-account ads.`;
+  const widened = search.ignoredIndustry
+    ? ` No saved public ads are labelled "${search.ignoredIndustry}", so these cover every industry.`
+    : '';
+  return `${found}${widened} Public winners stay first, and every workflow or launch prep remains paused for review.`;
 }
 
 /**
@@ -77,6 +104,49 @@ export class AgentAdsResearchToolHandler {
     };
   }
 
+  /**
+   * Ads saved from the public ad libraries carry no industry, so an industry
+   * filter hides all of them. When it leaves no public ads, search again
+   * without it.
+   */
+  private async searchAds(
+    adsResearchService: AdsResearchService,
+    filters: AdsResearchFilters,
+    ctx: ToolExecutionContext,
+  ): Promise<{ isIndustryIgnored: boolean; result: AdsResearchResponse }> {
+    const result = await adsResearchService.listAds(
+      ctx.organizationId,
+      filters,
+      ctx.apiKeyContext,
+    );
+    if (
+      !filters.industry ||
+      filters.source === 'my_accounts' ||
+      result.publicAds.length > 0
+    ) {
+      return { isIndustryIgnored: false, result };
+    }
+
+    const { publicAds } = await adsResearchService.listAds(
+      ctx.organizationId,
+      { ...filters, industry: undefined, source: 'public' },
+      ctx.apiKeyContext,
+    );
+    if (publicAds.length === 0) {
+      return { isIndustryIgnored: false, result };
+    }
+
+    return {
+      isIndustryIgnored: true,
+      result: {
+        ...result,
+        filters: { ...result.filters, industry: undefined },
+        publicAds,
+        summary: { ...result.summary, publicCount: publicAds.length },
+      },
+    };
+  }
+
   async listAdsResearch(
     params: Record<string, unknown>,
     ctx: ToolExecutionContext,
@@ -102,11 +172,15 @@ export class AgentAdsResearchToolHandler {
       timeframe: readAdsTimeframe(params.timeframe),
     };
 
-    const result = await adsResearchService.listAds(
-      ctx.organizationId,
+    const { isIndustryIgnored, result } = await this.searchAds(
+      adsResearchService,
       filters,
-      ctx.apiKeyContext,
+      ctx,
     );
+    const description = describeAdsSearch(result, {
+      ignoredIndustry: isIndustryIgnored ? filters.industry : undefined,
+      source: filters.source,
+    });
     const surfacedItems = [...result.publicAds, ...result.connectedAds].slice(
       0,
       6,
@@ -119,6 +193,7 @@ export class AgentAdsResearchToolHandler {
         connectedAds: result.connectedAds,
         filters: result.filters,
         publicAds: result.publicAds,
+        resultSummary: description,
         reviewPolicy: result.summary.reviewPolicy,
       },
       nextActions: [
@@ -127,8 +202,19 @@ export class AgentAdsResearchToolHandler {
             { href: platformHref, label: 'Open ads hub' },
             { href: APP_ROUTES.DISCOVERY.ADS, label: 'Open all ads' },
           ],
-          description: `Found ${result.summary.publicCount} public winners and ${result.summary.connectedCount} connected-account ads. Public winners stay first, and every workflow or launch prep remains paused for review.`,
-          id: `ads-search-results-${Date.now()}`,
+          description,
+          // Named by what the card shows, so a repeated search that finds the
+          // same ads updates its card instead of stacking a copy.
+          id: `ads-search-results:${
+            surfacedItems.length > 0
+              ? [
+                  result.summary.selectedPlatform,
+                  result.summary.publicCount,
+                  result.summary.connectedCount,
+                  ...surfacedItems.map((item) => item.id),
+                ].join(':')
+              : 'empty'
+          }`,
           items: surfacedItems.map((item) => ({
             id: item.id,
             platform: item.platform,
@@ -420,6 +506,11 @@ export class AgentAdsResearchToolHandler {
     );
 
     if (!brand) {
+      if (explicitBrandId) {
+        throw new NotFoundException({
+          message: 'Brand was not found in this organization.',
+        });
+      }
       return {
         brandId: brandLookupId,
       };

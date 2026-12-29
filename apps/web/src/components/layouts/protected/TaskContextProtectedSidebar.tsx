@@ -75,20 +75,12 @@ export default function TaskContextProtectedSidebar(
         taskContextSearchParams,
       ),
       menuItems: applyTaskContext(props.menuItems, taskContextSearchParams),
-      orgMenuItems: applyTaskContext(
-        props.orgMenuItems,
-        taskContextSearchParams,
-      ),
       publishingMenuItems: applyTaskContext(
         props.publishingMenuItems,
         taskContextSearchParams,
       ),
       secondaryMenuItems: applyTaskContext(
         props.secondaryMenuItems,
-        taskContextSearchParams,
-      ),
-      settingsMenuItems: applyTaskContext(
-        props.settingsMenuItems,
         taskContextSearchParams,
       ),
       studioMenuItems: applyTaskContext(

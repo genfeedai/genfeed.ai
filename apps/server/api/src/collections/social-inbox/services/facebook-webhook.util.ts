@@ -32,13 +32,19 @@ function isInboundMessagingEvent(rawEvent: unknown, pageId: string): boolean {
  * edits and removals, and the comments the Page wrote itself; none of those
  * carry anything new, so they are ignored.
  *
+ * Messages to `botPageId`, Genfeed's own Page, are people talking to Genfeed's
+ * agent, so they never reach an inbox. Comments on that Page do.
+ *
  * The delivery only says which Page to look at. The comment or message itself
  * is read back from Graph by the sync, so nothing in this payload is stored.
  *
  * @see https://developers.facebook.com/docs/graph-api/webhooks/getting-started/webhooks-for-pages
  * @see https://developers.facebook.com/docs/messenger-platform/webhooks
  */
-export function extractFacebookInboxPageIds(payload: unknown): string[] {
+export function extractFacebookInboxPageIds(
+  payload: unknown,
+  botPageId?: string,
+): string[] {
   const body = readRecordOrUndefined(payload);
   if (body?.object !== 'page' || !Array.isArray(body.entry)) {
     return [];
@@ -57,6 +63,7 @@ export function extractFacebookInboxPageIds(payload: unknown): string[] {
       Array.isArray(entry?.changes) &&
       entry.changes.some((change) => isNewCommentChange(change, pageId));
     const hasNewMessage =
+      pageId !== botPageId &&
       Array.isArray(entry?.messaging) &&
       entry.messaging.some((event) => isInboundMessagingEvent(event, pageId));
 

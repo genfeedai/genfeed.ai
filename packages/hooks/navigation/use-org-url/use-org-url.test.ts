@@ -59,7 +59,7 @@ describe('useOrgUrl', () => {
 
   it('should build org-level href with ~ segment', () => {
     const { result } = renderHook(() => useOrgUrl());
-    expect(result.current.orgHref('/settings')).toBe('/genfeed-ai/~/settings');
+    expect(result.current.orgHref('/library')).toBe('/genfeed-ai/~/library');
   });
 
   it('should handle paths without leading slash', () => {
@@ -83,7 +83,7 @@ describe('useOrgUrl', () => {
     expect(result.current.orgSlug).toBe('fallback-org');
     expect(result.current.brandSlug).toBe('fallback-brand');
     expect(result.current.href('/workspace')).not.toContain('%%drp:');
-    expect(result.current.orgHref('/settings')).not.toContain('%%drp:');
+    expect(result.current.orgHref('/library')).not.toContain('%%drp:');
   });
 
   it('falls back to brand context slugs when route params are missing', () => {
@@ -96,9 +96,7 @@ describe('useOrgUrl', () => {
     expect(result.current.href('/workspace')).toBe(
       '/fallback-org/fallback-brand/workspace',
     );
-    expect(result.current.orgHref('/settings')).toBe(
-      '/fallback-org/~/settings',
-    );
+    expect(result.current.orgHref('/library')).toBe('/fallback-org/~/library');
   });
 
   it('keeps org-scoped routes brandless when a selected brand exists', () => {

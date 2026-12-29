@@ -676,6 +676,8 @@ enum SocialWarmupSignalSource {
 
 model User {
   deletionRequestedAt      DateTime?
+  marketplaceRequests MarketplacePurchaseRequest[] @relation("marketplace_requester")
+  marketplaceDecisions MarketplacePurchaseRequest[] @relation("marketplace_decider")
   dailyCoach AnalyticsDailyCoach?
   postFollowUpsCreated PostFollowUp[] @relation("post_follow_up_creator")
   postFollowUpsApproved PostFollowUp[] @relation("post_follow_up_approver")
@@ -794,6 +796,7 @@ contentLearningOperations ContentLearningOperation[]
   agentMessages             AgentMessage[]
   agentTransfers            AgentTransfer[]
   scheduledConversations    ScheduledConversation[]
+  agentDevices              AgentDevice[]
   agentThreadSharesTargeted AgentThreadShare[] @relation("agent_thread_share_target_user")
   agentThreadSharesGranted  AgentThreadShare[] @relation("agent_thread_share_granted_by")
   avatarTwins               AvatarTwin[]
@@ -874,6 +877,7 @@ contentLearningOperations ContentLearningOperation[]
 }
 
 model Organization {
+  marketplacePurchaseRequests MarketplacePurchaseRequest[]
   agentEventRuns AgentEventRun[]
   contextEmbeddingJobs ContextEmbeddingJob[]
   knowledgeEmbeddingManifests KnowledgeEmbeddingManifest[]
@@ -981,10 +985,12 @@ contentLearningBrandPreferences ContentLearningBrandPreference[]
   agentMessages                 AgentMessage[]
   agentTransfers                AgentTransfer[]
   scheduledConversations        ScheduledConversation[]
+  agentDevices                  AgentDevice[]
   agentThreadShares             AgentThreadShare[]
   avatarTwins                   AvatarTwin[]
   socialConversations           SocialConversation[]
   socialMessages                SocialMessage[]
+  socialMessageAnalytics SocialMessageAnalytics[]
   agentThreadEvents             AgentThreadEvent[]
   agentThreadSnapshots          AgentThreadSnapshot[]
   threadContextStates           ThreadContextState[]
@@ -1297,6 +1303,7 @@ contentLearningBrandPreferences ContentLearningBrandPreference[]
   scheduledConversations     ScheduledConversation[]
   socialConversations        SocialConversation[]
   socialMessages             SocialMessage[]
+  socialMessageAnalytics SocialMessageAnalytics[]
   agentStrategyOpportunities AgentStrategyOpportunity[]
   agentStrategyReports       AgentStrategyReport[]
   workflows                  Workflow[]
@@ -1811,6 +1818,8 @@ model Role {
 // ═══════════════════════════════════════════════════════════════
 
 model Session {
+  // Set by Desktop exchange only. Never infer the pairing from key metadata.
+  desktopApiKeyId      String?
   id                   String   @id @default(cuid())
   expiresAt            DateTime
   token                String   @unique
@@ -2009,7 +2018,33 @@ model Setting {
   @@map("settings")
 }
 
+/// One decision and one ledger attempt shared by every admin inbox copy.
+/// The migration enforces uniqueness across pending and processing requests.
+model MarketplacePurchaseRequest {
+  id              String       @id @default(cuid())
+  organizationId  String
+  organization    Organization @relation(fields: [organizationId], references: [id])
+  requesterId     String
+  requester       User         @relation("marketplace_requester", fields: [requesterId], references: [id])
+  listingId       String
+  listingTitle    String
+  listingSlug     String
+  listingRevision String
+  creditPrice     Int
+  status          String       @default("pending")
+  decidedByUserId String?
+  decidedBy       User?        @relation("marketplace_decider", fields: [decidedByUserId], references: [id])
+  purchaseId      String?
+  isDeleted       Boolean      @default(false)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  @@index([organizationId, requesterId, listingId], map: "marketplace_requests_buyer_idx")
+  @@map("marketplace_purchase_requests")
+}
+
 model OrganizationSetting {
+  isMarketplaceMemberPurchaseEnabled Boolean @default(false)
   id                             String            @id @default(cuid())
   organizationId                 String            @unique
   organization                   Organization      @relation(fields: [organizationId], references: [id])
@@ -2017,7 +2052,7 @@ model OrganizationSetting {
   isWhitelabelEnabled            Boolean           @default(false)
   isVoiceControlEnabled          Boolean           @default(false)
   isNotificationsDiscordEnabled  Boolean           @default(false)
-  isNotificationsTelegramEnabled Boolean           @default(false)
+  isNotificationsTelegramEnabled Boolean           @default(true)
   isNotificationsEmailEnabled    Boolean           @default(true)
   isFleetNsfwVisible             Boolean           @default(false)
   isWatermarkEnabled             Boolean           @default(true)
@@ -2168,10 +2203,13 @@ model PlatformSetting {
   outlierLibraryInstagramOrganizationId String?
   outlierLibraryInstagramBrandId String?
   outlierLibraryInstagramCredentialId String?
+  /// The X account whose mentions start agent threads (#13965): organization and
+  /// credential. Either null: Genfeed never asks X for mentions.
+  xMentionOrganizationId String?
+  xMentionCredentialId String?
   generationMaxTokens Int @default(4000)
   typedDecisionTimeoutMs Int @default(800)
   trainingCreditsCost Float @default(500)
-  customModelCreditsCost Float @default(5)
   replicateModelHardware String @default("gpu-t4")
   replicateModelVisibility String @default("private")
   replicateTrainerModel String @default("replicate/fast-flux-trainer:f463fbfc97389e10a2f443a8a84b6953b1058eafbf0c9af4d84457ff07cb04db")
@@ -2353,6 +2391,7 @@ contentLearningPolicyVersions ContentLearningPolicyVersion[]
   nativeSourceActions SourcePostNativeAction[]
   socialConversations     SocialConversation[]
   socialMessages          SocialMessage[]
+  socialMessageAnalytics SocialMessageAnalytics[]
   personas                Persona[]                @relation("persona_credentials")
   outreachCampaigns       OutreachCampaign[]
   campaignPaidActivations CampaignPaidActivation[]
@@ -2488,11 +2527,9 @@ model ApiKey {
 
   @@index([userId])
   @@index([organizationId])
-  @@index([keyFingerprint])
   @@index([keyFingerprint, isRevoked])
   @@index([defaultBrandId])
   @@map("api_keys")
-  botAccountLinks BotAccountLink[]
 }
 
 model DesktopAuthCode {
@@ -2536,6 +2573,40 @@ model AgentAuthRegistration {
   @@index([emailHash, claimedAt])
   @@index([userId, organizationId])
   @@map("agent_auth_registrations")
+}
+
+/// A workspace an AI agent registered without an email. The row holds the
+/// proof the person later claims the workspace with, and counts towards the
+/// limits on open agent signups until it is paid for or cleaned up.
+model AgentSignup {
+  id                String    @id @default(cuid())
+  userId            String    @unique
+  organizationId    String?
+  claimTokenHash    String    @unique
+  ipHash            String
+  expiresAt         DateTime
+  /// The one Stripe Checkout session the workspace may be paid through. Its id
+  /// is also what opens the claim page.
+  checkoutSessionId String?   @unique
+  paidAt            DateTime?
+  /// The email typed at checkout, unverified. Only a person who proves they
+  /// control that inbox may claim the workspace.
+  payerEmail        String?
+  /// When the last sign-in link was sent to the payer.
+  claimRequestedAt  DateTime?
+  /// How many sign-in links went to the payer. Limited, because the address
+  /// may be mistyped and belong to someone else.
+  claimLinkCount    Int       @default(0)
+  claimedAt         DateTime?
+  claimedByUserId   String?
+  /// When the agent collected its key for the claimed workspace.
+  exchangedAt       DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([ipHash, createdAt])
+  @@index([expiresAt])
+  @@map("agent_signups")
 }
 
 model OAuthClient {
@@ -2662,7 +2733,6 @@ model OrgIntegration {
 
   @@index([organizationId, isDeleted])
   @@map("org_integrations")
-  botAccountLinks BotAccountLink[]
   @@unique([id, organizationId], map: "org_integrations_id_organizationId_key")
 }
 
@@ -2783,7 +2853,8 @@ model Ingredient {
   /// path stamps it. The trash purge counts its 30 days from here.
   trashedAt             DateTime?
   /// Set when the trash purge deleted this row's stored files. The row stays so
-  /// posts and receipts still resolve; it is hidden from the Trash. Never cleared.
+  /// posts and receipts still resolve; it is hidden from the Trash. Cleared
+  /// only when a delete failed, or when the same source is imported again.
   storagePurgedAt       DateTime?
   postedTo              String[]                 @default([])
   qualityScore          Float?
@@ -3363,6 +3434,13 @@ learningCheckpoints ContentLearningCheckpoint[]
   // Keeps a public post off the creator's public Genfeed profile while it stays
   // live on its network. Independent of visibility, which the network also gets.
   isHiddenFromProfile            Boolean            @default(false)
+  // When the network first answered that this published post does not exist.
+  // One answer proves nothing (a lost permission reads the same), so it only
+  // starts the check that sets removedFromPlatformAt.
+  missingFromPlatformSince       DateTime?
+  // When the post was confirmed gone from its network. It was published, so its
+  // execution state stays; public reads leave it out. Cleared if it comes back.
+  removedFromPlatformAt          DateTime?
   // Whether publishing swaps the post's links for tracked short links. Null
   // follows OrganizationSetting.isLinkTrackingEnabled.
   isLinkTrackingEnabled          Boolean?
@@ -3374,6 +3452,9 @@ learningCheckpoints ContentLearningCheckpoint[]
   // Next time the hourly producer may enqueue this post. Default now() so a
   // newly published row is due on the next tick without a publish-path write.
   analyticsNextCollectAt         DateTime           @default(now())
+  // Failed collections in a row, not counting account failures. Each one makes
+  // the next wait longer; a collection that works sets it back to 0.
+  analyticsFailureCount          Int                @default(0)
   retryCount                     Int                @default(0)
   lastAttemptAt                  DateTime?
   targetSettings                 Json               @default("{}")
@@ -5582,6 +5663,9 @@ model AgentThread {
   mode                           String       @default("manual")
   requestedModel                 String?
   runtimeKey                     String?
+  /// The computer this thread runs on; null means the cloud (#14336).
+  executionDeviceId              String?
+  executionDevice                AgentDevice? @relation(fields: [executionDeviceId, organizationId], references: [id, organizationId], onDelete: NoAction, onUpdate: NoAction)
   source                         String?
   systemPrompt                   String?
   memoryEntryIds                 String[]     @default([])
@@ -5609,6 +5693,9 @@ model AgentThread {
   messages          AgentMessage[]
   outboundTransfers AgentTransfer[]       @relation("agent_transfer_source_thread")
   shares            AgentThreadShare[]    @relation("agent_thread_share_thread")
+  turnClaim         AgentTurnClaim?
+  deviceCommands    AgentDeviceCommand[]
+  permissionRequests AgentPermissionRequest[]
   inboundTransfers  AgentTransfer[]       @relation("agent_transfer_destination_thread")
   posts             Post[]                @relation("post_agent_thread_scope")
   events            AgentThreadEvent[]
@@ -5666,6 +5753,125 @@ model AgentMessage {
 /// shared (the migration trigger refuses the insert). The migration also owns
 /// the scope/target CHECK and the one-live-share partial unique index, which
 /// Prisma cannot declare. Removing a share is a soft delete.
+/// A computer a member runs local agents on (#14336). `installKey` is made by
+/// Desktop on first use; the hostname is never sent.
+model AgentDevice {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  userId         String
+  user           User         @relation(fields: [userId], references: [id])
+  installKey     String
+  name           String
+  lastSeenAt     DateTime     @default(now())
+  /// When the member turned remote control on at the computer; null while off.
+  remoteControlAt DateTime?
+  /// Desktop login that enabled remote control. Never a bearer secret.
+  remoteApiKeyId String?
+  /// SHA-256 of the short-lived credential the computer collects messages with.
+  credentialHash      String?
+  credentialExpiresAt DateTime?
+  isDeleted      Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  threads AgentThread[]
+
+  @@unique([organizationId, userId, installKey], map: "agent_devices_org_user_install_key")
+  @@unique([id, organizationId], map: "agent_devices_id_organizationId_key")
+  @@map("agent_devices")
+}
+
+/// The one turn a thread may be running, in the cloud or on a computer
+/// (#14336). One row per thread, kept between turns: `turnId` is null when
+/// nothing runs, and `fence` grows with every change of holder, so a holder
+/// that lost the thread can no longer write under it.
+model AgentTurnClaim {
+  threadId       String      @id
+  organizationId String
+  thread         AgentThread @relation(fields: [threadId, organizationId], references: [id, organizationId], onDelete: Cascade, onUpdate: Cascade)
+  turnId         String?
+  /// The computer running the turn; null while the cloud runs it.
+  deviceId       String?
+  fence          Int         @default(0)
+  expiresAt      DateTime
+  /// The Desktop login that started this local turn. Null for cloud turns.
+  apiKeyId String?
+  /// Set when the member pressed Stop; the computer reads it when it reports in.
+  stopRequestedAt DateTime?
+  /// The last batch of live events taken from the computer.
+  liveSequence   Int         @default(0)
+  /// What the running turn wrote so far. Emptied when the turn ends.
+  liveText       String      @default("")
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  @@unique([threadId, organizationId], map: "agent_turn_claims_thread_org_key")
+  @@map("agent_turn_claims")
+}
+
+/// A message its thread's owner sent from another client to the computer the
+/// thread runs on (#14336). `turnId` is made by that client and names the turn
+/// the message starts, so the same send twice is one command.
+model AgentDeviceCommand {
+  id             String      @id @default(cuid())
+  organizationId String
+  threadId       String
+  thread         AgentThread @relation(fields: [threadId, organizationId], references: [id, organizationId], onDelete: Cascade, onUpdate: Cascade)
+  /// Who sent it: always the owner of both the thread and the computer.
+  userId         String
+  deviceId       String
+  turnId         String
+  /// Emptied once the computer answered; the turn keeps the message.
+  message        String
+  /// `waiting`, `taken` by the computer, `held` while its turn gets ready,
+  /// `started` or `refused`.
+  status         String      @default("waiting")
+  refusal        String?
+  expiresAt      DateTime
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  @@unique([threadId, turnId], map: "agent_device_commands_thread_turn_key")
+  @@index([deviceId, status])
+  @@map("agent_device_commands")
+}
+
+/// A question a local agent asks before it runs something on its owner's
+/// computer, while remote control is on (#14336). The text never holds keys or
+/// local folder names, and is emptied once the computer closes the request.
+model AgentPermissionRequest {
+  id             String      @id @default(cuid())
+  organizationId String
+  threadId       String
+  thread         AgentThread @relation(fields: [threadId, organizationId], references: [id, organizationId], onDelete: Cascade, onUpdate: Cascade)
+  /// Who may answer: always the owner of both the thread and the computer.
+  userId         String
+  deviceId       String
+  turnId         String
+  /// Made by the computer.
+  requestId      String
+  kind           String
+  title          String
+  command        String?
+  /// False when the text here is not all of what would run.
+  isAllowableRemotely Boolean
+  /// Approval is valid only for the exact operation the member reviewed.
+  approvedRequestHash String?
+  /// `open`, `answered` or `closed`.
+  status         String      @default("open")
+  /// `allow-once` or `deny`; null until answered from another client.
+  decision       String?
+  expiresAt      DateTime
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  @@unique([deviceId, requestId], map: "agent_permission_requests_device_request_key")
+  @@index([deviceId, status])
+  @@index([threadId, status])
+  @@map("agent_permission_requests")
+}
+
 model AgentThreadShare {
   id              String       @id @default(cuid())
   organizationId  String
@@ -5800,6 +6006,9 @@ model SocialConversation {
   credential             Credential?  @relation(fields: [credentialId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "social_conversations_credential_org_fkey")
   postId                 String?
   post                   Post?        @relation(fields: [postId], references: [id])
+  /// The collected post this thread is under, when it is not a Genfeed `Post`.
+  sourcePostId           String?
+  sourcePost             SourcePost?  @relation(fields: [sourcePostId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "social_conversations_source_post_org_fkey")
   platform               String
   conversationType       String       @default("comment")
   externalConversationId String?
@@ -5824,6 +6033,9 @@ model SocialConversation {
   /// value it rendered, so replies ingested after that view stay unread no
   /// matter how stale the receipt is.
   inboundSequence        Int          @default(0)
+  /// False when the thread holds observed comments only: it stays out of the
+  /// inbox and its unread counts.
+  isInboxVisible         Boolean      @default(true)
   needsReview            Boolean      @default(false)
   automationState        String       @default("manual")
   assignedOwnerId        String?
@@ -5840,11 +6052,16 @@ model SocialConversation {
 
   messages SocialMessage[]
 
-  @@unique([organizationId, platform, externalConversationId])
+  /// Two brands of one organization can reply in the same thread. Two partial
+  /// unique indexes Prisma cannot express add to this key: the inbox shows a
+  /// thread once per organization ("social_conversations_inbox_external_key"),
+  /// and "social_conversations_unbranded_external_key" covers rows without a brand.
+  @@unique([organizationId, brandId, platform, externalConversationId], map: "social_conversations_brand_external_key")
   @@index([organizationId, brandId, status, isDeleted, latestMessageAt(sort: Desc), id], map: "social_conversations_inbox_idx")
   @@index([organizationId, platform, isDeleted, latestMessageAt(sort: Desc), id], map: "social_conversations_platform_idx")
   @@index([credentialId, isDeleted, latestMessageAt(sort: Desc)], map: "social_conversations_credential_idx")
   @@index([postId, isDeleted, latestMessageAt(sort: Desc)], map: "social_conversations_post_idx")
+  @@index([sourcePostId, organizationId], map: "social_conversations_source_post_idx")
   @@map("social_conversations")
 }
 
@@ -5862,9 +6079,23 @@ model SocialMessage {
   credential                 Credential?        @relation(fields: [credentialId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "social_messages_credential_org_fkey")
   postId                     String?
   post                       Post?              @relation(fields: [postId], references: [id])
+  /// The collected post this comment is under, when it is not a Genfeed `Post`.
+  sourcePostId               String?
+  sourcePost                 SourcePost?        @relation(fields: [sourcePostId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "social_messages_source_post_org_fkey")
+  /// The stored comment this one answers. `externalParentMessageId` keeps the
+  /// platform id, also when the parent was never collected.
+  parentMessageId            String?
+  parentMessage              SocialMessage?     @relation("social_message_replies", fields: [parentMessageId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "social_messages_parent_org_fkey")
+  replies                    SocialMessage[]    @relation("social_message_replies")
   platform                   String
   direction                  String
   messageType                String             @default("comment")
+  /// How the comment got here. Null on rows written before origins were kept.
+  origin                     SocialMessageOrigin?
+  /// False for observed comments: they stay out of the inbox and unread counts.
+  isInboxVisible             Boolean            @default(true)
+  /// When the platform published it; `createdAt` is when Genfeed stored it.
+  publishedAt                DateTime?
   body                       String
   externalMessageId          String?
   externalParentMessageId    String?
@@ -5889,12 +6120,74 @@ model SocialMessage {
   createdAt                  DateTime           @default(now())
   updatedAt                  DateTime           @updatedAt
 
-  @@unique([organizationId, platform, externalMessageId])
+  botActivities BotActivity[]
+  analytics     SocialMessageAnalytics[]
+
+  @@unique([id, organizationId], map: "social_messages_id_organizationId_key")
+  /// One comment can be outbound for one brand and inbound for another of the
+  /// same organization. Two partial unique indexes Prisma cannot express add to
+  /// this key: a comment is received once per organization
+  /// ("social_messages_inbound_external_key"), and
+  /// "social_messages_unbranded_external_key" covers rows without a brand.
+  @@unique([organizationId, brandId, platform, externalMessageId], map: "social_messages_brand_external_key")
   @@unique([organizationId, idempotencyKey])
   @@index([organizationId, conversationId, isDeleted, createdAt(sort: Desc), id], map: "social_messages_conversation_desc_idx")
   @@index([conversationId, isDeleted, createdAt, id], map: "social_messages_conversation_asc_idx")
   @@index([organizationId, brandId, direction, isDeleted, createdAt(sort: Desc)], map: "social_messages_org_brand_direction_idx")
+  @@index([sourcePostId, organizationId], map: "social_messages_source_post_idx")
+  @@index([parentMessageId, organizationId], map: "social_messages_parent_idx")
   @@map("social_messages")
+}
+
+/// Where a comment came from.
+enum SocialMessageOrigin {
+  INBOX
+  WORKFLOW
+  REPLY_BOT
+  EXTENSION
+  SYNC
+  NATIVE
+  MIGRATION
+}
+
+/// One engagement snapshot per comment, per day. The columns mirror
+/// `PostAnalytics`, so replies stored as posts move here without losing numbers.
+model SocialMessageAnalytics {
+  id                     String        @id @default(cuid())
+  socialMessageId        String
+  socialMessage          SocialMessage @relation(fields: [socialMessageId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "social_message_analytics_message_org_fkey")
+  organizationId         String
+  organization           Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  brandId                String
+  brand                  Brand         @relation(fields: [brandId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "social_message_analytics_brand_org_fkey")
+  credentialId           String?
+  credential             Credential?   @relation(fields: [credentialId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "social_message_analytics_credential_org_fkey")
+  platform               String
+  date                   DateTime
+  totalViews             Int           @default(0)
+  totalLikes             Int           @default(0)
+  totalComments          Int           @default(0)
+  totalShares            Int           @default(0)
+  totalSaves             Int           @default(0)
+  totalViewsIncrement    Int           @default(0)
+  totalLikesIncrement    Int           @default(0)
+  totalCommentsIncrement Int           @default(0)
+  totalSharesIncrement   Int           @default(0)
+  totalSavesIncrement    Int           @default(0)
+  impressions            Int?
+  reach                  Int?
+  clicks                 Int?
+  videoViews             Int?
+  engagementRate         Float         @default(0)
+  metricAvailability     Json          @default("{}")
+  isDeleted              Boolean       @default(false)
+  createdAt              DateTime      @default(now())
+  updatedAt              DateTime      @updatedAt
+
+  @@unique([socialMessageId, date], map: "social_message_analytics_message_date_key")
+  @@index([organizationId, brandId, platform, isDeleted, date(sort: Desc)], map: "social_message_analytics_brand_date_idx")
+  @@index([credentialId, date(sort: Desc)], map: "social_message_analytics_credential_date_idx")
+  @@map("social_message_analytics")
 }
 
 /// Throttled reply campaign over conversations that already exist in the social
@@ -6256,7 +6549,6 @@ model AgentMemoryRevision {
   @@unique([organizationId, memoryId, revision], map: "agent_memory_revisions_org_memory_revision_key")
   @@unique([organizationId, memoryId, requestId], map: "agent_memory_revisions_org_memory_request_key")
   @@unique([id, memoryId, organizationId], map: "agent_memory_revisions_id_memoryId_organizationId_key")
-  @@index([organizationId, memoryId, revision(sort: Desc)])
   @@map("agent_memory_revisions")
 }
 
@@ -6395,12 +6687,10 @@ model Workflow {
   versions   WorkflowVersion[]   @relation("workflow_versions")
   executions WorkflowExecution[]
 
-  // Narrows predicate locks on the default-recurring-workflow re-check from a
-  // relation-level SIReadLock to a page-level lock, preventing unrelated
-  // concurrent writes to `workflows` (different org/brand) from aborting the
-  // Serializable transaction with a false-positive P2034.
-  @@index([organizationId, isDeleted])
   @@index([organizationId, isDeleted, updatedAt(sort: Desc)], map: "workflows_org_deleted_updated_at_idx")
+  // Gives the Serializable default-recurring-workflow re-check an index path:
+  // a sequential scan would take a relation-level SIReadLock, and unrelated
+  // writes to `workflows` would abort it with a false-positive P2034.
   @@index([organizationId, brandId, isDeleted])
   // Supporting index for the partial unique constraint lookup.
   @@index([defaultRecurringBrandId, organizationId])
@@ -6890,6 +7180,9 @@ model BotActivity {
   replyBotConfig     ReplyBotConfig?   @relation(fields: [replyBotConfigId], references: [id])
   monitoredAccountId String?
   monitoredAccount   MonitoredAccount? @relation(fields: [monitoredAccountId], references: [id])
+  /// The stored comment for the reply this activity sent.
+  socialMessageId    String?
+  socialMessage      SocialMessage?    @relation(fields: [socialMessageId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "bot_activities_social_message_org_fkey")
   data               Json              @default("{}")
 
   /// Keys copied out of `data` so reply-bot filters and counts never read or
@@ -6908,6 +7201,7 @@ model BotActivity {
   updatedAt          DateTime          @updatedAt
 
   @@index([organizationId, isDeleted, createdAt(sort: Desc)])
+  @@index([socialMessageId, organizationId], map: "bot_activities_social_message_idx")
   @@map("bot_activities")
 }
 
@@ -7013,6 +7307,13 @@ model SourcePost {
   platform             String
   externalId           String
   contentType          String
+  /// What the item is. Null when it is unknown: X items collected before reply
+  /// state was kept, and rows no writer has classified yet.
+  kind                 SourcePostKind?
+  /// Platform id of the post this one answers. `raw.inReplyToId` is the
+  /// replied-to account on X, never this.
+  inReplyToExternalId  String?
+  quotedExternalId     String?
   text                 String?
   authorId             String?
   authorHandle         String?
@@ -7035,13 +7336,23 @@ model SourcePost {
   nativeActions SourcePostNativeAction[]
   exposureObservations PostExposureObservation[]
   breakoutSourceResponses BreakoutResponse[]
+  socialConversations SocialConversation[]
+  socialMessages SocialMessage[]
 
+  @@unique([id, organizationId], map: "source_posts_id_organizationId_key")
   @@unique([id, organizationId, brandId], map: "source_posts_id_scope_key")
   @@unique([sourceId, externalId], map: "source_posts_source_external_key")
   @@index([organizationId, brandId, platform, isDeleted, publishedAt(sort: Desc)], map: "source_posts_brand_feed_idx")
   @@index([organizationId, brandId, isDeleted, collectedAt(sort: Desc)], map: "source_posts_brand_collected_idx")
   @@index([sourceId, isDeleted, publishedAt(sort: Desc)], map: "source_posts_source_published_idx")
   @@map("source_posts")
+}
+
+enum SourcePostKind {
+  POST
+  REPLY
+  QUOTE
+  THREAD_SEGMENT
 }
 
 /// A tenant-owned, bounded definition of the public connector data an operator
@@ -7498,17 +7809,25 @@ model Activity {
   entityModel    String?
   action         String?
   data           Json?
+  /// The row that stands for this one in the activity feed: a generation's for
+  /// its credit charges, a post's newest event for its older ones. Null for a
+  /// row the feed shows on its own. Kept by the recording API.
+  foldedIntoId   String?
+  foldedInto     Activity?     @relation("ActivityFolding", fields: [foldedIntoId, organizationId], references: [id, organizationId], onDelete: NoAction, onUpdate: NoAction)
+  foldedRows     Activity[]    @relation("ActivityFolding")
   isDeleted      Boolean       @default(false)
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
   notificationEvents     NotificationEvent[]
   notificationInboxItems NotificationInboxItem[]
 
+  @@unique([id, organizationId])
   @@index([isDeleted, createdAt(sort: Desc)], map: "activities_deleted_created_at_idx")
   @@index([organizationId, isDeleted, createdAt(sort: Desc)], map: "activities_org_deleted_created_at_idx")
   @@index([organizationId, entityId, isDeleted, createdAt(sort: Desc), id(sort: Desc)], map: "activities_org_entity_deleted_created_id_idx")
   @@index([brandId, isDeleted, createdAt(sort: Desc)], map: "activities_brand_deleted_created_at_idx")
   @@index([userId, isDeleted, createdAt(sort: Desc)], map: "activities_user_deleted_created_at_idx")
+  @@index([foldedIntoId], map: "activities_folded_into_id_idx")
   @@map("activities")
 }
 
@@ -9871,7 +10190,10 @@ model OutlierCreator {
   /// A creator with `model` was asked once and is never asked again, even when
   /// the answer was no niche.
   nicheSource    String?
-  /// When the one model call for this creator ran; the daily cap counts these.
+  /// creator | brand (OutlierPostedBy in contracts), null while not known.
+  postedBy       String?
+  /// When the model was last asked about this creator, answered or not; the
+  /// daily cap counts these.
   nicheCheckedAt DateTime?
   /// active | unreadable | removed (OutlierCreatorStatus in contracts).
   status         String        @default("active")
@@ -9913,6 +10235,19 @@ model OutlierReadBudget {
 
   @@unique([platform, weekStart])
   @@map("outlier_read_budgets")
+}
+
+/// X mentions delivered to Genfeed per calendar month (#13965). X bills each
+/// delivery, so this count drives the monthly spending limit.
+model XMentionUsage {
+  id String @id @default(cuid())
+  /// First day of the month, 00:00 UTC.
+  monthStart DateTime @unique
+  deliveredMentions Int @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("x_mention_usage")
 }
 
 /// A listed post of a tracked creator: it beat that creator's typical post by
@@ -9958,6 +10293,58 @@ model OutlierPost {
   @@index([isDeleted, platform, outlierTier, outlierRatio(sort: Desc), publishedAt(sort: Desc)], map: "outlier_posts_list_idx")
   @@index([isDeleted, platform, outlierTier, rankRatio(sort: Desc), views(sort: Desc)], map: "outlier_posts_rank_idx")
   @@map("outlier_posts")
+}
+
+/// What an AI saw in one outlier video (#12311), one row per video for good. It
+/// has no relation to `OutlierPost`: a post is purged after it leaves the list,
+/// and the row must stay so the video is never paid for again.
+model OutlierVideoAnalysis {
+  id              String    @id @default(cuid())
+  platform        String
+  externalId      String
+  /// The creator, so a removal request deletes the row. No foreign key.
+  creatorId       String
+  /// Monday 00:00 UTC of the week that paid for it.
+  weekStart       DateTime
+  /// claimed | analysed | not_analysed
+  status          String
+  /// Why a video ended as not_analysed; never shown to a customer.
+  failureReason   String?
+  /// OutlierVideoFormat in contracts.
+  videoFormat     String?
+  /// What the video shows, as OutlierVideoBreakdown.seen in contracts.
+  seen            Json?
+  /// The model's guess about why it works, kept apart from what it saw.
+  guess           String?
+  model           String
+  analyzerVersion String
+  costUsd         Decimal?  @db.Decimal(10, 6)
+  analysedAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([platform, externalId])
+  @@index([creatorId])
+  @@index([status, analysedAt])
+  @@map("outlier_video_analyses")
+}
+
+/// Videos and dollars taken for video analysis per week (#12311). One
+/// conditional update takes a video and its worst-case cost before the call,
+/// so runs that overlap never pass the limits kept in the code.
+model OutlierAnalysisBudget {
+  id        String   @id @default(cuid())
+  /// Monday 00:00 UTC of the week.
+  weekStart DateTime @unique
+  claimed   Int      @default(0)
+  spentUsd  Decimal  @default(0) @db.Decimal(10, 6)
+  /// The analyzer version one of whose calls cost more than planned. That
+  /// version makes no further call, in any week.
+  overrunVersion String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("outlier_analysis_budgets")
 }
 
 /// Immutable provider measurements collected prospectively. These observations
@@ -10930,7 +11317,7 @@ model ContentLearningScopeState {
 model MediaGenerationDispatch {
   id              String   @id @default(cuid())
   organizationId  String
-  /// VIDEO or IMAGE: one action id may start both kinds of request.
+  /// VIDEO, IMAGE or VOICE: one action id may start each kind of request.
   category        String   @default("VIDEO")
   sourceActionId  String
   ingredientId    String
@@ -11164,23 +11551,28 @@ model BotAccountLink {
   id String @id @default(cuid())
   organizationId String
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "bot_account_links_org_fkey")
-  integrationId String
-  integration OrgIntegration @relation(fields: [integrationId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "bot_account_links_installation_fkey")
   userId String
   user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "bot_account_links_user_fkey")
-  platform IntegrationPlatform
+  platform CredentialPlatform
+  /// The chat app's own stable id for the person. Slack ids are `team:user`.
   remoteUserId String
+  /// The name the chat app showed when the person confirmed. Display only.
+  remoteLabel String?
+  /// The conversation this chat continues, and the brand picked in the chat.
+  /// No foreign keys: moving a brand to another organization would cascade into
+  /// this row and move the person's link with it. Both are read back inside the
+  /// link's organization, so one that moved or was deleted is simply not used.
+  activeThreadId String?
+  activeBrandId String?
   revision Int @default(1)
-  capturedIsApiKey Boolean @default(false)
-  capturedApiKeyId String?
-  capturedApiKey ApiKey? @relation(fields: [capturedApiKeyId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "bot_account_links_key_fkey")
-  capturedScopes String[] @default([])
   verifiedAt DateTime @default(now())
   revokedAt DateTime?
   isDeleted Boolean @default(false)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  @@unique([organizationId, integrationId, platform, remoteUserId], map: "bot_account_links_installation_identity_key")
+  /// One live link per chat identity, across every organization, is a partial
+  /// unique index Prisma cannot express: `bot_account_links_live_identity_key`
+  /// on (platform, remoteUserId) WHERE NOT isDeleted AND revokedAt IS NULL.
   @@index([organizationId, userId, isDeleted], map: "bot_account_links_user_idx")
   @@map("bot_account_links")
 }
@@ -11365,9 +11757,11 @@ model ProviderRoutingSetting {
 
 /// An event delivered to a workflow's "run content agent" step, and the agent
 /// run it started. The unique key makes a replayed event start nothing, and the
-/// rows of the last 24 hours are the agent's cap on event-started runs. A claim
-/// that never reached STARTED is retaken after its lease runs out. Removing the
-/// step deletes this table and nothing else.
+/// rows claimed in the last 24 hours are the agent's cap on event-started runs.
+/// A claim that never reached STARTED is retaken after its lease runs out. A
+/// WAITING row is an event whose agent has its credits held by a run in
+/// progress; it takes no place under the cap, and `createdAt` is its arrival.
+/// Removing the step deletes this table and nothing else.
 model AgentEventRun {
   id                  String              @id @default(cuid())
   organizationId      String
@@ -11391,6 +11785,7 @@ model AgentEventRun {
 
   @@unique([organizationId, strategyId, eventKey], map: "agent_event_runs_org_strategy_event_key")
   @@index([organizationId, strategyId, createdAt(sort: Desc)], map: "agent_event_runs_org_strategy_created_idx")
+  @@index([status, createdAt], map: "agent_event_runs_status_created_idx")
   @@map("agent_event_runs")
 }
 
@@ -11398,6 +11793,7 @@ enum AgentEventRunStatus {
   CLAIMED
   STARTED
   FAILED
+  WAITING
 }
 
 /// Anonymous human pairwise vote on a public benchmark match (genfeed.ai/benchmark).

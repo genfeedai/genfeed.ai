@@ -1,376 +1,418 @@
-import { AgentMemoriesService } from '@api/collections/agent-memories/services/agent-memories.service';
-import { BrandMemoryService } from '@api/collections/brand-memory/services/brand-memory.service';
-import { ContextEmbeddingWriteService } from '@api/collections/contexts/services/context-embedding-write.service';
-import { ContextsService } from '@api/collections/contexts/services/contexts.service';
+import {
+  AUTHOR,
+  BRAND,
+  createAgentMemoriesWorld,
+  ORG,
+  OTHER_BRAND,
+  TEAMMATE,
+} from '@api/collections/agent-memories/services/agent-memories.world.testing';
 import { KnowledgeMemoryScope } from '@genfeedai/contracts';
-import { LoggerService } from '@libs/logger/logger.service';
-import { Test, type TestingModule } from '@nestjs/testing';
-import { describe, expect, it, vi } from 'vitest';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { AgentMemoryCaptureService } from './agent-memory-capture.service';
+vi.unmock('@genfeedai/prisma');
+
+const NOW = new Date('2026-07-06T08:00:00.000Z');
+const { BRAND: BRAND_SCOPE, PERSONAL } = KnowledgeMemoryScope;
 
 describe('AgentMemoryCaptureService', () => {
-  let service: AgentMemoryCaptureService;
-  let embeddingWriter: { assertCaptureAuthority: ReturnType<typeof vi.fn> };
-  let agentMemoriesService: {
-    createMemory: ReturnType<typeof vi.fn>;
+  let world: ReturnType<typeof createAgentMemoriesWorld>;
+  type Payload = Parameters<typeof world.capture>[0];
+
+  const winner: Payload = {
+    brandId: BRAND,
+    content: 'Short hooks win',
+    kind: 'winner',
+    scope: BRAND_SCOPE,
   };
-  let contextsService: {
-    addEntry: ReturnType<typeof vi.fn>;
-    create: ReturnType<typeof vi.fn>;
-    findAll: ReturnType<typeof vi.fn>;
-  };
-  let brandMemoryService: {
-    addInsight: ReturnType<typeof vi.fn>;
-  };
-  let loggerService: {
-    error: ReturnType<typeof vi.fn>;
-    log: ReturnType<typeof vi.fn>;
-    warn: ReturnType<typeof vi.fn>;
+  const expectNothingStored = () => {
+    for (const table of [
+      'agentMemory',
+      'agentMemoryRevision',
+      'brandMemory',
+      'contextBase',
+      'contextEntry',
+      'contextEmbeddingJob',
+    ])
+      expect(world.rows(table), table).toEqual([]);
+    expect(world.queued).toEqual([]);
   };
 
-  const userId = 'test-object-id';
-  const orgId = 'test-object-id';
-  const brandId = 'test-object-id';
-  const campaignId = 'test-object-id';
-  const memoryId = 'test-object-id';
-  const contextId = 'test-object-id';
-
-  const captureAuthority = {
-    origin: 'ACTOR' as const,
-    actor: { userId, organizationId: orgId, isApiKey: false, scopes: [] },
-  };
-  const mockMemory = { id: memoryId };
-
-  beforeEach(async () => {
-    embeddingWriter = {
-      assertCaptureAuthority: vi.fn().mockResolvedValue(undefined),
-    };
-    agentMemoriesService = {
-      createMemory: vi.fn().mockResolvedValue(mockMemory),
-    };
-    contextsService = {
-      addEntry: vi.fn().mockResolvedValue(undefined),
-      create: vi.fn().mockResolvedValue({ id: contextId }),
-      findAll: vi.fn().mockResolvedValue({ docs: [] }),
-    };
-    brandMemoryService = {
-      addInsight: vi.fn().mockResolvedValue(undefined),
-    };
-    loggerService = {
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    };
-
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        AgentMemoryCaptureService,
-        { provide: ContextEmbeddingWriteService, useValue: embeddingWriter },
-        { provide: AgentMemoriesService, useValue: agentMemoriesService },
-        { provide: ContextsService, useValue: contextsService },
-        { provide: BrandMemoryService, useValue: brandMemoryService },
-        { provide: LoggerService, useValue: loggerService },
-      ],
-    }).compile();
-
-    service = module.get<AgentMemoryCaptureService>(AgentMemoryCaptureService);
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW });
+    vi.stubEnv('GENFEED_CLOUD', '1');
+    world = createAgentMemoriesWorld();
   });
 
   afterEach(() => {
-    vi.clearAllMocks();
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
   });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
+  it('keeps a plain memory to itself', async () => {
+    const saved = await world.capture({ content: 'I like short hooks' });
+
+    expect(saved).toMatchObject({
+      memory: {
+        content: 'I like short hooks',
+        scope: PERSONAL,
+        userId: AUTHOR,
+      },
+      wroteBrandInsight: false,
+      wroteContextMemory: false,
+    });
+    expect(world.live('agentMemory')).toHaveLength(1);
+    expect(world.rows('brandMemory')).toEqual([]);
+    expect(world.rows('contextBase')).toEqual([]);
   });
 
-  describe('capture', () => {
-    it('rejects revoked capture authority before every memory, insight and context effect', async () => {
-      embeddingWriter.assertCaptureAuthority.mockRejectedValue(
-        new Error('Revoked actor'),
+  it('teaches the brand what won and files it in its knowledge library', async () => {
+    world.seed('post', { id: 'post-1', organizationId: ORG });
+
+    const { memory, ...written } = await world.capture({
+      ...winner,
+      confidence: 0.8,
+      contentType: 'post',
+      importance: 0.9,
+      performanceSnapshot: { engagementScore: 71 },
+      sourceContentId: 'post-1',
+      sourceType: 'agent-review',
+      sourceUrl: 'https://example.com/post-1',
+      summary: 'Short hooks',
+      tags: ['hooks'],
+    });
+
+    expect(written).toEqual({
+      wroteBrandInsight: true,
+      wroteContextMemory: true,
+    });
+    expect(await world.brandInsights()).toEqual([
+      {
+        category: 'winner',
+        confidence: 0.8,
+        createdAt: NOW.toISOString(),
+        insight: 'Short hooks',
+        source: 'agent-review',
+      },
+    ]);
+    const [library] = world.live('contextBase');
+    expect(library).toMatchObject({
+      createdById: AUTHOR,
+      data: {
+        category: 'content_library',
+        entryCount: 1,
+        isActive: true,
+        label: 'Saved Content Memory',
+        source: 'manual',
+      },
+      organizationId: ORG,
+      sourceBrandId: BRAND,
+    });
+    const [entry] = world.live('contextEntry');
+    expect(entry).toMatchObject({
+      contextBaseId: library.id,
+      data: {
+        content: 'Short hooks win',
+        metadata: {
+          contentType: 'post',
+          engagementScore: 71,
+          source: 'agent-review',
+          sourceId: 'post-1',
+          sourceUrl: 'https://example.com/post-1',
+          tags: ['hooks'],
+        },
+        relevanceWeight: 0.9,
+      },
+      organizationId: ORG,
+      sourceAgentMemoryId: memory.id,
+      sourceAgentMemoryRevisionId: memory.currentRevisionId,
+    });
+    const [job] = world.live('contextEmbeddingJob');
+    expect(job).toMatchObject({
+      actorIsApiKey: false,
+      actorUserId: AUTHOR,
+      contextEntryId: entry.id,
+      origin: 'ACTOR',
+      sourceMemoryId: memory.id,
+      status: 'PENDING',
+    });
+    expect(world.queued).toEqual([
+      { generation: 1, jobId: job.id, organizationId: ORG },
+    ]);
+  });
+
+  it('describes a memory that came without details by itself', async () => {
+    const { memory } = await world.capture(winner);
+
+    expect(await world.brandInsights()).toEqual([
+      expect.objectContaining({
+        confidence: 0.6,
+        insight: 'Short hooks win',
+        source: 'agent-save',
+      }),
+    ]);
+    expect(world.live('contextEntry')[0].data).toMatchObject({
+      metadata: {
+        contentType: 'generic',
+        source: 'agent-save',
+        sourceId: memory.id,
+      },
+      relevanceWeight: 0.75,
+    });
+  });
+
+  it.each([
+    [{ kind: 'winner', scope: PERSONAL }, true, false],
+    [{ kind: 'pattern', scope: PERSONAL }, true, false],
+    [{ kind: 'preference', scope: BRAND_SCOPE }, true, true],
+    [{ kind: 'preference', scope: PERSONAL }, false, false],
+    [{ kind: 'reference', scope: PERSONAL }, false, true],
+    [{ kind: 'positive_example', scope: PERSONAL }, false, true],
+    [{ kind: 'negative_example', scope: PERSONAL }, false, false],
+    [{ contentType: 'newsletter' }, false, true],
+    [{ contentType: 'tweet' }, false, false],
+    [{ saveToContextMemory: true }, false, true],
+    [{ saveToContextMemory: false }, false, false],
+  ] as ReadonlyArray<readonly [Partial<Payload>, boolean, boolean]>)(
+    'saves %o: brand insight %s, knowledge library %s',
+    async (payload, isInsight, isKnowledge) => {
+      const saved = await world.capture({
+        brandId: BRAND,
+        content: 'A lesson',
+        ...payload,
+      });
+
+      expect(saved.wroteBrandInsight).toBe(isInsight);
+      expect(saved.wroteContextMemory).toBe(isKnowledge);
+      expect(await world.brandInsights()).toHaveLength(isInsight ? 1 : 0);
+      expect(world.live('contextEntry')).toHaveLength(isKnowledge ? 1 : 0);
+    },
+  );
+
+  it('has no brand to teach when the memory names none', async () => {
+    const saved = await world.capture({
+      content: 'Short hooks win',
+      kind: 'winner',
+      saveToContextMemory: true,
+    });
+
+    expect(saved).toMatchObject({
+      wroteBrandInsight: false,
+      wroteContextMemory: false,
+    });
+    expect(world.rows('brandMemory')).toEqual([]);
+    expect(world.rows('contextBase')).toEqual([]);
+  });
+
+  it('files the next memory in the same library, whoever saves it', async () => {
+    await world.capture(winner);
+    await world.capture({ ...winner, content: 'Long hooks lose' }, TEAMMATE);
+
+    const libraries = world.live('contextBase');
+    expect(libraries).toHaveLength(1);
+    expect(libraries[0].data).toMatchObject({ entryCount: 2 });
+    expect(await world.brandInsights()).toHaveLength(2);
+  });
+
+  it.each([
+    ['of another brand', { sourceBrandId: 'brand-2' }],
+    ['of another kind', { data: { category: 'faq', isActive: true } }],
+    [
+      'that was switched off',
+      { data: { category: 'content_library', isActive: false } },
+    ],
+    ['that was deleted', { isDeleted: true }],
+  ])('opens a new library next to one %s', async (_label, columns) => {
+    world.seed('contextBase', {
+      data: { category: 'content_library', entryCount: 0, isActive: true },
+      id: 'known-library',
+      organizationId: ORG,
+      sourceBrandId: BRAND,
+      ...columns,
+    });
+
+    await world.capture(winner);
+
+    expect(world.live('contextEntry')).toHaveLength(1);
+    expect(world.live('contextEntry')[0].contextBaseId).not.toBe(
+      'known-library',
+    );
+  });
+
+  it.each([
+    [1.5, 1],
+    [-1, 0],
+    [Number.NaN, 0.6],
+  ])('takes a confidence of %s as %s', async (confidence, stored) => {
+    await world.capture({ ...winner, confidence });
+
+    expect(await world.brandInsights()).toEqual([
+      expect.objectContaining({ confidence: stored }),
+    ]);
+  });
+
+  it.each([
+    [`  Short\n\n hooks   win `, 'Short hooks win'],
+    ['x'.repeat(220), 'x'.repeat(220)],
+    ['x'.repeat(221), `${'x'.repeat(217)}...`],
+  ])('shortens a long memory for the brand', async (content, insight) => {
+    await world.capture({ ...winner, content });
+
+    expect(await world.brandInsights()).toEqual([
+      expect.objectContaining({ insight }),
+    ]);
+  });
+
+  it('keeps the memory when the embedding queue is away', async () => {
+    world.queue.isDown = true;
+
+    await expect(world.capture(winner)).resolves.toMatchObject({
+      wroteContextMemory: true,
+    });
+
+    expect(world.live('contextEmbeddingJob')).toEqual([
+      expect.objectContaining({ status: 'PENDING' }),
+    ]);
+  });
+
+  describe('who may save', () => {
+    it.each([
+      ['left the organization', 'member', { isActive: false }],
+      ['had their account deleted', 'user', { isDeleted: true }],
+    ])('refuses somebody who %s', async (_label, table, columns) => {
+      const person = world
+        .rows(table)
+        .find((row) => (row.userId ?? row.id) === AUTHOR);
+      Object.assign(person ?? {}, columns);
+
+      await expect(world.capture(winner)).rejects.toBeInstanceOf(
+        ForbiddenException,
       );
+
+      expectNothingStored();
+    });
+
+    it('refuses a brand the person cannot open', async () => {
       await expect(
-        service.capture(
-          userId,
-          orgId,
-          {
-            brandId,
-            content: 'Private',
-            saveToContextMemory: true,
-            scope: KnowledgeMemoryScope.BRAND,
-          },
-          captureAuthority,
-        ),
-      ).rejects.toThrow('Revoked actor');
-      expect(agentMemoriesService.createMemory).not.toHaveBeenCalled();
-      expect(brandMemoryService.addInsight).not.toHaveBeenCalled();
-      expect(contextsService.create).not.toHaveBeenCalled();
-      expect(contextsService.addEntry).not.toHaveBeenCalled();
+        world.capture({ ...winner, brandId: OTHER_BRAND }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+
+      expectNothingStored();
     });
 
-    it('always creates a memory record and returns it', async () => {
-      const result = await service.capture(
-        userId,
-        orgId,
-        {
-          content: 'This is a test memory',
-        },
-        captureAuthority,
-      );
+    it('refuses a source of another organization', async () => {
+      world.seed('post', { id: 'post-9', organizationId: 'org-2' });
 
-      expect(agentMemoriesService.createMemory).toHaveBeenCalledWith(
-        userId,
-        orgId,
-        {
-          content: 'This is a test memory',
-        },
-        { verifyProvenance: true },
-      );
-      expect(result.memory).toBe(mockMemory);
+      await expect(
+        world.capture({ ...winner, sourceContentId: 'post-9' }),
+      ).rejects.toMatchObject({ status: 404 });
+
+      expectNothingStored();
     });
 
-    it('asks a background capture to prove no source label', async () => {
-      await service.capture(
-        userId,
-        orgId,
-        { content: 'Derived insight', sourceContentId: 'any-label' },
+    it.each([
+      ['a campaign of a colleague', { brandId: BRAND, userId: TEAMMATE }],
+      ['a campaign of another brand', { brandId: 'brand-3', userId: AUTHOR }],
+    ])(
+      'stores nothing when the library refuses %s, however often it is retried',
+      async (_label, campaign) => {
+        world.seed('brand', { id: 'brand-3', organizationId: ORG });
+        world.seed('agentCampaign', {
+          id: 'campaign-1',
+          organizationId: ORG,
+          ...campaign,
+        });
+
+        for (const _attempt of [1, 2])
+          await expect(
+            world.capture({ ...winner, campaignId: 'campaign-1' }),
+          ).rejects.toBeInstanceOf(ForbiddenException);
+
+        expectNothingStored();
+      },
+    );
+
+    it('files a memory of the own campaign in the library', async () => {
+      world.seed('agentCampaign', {
+        brandId: BRAND,
+        id: 'campaign-1',
+        organizationId: ORG,
+        userId: AUTHOR,
+      });
+
+      await expect(
+        world.capture({ ...winner, campaignId: 'campaign-1' }),
+      ).resolves.toMatchObject({
+        memory: { campaignId: 'campaign-1' },
+        wroteContextMemory: true,
+      });
+      expect(world.live('contextEntry')).toHaveLength(1);
+    });
+
+    it('keeps a memory of the campaign of a colleague that is not for the library', async () => {
+      world.seed('agentCampaign', {
+        brandId: BRAND,
+        id: 'campaign-1',
+        organizationId: ORG,
+        userId: TEAMMATE,
+      });
+
+      await expect(
+        world.capture({ campaignId: 'campaign-1', content: 'Posts at noon' }),
+      ).resolves.toMatchObject({ wroteContextMemory: false });
+      expect(world.live('agentMemory')).toHaveLength(1);
+    });
+
+    it('does not find a campaign of another organization', async () => {
+      world.seed('agentCampaign', {
+        brandId: BRAND,
+        id: 'campaign-9',
+        organizationId: 'org-2',
+        userId: AUTHOR,
+      });
+
+      await expect(
+        world.capture({ ...winner, campaignId: 'campaign-9' }),
+      ).rejects.toMatchObject({ status: 404 });
+
+      expectNothingStored();
+    });
+
+    it('refuses a brand memory without a brand', async () => {
+      await expect(
+        world.capture({ ...winner, brandId: undefined }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      expectNothingStored();
+    });
+
+    it.each([undefined, { origin: 'CODE_OWNED_WORKFLOW' }])(
+      'refuses the authority %o',
+      async (authority) => {
+        await expect(
+          world.captureWith(
+            winner,
+            authority as Parameters<typeof world.captureWith>[1],
+          ),
+        ).rejects.toBeInstanceOf(ForbiddenException);
+
+        expectNothingStored();
+      },
+    );
+
+    it('lets a background job save under its own name and label its source freely', async () => {
+      const { memory } = await world.captureWith(
+        { ...winner, sourceContentId: 'any-label' },
         { origin: 'DERIVED_MEMORY' },
       );
 
-      expect(agentMemoriesService.createMemory).toHaveBeenCalledWith(
-        userId,
-        orgId,
-        expect.objectContaining({ sourceContentId: 'any-label' }),
-        { verifyProvenance: false },
-      );
-    });
-
-    it('passes campaignId through when capturing brand-scoped campaign memory', async () => {
-      await service.capture(
-        userId,
-        orgId,
-        {
-          brandId,
-          campaignId,
-          content: 'Campaign insight',
-          scope: KnowledgeMemoryScope.BRAND,
-        },
-        captureAuthority,
-      );
-
-      expect(agentMemoriesService.createMemory).toHaveBeenCalledWith(
-        userId,
-        orgId,
-        expect.objectContaining({
-          brandId,
-          campaignId,
-          scope: KnowledgeMemoryScope.BRAND,
-        }),
-        { verifyProvenance: true },
-      );
-    });
-
-    it('does not write brand insight when brandId is absent', async () => {
-      await service.capture(
-        userId,
-        orgId,
-        {
-          content: 'No brand',
-          kind: 'winner',
-          scope: KnowledgeMemoryScope.BRAND,
-        },
-        captureAuthority,
-      );
-
-      expect(brandMemoryService.addInsight).not.toHaveBeenCalled();
-    });
-
-    it('writes brand insight when brandId + scope=brand is provided', async () => {
-      await service.capture(
-        userId,
-        orgId,
-        {
-          brandId,
-          content: 'Winning hook format',
-          kind: 'winner',
-          scope: KnowledgeMemoryScope.BRAND,
-          summary: 'Short hooks win',
-        },
-        captureAuthority,
-      );
-
-      expect(brandMemoryService.addInsight).toHaveBeenCalledWith(
-        orgId,
-        brandId,
-        expect.objectContaining({
-          category: 'winner',
-          insight: 'Short hooks win',
-        }),
-      );
-    });
-
-    it('writes brand insight when kind=pattern even without scope=brand', async () => {
-      await service.capture(
-        userId,
-        orgId,
-        {
-          brandId,
-          content: 'Carousel pattern',
-          kind: 'pattern',
-          scope: KnowledgeMemoryScope.PERSONAL,
-        },
-        captureAuthority,
-      );
-
-      expect(brandMemoryService.addInsight).toHaveBeenCalled();
-    });
-
-    it('writes context memory when saveToContextMemory=true', async () => {
-      contextsService.findAll.mockResolvedValue({ docs: [] });
-
-      await service.capture(
-        userId,
-        orgId,
-        {
-          brandId,
-          content: 'Sample newsletter copy',
-          saveToContextMemory: true,
-        },
-        captureAuthority,
-      );
-
-      expect(contextsService.create).toHaveBeenCalled();
-      expect(contextsService.addEntry).toHaveBeenCalledWith(
-        contextId,
-        expect.any(Object),
-        orgId,
-        undefined,
-        {
-          origin: 'ACTOR',
-          actor: captureAuthority.actor,
-          sourceMemoryId: memoryId,
-        },
-      );
-    });
-
-    it('reuses existing context base when one already exists for the brand', async () => {
-      const existingContext = {
-        id: contextId,
-        isDeleted: false,
-        sourceBrandId: brandId,
-      };
-      contextsService.findAll.mockResolvedValue({ docs: [existingContext] });
-
-      await service.capture(
-        userId,
-        orgId,
-        {
-          brandId,
-          content: 'Reuse check',
-          kind: 'reference',
-          scope: KnowledgeMemoryScope.BRAND,
-        },
-        captureAuthority,
-      );
-
-      expect(contextsService.findAll).toHaveBeenCalledWith(
-        orgId,
-        { category: 'content_library', isActive: true, sourceBrandId: brandId },
-        { limit: 1, page: 1 },
-      );
-      expect(contextsService.create).not.toHaveBeenCalled();
-      expect(contextsService.addEntry).toHaveBeenCalledWith(
-        contextId,
-        expect.any(Object),
-        orgId,
-        undefined,
-        {
-          origin: 'ACTOR',
-          actor: captureAuthority.actor,
-          sourceMemoryId: memoryId,
-        },
-      );
-    });
-
-    it('returns wroteBrandInsight=false and wroteContextMemory=false when no qualifying fields', async () => {
-      const result = await service.capture(
-        userId,
-        orgId,
-        {
-          content: 'Plain memory, no brand',
-          kind: 'preference',
-          scope: KnowledgeMemoryScope.PERSONAL,
-        },
-        captureAuthority,
-      );
-
-      expect(result.wroteBrandInsight).toBe(false);
-      expect(result.wroteContextMemory).toBe(false);
-    });
-
-    it('normalizes out-of-range confidence scores to [0,1]', async () => {
-      await service.capture(
-        userId,
-        orgId,
-        {
-          brandId,
-          confidence: 1.5,
-          content: 'Over-confident memory',
-          kind: 'winner',
-          scope: KnowledgeMemoryScope.BRAND,
-          summary: 'Very confident',
-        },
-        captureAuthority,
-      );
-
-      expect(brandMemoryService.addInsight).toHaveBeenCalledWith(
-        orgId,
-        brandId,
-        expect.objectContaining({ confidence: 1 }),
-      );
-    });
-
-    it('uses fallback confidence (0.6) when confidence is undefined', async () => {
-      await service.capture(
-        userId,
-        orgId,
-        {
-          brandId,
-          content: 'No confidence given',
-          kind: 'winner',
-          scope: KnowledgeMemoryScope.BRAND,
-          summary: 'Fallback test',
-        },
-        captureAuthority,
-      );
-
-      expect(brandMemoryService.addInsight).toHaveBeenCalledWith(
-        orgId,
-        brandId,
-        expect.objectContaining({ confidence: 0.6 }),
-      );
-    });
-
-    it('summarizes long content to 220 chars with ellipsis for brand insight', async () => {
-      const longContent = 'x'.repeat(300);
-
-      await service.capture(
-        userId,
-        orgId,
-        {
-          brandId,
-          content: longContent,
-          kind: 'winner',
-          scope: KnowledgeMemoryScope.BRAND,
-          // no summary — will derive from content
-        },
-        captureAuthority,
-      );
-
-      const call = brandMemoryService.addInsight.mock.calls[0][2];
-      expect(call.insight.length).toBeLessThanOrEqual(220);
-      expect(call.insight.endsWith('...')).toBe(true);
+      expect(memory.sourceContentId).toBe('any-label');
+      const [job] = world.live('contextEmbeddingJob');
+      expect(job).toMatchObject({
+        origin: 'DERIVED_MEMORY',
+        sourceMemoryId: memory.id,
+      });
+      expect(job.actorUserId).toBeUndefined();
     });
   });
 });

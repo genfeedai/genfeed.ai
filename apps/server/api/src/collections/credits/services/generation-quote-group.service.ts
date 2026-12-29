@@ -1,4 +1,4 @@
-import { isCreditTransactionConflict } from '@api/collections/credits/services/credit-transaction-conflict';
+import { retryOnCreditConflict } from '@api/collections/credits/services/credit-transaction-conflict';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { ReservationEvidenceChangedException } from '@api/collections/credits/services/reservation-evidence-changed.exception';
 import { RetryCreditBackService } from '@api/collections/credits/services/retry-credit-back.service';
@@ -21,6 +21,7 @@ import {
   sweepAbortedCrunDispatches,
 } from '@api/helpers/utils/credits/persist-unsubmitted-crun-abort.util';
 import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
+import { settleReportedUsage } from '@api/helpers/utils/credits/usage-settlement.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { isTransientDatabaseFailure } from '@api/shared/utils/transient-database-failure.util';
 import {
@@ -29,9 +30,11 @@ import {
   IngredientCategory,
   IngredientStatus,
 } from '@genfeedai/contracts';
-import { MEDIA_GENERATION_GROUP_WORKLOAD_TYPE } from '@genfeedai/contracts/constants';
+import {
+  MEDIA_GENERATION_GROUP_WORKLOAD_TYPE,
+  MODEL_KEYS,
+} from '@genfeedai/contracts/constants';
 import type { ModelBillableCompletionInput } from '@genfeedai/contracts/interfaces';
-import { quoteModelBillableCompletion } from '@genfeedai/pricing';
 import { Prisma, toPrismaJson } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -535,6 +538,16 @@ export class GenerationQuoteGroupService {
       return;
     }
     const completionInput: ModelBillableCompletionInput = {
+      // Every successful Klein prediction received the same full set of
+      // measured inputs. The frozen per-output rate multiplies it by successes.
+      ...(metadata.modelQuote.modelKey ===
+        MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B &&
+      metadata.modelQuote.provider === 'replicate' &&
+      metadata.modelQuote.pricingProfile.reviewedPricing?.rates.some(
+        (rate) => rate.unit === 'input-megapixel' && rate.isPerOutput,
+      )
+        ? { inputMegapixels: metadata.modelQuote.quantities.inputMegapixels }
+        : {}),
       completedOutputs: completedCount,
       successfulRequests:
         reservedRequests === 1 ? Number(completedCount > 0) : completedCount,
@@ -548,10 +561,17 @@ export class GenerationQuoteGroupService {
       )
     )
       return;
-    const completion = quoteModelBillableCompletion(
+    const completion = settleReportedUsage(
       metadata.modelQuote,
       completionInput,
+      metadata.completedArtifacts.map((artifact) => artifact.reportedUnits),
     );
+    if (completion.absorbedCredits)
+      this.logger.warn('Reported generation cost exceeded the hold', {
+        reservationId,
+        organizationId,
+        absorbedCredits: completion.absorbedCredits,
+      });
     if (completion.status === 'unresolved') {
       this.logger.warn(
         'Generation completion quantity is unresolved; retain funding',
@@ -583,6 +603,9 @@ export class GenerationQuoteGroupService {
         metadata: {
           ...metadata,
           ...(completedIds.size === 1 ? { assetId: [...completedIds][0] } : {}),
+          ...(completion.absorbedCredits
+            ? { absorbedCredits: completion.absorbedCredits }
+            : {}),
           completedOutputs: completedCount,
           billableProviderCostUsd: completion.billableProviderCostUsd,
         },
@@ -767,14 +790,10 @@ export class GenerationQuoteGroupService {
   private async serializable<T>(
     run: (tx: Prisma.TransactionClient) => Promise<T>,
   ): Promise<T> {
-    for (let attempt = 0; ; attempt += 1) {
-      try {
-        return await this.prisma.$transaction(run, {
-          isolationLevel: 'Serializable',
-        });
-      } catch (error: unknown) {
-        if (attempt >= 2 || !isCreditTransactionConflict(error)) throw error;
-      }
-    }
+    return retryOnCreditConflict(() =>
+      this.prisma.$transaction(run, {
+        isolationLevel: 'Serializable',
+      }),
+    );
   }
 }

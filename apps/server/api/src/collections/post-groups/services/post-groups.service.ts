@@ -1,14 +1,17 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import type { PostGroupsQueryDto } from '@api/collections/post-groups/dto/post-groups-query.dto';
 import type { SchedulerPostGroup } from '@api/collections/post-groups/services/post-group.types';
+import { getActionableRelease } from '@api/collections/post-groups/services/post-group-actionable-release.util';
 import {
   approveScheduledReleaseTargets,
+  enqueueReleaseTargets,
   invalidateReleaseApprovals,
-  scheduleFailedTargets,
 } from '@api/collections/post-groups/services/post-group-approvals.util';
 import { assertReleaseLinksNotRepeated } from '@api/collections/post-groups/services/post-group-attachment-links.util';
 import {
   changesReleaseDelivery,
   classifyReleaseEdit,
+  publishingCapabilityForReleaseStatus,
 } from '@api/collections/post-groups/services/post-group-caption-edit.util';
 import { PostGroupContractService } from '@api/collections/post-groups/services/post-group-contract.service';
 import { PostGroupIdempotencyService } from '@api/collections/post-groups/services/post-group-idempotency.service';
@@ -20,16 +23,24 @@ import {
   findBoundGroupId,
   ReleaseBindingLostError,
 } from '@api/collections/post-groups/services/post-group-release-binding.util';
-import { deriveReleaseTitle } from '@api/collections/post-groups/services/post-group-release-projection.util';
+import {
+  assertTargetsAvailable,
+  deriveReleaseTitle,
+} from '@api/collections/post-groups/services/post-group-release-projection.util';
 import {
   approvalFailureReason,
-  moveCommentRows,
   trackStatus,
 } from '@api/collections/post-groups/services/post-group-release-transition.util';
+import {
+  assertFailedRescheduleSafe,
+  assertNotAwaitingReview,
+  isFailedReschedule,
+} from '@api/collections/post-groups/services/post-group-schedule-lock.util';
 import {
   applyReleaseTargetUpdates,
   GROUP_ACTION_STATES,
   type PostGroupTargetOperationDependencies,
+  rescheduleFailedTarget,
   resolvePublishNowReleaseId,
   schedulePostGroupTarget,
   updatePostGroupTarget,
@@ -42,6 +53,10 @@ import {
   flattenPostIngredients,
   orderedPostIngredientLinks,
 } from '@api/collections/posts/services/post-ingredient-links.util';
+import {
+  reportScheduleRefusals,
+  scheduleRefusalError,
+} from '@api/collections/posts/services/post-schedule-refusal.util';
 import type { ScheduledPostWorkflowSource } from '@api/collections/posts/services/scheduled-post-workflow-definition';
 import { ScheduledPostWorkflowQueueService } from '@api/collections/posts/services/scheduled-post-workflow-queue.service';
 import { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
@@ -49,13 +64,13 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import {
   type ApiKeyPublishingContext,
   assertApiKeyPublishingScope,
-  type PublishingCapability,
 } from '@api/helpers/utils/auth/api-key-publishing-scope.util';
 import {
   canTransitionPostLifecycle,
   PostLifecycleService,
   scopedWhere,
 } from '@api/index';
+import type { RecordingCommit } from '@api/services/activity-recording/activity-recording.types';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   CredentialPlatform,
@@ -63,6 +78,7 @@ import {
   TargetExecutionState,
 } from '@genfeedai/contracts';
 import { validateChannelTargetSettings } from '@genfeedai/contracts/api-types/contracts/channel-capabilities.contract';
+import type { ScheduleRecoveryFrom } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import type {
   IReleaseGroup,
   PostGroupCreateProvenance,
@@ -70,27 +86,7 @@ import type {
 import { Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-} from '@nestjs/common';
-
-function publishingCapabilityForReleaseStatus(
-  status: ReleaseStatus,
-): PublishingCapability {
-  if (status === ReleaseStatus.DRAFT) {
-    return 'draft';
-  }
-  if (
-    status === ReleaseStatus.PUBLISHED ||
-    status === ReleaseStatus.PUBLISHING ||
-    status === ReleaseStatus.PARTIALLY_PUBLISHED
-  ) {
-    return 'publish';
-  }
-  return 'schedule';
-}
+import { BadRequestException, Injectable } from '@nestjs/common';
 
 @Traced()
 @Injectable()
@@ -238,19 +234,14 @@ export class PostGroupsService {
     );
   }
 
-  /**
-   * Publish one target immediately, stamped with server time. A client
-   * timestamp round-tripped through the strict future validator turns
-   * "Publish now" into a 400 (clock skew / latency puts it >1s in the past)
-   * or a silent schedule (skew ahead pushes it past the due-now window), so
-   * the explicit action carries no timestamp at all.
-   */
+  /** The server stamps publish-now. A previous date is only a replay guard. */
   async publishTargetNow(
     organizationId: string,
     userId: string,
     groupId: string,
     targetId: string,
     provenance?: PostGroupCreateProvenance,
+    recoveryFrom?: ScheduleRecoveryFrom,
   ): Promise<IReleaseGroup> {
     return this.scheduleTargetAt(
       organizationId,
@@ -259,6 +250,8 @@ export class PostGroupsService {
       targetId,
       new Date(),
       provenance,
+      'publish_now',
+      recoveryFrom,
     );
   }
 
@@ -288,12 +281,14 @@ export class PostGroupsService {
     scheduledDate: Date,
     provenance?: PostGroupCreateProvenance,
     workflowSource: ScheduledPostWorkflowSource = 'publish_now',
+    recoveryFrom?: ScheduleRecoveryFrom,
   ): Promise<IReleaseGroup> {
     return schedulePostGroupTarget(
       {
         groupId,
         organizationId,
         provenance,
+        recoveryFrom,
         scheduledDate,
         targetId,
         userId,
@@ -327,6 +322,7 @@ export class PostGroupsService {
     if (!post) {
       throw new NotFoundException('Post', postId);
     }
+    assertPlatformAvailable(post.platform);
     if (post.parentId) {
       throw new BadRequestException(
         'Schedule the thread root. Replies cannot be scheduled as their own release.',
@@ -425,6 +421,7 @@ export class PostGroupsService {
         organizationId,
         existing.id,
       );
+      assertTargetsAvailable(currentTargets);
       const currentStatus = this.contractService.deriveReleaseStatus(
         existing.id,
         currentTargets.map((target) => target.targetExecutionState),
@@ -432,7 +429,8 @@ export class PostGroupsService {
       const edit = classifyReleaseEdit(input, currentStatus, currentTargets);
       isPublishedCaptionEdit = edit.isPublishedCaptionEdit;
       assertApiKeyPublishingScope(apiKeyContext ?? {}, edit.capability);
-      const updated = (await tx.postGroup.update({
+      await assertNotAwaitingReview(tx, organizationId, input, currentTargets);
+      const group = (await tx.postGroup.update({
         data: {
           ...(input.attachments !== undefined && {
             attachments: this.contractService.toJson(input.attachments),
@@ -470,6 +468,12 @@ export class PostGroupsService {
         });
       }
 
+      const ops = this.targetOperationDependencies();
+      for (const target of currentTargets) {
+        if (isFailedReschedule(target, input)) {
+          await rescheduleFailedTarget(tx, ops, group, target, userId, input);
+        }
+      }
       await applyReleaseTargetUpdates(
         tx,
         {
@@ -480,7 +484,7 @@ export class PostGroupsService {
           organizationId,
           userId,
         },
-        this.targetOperationDependencies(),
+        ops,
       );
 
       const targets = await this.persistenceService.getTargets(
@@ -495,7 +499,7 @@ export class PostGroupsService {
           targets,
         );
       return this.contractService.toReleaseGroup(
-        updated,
+        group,
         targets,
         analyticsByTarget,
       );
@@ -528,21 +532,21 @@ export class PostGroupsService {
     const scheduledDate = this.contractService.readScheduledDate(body);
     this.contractService.parseFutureScheduleDate(scheduledDate);
 
-    const existing = await this.prisma.$transaction(async (tx) => {
-      const group = await this.persistenceService.getGroupOrThrow(
+    const existing = await this.prisma.$transaction((tx) =>
+      getActionableRelease(
+        this.persistenceService,
         tx,
         organizationId,
         groupId,
-      );
-      const targets = await this.persistenceService.getTargets(
-        tx,
-        organizationId,
-        group.id,
-      );
-      return { group, targets };
-    });
+      ),
+    );
 
     if (this.contractService.hasPublishedTarget(existing.targets)) {
+      for (const target of existing.targets) {
+        if (target.targetExecutionState === TargetExecutionState.FAILED) {
+          await assertFailedRescheduleSafe(this.prisma, organizationId, target);
+        }
+      }
       const idempotencyKey = `calendar-republish:${groupId}:${scheduledDate}`;
       return this.create(
         organizationId,
@@ -561,22 +565,12 @@ export class PostGroupsService {
       );
     }
 
-    const updated = await this.update(
+    return this.update(
       organizationId,
       userId,
       groupId,
       { scheduledDate },
       apiKeyContext,
-    );
-    return scheduleFailedTargets(updated, (targetId) =>
-      this.scheduleTarget(
-        organizationId,
-        userId,
-        groupId,
-        targetId,
-        scheduledDate,
-        { source: 'calendar-republish' },
-      ),
     );
   }
 
@@ -653,6 +647,28 @@ export class PostGroupsService {
     return release;
   }
 
+  /** Releases created under keys that start with `keyPrefix`, newest first. */
+  listByIdempotencyKeyPrefix(
+    organizationId: string,
+    keyPrefix: string,
+  ): Promise<IReleaseGroup[]> {
+    return this.persistenceService.listByIdempotencyKeyPrefix(
+      organizationId,
+      keyPrefix,
+    );
+  }
+
+  /** How many keys start with `keyPrefix`, deleted releases included. */
+  countByIdempotencyKeyPrefix(
+    organizationId: string,
+    keyPrefix: string,
+  ): Promise<number> {
+    return this.persistenceService.countByIdempotencyKeyPrefix(
+      organizationId,
+      keyPrefix,
+    );
+  }
+
   async publishNow(
     organizationId: string,
     userId: string,
@@ -665,15 +681,11 @@ export class PostGroupsService {
       this.targetOperationDependencies(),
     );
     const release = await this.prisma.$transaction(async (tx) => {
-      const group = await this.persistenceService.getGroupOrThrow(
+      const { group, targets } = await getActionableRelease(
+        this.persistenceService,
         tx,
         organizationId,
         releaseId,
-      );
-      const targets = await this.persistenceService.getTargets(
-        tx,
-        organizationId,
-        group.id,
       );
 
       /**
@@ -697,8 +709,11 @@ export class PostGroupsService {
         );
 
       for (const target of targets) {
+        if (!GROUP_ACTION_STATES.has(target.targetExecutionState)) {
+          continue;
+        }
         const validation = validateChannelTargetSettings({
-          caption: group.baseContent,
+          caption: this.contractService.readPostCaption(group, target),
           credentialId: target.credentialId,
           media: this.contractService.toValidationMedia(
             this.contractService.asMedia(group.media),
@@ -719,15 +734,13 @@ export class PostGroupsService {
           );
         }
 
-        if (GROUP_ACTION_STATES.has(target.targetExecutionState)) {
-          this.readinessService.assertSchedulable(
-            {
-              credentialId: target.credentialId,
-              platform: target.platform,
-            },
-            readinessByCredential.get(target.credentialId),
-          );
-        }
+        this.readinessService.assertSchedulable(
+          {
+            credentialId: target.credentialId,
+            platform: target.platform,
+          },
+          readinessByCredential.get(target.credentialId),
+        );
       }
 
       await this.readinessService.assertXPostingAllowed(
@@ -735,7 +748,7 @@ export class PostGroupsService {
         targets.filter((target) =>
           GROUP_ACTION_STATES.has(target.targetExecutionState),
         ),
-        group.baseContent,
+        tx,
       );
 
       const scheduledDate = new Date();
@@ -765,7 +778,6 @@ export class PostGroupsService {
     });
 
     await this.approveReleaseTargets(release, userId, 'immediate');
-    await this.enqueueReleaseTargets(release, userId);
     return release;
   }
 
@@ -775,7 +787,14 @@ export class PostGroupsService {
       ensureReleaseForPost: (organizationId, userId, postId) =>
         this.ensureReleaseForPost(organizationId, userId, postId),
       enqueueReleaseTargets: (release, userId, targetIds, source) =>
-        this.enqueueReleaseTargets(release, userId, targetIds, source),
+        enqueueReleaseTargets(
+          this.prisma,
+          this.scheduledPostWorkflowQueue,
+          release,
+          userId,
+          targetIds,
+          source,
+        ),
       persistenceService: this.persistenceService,
       postLifecycleService: this.postLifecycleService,
       prisma: this.prisma,
@@ -785,88 +804,53 @@ export class PostGroupsService {
     };
   }
 
-  private async enqueueReleaseTargets(
-    release: IReleaseGroup,
-    userId: string,
-    targetIds?: string[],
-    source: ScheduledPostWorkflowSource = 'publish_now',
-  ): Promise<void> {
-    const allowedIds = targetIds ? new Set(targetIds) : null;
-    const targets = (release.targets ?? []).filter(
-      (target) =>
-        target.executionState === TargetExecutionState.SCHEDULED &&
-        (allowedIds ? allowedIds.has(target.id) : true),
-    );
-    if (targets.length === 0) {
-      return;
-    }
-
-    const durableTargets = await this.prisma.post.findMany({
-      select: {
-        id: true,
-        publishApproval: {
-          select: {
-            artifactVersionPinId: true,
-            id: true,
-            operationId: true,
-          },
-        },
-      },
-      where: scopedWhere(release.organizationId, {
-        id: { in: targets.map((target) => target.id) },
-      }),
-    });
-    const approvals = new Map(
-      durableTargets.map((target) => [target.id, target.publishApproval]),
-    );
-
-    await Promise.all(
-      targets.map(async (target) => {
-        const approval = approvals.get(target.id);
-        if (!approval) {
-          throw new ConflictException(
-            `Target ${target.id} has no version-bound publish approval.`,
-          );
-        }
-        return this.scheduledPostWorkflowQueue.enqueue({
-          approvalId: approval.id,
-          operationId: approval.operationId,
-          organizationId: release.organizationId,
-          postId: target.id,
-          source,
-          userId,
-          versionPinId: approval.artifactVersionPinId,
-        });
-      }),
-    );
-  }
-
   private async approveReleaseTargets(
     release: IReleaseGroup,
     userId: string,
     mode: 'immediate' | 'scheduled',
     targetIds?: readonly string[],
   ): Promise<void> {
-    try {
-      await approveScheduledReleaseTargets(
+    const { approvedIds, refused } = await approveScheduledReleaseTargets(
+      release,
+      userId,
+      mode,
+      this.publishApprovalsService,
+      targetIds,
+    );
+    for (const { targetId, error } of refused) {
+      try {
+        await this.transitionGroupTargets(
+          release.organizationId,
+          userId,
+          release.id,
+          TargetExecutionState.PAUSED,
+          [TargetExecutionState.SCHEDULED],
+          approvalFailureReason(error),
+          [targetId],
+          scheduleRefusalError(error),
+        );
+      } catch (pauseError: unknown) {
+        this.logger.error(
+          'Could not pause a refused release target',
+          pauseError,
+          {
+            targetId,
+            releaseId: release.id,
+            organizationId: release.organizationId,
+          },
+        );
+      }
+    }
+    if (mode === 'immediate') {
+      await enqueueReleaseTargets(
+        this.prisma,
+        this.scheduledPostWorkflowQueue,
         release,
         userId,
-        mode,
-        this.publishApprovalsService,
-        targetIds,
+        approvedIds,
       );
-    } catch (error: unknown) {
-      await this.transitionGroupTargets(
-        release.organizationId,
-        userId,
-        release.id,
-        TargetExecutionState.PAUSED,
-        undefined,
-        approvalFailureReason(error),
-        targetIds,
-      );
-      throw error;
     }
+    reportScheduleRefusals(refused, { release, approvedIds, mode });
   }
 
   async transitionGroupTargets(
@@ -880,17 +864,15 @@ export class PostGroupsService {
     reason = `Release targets moved to ${nextState}`,
     /** Move only these targets; an id that is not in the release is refused. */
     targetIds?: readonly string[],
+    refusal?: ReturnType<typeof scheduleRefusalError>,
   ): Promise<IReleaseGroup> {
+    const commits: RecordingCommit[] = [];
     const release = await this.prisma.$transaction(async (tx) => {
-      const group = await this.persistenceService.getGroupOrThrow(
+      const { group, targets } = await getActionableRelease(
+        this.persistenceService,
         tx,
         organizationId,
         groupId,
-      );
-      const targets = await this.persistenceService.getTargets(
-        tx,
-        organizationId,
-        group.id,
       );
       const settle = trackStatus(tx, this.contractService, group.id, targets);
       for (const targetId of targetIds ?? []) {
@@ -910,9 +892,20 @@ export class PostGroupsService {
           continue;
         }
         try {
-          await this.postLifecycleService.transition(
+          const result = await this.postLifecycleService.transition(
             {
               actorId: userId,
+              ...(refusal
+                ? {
+                    error: refusal,
+                    notifyFailure: true,
+                    guard: {
+                      priorExecutionStates: [TargetExecutionState.SCHEDULED],
+                    },
+                  }
+                : nextState === TargetExecutionState.SCHEDULED
+                  ? { error: null }
+                  : {}),
               groupId: group.id,
               nextState,
               organizationId,
@@ -921,12 +914,8 @@ export class PostGroupsService {
             },
             tx,
           );
-          await moveCommentRows(tx, {
-            fromStates,
-            nextState,
-            organizationId,
-            parentId: target.id,
-          });
+          if (result.kind === 'stale') continue;
+          if (result.alertCommit) commits.push(result.alertCommit);
         } catch (error: unknown) {
           // Resuming (or otherwise re-entering SCHEDULED) fans out over every
           // target in the release. One target failing the channel contract
@@ -957,10 +946,14 @@ export class PostGroupsService {
           )
             ? TargetExecutionState.FAILED
             : currentTargetState;
-          await this.postLifecycleService.transition(
+          const failed = await this.postLifecycleService.transition(
             {
               actorId: userId,
-              error: toChannelTargetError(error.validation),
+              notifyFailure: true,
+              error:
+                recoveryState === TargetExecutionState.PAUSED
+                  ? scheduleRefusalError(error)
+                  : toChannelTargetError(error.validation),
               groupId: group.id,
               nextState: recoveryState,
               organizationId,
@@ -969,6 +962,8 @@ export class PostGroupsService {
             },
             tx,
           );
+          if (failed.kind !== 'stale' && failed.alertCommit)
+            commits.push(failed.alertCommit);
         }
       }
 
@@ -979,6 +974,8 @@ export class PostGroupsService {
       );
       return settle(moved, { actorId: userId, reason });
     });
+    for (const commit of commits)
+      await this.postLifecycleService.afterCommit(commit);
     if (nextState === TargetExecutionState.CANCELLED) {
       await invalidateReleaseApprovals(
         this.publishApprovalsService,

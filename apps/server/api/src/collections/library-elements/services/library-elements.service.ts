@@ -2,11 +2,13 @@ import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.
 import type { CreateLibraryElementDto } from '@api/collections/library-elements/dto/create-library-element.dto';
 import type { LibraryElementsQueryDto } from '@api/collections/library-elements/dto/library-elements-query.dto';
 import type { UpdateLibraryElementDto } from '@api/collections/library-elements/dto/update-library-element.dto';
+import { PersonaGrantReadService } from '@api/collections/personas/services/persona-grant-read.service';
 import { PersonasService } from '@api/collections/personas/services/personas.service';
 import {
   brandAvailabilityWhere,
   hasSharedAvailability,
   isPersonaAvailableToBrand,
+  resolvePersonaBrandIds,
 } from '@api/collections/personas/utils/persona-availability.util';
 import { rethrowHandleConflict } from '@api/collections/personas/utils/persona-handle-conflict.util';
 import { assertOwningBrandLive } from '@api/collections/personas/utils/persona-handle-lock.util';
@@ -62,8 +64,21 @@ export interface LibraryElementRow {
   updatedAt: Date;
 }
 
+/** A listed row also says how far it is shared and who granted it. */
+export interface LibraryElementListRow extends LibraryElementRow {
+  availableBrandCount: number;
+  /** Owning organization of a character granted to this one (#6037). */
+  grantedByOrganizationName: string | null;
+  isGranted: boolean;
+}
+
+type ListedRow = LibraryElementRow &
+  Partial<
+    Pick<LibraryElementListRow, 'grantedByOrganizationName' | 'isGranted'>
+  >;
+
 export interface LibraryElementPage {
-  docs: LibraryElementRow[];
+  docs: LibraryElementListRow[];
   limit: number;
   page: number;
   totalDocs: number;
@@ -71,6 +86,12 @@ export interface LibraryElementPage {
 }
 
 const LEADING_AT = /^@/;
+
+/** The id settles equal dates, so a row never sits on two pages. */
+const NEWEST_EDIT_FIRST = [
+  { updatedAt: 'desc' as const },
+  { id: 'asc' as const },
+];
 
 const ELEMENT_INCLUDE = {
   brand: { select: { label: true } },
@@ -92,9 +113,13 @@ export class LibraryElementsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly personas: PersonasService,
+    private readonly grants: PersonaGrantReadService,
   ) {}
 
-  /** Characters and elements the brand can use, newest edit first. */
+  /**
+   * Characters (granted ones included) and elements the brand can use, newest
+   * edit first.
+   */
   async list(
     scope: LibraryElementReadScope,
     query: Pick<LibraryElementsQueryDto, 'kind' | 'limit' | 'page' | 'q'>,
@@ -119,12 +144,12 @@ export class LibraryElementsService {
     const reach = brandAvailabilityWhere(scope.brandId);
     const fetchCount = page * limit;
 
-    const [characters, characterCount, elements, elementCount] =
+    const [characters, characterCount, elements, elementCount, granted] =
       await Promise.all([
         includeCharacters
           ? this.prisma.persona.findMany({
               include: ELEMENT_INCLUDE,
-              orderBy: { updatedAt: 'desc' },
+              orderBy: NEWEST_EDIT_FIRST,
               take: fetchCount,
               where: scopedWhere(scope.organizationId, {
                 AND: [reach, textFilter],
@@ -158,15 +183,23 @@ export class LibraryElementsService {
               }),
             })
           : 0,
+        includeCharacters ? this.grants.listForBrand({ ...scope, search }) : [],
       ]);
 
-    const rows = [
+    const rows: ListedRow[] = [
       ...characters.map((row) => this.characterRow(row)),
       ...elements.map((row) => this.elementRow(row)),
-    ].sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
-    const totalDocs = characterCount + elementCount;
+      ...granted.map((grant) => this.grantedRow(grant, scope.organizationId)),
+    ]
+      .sort(
+        (a, b) =>
+          b.updatedAt.getTime() - a.updatedAt.getTime() ||
+          (a.id < b.id ? -1 : 1),
+      )
+      .slice((page - 1) * limit, page * limit);
+    const totalDocs = characterCount + elementCount + granted.length;
     return {
-      docs: rows.slice((page - 1) * limit, page * limit),
+      docs: await this.withSharing(rows, scope.organizationId),
       limit,
       page,
       totalDocs,
@@ -274,13 +307,30 @@ export class LibraryElementsService {
 
     try {
       await this.personas.withHandleLock(actor.organizationId, async (tx) => {
+        // Re-read under the lock so a concurrent change cannot slip past.
+        const locked = await tx.libraryElement.findFirst({
+          select: {
+            availabilityMode: true,
+            availableBrandIds: true,
+            brandId: true,
+            handle: true,
+          },
+          where: scopedWhere(actor.organizationId, { id }),
+        });
+        if (
+          locked?.brandId !== owningBrandId ||
+          !isPersonaAvailableToBrand(locked, actor.brandId)
+        ) {
+          throw new NotFoundException('LibraryElement', id);
+        }
+        await this.assertCanModify(actor, locked);
         await assertOwningBrandLive(tx, owningBrandId, actor.organizationId);
         if (handle !== undefined || availability) {
           await this.personas.assertNoHandleCollision({
-            availability: availability ?? existing,
+            availability: availability ?? locked,
             client: tx,
             excludeElementId: id,
-            handle: handle ?? existing.handle,
+            handle: handle ?? locked.handle,
             organizationId: actor.organizationId,
             owningBrandId,
           });
@@ -289,7 +339,7 @@ export class LibraryElementsService {
           data: {
             ...availability,
             ...(dto.description !== undefined
-              ? { description: dto.description.trim() || null }
+              ? { description: dto.description?.trim() || null }
               : {}),
             ...(handle !== undefined ? { handle } : {}),
             ...(dto.label !== undefined ? { label: dto.label.trim() } : {}),
@@ -339,7 +389,7 @@ export class LibraryElementsService {
   ) {
     return this.prisma.libraryElement.findMany({
       include: ELEMENT_INCLUDE,
-      orderBy: { updatedAt: 'desc' },
+      orderBy: NEWEST_EDIT_FIRST,
       take: fetchCount,
       where: scopedWhere(organizationId, where),
     });
@@ -445,6 +495,55 @@ export class LibraryElementsService {
       type: row.type,
       updatedAt: row.updatedAt,
     };
+  }
+
+  /** Names the granting organization, never its brand or its id. */
+  private grantedRow(
+    grant: Awaited<ReturnType<PersonaGrantReadService['listForBrand']>>[number],
+    organizationId: string,
+  ): ListedRow {
+    const { persona } = grant;
+    const referenceIngredientIds = orderedReferenceIdsFromRow(persona);
+    return {
+      availabilityMode: PersonaAvailabilityMode[grant.availabilityMode],
+      availableBrandIds: grant.availableBrandIds,
+      brandId: null,
+      coverIngredientId: referenceIngredientIds[0] ?? null,
+      createdAt: persona.createdAt,
+      description: persona.description,
+      grantedByOrganizationName: grant.ownerOrganization.label,
+      isGranted: true,
+      handle: persona.handle,
+      id: persona.id,
+      isShared: false,
+      kind: 'CHARACTER',
+      label: persona.label,
+      organizationId,
+      owningBrandId: null,
+      owningBrandName: null,
+      referenceIngredientIds,
+      type: 'CHARACTER',
+      updatedAt: persona.updatedAt,
+    };
+  }
+
+  private async withSharing(
+    rows: ListedRow[],
+    organizationId: string,
+  ): Promise<LibraryElementListRow[]> {
+    const isForAllBrands = (row: LibraryElementRow) =>
+      row.availabilityMode === PersonaAvailabilityMode.ALL_BRANDS;
+    const organizationBrandCount = rows.some(isForAllBrands)
+      ? await this.prisma.brand.count({ where: scopedWhere(organizationId) })
+      : 0;
+    return rows.map((row) => ({
+      ...row,
+      availableBrandCount: isForAllBrands(row)
+        ? organizationBrandCount
+        : resolvePersonaBrandIds(row, []).length,
+      grantedByOrganizationName: row.grantedByOrganizationName ?? null,
+      isGranted: row.isGranted ?? false,
+    }));
   }
 
   private characterRow(

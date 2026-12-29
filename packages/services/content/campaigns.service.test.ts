@@ -10,6 +10,7 @@ import {
   type MockHttpInstance,
   resourceDocument,
 } from '@services/__mocks__/http.mock';
+import { installFakeHttpRoutes } from '@services/__mocks__/http-routes.fake';
 import {
   Campaign,
   CampaignLifecycleResult,
@@ -64,6 +65,25 @@ describe('CampaignsService', () => {
     });
     expect(result.items[0]).toBeInstanceOf(Campaign);
     expect(result.items[0]?.id).toBe(CAMPAIGN_ID);
+  });
+
+  it('clears the fields an edit empties', async () => {
+    const stored: Record<string, unknown> = {
+      endDate: '2026-12-31',
+      name: 'Q4',
+      objective: 'Awareness',
+    };
+    installFakeHttpRoutes(service, {
+      [`PATCH /${CAMPAIGN_ID}`]: (body: unknown) =>
+        resourceDocument(Object.assign(stored, body), { id: CAMPAIGN_ID }),
+    });
+
+    const saved = await service.update(CAMPAIGN_ID, {
+      endDate: null,
+      objective: null,
+    });
+
+    expect(saved).toMatchObject({ endDate: null, name: 'Q4', objective: null });
   });
 
   it('reads organic performance for a reporting window', async () => {

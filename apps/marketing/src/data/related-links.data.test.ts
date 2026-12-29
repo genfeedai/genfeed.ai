@@ -1,6 +1,7 @@
 import { BEST_LISTS } from '@data/best-lists.data';
 import { competitors } from '@data/competitors.data';
 import { integrations } from '@data/integrations.data';
+import { IS_YOUTUBE_OUTLIERS_PAUSED } from '@genfeedai/contracts';
 import { describe, expect, it } from 'vitest';
 
 import { appProducts, getRelatedAppProducts } from './app-products.data';
@@ -140,7 +141,7 @@ describe('related links reach every page of a family from its siblings', () => {
   it('free tools', () => {
     const tools = [
       '/tools/ai-model-selector',
-      '/tools/youtube-outliers',
+      ...(IS_YOUTUBE_OUTLIERS_PAUSED ? [] : ['/tools/youtube-outliers']),
       '/tools/youtube-clipper',
       '/tools/youtube-long-form',
     ];
@@ -149,7 +150,9 @@ describe('related links reach every page of a family from its siblings', () => {
         tools.filter((other) =>
           getToolRelatedLinks(other).some((link) => link.href === tool),
         ).length,
-      ).toBeGreaterThanOrEqual(MIN_INBOUND_SIBLINGS);
+      ).toBeGreaterThanOrEqual(
+        Math.min(MIN_INBOUND_SIBLINGS, tools.length - 1),
+      );
     }
   });
 });

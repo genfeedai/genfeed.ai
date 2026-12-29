@@ -54,11 +54,15 @@ export class VideosUpscaleQuoteController {
       throw new BadRequestException('An organization is required to quote');
     }
 
-    const credits = await this.quoteService.quote(organizationId, videoId, {
-      model: query.model,
-      targetFps: query.targetFps ?? 30,
-      targetResolution: query.targetResolution ?? '1080p',
-    });
+    const credits = await this.quoteService.quote(
+      { allowedBrandIds: user.allowedBrandIds, organizationId },
+      videoId,
+      {
+        model: query.model,
+        targetFps: query.targetFps ?? 30,
+        targetResolution: query.targetResolution ?? '1080p',
+      },
+    );
 
     return serializeSingle(request, VideoUpscaleQuoteSerializer, {
       credits,

@@ -492,7 +492,7 @@ describe('WorkflowApiService', () => {
       1,
       'https://api.test/v1/workflow-executions',
       {
-        params: { workflowId: 'workflow-1' },
+        params: { view: 'list', workflowId: 'workflow-1' },
       },
     );
     expect(mocks.get).toHaveBeenNthCalledWith(
@@ -685,7 +685,7 @@ describe('WorkflowApiService', () => {
             version: 1,
           },
           {
-            canonicalId: 'ad-optimization',
+            canonicalId: 'ad-sync-meta',
             category: 'ads',
             changeSummary: 'Ads',
             description: 'Ad optimizer',
@@ -722,7 +722,7 @@ describe('WorkflowApiService', () => {
         version: 1,
       },
       {
-        canonicalId: 'ad-optimization',
+        canonicalId: 'ad-sync-meta',
         category: 'ads',
         changeSummary: 'Ads',
         description: 'Ad optimizer',
@@ -778,7 +778,7 @@ describe('WorkflowApiService', () => {
         data: [
           { canonicalId: 'daily-digest', exampleOutput },
           {
-            canonicalId: 'ad-optimization',
+            canonicalId: 'ad-sync-meta',
             exampleOutput: { mediaType: 'video', url: 'javascript:alert(1)' },
           },
         ],
@@ -1031,5 +1031,85 @@ describe('WorkflowApiService', () => {
     expect(templates[1]).toEqual({ id: 'launch-kit' });
     expect(templates[1]).not.toHaveProperty('exampleOutput');
     expect(templates[2]).toEqual({ id: 'plain' });
+  });
+
+  it('stops a price request once the editor has moved on', async () => {
+    mocks.get.mockImplementationOnce(
+      async (_url: string, config?: { signal?: AbortSignal }) => {
+        config?.signal?.throwIfAborted();
+        return { data: { data: { breakdown: [], totalCredits: 7 } } };
+      },
+    );
+    const controller = new AbortController();
+    controller.abort();
+
+    await expect(
+      service().getCreditsEstimate('workflow-1', { signal: controller.signal }),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+  });
+
+  it('asks for the price of a saved run', async () => {
+    mocks.get.mockImplementationOnce(
+      async (_url: string, config?: { params?: { runId?: string } }) => ({
+        data: {
+          data: {
+            breakdown: [],
+            totalCredits: config?.params?.runId === 'run-1' ? 12 : 48,
+          },
+        },
+      }),
+    );
+
+    await expect(
+      service().getCreditsEstimate('workflow-1', { runId: 'run-1' }),
+    ).resolves.toMatchObject({ totalCredits: 12 });
+  });
+
+  it('asks for the price of the inputs and steps about to run', async () => {
+    mocks.post.mockImplementationOnce(
+      async (
+        url: string,
+        body: { inputValues?: { count?: number }; selectedNodeIds?: string[] },
+      ) => ({
+        data: {
+          data: {
+            availableCredits: 100,
+            breakdown: [],
+            totalCredits:
+              url === '/workflow-1/credits-estimate' &&
+              body.selectedNodeIds?.[0] === 'image'
+                ? 12 * (body.inputValues?.count ?? 4)
+                : 0,
+          },
+        },
+      }),
+    );
+
+    await expect(
+      service().getCreditsEstimate('workflow-1', {
+        inputValues: { count: 2 },
+        nodeIds: ['image'],
+      }),
+    ).resolves.toMatchObject({ availableCredits: 100, totalCredits: 24 });
+  });
+
+  it('asks for the price of one step, not the whole workflow', async () => {
+    mocks.get.mockResolvedValueOnce({
+      data: { data: { availableCredits: 100, totalCredits: 48 } },
+    });
+    mocks.post.mockImplementationOnce(
+      async (_url: string, body: { selectedNodeIds?: string[] }) => ({
+        data: {
+          data: {
+            availableCredits: 100,
+            totalCredits: body.selectedNodeIds?.join() === 'motion' ? 12 : 48,
+          },
+        },
+      }),
+    );
+
+    await expect(
+      service().getCreditsEstimate('workflow-1', { nodeIds: ['motion'] }),
+    ).resolves.toMatchObject({ totalCredits: 12 });
   });
 });

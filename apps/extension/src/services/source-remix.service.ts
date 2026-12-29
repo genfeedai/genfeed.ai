@@ -14,26 +14,22 @@ import {
 } from '@genfeedai/contracts/constants';
 import type { ExtensionWorkspaceSnapshot } from '@genfeedai/contracts/interfaces';
 import {
-  deserializeCollection,
   deserializeResource,
   type JsonApiResponseDocument,
 } from '@genfeedai/helpers/data/json-api/json-api.helper';
 import { isObjectLike } from '@genfeedai/utils/data/extract.util';
 import { Storage } from '@plasmohq/storage';
-import type {
-  SourceRemixEdits,
-  SourceRemixImageModel,
-} from '~models/source-remix.model';
+import type { SourceRemixEdits } from '~models/source-remix.model';
 import { appDomain } from '~services/environment.service';
 import {
   assertWorkspace,
   requireWorkspace,
   scopedWorkspaceRequest,
 } from '~services/workspace.service';
+import { readApiMessage } from '~utils/api-message.util';
+import { SLUG_PATTERN } from '~utils/slug.util';
 
 const REQUEST_TIMEOUT_MS = 30_000;
-const SLUG_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9-]*$/;
-const MODEL_LIMIT = 100;
 const storage = new Storage({ area: 'local' });
 
 export class SourceRemixError extends Error {
@@ -41,22 +37,6 @@ export class SourceRemixError extends Error {
     super(message);
     this.name = 'SourceRemixError';
   }
-}
-
-function readMessage(body: unknown, fallback: string): string {
-  if (!isObjectLike(body)) return fallback;
-  for (const key of ['detail', 'message', 'title'] as const) {
-    const value = body[key];
-    if (typeof value === 'string' && value.trim()) return value.trim();
-    if (Array.isArray(value)) {
-      const first = value.find(
-        (item): item is string =>
-          typeof item === 'string' && item.trim() !== '',
-      );
-      if (first) return first.trim();
-    }
-  }
-  return fallback;
 }
 
 async function scoped(brandId?: string): Promise<ExtensionWorkspaceSnapshot> {
@@ -103,11 +83,11 @@ async function request(
   }
   if (response.status === 402) {
     throw new SourceRemixError(
-      'You do not have enough credits for this generation. Nothing was charged.',
+      'You do not have enough usage left for this generation. Nothing was charged.',
     );
   }
   if (!response.ok) {
-    throw new SourceRemixError(readMessage(payload, fallback));
+    throw new SourceRemixError(readApiMessage(payload, fallback));
   }
   return payload;
 }
@@ -234,19 +214,17 @@ export async function reviseSourceRemix(
 export async function quoteSourceRemix(
   runId: string,
   expectedRevision: number,
-  model?: string,
 ): Promise<BrandRemixRunView> {
   const workspace = await scoped();
   const body = quoteBrandRemixGenerationSchema.parse({
     expectedRevision,
-    ...(model ? { model } : {}),
   });
   return parseRemixRun(
     await request(
       workspace,
       `/content-runs/${encodeURIComponent(runId)}/remix/generation/quote`,
       'POST',
-      'Could not price this remix.',
+      'Could not prepare this remix.',
       body,
     ),
     workspace,
@@ -273,37 +251,6 @@ export async function executeSourceRemix(
       body,
     ),
     workspace,
-  );
-}
-
-/** Image models the organization has enabled; the quote validates the choice again. */
-export async function listSourceRemixImageModels(): Promise<
-  SourceRemixImageModel[]
-> {
-  const workspace = await scoped();
-  const payload = await request(
-    workspace,
-    `/models?category=image&organizationId=${encodeURIComponent(workspace.organizationId)}&limit=${MODEL_LIMIT}`,
-    'GET',
-    'Could not load image models.',
-  );
-  return deserializeCollection<Record<string, unknown>>(
-    payload as JsonApiResponseDocument,
-  ).flatMap((model) =>
-    typeof model.key === 'string' &&
-    typeof model.label === 'string' &&
-    model.isActive !== false &&
-    !model.key.startsWith('crun/')
-      ? [
-          {
-            key: model.key,
-            label: model.label,
-            ...(typeof model.provider === 'string'
-              ? { provider: model.provider }
-              : {}),
-          },
-        ]
-      : [],
   );
 }
 

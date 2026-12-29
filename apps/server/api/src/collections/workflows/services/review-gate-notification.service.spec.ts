@@ -3,7 +3,11 @@ import { ReviewGateNotificationService } from '@api/collections/workflows/servic
 import type { PendingReviewGateState } from '@api/collections/workflows/services/workflow-executor.types';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { ActivityKey, NotificationChannel } from '@genfeedai/contracts';
+import {
+  ActivityKey,
+  NotificationChannel,
+  YOUTUBE_APP_ONLY_MESSAGE,
+} from '@genfeedai/contracts';
 import { LoggerService } from '@libs/logger/logger.service';
 import { HttpService } from '@nestjs/axios';
 import { ModuleRef } from '@nestjs/core';
@@ -53,24 +57,29 @@ function pending(
 
 describe('ReviewGateNotificationService', () => {
   let service: ReviewGateNotificationService;
+  let logger: {
+    error: ReturnType<typeof vi.fn>;
+    warn: ReturnType<typeof vi.fn>;
+  };
   let activityRecorder: { record: ReturnType<typeof vi.fn> };
   let httpService: { post: ReturnType<typeof vi.fn> };
   let tasksService: {
+    closeReviewed: ReturnType<typeof vi.fn>;
     create: ReturnType<typeof vi.fn>;
-    patch: ReturnType<typeof vi.fn>;
   };
   let prisma: { user: { findUnique: ReturnType<typeof vi.fn> } };
 
   beforeEach(async () => {
     assertSafeWebhookEndpoint.mockClear();
     createPinnedWebhookAgent.mockClear();
+    logger = { error: vi.fn(), warn: vi.fn() };
     activityRecorder = {
       record: vi.fn().mockResolvedValue({ id: 'activity-1' }),
     };
     httpService = { post: vi.fn().mockReturnValue(of({ data: {} })) };
     tasksService = {
+      closeReviewed: vi.fn().mockResolvedValue(undefined),
       create: vi.fn().mockResolvedValue({ id: 'task-1' }),
-      patch: vi.fn().mockResolvedValue({ id: 'task-1' }),
     };
     prisma = {
       user: {
@@ -81,7 +90,7 @@ describe('ReviewGateNotificationService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ReviewGateNotificationService,
-        { provide: LoggerService, useValue: { error: vi.fn(), warn: vi.fn() } },
+        { provide: LoggerService, useValue: logger },
         { provide: PrismaService, useValue: prisma },
         { provide: ActivityRecorderService, useValue: activityRecorder },
         { provide: HttpService, useValue: httpService },
@@ -259,25 +268,80 @@ describe('ReviewGateNotificationService', () => {
   });
 
   describe('resolvePendingTask', () => {
-    it('closes the task as done when approved', async () => {
-      await service.resolvePendingTask('task-1', 'approved');
-      expect(tasksService.patch).toHaveBeenCalledWith('task-1', {
-        reviewState: 'approved',
-        status: 'done',
-      });
-    });
+    it.each([
+      { isApproved: true, outcome: 'approved' },
+      { isApproved: false, outcome: 'rejected' },
+      { isApproved: false, outcome: 'timeout' },
+    ] as const)(
+      'closes the task in its organization when the gate is $outcome',
+      async ({ isApproved, outcome }) => {
+        await service.resolvePendingTask('org-1', 'task-1', outcome);
+        expect(tasksService.closeReviewed).toHaveBeenCalledWith(
+          'org-1',
+          'task-1',
+          isApproved,
+        );
+      },
+    );
 
-    it('cancels the task on rejection/timeout', async () => {
-      await service.resolvePendingTask('task-1', 'timeout');
-      expect(tasksService.patch).toHaveBeenCalledWith('task-1', {
-        reviewState: 'dismissed',
-        status: 'cancelled',
-      });
+    it('never throws into the resolution path', async () => {
+      tasksService.closeReviewed.mockRejectedValue(new Error('unavailable'));
+      await expect(
+        service.resolvePendingTask('org-1', 'task-1', 'approved'),
+      ).resolves.toBeUndefined();
+      expect(logger.error).toHaveBeenCalledOnce();
     });
 
     it('is a no-op when no task id is present', async () => {
-      await service.resolvePendingTask(undefined, 'approved');
-      expect(tasksService.patch).not.toHaveBeenCalled();
+      await service.resolvePendingTask('org-1', undefined, 'approved');
+      expect(tasksService.closeReviewed).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('drafts of a YouTube workflow', () => {
+    const draft = {
+      inputCaption: 'My next video',
+      inputMedia: 'https://cdn/video.mp4',
+    };
+    const webhook = {
+      ...draft,
+      notifyChannels: [NotificationChannel.WEBHOOK],
+      webhookUrl: 'https://example.com/hook',
+    };
+
+    it('tells the webhook a review waits without sending the draft', async () => {
+      await service.dispatchPendingNotifications(pending(webhook), {
+        ...CTX,
+        isYoutubeWorkflow: true,
+      });
+      const [, body] = httpService.post.mock.calls[0];
+      expect(body).toMatchObject({
+        event: 'review_gate.pending',
+        notice: YOUTUBE_APP_ONLY_MESSAGE,
+      });
+      expect(JSON.stringify(body)).not.toContain('My next video');
+      expect(JSON.stringify(body)).not.toContain('video.mp4');
+    });
+
+    it('still sends the draft of any other workflow', async () => {
+      await service.dispatchPendingNotifications(pending(webhook), CTX);
+      const [, body] = httpService.post.mock.calls[0];
+      expect(body).toMatchObject(draft);
+      expect(body).not.toHaveProperty('notice');
+    });
+
+    it('replaces the caption in Slack', async () => {
+      await service.dispatchPendingNotifications(
+        pending({
+          ...draft,
+          notifyChannels: [NotificationChannel.SLACK],
+          slackChannel: '#content-review',
+        }),
+        { ...CTX, isYoutubeWorkflow: true },
+      );
+      const sent = JSON.stringify(recordedDestinations());
+      expect(sent).toContain(YOUTUBE_APP_ONLY_MESSAGE);
+      expect(sent).not.toContain('My next video');
     });
   });
 });

@@ -1,17 +1,23 @@
 {
   "board": {
     "bulk": {
+      "cancel": "Cancel posts",
       "clearSelection": "Clear selection",
-      "delete": "Delete",
       "scheduleNextSlot": "Schedule at next slot",
       "scheduleNextSlotError": "Couldn't schedule that release at the next available slot",
-      "selectedCount": "{count, plural, one {# selected} other {# selected}}"
+      "selectedCount": "{count, plural, one {# selected} other {# selected}}",
+      "cancelKeep": "{count, plural, one {Keep post} other {Keep posts}}",
+      "cancelConfirm": "{count, plural, one {Cancel post} other {Cancel # posts}}",
+      "cancelTitle": "{count, plural, one {Cancel this post?} other {Cancel # posts?}}",
+      "cancelMessage": "{count, plural, one {It won't go out. You can reopen it later.} other {They won't go out. You can reopen them later.}}"
     },
     "columns": {
+      "attention": "Needs you",
+      "cancelled": "Cancelled",
       "draft": "Draft",
-      "failed": "Failed",
+      "other": "Other",
       "published": "Published",
-      "review": "Awaiting review",
+      "review": "Review",
       "reviewLink": "Open review queue",
       "scheduled": "Scheduled"
     },
@@ -19,7 +25,49 @@
     "dropBlocked": "That release can't be moved right now",
     "dropMissingSchedule": "That release has no scheduled date to move to",
     "dropRefused": "That column can't be changed by dragging a card",
-    "loadError": "We couldn't load the release board"
+    "loadError": "We couldn't load the board",
+    "empty": {
+      "attention": "Nothing needs you",
+      "draft": "No drafts",
+      "review": "Nothing to review",
+      "scheduled": "Nothing scheduled",
+      "published": "Nothing published yet"
+    },
+    "reasons": {
+      "failed": "Failed",
+      "failedWith": "Failed: {message}",
+      "fixConnection": "Failed: reconnect {platform}",
+      "fixContent": "Failed: edit the text or media",
+      "fixCredits": "Failed: add credits",
+      "fixDuplicate": "Failed: this was already posted",
+      "fixManual": "Failed: post it yourself on {platform}",
+      "fixParent": "Failed: fix the first post",
+      "fixQuota": "Failed: {platform} limit reached"
+    },
+    "statuses": {
+      "approved": "Approved",
+      "archived": "Archived",
+      "partiallyPublished": "Partially published",
+      "paused": "Paused",
+      "pending": "Pending",
+      "private": "Private",
+      "processing": "Processing",
+      "proposed": "Proposed",
+      "publishing": "Publishing",
+      "queued": "Queued",
+      "readyForReview": "Waiting for approval",
+      "unlisted": "Unlisted"
+    },
+    "saveError": "We couldn't save that change",
+    "loading": "Loading posts",
+    "noChannel": "No channel yet",
+    "channelIssue": "Check {channels}",
+    "openPost": "Open {title}",
+    "selectPost": "Select {title}",
+    "dropNeedsDate": "Pick a new date for that post first",
+    "dropNeedsReview": "That post is waiting for approval. Approve it first",
+    "channelFailed": "{channel}: failed",
+    "channelCheck": "{channel}: needs a check"
   },
   "composer": {
     "account": "Publishing account",
@@ -36,6 +84,7 @@
     "title": "New post"
   },
   "desk": {
+    "backToIssues": "Back to issues",
     "loadErrorDescription": "Something went wrong while loading it. Nothing was changed.",
     "loadErrorTitle": "Couldn't load this content",
     "missingDescription": "It may have been deleted, or it belongs to another organization or brand.",
@@ -68,6 +117,21 @@
     },
     "loadingLabel": "Loading post",
     "needsYou": {
+      "missedTitle": "This post did not go out on {channel}",
+      "stoppedTitle": "This post won’t go out on {channel}",
+      "wasDue": "It was due {date}.",
+      "scheduledFor": "It was scheduled for {date}.",
+      "waitingForCopy": "The video is still being converted.",
+      "unconfirmed": "The scheduled time passed without confirmation from the channel.",
+      "makeDraft": "Make a new post",
+      "pricedDraft": "Make a new post · {credits, plural, one {# credit} other {# credits}}",
+      "convertAndPost": "Convert and post now",
+      "postNow": "Post now",
+      "openPost": "Open post",
+      "deletePost": "Delete post",
+      "priceError": "We couldn’t get the draft price. Reopen this post to try again.",
+      "checkError": "We couldn’t check the video. Reopen this post to try again.",
+      "draftError": "We couldn’t create the draft. Check the price and try again.",
       "failedAction": "Retry publish",
       "failedDescription": "This post failed to publish.",
       "failedTargetDescription": "Publishing to {platform} failed.",
@@ -168,6 +232,7 @@
     "platformEdit": {
       "ariaLabel": "Edit on the network",
       "title": "Edit on {platform}",
+      "videoLocked": "{platform} does not let apps change the text of a published video. Edit it on {platform}, or delete it and publish again.",
       "hint": "The change goes to the network first. Genfeed keeps the same text once the network accepts it.",
       "edit": "Edit post",
       "titleLabel": "Title",
@@ -248,8 +313,6 @@
         "kKey": "k",
         "rKey": "r"
       },
-      "nextAt": "Next at {time}",
-      "noMedia": "No media",
       "open": "Open post",
       "openVariations": "Open post variations",
       "outcome": {
@@ -257,7 +320,6 @@
         "pending": "{count, plural, one {# pending} other {# pending}}",
         "published": "{count, plural, one {# published} other {# published}}"
       },
-      "overflow": "+{count}",
       "segments": {
         "all": "All",
         "draft": "Draft",

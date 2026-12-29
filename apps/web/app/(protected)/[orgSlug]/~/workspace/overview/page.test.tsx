@@ -26,7 +26,7 @@ vi.mock('@/components/guards/feature/FeatureGate', () => ({
 }));
 
 vi.mock('@ui/display/error-boundary/ErrorBoundary', () => ({
-  default: ({ children }: { children: ReactNode }) => <>{children}</>,
+  ErrorBoundary: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
 
 vi.mock('@ui/layout/container/Container', () => ({

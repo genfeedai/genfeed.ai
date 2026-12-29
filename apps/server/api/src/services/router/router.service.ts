@@ -3,7 +3,12 @@ import { ModelsService } from '@api/collections/models/services/models.service';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { RetiredModelException } from '@api/helpers/exceptions/retired-model/retired-model.exception';
+import {
+  getAutoVideoDefault,
+  resolveAutoVideoResolution,
+} from '@api/services/router/auto-video-default.util';
 import type {
+  GenerationChoiceRequest,
   ModelRecommendation,
   ModelResolution,
   ModelResolutionRequest,
@@ -15,6 +20,7 @@ import {
   type RankedModel,
   rankModels,
   readNumericCost,
+  restrictToVideoSettings,
 } from '@api/services/router/model-score.util';
 import { resolveModelStrengths } from '@api/services/router/model-strengths.util';
 import { analyzePrompt } from '@api/services/router/prompt-analysis.util';
@@ -30,13 +36,24 @@ import {
   NO_OUTCOMES,
   RoutingSignalsService,
 } from '@api/services/router/routing-signals.service';
+import { VideoLengthUnavailableException } from '@api/services/router/video-length-unavailable.exception';
 import { ModelCategory, ModelLifecycle } from '@genfeedai/contracts';
 import {
+  canRunWithImageInput,
+  canWriteText,
   DEFAULT_CONTEXT_EMBEDDING_MODEL,
+  GENERATION_CHOICE_TYPES,
+  type GenerationChoiceModel,
   getModelMaxReferences,
   hasEndFrame,
   hasNativeExtend,
   hasSourceVideoEdit,
+  isModelChoiceType,
+  isRetiredGenerationModel,
+  isSavedChoice,
+  type ModelChoiceType,
+  readSavedChoice,
+  resolveGenerationChoice,
 } from '@genfeedai/contracts/constants';
 import { describeAutoModelChoice } from '@genfeedai/contracts/interfaces';
 import {
@@ -44,6 +61,7 @@ import {
   quoteModelBillablePricing,
 } from '@genfeedai/pricing';
 import { LoggerService } from '@libs/logger/logger.service';
+import { BrandGuardedMap } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import {
   ForbiddenException,
@@ -51,6 +69,40 @@ import {
   Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
+
+const MODEL_CHOICE_CATEGORIES = {
+  avatar: ModelCategory.AVATAR,
+  conversation: ModelCategory.TEXT,
+  image: ModelCategory.IMAGE,
+  video: ModelCategory.VIDEO,
+  voice: ModelCategory.VOICE,
+} as const satisfies Record<ModelChoiceType, ModelCategory>;
+
+function findChoiceType(category: ModelCategory): ModelChoiceType | undefined {
+  return GENERATION_CHOICE_TYPES.filter(isModelChoiceType).find(
+    (type) => MODEL_CHOICE_CATEGORIES[type] === category,
+  );
+}
+
+/** The registry facts a choice is resolved from, as clients receive them. */
+function toChoiceModel(model: ModelDocument): GenerationChoiceModel {
+  return {
+    cost: model.cost,
+    createdAt: new Date(model.createdAt).toISOString(),
+    isActive: model.isActive,
+    isDefault: model.isDefault,
+    isDiscovered: model.isDiscovered,
+    isFree: model.isFree,
+    isHighlighted: model.isHighlighted,
+    isReferencesMandatory: model.isReferencesMandatory ?? undefined,
+    key: model.key,
+    lifecycle: model.lifecycle as GenerationChoiceModel['lifecycle'],
+    qualityTier: model.qualityTier as GenerationChoiceModel['qualityTier'],
+    recommendedFor: model.recommendedFor,
+    reviewStatus: model.reviewStatus as GenerationChoiceModel['reviewStatus'],
+    trainingId: model.trainingId ?? undefined,
+  };
+}
 
 type BillablePricingProfileResult = Awaited<
   ReturnType<ModelsService['findBillablePricingProfile']>
@@ -88,9 +140,10 @@ export class RouterService {
     medium: 2,
   };
 
-  private readonly usableModelsCache: RouterCache<ModelDocument[]> = new Map();
+  private readonly usableModelsCache: RouterCache<ModelDocument[]> =
+    new BrandGuardedMap();
   private readonly pricingProfileCache: RouterCache<BillablePricingProfileResult> =
-    new Map();
+    new BrandGuardedMap();
 
   constructor(
     private readonly logger: LoggerService,
@@ -165,6 +218,7 @@ export class RouterService {
       (model) =>
         (!model.organizationId || model.organizationId === organizationId) &&
         model.isFree !== true &&
+        (category !== ModelCategory.TEXT || canWriteText(model)) &&
         readNumericCost(model) !== null &&
         (!model.isDiscovered || model.reviewStatus === 'approved'),
     );
@@ -201,14 +255,15 @@ export class RouterService {
   }
 
   private async resolveExplicitCandidate(
-    candidates: Array<string | null | undefined> | undefined,
-    category: ModelCategory,
-    organizationId?: string,
-    recommendedModels: ModelDocument[] = [],
-    eligibleModelKeys?: readonly string[],
-  ): Promise<string | undefined> {
-    for (const candidate of candidates ?? []) {
-      const key = this.readString(candidate);
+    request: ModelResolutionRequest,
+    recommendedModels: ModelDocument[],
+  ): Promise<Pick<ModelResolution, 'candidate' | 'key'> | undefined> {
+    const { candidates, category, eligibleModelKeys, organizationId } = request;
+    for (const value of candidates ?? []) {
+      const candidate = this.readString(value);
+      const key = isSavedChoice(candidate)
+        ? await this.resolveSavedChoice(candidate, request)
+        : candidate;
       if (!key) continue;
 
       const model =
@@ -219,10 +274,11 @@ export class RouterService {
       // An explicit choice of a retired model stops here. It is never swapped
       // for another model; the user picks a new one.
       if (
-        model?.lifecycle === ModelLifecycle.RETIRED &&
-        model.category === category
+        isRetiredGenerationModel(key) ||
+        (model?.lifecycle === ModelLifecycle.RETIRED &&
+          model.category === category)
       ) {
-        throw new RetiredModelException(key, model.label);
+        throw new RetiredModelException(key, model?.label);
       }
 
       // A candidate outside the caller's eligible set is passed over, but only
@@ -231,10 +287,22 @@ export class RouterService {
       if (eligibleModelKeys && !eligibleModelKeys.includes(key)) continue;
 
       if (model?.isActive && model.category === category) {
-        return String(model.key);
+        return { candidate, key: String(model.key) };
       }
     }
     return undefined;
+  }
+
+  /** A choice with no model here is passed over for the next saved default. */
+  private async resolveSavedChoice(
+    candidate: string | undefined,
+    { category, ...request }: ModelResolutionRequest,
+  ): Promise<string | undefined> {
+    const type = findChoiceType(category);
+    const choiceId = type ? readSavedChoice(type, candidate) : undefined;
+    return type && choiceId
+      ? this.resolveGenerationChoice(type, choiceId, request)
+      : undefined;
   }
 
   private async findVisibleModel(
@@ -379,15 +447,9 @@ export class RouterService {
         )
       : usable;
 
-    const candidate = await this.resolveExplicitCandidate(
-      request.candidates,
-      request.category,
-      request.organizationId,
-      models,
-      request.eligibleModelKeys,
-    );
-    if (candidate) {
-      return { key: candidate, source: 'candidate' };
+    const preferred = await this.resolveExplicitCandidate(request, models);
+    if (preferred) {
+      return { ...preferred, source: 'candidate' };
     }
 
     const registryDefault = models.find(
@@ -405,6 +467,36 @@ export class RouterService {
     throw new NotFoundException(
       `No Recommended models available for category ${request.category}`,
     );
+  }
+
+  /**
+   * The model a choice such as Draft or HD runs today. It reads the same rule
+   * and the same models as the picker, so the model shown is the one that runs.
+   * Undefined when the organization has no recommended model for the choice.
+   */
+  public async resolveGenerationChoice(
+    type: ModelChoiceType,
+    choiceId: string,
+    request: GenerationChoiceRequest,
+  ): Promise<string | undefined> {
+    const models = await this.restrictToEnabledModels(
+      await this.getUsableModels(
+        MODEL_CHOICE_CATEGORIES[type],
+        request.organizationId,
+      ),
+      request.organizationId,
+    );
+    return resolveGenerationChoice(
+      type,
+      choiceId,
+      models
+        .filter(
+          (model) =>
+            request.eligibleModelKeys?.includes(String(model.key)) ?? true,
+        )
+        .map(toChoiceModel),
+      { hasImageInput: request.hasImageInput ?? false },
+    )?.key;
   }
 
   private getAlternatives(
@@ -481,6 +573,8 @@ export class RouterService {
           (options.eligibleModelKeys === undefined ||
             options.eligibleModelKeys.includes(model.key)) &&
           !options.excludedModelKeys?.includes(model.key) &&
+          (options.hasImageInput === undefined ||
+            canRunWithImageInput(model, options.hasImageInput)) &&
           (!options.requiresEndFrame || hasEndFrame(model.key)) &&
           (!requiresEdit || hasSourceVideoEdit(model.key)) &&
           (!requiresNativeExtend || hasNativeExtend(model.key)) &&
@@ -499,8 +593,13 @@ export class RouterService {
       const nativeExtendModels = isExtendTask
         ? quotableModels.filter((model) => hasNativeExtend(model.key))
         : [];
-      const models =
+      const candidates =
         nativeExtendModels.length > 0 ? nativeExtendModels : quotableModels;
+      const autoResolution = resolveAutoVideoResolution(candidates, options);
+      const models = restrictToVideoSettings(candidates, {
+        ...options,
+        resolution: options.resolution ?? autoResolution,
+      });
       const eligibleModels = baseEligibleModels;
 
       if (eligibleModels.length > 0 && models.length === 0) {
@@ -520,7 +619,13 @@ export class RouterService {
         );
       }
 
-      const ranked = rankModels(models, analysis, options, outcomes);
+      const ranked = rankModels(
+        models,
+        analysis,
+        options,
+        outcomes,
+        getAutoVideoDefault(options)?.modelKey,
+      );
       const [chosen, ...runnersUp] = ranked;
       this.logger.debug('Model scoring results', {
         category: options.category,
@@ -559,6 +664,7 @@ export class RouterService {
           provider: this.requireString(selectedModel.provider, 'provider'),
         },
         reason: describeAutoModelChoice(autoModel),
+        ...(autoResolution ? { resolution: autoResolution } : {}),
         selectedModel: selectedModelKey,
       };
 
@@ -571,6 +677,8 @@ export class RouterService {
 
       return recommendation;
     } catch (error: unknown) {
+      // The request asked for more than any model makes; nothing is broken.
+      if (error instanceof VideoLengthUnavailableException) throw error;
       this.logger.error(`${url} error`, {
         context: {
           category: options.category,

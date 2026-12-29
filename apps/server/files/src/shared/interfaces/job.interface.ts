@@ -42,21 +42,6 @@ export interface ImageJobData extends BaseJobData {
 export interface FileJobData extends BaseJobData {
   params: FileProcessingParams;
   url?: string;
-  filePath?: string;
-  delay?: number;
-}
-
-export interface TaskProcessingConfig {
-  s3Key?: string;
-  captionContent?: string;
-  captionLanguage?: string;
-  orientation?: 'portrait' | 'landscape' | 'square';
-  aspectRatio?: string;
-  resolution?: string;
-  width?: number;
-  height?: number;
-  duration?: number;
-  count?: number;
 }
 
 export interface YoutubeCredential {
@@ -122,6 +107,10 @@ export interface VideoProcessingParams {
   sourceIds?: string[];
   sourceStorageKeys?: string[];
   normalizeClips?: boolean;
+  /**
+   * The caller reads the stored object by key: the job keeps no local output
+   * and reports no `outputPath`. Merge, captions, portrait and editor renders.
+   */
   isPersistedOutputOnly?: boolean;
   isCaptionsEnabled?: boolean;
   isResizeEnabled?: boolean;
@@ -187,12 +176,10 @@ export interface VideoProcessingParams {
   fps?: number;
   quality?: number;
 
-  // Frame extraction params
-  outputDir?: string;
-  frameCount?: number;
+  // Reference frame extraction params
   timestamps?: number[];
 
-  // Video metadata params
+  // Hook remix params
   videoPath?: string;
 }
 
@@ -227,19 +214,9 @@ export interface ImageProcessingParams {
   inputType?: string;
   videoFile?: string;
 
-  // Resize params
+  // Output size params
   width?: number;
   height?: number;
-  quality?: number;
-}
-
-export interface FileFrame {
-  image?: string;
-  voice?: string;
-  imageToVideo?: string;
-  duration: number;
-  overlayText?: string;
-  voiceText: string;
 }
 
 export interface FileProcessingParams {
@@ -249,34 +226,6 @@ export interface FileProcessingParams {
   url?: string;
   type?: string;
   index?: number;
-
-  // Prepare files params
-  frames?: FileFrame[];
-  musicId?: string;
-
-  // Cleanup params
-  isDeleteOutputEnabled?: boolean;
-  tempDirs?: string[];
-
-  // S3 upload params
-  filePath?: string;
-  s3Key?: string;
-  contentType?: string;
-
-  // Watermark params
-  watermarkText?: string;
-  dimensions?: { width: number; height: number };
-
-  // Clips params
-  clipDuration?: number;
-  clipCount?: number;
-
-  // Captions overlay params
-  captions?: Array<{
-    duration: number;
-    voiceText: string;
-    overlayText?: string;
-  }>;
 }
 
 export interface JobProgress {

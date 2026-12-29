@@ -1,6 +1,10 @@
 'use client';
 
-import { hasSourceDerivedAspect } from '@genfeedai/contracts/constants';
+import {
+  getUsageCostNotice,
+  hasSourceDerivedAspect,
+  MODEL_KEYS,
+} from '@genfeedai/contracts/constants';
 import { AgentGenerationQuoteUnavailableReason } from '@genfeedai/contracts/interfaces';
 import type { AgentGenerationQuote } from '@genfeedai/contracts/interfaces/ai/agent-generation-quote.interface';
 import type { StudioSubmitOptions } from '@genfeedai/contracts/interfaces/studio/studio-playground.interface';
@@ -11,6 +15,7 @@ import { NotificationsService } from '@services/core/notifications.service';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { StudioSpendQuoteInput } from '@/features/studio/props/studio-playground.props';
+import { useTopbarBalances } from '@/hooks/data/billing/use-topbar-balances/use-topbar-balances';
 
 type SpendApproval = (options?: StudioSubmitOptions) => void;
 
@@ -19,8 +24,7 @@ export interface UseStudioSpendQuoteReturn {
    * Prices the generation with the server quote that admission charges, then
    * calls `onSubmit`; a price the server cannot confirm submits nothing. An
    * Auto choice is priced at the model it resolves to, that model is handed to
-   * `onSubmit` so the submit does not route a second time, and a toast says
-   * which model Auto chose and what it costs.
+   * `onSubmit` so the submit does not route a second time.
    */
   quoteSpend: (input: StudioSpendQuoteInput, onSubmit: SpendApproval) => void;
   /** True while the price is being fetched, before the generation submits. */
@@ -38,6 +42,8 @@ export function useStudioSpendQuote(): UseStudioSpendQuoteReturn {
   const translateReason = useTranslations(
     'pages.studioPlayground.summary.estimateReasons',
   );
+  const translateCostNote = useTranslations('ui.usageCostNote');
+  const { genfeedBalance } = useTopbarBalances();
   const getRouterService = useAuthedService((token: string) =>
     RouterService.getInstance(token),
   );
@@ -80,23 +86,28 @@ export function useStudioSpendQuote(): UseStudioSpendQuoteReturn {
     [notificationsService, translate, translateReason],
   );
 
-  // The Generate button already shows the price of a chosen model; only the
-  // source-sized note and the model Auto picked need saying.
-  const announce = useCallback(
-    (details: { credits?: number; modelKey?: string; modelLabel?: string }) => {
-      if (details.modelLabel && details.credits !== undefined) {
-        notificationsService.info(
-          translate('autoChose', {
-            credits: details.credits,
-            model: details.modelLabel,
-          }),
-        );
-      }
-      if (details.modelKey && hasSourceDerivedAspect(details.modelKey)) {
+  // Auto's own choice goes unsaid; only a result sized unlike the request does not.
+  const announceSourceAspect = useCallback(
+    (modelKey?: string) => {
+      if (modelKey && hasSourceDerivedAspect(modelKey)) {
         notificationsService.info(translate('sourceAspectNote'));
       }
     },
     [notificationsService, translate],
+  );
+
+  // An Auto price is only known once the model is picked, so a large one is
+  // named here instead of beside the button.
+  const announceLargeSpend = useCallback(
+    (credits: number) => {
+      const notice = getUsageCostNotice(credits, genfeedBalance);
+      if (notice?.kind === 'large') {
+        notificationsService.info(
+          translateCostNote('large', { percent: notice.percent }),
+        );
+      }
+    },
+    [genfeedBalance, notificationsService, translateCostNote],
   );
 
   const quoteSpend = useCallback(
@@ -105,9 +116,14 @@ export function useStudioSpendQuote(): UseStudioSpendQuoteReturn {
       if (isQuotingRef.current) return;
       if (source.kind === 'unpriced' || source.kind === 'known') {
         if (source.kind === 'known' && !source.isByok && source.credits > 0) {
-          announce({ modelKey });
+          announceSourceAspect(modelKey);
         }
-        onSubmit();
+        if (
+          source.kind === 'known' &&
+          modelKey === MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B
+        ) {
+          onSubmit({ maximumImageCredits: source.isByok ? 0 : source.credits });
+        } else onSubmit();
         return;
       }
 
@@ -157,6 +173,10 @@ export function useStudioSpendQuote(): UseStudioSpendQuoteReturn {
             typeof quote.credits !== 'number' ||
             !Number.isFinite(quote.credits)
           ) {
+            if (quote.unavailableDetail) {
+              notificationsService.error(quote.unavailableDetail);
+              return;
+            }
             reportUnavailable(readReason(quote), {
               key: quote.modelKey ?? pinnedModelKey ?? modelKey,
               models,
@@ -164,16 +184,17 @@ export function useStudioSpendQuote(): UseStudioSpendQuoteReturn {
             return;
           }
           if (quote.credits > 0) {
-            announce({
-              credits: quote.credits,
-              modelKey: pinnedModelKey ?? modelKey,
-              modelLabel: pinnedModelKey
-                ? (models.find((model) => model.key === pinnedModelKey)
-                    ?.label ?? pinnedModelKey)
-                : undefined,
-            });
+            announceSourceAspect(pinnedModelKey ?? modelKey);
           }
-          onSubmit(pinnedModelKey ? { pinnedModelKey } : undefined);
+          if (pinnedModelKey) {
+            announceLargeSpend(quote.credits);
+          }
+          if (
+            pinnedModelKey ===
+            MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B
+          )
+            onSubmit({ pinnedModelKey, maximumImageCredits: quote.credits });
+          else onSubmit(pinnedModelKey ? { pinnedModelKey } : undefined);
         } catch (error: unknown) {
           if (controller.signal.aborted) return;
           logger.error('Studio generation price check failed', error);
@@ -186,7 +207,13 @@ export function useStudioSpendQuote(): UseStudioSpendQuoteReturn {
         }
       })();
     },
-    [announce, getRouterService, reportUnavailable],
+    [
+      announceLargeSpend,
+      announceSourceAspect,
+      getRouterService,
+      notificationsService,
+      reportUnavailable,
+    ],
   );
 
   return { isQuoting, quoteSpend };

@@ -1,10 +1,12 @@
+import { ModuleSwitchedOffException } from '@api/common/organization-modules/module-access-denial.util';
 import type { TrendRefreshHealth } from '@genfeedai/contracts/interfaces';
-import { HttpException, NotFoundException } from '@nestjs/common';
+import { HttpException } from '@nestjs/common';
 import {
   HEALTH_LOOKUP_CONCURRENCY,
   type PendingIngestionAlert,
   TrendIngestionHealthService,
 } from '@workers/services/trend-ingestion-health.service';
+import { pagedDelegate } from '@workers/testing/paged-delegate';
 
 type Digest = {
   deduplicationKey: string;
@@ -410,6 +412,28 @@ describe('TrendIngestionHealthService', () => {
       ).toHaveLength(2);
     },
   );
+  it('reads connected credentials in bounded pages and checks a tenant on a later page', async () => {
+    const { service, health, prisma } = setup();
+    const credentials = pagedDelegate(
+      Array.from({ length: 150 }, (_, index) => ({
+        createdAt: enrollment,
+        id: `credential-${String(index).padStart(3, '0')}`,
+        organizationId: `org-${String(index).padStart(3, '0')}`,
+        platform: 'YOUTUBE',
+      })),
+      'id',
+    );
+    prisma.credential.findMany.mockImplementation(credentials.findMany);
+
+    await service.checkMissedWindows(new Date('2026-09-29T00:15:00.000Z'));
+
+    expect(credentials.pageSizes).toEqual([100, 50]);
+    expect(health.getHealth).toHaveBeenCalledWith({
+      organizationId: 'org-149',
+      platform: 'youtube',
+    });
+  });
+
   it('does not let healthy global fallbacks conceal missed connected-provider windows', async () => {
     const { service, health, prisma, events, recorder } = setup();
     prisma.credential.findMany.mockResolvedValue([
@@ -451,7 +475,11 @@ describe('TrendIngestionHealthService', () => {
   );
   it.each([
     ['has no paid Discovery', subscriptionRequired, 0],
-    ['has Discovery switched off', new NotFoundException(), 0],
+    [
+      'has Discovery switched off',
+      new ModuleSwitchedOffException('discovery'),
+      0,
+    ],
     [
       'could not have its access verified',
       new HttpException(

@@ -1,4 +1,14 @@
 import { ActivitiesService } from '@api/collections/activities/services/activities.service';
+import {
+  at,
+  charge,
+  chargeRow,
+  generationRow,
+  paidFor,
+  type Row,
+  table,
+  video,
+} from '@api/collections/activities/utils/activity-feed.fixture';
 import { GENERATION_INGREDIENT_SELECT } from '@api/collections/activities/utils/generation-ingredient.select';
 import { expectCloudGuardPasses } from '@api/shared/testing/cloud-guard-assertions';
 import {
@@ -10,7 +20,20 @@ import {
   IngredientCategory,
   IngredientStatus,
 } from '@genfeedai/contracts';
-import { runWithTenantContext } from '@libs/prisma/tenant-context';
+import {
+  getTenantContext,
+  runWithTenantContext,
+} from '@libs/prisma/tenant-context';
+
+/** A client whose transactions run on the same tables. */
+function withTransaction<T extends object>(tables: T) {
+  const client = {
+    ...tables,
+    $executeRaw: async () => 0,
+    $transaction: async (work: (tx: unknown) => unknown) => await work(client),
+  };
+  return client;
+}
 
 describe('ActivitiesService action origin', () => {
   const logger = {
@@ -22,11 +45,15 @@ describe('ActivitiesService action origin', () => {
   function makeService() {
     const activity = {
       findFirst: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
       update: vi.fn(),
     };
     return {
       activity,
-      service: new ActivitiesService({ activity } as never, logger as never),
+      service: new ActivitiesService(
+        withTransaction({ activity }) as never,
+        logger as never,
+      ),
     };
   }
 
@@ -100,7 +127,11 @@ describe('ActivitiesService action origin', () => {
 
 describe('ActivitiesService tenant-scoped patch', () => {
   it('resolves the patch pre-read under the request tenant', async () => {
-    const activity = { findFirst: vi.fn(), update: vi.fn() };
+    const activity = {
+      findFirst: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
+      update: vi.fn(),
+    };
     const row = {
       action: ActivityKey.POST_PUBLISHED,
       createdAt: new Date(),
@@ -113,7 +144,7 @@ describe('ActivitiesService tenant-scoped patch', () => {
     activity.findFirst.mockResolvedValue(row);
     activity.update.mockResolvedValue(row);
     const service = new ActivitiesService(
-      { activity } as never,
+      withTransaction({ activity }) as never,
       { debug: vi.fn(), error: vi.fn(), warn: vi.fn() } as never,
     );
 
@@ -127,6 +158,7 @@ describe('ActivitiesService tenant-scoped patch', () => {
       }),
     );
     expectCloudGuardPasses('Activity', 'findFirst', activity.findFirst);
+    expectCloudGuardPasses('Activity', 'findMany', activity.findMany);
   });
 });
 
@@ -145,8 +177,8 @@ describe('ActivitiesService batched writes', () => {
       ),
       updateMany: vi.fn().mockResolvedValue({ count: 0 }),
     };
-    const $transaction = vi.fn((operations: Promise<unknown>[]) =>
-      Promise.all(operations),
+    const $transaction = vi.fn(async (work: (tx: unknown) => unknown) =>
+      work({ activity }),
     );
     return {
       $transaction,
@@ -193,7 +225,14 @@ describe('ActivitiesService batched writes', () => {
 
       expect(activity.findMany).toHaveBeenCalledTimes(1);
       expect(activity.findMany).toHaveBeenCalledWith({
-        select: { data: true, id: true },
+        select: {
+          action: true,
+          data: true,
+          entityId: true,
+          entityModel: true,
+          id: true,
+          organizationId: true,
+        },
         where: {
           id: { in: ['activity-1', 'activity-2', 'activity-foreign'] },
           isDeleted: false,
@@ -207,7 +246,7 @@ describe('ActivitiesService batched writes', () => {
     });
 
     it('collapses a flag-only change to one updateMany', async () => {
-      const { $transaction, activity, service } = makeService();
+      const { activity, service } = makeService();
       activity.findMany.mockResolvedValue([
         { data: {}, id: 'activity-1' },
         { data: {}, id: 'activity-2' },
@@ -229,7 +268,7 @@ describe('ActivitiesService batched writes', () => {
           OR: [{ userId: 'user-1' }, { organizationId: 'org-1' }],
         },
       });
-      expect($transaction).not.toHaveBeenCalled();
+      expect(activity.update).not.toHaveBeenCalled();
     });
 
     it('merges isRead into existing data inside a single transaction', async () => {
@@ -519,36 +558,14 @@ describe('ActivitiesService charge outputs', () => {
 });
 
 describe('ActivitiesService unread count', () => {
-  type Row = {
-    data: Record<string, unknown> | null;
-    isDeleted: boolean;
-    organizationId: string;
-  };
-  type Where = {
-    data?: { equals: boolean; path: string[] };
-    isDeleted?: boolean;
-    organizationId?: string;
-  };
-
   function makeService(rows: Row[]) {
-    const activity = {
-      count: async ({ where }: { where: Where }) =>
-        rows.filter(
-          (row) =>
-            row.isDeleted === (where.isDeleted ?? false) &&
-            row.organizationId === where.organizationId &&
-            (where.data === undefined ||
-              row.data?.[where.data.path[0]] === where.data.equals),
-        ).length,
-      findFirst: async () => {
-        throw new Error('unread count must not read activity rows');
-      },
-      findMany: async () => {
-        throw new Error('unread count must not read activity rows');
-      },
-    };
+    const stored = rows.map((row, index) => ({
+      foldedIntoId: null,
+      id: `row-${index}`,
+      ...row,
+    }));
     return new ActivitiesService(
-      { activity } as never,
+      { activity: table(stored) } as never,
       { debug: vi.fn(), error: vi.fn() } as never,
     );
   }
@@ -576,5 +593,203 @@ describe('ActivitiesService unread count', () => {
     await expect(
       service.countUnread({ isDeleted: false, organizationId: 'org-1' }),
     ).resolves.toBe(0);
+  });
+
+  it('counts a read row once while a row it stands for is unread', async () => {
+    const scope = { isDeleted: false, organizationId: 'org-1' };
+    const service = makeService([
+      { ...scope, data: { isRead: true }, id: 'generation' },
+      ...['charge-1', 'charge-2'].map((id) => ({
+        ...scope,
+        data: {},
+        foldedIntoId: 'generation',
+        id,
+      })),
+    ]);
+
+    await expect(
+      service.countUnread({ ...scope, foldedIntoId: null }),
+    ).resolves.toBe(1);
+  });
+});
+
+describe('ActivitiesService writes to a row that stands for others', () => {
+  const MEMBER = { organizationId: 'org-1', userId: 'user-1' };
+
+  /** A video in `organizationId` generated twice; the newest row stands. */
+  function makeFeed(organizationId = 'org-1', data: Row = {}) {
+    const own = { organizationId };
+    const asset = video('video-1', own);
+    const owned = { ...own, data, userId: 'user-1' };
+    const rows = [
+      generationRow(asset, { ...owned, createdAt: at(1), id: 'older' }),
+      generationRow(asset, { ...owned, createdAt: at(3), id: 'newer' }),
+      chargeRow('tx', { ...owned, foldedIntoId: 'newer' }),
+    ] as unknown as Row[];
+    const activity = table(rows);
+    const spied = {
+      ...activity,
+      findFirst: vi.fn(activity.findFirst),
+      findMany: vi.fn(activity.findMany),
+      update: vi.fn(activity.update),
+      updateMany: vi.fn(activity.updateMany),
+    };
+    const prisma = withTransaction({
+      activity: spied,
+      creditTransaction: table([
+        charge('tx', 78, { ...own, ...paidFor('video-1') }),
+      ]),
+      ingredient: table([asset]),
+    });
+    const service = new ActivitiesService(
+      prisma as never,
+      { debug: vi.fn(), error: vi.fn(), warn: vi.fn() } as never,
+    );
+    const stored = (id: string) => rows.find((row) => row.id === id);
+    const asMember = <T>(work: () => Promise<T>) =>
+      runWithTenantContext({ organizationId: 'org-1' }, work);
+    return { activity: spied, asMember, service, stored };
+  }
+
+  it.each<[string, Row]>([
+    ['is deleted', { isDeleted: true }],
+    ['moves to another asset', { entityId: 'video-2' }],
+    ['stops being a generation', { key: ActivityKey.POST_PUBLISHED }],
+  ])('hands its charge to the next row when one %s', async (_name, change) => {
+    const { asMember, service, stored } = makeFeed();
+
+    await asMember(() => service.patch('newer', change));
+
+    expect(stored('charge-tx')?.foldedIntoId).toBe('older');
+  });
+
+  it('marks its charge read and keeps what else the charge stored', async () => {
+    const provenance = {
+      generationEntry: 'agent',
+      isConfirmedInConversation: true,
+      origin: ActionOrigin.MCP,
+      youtubeApprovalId: 'approval-1',
+    };
+    const { asMember, service, stored } = makeFeed('org-1', provenance);
+
+    await asMember(() => service.patch('newer', { isRead: true }));
+
+    expect(stored('charge-tx')?.data).toEqual({ ...provenance, isRead: true });
+  });
+
+  it('keeps every stored key when a list is marked read', async () => {
+    const provenance = { generationEntry: 'agent', youtubeApprovalId: 'a-1' };
+    const { asMember, service, stored } = makeFeed('org-1', provenance);
+
+    await asMember(() =>
+      service.bulkUpdateScoped({ ids: ['newer'], isRead: true, ...MEMBER }),
+    );
+
+    for (const id of ['newer', 'charge-tx'])
+      expect(stored(id)?.data).toEqual({ ...provenance, isRead: true });
+    expect(stored('older')?.data).toEqual(provenance);
+  });
+
+  it("marks the charge of the user's own row in another organization", async () => {
+    const { activity, asMember, service, stored } = makeFeed('org-2');
+
+    await asMember(() =>
+      service.bulkUpdateScoped({ ids: ['newer'], isRead: true, ...MEMBER }),
+    );
+
+    expect(stored('charge-tx')?.data).toEqual({ isRead: true });
+    await asMember(async () => {
+      expectCloudGuardPasses('Activity', 'findMany', activity.findMany);
+      expectCloudGuardPasses('Activity', 'update', activity.update);
+    });
+  });
+
+  it("leaves a colleague's charge in another organization unread", async () => {
+    const { asMember, service, stored } = makeFeed('org-2');
+    Object.assign(stored('charge-tx') ?? {}, { userId: 'user-2' });
+
+    await asMember(() =>
+      service.bulkUpdateScoped({ ids: ['newer'], isRead: true, ...MEMBER }),
+    );
+
+    expect(stored('newer')?.data).toEqual({ isRead: true });
+    expect(stored('charge-tx')?.data).toEqual({});
+  });
+
+  it('refolds a deleted row under its own organization', async () => {
+    const { activity, asMember, service, stored } = makeFeed('org-2');
+    const scopes: unknown[] = [];
+    const findFirst = activity.findFirst.getMockImplementation();
+    activity.findFirst.mockImplementation(async (args) => {
+      scopes.push([
+        getTenantContext()?.organizationId,
+        args.where?.organizationId,
+      ]);
+      return (await findFirst?.(args)) ?? null;
+    });
+
+    await asMember(() =>
+      service.bulkUpdateScoped({ ids: ['newer'], isDeleted: true, ...MEMBER }),
+    );
+
+    expect(stored('charge-tx')?.foldedIntoId).toBe('older');
+    expect(scopes).toEqual([['org-2', 'org-2']]);
+  });
+});
+
+describe('ActivitiesService failed upscales and reframes', () => {
+  const upscale = video('upscale', { category: 'IMAGE', status: 'FAILED' });
+  const image = video('image', { category: 'IMAGE', status: 'FAILED' });
+  /** The upscale's own row, the second one it used to get, and a plain image. */
+  const rows = () =>
+    [
+      generationRow(
+        upscale,
+        { id: 'own' },
+        ActivityKey.IMAGE_UPSCALE_PROCESSING,
+      ),
+      generationRow(
+        upscale,
+        { createdAt: at(3), id: 'second' },
+        ActivityKey.IMAGE_FAILED,
+      ),
+      generationRow(image, { id: 'image' }, ActivityKey.IMAGE_FAILED),
+    ] as unknown as Row[];
+  const makeService = (stored: Row[]) =>
+    new ActivitiesService(
+      {
+        activity: table(stored),
+        ingredient: table([upscale, image]),
+      } as never,
+      { debug: vi.fn(), error: vi.fn(), warn: vi.fn() } as never,
+    );
+  const asMember = <T>(work: () => Promise<T>) =>
+    runWithTenantContext({ organizationId: 'org-1' }, work);
+  const where = { isDeleted: false, organizationId: 'org-1' };
+
+  it('lists and counts one failure once', async () => {
+    const service = makeService(rows());
+
+    const { docs, totalDocs } = await asMember(() =>
+      service.findAll({ where }, { limit: 10, page: 1 }),
+    );
+
+    expect(docs.map(({ id, key }) => [id, key])).toEqual([
+      ['own', ActivityKey.IMAGE_UPSCALE_FAILED],
+      ['image', ActivityKey.IMAGE_FAILED],
+    ]);
+    expect(totalDocs).toBe(2);
+    expect(await asMember(() => service.countUnread(where))).toBe(2);
+  });
+
+  it('finds the row a failure settles on, inside its organization', async () => {
+    const [own] = rows();
+    const service = makeService([own as Row]);
+
+    expect(await service.findFailableGeneration('upscale', 'org-1')).toEqual(
+      expect.objectContaining({ id: 'own' }),
+    );
+    expect(await service.findFailableGeneration('upscale', 'org-2')).toBeNull();
+    expect(await service.findFailableGeneration('image', 'org-1')).toBeNull();
   });
 });

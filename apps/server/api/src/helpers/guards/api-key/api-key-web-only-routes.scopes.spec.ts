@@ -185,11 +185,6 @@ const ADMIN_ROUTES: readonly ScopedRoute[] = [
     PublicYoutubeLongFormController.prototype.createAuthenticated,
   ],
   [
-    'POST /youtube-long-form/:artifactId/source-library',
-    PublicYoutubeLongFormController,
-    PublicYoutubeLongFormController.prototype.promoteSource,
-  ],
-  [
     'POST /marketplace-installs/:listingId',
     MarketplaceInstallController,
     MarketplaceInstallController.prototype.install,

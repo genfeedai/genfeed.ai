@@ -11,7 +11,7 @@ export default function WorkflowOpenAction({
   openHref,
   workflow,
 }: Pick<WorkflowLibraryItemProps, 'openHref' | 'workflow'>) {
-  const translate = useTranslations('common.automation.workflows.library');
+  const translate = useTranslations('pages.automation.workflows.library');
   const source =
     workflow.metadata?.sourceTemplateId ??
     getSystemWorkflowMetadata(workflow.metadata)?.canonicalId;

@@ -1,3 +1,7 @@
+import {
+  assertPlatformAvailable,
+  withoutHiddenYoutube,
+} from '@api/action-origin/youtube-app-only.policy';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { toCredentialPlatform } from '@api/collections/credentials/utils/credential-platform.util';
 import { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
@@ -33,10 +37,13 @@ export class CredentialPublishingOperationsService {
   async getMentions(
     organizationId: string,
   ): Promise<{ mentions: CredentialMentionItem[] }> {
-    const credentials = await this.credentialsService.find({
-      isConnected: true,
-      organizationId,
-    });
+    const credentials = withoutHiddenYoutube(
+      await this.credentialsService.find({
+        isConnected: true,
+        organizationId,
+      }),
+      (credential) => credential.platform,
+    );
 
     const seen = new Set<string>();
     const mentions: CredentialMentionItem[] = [];
@@ -75,6 +82,8 @@ export class CredentialPublishingOperationsService {
         HttpStatus.NOT_FOUND,
       );
     }
+
+    assertPlatformAvailable(credential.platform);
 
     const organization = await this.organizationsService.findOne({
       id: organizationId,

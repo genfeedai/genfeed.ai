@@ -1,3 +1,4 @@
+import { hiddenYoutubePerformanceWhere } from '@api/action-origin/youtube-app-only.policy';
 import {
   computeVariantPerformanceScore,
   rankByScoreDesc,
@@ -127,7 +128,10 @@ export class VariationGroupScoringService {
     postIds: string[],
   ): Promise<PerformanceRow[]> {
     return (await this.prisma.contentPerformance.findMany({
-      where: scopedWhere(organizationId, { postId: { in: postIds } }),
+      where: scopedWhere(organizationId, {
+        postId: { in: postIds },
+        ...hiddenYoutubePerformanceWhere(),
+      }),
     })) as PerformanceRow[];
   }
 

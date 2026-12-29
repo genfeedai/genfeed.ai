@@ -1,45 +1,52 @@
 import { expect, type Page } from '@playwright/test';
+import { buildProtectedAppBootstrapPayload } from './api-interceptor';
 
 /**
- * Pick a model in Advanced mode. Auto delegates routing, so an explicit model
- * needs Advanced. The Auto/Advanced mode is one button at the start of the
- * prompt bar that names the current mode and switches to the other; Model,
- * Output, Look, Brand and Presets are chips (`GenerationSetupSectionChips`),
- * each opening only its own section.
+ * Sign in as someone who turned on "Choose models myself" in their settings.
+ * Without it the prompt bar shows no Model, Output, Look, Brand or Presets.
  */
-export async function selectAdvancedModel(
+export async function turnOnModelPicker(page: Page): Promise<void> {
+  await page.route('**/v1/auth/bootstrap**', (route) =>
+    route.fulfill({
+      json: buildProtectedAppBootstrapPayload({ isChoosingModels: true }),
+    }),
+  );
+}
+
+/**
+ * The Model chip asks for a result, not a model. An exact model sits under the
+ * closed "Use a specific model" line, which starts open when one is in use. A
+ * type without results, like image editing, lists its models straight away.
+ */
+export async function pickSpecificModel(
   page: Page,
   modelLabel: string,
 ): Promise<void> {
-  const mode = page.getByRole('button', { name: /^Setup mode: / });
-  await expect(mode).toBeVisible();
-  if ((await mode.getAttribute('aria-label')) === 'Setup mode: Auto') {
-    await mode.click();
-  }
-
   await page
     .getByTestId('generation-setup-section-chips')
     .getByRole('button', { name: 'Configure Model', exact: true })
     .click();
-  // Catalog models sit under their family row ("FLUX.3" with a model count);
-  // opening it lists the family's own models in a dialog named after the
-  // family. A model without a family is picked straight from the list.
-  const row = page.getByRole('option').filter({ hasText: modelLabel }).first();
-  await expect(row).toBeVisible();
-  await row.click();
-  const family = page.getByRole('dialog', { name: modelLabel });
-  const isFamily = await family
-    .waitFor({ state: 'visible', timeout: 2_000 })
-    .then(
-      () => true,
-      () => false,
-    );
-  if (isFamily) {
-    await family
-      .getByRole('option')
-      .filter({ has: page.getByText(modelLabel, { exact: true }) })
-      .click();
+  const dialog = page.getByRole('dialog', {
+    name: /^(What kind of |Choose a model)/,
+  });
+  const specificModel = dialog.getByRole('button', {
+    name: /^(Use a specific model|Specific model: )/,
+  });
+  await expect(
+    dialog.getByRole('button', { name: 'Done', exact: true }),
+  ).toBeVisible();
+  if (
+    (await specificModel.isVisible()) &&
+    (await specificModel.getAttribute('aria-expanded')) !== 'true'
+  ) {
+    await specificModel.click();
   }
+  await dialog
+    .getByRole('option')
+    .filter({ has: page.getByText(modelLabel, { exact: true }) })
+    .click();
+  await dialog.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
 }
 
 /**

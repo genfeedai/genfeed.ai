@@ -43,15 +43,11 @@ function Labelled({
 
 export function SourceRemixDraftView({
   isBusy,
-  model,
-  models,
   onEdit,
-  onModelChange,
   onQuote,
   run,
 }: SourceRemixDraftViewProps): ReactElement {
   const { output, target } = run.draft;
-  const isImage = output.kind === 'image';
   const isBlocked = run.readiness.state === 'blocked';
   return (
     <div className="space-y-3">
@@ -169,36 +165,13 @@ export function SourceRemixDraftView({
               </SelectContent>
             </Select>
           </Labelled>
-          <Labelled label="Image model">
-            <Select
-              disabled={isBusy || models.length === 0}
-              value={model}
-              onValueChange={onModelChange}
-            >
-              <SelectTrigger aria-label="Image model" size="sm">
-                <SelectValue placeholder="Choose a model" />
-              </SelectTrigger>
-              <SelectContent>
-                {models.map((item) => (
-                  <SelectItem key={item.key} value={item.key}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Labelled>
         </>
       ) : null}
-      <Button
-        isDisabled={isBusy || isBlocked || (isImage && !model)}
-        onClick={onQuote}
-        type="button"
-      >
-        {isBusy ? 'Working…' : 'Get a price'}
+      <Button isDisabled={isBusy || isBlocked} onClick={onQuote} type="button">
+        {isBusy ? 'Working…' : 'Review and generate'}
       </Button>
       <p className="text-xs text-muted-foreground">
-        A price is only a quote. Nothing is generated or charged until you
-        approve it.
+        Nothing is generated or charged until you approve it.
       </p>
     </div>
   );
@@ -215,10 +188,10 @@ export function SourceRemixQuoteView({
     return null;
   }
   return (
-    <section className="space-y-3" aria-label="Price">
+    <section className="space-y-3" aria-label="Approval">
       <p className="text-sm font-medium">{quoteSummary(quote)}</p>
       <p className="text-xs text-muted-foreground">
-        {`Model ${quote.model}. This price expires at ${formatShortDate(quote.expiresAt)}.`}
+        {`Approve before ${formatShortDate(quote.expiresAt)}, or review it again.`}
       </p>
       <div className="flex flex-wrap gap-2">
         <Button isDisabled={isBusy} onClick={onApprove} type="button">

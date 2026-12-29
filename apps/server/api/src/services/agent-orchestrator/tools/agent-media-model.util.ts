@@ -4,6 +4,8 @@ import type {
   MediaTask,
   MediaTaskModelService,
 } from '@api/services/router/media-task-model.service';
+import { MODEL_OUTPUT_CAPABILITIES } from '@genfeedai/contracts/constants';
+import { getVideoResolutionsByModel } from '@genfeedai/helpers/media/video-resolution/video-resolution.helper';
 import { isAutoStudioModelKey } from '@genfeedai/pricing';
 import { traced } from '@libs/tracing/traced';
 
@@ -26,6 +28,29 @@ export function readRequestedMediaModel(
 }
 
 /**
+ * The resolution an approved video was priced at. The run must ask for it: Auto
+ * can choose one that is not the model's default, and the approval refuses a
+ * different price. Undefined when the model takes no choice of resolution.
+ */
+export function readApprovedVideoResolution(
+  ctx: ToolExecutionContext,
+): string | undefined {
+  const quote = ctx.approvedGenerationQuote;
+  const approved = quote?.quantities.selectors?.resolution;
+  if (
+    quote?.provider === 'replicate' &&
+    !(quote.model in MODEL_OUTPUT_CAPABILITIES) &&
+    typeof approved === 'string'
+  )
+    return approved;
+  return quote
+    ? getVideoResolutionsByModel(quote.model).find(
+        ({ value }) => value === approved,
+      )?.value
+    : undefined;
+}
+
+/**
  * The member whose own default models apply to this call. Proactive, strategy
  * and scheduled runs act for the brand, so they follow no one's own choice.
  */
@@ -41,8 +66,9 @@ export function interactiveUserId(
 }
 
 /**
- * The model to send for a media task: the requested one, or the saved default
- * when the call names none. Undefined means Auto, so the router picks.
+ * The model to send for a media task: the requested one, or else the one picked
+ * in the conversation or saved as a default. Undefined means Auto, so the
+ * router picks.
  */
 export const resolveAgentMediaModel = traced(
   'resolveAgentMediaModel',
@@ -51,11 +77,14 @@ export const resolveAgentMediaModel = traced(
     task: MediaTask,
     ctx: ToolExecutionContext,
     requested: string | undefined,
+    hasImageInput = false,
   ): Promise<string | undefined> => {
     if (!requested)
       return mediaTaskModel.savedDefault(task, {
         brandId: ctx.brandId,
+        hasImageInput,
         organizationId: ctx.organizationId,
+        threadId: ctx.threadId,
         userId: interactiveUserId(ctx),
       });
     return isAutoStudioModelKey(requested.toLowerCase())

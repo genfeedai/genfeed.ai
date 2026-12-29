@@ -15,6 +15,7 @@ import {
   readControllerOwnedMigrationDatabaseUrl,
 } from '@api-test/helpers/controller-owned-migration-database';
 import { formatMigrationDeployDiagnostic } from '@api-test/helpers/migration-deploy-diagnostics';
+import { waitForBlockedSession } from '@api-test/helpers/wait-for-blocked-session';
 import Redis from 'ioredis';
 import { z } from 'zod';
 
@@ -2153,21 +2154,12 @@ export async function installLearningRuntimeBarrier(
         fixture.resources.schema,
         index,
       );
-      const deadline = Date.now() + 2000;
-      while (Date.now() < deadline) {
-        await fixture.database.observer.query(
-          'SELECT pg_stat_clear_snapshot()',
-        );
-        const row = await fixture.database.observer.query<{
-          pid: number;
-          query: string;
-        }>(
-          `SELECT pid,query FROM pg_stat_activity WHERE application_name=$1 AND $2::int=ANY(pg_blocking_pids(pid))`,
-          [applicationName, controlPid],
-        );
-        if (row.rows.length === 1) return row.rows[0];
-        await new Promise<void>((accept) => setImmediate(accept));
-      }
+      const blocked = await waitForBlockedSession(
+        fixture.database.observer,
+        applicationName,
+        controlPid,
+      );
+      if (blocked) return blocked;
       throw new Error(
         'Real PostgreSQL transaction did not reach the owned barrier',
       );
@@ -2195,22 +2187,12 @@ export async function waitLearningRuntimeContender(
   index: number,
   holderPid: number,
 ) {
-  const deadline = Date.now() + 2000;
-  while (Date.now() < deadline) {
-    await fixture.database.observer.query('SELECT pg_stat_clear_snapshot()');
-    const blocked = await fixture.database.observer.query<{
-      pid: number;
-      query: string;
-    }>(
-      `SELECT pid,query FROM pg_stat_activity WHERE application_name=$1 AND $2::int=ANY(pg_blocking_pids(pid))`,
-      [
-        learningRuntimeApplicationName(fixture.resources.schema, index),
-        holderPid,
-      ],
-    );
-    if (blocked.rows.length === 1) return blocked.rows[0];
-    await new Promise<void>((accept) => setImmediate(accept));
-  }
+  const blocked = await waitForBlockedSession(
+    fixture.database.observer,
+    learningRuntimeApplicationName(fixture.resources.schema, index),
+    holderPid,
+  );
+  if (blocked) return blocked;
   throw new Error('Real source contender did not block on the selected holder');
 }
 type LearningRuntimeApplicationSession = {

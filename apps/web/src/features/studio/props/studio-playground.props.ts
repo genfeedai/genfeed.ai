@@ -1,3 +1,4 @@
+import type { StudioCharacterMentionSubmitInput } from '@genfeedai/agent/types/mention.types';
 import type { SavedGenerationModel } from '@genfeedai/agent/utils/generation-model-choice.util';
 import type { IngredientFormat } from '@genfeedai/contracts';
 import type { SeasonalPreset } from '@genfeedai/contracts/constants/seasonal-presets.constant';
@@ -89,6 +90,8 @@ export interface StudioPlaygroundComposerProps {
   savedModelSource?: SavedGenerationModel['source'];
   /** Blocks before quote/spend confirmation when inline prompt validation fails. */
   isPromptInvalid?: boolean;
+  /** An image goes in with the prompt, so choices resolve to models that take one. */
+  hasImageInput?: boolean;
   isCrunRestoreBlocked?: boolean;
   crunQuote?: UseCrunGenerationQuoteReturn;
   crunReferenceCount?: number;
@@ -398,12 +401,12 @@ export interface StudioGenerationSummaryProps {
   label: string;
   crunQuote?: UseCrunGenerationQuoteReturn;
   estimate: StudioGenerationCostEstimate;
-  /** Auto mode: the routed model is unknown, so only the balance is shown. */
+  /** Auto mode: the routed model is unknown, so there is no cost to judge. */
   isEstimateHidden?: boolean;
   model?: IModel;
   /** The quote opened: the owner can refresh what depends on the user's latest attempts. */
   onOpen?: () => void;
-  /** Credits a retry of this exact brief earns back; 0 or absent shows nothing. */
+  /** Above 0, a retry of this exact brief earns credits back and says so. */
   retryCreditBackCredits?: number;
   /** Names the model and says whose saved default set it. */
   savedModelSource?: SavedGenerationModel['source'];
@@ -413,6 +416,7 @@ export interface StudioGenerationSummaryProps {
 export interface PrepareCrunGenerationIntentProps {
   document: unknown;
   existingReferenceIds: readonly string[];
+  modelLimit?: StudioCharacterMentionSubmitInput['modelLimit'];
   prompt: string;
   resolvePromptCommands: (prompt: string) => {
     content: string;
@@ -421,6 +425,7 @@ export interface PrepareCrunGenerationIntentProps {
   resolveCharacterMentions: (input: {
     document: unknown;
     existingReferenceIds: readonly string[];
+    modelLimit?: StudioCharacterMentionSubmitInput['modelLimit'];
     text: string;
   }) => CharacterMentionSubmitResult;
 }

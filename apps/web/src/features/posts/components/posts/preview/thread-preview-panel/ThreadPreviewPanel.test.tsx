@@ -63,4 +63,26 @@ describe('ThreadPreviewPanel', () => {
   it('should handle user interactions correctly', () => {});
 
   it('should apply correct styles and classes', () => {});
+
+  it('counts a stand-alone post past 280 without a limit', () => {
+    const { getByText } = render(
+      <ThreadPreviewPanel
+        parent={{ content: 'a'.repeat(281), id: 'parent' }}
+        replies={[]}
+      />,
+    );
+
+    expect(getByText('281')).toBeInTheDocument();
+  });
+
+  it('holds each post of a thread to 280', () => {
+    const { getByText } = render(
+      <ThreadPreviewPanel
+        parent={{ content: 'a'.repeat(281), id: 'parent' }}
+        replies={[{ content: 'Second point', id: 'child-1' }]}
+      />,
+    );
+
+    expect(getByText('281/280')).toBeInTheDocument();
+  });
 });

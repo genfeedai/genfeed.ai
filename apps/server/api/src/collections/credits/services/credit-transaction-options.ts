@@ -1,4 +1,8 @@
-import type { IAddCreditsOptions } from '@genfeedai/contracts/interfaces/billing';
+import type { ActivitySource } from '@genfeedai/contracts';
+import type {
+  IAddCreditsOptions,
+  IDeductCreditsOptions,
+} from '@genfeedai/contracts/interfaces/billing';
 
 const CREDIT_TRANSACTION_OPTION_KEYS = [
   'actorUserId',
@@ -40,3 +44,33 @@ export function creditTransactionOptions(
 export const BALANCE_TX_OPTIONS = {
   isolationLevel: 'Serializable',
 } as const;
+
+export type DeductCreditsCoreInput = {
+  creditsToDeduct: number;
+  description: string;
+  options: IDeductCreditsOptions | undefined;
+  organizationId: string;
+  source: ActivitySource;
+  url: string;
+  userId: string;
+};
+
+export type AddCreditsCoreInput = {
+  creditsToAdd: number;
+  description: string;
+  expiresAt: Date;
+  options: IAddCreditsOptions | undefined;
+  organizationId: string;
+  source: string;
+};
+
+export type CreditDeductionResult = {
+  newBalance: number;
+  wasApplied: boolean;
+};
+
+export type CreditAdditionResult = CreditDeductionResult & {
+  currentBalance: number;
+};
+
+export const AGENT_LLM_ROUND_WORKLOAD_TYPE = 'agent-llm-round';

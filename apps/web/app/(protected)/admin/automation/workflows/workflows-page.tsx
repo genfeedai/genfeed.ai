@@ -24,7 +24,7 @@ import SearchField from '@ui/content/search-field/SearchField';
 import AppTable from '@ui/display/table/Table';
 import TableDateCell from '@ui/display/table/TableDateCell';
 import AdminPageShell from '@ui/layout/admin-page-shell/AdminPageShell';
-import ListRow from '@ui/lists/list-row/ListRow';
+import { ListRow } from '@ui/lists/list-row/ListRow';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import Pagination from '@ui/navigation/pagination/Pagination';
 import { Alert, AlertActions, AlertDescription } from '@ui/primitives/alert';
@@ -109,6 +109,7 @@ function movePin(
 
 export default function WorkflowsPage() {
   const translate = useTranslations('pages.adminWorkflows');
+  const translateTotal = useTranslations('ui.listTotals');
   const getWorkflowsService = useAuthedService((token: string) =>
     WorkflowsService.getInstance(token),
   );
@@ -633,7 +634,7 @@ export default function WorkflowsPage() {
           currentPage={currentPage}
           totalPages={pageCount}
           totalItems={isLoading ? undefined : rows.length}
-          totalLabel={translate('totalLabel')}
+          totalLabel={translateTotal('workflows', { count: rows.length })}
           onPageChange={changePage}
         />
       </div>

@@ -27,5 +27,15 @@ type ProvisionalOrganizationProps =
       wipeDeviceStores: () => Promise<void>;
     };
 
+/** Where a page outside `/:orgSlug` names its organization. */
+type OrganizationRoute = {
+  /** The same page for another organization. */
+  createHref: (organizationSlug: string) => string;
+  slug: string;
+};
+
 export type RoutedOrganizationProviderProps = LayoutProps &
-  ProvisionalOrganizationProps;
+  ProvisionalOrganizationProps & {
+    /** Omitted when the organization is the first segment of the path. */
+    organizationRoute?: OrganizationRoute;
+  };

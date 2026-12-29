@@ -227,7 +227,9 @@ function LensesListContent({
       <div className="mt-4">
         <AutoPagination
           showTotal
-          totalLabel={elementCopy.plural}
+          totalLabel={elementCopy.totalLabel(
+            lensesQuery.data?.totals.totalDocs ?? 0,
+          )}
           totals={lensesQuery.data?.totals ?? EMPTY_PAGE_TOTALS}
         />
       </div>

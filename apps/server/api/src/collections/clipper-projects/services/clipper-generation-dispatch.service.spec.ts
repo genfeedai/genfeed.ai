@@ -271,3 +271,48 @@ describe('ClipperGenerationDispatchService generateClips', () => {
     expect(harness.generations).toEqual([]);
   });
 });
+
+describe('ClipperGenerationDispatchService stored transcript', () => {
+  // Saved before transcription dropped the speech model's decoding fields;
+  // the generation workflow refuses them.
+  const stored = {
+    avg_logprob: -0.2,
+    end: 10,
+    id: 0,
+    seek: 0,
+    start: 0,
+    text: 'Post better.',
+    tokens: [1, 2],
+  };
+  const timed = { end: 10, start: 0, text: 'Post better.' };
+
+  it('sends only its timed text to a new generation', async () => {
+    const harness = createHarness({
+      look: lookWithEngines(ALL_ENGINES),
+      projectStatus: 'analyzed',
+      results: [],
+    });
+    Object.assign(harness.project, { transcriptSegments: [stored] });
+
+    await harness.service.generateClips(
+      'org-1',
+      'user-1',
+      'project-1',
+      generateDto(),
+    );
+
+    expect(harness.generations[0]?.transcriptSegments).toEqual([timed]);
+  });
+
+  it('sends only its timed text to a retry', async () => {
+    const harness = createHarness({
+      look: lookWithEngines(ALL_ENGINES),
+      results: [failedRow('r1', 0)],
+    });
+    Object.assign(harness.project, { transcriptSegments: [stored] });
+
+    await harness.service.retryFailedClips('org-1', 'user-1', 'project-1');
+
+    expect(harness.generations[0]?.transcriptSegments).toEqual([timed]);
+  });
+});

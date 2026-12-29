@@ -18,9 +18,9 @@ export default function SearchPropertySelector({
   onBack,
   onError,
 }: InstagramAccountSelectorProps) {
-  const t = useTranslations('common.oauth.platformCallback.searchProperty');
+  const t = useTranslations('pages.oauth.platformCallback.searchProperty');
   const common = useTranslations(
-    'common.oauth.platformCallback.selectAdsAccount',
+    'pages.oauth.platformCallback.selectAdsAccount',
   );
   const getService = useAuthedService(searchService);
   const [selected, pick] = useState<string>();

@@ -1,3 +1,4 @@
+import { withoutHiddenYoutube } from '@api/action-origin/youtube-app-only.policy';
 import {
   type PerformanceContentItem,
   PerformanceSummaryService,
@@ -251,7 +252,7 @@ export class HarnessWinnerPromotionService {
       }),
     });
 
-    return entries
+    const winners = entries
       .map((entry) => this.readPromotedWinner(entry.data))
       .filter((winner): winner is PromotedWinner => {
         if (!winner) return false;
@@ -261,7 +262,8 @@ export class HarnessWinnerPromotionService {
           promotedAt >= params.from &&
           promotedAt <= params.to
         );
-      })
+      });
+    return withoutHiddenYoutube(winners, (winner) => winner.platform)
       .sort((a, b) => (b.engagementRate ?? 0) - (a.engagementRate ?? 0))
       .slice(0, limit);
   }

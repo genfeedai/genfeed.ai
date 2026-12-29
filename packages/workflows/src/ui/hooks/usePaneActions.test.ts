@@ -72,19 +72,6 @@ describe('usePaneActions', () => {
     vi.useRealTimers();
   });
 
-  describe('addNodeAtPosition', () => {
-    it('converts screen position to flow position and adds the node', () => {
-      const { result } = renderHook(() => usePaneActions());
-
-      act(() => {
-        result.current.addNodeAtPosition('imageGen', 100, 200);
-      });
-
-      expect(mockScreenToFlowPosition).toHaveBeenCalledWith({ x: 100, y: 200 });
-      expect(mockAddNode).toHaveBeenCalledWith('imageGen', { x: 100, y: 200 });
-    });
-  });
-
   describe('selectAll', () => {
     it('marks every node selected', () => {
       const { result } = renderHook(() => usePaneActions());
@@ -110,7 +97,7 @@ describe('usePaneActions', () => {
         result.current.fitView();
       });
 
-      expect(mockFitView).toHaveBeenCalledWith({ padding: 0.2 });
+      expect(mockFitView).toHaveBeenCalledWith({ padding: '8%' });
     });
   });
 
@@ -150,20 +137,18 @@ describe('usePaneActions', () => {
       expect(edgeUpdater(mockEdges)).toHaveLength(1);
     });
 
-    it('fits the view after a delay', () => {
+    it('asks for the fit after the new positions, with no timer left behind', () => {
+      const steps: string[] = [];
+      mockSetNodes.mockImplementationOnce(() => steps.push('layout'));
+      mockFitView.mockImplementationOnce(() => steps.push('fit'));
       const { result } = renderHook(() => usePaneActions());
 
       act(() => {
         result.current.autoLayout();
       });
 
-      expect(mockFitView).not.toHaveBeenCalled();
-
-      act(() => {
-        vi.advanceTimersByTime(50);
-      });
-
-      expect(mockFitView).toHaveBeenCalledWith({ padding: 0.2 });
+      expect(steps).toEqual(['layout', 'fit']);
+      expect(vi.getTimerCount()).toBe(0);
     });
   });
 });

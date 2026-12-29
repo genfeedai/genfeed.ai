@@ -1,5 +1,6 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import type { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
+import { isRowInFilter } from '@api-test/fixtures/brand-limited-lookup.fixture';
 import { HttpException } from '@nestjs/common';
 import type { Request } from 'express';
 
@@ -77,6 +78,7 @@ interface Harness {
   jobs: Array<Record<string, unknown>>;
   metadata: Map<string, Record<string, unknown>>;
   published: Array<{ eventType: string; id: string }>;
+  uploadSources: unknown[];
 }
 
 function makeHarness(options: {
@@ -97,6 +99,7 @@ function makeHarness(options: {
   const harness: Omit<Harness, 'controller'> = {
     createdMedia: [],
     errors: [],
+    uploadSources: [],
     failures: [],
     ingredients: [],
     issuedUrls: [],
@@ -129,11 +132,14 @@ function makeHarness(options: {
     },
   };
   const filesClientService = {
-    uploadToS3: async (id: string) => ({
-      duration: 8,
-      publicUrl: `https://cdn.example/videos/${id}.mp4`,
-      s3Key: `videos/${id}.mp4`,
-    }),
+    uploadToS3: async (id: string, _type: string, source: unknown) => {
+      harness.uploadSources.push(source);
+      return {
+        duration: 8,
+        publicUrl: `https://cdn.example/videos/${id}.mp4`,
+        s3Key: `videos/${id}.mp4`,
+      };
+    },
   };
   const ingredientsService = {
     patch: async (id: string, update: Record<string, unknown>) => {
@@ -182,10 +188,11 @@ function makeHarness(options: {
     },
   };
   const videosService = {
-    findOne: async (where: { id: string; userId: string }) =>
-      videos.find(
-        (video) => video.id === where.id && video.userId === where.userId,
-      ) ?? null,
+    findOne: async ({
+      isDeleted: _isDeleted,
+      ...where
+    }: Record<string, unknown>) =>
+      videos.find((video) => isRowInFilter(video, where)) ?? null,
   };
   const websocketService = {
     publishMediaFailed: async (url: string) => {
@@ -255,6 +262,9 @@ describe('VideosEffectsController', () => {
         transformations: [TransformationCategory.REVERSED],
       },
     ]);
+    expect(harness.uploadSources).toEqual([
+      { discardAfterUpload: true, path: OUTPUT_PATH, type: 'file' },
+    ]);
     expect(harness.metadata).toEqual(
       new Map([['metadata-1', { duration: 8 }]]),
     );
@@ -310,6 +320,9 @@ describe('VideosEffectsController', () => {
       status: IngredientStatus.GENERATED,
       transformations: [TransformationCategory.MIRRORED],
     });
+    expect(harness.uploadSources).toEqual([
+      { discardAfterUpload: true, path: OUTPUT_PATH, type: 'file' },
+    ]);
   });
 
   it('makes a repost variant with every picked change as one linked version', async () => {
@@ -355,6 +368,9 @@ describe('VideosEffectsController', () => {
         TransformationCategory.MIRRORED,
       ],
     });
+    expect(harness.uploadSources).toEqual([
+      { discardAfterUpload: true, path: OUTPUT_PATH, type: 'file' },
+    ]);
   });
 
   it('does not tag a variant as mirrored when only the speed changed', async () => {
@@ -480,4 +496,37 @@ describe('VideosEffectsController', () => {
     );
     expect(harness.jobs).toEqual([]);
   });
+
+  it.each([
+    [
+      'reverse',
+      (harness: Harness, user: User) =>
+        harness.controller.reverseVideo(mockRequest, user, videoId),
+    ],
+    [
+      'mirror',
+      (harness: Harness, user: User) =>
+        harness.controller.mirrorVideo(mockRequest, user, videoId),
+    ],
+    [
+      'repost variant',
+      (harness: Harness, user: User) =>
+        harness.controller.repostVariant(mockRequest, user, videoId, {
+          speed: 1.1,
+        }),
+    ],
+  ])(
+    'keeps a key limited to some brands on videos of those brands for %s',
+    async (_label, run) => {
+      const harness = makeHarness({});
+
+      await expect(
+        run(harness, { ...mockUser, allowedBrandIds: [testId('brand', 2)] }),
+      ).rejects.toThrow(HttpException);
+      expect(harness.jobs).toEqual([]);
+
+      await run(harness, { ...mockUser, allowedBrandIds: [brandId] });
+      expect(harness.jobs).toHaveLength(1);
+    },
+  );
 });

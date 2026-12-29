@@ -1,4 +1,5 @@
-import { IngredientCategory, TagCategory } from '@genfeedai/contracts';
+import { IngredientCategory } from '@genfeedai/contracts';
+import type { CreateCheckoutSessionDto } from '@genfeedai/contracts/interfaces';
 import {
   axiosResponse,
   installMockHttp,
@@ -109,6 +110,24 @@ describe('canonical request wire bodies', () => {
     }
   });
 
+  it('sends every field of a checkout, so the offer and the shown organization reach the API', async () => {
+    const { serializeRequest } = await import(
+      '@services/core/request-serializers'
+    );
+    const checkout: Required<CreateCheckoutSessionDto> = {
+      cancelUrl: 'https://app.test/cancel',
+      offer: 'onboarding-starter',
+      organizationId: 'org-1',
+      quantity: 500,
+      stripePriceId: 'price_1',
+      successUrl: 'https://app.test/success',
+    };
+
+    expect(
+      await serializeRequest('StripeCheckoutSerializer', checkout),
+    ).toMatchObject({ data: { attributes: checkout } });
+  });
+
   it('preserves null, missing relationships and array wire behavior for all 21 serializers', async () => {
     const { serializeRequest } = await import(
       '@services/core/request-serializers'
@@ -147,7 +166,7 @@ describe('canonical request wire bodies', () => {
     expect(wire).toMatchSnapshot();
   });
 
-  it('preserves all 30 service serialization paths byte for byte', async () => {
+  it('preserves all 29 service serialization paths byte for byte', async () => {
     const requests: Record<string, string> = {};
     async function capture(
       name: string,
@@ -210,9 +229,6 @@ describe('canonical request wire bodies', () => {
     );
 
     const tags = new TagsService('wire-token');
-    await capture('TagSerializer: create', tags, () =>
-      tags.addTagToEntity(TagCategory.INGREDIENT, 'media-1', ''),
-    );
     await capture('TagSerializer: update', tags, () =>
       tags.updateTag('tag-1', 'Updated'),
     );
@@ -322,7 +338,7 @@ describe('canonical request wire bodies', () => {
         isRead: true,
       }),
     );
-    expect(Object.keys(requests)).toHaveLength(30);
+    expect(Object.keys(requests)).toHaveLength(29);
     expect(requests).toMatchSnapshot();
   });
 });

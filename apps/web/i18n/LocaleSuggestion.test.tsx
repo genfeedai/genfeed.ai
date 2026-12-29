@@ -52,9 +52,9 @@ vi.mock('@models/auth/user.model', () => ({
 }));
 
 function LanguageLabel() {
-  const translate = useTranslations('common.settings.profile.language');
+  const translate = useTranslations('ui.rowSidebar.fields');
 
-  return <span>{translate('label')}</span>;
+  return <span>{translate('language')}</span>;
 }
 
 function renderApp() {

@@ -140,6 +140,14 @@ const API_CONTROLLERS: Record<string, { file: string; prefix: string }> = {
     file: 'collections/personas/controllers/personas.controller.ts',
     prefix: 'personas',
   },
+  personaReferences: {
+    file: 'collections/personas/controllers/persona-references.controller.ts',
+    prefix: 'personas',
+  },
+  characterLifecycle: {
+    file: 'collections/personas/controllers/character-lifecycle.controller.ts',
+    prefix: 'personas',
+  },
   ingredientsMoves: {
     file: 'collections/ingredients/controllers/ingredients-moves.controller.ts',
     prefix: 'ingredients',
@@ -231,10 +239,6 @@ const API_CONTROLLERS: Record<string, { file: string; prefix: string }> = {
   organizations: {
     file: 'collections/organizations/controllers/organizations.controller.ts',
     prefix: 'organizations',
-  },
-  authSwitchOrganization: {
-    file: 'auth/controllers/auth-switch-organization.controller.ts',
-    prefix: 'auth',
   },
   adsGatewayWrite: {
     file: 'services/ads-gateway/ads-gateway-write.controller.ts',
@@ -535,14 +539,14 @@ const ROUTE_CONTRACT: ContractRoute[] = [
   },
 
   // ── Agent executor (shared route for all CuratedActionName tools) ──
-  // `get_content_analytics` is a catalog REST tool, not an `CuratedActionName`, but
-  // its article/image branch proxies to the agent executor — so it is named here
-  // explicitly rather than being covered by the blanket agent-executor entry.
+  // The content analytics tools are catalog REST tools, not `CuratedActionName`s,
+  // but they proxy to the agent executor — so they are named here explicitly
+  // rather than being covered by the blanket agent-executor entry.
   {
     method: 'Post',
     sub: ':name/execute',
     controller: 'agentTools',
-    tools: ['get_content_analytics'],
+    tools: ['get_video_analytics', 'get_content_analytics'],
   },
   // onboard_brand is MCP-only; each action proxies onto an onboarding agent
   // tool through the same execute route (#6268).
@@ -560,6 +564,8 @@ const ROUTE_CONTRACT: ContractRoute[] = [
     controller: 'agentThreads',
     tools: ['create_chat'],
   },
+  // Every tool of a local CLI turn resolves its thread's organization here.
+  { method: 'Get', sub: ':threadId', controller: 'agentThreads', tools: [] },
   {
     method: 'Post',
     sub: 'messages',
@@ -614,13 +620,7 @@ const ROUTE_CONTRACT: ContractRoute[] = [
     method: 'Get',
     sub: '',
     controller: 'contentPerformance',
-    tools: ['get_video_analytics', 'get_content_analytics'],
-  },
-  {
-    method: 'Get',
-    sub: 'aggregate/:generationId',
-    controller: 'contentPerformance',
-    tools: ['get_video_analytics', 'get_content_analytics'],
+    tools: [],
   },
   {
     method: 'Get',
@@ -683,6 +683,50 @@ const ROUTE_CONTRACT: ContractRoute[] = [
     sub: 'from-sheet',
     controller: 'personas',
     tools: ['save_character'],
+  },
+
+  // ── A character's reference pictures ──
+  {
+    method: 'Post',
+    sub: ':id/references',
+    controller: 'personaReferences',
+    tools: ['add_character_pictures'],
+  },
+  {
+    method: 'Put',
+    sub: ':id/references',
+    controller: 'personaReferences',
+    tools: ['reorder_character_pictures'],
+  },
+  {
+    method: 'Delete',
+    sub: ':id/references/:ingredientId',
+    controller: 'personaReferences',
+    tools: ['remove_character_picture'],
+  },
+  {
+    method: 'Get',
+    sub: ':id/usage',
+    controller: 'characterLifecycle',
+    tools: ['check_character'],
+  },
+  {
+    method: 'Get',
+    sub: ':id/merge',
+    controller: 'characterLifecycle',
+    tools: ['check_character'],
+  },
+  {
+    method: 'Post',
+    sub: ':id/merge',
+    controller: 'characterLifecycle',
+    tools: ['merge_characters'],
+  },
+  {
+    method: 'Delete',
+    sub: ':id',
+    controller: 'personas',
+    tools: ['delete_character'],
   },
 
   // ── Workflows (control + status) ──
@@ -786,15 +830,9 @@ const ROUTE_CONTRACT: ContractRoute[] = [
   // ── Clip projects ──
   {
     method: 'Post',
-    sub: 'analyze',
+    sub: 'from-ingredient',
     controller: 'clipperProjectIngestion',
     tools: ['analyze_clipper_project'],
-  },
-  {
-    method: 'Post',
-    sub: 'from-youtube',
-    controller: 'clipperProjectIngestion',
-    tools: ['create_clipper_project_from_youtube'],
   },
   {
     method: 'Get',

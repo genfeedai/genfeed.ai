@@ -167,7 +167,6 @@ export default function ModalUpload({
             <Button
               onClick={() => closeModalUpload()}
               isLoading={isSubmitting}
-              textTransform="none"
               variant={ButtonVariant.GHOST}
             >
               {translate('cancel')}
@@ -182,7 +181,6 @@ export default function ModalUpload({
                 (isVoiceLike && !voiceCloneName.trim())
               }
               isLoading={isSubmitting}
-              textTransform="none"
             >
               {isVoiceLike
                 ? translate('cloneVoice')

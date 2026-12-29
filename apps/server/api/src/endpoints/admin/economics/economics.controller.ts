@@ -1,16 +1,29 @@
 import { SuperAdminGuard } from '@api/common/guards/super-admin.guard';
+import type { RequestWithContext } from '@api/common/middleware/request-context.middleware';
 import { EconomicsQueryDto } from '@api/endpoints/admin/economics/dto/economics-query.dto';
 import { EconomicsService } from '@api/endpoints/admin/economics/economics.service';
+import { ProviderBalancesService } from '@api/endpoints/admin/economics/provider-balances.service';
 import { IpWhitelistGuard } from '@api/endpoints/admin/guards/ip-whitelist.guard';
+import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
 import { RateLimit } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
+import { ApiKeyScope } from '@genfeedai/contracts';
 import {
   EconomicsCostReportSerializer,
   EconomicsCoverageReportSerializer,
   EconomicsOverviewReportSerializer,
   EconomicsRevenueReportSerializer,
+  ProviderBalanceReportSerializer,
 } from '@genfeedai/serializers';
-import { Controller, Get, Query, Req, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  ForbiddenException,
+  Get,
+  Header,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 
@@ -18,9 +31,13 @@ import type { Request } from 'express';
 @Controller('admin/economics')
 @UseGuards(IpWhitelistGuard, SuperAdminGuard)
 export class EconomicsController {
-  constructor(private readonly economicsService: EconomicsService) {}
+  constructor(
+    private readonly economicsService: EconomicsService,
+    private readonly balances: ProviderBalancesService,
+  ) {}
 
   @Get('overview')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @RateLimit({ limit: 30, scope: 'user', windowMs: 60_000 })
   @ApiOperation({
     summary:
@@ -35,6 +52,7 @@ export class EconomicsController {
   }
 
   @Get('revenue')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @RateLimit({ limit: 30, scope: 'user', windowMs: 60_000 })
   @ApiOperation({
     summary:
@@ -46,6 +64,7 @@ export class EconomicsController {
   }
 
   @Get('costs')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @RateLimit({ limit: 30, scope: 'user', windowMs: 60_000 })
   @ApiOperation({
     summary: 'LLM and generation provider cost by day, model and category',
@@ -55,7 +74,28 @@ export class EconomicsController {
     return serializeSingle(request, EconomicsCostReportSerializer, report);
   }
 
+  @Get('provider-balances')
+  @RequiredScopes(ApiKeyScope.ADMIN)
+  @Header('Cache-Control', 'private, no-store')
+  @RateLimit({ limit: 10, scope: 'user', windowMs: 60_000 })
+  @ApiOperation({
+    summary: 'Current platform provider balances and recent credit activity',
+  })
+  async getProviderBalances(
+    @Req() request: RequestWithContext,
+    @Query('refresh') refresh?: string,
+  ) {
+    if (request.user?.isApiKey)
+      throw new ForbiddenException('Super admin session required');
+    const report = await this.balances.getBalances(refresh === 'true');
+    return serializeSingle(request, ProviderBalanceReportSerializer, {
+      id: 'platform',
+      ...report,
+    });
+  }
+
   @Get('coverage')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @RateLimit({ limit: 30, scope: 'user', windowMs: 60_000 })
   @ApiOperation({
     summary:

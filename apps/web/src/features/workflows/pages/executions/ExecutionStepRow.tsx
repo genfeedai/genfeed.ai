@@ -1,5 +1,4 @@
 import { WORKFLOW_NODE_RESULT_SKIPPED } from '@genfeedai/contracts';
-import { formatCreditCost } from '@genfeedai/contracts/constants';
 import { Pre } from '@genfeedai/ui';
 import { ListRow } from '@ui/lists/list-row/ListRow';
 import { Badge } from '@ui/primitives/badge';
@@ -11,10 +10,8 @@ import {
 import { MetaLine } from '@ui/typography/meta-line';
 import { useTranslations } from 'next-intl';
 import RecordFactLine from '@/components/record-detail/RecordFactLine';
-import {
-  formatExecutionDuration,
-  getExecutionStatusLabel,
-} from '@/features/automation/utils/workflow-execution.helpers';
+import { formatExecutionDuration } from '@/features/automation/utils/workflow-execution.helpers';
+import RunStatusBadge from '@/features/workflows/components/run-inspector/RunStatusBadge';
 import type { ExecutionStepRowProps } from '@/features/workflows/props/execution-detail.props';
 import {
   getElapsedMs,
@@ -23,15 +20,12 @@ import {
 
 export default function ExecutionStepRow({
   accounting,
+  isAwaitingApproval,
   step,
 }: ExecutionStepRowProps) {
-  const translate = useTranslations('common.automation.workflows.runDetail');
-  const translateStatus = useTranslations(
-    'common.automation.workflowExecutions',
-  );
+  const translate = useTranslations('pages.automation.workflows.runDetail');
   const { title, typeLabel } = getExecutionStepLabel(step);
   const elapsedMs = getElapsedMs(step.startedAt, step.completedAt);
-  const credits = accounting?.knownActualCredits || step.creditsUsed || 0;
   const hasOutput =
     step.output !== undefined &&
     step.output !== null &&
@@ -49,11 +43,6 @@ export default function ExecutionStepRow({
             items={[
               typeLabel,
               elapsedMs ? formatExecutionDuration(elapsedMs) : null,
-              credits > 0
-                ? translate('creditAmount', {
-                    value: formatCreditCost(credits),
-                  })
-                : null,
               step.retryCount
                 ? translate('retries', { count: step.retryCount })
                 : null,
@@ -62,11 +51,16 @@ export default function ExecutionStepRow({
         }
         title={title}
         trailing={
-          <Badge status={step.status.toLowerCase()}>
-            {step.status === WORKFLOW_NODE_RESULT_SKIPPED
-              ? translate('statusSkipped')
-              : getExecutionStatusLabel(step.status, translateStatus)}
-          </Badge>
+          step.status === WORKFLOW_NODE_RESULT_SKIPPED ? (
+            <Badge status={step.status.toLowerCase()}>
+              {translate('statusSkipped')}
+            </Badge>
+          ) : (
+            <RunStatusBadge
+              isAwaitingApproval={isAwaitingApproval}
+              status={step.status}
+            />
+          )
         }
       />
       {hasDetails ? (

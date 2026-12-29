@@ -2,11 +2,13 @@
 
 import { PostsLayoutContext } from '@contexts/posts/posts-layout-context';
 import { useConfirmModal } from '@genfeedai/contexts/providers/global-modals/global-modals.hooks';
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import {
   createPublishingCampaignRoute,
   type PublishingCampaignSection,
 } from '@genfeedai/contracts/constants';
+import type { CollectionOverflowAction } from '@genfeedai/props/ui/collection/collection.props';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import {
@@ -18,15 +20,13 @@ import { NotificationsService } from '@services/core/notifications.service';
 import { useQueryClient } from '@tanstack/react-query';
 import Container from '@ui/layout/container/Container';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
+import SubbarOverflowMenu from '@ui/layout/subbar-overflow-menu/SubbarOverflowMenu';
 import Loading from '@ui/loading/default/Loading';
-import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
-import { Flag, Sparkles } from 'lucide-react';
-import Link from 'next/link';
+import { Archive, Check, Flag, Pause, Pencil, Play, Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useMemo, useState } from 'react';
 import {
-  CAMPAIGN_STATUS_LABELS,
   summarizeCampaignLifecycleItems,
   visibleCampaignDeskActions,
 } from '@/features/campaigns/campaigns-status';
@@ -57,6 +57,7 @@ export default function CampaignDetailShell({
   );
   const { campaign, isLoading, isUnavailable, refetch } =
     useCampaign(campaignId);
+  useRegisterBreadcrumbLeaf(campaignId, campaign?.name);
   const [isMutating, setIsMutating] = useState(false);
   const [isGenerateOpen, setIsGenerateOpen] = useState(false);
   // A section (the campaign calendar) mounts its controls in this shell's sub
@@ -228,6 +229,81 @@ export default function CampaignDetailShell({
     );
   }
 
+  // One visible action: create content, or bring an archived campaign back.
+  // Everything else sits in the bar's one "..." menu.
+  let primary: ReactNode;
+  if (deskActions.canGenerate) {
+    primary = (
+      <Button
+        icon={<Plus className="size-4" />}
+        isDisabled={isMutating}
+        label={translate('generate')}
+        onClick={handleGenerate}
+        size={ButtonSize.SM}
+        variant={ButtonVariant.DEFAULT}
+      />
+    );
+  } else if (deskActions.canRestore) {
+    primary = (
+      <Button
+        isDisabled={isMutating}
+        label={translate('restore')}
+        onClick={() => {
+          void handleRestore();
+        }}
+        size={ButtonSize.SM}
+        variant={ButtonVariant.DEFAULT}
+      />
+    );
+  }
+
+  const menuActions: CollectionOverflowAction[] = [];
+  if (deskActions.canStart) {
+    menuActions.push({
+      icon: <Play className="size-4" />,
+      id: 'start',
+      isDisabled: isMutating,
+      label: translate('start'),
+      onSelect: handleStart,
+    });
+  }
+  if (deskActions.canPause) {
+    menuActions.push({
+      icon: <Pause className="size-4" />,
+      id: 'pause',
+      isDisabled: isMutating,
+      label: translate('pause'),
+      onSelect: handlePause,
+    });
+  }
+  if (deskActions.canComplete) {
+    menuActions.push({
+      icon: <Check className="size-4" />,
+      id: 'complete',
+      isDisabled: isMutating,
+      label: translate('complete'),
+      onSelect: handleComplete,
+    });
+  }
+  if (section === 'overview') {
+    menuActions.push({
+      href: href(createPublishingCampaignRoute(resolvedCampaign.id, 'edit')),
+      icon: <Pencil className="size-4" />,
+      id: 'edit',
+      label: translate('edit'),
+    });
+  }
+  if (deskActions.canArchive) {
+    menuActions.push({
+      icon: <Archive className="size-4" />,
+      id: 'archive',
+      isDestructive: true,
+      isDisabled: isMutating,
+      label: translate('archive'),
+      onSelect: handleArchive,
+    });
+  }
+
   return (
     <PostsLayoutContext.Provider value={subbarContext}>
       <Container
@@ -265,95 +341,12 @@ export default function CampaignDetailShell({
         titleVisibility="visible"
         moduleChrome
         leading={slots.leadingNode}
-        overflow={slots.overflowNode}
+        overflow={<SubbarOverflowMenu actions={menuActions} />}
         right={
           <SubbarControls
             filters={slots.filtersNode}
-            secondaryActions={
-              <>
-                <Badge status={resolvedCampaign.status}>
-                  {CAMPAIGN_STATUS_LABELS[resolvedCampaign.status] ??
-                    resolvedCampaign.status}
-                </Badge>
-                {slots.scheduleActionsNode}
-                {deskActions.canStart ? (
-                  <Button
-                    isDisabled={isMutating}
-                    label={translate('start')}
-                    onClick={handleStart}
-                    size={ButtonSize.SM}
-                    variant={ButtonVariant.SECONDARY}
-                  />
-                ) : null}
-                {deskActions.canPause ? (
-                  <Button
-                    isDisabled={isMutating}
-                    label={translate('pause')}
-                    onClick={handlePause}
-                    size={ButtonSize.SM}
-                    variant={ButtonVariant.GHOST}
-                  />
-                ) : null}
-                {deskActions.canComplete ? (
-                  <Button
-                    isDisabled={isMutating}
-                    label={translate('complete')}
-                    onClick={handleComplete}
-                    size={ButtonSize.SM}
-                    variant={ButtonVariant.GHOST}
-                  />
-                ) : null}
-                {section === 'overview' ? (
-                  <Button
-                    asChild
-                    size={ButtonSize.SM}
-                    variant={ButtonVariant.SECONDARY}
-                  >
-                    <Link
-                      href={href(
-                        createPublishingCampaignRoute(
-                          resolvedCampaign.id,
-                          'edit',
-                        ),
-                      )}
-                    >
-                      {translate('edit')}
-                    </Link>
-                  </Button>
-                ) : null}
-                {deskActions.canRestore ? (
-                  <Button
-                    isDisabled={isMutating}
-                    label={translate('restore')}
-                    onClick={() => {
-                      void handleRestore();
-                    }}
-                    size={ButtonSize.SM}
-                    variant={ButtonVariant.DEFAULT}
-                  />
-                ) : null}
-                {deskActions.canArchive ? (
-                  <Button
-                    isDisabled={isMutating}
-                    label={translate('archive')}
-                    onClick={handleArchive}
-                    size={ButtonSize.SM}
-                    variant={ButtonVariant.GHOST}
-                  />
-                ) : null}
-                {/* The primary action closes the bar. */}
-                {deskActions.canGenerate ? (
-                  <Button
-                    isDisabled={isMutating}
-                    label={translate('generate')}
-                    icon={<Sparkles className="size-4" />}
-                    onClick={handleGenerate}
-                    size={ButtonSize.SM}
-                    variant={ButtonVariant.DEFAULT}
-                  />
-                ) : null}
-              </>
-            }
+            primaryAction={primary}
+            secondaryActions={slots.scheduleActionsNode}
             views={slots.viewToggleNode}
           />
         }

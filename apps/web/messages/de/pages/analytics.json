@@ -29,8 +29,7 @@
       "views": "Aufrufe",
       "engagement": "Interaktion",
       "score": "Score"
-    },
-    "totalLabel": "Videos"
+    }
   },
   "metricDefinitions": {
     "comments": "Erfasste Kommentare über alle ausgewählten veröffentlichten Inhalte.",
@@ -224,7 +223,6 @@
     "window": "Zeitfenster",
     "youtubeMultipleNote": "Dieses Vielfache wird von Genfeed aus den YouTube-Aufrufzahlen berechnet. Es ist keine von YouTube bereitgestellte Kennzahl.",
     "postsLabel": "Ausreißer-Beiträge",
-    "postsTotalLabel": "Beiträge",
     "loadError": "Ausreißer-Beiträge konnten nicht geladen werden"
   },
   "accounts": {
@@ -311,7 +309,7 @@
   },
   "trends": {
     "page": {
-      "heading": "Social-Media-Trends",
+      "heading": "Trends",
       "trendingTopics": "Trendthemen",
       "trendingHashtags": "Trend-Hashtags",
       "trendingSounds": "Trend-Sounds",
@@ -341,7 +339,6 @@
     "detail": {
       "loadingTitle": "Trend wird geladen…",
       "notFound": "Trend nicht gefunden",
-      "error": "Fehler",
       "goBack": "Zurück",
       "trendingTopic": "Trendthema",
       "trendMetrics": "Trend-Kennzahlen",
@@ -378,7 +375,9 @@
       "related": {
         "title": "Plattformübergreifende Trends",
         "description": "Ähnliche Trends auf anderen Plattformen"
-      }
+      },
+      "loadError": "Dieser Trend konnte nicht geladen werden.",
+      "retry": "Erneut versuchen"
     },
     "corpusHealth": {
       "title": "Quellenstatus",
@@ -459,7 +458,6 @@
       "capacityUnchecked": "Verbleibende Credits und Veröffentlichungs-Slots wurden für keine Strategie geprüft.",
       "capacityHeld": "Die Kapazität ist angehalten. {reason}",
       "remainingSlots": "Verbleibende Veröffentlichungs-Slots: {value}",
-      "availableCredits": "Verfügbare Credits der Organisation: {value}",
       "snapshot": "Orientierender Snapshot vom {capturedAt}. Diese Abfrage reserviert keine Credits oder Veröffentlichungs-Slots.",
       "statusRead": "Status gelesen: {readAt}",
       "states": {
@@ -509,9 +507,11 @@
         "policy_unreadable": "Das Agent-Budget oder die Veröffentlichungsrichtlinie konnte nicht verifiziert werden."
       }
     },
-    "totalLabel": "Reaktionen"
+    "retry": "Erneut versuchen"
   },
   "winners": {
+    "rankingScope": "Die Suche umfasst die 50 besten Beiträge.",
+    "searchAllPosts": "Alle Beiträge durchsuchen",
     "allPosts": "Alle Beiträge",
     "columns": {
       "evidence": "Warum er gewonnen hat",
@@ -719,7 +719,8 @@
     "totalEngagement": "Interaktionen gesamt"
   },
   "insights": {
-    "analyticsInsightsUnavailable": "Analyse-Einblicke nicht verfügbar"
+    "analyticsInsightsUnavailable": "Analyse-Einblicke nicht verfügbar",
+    "retry": "Erneut versuchen"
   },
   "surface": {
     "visibleAnalyticsQuery": "Sichtbare Analyse-Abfrage"

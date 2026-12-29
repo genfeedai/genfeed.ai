@@ -199,6 +199,8 @@ export interface IMediaWatermarkAttributionEvaluation {
 
 /** Caller scope used to constrain a provenance lookup to the requester's user/org. */
 export interface IProvenanceScope {
+  /** The brands a limited API key may use; unset for every other caller. */
+  allowedBrandIds?: readonly string[];
   organizationId?: string;
   userId?: string;
 }

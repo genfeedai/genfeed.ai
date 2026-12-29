@@ -3,6 +3,7 @@ import {
   mockLibraryData,
 } from '@e2e/fixtures/api-mocks.fixture';
 import { expect, test } from '@e2e/fixtures/auth.fixture';
+import { openMainMenu } from '@e2e/utils/app-chrome';
 import { expectCommitWithinBudget } from '@e2e/utils/navigation-budget';
 import { waitRealTime } from '@e2e/utils/real-time';
 import {
@@ -227,7 +228,7 @@ for (const route of ROUTES_OPENED_FROM_A_BRAND_PAGE) {
       measure: async () => {
         await openFrom(
           page,
-          route.from ?? brandRoute(APP_ROUTES.SETTINGS.BRAND_KIT),
+          route.from ?? brandRoute(APP_ROUTES.WORKSPACE.ACTIVITY),
         );
 
         await prefetchThroughRouter(page, route.href);
@@ -264,7 +265,7 @@ test('the bare organization address commits within the budget after a prefetch',
     measure: async () => {
       await openFrom(
         page,
-        createOrganizationAppRoute(ORG, APP_ROUTES.SETTINGS.GENERAL),
+        createOrganizationAppRoute(ORG, APP_ROUTES.APPS.ROOT),
       );
 
       await prefetchThroughRouter(page, href);
@@ -294,9 +295,9 @@ test('the bare organization address commits within the budget after a prefetch',
 });
 
 // The organization-level Library and Publishing destinations are served by one
-// catch-all page. From an organization page the rail links to them.
+// catch-all page. From an organization page the sidebar links to them.
 for (const appId of ['library', 'publishing'] as const) {
-  test(`the ${appId} rail link on an organization page commits within the budget`, async ({
+  test(`the ${appId} sidebar link on an organization page commits within the budget`, async ({
     authenticatedPage: page,
   }, testInfo) => {
     const isPrefetched = trackPrefetches(page);
@@ -309,10 +310,11 @@ for (const appId of ['library', 'publishing'] as const) {
       measure: async () => {
         await openFrom(
           page,
-          createOrganizationAppRoute(ORG, APP_ROUTES.SETTINGS.GENERAL),
+          createOrganizationAppRoute(ORG, APP_ROUTES.APPS.ROOT),
         );
 
-        const target = page.getByTestId(`app-rail-item-${appId}`);
+        // The Apps page shows the main menu itself, with no page menu over it.
+        const target = page.getByTestId(`app-sidebar-page-${appId}`);
         await expect(target).toBeVisible();
         const href = await target.getAttribute('href');
         expect(href).toBe(
@@ -320,12 +322,12 @@ for (const appId of ['library', 'publishing'] as const) {
             ORG,
             appId === 'library'
               ? APP_ROUTES.LIBRARY.ASSETS
-              : APP_ROUTES.PUBLISHING.OVERVIEW,
+              : APP_ROUTES.PUBLISHING.CALENDAR,
           ),
         );
         await expect
           .poll(() => isPrefetched(href ?? ''), {
-            message: 'rail destination is prefetched before the click',
+            message: 'sidebar destination is prefetched before the click',
             timeout: PREFETCH_TIMEOUT_MS,
           })
           .toBe(true);

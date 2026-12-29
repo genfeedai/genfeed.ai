@@ -141,6 +141,9 @@ describe('agent runtime workflow registration contract', () => {
       readRunTerminalSequence: vi.fn().mockResolvedValue(3),
       recordRunFailed: vi.fn(),
     };
+    dependencies[0] = {
+      workflowExecution: { findFirst: vi.fn().mockResolvedValue(null) },
+    };
     dependencies[15] = { runExclusive: vi.fn() };
     const service = Reflect.construct(
       AgentTurnWorkflowExecutionService,

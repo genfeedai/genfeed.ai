@@ -77,3 +77,28 @@ export function isTrustedMcpConfirmationProof(
     supplied,
   );
 }
+
+/**
+ * Whether `supplied` is the proof the MCP adapter adds only to the answer a
+ * person gave to this workflow review, with this decision. Fails closed without
+ * a service key, and when the request does not name a run, step and decision.
+ */
+export function isTrustedMcpWorkflowReviewProof(
+  configuredServiceKey: unknown,
+  review: { executionId: unknown; nodeId: unknown; isApproved: unknown },
+  supplied: unknown,
+): boolean {
+  const { executionId, nodeId, isApproved } = review;
+  if (
+    typeof executionId !== 'string' ||
+    typeof nodeId !== 'string' ||
+    typeof isApproved !== 'boolean'
+  ) {
+    return false;
+  }
+  return matchesProof(
+    configuredServiceKey,
+    `:workflow-review:${JSON.stringify([executionId, nodeId, isApproved])}`,
+    supplied,
+  );
+}

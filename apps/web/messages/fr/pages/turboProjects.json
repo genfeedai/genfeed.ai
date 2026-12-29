@@ -24,8 +24,8 @@
   "stepsLabel": "Étapes du projet",
   "ideasDescription": "Décrivez un sujet, générez des idées, puis transformez-les en contenu.",
   "workflowDescription": "Exécutez un workflow enregistré pour chaque image ou vidéo que vous ajoutez.",
-  "workflowDisabled": "Activez l’Automatisation dans les paramètres de l’organisation pour utiliser les workflows enregistrés. Un abonnement payant est requis pour les exécuter.",
-  "manageModules": "Modules de l’organisation",
+  "workflowDisabled": "Activez l’Automatisation sur la page Applications pour utiliser les workflows enregistrés. Un abonnement payant est requis pour les exécuter.",
+  "manageModules": "Applications de l'organisation",
   "ideasDisabled": "Les projets d’idées ne sont pas disponibles pour le moment.",
   "workflow": "Workflow",
   "chooseWorkflow": "Choisir un workflow",
@@ -80,8 +80,7 @@
   "getQuote": "Examiner le coût de génération",
   "startWorkflow": "Démarrer le projet de workflow",
   "quote": "Devis de génération",
-  "quoteTotal": "{credits} crédits pour {count} éléments. Seule la sortie exploitable est facturée.",
-  "credits": "crédits",
+  "quoteTotal": "{count} éléments. Seule la sortie exploitable est facturée.",
   "byok": "(votre clé de fournisseur)",
   "quoteExpiry": "Le devis expire le {date}",
   "acceptQuote": "Accepter le devis et générer",
@@ -109,5 +108,7 @@
     "needsBrandApproval": "Approuvez le kit de marque pour que votre agent puisse rédiger des points de départ pour cette marque."
   },
   "search": "Rechercher des projets Turbo",
-  "emptySearch": "Aucun projet Turbo ne correspond à votre recherche."
+  "emptySearch": "Aucun projet Turbo ne correspond à votre recherche.",
+  "otherBrand": "Ce projet appartient à une autre marque.",
+  "projectLoadFailed": "Impossible de charger le projet."
 }

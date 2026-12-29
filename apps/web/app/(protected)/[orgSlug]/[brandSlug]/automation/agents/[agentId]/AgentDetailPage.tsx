@@ -1,5 +1,6 @@
 'use client';
 
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import {
   AgentAutonomyMode,
   ButtonSize,
@@ -7,13 +8,12 @@ import {
 } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
-  DEFAULT_AGENT_MIN_CREDIT_THRESHOLD,
   EMPTY_PAGE_TOTALS,
   ITEMS_PER_PAGE,
 } from '@genfeedai/contracts/constants';
 import type { IPaginatedResponse } from '@genfeedai/contracts/interfaces';
 import type { CollectionOverflowAction } from '@genfeedai/props/ui/collection/collection.props';
-import { isPostAwaitingReview } from '@helpers/content/post-review.helper';
+
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import {
   isCollectionFetchReady,
@@ -21,6 +21,7 @@ import {
   useCollectionScope,
 } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import { useVisiblePolling } from '@hooks/ui/use-visible-polling/use-visible-polling';
 import type {
   AgentStrategyWorkflowBinding,
@@ -30,56 +31,56 @@ import {
   AgentStrategiesService,
   type AgentStrategyOpportunity,
 } from '@services/automation/agent-strategies.service';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { useQuery } from '@tanstack/react-query';
-import CardIcon from '@ui/card/icon/CardIcon';
-import CollectionItemActions from '@ui/collection/CollectionItemActions';
 import KPISection from '@ui/kpi/kpi-section/KPISection';
 import Container from '@ui/layout/container/Container';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
-import { Badge } from '@ui/primitives/badge';
+import SubbarOverflowMenu from '@ui/layout/subbar-overflow-menu/SubbarOverflowMenu';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Skeleton } from '@ui/primitives/skeleton';
-import { MetaLine } from '@ui/typography/meta-line';
 import { CirclePlay, Cpu, Pencil, Workflow } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Suspense, useCallback, useMemo, useState } from 'react';
 import RecordFactLine from '@/components/record-detail/RecordFactLine';
+import { getLimitPercentUsed } from '@/features/agents/limit-share.helper';
 import type { AgentDetailPageProps } from '@/features/automation/props/agent-strategy.props';
+import { useOpenAgentConversation } from '@/hooks/agent/use-open-agent-conversation/use-open-agent-conversation';
 import { useWorkflowExecutions } from '@/hooks/data/workflow-executions/use-workflow-executions';
 import AgentWorkflowRunDialog from '../AgentWorkflowRunDialog';
-import { isPausedForLowCredits } from '../agent-credit-pause';
-import { getAgentTypeIcon, getAgentTypeLabel } from '../agent-type-display';
-import {
-  buildContentAgentUpdatePrompt,
-  useOpenContentAgentConversation,
-} from '../open-content-agent-conversation';
+import { isPausedForLowCredits, isPausedWithoutBrand } from '../agent-pause';
+import { getAgentTypeLabel } from '../agent-type-display';
+import { buildContentAgentUpdatePrompt } from '../content-agent-prompts';
 import AgentActivitySection from './AgentActivitySection';
-import AgentDailyVideoBudgetCard from './AgentDailyVideoBudgetCard';
+import AgentDailyVideosSection from './AgentDailyVideosSection';
 import AgentDetailNeedsYou from './AgentDetailNeedsYou';
 import AgentLatestReport from './AgentLatestReport';
+import AgentLimitsSection from './AgentLimitsSection';
 import AgentOpportunityPanel from './AgentOpportunityPanel';
 import AgentStrategyPublishToggles from './AgentStrategyPublishToggles';
 import AgentWorkflowBindCard from './AgentWorkflowBindCard';
 import { buildAgentDetailFacts } from './agent-detail-facts.helper';
-import { useAgentDetailPosts } from './use-agent-detail-posts';
+import { useAgentPendingReview } from './use-agent-detail-posts';
 
-const AGENT_EXECUTION_PAGE_SIZE = 20;
+import { EXECUTION_LIMIT } from './use-older-agent-activity';
+
 const EMPTY_OPPORTUNITIES: AgentStrategyOpportunity[] = [];
 
 function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
-  const translate = useTranslations('common.automation.agentHub');
-  const detail = useTranslations('common.automation.agentDetail');
-  const cadenceLabels = useTranslations('common.automation.cadence');
+  const translate = useTranslations('pages.automation.agentHub');
+  const detail = useTranslations('pages.automation.agentDetail');
+  const cadenceLabels = useTranslations('pages.automation.cadence');
   const notificationsService = NotificationsService.getInstance();
   const searchParams = useSearchParams();
   const router = useRouter();
-  const { href, orgHref } = useOrgUrl();
+  const { href } = useOrgUrl();
+  const settingsHref = useSettingsHref();
   const collectionScope = useCollectionScope();
   const isReady = isCollectionFetchReady(collectionScope);
   const brandParams = toBrandListParams(collectionScope);
@@ -87,27 +88,22 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
   const currentOpportunityPage = Number(searchParams.get('page')) || 1;
   const {
     executions,
+    pageTotals: executionTotals,
     isLoading: areExecutionsLoading,
     isError: isExecutionsError,
     refresh: refreshExecutions,
   } = useWorkflowExecutions(
     {
       ...brandParams,
-      limit: AGENT_EXECUTION_PAGE_SIZE,
+      limit: EXECUTION_LIMIT,
       sort: '-createdAt',
       strategyId: agentId,
     },
     { enabled: isReady, organizationId: collectionScope.organizationId },
   );
 
-  // Same query key as `AgentWorkSection`'s Content filter, so react-query
-  // serves the pending-review count from the same cache entry instead of a
-  // second request (#5483).
-  const { posts: agentPosts } = useAgentDetailPosts(agentId);
-  const pendingReviewCount = useMemo(
-    () => agentPosts.filter(isPostAwaitingReview).length,
-    [agentPosts],
-  );
+  const pendingReview = useAgentPendingReview(agentId);
+  const pendingReviewCount = pendingReview.data ?? 0;
 
   const getService = useAuthedService((token: string) =>
     AgentStrategiesService.getInstance(token),
@@ -133,6 +129,7 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
         : agent;
     },
   });
+  useRegisterBreadcrumbLeaf(agentId, strategy?.label);
   const cadenceEnabled = Boolean(
     strategy &&
       (strategy.publishingCeilingPerWeek !== undefined ||
@@ -218,20 +215,20 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
     }
   }, [agentId, getService, notificationsService, refresh, refreshExecutions]);
 
-  const openContentAgentConversation = useOpenContentAgentConversation();
+  const openAgentConversation = useOpenAgentConversation();
 
   const handleOpenEdit = useCallback(() => {
     if (!strategy) {
       return;
     }
-    openContentAgentConversation(
+    openAgentConversation(
       buildContentAgentUpdatePrompt({
         brandId: strategy.brandId ?? collectionScope.brandId,
         id: strategy.id,
         label: strategy.label,
       }),
     );
-  }, [collectionScope.brandId, openContentAgentConversation, strategy]);
+  }, [collectionScope.brandId, openAgentConversation, strategy]);
 
   const [workflowDialogOpen, setWorkflowDialogOpen] = useState(false);
   const [workflowBinding, setWorkflowBinding] =
@@ -273,7 +270,7 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
       } catch (error) {
         logger.error('Failed to run agent workflow', { error });
         notificationsService.error(
-          error instanceof Error ? error.message : 'Failed to run workflow',
+          getJsonApiErrorMessage(error, 'Failed to run workflow'),
         );
       } finally {
         setIsSubmittingWorkflow(false);
@@ -292,7 +289,6 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
     [opportunities, requestedOpportunityId],
   );
 
-  const Icon = getAgentTypeIcon(strategy?.agentType);
   const typeLabel = getAgentTypeLabel(strategy?.agentType);
   const autonomyLabel =
     strategy?.autonomyMode === AgentAutonomyMode.AUTO_PUBLISH
@@ -357,12 +353,15 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
           icon={Cpu}
           title={detail('notFound')}
           actions={
-            <Link
-              href={href(APP_ROUTES.AUTOMATION.AGENTS)}
-              className="mt-1 text-xs underline"
+            <Button
+              asChild
+              size={ButtonSize.SM}
+              variant={ButtonVariant.SECONDARY}
             >
-              {detail('backToHub')}
-            </Link>
+              <Link href={href(APP_ROUTES.AUTOMATION.AGENTS)}>
+                {detail('backToAgents')}
+              </Link>
+            </Button>
           }
         />
       </Container>
@@ -370,84 +369,63 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
   }
 
   const isLowCreditPause = isPausedForLowCredits(strategy);
+  const activeLabel = strategy.isActive
+    ? detail('statusActive')
+    : detail('statusInactive');
+  const pausedLabel = isPausedWithoutBrand(strategy)
+    ? detail('pausedWithoutBrand')
+    : activeLabel;
+  const statusLabel = isLowCreditPause
+    ? detail('pausedLowCredits')
+    : pausedLabel;
 
   return (
     <Container
       label={strategy.label}
       icon={Cpu}
+      overflow={<SubbarOverflowMenu actions={overflow} />}
       right={
         <SubbarControls
           primaryAction={
-            <div className="flex items-center gap-2">
-              <Badge
-                variant={
-                  strategy.isActive && !isLowCreditPause
-                    ? 'success'
-                    : 'secondary'
-                }
-              >
-                {isLowCreditPause
-                  ? detail('pausedLowCredits')
-                  : strategy.isActive
-                    ? 'Active'
-                    : 'Inactive'}
-              </Badge>
-              <CollectionItemActions
-                overflow={overflow}
-                primary={
-                  <Button
-                    icon={<CirclePlay />}
-                    label={translate('runNow')}
-                    onClick={handleRunNow}
-                    size={ButtonSize.SM}
-                    variant={ButtonVariant.DEFAULT}
-                  />
-                }
-              />
-            </div>
+            <Button
+              icon={<CirclePlay />}
+              label={translate('runNow')}
+              onClick={handleRunNow}
+              size={ButtonSize.SM}
+              variant={ButtonVariant.DEFAULT}
+            />
           }
         />
       }
     >
       <div className="space-y-6">
-        {/* Agent info header */}
-        <div className="flex items-center gap-3">
-          <CardIcon as="span" tone="subtle" size="lg" icon={Icon} />
-          <div>
-            <p className="font-semibold">{strategy.label}</p>
-            <MetaLine
-              as="p"
-              size="sm"
-              items={[
-                typeLabel,
-                strategy.brand ? strategy.brand.label : null,
-                autonomyLabel,
-              ]}
-            />
-          </div>
-        </div>
-
         <RecordFactLine
-          facts={buildAgentDetailFacts(strategy, typeLabel, autonomyLabel, {
-            autonomy: detail('factAutonomy'),
-            brand: detail('factBrand'),
-            creditsToday: detail('factCreditsToday'),
-            lastRun: detail('factLastRun'),
-            nextRun: detail('factNextRun'),
-            type: detail('factType'),
-          })}
+          facts={buildAgentDetailFacts(
+            strategy,
+            { autonomy: autonomyLabel, status: statusLabel, type: typeLabel },
+            {
+              autonomy: detail('factAutonomy'),
+              brand: detail('factBrand'),
+              dailyLimit: detail('dailyLimitUsed'),
+              lastRun: detail('factLastRun'),
+              nextRun: detail('factNextRun'),
+              status: detail('factStatus'),
+              type: detail('factType'),
+            },
+          )}
+          maxVisible={7}
         />
 
+        {pendingReview.isError && (
+          <InlineMessage tone="error">{detail('contentError')}</InlineMessage>
+        )}
         <AgentDetailNeedsYou
           failureCount={strategy.consecutiveFailures}
           failuresDescription={detail('needsYouFailures', {
             count: strategy.consecutiveFailures,
           })}
           isPausedForLowCredits={isLowCreditPause}
-          lowCreditsDescription={detail('needsYouLowCredits', {
-            threshold:
-              strategy.minCreditThreshold ?? DEFAULT_AGENT_MIN_CREDIT_THRESHOLD,
-          })}
+          lowCreditsDescription={detail('needsYouLowCredits')}
           pendingReviewCount={pendingReviewCount}
           pendingReviewDescription={detail('needsYouPendingReview', {
             count: pendingReviewCount,
@@ -456,7 +434,7 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
           reviewLabel={detail('reviewContent')}
           runsHref={href(APP_ROUTES.AUTOMATION.RUNS)}
           title={detail('needsYouTitle')}
-          topUpHref={orgHref(APP_ROUTES.SETTINGS.CREDITS)}
+          topUpHref={settingsHref(APP_ROUTES.SETTINGS.CREDITS)}
           topUpLabel={detail('topUp')}
           viewRunsLabel={detail('viewRuns')}
         />
@@ -466,13 +444,20 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
           key={`report-${collectionScope.organizationId}-${collectionScope.brandId}-${agentId}`}
         />
 
+        <AgentLimitsSection
+          agentId={agentId}
+          hasOwnCadence={cadenceEnabled}
+          onSaved={refresh}
+          strategy={strategy}
+        />
+
         <AgentStrategyPublishToggles
           agentId={agentId}
           strategy={strategy}
           onSaved={refresh}
         />
 
-        <AgentDailyVideoBudgetCard
+        <AgentDailyVideosSection
           agentId={agentId}
           strategy={strategy}
           onSaved={refresh}
@@ -522,16 +507,19 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
           gridCols={{ desktop: 4, mobile: 2 }}
           items={[
             {
-              label: detail('creditsToday'),
-              value: strategy.creditsUsedToday,
+              label: detail('dailyLimitUsed'),
+              value: `${getLimitPercentUsed(strategy.creditsUsedToday, strategy.dailyCreditBudget)}%`,
             },
             {
-              label: detail('creditsThisWeek'),
-              value: strategy.creditsUsedThisWeek,
+              label: detail('weeklyLimitUsed'),
+              value: `${getLimitPercentUsed(strategy.creditsUsedThisWeek, strategy.weeklyCreditBudget)}%`,
             },
             {
-              label: detail('recentExecutions'),
-              value: executions.length,
+              label: detail('executions'),
+              value:
+                areExecutionsLoading || isExecutionsError
+                  ? detail('unavailable')
+                  : executionTotals.totalDocs,
             },
             {
               label: detail('failures'),
@@ -566,6 +554,7 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
 
         <AgentActivitySection
           agentId={agentId}
+          hasOlderExecutions={executionTotals.totalPages > 1}
           executions={executions}
           isExecutionsError={isExecutionsError}
           isExecutionsLoading={areExecutionsLoading}

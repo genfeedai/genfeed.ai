@@ -105,14 +105,11 @@ test.describe('Workflow accounting display', () => {
         .getByTestId('record-fact-line')
         .first();
       const knownCredits = formatCreditCost(accounting.knownActualCredits);
-      // The estimate stands in only until a real cost is known.
       if (accounting.knownActualCredits > 0) {
         await expect(runFacts).toContainText(`Credits used${knownCredits}`);
-        await expect(runFacts).not.toContainText('Estimated credits');
       } else {
-        await expect(runFacts).toContainText(
-          `Estimated credits${formatCreditCost(accounting.estimatedCredits)}`,
-        );
+        // An estimate is not a receipt, so nothing stands in for the real cost.
+        await expect(runFacts).not.toContainText('Estimated credits');
         await expect(runFacts).not.toContainText('Credits used');
       }
 

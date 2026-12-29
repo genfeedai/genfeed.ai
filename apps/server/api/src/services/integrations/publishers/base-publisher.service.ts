@@ -15,7 +15,7 @@ import {
   CredentialPlatform,
   IngredientCategory,
   PostCategory,
-  type PublishErrorKind,
+  PublishErrorKind,
   TargetExecutionState,
 } from '@genfeedai/contracts';
 import {
@@ -24,6 +24,7 @@ import {
   getChannelThreadChildCapability,
 } from '@genfeedai/contracts/api-types/contracts';
 import { measurePlatformText } from '@genfeedai/contracts/api-types/contracts/platform-text-length.contract';
+import { isPublishError } from '@genfeedai/contracts/interfaces';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 
@@ -38,9 +39,14 @@ type CommentPublishResult = {
 
 type ThreadChildStatusUpdate = {
   externalId?: string;
+  lastAttemptAt?: Date;
   publicationDate?: Date;
-  targetExecutionState: TargetExecutionState;
+  retryCount?: number;
+  targetExecutionState?: TargetExecutionState;
 };
+
+/** The sweep tries a refused comment about once a minute. */
+const MAX_REFUSED_COMMENT_ATTEMPTS = 15;
 
 /**
  * One media item a comment can carry. Comment APIs take a single attachment,
@@ -491,6 +497,24 @@ export abstract class BasePublisherService implements IPublisher {
     }));
   }
 
+  /**
+   * Nothing was posted, so the comments stay SCHEDULED. The counted attempt is
+   * what makes the thread-comment sweep pick up one that had no delay.
+   */
+  @Traced()
+  private async leaveCommentsForSweep(
+    children: ThreadChild[],
+    updateChild: PublishChildrenAsCommentsParams['updateChild'],
+  ): Promise<void> {
+    const lastAttemptAt = new Date();
+    for (const child of children) {
+      await updateChild(child.id.toString(), {
+        lastAttemptAt,
+        retryCount: (child.retryCount ?? 0) + 1,
+      });
+    }
+  }
+
   @Traced()
   protected async publishChildrenAsComments({
     children,
@@ -518,7 +542,7 @@ export abstract class BasePublisherService implements IPublisher {
       parentPostId: context.postId,
     });
 
-    for (const child of sortedChildren) {
+    for (const [index, child] of sortedChildren.entries()) {
       const childId = child.id.toString();
       const text = this.sanitizeDescription(child.description);
       const [media] = this.resolveThreadChildMedia(child);
@@ -570,6 +594,25 @@ export abstract class BasePublisherService implements IPublisher {
           });
         }
       } catch (error: unknown) {
+        const attempts = (child.retryCount ?? 0) + 1;
+        if (
+          isPublishError(error) &&
+          error.kind === PublishErrorKind.RETRY_LATER &&
+          attempts < MAX_REFUSED_COMMENT_ATTEMPTS
+        ) {
+          this.logger.warn(`${logPrefix} comment refused for now`, {
+            attempts,
+            childPostId: childId,
+            error: error.message,
+            order: child.order,
+          });
+          await this.leaveCommentsForSweep(
+            sortedChildren.slice(index),
+            updateChild,
+          );
+          return;
+        }
+
         this.logger.error(`${logPrefix} error posting comment`, {
           childPostId: childId,
           error: (error as Error)?.message,

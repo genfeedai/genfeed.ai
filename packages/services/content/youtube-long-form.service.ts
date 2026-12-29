@@ -1,6 +1,5 @@
 import type {
   IAuthenticatedYoutubeLongFormToolResult,
-  IYoutubeLongFormSourceLibraryResult,
   PublicYoutubeLongFormOutputType,
 } from '@genfeedai/contracts/interfaces';
 import { EnvironmentService } from '@services/core/environment.service';
@@ -23,25 +22,15 @@ export class YoutubeLongFormService extends HTTPBaseService {
   }
 
   async create(
-    youtubeUrl: string,
+    uploadToken: string,
     outputType: PublicYoutubeLongFormOutputType,
   ): Promise<IAuthenticatedYoutubeLongFormToolResult> {
     const response = await this.instance.post<JsonApiResponseDocument>(
       '/youtube-long-form',
-      { outputType, youtubeUrl },
+      { outputType, uploadToken },
     );
     return deserializeResource<IAuthenticatedYoutubeLongFormToolResult>(
       response.data,
     );
-  }
-
-  async promoteSourceToLibrary(
-    sourceArtifactId: string,
-  ): Promise<IYoutubeLongFormSourceLibraryResult> {
-    const response = await this.instance.post<JsonApiResponseDocument>(
-      `/youtube-long-form/${encodeURIComponent(sourceArtifactId)}/source-library`,
-    );
-    const ingredient = deserializeResource<{ id: string }>(response.data);
-    return { ingredientId: ingredient.id };
   }
 }

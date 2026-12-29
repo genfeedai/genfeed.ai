@@ -1,9 +1,6 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { ContentPlanItemsService } from '@api/collections/content-plan-items/services/content-plan-items.service';
-import type { UpdateContentPlanDto } from '@api/collections/content-plans/dto/update-content-plan.dto';
 import { ContentPlansService } from '@api/collections/content-plans/services/content-plans.service';
-import { AUTOMATION_WORKFLOW_IDS } from '@api/collections/workflows/services/automation-workflow-definitions';
-import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { TenantContextInterceptor } from '@api/helpers/interceptors/tenant-context/tenant-context.interceptor';
 import { TENANT_READ_POLICY } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { getTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
@@ -11,47 +8,19 @@ import { ContentEngineController } from '@api/services/content-engine/content-en
 import { ContentPlanSeedsService } from '@api/services/content-engine/content-plan-seeds.service';
 import { ContentPlannerService } from '@api/services/content-engine/content-planner.service';
 import { StudioProposalsService } from '@api/services/content-engine/studio-proposals.service';
-import { WorkflowExecutionTrigger } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
 import { getTenantContext } from '@libs/prisma/tenant-context';
 import type { ExecutionContext } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { Test, TestingModule } from '@nestjs/testing';
-import type { Request } from 'express';
 import { defer, firstValueFrom } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@api/helpers/utils/response/response.util', () => ({
-  serializeCollection: vi
-    .fn()
-    .mockImplementation((_req, _serializer, data) => ({ data: data.docs })),
-  serializeSingle: vi
-    .fn()
-    .mockImplementation((_req, _serializer, data) => ({ data })),
-}));
-
 describe('ContentEngineController', () => {
   let controller: ContentEngineController;
-  let contentPlannerService: {
-    generatePlan: ReturnType<typeof vi.fn>;
-  };
-  let contentPlansService: {
-    getByIdOrFail: ReturnType<typeof vi.fn>;
-    listByBrand: ReturnType<typeof vi.fn>;
-    patch: ReturnType<typeof vi.fn>;
-    softDelete: ReturnType<typeof vi.fn>;
-  };
-  let contentPlanItemsService: {
-    listByPlan: ReturnType<typeof vi.fn>;
-    softDeleteByPlan: ReturnType<typeof vi.fn>;
-  };
   let contentPlanSeedsService: {
     buildPreview: ReturnType<typeof vi.fn>;
   };
-  let systemWorkflowRunner: {
-    runWorkflow: ReturnType<typeof vi.fn>;
-  };
-  let moduleRefGet: ReturnType<typeof vi.fn>;
 
   const orgId = testId('org');
   const userId = testId('user');
@@ -62,61 +31,14 @@ describe('ContentEngineController', () => {
     userId: userId,
   } as unknown as User;
 
-  const mockReq = {
-    headers: {},
-    url: '/brands/brand-1/content',
-  } as unknown as Request;
-
   beforeEach(async () => {
-    systemWorkflowRunner = {
-      runWorkflow: vi.fn().mockResolvedValue({
-        provenance: {},
-        result: { jobId: 'job-1', status: 'queued' },
-      }),
-    };
-    moduleRefGet = vi.fn().mockReturnValue(systemWorkflowRunner);
-
     const module: TestingModule = await Test.createTestingModule({
       controllers: [ContentEngineController],
       providers: [
-        {
-          provide: ModuleRef,
-          useValue: { get: moduleRefGet },
-        },
-        {
-          provide: ContentPlannerService,
-          useValue: {
-            generatePlan: vi.fn().mockResolvedValue({
-              items: [{ id: 'item-1' }, { id: 'item-2' }],
-              plan: { id: 'plan-1', status: 'draft' },
-            }),
-          },
-        },
-        {
-          provide: ContentPlansService,
-          useValue: {
-            getByIdOrFail: vi
-              .fn()
-              .mockResolvedValue({ id: 'plan-1', status: 'draft' }),
-            listByBrand: vi.fn().mockResolvedValue({
-              docs: [{ id: 'plan-1' }, { id: 'plan-2' }],
-              totalDocs: 2,
-            }),
-            patch: vi
-              .fn()
-              .mockResolvedValue({ id: 'plan-1', status: 'updated' }),
-            softDelete: vi.fn().mockResolvedValue({ acknowledged: true }),
-          },
-        },
-        {
-          provide: ContentPlanItemsService,
-          useValue: {
-            listByPlan: vi
-              .fn()
-              .mockResolvedValue([{ id: 'item-1' }, { id: 'item-2' }]),
-            softDeleteByPlan: vi.fn().mockResolvedValue({ acknowledged: true }),
-          },
-        },
+        { provide: ModuleRef, useValue: {} },
+        { provide: ContentPlannerService, useValue: {} },
+        { provide: ContentPlansService, useValue: {} },
+        { provide: ContentPlanItemsService, useValue: {} },
         {
           provide: ContentPlanSeedsService,
           useValue: {
@@ -135,101 +57,16 @@ describe('ContentEngineController', () => {
             }),
           },
         },
-        {
-          provide: StudioProposalsService,
-          useValue: {
-            propose: vi.fn().mockResolvedValue({
-              isBrandApproved: true,
-              proposals: [],
-              surface: 'image',
-            }),
-          },
-        },
+        { provide: StudioProposalsService, useValue: {} },
       ],
     }).compile();
 
     controller = module.get(ContentEngineController);
-    contentPlannerService = module.get(ContentPlannerService);
-    contentPlansService = module.get(ContentPlansService);
-    contentPlanItemsService = module.get(ContentPlanItemsService);
     contentPlanSeedsService = module.get(ContentPlanSeedsService);
   });
 
   afterEach(() => {
     vi.clearAllMocks();
-  });
-
-  it('should be defined', () => {
-    expect(controller).toBeDefined();
-  });
-
-  // Plans
-
-  describe('generatePlan', () => {
-    it('should generate a plan scoped to organization and brand', async () => {
-      const dto = { topics: ['AI'] } as never;
-      const result = await controller.generatePlan(
-        mockReq,
-        mockUser,
-        'brand-1',
-        dto,
-      );
-
-      expect(contentPlannerService.generatePlan).toHaveBeenCalledWith(
-        orgId,
-        'brand-1',
-        userId,
-        dto,
-      );
-      expect(result).toEqual({
-        items: { data: [{ id: 'item-1' }, { id: 'item-2' }] },
-        plan: { data: { id: 'plan-1', status: 'draft' } },
-      });
-    });
-  });
-
-  describe('getPlanSeeds', () => {
-    it('should return the seed preview scoped to organization and brand', async () => {
-      const preview = {
-        advertisers: [
-          {
-            adCount: 3,
-            id: 'adv-1',
-            name: 'Rival Co',
-            platform: 'meta',
-            topHeadline: 'Hi',
-          },
-        ],
-        dataset: {
-          confidence: 'low',
-          genfeedPosts: 0,
-          importedPosts: 2,
-          totalPosts: 2,
-        },
-        importedPostCount: 2,
-        isColdStart: true,
-        patternCount: 1,
-        sources: [
-          {
-            displayName: 'Creator',
-            handle: 'creator',
-            id: 'source-1',
-            platform: 'instagram',
-            postCount: 4,
-            sourceType: 'account',
-          },
-        ],
-      };
-      contentPlanSeedsService.buildPreview.mockResolvedValue(preview);
-
-      const result = await controller.getPlanSeeds(mockUser, 'brand-1');
-
-      expect(contentPlanSeedsService.buildPreview).toHaveBeenCalledWith(
-        orgId,
-        'brand-1',
-      );
-      expect(result).toEqual(preview);
-    });
   });
 
   describe('getPlanSeeds', () => {
@@ -418,128 +255,4 @@ describe('ContentEngineController', () => {
       expect(getTenantContext()).toBeUndefined();
     });
   });
-
-  describe('listPlans', () => {
-    it('should list plans by brand with organization scope', async () => {
-      const result = await controller.listPlans(mockReq, mockUser, 'brand-1', {
-        limit: 15,
-        page: 2,
-      });
-
-      expect(contentPlansService.listByBrand).toHaveBeenCalledWith(
-        orgId,
-        'brand-1',
-        { limit: 15, page: 2, skip: 15 },
-      );
-      expect(result).toEqual({
-        data: [{ id: 'plan-1' }, { id: 'plan-2' }],
-      });
-    });
-  });
-
-  describe('getPlan', () => {
-    it('should return plan with its items', async () => {
-      const result = await controller.getPlan(mockReq, mockUser, 'plan-1');
-
-      expect(contentPlansService.getByIdOrFail).toHaveBeenCalledWith(
-        orgId,
-        'plan-1',
-      );
-      expect(contentPlanItemsService.listByPlan).toHaveBeenCalledWith(
-        orgId,
-        'plan-1',
-      );
-      expect(result).toHaveProperty('plan');
-      expect(result).toHaveProperty('items');
-    });
-  });
-
-  describe('updatePlan', () => {
-    it('should patch a plan with organization context', async () => {
-      const dto: UpdateContentPlanDto = { name: 'Updated Plan' };
-      const result = await controller.updatePlan(
-        mockReq,
-        mockUser,
-        'plan-1',
-        dto,
-      );
-
-      expect(contentPlansService.patch).toHaveBeenCalledWith('plan-1', {
-        ...dto,
-        organizationId: orgId,
-      });
-      expect(result).toEqual({
-        data: { id: 'plan-1', status: 'updated' },
-      });
-    });
-  });
-
-  describe('deletePlan', () => {
-    it('should soft-delete plan items and then the plan', async () => {
-      await controller.deletePlan(mockUser, 'plan-1');
-
-      expect(contentPlanItemsService.softDeleteByPlan).toHaveBeenCalledWith(
-        orgId,
-        'plan-1',
-      );
-      expect(contentPlansService.softDelete).toHaveBeenCalledWith(
-        orgId,
-        'plan-1',
-      );
-    });
-  });
-
-  // Execution
-
-  describe('executePlan', () => {
-    it('should execute a plan with org, brand, plan, and user ids', async () => {
-      const result = await controller.executePlan(
-        mockUser,
-        'brand-1',
-        'plan-1',
-      );
-
-      expect(moduleRefGet).toHaveBeenCalledWith(SystemWorkflowRunnerService, {
-        strict: false,
-      });
-      expect(systemWorkflowRunner.runWorkflow).toHaveBeenCalledWith({
-        actionType: AUTOMATION_WORKFLOW_IDS.CONTENT_ENGINE_PLAN,
-        canonicalId: AUTOMATION_WORKFLOW_IDS.CONTENT_ENGINE_PLAN,
-        inputValues: {
-          request: { brandId: 'brand-1', planId: 'plan-1', userId },
-        },
-        organizationId: orgId,
-        source: 'api:content-engine.execute-plan',
-        trigger: WorkflowExecutionTrigger.API,
-        userId,
-      });
-      expect(result).toEqual({ jobId: 'job-1', status: 'queued' });
-    });
-  });
-
-  describe('executeItem', () => {
-    it('should execute a single item with org, brand, user, and item ids', async () => {
-      const result = await controller.executeItem(
-        mockUser,
-        'brand-1',
-        'item-1',
-      );
-
-      expect(moduleRefGet).toHaveBeenCalledWith(SystemWorkflowRunnerService, {
-        strict: false,
-      });
-      expect(systemWorkflowRunner.runWorkflow).toHaveBeenCalledWith({
-        actionType: AUTOMATION_WORKFLOW_IDS.CONTENT_ENGINE_ITEM,
-        canonicalId: AUTOMATION_WORKFLOW_IDS.CONTENT_ENGINE_ITEM,
-        inputValues: { brandId: 'brand-1', item: { id: 'item-1' }, userId },
-        organizationId: orgId,
-        source: 'api:content-engine.execute-plan-item',
-        trigger: WorkflowExecutionTrigger.API,
-        userId,
-      });
-      expect(result).toEqual({ jobId: 'job-1', status: 'queued' });
-    });
-  });
-
-  // Review Queue
 });

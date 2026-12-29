@@ -209,9 +209,15 @@ export function useStudioComposerSetup({
 
   const handleSavePreset = useCallback(
     (label: string) => {
-      void saveLook(label, setup.values);
+      // A preset stores a model, not a result, so it keeps the one the result runs on.
+      void saveLook(
+        label,
+        setup.values.modelChoice
+          ? { ...setup.values, modelKey: toGenerationSetupModelKey(modelKey) }
+          : setup.values,
+      );
     },
-    [saveLook, setup],
+    [modelKey, saveLook, setup],
   );
 
   const handleDeletePreset = useCallback(

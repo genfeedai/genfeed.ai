@@ -3,15 +3,18 @@ import { VoiceGenerationService } from '@api/collections/voices/services/voice-g
 import { resolveVideoQuoteResolution } from '@api/helpers/utils/credits/video-quote-selectors.util';
 import { interactiveUserId } from '@api/services/agent-orchestrator/tools/agent-media-model.util';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
+import { resolveAgentVideoPriority } from '@api/services/agent-orchestrator/tools/agent-video-priority.util';
 import { AgentGenerationEstimateService } from '@api/services/router/agent-generation-estimate.service';
 import { MediaTaskModelService } from '@api/services/router/media-task-model.service';
-import { VoiceProvider } from '@genfeedai/contracts';
+import { VideoLengthGateService } from '@api/services/router/video-length-gate.service';
+import { RouterPriority, VoiceProvider } from '@genfeedai/contracts';
 import {
   isFlux3ImageModel,
   resolveStudioGenerationDimensions,
   voiceSpeechModelKeysFor,
 } from '@genfeedai/contracts/constants';
 import {
+  type AgentGenerationQuote,
   AgentGenerationQuoteUnavailableReason,
   type AgentToolResult,
 } from '@genfeedai/contracts/interfaces';
@@ -67,6 +70,7 @@ export class AgentGenerationCostToolHandler {
     private readonly estimateService: AgentGenerationEstimateService,
     private readonly voiceGeneration: VoiceGenerationService,
     private readonly mediaTaskModel: MediaTaskModelService,
+    private readonly videoLength: VideoLengthGateService,
   ) {}
 
   async execute(
@@ -94,7 +98,8 @@ export class AgentGenerationCostToolHandler {
       !aspectRatio.ok ||
       !resolution.ok ||
       !duration.ok ||
-      !outputs.ok
+      !outputs.ok ||
+      !readOptionalString(params.speech).ok
     ) {
       return this.result(balance, {
         credits: null,
@@ -103,6 +108,11 @@ export class AgentGenerationCostToolHandler {
           AgentGenerationQuoteUnavailableReason.INSUFFICIENT_INPUT,
       });
     }
+
+    const tooLong =
+      type === 'video' &&
+      (await this.tooLongEstimate({ ...params, model: modelKey.value }, ctx));
+    if (tooLong) return this.result(balance, tooLong);
 
     // No model named: the saved default, or the router's pick for Auto, is the
     // model this request would run on. It is then priced like a named one, so
@@ -140,11 +150,13 @@ export class AgentGenerationCostToolHandler {
       // FLUX.3 names its tiers in lower case, so the Studio default "1K" is
       // not one of them.
       resolution:
-        resolution.value === undefined &&
-        concreteModelKey &&
-        isFlux3ImageModel(concreteModelKey)
-          ? '1k'
-          : resolvedResolution,
+        type === 'video'
+          ? resolution.value
+          : resolution.value === undefined &&
+              concreteModelKey &&
+              isFlux3ImageModel(concreteModelKey)
+            ? '1k'
+            : resolvedResolution,
       type,
       width: dimensions.width,
     });
@@ -159,11 +171,16 @@ export class AgentGenerationCostToolHandler {
     // `generate` forwards a caller's resolution to every image model, so the
     // estimate does too; Studio only carries it for FLUX.3 and quality models,
     // which would otherwise quote the model's default tier for a 2K request.
+    // A video model with a resolution table gets the caller's value too: Studio
+    // swaps one the model lacks for its default, which would price a render
+    // dispatch refuses.
+    const isCallerResolutionQuoted =
+      (type === 'image' &&
+        studioRequest.resolution === undefined &&
+        studioRequest.quality === undefined) ||
+      (type === 'video' && studioRequest.resolution !== undefined);
     const request =
-      type === 'image' &&
-      resolution.value !== undefined &&
-      studioRequest.resolution === undefined &&
-      studioRequest.quality === undefined
+      isCallerResolutionQuoted && resolution.value !== undefined
         ? { ...studioRequest, resolution: resolution.value }
         : studioRequest;
 
@@ -173,29 +190,12 @@ export class AgentGenerationCostToolHandler {
         ...(isAutoPick && modelKey.value ? { autoSelectModel: true } : {}),
         brandId: ctx.brandId,
         organizationId: ctx.organizationId,
+        threadId: ctx.threadId,
         userId: interactiveUserId(ctx),
       });
       return this.result(
         balance,
-        quote.isAvailable && quote.credits !== null
-          ? {
-              credits: quote.credits,
-              ...(isAutoPick && quote.modelKey
-                ? { isAutoPick: true, modelKey: quote.modelKey }
-                : {}),
-              status: 'estimated',
-            }
-          : {
-              credits: null,
-              ...(isAutoPick && quote.modelKey
-                ? { modelKey: quote.modelKey }
-                : {}),
-              status: 'unavailable',
-              ...(quote.unavailableDetail
-                ? { unavailableDetail: quote.unavailableDetail }
-                : {}),
-              unavailableReason: quote.unavailableReason,
-            },
+        this.displayEstimate(quote, Boolean(isAutoPick)),
       );
     } catch (error: unknown) {
       // Invalid output counts reject; the tool still answers with the balance.
@@ -231,7 +231,9 @@ export class AgentGenerationCostToolHandler {
     const prompt = promptInput.value;
     const aspectRatio = readOptionalString(params.aspectRatio);
     const duration = readOptionalNumber(params.duration);
+    const resolution = readOptionalString(params.resolution);
     const outputs = readOptionalNumber(params.outputs);
+    const speech = readOptionalString(params.speech);
     try {
       const pick = await this.estimateService.estimate({
         // `modelKey` is absent or Auto here.
@@ -244,11 +246,26 @@ export class AgentGenerationCostToolHandler {
         ...(type === 'video' && duration.ok && duration.value !== undefined
           ? { duration: duration.value }
           : {}),
+        ...(type === 'video' && resolution.ok && resolution.value
+          ? { resolution: resolution.value }
+          : {}),
         ...(outputs.ok && outputs.value !== undefined && type !== 'video'
           ? { outputs: outputs.value }
           : {}),
+        ...(type === 'video' && speech.ok && speech.value
+          ? { speech: speech.value }
+          : {}),
+        ...(type === 'image-edit'
+          ? {}
+          : { hasImageInput: params.hasImageInput === true }),
         organizationId: ctx.organizationId,
+        // The priority `generate` routes with, so both land on one model.
+        prioritize:
+          type === 'video'
+            ? resolveAgentVideoPriority(ctx)
+            : ctx.generationPriority || RouterPriority.QUALITY,
         ...(prompt ? { prompt } : {}),
+        threadId: ctx.threadId,
         userId: interactiveUserId(ctx),
       });
       if (pick.modelKey && pick.isAvailable)
@@ -283,6 +300,23 @@ export class AgentGenerationCostToolHandler {
         return { estimate: this.invalidOutputs() };
       throw error;
     }
+  }
+
+  /** The answer for a clip longer than any model makes, or null when one can. */
+  private async tooLongEstimate(
+    params: Record<string, unknown>,
+    ctx: ToolExecutionContext,
+  ): Promise<StudioGenerationCostEstimate | null> {
+    const refusal = await this.videoLength.refusal(params, ctx);
+    return refusal
+      ? {
+          credits: null,
+          status: 'unavailable',
+          unavailableDetail: refusal.error,
+          unavailableReason:
+            AgentGenerationQuoteUnavailableReason.MISSING_SETTING,
+        }
+      : null;
   }
 
   private invalidOutputs(): StudioGenerationCostEstimate {
@@ -322,6 +356,7 @@ export class AgentGenerationCostToolHandler {
           'voice',
           {
             organizationId: ctx.organizationId,
+            threadId: ctx.threadId,
             userId: interactiveUserId(ctx),
           },
           { text: text.value, voiceId: voiceId.value },
@@ -378,6 +413,35 @@ export class AgentGenerationCostToolHandler {
     } catch {
       return null;
     }
+  }
+
+  private displayEstimate(
+    quote: AgentGenerationQuote,
+    isAutoPick: boolean,
+  ): StudioGenerationCostEstimate {
+    const picked =
+      isAutoPick && quote.modelKey ? { modelKey: quote.modelKey } : undefined;
+    if (!quote.isAvailable || quote.credits === null)
+      return {
+        credits: null,
+        ...picked,
+        status: 'unavailable',
+        ...(quote.unavailableDetail
+          ? { unavailableDetail: quote.unavailableDetail }
+          : {}),
+        unavailableReason: quote.unavailableReason,
+      };
+    return {
+      credits: quote.credits,
+      ...(quote.maximumCredits !== undefined
+        ? {
+            estimatedCredits: quote.credits,
+            maximumCredits: quote.maximumCredits,
+          }
+        : {}),
+      ...(picked ? { ...picked, isAutoPick: true } : {}),
+      status: 'estimated',
+    };
   }
 
   private result(

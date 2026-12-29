@@ -2,6 +2,8 @@ export enum ReplyBotType {
   REPLY_GUY = 'reply_guy',
   ACCOUNT_MONITOR = 'account_monitor',
   COMMENT_RESPONDER = 'comment_responder',
+  /** Instagram comment keyword → private-reply DM, driven by the comments webhook. */
+  COMMENT_TO_DM = 'comment_to_dm',
 }
 
 export enum ReplyBotPlatform {

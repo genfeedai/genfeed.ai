@@ -87,6 +87,7 @@ function buildRunner(args: {
   };
 
   const progressService = {
+    emitEvent: async () => undefined,
     trackNodeResult: async () => undefined,
   };
 
@@ -362,6 +363,97 @@ describe('WorkflowNodeGraphRunnerService — retryable failed-node continuation 
     expect(result.status).toBe('running');
     expect(executedNodeIds).toEqual(['image-1']);
     expect(result.totalCreditsUsed).toBe(5);
+  });
+
+  describe('a step refused for lack of credits', () => {
+    const shortfall =
+      'Insufficient organization credits. Available: 29.8, Required: 30, Max overdraft: 0';
+
+    async function continueRun(input: {
+      actionId: 'lipSync' | 'textToSpeech' | 'publish';
+      eventType: string;
+      hasContinuation?: boolean;
+    }) {
+      const { executedNodeIds, runner } = buildRunner({
+        hasContinuation: input.hasContinuation ?? false,
+        nodeHandlers: {
+          'last-step': async () => ({
+            creditsUsed: 30,
+            nodeId: 'last-step',
+            output: { id: 'ing-1', status: 'PROCESSING' },
+            retryCount: 0,
+            startedAt: new Date(),
+            status: 'running',
+          }),
+        },
+        priorNodeResults: [
+          {
+            creditsUsed: 3,
+            nodeId: 'step-1',
+            output: { draft: 'v1' },
+            status: WorkflowExecutionStatus.COMPLETED,
+          },
+          {
+            creditsUsed: 0,
+            error: shortfall,
+            nodeId: 'last-step',
+            status: WorkflowExecutionStatus.FAILED,
+          },
+        ],
+      });
+      const result = await runner.executeNodeGraph(
+        {
+          ...linearWorkflow,
+          edges: [
+            {
+              id: 'e1',
+              source: 'step-1',
+              target: 'last-step',
+              targetHandle: 'input',
+            },
+          ],
+          nodes: [
+            linearWorkflow.nodes[0],
+            createExecutableActionNode({
+              actionId: input.actionId,
+              id: 'last-step',
+              label: 'Last step',
+            }),
+          ],
+        },
+        { ...triggerEvent, type: input.eventType },
+        'exec-1',
+        { startedAt: new Date(), workflowLabel: 'Top-up' },
+      );
+      return { executedNodeIds, status: result.status };
+    }
+
+    it('runs again, and nothing before it, when a person resumes the run', async () => {
+      expect(
+        await continueRun({ actionId: 'lipSync', eventType: 'resume' }),
+      ).toEqual({ executedNodeIds: ['last-step'], status: 'running' });
+    });
+
+    it.each([
+      ['an automatic retry', { actionId: 'lipSync', eventType: 'manual' }],
+      [
+        'a step the provider may already have',
+        { actionId: 'lipSync', eventType: 'resume', hasContinuation: true },
+      ],
+      [
+        'a step that may act before it charges',
+        { actionId: 'publish', eventType: 'resume' },
+      ],
+      [
+        'a synchronous paid step',
+        { actionId: 'textToSpeech', eventType: 'resume' },
+      ],
+    ] as const)('stays failed for %s', async (_case, input) => {
+      expect(await continueRun(input)).toEqual({
+        executedNodeIds: [],
+        status: 'failed',
+      });
+    });
   });
 
   it('fails closed for a provider-callback node when continuation lookup is unavailable', async () => {

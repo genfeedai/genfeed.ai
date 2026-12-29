@@ -271,6 +271,9 @@ describe('GoogleAdsController', () => {
 
       expect((error as HttpException).getStatus()).toBe(HttpStatus.BAD_REQUEST);
       expect((error as HttpException).getResponse()).toMatchObject({
+        detail: expect.stringContaining(
+          'connect with a Google login that has access to one',
+        ),
         title: 'No Google Ads account to connect',
       });
       expect(connectedAccounts()).toEqual([]);

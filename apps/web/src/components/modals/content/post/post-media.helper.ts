@@ -2,6 +2,7 @@ import {
   IngredientCategory,
   Platform,
   PostCategory,
+  type PostVisibility,
 } from '@genfeedai/contracts';
 import { resolveChannelTargetSettings } from '@genfeedai/contracts/api-types/contracts';
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
@@ -132,13 +133,18 @@ export function getPostCategoryForMedia(
 
 /**
  * Spreadable post fields for the channel's target settings. A single Instagram
- * video is a Reel; images and carousels go to the feed. Other platforms add
- * nothing.
+ * video is a Reel; images and carousels go to the feed. A YouTube
+ * video names its audience. Other platforms add nothing.
  */
-export function targetsForMedia(
+export function getComposerTargetSettings(
   platform: string | undefined,
   media: readonly IIngredient[],
+  visibility: PostVisibility | undefined,
 ): { targetSettings?: Record<string, unknown> } {
+  // YouTube uploads as private unless the settings name the chosen audience.
+  if (platform === Platform.YOUTUBE && visibility) {
+    return { targetSettings: { privacyStatus: visibility } };
+  }
   if (platform !== Platform.INSTAGRAM) {
     return {};
   }

@@ -233,6 +233,28 @@ export class SystemEventsService {
       });
   }
 
+  private async recordDeletionRequest(
+    userId: string,
+    since: Date,
+  ): Promise<void> {
+    const user = await this.prisma.user.findFirst({
+      where: {
+        id: userId,
+        isDeleted: false,
+        deletionRequestedAt: { gte: since },
+      },
+      select: { id: true, email: true, deletionRequestedAt: true },
+    });
+    if (user?.deletionRequestedAt)
+      await this.record({
+        version: 1,
+        id: `user.deletion_requested/${user.id}`,
+        type: 'user.deletion_requested',
+        occurredAt: user.deletionRequestedAt.toISOString(),
+        data: { objectId: user.id, email: user.email ?? undefined },
+      });
+  }
+
   async record(event: SystemEvent): Promise<void> {
     const recording = await this.recording();
     if (
@@ -268,6 +290,16 @@ export class SystemEventsService {
         ORDER BY u."createdAt" ASC LIMIT 100
       `;
       for (const user of users) await this.recordSignup(user.id);
+      // The request itself only stores a date, so this sweep is what alerts the operator.
+      // tenant-scope-ignore: deployment-wide system event recovery restricted to the configured observation window
+      const requests = await this.prisma.$queryRaw<Array<{ id: string }>>`
+        SELECT u.id FROM users u
+        WHERE u."isDeleted" = false AND u."deletionRequestedAt" >= ${recording.since}
+          AND NOT EXISTS (SELECT 1 FROM system_event_webhooks e WHERE e.id = 'user.deletion_requested/' || u.id)
+        ORDER BY u."deletionRequestedAt" ASC LIMIT 100
+      `;
+      for (const request of requests)
+        await this.recordDeletionRequest(request.id, recording.since);
     }
     const now = new Date();
     // tenant-scope-ignore: deployment-wide operator delivery worker

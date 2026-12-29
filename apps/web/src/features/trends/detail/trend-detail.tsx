@@ -1,5 +1,6 @@
 'use client';
 
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { formatCompactNumber } from '@helpers/formatting/format/format.helper';
@@ -12,16 +13,17 @@ import { TrendsService } from '@services/social/trends.service';
 import Card from '@ui/card/Card';
 import KPISection from '@ui/kpi/kpi-section/KPISection';
 import Container from '@ui/layout/container/Container';
-import { Alert } from '@ui/primitives/alert';
+import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import { EmptyState } from '@ui/primitives/empty-state';
 import { buildTrendAgentHref } from '@utils/url/desktop-loop-url.util';
 import {
   ChartColumn,
   Flame,
   Globe,
   Hash,
-  Sparkles,
+  Repeat2,
   TrendingUp,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -44,7 +46,7 @@ const TREND_KPI_METRICS = [
     key: 'growthRate',
   },
   {
-    icon: Sparkles,
+    icon: Repeat2,
     tone: 'muted' as const,
     key: 'viralityScore',
   },
@@ -91,40 +93,48 @@ export default function TrendDetail({ trendId }: TrendDetailProps) {
   });
   const { errorUpdatedAt, isError, isPending: isLoading } = trendQuery;
   const data = trendQuery.data ?? null;
-  const error = isError ? 'Failed to load trend details' : null;
+  useRegisterBreadcrumbLeaf(trendId, data?.trend?.topic);
 
   useNotifyOnLoadError({
     errorUpdatedAt,
     hasError: isError,
-    notify: () => notificationsService.error('Failed to load trend details'),
+    notify: () => notificationsService.error(translate('loadError')),
   });
 
-  if (error) {
+  if (isError) {
     return (
-      <Container label={translate('error')} icon={Flame}>
-        <Alert variant="destructive">
-          {error}
-          <Button
-            label={translate('goBack')}
-            size={ButtonSize.SM}
-            onClick={() => router.back()}
+      <Container label={translate('trendingTopic')} icon={Flame}>
+        <div role="alert">
+          <EmptyState
+            surface="card"
+            title={translate('loadError')}
+            actions={
+              <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+                <Button
+                  label={translate('retry')}
+                  onClick={() => void trendQuery.refetch()}
+                />
+                <Button
+                  label={translate('goBack')}
+                  onClick={() => router.back()}
+                  variant={ButtonVariant.SECONDARY}
+                />
+              </div>
+            }
           />
-        </Alert>
+        </div>
       </Container>
     );
   }
 
   if (!isLoading && !data) {
     return (
-      <Container label={translate('error')} icon={Flame}>
-        <Alert variant="destructive">
-          {translate('notFound')}
-          <Button
-            label={translate('goBack')}
-            size={ButtonSize.SM}
-            onClick={() => router.back()}
-          />
-        </Alert>
+      <Container label={translate('trendingTopic')} icon={Flame}>
+        <EmptyState
+          surface="card"
+          title={translate('notFound')}
+          action={{ label: translate('goBack'), onClick: () => router.back() }}
+        />
       </Container>
     );
   }
@@ -152,7 +162,7 @@ export default function TrendDetail({ trendId }: TrendDetailProps) {
         },
         {
           ...metricCopy('viralityScore'),
-          icon: Sparkles,
+          icon: Repeat2,
           value: `${trend.viralityScore}/100`,
           tone: 'muted' as const,
         },
@@ -190,18 +200,23 @@ export default function TrendDetail({ trendId }: TrendDetailProps) {
 
   return (
     <Container
-      className="py-6"
-      left={
+      label={trend?.topic ?? translate('loadingTitle')}
+      icon={Flame}
+      left={trend ? <TrendDetailHeader trend={trend} /> : undefined}
+      right={
         trend ? (
-          <TrendDetailHeader trend={trend} />
-        ) : (
-          <div className="flex items-center gap-3">
-            <Flame className="size-5 text-foreground/60" />
-            <h1 className="text-lg font-semibold text-foreground">
-              {translate('loadingTitle')}
-            </h1>
-          </div>
-        )
+          <SubbarControls
+            primaryAction={
+              <Button
+                label={translate('remixInAgent')}
+                variant={ButtonVariant.DEFAULT}
+                size={ButtonSize.SM}
+                icon={<Repeat2 className="size-4" />}
+                onClick={() => router.push(buildTrendAgentHref(trend))}
+              />
+            }
+          />
+        ) : undefined
       }
     >
       {/* KPI Section */}
@@ -214,16 +229,6 @@ export default function TrendDetail({ trendId }: TrendDetailProps) {
 
       {trend ? (
         <>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Button
-              label={translate('remixInAgent')}
-              variant={ButtonVariant.DEFAULT}
-              size={ButtonSize.SM}
-              icon={<Sparkles className="size-4" />}
-              onClick={() => router.push(buildTrendAgentHref(trend))}
-            />
-          </div>
-
           {/* Trend Analysis Card */}
           {analysis && (
             <div className="mt-6">
@@ -252,7 +257,7 @@ export default function TrendDetail({ trendId }: TrendDetailProps) {
           {/* Sample Content */}
           {trend.metadata?.sampleContent && (
             <div className="mt-6">
-              <Card label={translate('sampleContent')} icon={Sparkles}>
+              <Card label={translate('sampleContent')} icon={Repeat2}>
                 <p className="text-foreground/80 whitespace-pre-wrap">
                   {trend.metadata.sampleContent}
                 </p>

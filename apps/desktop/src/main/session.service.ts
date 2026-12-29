@@ -229,9 +229,13 @@ const formatExchangeFailureMessage = (
 
   if (
     detail &&
-    (detail.startsWith('Invalid desktop') ||
-      detail.startsWith('Expired desktop') ||
-      detail.includes('Better Auth is required'))
+    [
+      'Invalid desktop authorization code',
+      'Invalid desktop authorization state',
+      'Invalid desktop authorization verifier',
+      'Expired desktop authorization code',
+      'Better Auth is required to create a desktop session',
+    ].includes(detail)
   ) {
     return detail;
   }
@@ -388,9 +392,9 @@ export class DesktopSessionService {
 
     try {
       await this.cookies.set(details);
-    } catch (error) {
+    } catch {
       process.stderr.write(
-        `[desktop] failed to install Better Auth session cookie ${describeCookieAttempt(details)}: ${error instanceof Error ? error.message : String(error)}\n`,
+        `[desktop] failed to install Better Auth session cookie ${describeCookieAttempt(details)}\n`,
       );
       throw new Error(
         `Desktop session cookie could not be installed ${describeCookieAttempt(details)}.`,
@@ -465,9 +469,9 @@ export class DesktopSessionService {
         if (previousSession) {
           await this.applySessionCookie(previousSession.sessionCookie);
         }
-      } catch (rollbackError) {
+      } catch {
         process.stderr.write(
-          `[desktop] failed to roll back session cookie replacement: ${rollbackError instanceof Error ? rollbackError.message : String(rollbackError)}\n`,
+          `[desktop] failed to roll back session cookie replacement\n`,
         );
       }
 
@@ -479,7 +483,7 @@ export class DesktopSessionService {
   }
 
   /** Ends the login. `reason` is logged, so it must not carry a secret. */
-  clearSession(reason: string): Promise<void> {
+  clearSession(reason: string, { revoke = true } = {}): Promise<void> {
     return this.runExclusive(async () => {
       const stored = this.store.getValueSync(this.sessionStorageKey);
       const previousSession = this.getSession();
@@ -499,6 +503,24 @@ export class DesktopSessionService {
       }
 
       this.isSessionUnconfirmed = false;
+      if (previousSession && revoke) {
+        const confirmed = await fetch(
+          `${this.environment.apiEndpoint}/auth/desktop/sign-out`,
+          {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${previousSession.token}` },
+            redirect: 'error',
+            signal: AbortSignal.timeout(3_000),
+          },
+        )
+          .then((response) => response.status === 204)
+          .catch(() => false);
+        if (!confirmed)
+          this.log(
+            'error',
+            'Desktop key revocation unconfirmed. Revoke the key in settings.',
+          );
+      }
       if (stored) {
         this.log('info', `desktop signed out: ${reason}`);
       }
@@ -667,7 +689,7 @@ export class DesktopSessionService {
       if (!response.ok) {
         const errorBody = await response.text().catch(() => '');
         process.stderr.write(
-          `[desktop] auth exchange failed: ${response.status} ${errorBody.slice(0, 500)}\n`,
+          `[desktop] auth exchange failed: ${response.status}\n`,
         );
         return failedCallback(
           'exchange-failed',
@@ -810,11 +832,8 @@ export class DesktopSessionService {
       }
 
       await this.applySessionCookie(sessionCookie);
-    } catch (error) {
-      this.log(
-        'error',
-        `desktop login kept without its cookie: ${error instanceof Error ? error.message : String(error)}`,
-      );
+    } catch {
+      this.log('error', 'desktop login kept without its cookie');
     }
   }
 
@@ -850,11 +869,8 @@ export class DesktopSessionService {
       }
       await this.persistSession(updatedSession);
       return updatedSession;
-    } catch (error) {
-      this.log(
-        'error',
-        `desktop login kept without its renewal: ${error instanceof Error ? error.message : String(error)}`,
-      );
+    } catch {
+      this.log('error', 'desktop login kept without its renewal');
       return storedSession;
     }
   }

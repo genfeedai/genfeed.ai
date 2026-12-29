@@ -44,3 +44,53 @@ export const AGENT_LOCAL_TURN_TURN_HEADER = 'X-Genfeed-Turn-Id';
 
 /** Thread and turn ids a local turn may send (a database id or a UUID). */
 export const AGENT_LOCAL_TURN_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+
+/** How a local turn ended. A turn without one completed. */
+export const AGENT_EXTERNAL_TURN_OUTCOMES = [
+  'completed',
+  'failed',
+  'stopped',
+] as const;
+
+export type AgentExternalTurnOutcome =
+  (typeof AGENT_EXTERNAL_TURN_OUTCOMES)[number];
+
+/** How long a running turn keeps its thread without renewing (#14336). */
+export const AGENT_TURN_CLAIM_TTL_MS = 45_000;
+
+/** How often the runner of a turn renews its hold on the thread. */
+export const AGENT_TURN_CLAIM_RENEW_MS = 10_000;
+
+/**
+ * Run id of a local turn on every client and in the thread's events. Desktop
+ * uses the same one, so its window knows the live events of its own turn.
+ */
+export const AGENT_LOCAL_RUN_ID_PREFIX = 'desktop-cli:';
+
+export function buildAgentLocalRunId(turnId: string): string {
+  return `${AGENT_LOCAL_RUN_ID_PREFIX}${turnId}`;
+}
+
+/** The turn id of a local run, or null for a run the cloud executes. */
+export function readAgentLocalTurnId(
+  runId: string | null | undefined,
+): string | null {
+  return runId?.startsWith(AGENT_LOCAL_RUN_ID_PREFIX)
+    ? runId.slice(AGENT_LOCAL_RUN_ID_PREFIX.length)
+    : null;
+}
+
+/** How often a running local turn sends what is new to the thread. */
+export const AGENT_LOCAL_TURN_LIVE_INTERVAL_MS = 1_000;
+export const AGENT_LOCAL_TURN_LIVE_MAX_EVENTS = 200;
+export const AGENT_LOCAL_TURN_LIVE_MAX_TEXT = 20_000;
+
+/** Error code of a local turn refused because another computer owns the thread. */
+export const AGENT_THREAD_ON_OTHER_COMPUTER_CODE =
+  'agent_thread_on_other_computer';
+
+/** Error code for a computer its member removed. Signing in again adds it back. */
+export const AGENT_DEVICE_REMOVED_CODE = 'agent_device_removed';
+
+/** Tells the computer that runs a turn to stop it, over the thread's socket. */
+export const AGENT_LOCAL_TURN_STOP_EVENT_TYPE = 'agent:local_turn_stop';

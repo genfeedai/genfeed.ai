@@ -5,9 +5,14 @@ import { BulkUpdateActivitiesDto } from '@api/collections/activities/dto/bulk-up
 import { UpdateActivityDto } from '@api/collections/activities/dto/update-activity.dto';
 import { type ActivityDocument } from '@api/collections/activities/schemas/activity.schema';
 import { ActivitiesService } from '@api/collections/activities/services/activities.service';
+import {
+  readableFoldedRows,
+  standaloneRows,
+} from '@api/collections/activities/utils/folded-rows.util';
 import { resolveKnowledgeActor } from '@api/collections/contexts/utils/knowledge-actor.util';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -45,6 +50,7 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 
+@WithoutBrandLimit('activity-feed')
 @AutoSwagger()
 @Controller('activities')
 @UseGuards(RolesGuard)
@@ -66,6 +72,8 @@ export class ActivitiesController {
     aggregate: { where: Record<string, unknown>; orderBy: SortObject };
     isCrossTenantList: boolean;
     isSuperAdmin: boolean;
+    /** The only brands a limited member reads; undefined for everyone else. */
+    memberBrandIds?: readonly string[];
   }> {
     const isDeleted = QueryDefaultsUtil.getIsDeletedDefault(query.isDeleted);
     const where: Record<string, unknown> = { isDeleted };
@@ -106,19 +114,21 @@ export class ActivitiesController {
     // owner, an admin and an operator are not limited (`undefined`).
     const accessibleBrandIds =
       organizationId && !isSuperAdmin
-        ? (await this.brandAccess.resolve(resolveKnowledgeActor(user))).brandIds
+        ? await this.loadMemberBrandIds(user)
         : undefined;
 
+    // The brands whose own rows the list returns; undefined for all of them.
+    let brandIds =
+      typeof where.brandId === 'string' ? [where.brandId] : undefined;
     if (accessibleBrandIds) {
       // A limited member reads only the brands they can access. Activity that
       // belongs to no brand (the credit ledger, organization events) is not
       // theirs to read, and a brand they cannot access returns nothing.
       const requestedBrandId = where.brandId;
-      where.brandId = {
-        in: requestedBrandId
-          ? accessibleBrandIds.filter((id) => id === requestedBrandId)
-          : accessibleBrandIds,
-      };
+      brandIds = requestedBrandId
+        ? accessibleBrandIds.filter((id) => id === requestedBrandId)
+        : accessibleBrandIds;
+      where.brandId = { in: brandIds };
     } else if (where.brandId && organizationId) {
       where.organizationId = organizationId;
       where.OR = [
@@ -144,12 +154,34 @@ export class ActivitiesController {
       };
     }
 
-    Object.assign(
-      where,
-      buildSearchWhere(query.search, {
-        columns: ['action', 'entityModel', 'entityId'],
+    const search = buildSearchWhere(query.search, {
+      columns: ['action', 'entityModel', 'entityId'],
+    });
+    where.AND = [
+      standaloneRows({
+        brandIds,
+        isDeleted,
+        userId: typeof where.userId === 'string' ? where.userId : undefined,
       }),
-    );
+      // A folded row is found through the row that stands for it.
+      ...(search.AND
+        ? [
+            {
+              OR: [
+                search,
+                {
+                  foldedRows: {
+                    some: {
+                      AND: [search, readableFoldedRows(accessibleBrandIds)],
+                      isDeleted,
+                    },
+                  },
+                },
+              ],
+            },
+          ]
+        : []),
+    ];
 
     // A superadmin list that is not pinned to the active organization (no
     // filter, a brand-only filter, or another organization) is cross-tenant.
@@ -167,6 +199,7 @@ export class ActivitiesController {
       },
       isCrossTenantList,
       isSuperAdmin,
+      memberBrandIds: accessibleBrandIds,
     };
   }
 
@@ -179,6 +212,22 @@ export class ActivitiesController {
     run: () => Promise<T>,
   ): Promise<T> {
     return isCrossTenantList ? await crossOrgUnsafe(run) : await run();
+  }
+
+  /** The only brands a limited member reads; undefined for an owner or admin. */
+  private async loadMemberBrandIds(user: User): Promise<string[] | undefined> {
+    return (await this.brandAccess.resolve(resolveKnowledgeActor(user)))
+      .brandIds;
+  }
+
+  /** The same limit on a read-state change, which can reach folded rows. */
+  private async loadWriterBrandIds(
+    request: Request,
+    user: User,
+  ): Promise<readonly string[] | undefined> {
+    return user.organizationId && !getIsSuperAdmin(user, request)
+      ? await this.loadMemberBrandIds(user)
+      : undefined;
   }
 
   @Get()
@@ -194,22 +243,16 @@ export class ActivitiesController {
       customLabels,
       ...QueryDefaultsUtil.getPaginationDefaults(query),
     };
-    const { aggregate, isCrossTenantList } = await this.buildListScope(
-      request,
-      query,
-      user,
-    );
+    const { aggregate, isCrossTenantList, memberBrandIds } =
+      await this.buildListScope(request, query, user);
     const load = async (): Promise<
       AggregatePaginateResult<ActivityDocument>
     > => {
       const page = await this.activitiesService.findAll(aggregate, options);
       page.docs = await this.activitiesService.attachDisplayContext(
         await this.activitiesService.foldGenerationCharges(
-          await this.activitiesService.collapsePostActivities(
-            page.docs,
-            aggregate.where,
-          ),
-          aggregate.where,
+          await this.activitiesService.collapsePostActivities(page.docs),
+          memberBrandIds,
         ),
       );
       return page;
@@ -229,15 +272,16 @@ export class ActivitiesController {
     @Query() query: ActivitiesQueryDto,
     @CurrentUser() user: User,
   ): Promise<{ unreadCount: number }> {
-    const { aggregate, isCrossTenantList } = await this.buildListScope(
-      request,
-      query,
-      user,
-    );
+    const { aggregate, isCrossTenantList, memberBrandIds } =
+      await this.buildListScope(request, query, user);
     return {
       unreadCount: await this.runInListScope(
         isCrossTenantList,
-        async () => await this.activitiesService.countUnread(aggregate.where),
+        async () =>
+          await this.activitiesService.countUnread(
+            aggregate.where,
+            memberBrandIds,
+          ),
       ),
     };
   }
@@ -266,6 +310,10 @@ export class ActivitiesController {
     const data: ActivityDocument = await this.activitiesService.patch(
       activityId,
       updateActivityDto,
+      [],
+      updateActivityDto.isRead
+        ? await this.loadWriterBrandIds(request, user)
+        : undefined,
     );
     return serializeSingle(request, ActivitySerializer, data);
   }
@@ -274,7 +322,7 @@ export class ActivitiesController {
   @RequiredScopes(ApiKeyScope.ADMIN)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async bulkUpdate(
-    @Req() _request: Request,
+    @Req() request: Request,
     @Body() bulkUpdateDto: BulkUpdateActivitiesDto,
     @CurrentUser() user: User,
   ): Promise<{ updated: string[]; failed: string[]; message: string }> {
@@ -290,6 +338,9 @@ export class ActivitiesController {
       ids,
       ...(typeof isDeleted === 'boolean' ? { isDeleted } : {}),
       ...(typeof isRead === 'boolean' ? { isRead } : {}),
+      memberBrandIds: isRead
+        ? await this.loadWriterBrandIds(request, user)
+        : undefined,
       organizationId: user.organizationId.toString(),
       userId: (user.userId ?? user.id).toString(),
     });

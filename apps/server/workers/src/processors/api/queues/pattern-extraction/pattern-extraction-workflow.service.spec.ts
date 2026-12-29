@@ -1,6 +1,7 @@
 import type { SystemWorkflowActionRequest } from '@api/collections/workflows/system-workflow-runner.service';
 import { PatternExtractionWorkflowService } from '@workers/processors/api/queues/pattern-extraction/pattern-extraction-workflow.service';
 import { PATTERN_EXTRACTION_ACTION_IDS } from '@workers/processors/api/queues/pattern-extraction/pattern-extraction-workflow-definition';
+import { pagedDelegate } from '@workers/testing/paged-delegate';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const ORGANIZATION_ID = 'org-1';
@@ -190,5 +191,40 @@ describe('PatternExtractionWorkflowService persist-candidate', () => {
 
     await expect(persist(buildRequest())).rejects.toThrow('disk full');
     expect(transaction).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('PatternExtractionWorkflowService eligible organizations', () => {
+  it('lists every organization with performance rows a page at a time', async () => {
+    const organizations = (from: number, to: number) =>
+      Array.from({ length: (to - from) * 2 }, (_, index) => ({
+        organizationId: `org-${String(from + Math.floor(index / 2)).padStart(3, '0')}`,
+      }));
+    const adPerformance = pagedDelegate(
+      organizations(0, 230),
+      'organizationId',
+    );
+    const contentPerformance = pagedDelegate(
+      organizations(200, 250),
+      'organizationId',
+    );
+    const service = new PatternExtractionWorkflowService(
+      { adPerformance, contentPerformance } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+
+    const ids = await service.listEligibleOrganizationIds();
+
+    expect(ids).toEqual(
+      organizations(0, 250)
+        .filter((_, index) => index % 2 === 0)
+        .map(({ organizationId }) => organizationId),
+    );
+    expect(
+      Math.max(...adPerformance.pageSizes, ...contentPerformance.pageSizes),
+    ).toBeLessThanOrEqual(100);
   });
 });

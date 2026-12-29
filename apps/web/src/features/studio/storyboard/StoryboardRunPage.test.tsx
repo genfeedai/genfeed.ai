@@ -165,7 +165,9 @@ describe('StoryboardRunPage', () => {
 
     render(<StoryboardRunPage runId="run-1" />);
 
-    expect(screen.getByText('Run not found')).toBeVisible();
+    expect(
+      screen.getByRole('heading', { name: 'Run not found' }),
+    ).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(mocks.refresh).toHaveBeenCalledTimes(1);
   });

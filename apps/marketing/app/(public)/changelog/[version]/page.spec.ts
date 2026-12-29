@@ -3,7 +3,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const getPublishedReleases = vi.fn();
 vi.mock('@data/releases.data', () => ({ getPublishedReleases }));
 
-const { default: ReleasePage, generateMetadata } = await import('./page');
+const {
+  default: ReleasePage,
+  generateMetadata,
+  generateStaticParams,
+} = await import('./page');
 
 const parent = Promise.resolve({ openGraph: { images: [] } }) as never;
 
@@ -45,6 +49,34 @@ describe('release page', () => {
   it('answers 404 for a version that was never released', async () => {
     await expect(
       ReleasePage({ params: Promise.resolve({ version: 'v9.9.9' }) }),
-    ).rejects.toThrow();
+    ).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;404');
+  });
+
+  it('fails, rather than answering 404 or noindex, when the lookup fails', async () => {
+    getPublishedReleases.mockRejectedValue(
+      new Error('GitHub releases fetch failed: 403'),
+    );
+    const params = Promise.resolve({ version: 'v1.0.0' });
+
+    await expect(ReleasePage({ params })).rejects.toThrow(
+      'GitHub releases fetch failed: 403',
+    );
+    await expect(generateMetadata({ params }, parent)).rejects.toThrow(
+      'GitHub releases fetch failed: 403',
+    );
+  });
+
+  it('prebuilds a page for every published release', async () => {
+    await expect(generateStaticParams()).resolves.toEqual([
+      { version: 'v1.0.0' },
+    ]);
+  });
+
+  it('leaves release pages to their first visit when the build cannot list them', async () => {
+    getPublishedReleases.mockRejectedValue(
+      new Error('GitHub releases fetch failed: 403'),
+    );
+
+    await expect(generateStaticParams()).resolves.toEqual([]);
   });
 });

@@ -23,6 +23,7 @@ describe('OssCreditsUtilsService', () => {
   });
 
   it('keeps mutation methods as contract-compatible no-ops', async () => {
+    await expect(service.releaseAgentRoundHolds()).resolves.toBeUndefined();
     const expiresAt = new Date('2026-01-01T00:00:00.000Z');
 
     await expect(
@@ -56,6 +57,13 @@ describe('OssCreditsUtilsService', () => {
     await expect(
       service.resetOrganizationCredits('org-1', 100, 'reset', 'test reset'),
     ).resolves.toBeUndefined();
+  });
+
+  it('reports no included usage to run out of', async () => {
+    await expect(service.getCreditUsage('org-1', null)).resolves.toEqual({
+      extraUsageUsd: Number.POSITIVE_INFINITY,
+      included: null,
+    });
   });
 
   it('returns stable dashboard cycle metrics', async () => {

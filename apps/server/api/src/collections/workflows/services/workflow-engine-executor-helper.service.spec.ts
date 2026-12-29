@@ -1,5 +1,6 @@
 import type { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
+import { FalOutOfCreditError } from '@api/services/integrations/fal/errors/fal-out-of-credit.error';
 import { ReplicateProviderError } from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import {
@@ -103,6 +104,38 @@ describe('WorkflowEngineExecutorHelperService.resolveBrandIdFromInputOrFail', ()
   });
 });
 
+describe('WorkflowEngineExecutorHelperService.findStoredExtension', () => {
+  const voice = {
+    id: testId('ingredient'),
+    metadata: { extension: MetadataExtension.WAV },
+    organizationId: 'org-1',
+  };
+  // A store that answers only for the organization that owns the asset.
+  const service = new WorkflowEngineExecutorHelperService(
+    asConfigService({}),
+    undefined,
+    undefined,
+    {
+      findOne: async (where: { id: string; organizationId: string }) =>
+        where.id === voice.id && where.organizationId === voice.organizationId
+          ? voice
+          : null,
+    } as unknown as IngredientsService,
+  );
+
+  it('reads the format a Library asset is stored in', async () => {
+    await expect(service.findStoredExtension(voice.id, 'org-1')).resolves.toBe(
+      MetadataExtension.WAV,
+    );
+  });
+
+  it("knows nothing about another organization's asset", async () => {
+    await expect(
+      service.findStoredExtension(voice.id, 'org-2'),
+    ).resolves.toBeUndefined();
+  });
+});
+
 describe('WorkflowEngineExecutorHelperService.createWorkflowOutputIngredient', () => {
   it('forwards canonical generation provenance to media persistence', async () => {
     const createMediaDocumentsInternal = vi.fn().mockResolvedValue({
@@ -142,70 +175,74 @@ describe('WorkflowEngineExecutorHelperService.createWorkflowOutputIngredient', (
 });
 
 describe('WorkflowEngineExecutorHelperService.createAndLinkProcessingOutput', () => {
-  it('marks the inspectable output failed when provider dispatch rejects', async () => {
-    const failProviderSubmission = vi.fn().mockResolvedValue(undefined);
-    const service = new WorkflowEngineExecutorHelperService(
-      {} as ConfigService,
-      {
-        createMediaDocumentsInternal: vi.fn().mockResolvedValue({
-          ingredientData: { id: 'ingredient-1' },
-          metadataData: { id: 'metadata-1' },
-        }),
-      } as never,
-      { patch: vi.fn() } as never,
-      { patch: vi.fn() } as never,
-      {
-        createBeforeProviderSubmission: vi
-          .fn()
-          .mockResolvedValue({ continuationId: 'continuation-1' }),
-        failProviderSubmission,
-      } as never,
-    );
-    const providerError = new ReplicateProviderError(
+  it.each([
+    new ReplicateProviderError(
       AgentFailureReason.INSUFFICIENT_CREDITS,
       'provider rejected the request',
       { statusCode: 402, isRetryable: false },
-    );
-
-    await expect(
-      service.createAndLinkProcessingOutput({
-        continuation: {
-          actionId: 'videoGen',
-          context: {
-            executionId: 'execution-1',
+    ),
+    new FalOutOfCreditError({ isCustomerKey: false }),
+  ])(
+    'marks the inspectable output failed when provider dispatch rejects (%s)',
+    async (providerError) => {
+      const failProviderSubmission = vi.fn().mockResolvedValue(undefined);
+      const service = new WorkflowEngineExecutorHelperService(
+        {} as ConfigService,
+        {
+          createMediaDocumentsInternal: vi.fn().mockResolvedValue({
+            ingredientData: { id: 'ingredient-1' },
+            metadataData: { id: 'metadata-1' },
+          }),
+        } as never,
+        { patch: vi.fn() } as never,
+        { patch: vi.fn() } as never,
+        {
+          createBeforeProviderSubmission: vi
+            .fn()
+            .mockResolvedValue({ continuationId: 'continuation-1' }),
+          failProviderSubmission,
+        } as never,
+      );
+      await expect(
+        service.createAndLinkProcessingOutput({
+          continuation: {
+            actionId: 'videoGen',
+            context: {
+              executionId: 'execution-1',
+              organizationId: 'org-1',
+              runId: 'run-1',
+              userId: 'user-1',
+              workflowId: 'workflow-1',
+              workflowVersionId: 'version-1',
+            },
+            node: {
+              config: {},
+              id: 'generate',
+              inputs: [],
+              label: 'Generate',
+              type: 'videoGen',
+            },
+            provider: 'replicate',
+          },
+          output: {
+            brandId: 'brand-1',
+            category: IngredientCategory.VIDEO,
+            extension: MetadataExtension.MP4,
             organizationId: 'org-1',
-            runId: 'run-1',
             userId: 'user-1',
-            workflowId: 'workflow-1',
-            workflowVersionId: 'version-1',
           },
-          node: {
-            config: {},
-            id: 'generate',
-            inputs: [],
-            label: 'Generate',
-            type: 'videoGen',
-          },
-          provider: 'replicate',
-        },
-        output: {
-          brandId: 'brand-1',
-          category: IngredientCategory.VIDEO,
-          extension: MetadataExtension.MP4,
-          organizationId: 'org-1',
-          userId: 'user-1',
-        },
-        resultUrl: (ingredientId) => `/videos/${ingredientId}`,
-        runProvider: vi.fn().mockRejectedValue(providerError),
-      }),
-    ).rejects.toBe(providerError);
+          resultUrl: (ingredientId) => `/videos/${ingredientId}`,
+          runProvider: vi.fn().mockRejectedValue(providerError),
+        }),
+      ).rejects.toBe(providerError);
 
-    expect(failProviderSubmission).toHaveBeenCalledWith({
-      continuationId: 'continuation-1',
-      error: 'provider rejected the request',
-      organizationId: 'org-1',
-    });
-  });
+      expect(failProviderSubmission).toHaveBeenCalledWith({
+        continuationId: 'continuation-1',
+        error: providerError.message,
+        organizationId: 'org-1',
+      });
+    },
+  );
   it.each(['ambiguous submission', 'accepted identity persistence'])(
     'preserves provider intent when %s fails',
     async (failurePoint) => {
@@ -333,6 +370,72 @@ describe('WorkflowEngineExecutorHelperService.createAndLinkProcessingOutput', ()
       expect.objectContaining({ isByok: true }),
     );
   });
+
+  // The stuck-ingredient cron spares a video only when it can read both.
+  it.each(['replicate', 'fal', 'heygen'])(
+    'saves the job id with its provider once %s accepts the work',
+    async (provider) => {
+      const metadata = new Map<string, Record<string, unknown>>();
+      const service = new WorkflowEngineExecutorHelperService(
+        {} as ConfigService,
+        {
+          createMediaDocumentsInternal: async () => ({
+            ingredientData: { id: 'ingredient-1' },
+            metadataData: { id: 'metadata-1' },
+          }),
+        } as never,
+        {
+          patch: async (id: string, fields: Record<string, unknown>) => {
+            metadata.set(id, { ...metadata.get(id), ...fields });
+          },
+        } as never,
+        { patch: async () => undefined } as never,
+        {
+          createBeforeProviderSubmission: async () => ({
+            continuationId: 'continuation-1',
+          }),
+          markProviderSubmitted: async () => undefined,
+        } as never,
+      );
+
+      await service.createAndLinkProcessingOutput({
+        continuation: {
+          actionId: 'videoUpscale',
+          context: {
+            executionId: 'execution-1',
+            organizationId: 'org-1',
+            runId: 'run-1',
+            userId: 'user-1',
+            workflowId: 'workflow-1',
+            workflowVersionId: 'version-1',
+          },
+          node: {
+            config: {},
+            id: 'upscale',
+            inputs: [],
+            label: 'Upscale',
+            type: 'videoUpscale',
+          },
+          provider,
+        },
+        output: {
+          brandId: 'brand-1',
+          category: IngredientCategory.VIDEO,
+          extension: MetadataExtension.MP4,
+          organizationId: 'org-1',
+          userId: 'user-1',
+        },
+        resultUrl: (ingredientId) => `/videos/${ingredientId}`,
+        runProvider: async () => 'job-1',
+      });
+
+      expect(metadata.get('metadata-1')).toMatchObject({
+        externalId: 'job-1',
+        externalProvider: provider,
+        result: '/videos/ingredient-1',
+      });
+    },
+  );
 });
 
 describe('WorkflowEngineExecutorHelperService.requireMediaAsset activated storage', () => {

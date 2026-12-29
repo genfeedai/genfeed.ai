@@ -28,6 +28,9 @@ const ALL_SUCCESS_ENV = {
   CLOUD_TENANT_GUARD_RESULT: 'success',
   MCP_AUTH_RUNTIME_RESULT: 'success',
   PLAN_MCP_AUTH_RUNTIME: 'true',
+  PLAN_SERVER_SUITES: 'true',
+  API_E2E_FULL_RESULT: 'success',
+  AGENT_PRODUCTION_ACCEPTANCE_RESULT: 'success',
   BUILD_RESULT: 'success',
 };
 
@@ -56,6 +59,9 @@ const CANCELLED_RUN_ENV = {
   CLOUD_TENANT_GUARD_RESULT: 'cancelled',
   MCP_AUTH_RUNTIME_RESULT: 'cancelled',
   PLAN_MCP_AUTH_RUNTIME: '',
+  PLAN_SERVER_SUITES: '',
+  API_E2E_FULL_RESULT: 'cancelled',
+  AGENT_PRODUCTION_ACCEPTANCE_RESULT: 'cancelled',
   BUILD_RESULT: 'cancelled',
 };
 
@@ -261,6 +267,7 @@ test('a genuine failure keeps a superseded run red', () => {
     PLAN_WORKSPACE_TESTS: 'true',
     PLAN_SPEC_TYPECHECK: 'true',
     PLAN_MCP_AUTH_RUNTIME: 'true',
+    PLAN_SERVER_SUITES: 'true',
     STATIC_CHECKS_RESULT: 'failure',
     RUN_SUPERSEDED: 'true',
   });
@@ -373,6 +380,8 @@ test('keeps the workflow contract stable', () => {
     'test-app',
     'test-api',
     'cloud-tenant-guard',
+    'api-e2e-full',
+    'agent-production-acceptance',
     'build',
   ]) {
     assert.match(workflow, new RegExp(`^ {6}- ${job}$`, 'm'));
@@ -383,6 +392,7 @@ test('keeps the workflow contract stable', () => {
     ['PLAN_API_TESTS', 'api_tests'],
     ['PLAN_WORKSPACE_TESTS', 'workspace_tests'],
     ['PLAN_SPEC_TYPECHECK', 'spec_run'],
+    ['PLAN_SERVER_SUITES', 'server_suites'],
   ]) {
     assert.match(
       workflow,
@@ -463,5 +473,68 @@ test('MCP transport applicability fails closed independently of related API test
       MCP_AUTH_RUNTIME_RESULT: 'skipped',
     }).passed,
     true,
+  );
+});
+
+// #14555 and #14587 merged green and broke these two suites on master.
+function planServerSuites(changedFiles) {
+  return String(
+    createPrTestPlan({ base: 'base-sha', changedFiles }).serverSuites,
+  );
+}
+
+for (const [key, name] of [
+  ['API_E2E_FULL_RESULT', 'API E2E Full'],
+  [
+    'AGENT_PRODUCTION_ACCEPTANCE_RESULT',
+    'Proactive Production Turn Acceptance',
+  ],
+]) {
+  test(`a server change cannot merge unless ${name} succeeded`, () => {
+    const PLAN_SERVER_SUITES = planServerSuites(['apps/server/api/src/a.ts']);
+    assert.equal(runGateCli({ PLAN_SERVER_SUITES }).status, 0);
+    for (const result of ['failure', 'cancelled', 'skipped']) {
+      const run = runGateCli({ PLAN_SERVER_SUITES, [key]: result });
+      assert.equal(run.status, 1, result);
+      assert.match(run.stdout, new RegExp(`Gate failures: ${name} `));
+    }
+    assert.equal(runGateCli({ PLAN_SERVER_SUITES, [key]: '' }).status, 1);
+  });
+
+  test(`${name} fails the gate even when the plan did not ask for it`, () => {
+    const run = runGateCli({ PLAN_SERVER_SUITES: 'false', [key]: 'failure' });
+    assert.equal(run.status, 1);
+  });
+
+  test(`a newer push excuses a cancelled ${name}, never a failed one`, () => {
+    const superseded = { RUN_SUPERSEDED: 'true' };
+    assert.equal(runGateCli({ ...superseded, [key]: 'cancelled' }).status, 0);
+    assert.equal(runGateCli({ ...superseded, [key]: 'failure' }).status, 1);
+  });
+}
+
+test('a pull request that leaves the server alone passes without the server suites', () => {
+  for (const result of ['skipped', 'success']) {
+    const run = runGateCli({
+      PLAN_SERVER_SUITES: planServerSuites(['apps/web/src/a.tsx']),
+      API_E2E_FULL_RESULT: result,
+      AGENT_PRODUCTION_ACCEPTANCE_RESULT: result,
+    });
+    assert.equal(run.status, 0, run.stdout);
+  }
+});
+
+test('an unknown server scope fails the gate', () => {
+  const missing = runGateCli({ PLAN_SERVER_SUITES: '' });
+  assert.equal(missing.status, 1);
+  assert.match(missing.stderr, /PLAN_SERVER_SUITES must be "true" or "false"/);
+  assert.equal(
+    runGateCli({
+      PLAN_RESULT: 'failure',
+      PLAN_SERVER_SUITES: '',
+      API_E2E_FULL_RESULT: 'skipped',
+      AGENT_PRODUCTION_ACCEPTANCE_RESULT: 'skipped',
+    }).status,
+    1,
   );
 });

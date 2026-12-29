@@ -42,6 +42,7 @@ export class AgentVideoUpscaleGatewayService
         creditsConfig: {
           description: 'Video upscaling',
           settlement: 'completion',
+          isBodyModelPriced: true,
           modelKey: MODEL_KEYS.REPLICATE_TOPAZ_VIDEO_UPSCALE,
           source: ActivitySource.VIDEO_UPSCALE,
         },
@@ -90,7 +91,10 @@ export class AgentVideoUpscaleGatewayService
   ): Promise<AgentVideoUpscaleQuote> {
     const model = await this.videoUpscaleService.resolveModel(input.model);
     const credits = await this.videoUpscaleQuoteService.quote(
-      input.organizationId,
+      {
+        allowedBrandIds: input.allowedBrandIds,
+        organizationId: input.organizationId,
+      },
       input.videoId,
       {
         model,

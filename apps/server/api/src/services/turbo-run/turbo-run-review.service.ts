@@ -1,42 +1,20 @@
 import {
+  assertPlatformAvailable,
+  withoutHiddenYoutube,
+} from '@api/action-origin/youtube-app-only.policy';
+import { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
+import { NotFoundException } from '@api/exceptions/not-found.exception';
+import {
   AgentArtifactReferenceService,
   PostLifecycleService,
   scopedWhere,
 } from '@api/index';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { AutonomousPublishPolicyService } from '@api/services/autonomous-publishing/autonomous-publish-policy.service';
-import { buildAgentReviewActivity } from '@api/services/notifications/workflow-notifications/workflow-outcome-activity';
-import { TurboRunReviewLockService } from '@api/services/turbo-run/turbo-run-review-lock';
-import { runLockedReviewTransaction } from '@api/services/turbo-run/turbo-run-review-transaction';
-import {
-  PersistedReviewDecision,
-  ReviewDecision,
-  TargetExecutionState,
-  TurboRunItemStatus,
-  TurboRunStatus,
-} from '@genfeedai/contracts';
-import type { ITurboRunSummary } from '@genfeedai/contracts/interfaces';
-import { Prisma } from '@genfeedai/prisma';
-import { LoggerService } from '@libs/logger/logger.service';
-import { BadRequestException, Injectable, Optional } from '@nestjs/common';
-
-type ApproveTurboRunItemsContext = {
-  turboRunId: string;
-  turboRunItems: TurboRunItemFull[];
-  turboRunRecord: TurboRunWithConfig;
-  createdByUserId: string;
-  itemIdSet: Set<string>;
-  orgId: string;
-  reviewedAt: string;
-  autonomous: boolean;
-  expectedPostVersions?: Record<string, string>;
-  selectedPostIds: string[];
-};
-
-import { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
-import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { HarnessReviewFeedbackService } from '@api/services/harness/harness-review-feedback.service';
+import { buildAgentReviewActivity } from '@api/services/notifications/workflow-notifications/workflow-outcome-activity';
 import { UpdateTurboRunDto } from '@api/services/turbo-run/dto/update-turbo-run.dto';
+import { READY_FOR_REVIEW_ITEM_FILTER } from '@api/services/turbo-run/turbo-run.constants';
 import {
   type ReviewInboxSummary,
   resolveTurboRunItems,
@@ -54,6 +32,7 @@ import {
   writeTurboRunJsonAndItemRows,
 } from '@api/services/turbo-run/turbo-run-item-rows';
 import {
+  type ApproveTurboRunItemsContext,
   appendApprovedReviewEvent,
   pinApprovedDrafts,
   scheduleApprovedReviewPost,
@@ -66,17 +45,32 @@ import {
   getSelectedPostIds,
   toReviewInboxItemSummary,
 } from '@api/services/turbo-run/turbo-run-review-items.util';
+import { TurboRunReviewLockService } from '@api/services/turbo-run/turbo-run-review-lock';
 import { withMediaAssessmentReasons } from '@api/services/turbo-run/turbo-run-review-media-assessment.util';
 import {
   applyTurboRewrites,
-  assertExpectedPostSet,
   assertExpectedPostVersion,
+  assertReviewSelection,
 } from '@api/services/turbo-run/turbo-run-review-rewrite';
+import { settleApprovalSchedule } from '@api/services/turbo-run/turbo-run-review-schedule';
+import { runLockedReviewTransaction } from '@api/services/turbo-run/turbo-run-review-transaction';
 import { toPrismaTurboRunStatus } from '@api/services/turbo-run/turbo-run-status-prisma.mapper';
 import { TurboRunSummaryService } from '@api/services/turbo-run/turbo-run-summary.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { findOrThrow } from '@api/shared/utils/find-or-throw/find-or-throw.util';
+import {
+  PersistedReviewDecision,
+  ReviewDecision,
+  type ReviewRejectionReason,
+  TargetExecutionState,
+  TurboRunItemStatus,
+  TurboRunStatus,
+} from '@genfeedai/contracts';
+import type { ITurboRunSummary } from '@genfeedai/contracts/interfaces';
+import { Prisma } from '@genfeedai/prisma';
+import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
+import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 @Traced()
 @Injectable()
 export class TurboRunReviewService {
@@ -169,7 +163,10 @@ export class TurboRunReviewService {
       pendingCount,
       readyCount,
       recentItems: await withMediaAssessmentReasons(
-        readyRows.map((row) => toReviewInboxItemSummary(row)),
+        withoutHiddenYoutube(
+          readyRows.map((row) => toReviewInboxItemSummary(row)),
+          (item) => item.platform,
+        ),
         orgId,
         this.autonomousPublishPolicy,
       ),
@@ -205,6 +202,7 @@ export class TurboRunReviewService {
     query?: {
       brandId?: string;
       brandIds?: string[];
+      needsReview?: boolean;
       status?: TurboRunStatus;
       limit?: number;
       offset?: number;
@@ -219,6 +217,13 @@ export class TurboRunReviewService {
         : { AND: [{ brandId: { in: query.brandIds } }] }),
       ...(query?.status
         ? { status: toPrismaTurboRunStatus(query.status) }
+        : {}),
+      ...(query?.needsReview
+        ? {
+            turboRunItems: {
+              some: scopedWhere(orgId, READY_FOR_REVIEW_ITEM_FILTER),
+            },
+          }
         : {}),
     };
 
@@ -250,6 +255,7 @@ export class TurboRunReviewService {
     createdByUserId: string,
     autonomous = false,
     expectedPostVersions?: Record<string, string>,
+    scheduledDate?: string,
   ): Promise<ITurboRunSummary> {
     if (autonomous)
       await this.prejudgeAutonomousDrafts(turboRunId, itemIds, orgId);
@@ -261,7 +267,14 @@ export class TurboRunReviewService {
       async (transaction, turboRunRecord) => {
         const turboRunItems = resolveTurboRunItems(turboRunRecord);
         const itemIdSet = new Set(itemIds);
-        assertExpectedPostSet(turboRunItems, itemIds, expectedPostVersions);
+        assertReviewSelection(turboRunItems, itemIds, expectedPostVersions);
+        await settleApprovalSchedule({
+          itemIdSet,
+          orgId,
+          scheduledDate,
+          transaction,
+          turboRunItems,
+        });
         // A person approving a draft nobody rewrote is the signal; read it
         // before the approval mutates the items.
         uneditedApprovals = autonomous
@@ -457,6 +470,7 @@ export class TurboRunReviewService {
     feedback?: string,
     actorUserId?: string,
     expectedPostVersions?: Record<string, string>,
+    rejectionReason?: ReviewRejectionReason,
   ): Promise<ITurboRunSummary> {
     return this.reviewNegative(
       turboRunId,
@@ -466,6 +480,7 @@ export class TurboRunReviewService {
       feedback,
       actorUserId,
       expectedPostVersions,
+      rejectionReason,
     );
   }
 
@@ -498,6 +513,7 @@ export class TurboRunReviewService {
     feedback?: string,
     actorUserId?: string,
     expectedPostVersions?: Record<string, string>,
+    rejectionReason?: ReviewRejectionReason,
   ): Promise<ITurboRunSummary> {
     const changed: TurboRunItemFull[] = [];
     const updated = await this.withLockedTurboRun(
@@ -505,7 +521,7 @@ export class TurboRunReviewService {
       orgId,
       async (transaction, turboRun) => {
         const items = resolveTurboRunItems(turboRun);
-        assertExpectedPostSet(items, itemIds, expectedPostVersions);
+        assertReviewSelection(items, itemIds, expectedPostVersions);
         const reviewedAt = new Date().toISOString();
         for (const item of items) {
           if (
@@ -558,12 +574,14 @@ export class TurboRunReviewService {
             item.status = TurboRunItemStatus.SKIPPED;
           item.reviewDecision = decision;
           item.reviewFeedback = feedback;
+          item.rejectionReason = rejectionReason;
           item.reviewedAt = reviewedAt;
           item.reviewEvents = [
             ...(item.reviewEvents ?? []),
             {
               decision,
               feedback,
+              ...(rejectionReason ? { rejectionReason } : {}),
               reviewedAt,
               ...(actorUserId ? { reviewerId: actorUserId } : {}),
             },
@@ -586,7 +604,7 @@ export class TurboRunReviewService {
       decision,
       orgId,
       updated.brandId ?? undefined,
-      { reason: feedback, userId: actorUserId },
+      { reason: feedback, rejectionReason, userId: actorUserId },
     );
     return this.summaryService.toTurboRunSummary(updated);
   }
@@ -937,6 +955,7 @@ export class TurboRunReviewService {
       throw new NotFoundException('Turbo run item', itemId);
     }
 
+    assertPlatformAvailable(target.platform);
     target.assigneeId = assigneeId;
 
     const batchUpdate = await writeTurboRunJsonAndItemRows(this.prisma, {

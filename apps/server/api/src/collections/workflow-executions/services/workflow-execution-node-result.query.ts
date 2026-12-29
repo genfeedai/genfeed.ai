@@ -105,7 +105,12 @@ export function buildNodeResultProgressQuery(
         status = EXCLUDED.status,
         input = COALESCE(EXCLUDED.input, workflow_execution_node_results.input),
         output = COALESCE(EXCLUDED.output, workflow_execution_node_results.output),
-        error = COALESCE(EXCLUDED.error, workflow_execution_node_results.error),
+        -- A step that succeeds after a resume drops the error that stopped it.
+        error = CASE
+          WHEN EXCLUDED.status = ${SharedWorkflowExecutionStatus.COMPLETED}::text
+            THEN EXCLUDED.error
+          ELSE COALESCE(EXCLUDED.error, workflow_execution_node_results.error)
+        END,
         "startedAt" = COALESCE(
           workflow_execution_node_results."startedAt",
           EXCLUDED."startedAt"

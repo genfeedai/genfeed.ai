@@ -41,7 +41,9 @@ export class TurboIdeasBriefService {
       topic: topic || undefined,
       userId: scope.userId,
     });
-    const formatted = this.harness.formatBrief(brief).trim();
+    const formatted = this.harness
+      .formatBriefWithinBudget(brief, BRAND_CONTEXT_CHARACTER_BUDGET)
+      .trim();
     if (
       !brief ||
       !formatted ||

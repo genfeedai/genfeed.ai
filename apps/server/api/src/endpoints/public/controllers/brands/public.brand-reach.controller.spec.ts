@@ -43,7 +43,10 @@ describe('PublicBrandReachController', () => {
                 views: organizationId === 'org_profile' ? 345 : 0,
               },
             }),
-            findForBrand: async (_brandId: string, organizationId: string) =>
+            findPublicForBrand: async (
+              _brandId: string,
+              organizationId: string,
+            ) =>
               organizationId === 'org_profile'
                 ? {
                     engagements: 12,

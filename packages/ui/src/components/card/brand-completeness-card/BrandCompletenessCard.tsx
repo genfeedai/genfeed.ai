@@ -8,6 +8,7 @@ import type {
 } from '@genfeedai/helpers';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
+import { useSettingsHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { useBrandCompleteness } from '@genfeedai/hooks/utils/use-brand-completeness/use-brand-completeness';
 import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
@@ -127,6 +128,7 @@ export default function BrandCompletenessCard({
   const headingId = useId();
   const result = useBrandCompleteness(brand);
   const { href } = useOrgUrl();
+  const settingsHref = useSettingsHref();
 
   if (!result || result.overallScore === 100) {
     return null;
@@ -186,7 +188,7 @@ export default function BrandCompletenessCard({
             variant={ButtonVariant.UNSTYLED}
             withWrapper={false}
           >
-            <Link href={href(APP_ROUTES.SETTINGS.BRAND_KIT_SETUP)}>
+            <Link href={settingsHref(APP_ROUTES.SETTINGS.BRAND_KIT_SETUP)}>
               {translate('interviewCta')}
             </Link>
           </Button>

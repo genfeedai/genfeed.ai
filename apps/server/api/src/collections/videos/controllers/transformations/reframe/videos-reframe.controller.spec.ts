@@ -1,6 +1,8 @@
 import { GenerationBillingService } from '@api/collections/credits/services/generation-billing.service';
 import { GenerationQuoteGroupService } from '@api/collections/credits/services/generation-quote-group.service';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 
 vi.mock('@api/helpers/utils/response/response.util', () => ({
   returnBadRequest: vi.fn((response) => {
@@ -19,6 +21,7 @@ import { ModelsGuard } from '@api/helpers/guards/models/models.guard';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { SubscriptionGuard } from '@api/helpers/guards/subscription/subscription.guard';
 import { CreditDeductionQueueService } from '@api/queues/credit-deduction/credit-deduction-queue.service';
+import { brandLimitedLookup } from '@api-test/fixtures/brand-limited-lookup.fixture';
 import { testId } from '@helpers/testing/test-id.helper';
 import { HttpException } from '@nestjs/common';
 
@@ -74,7 +77,7 @@ import { NotificationsPublisherService } from '@api/services/notifications/publi
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
 import { FailedGenerationService } from '@api/shared/services/failed-generation/failed-generation.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
-import { ActivitySource } from '@genfeedai/contracts';
+import { ActivityKey, ActivitySource } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -156,6 +159,10 @@ describe('VideosReframeController', () => {
       controllers: [VideosReframeController],
       providers: [
         {
+          provide: GenerationKindAccessService,
+          useValue: generationKindsWithOff(),
+        },
+        {
           provide: AuthorizedMediaUrlService,
           useValue: { issueServerPublish: vi.fn() },
         },
@@ -228,6 +235,25 @@ describe('VideosReframeController', () => {
     expect(result).toHaveProperty('id', ingredientId);
   });
 
+  it('keeps a key limited to some brands on videos of those brands', async () => {
+    mockServices.videosService.findOne.mockImplementation(
+      brandLimitedLookup({ ...mockVideo, brandId }),
+    );
+    const reframe = (allowedBrandIds: string[]) =>
+      controller.reframeVideo(
+        mockReq,
+        videoId,
+        { ...mockUser, allowedBrandIds },
+        { format: 'portrait' },
+      );
+
+    await expect(reframe(['other-brand'])).rejects.toThrow(HttpException);
+    await expect(reframe([brandId])).resolves.toHaveProperty(
+      'id',
+      ingredientId,
+    );
+  });
+
   it('should throw NOT_FOUND when parent video does not exist', async () => {
     mockServices.videosService.findOne.mockResolvedValue(null);
     await expect(
@@ -257,7 +283,6 @@ describe('VideosReframeController', () => {
     ).toEqual({
       description: 'Video reframe',
       settlement: 'completion',
-      isBodyModelIgnored: true,
       modelKey: MODEL_KEYS.REPLICATE_LUMA_REFRAME_VIDEO,
       source: ActivitySource.VIDEO_REFRAME,
     });
@@ -307,9 +332,15 @@ describe('VideosReframeController', () => {
       format: 'landscape',
     });
     expect(result).toMatchObject({ id: 'cingredient00000000000001' });
-    expect(
-      mockServices.failedGenerationService.handleFailedVideoGeneration,
-    ).toHaveBeenCalled();
+    const [[, failedId, , , , , activity]] =
+      mockServices.failedGenerationService.handleFailedVideoGeneration.mock
+        .calls;
+    expect(failedId).toBe('cingredient00000000000001');
+    expect(activity).toMatchObject({
+      key: ActivityKey.VIDEO_REFRAME_FAILED,
+      organizationId: mockUser.organizationId,
+      value: JSON.stringify({ ingredientId: 'cingredient00000000000001' }),
+    });
   });
 
   it('should handle exception in replicate service gracefully', async () => {

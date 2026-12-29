@@ -199,7 +199,6 @@ describe('AnalyticsFeedbackExecutor.execute', () => {
     expect(result.metadata).toEqual({ reason: 'no_brand_id', skipped: true });
     expect(result.data).toEqual({
       avgEngagementRate: 0,
-      bestPlatform: null,
       bestPostingTimes: [],
       releaseEvidence: null,
       topHooks: [],

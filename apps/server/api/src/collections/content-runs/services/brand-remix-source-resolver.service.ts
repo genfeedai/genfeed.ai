@@ -1,3 +1,4 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import {
   remixCredentialPlatform,
   remixImportedSourcePlatform,
@@ -362,6 +363,7 @@ export class BrandRemixSourceResolverService {
     if (!post || !remixText(post.description)) {
       throw new NotFoundException('Post', selector.postId);
     }
+    assertPlatformAvailable(post.platform);
     const title = remixTruncate(remixText(post.description) ?? 'Owned post');
     const hasVideo = post.ingredients.some(
       (ingredient) =>
@@ -437,6 +439,7 @@ export class BrandRemixSourceResolverService {
         selector.sourceReferenceId,
       );
     }
+    assertPlatformAvailable(reference.platform);
     const data = remixRecord(reference.data);
     const title = remixTruncate(
       remixText(data.title) ??

@@ -9,11 +9,12 @@ import type { IByokProviderStatus } from '@genfeedai/contracts/interfaces';
 import { hasByokAccess } from '@genfeedai/pricing';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
-import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { OrganizationsService } from '@services/organization/organizations.service';
 import { useQueryClient } from '@tanstack/react-query';
+import BuyerOnly from '@ui/billing/buyer-only/BuyerOnly';
 import { ListRowFrame } from '@ui/lists/list-row/ListRow';
 import Loading from '@ui/loading/default/Loading';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
@@ -105,7 +106,7 @@ export default function SettingsIntegrationsPage() {
   const translateText = useTranslations('pages.connectors.providers');
   const translateMultiOrg = useTranslations('common.settings.multiOrg');
 
-  const translate = useTranslations('common.settings.integrations');
+  const translate = useTranslations('pages.settings.integrations');
   const { organizationId, isReady, settings } = useBrand();
   const { organizations } = useRoutedOrganization();
   const modalScope = useOptionalModalOrganizationScope();
@@ -113,7 +114,7 @@ export default function SettingsIntegrationsPage() {
   const targetOrganizations = modalScope?.organizations ?? organizations;
   const organization =
     organizations.find((entry) => entry.id === organizationId) ?? null;
-  const { orgHref } = useOrgUrl();
+  const settingsHref = useSettingsHref();
   const desktop = useIsDesktopClient();
   // Cosmetic mirror of the server gate in ByokService: billed deployments
   // include BYOK from Pro upward; self-hosted and desktop are never gated.
@@ -181,19 +182,23 @@ export default function SettingsIntegrationsPage() {
         : [],
     [allProvidersQuery.data, isAllOrganizations],
   );
-  const providerRows = useMemo(
-    () =>
-      isAllOrganizations
-        ? multiOrgSummaries.map((summary) => ({
-            isMixed: summary.isMixed,
-            status: summary.status,
-          }))
-        : (providersQuery.data ?? EMPTY_PROVIDER_STATUSES).map((status) => ({
-            isMixed: false,
-            status,
-          })),
-    [isAllOrganizations, multiOrgSummaries, providersQuery.data],
-  );
+  const providerRows = useMemo(() => {
+    const rows = isAllOrganizations
+      ? multiOrgSummaries.map((summary) => ({
+          isMixed: summary.isMixed,
+          status: summary.status,
+        }))
+      : (providersQuery.data ?? EMPTY_PROVIDER_STATUSES).map((status) => ({
+          isMixed: false,
+          status,
+        }));
+
+    return [...rows].sort((left, right) =>
+      left.status.label.localeCompare(right.status.label, undefined, {
+        sensitivity: 'base',
+      }),
+    );
+  }, [isAllOrganizations, multiOrgSummaries, providersQuery.data]);
   const editingStatus =
     providerRows.find((row) => row.status.provider === expandedProvider)
       ?.status ?? null;
@@ -386,15 +391,17 @@ export default function SettingsIntegrationsPage() {
           <AlertDescription>
             <p>{translate('byokUpgrade.description')}</p>
             <div className="mt-4 flex flex-wrap gap-2">
-              <Button
-                asChild
-                variant={ButtonVariant.DEFAULT}
-                withWrapper={false}
-              >
-                <Link href={orgHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}>
-                  {translate('byokUpgrade.action')}
-                </Link>
-              </Button>
+              <BuyerOnly>
+                <Button
+                  asChild
+                  variant={ButtonVariant.DEFAULT}
+                  withWrapper={false}
+                >
+                  <Link href={settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}>
+                    {translate('byokUpgrade.action')}
+                  </Link>
+                </Button>
+              </BuyerOnly>
             </div>
           </AlertDescription>
         </Alert>

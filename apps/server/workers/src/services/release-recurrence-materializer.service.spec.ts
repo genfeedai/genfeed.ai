@@ -138,6 +138,7 @@ describe('ReleaseRecurrenceMaterializerService', () => {
       createForCurrentPost: overrides?.approvalError
         ? vi.fn().mockRejectedValue(overrides.approvalError)
         : vi.fn().mockResolvedValue({ id: 'approval-1' }),
+      readApproverId: vi.fn().mockResolvedValue(undefined),
     };
     const service = new ReleaseRecurrenceMaterializerService(
       prisma as never,
@@ -232,6 +233,21 @@ describe('ReleaseRecurrenceMaterializerService', () => {
     });
   });
 
+  it('approves an occurrence in the name of whoever approved its source', async () => {
+    const { publishApprovalsService, service } = createHarness();
+    publishApprovalsService.readApproverId.mockResolvedValue('approver-1');
+
+    await service.materializeNext({
+      groupId: 'release-1',
+      organizationId: 'org-1',
+      workflowExecutionId: 'execution-2',
+    });
+
+    expect(publishApprovalsService.createForCurrentPost).toHaveBeenCalledWith(
+      expect.objectContaining({ actorUserId: 'approver-1' }),
+    );
+  });
+
   it('moves an occurrence out of a daylight saving gap and remembers the series time', async () => {
     const { postGroup, service } = createHarness({
       group: {
@@ -293,6 +309,41 @@ describe('ReleaseRecurrenceMaterializerService', () => {
           repeatCount: 2,
         }),
         scheduledAt: new Date('2026-03-09T06:30:00.000Z'),
+      }),
+    });
+  });
+
+  it('does not skip a day after an occurrence that a gap moved to the next date', async () => {
+    // 23:00 does not exist in Greenland on 2025-03-29, so that day's post ran
+    // at 00:00 on the 30th. The 30th still has its own post at 23:00.
+    const { postGroup, service } = createHarness({
+      group: {
+        scheduledAt: new Date('2025-03-30T01:00:00.000Z'),
+        timezone: 'America/Godthab',
+      },
+      recurrence: {
+        anchorAt: '2025-03-29T01:00:00.000Z',
+        frequency: PostFrequency.DAILY,
+        interval: 1,
+        maxRepeats: 5,
+        parentReleaseId: 'release-0',
+        repeatCount: 1,
+      },
+    });
+
+    await service.materializeNext({
+      groupId: 'release-1',
+      organizationId: 'org-1',
+      workflowExecutionId: 'execution-2',
+    });
+
+    expect(postGroup.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        recurrence: expect.objectContaining({
+          nextRunAt: '2025-04-01T00:00:00.000Z',
+          repeatCount: 2,
+        }),
+        scheduledAt: new Date('2025-03-31T00:00:00.000Z'),
       }),
     });
   });

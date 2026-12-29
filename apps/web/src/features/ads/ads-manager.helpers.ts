@@ -1,6 +1,8 @@
 import {
   AdsPlatform,
+  type AdsReviewedValues,
   type ICredential,
+  type UnifiedAd,
   type UnifiedAdAccount,
   type UnifiedEntityResults,
   type UpdateAdSetInput,
@@ -11,6 +13,7 @@ import {
   toDateTimeLocalInput,
 } from '@helpers/formatting/timezone/timezone.helper';
 import type {
+  AdsCreativeSort,
   AdsDraftReview,
   AdsEditableBudget,
   AdsEntityDraft,
@@ -49,6 +52,18 @@ const FINAL_STATUSES = new Set([
 
 export const DEFAULT_ADS_DATE_RANGE = 'last_30d';
 
+/** The results ads can be ranked by, the default first. */
+export const ADS_CREATIVE_SORTS = [
+  'spend',
+  'roas',
+  'conversions',
+  'ctr',
+  'clicks',
+] as const satisfies AdsCreativeSort[];
+
+/** With fewer views a click rate is chance, so it doesn't rank an ad. */
+export const MIN_RANKED_IMPRESSIONS = 1000;
+
 export const ADS_STATUS_FILTERS = ['all', 'active', 'paused'] as const;
 
 /** Credential platforms that back an ad platform in the Ads manager. */
@@ -80,12 +95,14 @@ const META_MANAGER_SECTIONS = {
  * Everything below a choice belongs to it: another ad account has other
  * campaigns, and a search or open sidebar belongs to the list it was made on.
  */
-const LIST_PARAMS = ['q', 'selected', 'status'];
+const LIST_PARAMS = ['page', 'q', 'selected', 'status'];
 const PARAMS_BELOW: Partial<Record<keyof AdsManagerLocation, string[]>> = {
   account: ['campaign', 'adset', ...LIST_PARAMS],
   adset: LIST_PARAMS,
   campaign: ['adset', ...LIST_PARAMS],
   credential: ['account', 'campaign', 'adset', ...LIST_PARAMS],
+  range: ['page'],
+  sort: ['page'],
 };
 
 export function buildAdsManagerQuery(
@@ -98,6 +115,12 @@ export function buildAdsManagerQuery(
   if (value) params.set(key, value);
   else params.delete(key);
   return params.toString();
+}
+
+export function getAdsDatePreset(chosen?: string): string {
+  return (
+    ADS_DATE_RANGES.find((range) => range === chosen) ?? DEFAULT_ADS_DATE_RANGE
+  );
 }
 
 export function getAdsLevel({
@@ -114,10 +137,10 @@ export function getCredentialAdsPlatform(
   return CREDENTIAL_TO_ADS_PLATFORM[String(credential.platform).toLowerCase()];
 }
 
-export function getAdsLogins(credentials: ICredential[]): ICredential[] {
+/** Every ad login of the brand, also the ones that must be connected again. */
+export function getAdsConnections(credentials: ICredential[]): ICredential[] {
   return credentials.filter(
     (credential) =>
-      credential.isConnected &&
       !credential.isDeleted &&
       getCredentialAdsPlatform(credential) !== undefined,
   );
@@ -153,6 +176,10 @@ export function canEditLevel(
   return platform === AdsPlatform.META || level === 'campaign';
 }
 
+export function isActiveAdAccount(status: string): boolean {
+  return ACTIVE_ACCOUNT_STATUSES.has(status.toUpperCase());
+}
+
 /** The chosen ad account, else the first in good standing. */
 export function pickAdAccount(
   accounts: UnifiedAdAccount[],
@@ -160,14 +187,26 @@ export function pickAdAccount(
 ): UnifiedAdAccount | undefined {
   return (
     accounts.find((account) => account.id === chosenId) ??
-    accounts.find((account) =>
-      ACTIVE_ACCOUNT_STATUSES.has(account.status.toUpperCase()),
-    ) ??
+    accounts.find((account) => isActiveAdAccount(account.status)) ??
     accounts[0]
   );
 }
 
-function isActiveStatus(status: string): boolean {
+/**
+ * The ad account to create in: the chosen one, else the only usable one. With
+ * several, a person decides, because an ad spends that account's money.
+ */
+export function pickAdAccountToCreateIn(
+  accounts: UnifiedAdAccount[],
+  chosenId?: string,
+): UnifiedAdAccount | undefined {
+  if (chosenId) return accounts.find((account) => account.id === chosenId);
+  const active = accounts.filter(({ status }) => isActiveAdAccount(status));
+  const usable = active.length > 0 ? active : accounts;
+  return usable.length === 1 ? usable[0] : undefined;
+}
+
+export function isActiveStatus(status: string): boolean {
   return ACTIVE_STATUSES.has(status.toUpperCase());
 }
 
@@ -269,6 +308,41 @@ export function reviewEntityDraft(
   return { changes, errors };
 }
 
+/** What the form showed for each changed field, so a stale save is refused. */
+export function getReviewedValues(
+  row: AdsEntityRow,
+  changes: UpdateAdSetInput,
+): AdsReviewedValues {
+  return {
+    ...(changes.name !== undefined && { name: row.name }),
+    ...(changes.dailyBudget !== undefined && {
+      dailyBudget: row.dailyBudget ?? null,
+    }),
+    ...(changes.lifetimeBudget !== undefined && {
+      lifetimeBudget: row.lifetimeBudget ?? null,
+    }),
+    ...(changes.endTime !== undefined && { endTime: row.endDate ?? null }),
+  };
+}
+
+/** Keeps what was typed and moves every untouched field to the newer item. */
+export function rebaseEntityDraft(
+  draft: AdsEntityDraft,
+  row: AdsEntityRow,
+  newerRow: AdsEntityRow,
+  timezone: string,
+): AdsEntityDraft {
+  const initial = toEntityDraft(row, timezone);
+  const newer = toEntityDraft(newerRow, timezone);
+  const keep = (field: keyof AdsEntityDraft) =>
+    draft[field] === initial[field] ? newer[field] : draft[field];
+  return {
+    budget: keep('budget'),
+    endTime: keep('endTime'),
+    name: keep('name'),
+  };
+}
+
 /** Rows with their results, running ones first, in the order Meta listed them. */
 export function toEntityRows(
   entities: AdsEntityRow[],
@@ -300,6 +374,34 @@ export function filterEntityRows(
   );
 }
 
+/** Best first. Ads the platform gave no usable number for come last. */
+export function rankAdResults(
+  results: UnifiedEntityResults[],
+  sort: AdsCreativeSort,
+): UnifiedEntityResults[] {
+  const read = ({ insights }: UnifiedEntityResults) =>
+    (sort === 'ctr' && insights.impressions < MIN_RANKED_IMPRESSIONS
+      ? undefined
+      : insights[sort]) ?? -1;
+  return results.toSorted(
+    (a, b) => read(b) - read(a) || b.insights.spend - a.insights.spend,
+  );
+}
+
+/** A result with its ad. The platform may no longer return the ad itself. */
+export function toCreativeRow(
+  { entityId, insights }: UnifiedEntityResults,
+  ad: UnifiedAd | undefined,
+): AdsEntityRow {
+  return {
+    creative: ad?.creative,
+    id: entityId,
+    insights,
+    name: ad?.name || entityId,
+    status: ad?.status ?? 'UNKNOWN',
+  };
+}
+
 function sumKnown(values: (number | undefined)[]): number | undefined {
   const known = values.filter((value) => value !== undefined);
   return known.length > 0
@@ -308,7 +410,9 @@ function sumKnown(values: (number | undefined)[]): number | undefined {
 }
 
 /** Rates come from the summed counts: averaging per-row rates would be wrong. */
-export function sumResults(rows: AdsEntityRow[]): AdsResultTotals {
+export function sumResults(
+  rows: Pick<AdsEntityRow, 'insights'>[],
+): AdsResultTotals {
   const insights = rows.flatMap((row) => row.insights ?? []);
   const spend = sumKnown(insights.map((item) => item.spend)) ?? 0;
   const impressions = sumKnown(insights.map((item) => item.impressions)) ?? 0;

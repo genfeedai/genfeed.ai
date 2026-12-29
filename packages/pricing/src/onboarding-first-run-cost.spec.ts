@@ -6,10 +6,10 @@ import {
   ONBOARDING_MAX_MEDIA_RETRIES,
 } from '@genfeedai/contracts/constants';
 import { describe, expect, it } from 'vitest';
+import { ONBOARDING_STARTER_PACK } from './checkout-offers';
 import {
   applyMargin,
   DEFAULT_GENERATION_MARGIN_MULTIPLIER,
-  ONBOARDING_STARTER_PACK,
 } from './plans-pricing';
 import { findReviewedRateSheetEntry } from './reviewed-rates';
 

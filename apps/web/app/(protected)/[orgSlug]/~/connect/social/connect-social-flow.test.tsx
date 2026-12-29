@@ -52,6 +52,14 @@ describe('ConnectSocialFlow', () => {
     vi.stubGlobal('open', vi.fn());
   });
 
+  it('keeps the card clear of the screen edges on a phone', () => {
+    render(<ConnectSocialFlow />);
+
+    expect(
+      screen.getByRole('heading', { name: 'title' }).closest('.max-w-xl'),
+    ).toHaveClass('px-4');
+  });
+
   it('resumes the pending connection id instead of creating a disconnected start', async () => {
     render(<ConnectSocialFlow />);
     await userEvent.click(screen.getByRole('button', { name: 'authorize' }));

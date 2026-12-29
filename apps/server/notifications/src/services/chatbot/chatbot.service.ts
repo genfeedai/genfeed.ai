@@ -1,4 +1,3 @@
-import { Platform } from '@genfeedai/contracts';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@notifications/config/config.service';
@@ -63,46 +62,12 @@ export class ChatBotService {
     }
   }
 
-  public async sendToYouTubeChat(
-    token: string,
-    liveChatId: string,
-    message: string,
-  ): Promise<void> {
-    const url = `${this.constructor.name} sendToYouTubeChat`;
-    try {
-      await axios.post(
-        'https://www.googleapis.com/youtube/v3/liveChat/messages?part=snippet',
-        {
-          snippet: {
-            liveChatId,
-            textMessageDetails: { messageText: message },
-            type: 'textMessageEvent',
-          },
-        },
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        },
-      );
-      this.loggerService.log(`${url} completed`, { liveChatId });
-    } catch (error: unknown) {
-      this.loggerService.error(`${url} failed`, error);
-      throw error;
-    }
-  }
-
   public async handleChat(
-    platform: 'twitch' | 'youtube',
     token: string,
     channelId: string,
     prompt: string,
   ): Promise<void> {
     const response = await this.generateResponse(prompt);
-    if (platform === Platform.TWITCH) {
-      await this.sendToTwitchChat(token, channelId, response);
-    } else {
-      await this.sendToYouTubeChat(token, channelId, response);
-    }
+    await this.sendToTwitchChat(token, channelId, response);
   }
 }

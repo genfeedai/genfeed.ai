@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import type { Dispatch, SetStateAction } from 'react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useStudioPlaygroundHandoff } from '@/features/studio/playground/hooks/useStudioPlaygroundHandoff';
@@ -55,6 +56,7 @@ export function useStudioHandoffPrefill({
   type,
   updateSettings,
 }: UseStudioHandoffPrefillParams) {
+  const untitledLabel = useTranslations('ui.assetLabel')('untitled');
   // #4670 Open in Studio: a resolved Agent handoff pre-fills the composer.
   // Precedence over remembered local settings comes for free from
   // `applyTypeSettings` — it marks every patched field `'user'`-owned in the
@@ -169,7 +171,7 @@ export function useStudioHandoffPrefill({
         }
         const assets = await service.findByIds(referenceIds);
         const newReferences = assets.flatMap(
-          (asset) => toContentReference(asset, role) ?? [],
+          (asset) => toContentReference(asset, role, untitledLabel) ?? [],
         );
         if (!isScopeCurrent() || newReferences.length === 0) {
           return;
@@ -187,6 +189,7 @@ export function useStudioHandoffPrefill({
     handoffScope,
     isHandoffAccepted,
     setContentReferences,
+    untitledLabel,
     isMountedRef.current,
   ]);
 

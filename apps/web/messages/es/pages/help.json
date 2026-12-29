@@ -9,7 +9,7 @@
   },
   "workspaceTasks": {
     "title": "Tareas",
-    "body": "Cada unidad de trabajo de este espacio. Cambia entre lista y tablero, filtra por estado y abre una tarea para editarla en el panel lateral."
+    "body": "Cada unidad de trabajo de este espacio. Cambia entre lista y tablero, filtra por estado y abre una tarea para editarla."
   },
   "workspaceActivity": {
     "title": "Actividad",
@@ -29,11 +29,7 @@
   },
   "automationRuns": {
     "title": "Ejecuciones",
-    "body": "Cada ejecución de un flujo de trabajo con su estado, duración y créditos. Abre una ejecución para inspeccionar cada nodo y su salida."
-  },
-  "automationScheduled": {
-    "title": "Programado",
-    "body": "Todo lo que se ejecuta con un horario: flujos de trabajo con cadencia y tus agentes. Consulta cada próxima ejecución, lanza una ahora, pausa o reanuda, o edita su horario."
+    "body": "Lo que se ha ejecutado y lo que está previsto, en un solo calendario. Abre una ejecución pasada para revisarla o una próxima para cambiar su horario. El historial y los horarios lo muestran todo, con ejecutar ahora, pausar y editar."
   },
   "automationAgents": {
     "title": "Agentes",
@@ -119,10 +115,6 @@
     "title": "Papelera",
     "body": "Los recursos eliminados permanecen aquí hasta que se purgan. Restaura lo que aún necesites."
   },
-  "settingsModules": {
-    "title": "Módulos",
-    "body": "Ocultar un módulo quita su app para todos en tu organización. El trabajo a través de la API y MCP sigue funcionando, y los proyectos existentes siguen siendo legibles y exportables."
-  },
   "studioPlayground": {
     "title": "Playground",
     "body": "Crea imágenes, vídeo, audio y texto a partir de un prompt. Los resultados llegan a la Biblioteca y pueden pasar directamente a una publicación."
@@ -165,7 +157,7 @@
   },
   "discoveryTrends": {
     "title": "Tendencias",
-    "body": "Temas, vídeos virales, hashtags y sonidos que ganan fuerza en todas las plataformas, con el estado de cada fuente de tendencias."
+    "body": "Compara los inicios de las descripciones y las publicaciones que superan las visualizaciones habituales de cada creador. Para ver temas, vídeos, hashtags, sonidos y el estado de las fuentes, elige Filtros → Origen → Tendencias públicas."
   },
   "discoveryNews": {
     "title": "Noticias",
@@ -175,7 +167,6 @@
     "title": "Investigación de anuncios",
     "body": "Anuncios de competidores y de la categoría recopilados como inspiración. Filtra por plataforma y formato."
   },
-  "title": "Ayuda y aprendizaje",
   "external": "Se abre en una pestaña nueva",
   "unavailable": "Destino no disponible",
   "unavailableGuidance": "Usa los pasos y las respuestas de esta página o pide un recurso disponible al administrador de tu espacio de trabajo.",

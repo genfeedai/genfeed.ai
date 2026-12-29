@@ -168,6 +168,14 @@ export const PRODUCT_WORKFLOW_BOUNDARY_EXCEPTIONS: ProductWorkflowBoundaryExcept
     },
     {
       classification: 'workflow-adapter',
+      file: 'apps/server/api/src/endpoints/admin/announcements/discord-announcement-sender.service.ts',
+      id: 'admin-announcement-discord-send',
+      reason:
+        'The Discord action of the immutable admin announcement broadcast graph hands its message to the bot service here and waits for what Discord did with it.',
+      systemWorkflowIds: ['admin.announcement.broadcast'],
+    },
+    {
+      classification: 'workflow-adapter',
       file: 'apps/server/workers/src/services/scheduled-post-prepared-uploads.ts',
       id: 'scheduled-post-delivery-action',
       reason:
@@ -179,11 +187,8 @@ export const PRODUCT_WORKFLOW_BOUNDARY_EXCEPTIONS: ProductWorkflowBoundaryExcept
       file: 'apps/server/api/src/collections/workflows/services/youtube-long-form-workflow.service.ts',
       id: 'youtube-long-form-actions',
       reason:
-        'The service registers the atomic YouTube source, transcription, transformation, persistence, and Library-promotion executors used by the hidden graphs.',
-      systemWorkflowIds: [
-        'youtube-to-long-form-text',
-        'youtube-source-to-library',
-      ],
+        'The service registers the atomic source, transcription, transformation, and persistence executors used by the hidden graph.',
+      systemWorkflowIds: ['youtube-to-long-form-text'],
     },
     {
       classification: 'workflow-adapter',

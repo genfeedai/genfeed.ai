@@ -28,6 +28,7 @@
   "actionsAndViews": "Actions et vues",
   "createRemixPackFromThis": "Créer un pack de remix à partir de cette exécution de contenu",
   "createRemixPack": "Créer un pack de remix",
+  "contentRun": "Exécution de contenu",
   "loadingContentRun": "Chargement de l’exécution de contenu…",
   "contentRunCouldNotBe": "Impossible de charger l’exécution de contenu.",
   "created": "Créée",

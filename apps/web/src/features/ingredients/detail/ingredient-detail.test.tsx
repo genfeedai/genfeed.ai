@@ -1,8 +1,12 @@
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
 import IngredientDetail from '@/features/ingredients/detail/ingredient-detail';
 import '@testing-library/jest-dom/vitest';
+import adminPageMessages from '@app-i18n/page-scopes/admin';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import common from '../../../../messages/en/common.json';
+import ui from '../../../../messages/en/ui.json';
 
 const { mockUseIngredientDetail } = vi.hoisted(() => ({
   mockUseIngredientDetail: vi.fn(),
@@ -49,7 +53,14 @@ function buildDetailState(overrides: Record<string, unknown> = {}) {
 }
 
 function renderDetail() {
-  return render(<IngredientDetail type="images" id="image-1" />);
+  return render(
+    <NextIntlClientProvider
+      locale="en"
+      messages={{ common, pages: adminPageMessages, ui }}
+    >
+      <IngredientDetail type="images" id="image-1" />
+    </NextIntlClientProvider>,
+  );
 }
 
 describe('IngredientDetail', () => {
@@ -72,6 +83,26 @@ describe('IngredientDetail', () => {
       screen.queryByTestId('ingredient-detail-body'),
     ).not.toBeInTheDocument();
     expect(screen.queryByText('Ingredient Not Found')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Asset' }),
+    ).toBeInTheDocument();
+  });
+
+  it('titles the page with the asset name once it loads', () => {
+    mockUseIngredientDetail.mockReturnValue(
+      buildDetailState({
+        ingredient: {
+          id: 'image-1',
+          metadataLabel: 'Campaign still',
+        } as IIngredient,
+      }),
+    );
+
+    renderDetail();
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Campaign still' }),
+    ).toBeInTheDocument();
   });
 
   it('renders the not-found state when no ingredient resolves', () => {
@@ -80,6 +111,9 @@ describe('IngredientDetail', () => {
     renderDetail();
 
     expect(screen.getByText('Ingredient Not Found')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Asset' }),
+    ).toBeInTheDocument();
     expect(
       screen.queryByTestId('ingredient-detail-body'),
     ).not.toBeInTheDocument();

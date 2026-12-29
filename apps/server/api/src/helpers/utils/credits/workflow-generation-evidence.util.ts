@@ -81,6 +81,47 @@ export function assertWorkflowDispatchOpen(
     throw new WorkflowFundingAdmissionClosedException();
 }
 
+/** Every media step of the run was delivered, so none can be paid for again. */
+export function isWorkflowMediaCompleted(
+  plan: Pick<WorkflowExecutionGenerationBilling, 'operations'>,
+): boolean {
+  return plan.operations.every(({ phase }) => phase === 'completed');
+}
+
+/**
+ * Settled funding a person reopened for the steps that hold their own credits.
+ * A media step stays refused: its operation is already completed.
+ */
+export function isWorkflowResumedAfterMedia(
+  plan: WorkflowExecutionGenerationBilling,
+): boolean {
+  return (
+    plan.dispatchClosed &&
+    Boolean(plan.resumedAt) &&
+    isWorkflowMediaCompleted(plan)
+  );
+}
+
+/** The supplier whose price the run froze; a customer key has no quote. */
+export function workflowQuotedProvider(
+  allocation: WorkflowGenerationNodeAllocation,
+): string {
+  return (
+    allocation.quote?.routedDispatch?.provider ?? allocation.dispatch.provider
+  );
+}
+
+/** Only the quoted supplier or the reviewed fallback in the same quote may run. */
+export function isWorkflowProviderAuthorized(
+  allocation: WorkflowGenerationNodeAllocation,
+  provider: string,
+): boolean {
+  return (
+    provider === workflowQuotedProvider(allocation) ||
+    provider === allocation.quote?.routedDispatch?.fallback?.provider
+  );
+}
+
 function terminal(evidence: WorkflowGenerationOperationEvidence): boolean {
   return ['completed', 'failed', 'unsubmitted'].includes(evidence.phase);
 }
@@ -220,7 +261,7 @@ export function applyWorkflowOperationEvidence(
       );
     if (
       next.phase === 'failed' &&
-      (next.provider !== allocation.dispatch.provider ||
+      (!isWorkflowProviderAuthorized(allocation, next.provider) ||
         (next.kind === 'submission-rejected' && current.phase === 'accepted'))
     )
       throw new BusinessLogicException(

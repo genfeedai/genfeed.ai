@@ -148,6 +148,17 @@ describe('AutomationOverviewPage', () => {
     };
   });
 
+  it('names the recent runs once', () => {
+    render(<AutomationOverviewPage />);
+
+    expect(
+      screen.getByRole('heading', { name: 'Recent activity' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Recent runs' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('renders a module dashboard instead of launch shortcuts', () => {
     render(<AutomationOverviewPage />);
 
@@ -207,5 +218,20 @@ describe('AutomationOverviewPage', () => {
     expect(screen.getByText('Workflows')).toBeInTheDocument();
     expect(screen.queryByText('On schedule')).not.toBeInTheDocument();
     expect(screen.queryByText('Unscheduled')).not.toBeInTheDocument();
+  });
+
+  it('shows the run stats, agents and workflows as one grid', () => {
+    render(<AutomationOverviewPage />);
+
+    const grid = screen
+      .getByText('Agents')
+      .closest('[data-testid="metric-card"]')?.parentElement;
+    expect(grid).toContainElement(screen.getByText('Total'));
+    expect(grid).toContainElement(screen.getByText('Workflows'));
+    expect(grid?.querySelectorAll('[data-testid="metric-card"]')).toHaveLength(
+      7,
+    );
+    expect(grid).toHaveClass('@[48rem]:grid-cols-4');
+    expect(grid).not.toHaveClass('@[60rem]:grid-cols-5');
   });
 });

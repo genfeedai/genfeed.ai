@@ -1,7 +1,6 @@
 import { WhatsappService } from '@api/services/integrations/whatsapp/services/whatsapp.service';
 import type {
   IWhatsappMessageResponse,
-  IWhatsappMessageStatusResponse,
   IWhatsappSendMessageParams,
   IWhatsappSendTemplateParams,
 } from '@genfeedai/contracts/interfaces';
@@ -342,67 +341,73 @@ describe('WhatsappService', () => {
     });
   });
 
-  describe('getMessageStatus', () => {
-    it('should return message status successfully', async () => {
-      const mockStatusResponse: IWhatsappMessageStatusResponse = {
-        dateCreated: '2024-01-01T00:00:00Z',
-        dateSent: '2024-01-01T00:00:01Z',
-        dateUpdated: '2024-01-01T00:00:02Z',
-        errorCode: null,
-        errorMessage: null,
-        sid: 'SM1234567890abcdef',
-        status: 'delivered',
-      };
-
-      httpService.get.mockReturnValue(
-        of({
+  describe('createQuickReplyTemplate', () => {
+    it('stores a message whose buttons are filled in when it is sent', async () => {
+      const bodies: unknown[] = [];
+      httpService.post.mockImplementation((_url, body) => {
+        bodies.push(body);
+        return of({
           config: {} as never,
-          data: mockStatusResponse,
+          data: { sid: 'HX1' },
           headers: {},
           status: 200,
           statusText: 'OK',
-        }),
-      );
+        });
+      });
 
-      const result = await service.getMessageStatus('SM1234567890abcdef');
-
-      expect(result).toEqual(mockStatusResponse);
-      expect(httpService.get).toHaveBeenCalledWith(
-        `https://api.twilio.com/2010-04-01/Accounts/${mockAccountSid}/Messages/SM1234567890abcdef.json`,
-        expect.objectContaining({
-          headers: expect.objectContaining({
-            Authorization: expect.stringContaining('Basic'),
-          }),
+      expect(
+        await service.createQuickReplyTemplate({
+          body: 'Choose an answer:',
+          buttonCount: 2,
+          name: 'genfeed_choice_2',
         }),
-      );
-      expect(loggerService.log).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.objectContaining({
-          messageSid: 'SM1234567890abcdef',
-          status: 'delivered',
-        }),
-      );
+      ).toBe('HX1');
+      expect(bodies).toEqual([
+        {
+          friendly_name: 'genfeed_choice_2',
+          language: 'en',
+          types: {
+            'twilio/quick-reply': {
+              actions: [
+                { id: '{{2}}', title: '{{1}}' },
+                { id: '{{4}}', title: '{{3}}' },
+              ],
+              body: 'Choose an answer:',
+            },
+          },
+          variables: {
+            1: 'Option 1',
+            2: 'option-1',
+            3: 'Option 2',
+            4: 'option-2',
+          },
+        },
+      ]);
     });
+  });
 
-    it('should throw and log error when message is not found', async () => {
-      const notFoundError = new Error('Message not found');
-      httpService.get.mockReturnValue(throwError(() => notFoundError));
+  describe('sendTyping', () => {
+    it('names the message that is being answered', async () => {
+      const requests: unknown[] = [];
+      httpService.post.mockImplementation((url, body) => {
+        requests.push({ body, url });
+        return of({
+          config: {} as never,
+          data: {},
+          headers: {},
+          status: 200,
+          statusText: 'OK',
+        });
+      });
 
-      await expect(service.getMessageStatus('SM_nonexistent')).rejects.toThrow(
-        'Message not found',
-      );
-      expect(loggerService.error).toHaveBeenCalled();
-    });
+      await service.sendTyping('SM7');
 
-    it('should throw and log error on network failure', async () => {
-      httpService.get.mockReturnValue(
-        throwError(() => new Error('Network timeout')),
-      );
-
-      await expect(
-        service.getMessageStatus('SM1234567890abcdef'),
-      ).rejects.toThrow('Network timeout');
-      expect(loggerService.error).toHaveBeenCalled();
+      expect(requests).toEqual([
+        {
+          body: { channel: 'whatsapp', messageId: 'SM7' },
+          url: 'https://messaging.twilio.com/v3/Indicators/Typing.json',
+        },
+      ]);
     });
   });
 });

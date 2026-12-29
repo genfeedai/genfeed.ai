@@ -1,3 +1,4 @@
+import { isYoutubePlatform } from '@api/action-origin/youtube-app-only.policy';
 import {
   assertValidChannelTargetSchedule,
   InvalidChannelTargetScheduleException,
@@ -5,7 +6,6 @@ import {
 } from '@api/collections/posts/services/channel-target-schedule-validation.util';
 import { createPostIngredientLinks } from '@api/collections/posts/services/post-ingredient-links.util';
 import type { PublishApprovalsService } from '@api/index';
-import { isYoutubePlatform } from '@api/publish-approvals/youtube-member-approval';
 import { ReleaseStatus, TargetExecutionState } from '@genfeedai/contracts';
 import {
   deriveReleaseStatusProjectionFromTargets,
@@ -473,7 +473,13 @@ export class ReleaseRecurrenceMaterializerService {
       await this.cloneChild(tx, sourceChild, target.id, occurrenceId, context);
     }
     await this.publishApprovalsService.createForCurrentPost({
-      actorUserId: context.group.ownerId,
+      // The occurrence runs on the schedule its approver saved.
+      actorUserId:
+        (await this.publishApprovalsService.readApproverId(
+          context.group.organizationId,
+          sourceTarget.id,
+          tx,
+        )) ?? context.group.ownerId,
       mode: 'scheduled',
       organizationId: context.group.organizationId,
       postId: target.id,

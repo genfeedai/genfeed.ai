@@ -105,9 +105,31 @@ describe('buildConnectOnboardingPrompt', () => {
     expect(prompt).toContain(
       'Genfeed MCP server URL: https://mcp.genfeed.ai/mcp\n',
     );
-    expect(prompt).toContain('approve access in my browser');
-    expect(prompt).toContain('send me the payment link');
+    expect(prompt).toContain('add it yourself if you can');
+    expect(prompt).toContain(
+      'sign up or sign in and approve access in my browser',
+    );
+    expect(prompt).toContain(
+      'If my account still needs its first payment, send me the payment link',
+    );
+    expect(prompt).toContain(
+      'Show me every post and wait for my approval before you publish anything.',
+    );
+    expect(prompt).not.toMatch(/trial/i);
+    expect(prompt).not.toMatch(/credits|weekly/i);
     expect(prompt).not.toMatch(/GENFEED_API_KEY|Bearer/);
+  });
+
+  it('lets an agent open the workspace first and keeps the MCP connection as the way back', () => {
+    const prompt = buildConnectOnboardingPrompt('https://mcp.genfeed.ai/mcp');
+
+    expect(prompt).toContain('ask me whether I have a Genfeed account');
+    expect(prompt).toContain(
+      'read https://genfeed.ai/auth.md and follow "Start before the user signs up"',
+    );
+    expect(prompt).toContain(
+      "If that isn't available, connect the MCP server instead.",
+    );
   });
 
   it('rejects non-HTTP endpoints', () => {

@@ -17,6 +17,7 @@ import {
 import SettingsRow from '@ui/settings/SettingsRow';
 import { MetaLine } from '@ui/typography/meta-line';
 import { getIngredientDisplayLabel } from '@utils/media/ingredient-type.util';
+import { useTranslations } from 'next-intl';
 
 type BrandIdentityAvatarFieldProps = {
   avatars: IAvatar[];
@@ -35,6 +36,7 @@ export default function BrandIdentityAvatarField({
   isLoadingAvatars,
   onAvatarChange,
 }: BrandIdentityAvatarFieldProps) {
+  const translateAsset = useTranslations('ui.assetLabel');
   return (
     <>
       <SettingsRow htmlFor="brand-default-avatar" label="Default Avatar">
@@ -82,7 +84,8 @@ export default function BrandIdentityAvatarField({
             ))}
             {avatars.map((avatar) => (
               <SelectItem key={avatar.id} value={avatar.id}>
-                {getIngredientDisplayLabel(avatar)}
+                {getIngredientDisplayLabel(avatar) ||
+                  translateAsset('untitled')}
               </SelectItem>
             ))}
           </SelectContent>

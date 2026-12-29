@@ -1,5 +1,5 @@
 import { ServiceUnavailableException } from '@nestjs/common';
-import type { AxiosError } from 'axios';
+import { type AxiosError, isAxiosError } from 'axios';
 
 interface ApifyApiError {
   message?: string;
@@ -108,6 +108,17 @@ export function isAmbiguousApifyStartError(error: unknown): boolean {
   const status = getApifyErrorStatus(error);
   if (status === undefined) return true;
   return status >= 500;
+}
+
+/**
+ * True when reading a run failed for a reason that says nothing about the run:
+ * Apify was briefly down, throttled the read, or never answered. The run keeps
+ * going, so the caller should read it again.
+ */
+export function isTransientApifyReadError(error: unknown): boolean {
+  const status = getApifyErrorStatus(error);
+  if (status === undefined) return isAxiosError(error);
+  return status >= 500 || status === 408 || status === 429;
 }
 
 export function isApifyAuthorizationError(error: unknown): boolean {

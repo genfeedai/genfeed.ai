@@ -89,11 +89,12 @@ export function variantProgress(run: BrandRemixRunView): {
   };
 }
 
+/** What an approval starts and who pays, without a credit total. */
 export function quoteSummary(
   quote: NonNullable<BrandRemixRunView['generationQuote']>,
 ): string {
-  if (quote.billingMode === 'byok') {
-    return `${quote.count} ${quote.outputKind} ${quote.count === 1 ? 'variation' : 'variations'} billed to your own provider key. Genfeed credits: 0.`;
-  }
-  return `${quote.count} ${quote.outputKind} ${quote.count === 1 ? 'variation' : 'variations'} × ${quote.unitCredits} credits = ${quote.total} credits.`;
+  const outputs = `${quote.count} ${quote.outputKind} ${quote.count === 1 ? 'variation' : 'variations'}`;
+  return quote.billingMode === 'byok'
+    ? `${outputs}, billed to your own provider key.`
+    : `${outputs}, counted toward your Genfeed usage.`;
 }

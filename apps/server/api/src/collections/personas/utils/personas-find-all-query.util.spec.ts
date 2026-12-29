@@ -1,6 +1,7 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
-import type { PersonasQueryDto } from '@api/collections/personas/dto/personas-query.dto';
+import { PersonasQueryDto } from '@api/collections/personas/dto/personas-query.dto';
 import { buildPersonasFindAllQuery } from '@api/collections/personas/utils/personas-find-all-query.util';
+import { ValidationPipe } from '@api/helpers/pipes/validation.pipe';
 import { PersonaAvailabilityMode } from '@genfeedai/contracts';
 import { describe, expect, it } from 'vitest';
 
@@ -54,5 +55,54 @@ describe('buildPersonasFindAllQuery', () => {
 
     expect(where?.OR).toHaveLength(2);
     expect(where?.AND).toHaveLength(1);
+  });
+
+  it('finds text anywhere in the name without leaving the brand or its grants', () => {
+    const input = buildPersonasFindAllQuery(user, {
+      search: ' @nna ',
+    } as PersonasQueryDto);
+    const unsearched = buildPersonasFindAllQuery(user, {} as PersonasQueryDto);
+
+    expect(input.where?.AND).toEqual([
+      ...((unsearched.where?.AND ?? []) as unknown[]),
+      {
+        OR: [
+          { handle: { contains: 'nna', mode: 'insensitive' } },
+          { label: { contains: 'nna', mode: 'insensitive' } },
+        ],
+      },
+    ]);
+    expect(input.where).toMatchObject({ organizationId: 'org_1' });
+    expect(input).toMatchObject({
+      grantedSearch: 'nna',
+      grantedToBrandId: 'brand_session',
+    });
+  });
+
+  it('searches inside the restricted scope of an organization-wide read', () => {
+    const { where } = buildPersonasFindAllQuery(
+      user,
+      { allBrands: true, search: 'an' } as PersonasQueryDto,
+      ['brand_a'],
+    );
+
+    expect(where?.AND).toHaveLength(2);
+    expect(where?.AND).toContainEqual(
+      expect.objectContaining({
+        OR: expect.arrayContaining([{ brandId: { in: ['brand_a'] } }]),
+      }),
+    );
+  });
+
+  it('narrows the list by a search that came through request validation', async () => {
+    const query = (await new ValidationPipe().transform(
+      { search: '@ben' },
+      { metatype: PersonasQueryDto, type: 'query' },
+    )) as PersonasQueryDto;
+
+    expect(buildPersonasFindAllQuery(user, query)).not.toEqual(
+      buildPersonasFindAllQuery(user, new PersonasQueryDto()),
+    );
+    expect(query.search).toBe('@ben');
   });
 });

@@ -3,13 +3,10 @@
  * Registers webhook URL and user subscriptions when env is configured.
  */
 import { DEFAULT_HTTP_TIMEOUT_MS } from '@api/constants/http-timeout.constant';
-import { buildXActivityCrcResponseBody } from '@api/services/reply-bot/x-activity-crc.util';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
-
-const TRAILING_SLASH_PATTERN = /\/$/;
 
 export type XActivitySubscribeResult = {
   mode: 'live' | 'skipped';
@@ -33,41 +30,15 @@ export class XActivitySubscriptionService {
     return flag === 'true' || flag === '1';
   }
 
-  /**
-   * Public base URL for the X webhook endpoint (no trailing slash).
-   * e.g. https://api.genfeed.ai/v1/webhooks/x-activity
-   */
-  getWebhookUrl(): string | undefined {
-    const explicit = this.readConfigString('X_ACTIVITY_WEBHOOK_URL');
-    if (explicit) {
-      return explicit.replace(TRAILING_SLASH_PATTERN, '');
-    }
-    const apiBase =
-      this.readConfigString('API_PUBLIC_URL') ||
-      this.readConfigString('PORTLESS_URL') ||
-      this.readConfigString('APP_URL');
-    if (!apiBase) {
-      return undefined;
-    }
-    const base = apiBase.replace(TRAILING_SLASH_PATTERN, '');
-    if (base.includes('/v1/webhooks/x-activity')) {
-      return base;
-    }
-    return `${base}/v1/webhooks/x-activity`;
+  /** e.g. https://api.genfeed.ai/v1/webhooks/x-activity */
+  getWebhookUrl(): string {
+    return `${this.configService.apiUrl}/v1/webhooks/x-activity`;
   }
 
   getBearerToken(): string | undefined {
     return (
       this.readConfigString('X_API_BEARER_TOKEN') ||
       this.readConfigString('TWITTER_BEARER_TOKEN') ||
-      undefined
-    );
-  }
-
-  getConsumerSecret(): string | undefined {
-    return (
-      this.readConfigString('X_WEBHOOK_CONSUMER_SECRET') ||
-      this.readConfigString('TWITTER_CONSUMER_SECRET') ||
       undefined
     );
   }
@@ -79,17 +50,6 @@ export class XActivitySubscriptionService {
     }
     const trimmed = value.trim();
     return trimmed.length > 0 ? trimmed : undefined;
-  }
-
-  /**
-   * Preview CRC response (local self-test before X console registration).
-   */
-  previewCrc(crcToken: string): { response_token: string } | null {
-    const secret = this.getConsumerSecret();
-    if (!secret) {
-      return null;
-    }
-    return buildXActivityCrcResponseBody(crcToken, secret);
   }
 
   /**
@@ -110,18 +70,19 @@ export class XActivitySubscriptionService {
       };
     }
 
-    const webhookUrl = this.getWebhookUrl();
     const bearer = this.getBearerToken();
-    if (!webhookUrl || !bearer) {
+    if (!bearer) {
       return {
-        message:
-          'Missing X_ACTIVITY_WEBHOOK_URL/API_PUBLIC_URL or TWITTER_BEARER_TOKEN — connect later',
+        message: 'Missing TWITTER_BEARER_TOKEN — connect later',
         mode: 'skipped',
       };
     }
 
     try {
-      const webhookId = await this.ensureWebhookRegistered(webhookUrl, bearer);
+      const webhookId = await this.ensureWebhookRegistered(
+        this.getWebhookUrl(),
+        bearer,
+      );
       if (!webhookId) {
         return {
           message: 'Could not register or list webhook id',
@@ -166,23 +127,40 @@ export class XActivitySubscriptionService {
     webhookUrl: string,
     bearerToken: string,
   ): Promise<string | undefined> {
-    // List existing
-    const listRes = await fetch('https://api.x.com/2/webhooks', {
+    return (
+      (await this.findWebhookId(webhookUrl, bearerToken)) ??
+      (await this.registerWebhook(webhookUrl, bearerToken))
+    );
+  }
+
+  /**
+   * The id X gave this deployment's webhook, or undefined when it is not
+   * registered. Throws when X does not answer, so "unknown" never reads as
+   * "not registered".
+   */
+  async findWebhookId(
+    webhookUrl: string,
+    bearerToken: string,
+    timeoutMs = DEFAULT_HTTP_TIMEOUT_MS,
+  ): Promise<string | undefined> {
+    const response = await fetch('https://api.x.com/2/webhooks', {
       headers: { Authorization: `Bearer ${bearerToken}` },
       method: 'GET',
-      signal: AbortSignal.timeout(DEFAULT_HTTP_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
-    if (listRes.ok) {
-      const body = (await listRes.json()) as {
-        data?: Array<{ id?: string; url?: string }>;
-      };
-      const existing = body.data?.find((row) => row.url === webhookUrl);
-      if (existing?.id) {
-        return existing.id;
-      }
+    if (!response.ok) {
+      throw new Error(`X webhook list failed with status ${response.status}`);
     }
+    const body = (await response.json()) as {
+      data?: Array<{ id?: string; url?: string }>;
+    };
+    return body.data?.find((row) => row.url === webhookUrl)?.id;
+  }
 
-    // Create
+  async registerWebhook(
+    webhookUrl: string,
+    bearerToken: string,
+  ): Promise<string | undefined> {
     const createRes = await fetch('https://api.x.com/2/webhooks', {
       body: JSON.stringify({ url: webhookUrl }),
       headers: {

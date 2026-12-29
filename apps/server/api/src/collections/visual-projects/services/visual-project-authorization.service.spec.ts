@@ -1,7 +1,13 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { VisualProjectAuthorizationService } from '@api/collections/visual-projects/services/visual-project-authorization.service';
 import { MemberRole } from '@genfeedai/contracts';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const runtime = vi.hoisted(() => ({ cloud: false }));
+vi.mock('@genfeedai/config', async (original) => ({
+  ...(await original<typeof import('@genfeedai/config')>()),
+  isCloudDeployment: () => runtime.cloud,
+}));
 
 const user = {
   id: 'actor',
@@ -30,6 +36,31 @@ function fixture() {
   };
 }
 describe('visual scope authorization', () => {
+  afterEach(() => {
+    runtime.cloud = false;
+  });
+
+  it('refuses a hosted member with no assigned brand', async () => {
+    const { service, prisma } = fixture();
+    prisma.member.findFirst.mockResolvedValue({
+      role: { key: MemberRole.USER },
+      brands: [],
+    });
+    runtime.cloud = true;
+    await expect(service.authorizeBrand(user, 'brand')).rejects.toThrow(
+      'not available',
+    );
+    await expect(service.revision(user, 'project', 1)).rejects.toThrow(
+      'not available',
+    );
+    expect(prisma.visualRevision.findFirst).not.toHaveBeenCalled();
+
+    runtime.cloud = false;
+    await expect(
+      service.authorizeBrand(user, 'brand'),
+    ).resolves.toBeUndefined();
+  });
+
   it('requires a live brand inside the actor organization', async () => {
     const { service, prisma } = fixture();
     prisma.brand.findFirst.mockResolvedValueOnce(null);
@@ -67,14 +98,13 @@ describe('visual scope authorization', () => {
     );
   });
 
-  it('scopes project and immutable revision reads to organization, brand and nondeleted rows', async () => {
+  it('scopes project reads to the organization and revision reads to the brand of the project', async () => {
     const { service, prisma } = fixture();
     await service.revision(user, 'project', 1);
     expect(prisma.visualProject.findFirst).toHaveBeenCalledWith({
       where: {
         id: 'project',
         organizationId: 'org',
-        brandId: 'brand',
         isDeleted: false,
       },
     });
@@ -98,6 +128,30 @@ describe('visual scope authorization', () => {
       }),
     );
   });
+  it.each([
+    ['opens', [{ id: 'brand' }, { id: 'second' }], true],
+    ['refuses', [{ id: 'brand' }], false],
+  ])(
+    '%s a project of a brand other than the selected one by assignment',
+    async (_verb, brands, isAllowed) => {
+      const { service, prisma } = fixture();
+      const project = { id: 'project', brandId: 'second' };
+      prisma.visualProject.findFirst.mockImplementation(async ({ where }) =>
+        where.brandId === undefined || where.brandId === project.brandId
+          ? project
+          : null,
+      );
+      prisma.member.findFirst.mockResolvedValue({
+        brands,
+        role: { key: MemberRole.USER },
+      });
+
+      const opened = service.project(user, 'project');
+
+      if (isAllowed) await expect(opened).resolves.toEqual(project);
+      else await expect(opened).rejects.toThrow('not available');
+    },
+  );
   it('denies revoked membership', async () => {
     const { service, prisma } = fixture();
     prisma.member.findFirst.mockResolvedValueOnce(null);

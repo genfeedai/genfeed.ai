@@ -31,6 +31,7 @@ import {
   type MediaReadinessKind,
   type MediaSceneDescription,
 } from '@genfeedai/contracts/api-types/contracts';
+import { TRANSCRIPTION_MODEL_KEY } from '@genfeedai/contracts/constants/system-model-pins.constant';
 import type {
   IMediaPerception,
   IMediaPerceptionCandidate,
@@ -659,7 +660,7 @@ export class MediaPerceptionService {
         category: 'media-perception-transcription',
         costEvidence: 'unknown',
         isByok: false,
-        model: 'openai/whisper',
+        model: TRANSCRIPTION_MODEL_KEY,
         organizationId,
         pricingType: 'per-second',
         provider: 'replicate',

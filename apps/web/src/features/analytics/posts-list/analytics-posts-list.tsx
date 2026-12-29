@@ -16,9 +16,9 @@ import type { ExtensionPublicationCaptureResult } from '@genfeedai/contracts/int
 import type { FilterMenuFacet } from '@genfeedai/props/ui/forms/filter-menu.props';
 import { stripHtmlToPlainText } from '@helpers/security/strip-html.helper';
 import { getDateRangeWithDefaults } from '@helpers/utils/date-range.util';
+import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
 import { useSyncedState } from '@hooks/utils/use-synced-state/use-synced-state';
 import SearchField from '@ui/content/search-field/SearchField';
-
 import Pagination from '@ui/navigation/pagination/Pagination';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
@@ -39,7 +39,6 @@ import {
   parsePostsSource,
 } from '@/features/posts/list/posts-list-query';
 import { useTopPosts } from '@/hooks/data/analytics/use-top-posts/use-top-posts';
-import { useClientPagination } from '@/hooks/data/pagination/use-client-pagination/use-client-pagination';
 
 const METRIC_OPTIONS: Array<{
   labelKey: string;
@@ -60,6 +59,7 @@ const POSTS_PAGE_SIZE = 12;
 
 export default function AnalyticsPostsList() {
   const translate = useTranslations('pages.analytics.postsList');
+  const translateTotal = useTranslations('ui.listTotals');
   const metricT = useTranslations('pages.analytics.metricLabels');
 
   const { replace } = useRouter();
@@ -115,9 +115,24 @@ export default function AnalyticsPostsList() {
     [pathname, replace, queryString, setLocalFocusedPostId],
   );
 
+  const [page, setPage] = useState(1);
+  useResetOnChange(
+    [
+      brandId,
+      performanceQuery,
+      metric,
+      source,
+      search,
+      focusedPostId,
+      isWinnersView,
+    ],
+    () => setPage(1),
+  );
   const { isLoading, topPosts, error, refetch } = useTopPosts({
     brandId,
-    limit: 50,
+    limit: POSTS_PAGE_SIZE,
+    page,
+    query: filters.query?.trim() || undefined,
     postId: focusedPostId || undefined,
     metric,
     platform: platform === 'all' ? undefined : platform,
@@ -125,6 +140,7 @@ export default function AnalyticsPostsList() {
   });
 
   const winnerPosts = useWinnerPosts({
+    brandId,
     isEnabled: isWinnersView && !filters.credentialId,
     limit: 50,
     platform: platform === 'all' ? undefined : platform,
@@ -132,22 +148,10 @@ export default function AnalyticsPostsList() {
 
   const { credentials, selectedBrand } = useBrand();
   const rankedItems: AnalyticsPostGridItem[] = useMemo(() => {
-    const normalizedSearch = search.trim().toLowerCase();
-    return topPosts.reduce<AnalyticsPostGridItem[]>((acc, post, index) => {
+    return topPosts.map((post, index) => {
       const content = stripHtmlToPlainText(post.description);
       const label = stripHtmlToPlainText(post.label) || content;
-      if (
-        normalizedSearch &&
-        post.postId.toLowerCase() !== normalizedSearch &&
-        post.contentPostId?.toLowerCase() !== normalizedSearch &&
-        !content.toLowerCase().includes(normalizedSearch) &&
-        !label.toLowerCase().includes(normalizedSearch) &&
-        !(post.brandName || '').toLowerCase().includes(normalizedSearch) &&
-        !post.platform.toLowerCase().includes(normalizedSearch)
-      ) {
-        return acc;
-      }
-      acc.push({
+      return {
         avatarUrl:
           (post.credentialId
             ? credentials?.find((account) => account.id === post.credentialId)
@@ -168,7 +172,7 @@ export default function AnalyticsPostsList() {
         credentialId: post.credentialId,
         performanceQuery,
         // Rank is the post's place in the sorted response, not in the search.
-        rank: index + 1,
+        rank: post.rank ?? (page - 1) * POSTS_PAGE_SIZE + index + 1,
         thumbnailUrl: post.thumbnailUrl,
         totalEngagement: post.totalEngagement || 0,
         totalViews: post.totalViews,
@@ -178,15 +182,12 @@ export default function AnalyticsPostsList() {
         visibility: post.visibility,
         source: post.source,
         metricsStatus: post.metricsStatus,
-      });
-      return acc;
-    }, []);
-  }, [brandId, credentials, selectedBrand, performanceQuery, search, topPosts]);
-
-  const pagination = useClientPagination(rankedItems, {
-    pageSize: POSTS_PAGE_SIZE,
-    resetKey: [search, metric, platform, source ?? SOURCE_ALL].join('|'),
-  });
+      };
+    });
+  }, [brandId, credentials, selectedBrand, performanceQuery, page, topPosts]);
+  const total = topPosts[0]?.matchCount ?? topPosts.length;
+  const totalPages = Math.max(1, Math.ceil(total / POSTS_PAGE_SIZE));
+  if (!isLoading && !error && page > totalPages) setPage(1);
 
   const filterMenu = useMemo(() => {
     const facets: FilterMenuFacet[] = [
@@ -354,18 +355,31 @@ export default function AnalyticsPostsList() {
         </InlineMessage>
       ) : null}
       {isWinnersView ? (
-        <AnalyticsWinnersTable
-          winners={winnerPosts.winners}
-          search={search}
-          isLoading={winnerPosts.isLoading}
-          hasError={Boolean(winnerPosts.error)}
-          onRetry={() => winnerPosts.refetch()}
-          onSelectPost={setFocusedPost}
-        />
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <InlineMessage tone="muted">
+              {translateWinners('rankingScope')}
+            </InlineMessage>
+            <Button
+              size={ButtonSize.SM}
+              variant={ButtonVariant.GHOST}
+              label={translateWinners('searchAllPosts')}
+              onClick={() => setFilter('show', undefined)}
+            />
+          </div>
+          <AnalyticsWinnersTable
+            winners={winnerPosts.winners}
+            search={search}
+            isLoading={winnerPosts.isLoading}
+            hasError={Boolean(winnerPosts.error)}
+            onRetry={() => winnerPosts.refetch()}
+            onSelectPost={setFocusedPost}
+          />
+        </>
       ) : (
         <div className="flex flex-col gap-4">
           <AnalyticsPostsGrid
-            items={pagination.pageItems}
+            items={rankedItems}
             isLoading={isLoading}
             error={
               error
@@ -380,11 +394,13 @@ export default function AnalyticsPostsList() {
             onSelectPost={setFocusedPost}
           />
           <Pagination
-            currentPage={pagination.currentPage}
-            totalPages={pagination.totalPages}
-            totalItems={isLoading ? undefined : pagination.totalItems}
-            totalLabel="posts"
-            onPageChange={pagination.goToPage}
+            currentPage={page}
+            totalPages={totalPages}
+            totalItems={isLoading ? undefined : total}
+            totalLabel={translateTotal('posts', {
+              count: total,
+            })}
+            onPageChange={setPage}
           />
         </div>
       )}

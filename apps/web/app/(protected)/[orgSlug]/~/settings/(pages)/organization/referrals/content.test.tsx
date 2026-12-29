@@ -170,6 +170,7 @@ describe('SettingsReferralsPage', () => {
     // The clipboard service owns the one toast; the page adds none.
     expect(successMock).toHaveBeenCalledWith('Copied to clipboard');
     expect(errorMock).not.toHaveBeenCalled();
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
   });
 
   it('shows only the failure toast when the copy fails', async () => {

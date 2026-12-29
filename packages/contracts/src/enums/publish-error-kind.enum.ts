@@ -11,6 +11,12 @@ export enum PublishErrorKind {
   RATE_LIMITED = 'rate_limited',
   /** The provider rejected the content; retrying can never succeed. */
   CONTENT_REJECTED = 'content_rejected',
+  /**
+   * The provider refused for good without naming a reason. Nothing was
+   * published, and the content is not known to be at fault, so there is no
+   * automatic retry but the owner may publish the same post again.
+   */
+  PROVIDER_REFUSED = 'provider_refused',
   /** The grant is revoked or the account is gone; the owner must reconnect. */
   CHANNEL_DISCONNECTED = 'channel_disconnected',
   /** The request may have reached the provider; verify before any retry. */

@@ -1,7 +1,7 @@
 'use client';
 
 import { useConfirmModal } from '@genfeedai/contexts/providers/global-modals/global-modals.hooks';
-import { formatCreditCost } from '@genfeedai/contracts/constants';
+import { getUsageCostNotice } from '@genfeedai/contracts/constants';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { useTranslations } from 'next-intl';
@@ -11,38 +11,67 @@ import { createWorkflowApiService } from '@/features/workflows/services/workflow
 
 /**
  * Asks before a run starts, because a run spends credits. With a `workflowId`
- * the question states the estimated price.
+ * the question names the share of what is left when the run takes a large one,
+ * and a run the balance does not cover never starts.
  */
 export function useConfirmWorkflowRun() {
-  const translate = useTranslations('common.automation.workflows.runConfirm');
+  const translate = useTranslations('pages.automation.workflows.runConfirm');
+  const usage = useTranslations('ui.usageCostNote');
   const getService = useAuthedService(createWorkflowApiService);
   const { openConfirm } = useConfirmModal();
 
   return useCallback(
     async ({
+      inputValues,
       name,
+      nodeIds,
+      onCancel,
       onConfirm,
+      runId,
+      runs = 1,
       workflowId,
     }: ConfirmWorkflowRunInput): Promise<void> => {
-      let message = translate('unpriced', { name });
+      let message = translate('ordinary', { name });
 
       if (workflowId) {
         try {
           const service = await getService();
-          const estimate = await service.getCreditsEstimate(workflowId);
-          const credits = formatCreditCost(estimate.totalCredits);
-
-          if (estimate.hasInsufficientCredits) {
-            NotificationsService.getInstance().error(
-              translate('insufficient', { credits, name }),
+          const estimate = await service.getCreditsEstimate(workflowId, {
+            inputValues,
+            nodeIds,
+            runId,
+          });
+          if (estimate.totalCredits !== null) {
+            const totalCredits = estimate.totalCredits * runs;
+            if (
+              estimate.hasInsufficientCredits ||
+              totalCredits > estimate.availableCredits
+            ) {
+              NotificationsService.getInstance().error(
+                translate('insufficient', { name }),
+              );
+              onCancel?.();
+              return;
+            }
+            const notice = getUsageCostNotice(
+              totalCredits,
+              estimate.availableCredits,
             );
-            return;
-          }
-          if (estimate.totalCredits > 0) {
-            message = translate('priced', { credits, name });
+            if (totalCredits === 0) {
+              message = translate('free', { name });
+            } else if (notice?.kind === 'large') {
+              message = translate('large', { name, percent: notice.percent });
+            }
+            if (estimate.estimatedCredits !== undefined) {
+              message +=
+                ' ' +
+                usage('workflowEstimate', {
+                  estimate: estimate.estimatedCredits * runs,
+                });
+            }
           }
         } catch {
-          // The service logged it. The question still says credits are spent.
+          // The service logged it. The question still says usage is spent.
         }
       }
 
@@ -51,9 +80,10 @@ export function useConfirmWorkflowRun() {
         isOpen: true,
         label: translate('title'),
         message,
+        onClose: onCancel,
         onConfirm,
       });
     },
-    [getService, openConfirm, translate],
+    [getService, openConfirm, translate, usage],
   );
 }

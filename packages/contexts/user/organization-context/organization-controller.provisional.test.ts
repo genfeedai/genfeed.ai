@@ -74,8 +74,8 @@ function build(device: Device, organizations: RoutedOrganizationSummary[]) {
     ...overrides,
   });
   controller.setLatest({
+    createHref: (slug) => `/${slug}/overview`,
     getMembershipService: async () => service,
-    pathname: '/a/overview',
     routeSlug: 'a',
   });
   return { controller, inputs };

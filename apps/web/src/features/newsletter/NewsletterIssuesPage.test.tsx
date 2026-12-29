@@ -3,7 +3,13 @@ import {
   createTestQueryClient,
   queryClientWrapper,
 } from '@app-tests/query-client.harness';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import NewsletterIssuesPage from './NewsletterIssuesPage';
 
@@ -113,7 +119,9 @@ describe('Newsletter issues', () => {
       .mockRejectedValueOnce(new Error('offline'))
       .mockResolvedValueOnce(emptyPage);
     mount();
-    await screen.findByRole('alert');
+    expect(
+      within(await screen.findByRole('alert')).getByRole('heading'),
+    ).toBeVisible();
     expect(
       screen.queryByText('Write your first issue'),
     ).not.toBeInTheDocument();

@@ -3,6 +3,7 @@ import {
   type OwnedYoutubeCommentIngestPorts,
 } from '@api/collections/social-inbox/services/youtube-comment-ingestion';
 import { getActionDefinition } from '@genfeedai/actions';
+import { CredentialPlatform } from '@genfeedai/prisma';
 import { compileActionContract } from '@genfeedai/workflows/engine';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -16,6 +17,8 @@ function credential(id: string) {
     externalName: null,
     id,
     label: null,
+    organizationId: 'org-1',
+    platform: CredentialPlatform.YOUTUBE,
     userId: null,
     username: null,
   };

@@ -1,3 +1,8 @@
+import {
+  CLAIM_BONUS_REFERENCE_TYPE,
+  RETURN_REFERENCE_TYPE,
+  WITHDRAWAL_REFERENCE_TYPE,
+} from '@api/collections/credits/services/credit-payment-reversal.service';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { OnboardingCreditGrantsService } from '@api/collections/credits/services/onboarding-credit-grants.service';
 import { SignupGrantEligibilityService } from '@api/collections/credits/services/signup-grant-eligibility.service';
@@ -11,6 +16,8 @@ import {
   type IOnboardingJourneyMissionState,
   ONBOARDING_JOURNEY_MISSIONS,
 } from '@genfeedai/contracts/types';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 // A transactional snapshot model exercises lost-update retries and rollback without
 // letting mock writes leak out of an aborted transaction.
@@ -47,6 +54,7 @@ describe('OnboardingCreditGrantsService', () => {
       return { currentBalance, newBalance: state.balance, wasApplied };
     },
   );
+  let reversalMoves: { referenceId: string; referenceType: string }[] = [];
   const transaction = vi.fn(
     async (operation: (tx: PrismaTransactionClient) => Promise<unknown>) => {
       const startRevision = revision;
@@ -57,7 +65,11 @@ describe('OnboardingCreditGrantsService', () => {
       };
       const tx = Object.assign(state, {
         organization: { findFirst: findOrganization },
-        creditTransaction: { findFirst: historicalGift, count: countGrants },
+        creditTransaction: {
+          findFirst: historicalGift,
+          findMany: async () => reversalMoves,
+          count: countGrants,
+        },
         user: { findFirst: userFindFirst },
         session: { findFirst: sessionFindFirst },
         organizationSetting: {
@@ -184,9 +196,10 @@ describe('OnboardingCreditGrantsService', () => {
     transaction.mockRejectedValueOnce({ code: 'P2034' });
     await service.completeMissions('org', ['complete_company_info']);
     expect(transaction).toHaveBeenCalledTimes(2);
-    expect(transaction).toHaveBeenCalledWith(expect.any(Function), {
-      isolationLevel: 'Serializable',
-    });
+    expect(transaction).toHaveBeenCalledWith(
+      expect.any(Function),
+      expect.objectContaining({ isolationLevel: 'Serializable' }),
+    );
     expect(balance).toBe(25);
   });
   it.each(['40001', '40P01'])(
@@ -367,6 +380,79 @@ describe('OnboardingCreditGrantsService', () => {
       { evaluate } as unknown as SignupGrantEligibilityService,
     );
 
+    describe('grantAgentSignupClaimBonus', () => {
+      const withdrawal = {
+        referenceId: 'cs_1',
+        referenceType: WITHDRAWAL_REFERENCE_TYPE,
+      };
+      const claim = () =>
+        guarded.grantAgentSignupClaimBonus('org', 'user', 'cs_1');
+
+      beforeEach(() => {
+        reversalMoves = [];
+        evaluate.mockResolvedValue({
+          cardKey: null,
+          emailKey: 'mailbox-key',
+          ipKey: null,
+          isEligible: true,
+        });
+      });
+
+      it('adds the bonus once per person', async () => {
+        await expect(claim()).resolves.toBe(true);
+        expect(balance).toBe(500);
+        // Tied to its payment, so a refund of that payment finds it.
+        expect(grants).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            options: expect.objectContaining({
+              referenceId: 'cs_1',
+              referenceType: CLAIM_BONUS_REFERENCE_TYPE,
+            }),
+          }),
+          expect.anything(),
+        );
+
+        await claim();
+        expect(balance).toBe(500);
+
+        // Their next workspace gets nothing more.
+        await expect(
+          guarded.grantAgentSignupClaimBonus('second-org', 'user', 'cs_2'),
+        ).resolves.toBe(false);
+        expect(balance).toBe(500);
+      });
+
+      it('answers the same for a workspace that already has the bonus', async () => {
+        historicalGift.mockResolvedValueOnce({ id: 'granted' });
+
+        await expect(claim()).resolves.toBe(true);
+        expect(balance).toBe(0);
+      });
+
+      it('gives nothing to a person who may not collect free credits', async () => {
+        evaluate.mockResolvedValue({
+          isEligible: false,
+          reason: 'email-unverified',
+        });
+
+        await expect(claim()).resolves.toBe(false);
+        expect(balance).toBe(0);
+      });
+
+      it('waits while the payment is taken back, and pays once it is returned', async () => {
+        reversalMoves = [withdrawal];
+        await expect(claim()).resolves.toBe(false);
+        expect(balance).toBe(0);
+
+        reversalMoves = [
+          withdrawal,
+          { referenceId: 'cs_1', referenceType: RETURN_REFERENCE_TYPE },
+        ];
+        await expect(claim()).resolves.toBe(true);
+        expect(balance).toBe(500);
+      });
+    });
+
     describe('completeMissions', () => {
       it('pays no journey reward to an ineligible owner and pays it once they qualify', async () => {
         evaluate.mockResolvedValue({
@@ -528,6 +614,50 @@ describe('OnboardingCreditGrantsService paid trial', () => {
     expect(mission?.isCompleted).toBe(true);
     expect(mission?.rewardClaimed).toBe(false);
   });
+});
+
+describe('OnboardingCreditGrantsService aborted transactions', () => {
+  it.each<{
+    operation: string;
+    run: (service: OnboardingCreditGrantsService) => Promise<unknown>;
+  }>([
+    {
+      operation: 'onboarding.missions',
+      run: (service) =>
+        service.completeMissions('org', ['complete_company_info']),
+    },
+    {
+      operation: 'onboarding.answers',
+      run: (service) =>
+        service.grantOnboardingAnswerCredits('org', 'brand-1', ['goals']),
+    },
+  ])(
+    'reports an aborted $operation transaction by name',
+    async ({ operation, run }) => {
+      vi.spyOn(deployment, 'isSelfHostedDeployment').mockReturnValue(false);
+      vi.spyOn(deployment, 'usesMeteredCredits').mockReturnValue(true);
+      const failure = Object.assign(new Error('Foreign key failed'), {
+        code: 'P2003',
+      });
+      const errors: string[] = [];
+      const service = new OnboardingCreditGrantsService(
+        new TransactionUtil(
+          asPrismaService({ $transaction: () => Promise.reject(failure) }),
+          createMockLogger({
+            error: (message: string) => errors.push(message),
+          }),
+        ),
+        {} as unknown as OrganizationSettingsService,
+        { isNeverPaid: async () => false } as unknown as CreditsUtilsService,
+      );
+
+      await expect(run(service)).rejects.toBe(failure);
+
+      expect(errors).toEqual([
+        `Transaction aborted: ${operation} (foreign_key)`,
+      ]);
+    },
+  );
 });
 
 describe('OnboardingCreditGrantsService.captureOnboardingCompletedBestEffort (genfeedai/genfeed.ai#4969)', () => {

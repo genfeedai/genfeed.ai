@@ -1,7 +1,7 @@
-import { waitRealTime } from '@e2e/utils/real-time';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { buildProtectedAppBootstrapPayload } from '../../utils/api-interceptor';
+import { openMainMenu } from '../../utils/app-chrome';
 import { expectNoErrorOverlay, tryClick } from '../../utils/route-assertions';
 
 /**
@@ -251,7 +251,7 @@ test.describe('Shell — navigation interactions', () => {
     });
     await settle(authenticatedPage);
 
-    // The collapse control lives in the rail mark.
+    // The collapse control leads the top bar.
     await tryClick(authenticatedPage, 'button[aria-label="Collapse sidebar"]');
     await settle(authenticatedPage);
     await tryClick(authenticatedPage, 'button[aria-label="Expand sidebar"]');
@@ -266,7 +266,7 @@ test.describe('Shell — navigation interactions', () => {
     await assertHealthy(authenticatedPage);
   });
 
-  test('app rail lists daily apps with Agent first and navigates', async ({
+  test('sidebar leads the threads with the assistant and its pages navigate', async ({
     authenticatedPage,
   }) => {
     await authenticatedPage.goto(`${BRAND_BASE}/workspace`, {
@@ -274,33 +274,32 @@ test.describe('Shell — navigation interactions', () => {
     });
     await settle(authenticatedPage);
 
-    // Mandatory: the rail is the only app navigation. Never soft-skip it.
-    const rail = authenticatedPage
-      .getByTestId('desktop-app-rail')
-      .getByRole('navigation', { name: 'Apps' });
-    await expect(rail, 'app rail should be visible').toBeVisible({
+    // Mandatory: the sidebar is the only app navigation. Never soft-skip it.
+    const sidebar = authenticatedPage.getByTestId('app-sidebar');
+    await expect(sidebar, 'app sidebar should be visible').toBeVisible({
       timeout: 10_000,
     });
-
-    // Agent is the home app, so it leads the rail; Workspace follows it and
-    // stays the current page on /workspace.
-    const firstLink = rail.getByRole('link').first();
-    await expect(firstLink).toHaveAttribute('aria-label', /^Agent/);
+    // The section's menu replaces the main menu until Back.
+    await expect(sidebar.getByTestId('app-sidebar-back')).toBeVisible();
     await expect(
-      rail.getByRole('link', { name: /^Workspace/ }),
-    ).toHaveAttribute('aria-current', 'page');
+      sidebar.getByTestId('agent-threads-panel-assistant'),
+    ).toHaveCount(0);
+    await openMainMenu(authenticatedPage);
+    await expect(
+      sidebar.getByTestId('agent-threads-panel-assistant'),
+    ).toBeVisible();
 
-    await rail.getByRole('link', { name: /^Library/ }).click();
+    const library = sidebar.getByTestId('app-sidebar-page-library');
+    await library.click();
     await authenticatedPage.waitForURL(/\/library\//, { timeout: 30_000 });
-    await expect(rail.getByRole('link', { name: /^Library/ })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
+    await expect(library).toHaveCount(0);
+    await openMainMenu(authenticatedPage);
+    await expect(library).toHaveAttribute('aria-current', 'page');
 
     await assertHealthy(authenticatedPage);
   });
 
-  test('app rail opens with the core apps in order and pins Settings at the bottom', async ({
+  test('sidebar opens with the default pages in order and pins Settings at the bottom', async ({
     authenticatedPage,
   }) => {
     await authenticatedPage.goto(`${BRAND_BASE}/workspace`, {
@@ -308,34 +307,33 @@ test.describe('Shell — navigation interactions', () => {
     });
     await settle(authenticatedPage);
 
-    const desktopRail = authenticatedPage.getByTestId('desktop-app-rail');
-    const rail = desktopRail.getByRole('navigation', { name: 'Apps' });
-    await expect(rail).toBeVisible({ timeout: 10_000 });
+    const sidebar = await openMainMenu(authenticatedPage);
+    const pages = sidebar.getByTestId('app-sidebar-pages').getByRole('link');
 
-    // The app items are icon-only links named by aria-label. Admin, Connectors,
-    // Settings and Help share the nav but are not apps.
+    // Workspace is not a default page: while it is open, More is marked.
     await expect
       .poll(() =>
-        rail
-          .locator(
-            '[data-testid^="app-rail-item-"]:not([data-testid="app-rail-item-admin"])',
-          )
-          .evaluateAll((links) =>
-            links.map((link) => link.getAttribute('aria-label') ?? ''),
-          ),
+        pages.evaluateAll((links) =>
+          links.map((link) => link.getAttribute('data-testid')),
+        ),
       )
       .toEqual([
-        'Agent',
-        expect.stringMatching(/^Workspace/),
-        'Trends',
-        'Library',
-        'Publishing',
-        'Analytics',
-        'Messages',
+        'app-sidebar-page-approvals',
+        'app-sidebar-page-library',
+        'app-sidebar-page-publishing',
+        'app-sidebar-page-analytics',
       ]);
-    await expect(rail.getByRole('link', { name: 'Discovery' })).toHaveCount(0);
+    await expect(sidebar.getByTestId('app-sidebar-more')).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
+    await expect(
+      sidebar
+        .getByTestId('agent-threads-panel')
+        .getByRole('link', { name: 'New thread' }),
+    ).toBeVisible();
 
-    const settings = desktopRail
+    const settings = sidebar
       .getByTestId('app-rail-account')
       .getByRole('button', { name: 'Settings' });
     await expect(settings).toBeVisible();
@@ -344,7 +342,7 @@ test.describe('Shell — navigation interactions', () => {
       timeout: 30_000,
     });
     await expect(authenticatedPage.getByTestId('settings-modal')).toBeVisible();
-    await expect(desktopRail.getByTestId('app-rail-settings')).toHaveAttribute(
+    await expect(sidebar.getByTestId('app-rail-settings')).toHaveAttribute(
       'aria-pressed',
       'true',
     );
@@ -352,7 +350,7 @@ test.describe('Shell — navigation interactions', () => {
     await assertHealthy(authenticatedPage);
   });
 
-  test('app rail moves the apps that do not fit a short window into More and keeps Settings visible', async ({
+  test('More pins a page, its row unpins it, and a short window keeps Settings visible', async ({
     authenticatedPage,
   }) => {
     await authenticatedPage.setViewportSize({ height: 440, width: 1280 });
@@ -361,107 +359,133 @@ test.describe('Shell — navigation interactions', () => {
     });
     await settle(authenticatedPage);
 
-    const desktopRail = authenticatedPage.getByTestId('desktop-app-rail');
-    const rail = desktopRail.getByRole('navigation', { name: 'Apps' });
-    await expect(rail).toBeVisible({ timeout: 10_000 });
-
-    // The rail has no scrollbar to hide: what does not fit waits in More.
-    const more = rail.getByTestId('app-rail-more');
-    await expect(more).toBeVisible();
-    const appLinks = rail.locator(
-      '[data-testid^="app-rail-item-"]:not([data-testid="app-rail-item-admin"])',
-    );
-    await expect.poll(() => appLinks.count()).toBeLessThan(7);
-    await expect.poll(() => appLinks.count()).toBeGreaterThan(0);
+    const sidebar = await openMainMenu(authenticatedPage);
+    const messages = sidebar.getByTestId('app-sidebar-page-messages');
+    const menu = authenticatedPage.getByTestId('app-sidebar-more-menu');
     await expect(
-      desktopRail
+      sidebar
         .getByTestId('app-rail-account')
         .getByRole('button', { name: 'Settings' }),
-    ).toBeVisible();
+    ).toBeInViewport();
+    await expect(messages).toHaveCount(0);
 
-    await more.click();
+    await sidebar.getByTestId('app-sidebar-more').click();
+    await menu.getByTestId('app-sidebar-more-item-messages').hover();
+    await menu.getByRole('button', { name: /^Pin Messages/ }).click();
+    await expect(messages).toHaveCount(1);
     await expect(
-      authenticatedPage.getByTestId('app-rail-more-item-messages'),
-    ).toBeVisible();
-
-    await assertHealthy(authenticatedPage);
-  });
-
-  test('app rail keeps one active highlight that follows the clicked app', async ({
-    authenticatedPage,
-  }) => {
-    await authenticatedPage.goto(`${BRAND_BASE}/workspace`, {
-      waitUntil: 'domcontentloaded',
-    });
-    await settle(authenticatedPage);
-
-    const rail = authenticatedPage
-      .getByTestId('desktop-app-rail')
-      .getByRole('navigation', { name: 'Apps' });
-    const highlight = rail.locator('[data-sidebar-active-highlight]');
-    await expect(highlight).toHaveCount(1);
-    await expect(
-      rail
-        .getByRole('link', { name: /^Workspace/ })
-        .locator('[data-sidebar-active-highlight]'),
-    ).toHaveCount(1);
-
-    await startTrackingHighlight(authenticatedPage, 'desktop-app-rail');
-    await rail.getByRole('link', { name: /^Library/ }).click();
-    await authenticatedPage.waitForURL(/\/library\//, { timeout: 30_000 });
-
-    await expect(highlight).toHaveCount(1);
-    await expect(
-      rail
-        .getByRole('link', { name: /^Library/ })
-        .locator('[data-sidebar-active-highlight]'),
-    ).toHaveCount(1);
-    await waitRealTime(400);
-    expectNoSnapBack(await stopTrackingHighlight(authenticatedPage));
-
-    await assertHealthy(authenticatedPage);
-  });
-
-  test('app rail previews an inactive app on hover and never the active one', async ({
-    authenticatedPage,
-  }) => {
-    await authenticatedPage.goto(`${BRAND_BASE}/workspace`, {
-      waitUntil: 'domcontentloaded',
-    });
-    await settle(authenticatedPage);
-
-    const rail = authenticatedPage
-      .getByTestId('desktop-app-rail')
-      .getByRole('navigation', { name: 'Apps' });
-    const preview = authenticatedPage.getByTestId('app-rail-preview');
-    await expect(rail).toBeVisible({ timeout: 10_000 });
-
-    // The active app (Workspace) has no preview.
-    await rail.getByRole('link', { name: /^Workspace/ }).hover();
-    await waitRealTime(500);
-    await expect(preview).toHaveCount(0);
-
-    // An inactive app opens its preview, and its header links to the app.
-    await rail.getByRole('link', { name: 'Library' }).hover();
-    await expect(preview).toBeVisible();
-    const open = authenticatedPage.getByTestId('app-rail-preview-open-library');
-    await expect(open).toHaveAttribute('href', /\/library\//);
-
-    // Moving to another icon swaps the preview in place.
-    await rail.getByRole('link', { name: 'Publishing' }).hover();
-    await expect(
-      authenticatedPage.getByTestId('app-rail-preview-open-publishing'),
-    ).toBeVisible();
-    await expect(preview).toHaveCount(1);
-
-    // Escape closes it.
+      menu.getByTestId('app-sidebar-more-item-messages'),
+    ).toHaveCount(0);
     await authenticatedPage.keyboard.press('Escape');
-    await expect(preview).toHaveCount(0);
+    await expect(menu).toHaveCount(0);
+
+    await messages.hover();
+    await sidebar.getByRole('button', { name: /^Unpin Messages/ }).click();
+    await expect(messages).toHaveCount(0);
 
     await assertHealthy(authenticatedPage);
   });
 
-  test('mobile drawer exposes the app rail below the topbar', async ({
+  test('Customize sidebar chooses the pages and drags them into order', async ({
+    authenticatedPage,
+  }) => {
+    await authenticatedPage.goto(`${BRAND_BASE}/workspace`, {
+      waitUntil: 'domcontentloaded',
+    });
+    await settle(authenticatedPage);
+
+    const sidebar = await openMainMenu(authenticatedPage);
+    await sidebar.getByTestId('app-sidebar-more').click();
+    await authenticatedPage
+      .getByTestId('app-sidebar-more-menu')
+      .getByRole('button', { name: 'Customize sidebar' })
+      .click();
+    const panel = sidebar.getByTestId('app-sidebar-customize');
+    await expect(panel.getByRole('button', { name: 'Done' })).toBeFocused();
+    await expect(sidebar.getByTestId('app-sidebar-pages')).toHaveCount(0);
+
+    await panel.getByRole('checkbox', { name: 'Messages' }).click();
+    await panel.getByRole('checkbox', { name: 'Calendar' }).click();
+
+    const handle = panel.getByRole('button', { name: 'Reorder Library' });
+    const target = panel.getByRole('button', { name: 'Reorder Analytics' });
+    const from = await handle.boundingBox();
+    const to = await target.boundingBox();
+    if (!from || !to) throw new Error('The handles have no layout box');
+    const { mouse } = authenticatedPage;
+    await mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await mouse.down();
+    await mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
+    await mouse.up();
+
+    // A row from below the fold reaches the top: the list scrolls with it.
+    const rows = panel.getByRole('listitem');
+    const ads = panel.getByRole('button', { name: 'Reorder Ads' });
+    await expect(ads).not.toBeInViewport();
+    await ads.hover();
+    await expect(panel.getByRole('button', { name: 'Done' })).toBeInViewport();
+    await mouse.down();
+    await mouse.move(from.x, 70, { steps: 40 });
+    await expect(rows.first()).toHaveText('Ads');
+    await expect(ads).toBeInViewport();
+    await mouse.up();
+
+    await panel.getByRole('button', { name: 'Done' }).click();
+
+    const pages = sidebar.getByTestId('app-sidebar-pages').getByRole('link');
+    await expect(pages).toHaveText([
+      'Approvals',
+      'Analytics',
+      'Library',
+      'Messages',
+    ]);
+
+    await authenticatedPage.reload({ waitUntil: 'domcontentloaded' });
+    await openMainMenu(authenticatedPage);
+    await expect(pages).toHaveText([
+      'Approvals',
+      'Analytics',
+      'Library',
+      'Messages',
+    ]);
+
+    await assertHealthy(authenticatedPage);
+  });
+
+  test('sidebar pages keep one active highlight, on the page that is open', async ({
+    authenticatedPage,
+  }) => {
+    await authenticatedPage.goto(`${BRAND_BASE}/library/assets`, {
+      waitUntil: 'domcontentloaded',
+    });
+    await settle(authenticatedPage);
+
+    const sidebar = await openMainMenu(authenticatedPage);
+    const pages = sidebar.getByTestId('app-sidebar-pages');
+    const highlight = pages.locator('[data-sidebar-active-highlight]');
+    await expect(highlight).toHaveCount(1);
+    await expect(
+      pages
+        .getByTestId('app-sidebar-page-library')
+        .locator('[data-sidebar-active-highlight]'),
+    ).toHaveCount(1);
+
+    await pages.getByTestId('app-sidebar-page-analytics').click();
+    await authenticatedPage.waitForURL(/\/analytics/, { timeout: 30_000 });
+    await expect(pages).toHaveCount(0);
+    await openMainMenu(authenticatedPage);
+
+    await expect(highlight).toHaveCount(1);
+    await expect(
+      pages
+        .getByTestId('app-sidebar-page-analytics')
+        .locator('[data-sidebar-active-highlight]'),
+    ).toHaveCount(1);
+
+    await assertHealthy(authenticatedPage);
+  });
+
+  test('mobile drawer exposes the app sidebar below the topbar', async ({
     authenticatedPage,
   }) => {
     await authenticatedPage.setViewportSize({ height: 812, width: 375 });
@@ -474,14 +498,23 @@ test.describe('Shell — navigation interactions', () => {
       .getByRole('button', { name: 'Open navigation menu' })
       .click();
 
-    const mobileRail = authenticatedPage.getByTestId('mobile-app-rail');
-    const agent = mobileRail.getByRole('link', { name: /^Agent/ });
-    await expect(agent).toBeVisible();
+    const drawer = authenticatedPage.getByRole('dialog', {
+      name: 'Navigation',
+    });
+    await openMainMenu(drawer);
+    const assistant = drawer.getByTestId('agent-threads-panel-assistant');
+    await expect(assistant).toBeVisible();
+
+    // The drawer keeps its own width and leaves the close button's band clear.
+    const drawerBox = await drawer.boundingBox();
+    const sidebarBox = await drawer.getByTestId('app-sidebar').boundingBox();
+    expect(drawerBox?.width).toBeGreaterThanOrEqual(280);
+    expect(sidebarBox?.y).toBeGreaterThanOrEqual(48);
 
     // A real click (no force): fails if the fixed topbar still covers it.
-    await agent.click();
+    await assistant.click();
     await authenticatedPage.waitForURL(/\/agent/, { timeout: 30_000 });
-    await expect(mobileRail).toBeHidden();
+    await expect(drawer).toBeHidden();
 
     await assertHealthy(authenticatedPage);
   });
@@ -517,7 +550,7 @@ test.describe('Shell — navigation interactions', () => {
         .toBe(true);
     }
 
-    // Focus can rest on a rail link whose tooltip opened on focus. Escape
+    // Focus can rest on a control whose tooltip opened on focus. Escape
     // dismisses the topmost layer first, so the tooltip may take one press and
     // the drawer the next. Press until the drawer is gone.
     await expect(async () => {
@@ -529,6 +562,9 @@ test.describe('Shell — navigation interactions', () => {
     // A tap on the scrim, right of the 85vw panel, dismisses it too.
     await toggle.click();
     await expect(drawer).toBeVisible();
+    // The dialog starts listening for outside taps just after it mounts, so let
+    // it come to rest before tapping at a bare coordinate.
+    await drawer.click({ trial: true });
     await authenticatedPage.mouse.click(372, 500);
     await expect(drawer).toBeHidden();
     await expect(toggle).toBeFocused();
@@ -537,23 +573,26 @@ test.describe('Shell — navigation interactions', () => {
   });
 
   for (const width of [320, 360, 1280]) {
-    test(`long organization and brand names keep topbar controls reachable at ${width}px`, async ({
+    test(`long organization and brand names keep the switcher's controls reachable at ${width}px`, async ({
       authenticatedPage,
     }) => {
+      const isPhone = width < 768;
       await authenticatedPage.setViewportSize({ height: 812, width });
       await mockLongScopeNames(authenticatedPage);
       await authenticatedPage.goto(`${BRAND_BASE}/workspace`, {
         waitUntil: 'domcontentloaded',
       });
 
-      const row = authenticatedPage.getByTestId('app-protected-topbar-inner');
-      const organization = row.getByTestId('organization-switcher-trigger');
-      const brand = row.getByTestId('brand-switcher-trigger');
-      await expect(organization).toHaveAttribute(
-        'title',
-        LONG_ORGANIZATION_NAME,
+      // On a phone the switcher shares the top bar; beside the open menu it has
+      // the menu's first row, with the organization under the brand.
+      const row = authenticatedPage.getByTestId(
+        isPhone ? 'app-protected-topbar-inner' : 'sidebar-scope-switcher',
       );
-      await expect(brand).toHaveAttribute('title', LONG_BRAND_NAME);
+      const switcher = row.getByTestId('scope-switcher-trigger');
+      await expect(switcher).toHaveAttribute(
+        'title',
+        `${LONG_BRAND_NAME} · ${LONG_ORGANIZATION_NAME}`,
+      );
 
       await expect
         .poll(() =>
@@ -568,64 +607,72 @@ test.describe('Shell — navigation interactions', () => {
         .poll(() =>
           row.evaluate((element) => {
             const bounds = element.getBoundingClientRect();
+            const boxOf = (testId: string) =>
+              element
+                .querySelector(`[data-testid="${testId}"]`)
+                ?.getBoundingClientRect();
+            const switcherBox = boxOf('scope-switcher-trigger');
+            const clearBox = boxOf('clear-brand-selection');
+            // The clear control takes the chevron's end of the switcher. The
+            // rest must stay free to open the list.
+            const clearOverlaysChevron =
+              switcherBox !== undefined &&
+              clearBox !== undefined &&
+              clearBox.right <= switcherBox.right &&
+              clearBox.left - switcherBox.left >= 32;
             const controls = Array.from(element.querySelectorAll('button'))
+              .filter(
+                (button) =>
+                  !clearOverlaysChevron ||
+                  button.dataset.testid !== 'clear-brand-selection',
+              )
               .map((button) => button.getBoundingClientRect())
               .filter((box) => box.width > 0 && box.height > 0);
             return (
-              bounds.height >= 32 &&
               bounds.height <= 48 &&
               element.scrollWidth <= element.clientWidth + 1 &&
               controls.every(
-                (box) =>
-                  box.height <= 32 &&
+                (box, index) =>
                   box.left >= bounds.left &&
                   box.right <= bounds.right &&
                   box.top >= bounds.top &&
-                  box.bottom <= bounds.bottom,
-              ) &&
-              controls.every(
-                (box, index) =>
-                  index === 0 || box.left >= controls[index - 1].right,
+                  box.bottom <= bounds.bottom &&
+                  (index === 0 || box.left >= controls[index - 1].right),
               )
             );
           }),
         )
         .toBe(true);
 
-      // Real dropdown interactions must work even when mobile labels are compact.
-      await organization.click();
-      const organizationOption = authenticatedPage
+      // Real menu interactions must work even when the label is cut short. The
+      // organization opens and closes its brands; a brand closes the menu.
+      await switcher.click();
+      const organization = authenticatedPage
         .getByRole('option')
         .filter({ hasText: LONG_ORGANIZATION_NAME });
-      await expect(organizationOption).toBeVisible();
-      await organizationOption.click();
-      await expect(organizationOption).toBeHidden();
-      await brand.click();
-      const brandOption = authenticatedPage
+      const brand = authenticatedPage
+        .getByRole('group', { name: LONG_ORGANIZATION_NAME })
         .getByRole('option')
         .filter({ hasText: LONG_BRAND_NAME });
-      await expect(brandOption).toBeVisible();
-      await brandOption.click();
-      await expect(brandOption).toBeHidden();
+      await expect(brand).toBeVisible();
+      await organization.click();
+      await expect(brand).toBeHidden();
+      await organization.click();
+      await expect(brand).toBeVisible();
+      await brand.click();
+      await expect(brand).toBeHidden();
+      await expect(organization).toBeHidden();
 
-      if (width < 768) {
+      if (isPhone) {
         await row.getByRole('button', { name: 'Open navigation menu' }).click();
         await expect(
-          authenticatedPage.getByTestId('mobile-app-rail'),
+          authenticatedPage
+            .getByRole('dialog', { name: 'Navigation' })
+            .getByTestId('app-sidebar'),
         ).toBeVisible();
       } else {
-        await expect(organization).toHaveCSS('text-transform', 'capitalize');
-        await expect(organization).toContainText(LONG_ORGANIZATION_NAME, {
-          useInnerText: false,
-        });
-        await expect(
-          organization.getByText(LONG_ORGANIZATION_NAME),
-        ).toBeVisible();
-        await expect(brand).toHaveCSS('text-transform', 'capitalize');
-        await expect(brand).toContainText(LONG_BRAND_NAME, {
-          useInnerText: false,
-        });
-        await expect(brand.getByText(LONG_BRAND_NAME)).toBeVisible();
+        await expect(switcher.getByText(LONG_BRAND_NAME)).toBeVisible();
+        await expect(switcher.getByText(LONG_ORGANIZATION_NAME)).toBeVisible();
       }
       await assertHealthy(authenticatedPage);
     });
@@ -640,7 +687,7 @@ test.describe('Shell — navigation interactions', () => {
     await settle(authenticatedPage);
 
     const trigger = authenticatedPage
-      .getByTestId('brand-switcher-trigger')
+      .getByTestId('scope-switcher-trigger')
       .first();
 
     // Mandatory: a brand-scoped route always mounts the brand switcher. A silent

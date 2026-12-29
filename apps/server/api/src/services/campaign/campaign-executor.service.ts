@@ -21,6 +21,7 @@ import {
   type SystemWorkflowActionRequest,
   SystemWorkflowRunnerService,
 } from '@api/collections/workflows/system-workflow-runner.service';
+import { registerRunOrganizationActions } from '@api/collections/workflows/utils/run-organization-action.util';
 import { scopedWhere } from '@api/index';
 import {
   buildCampaignReplyBatchWorkflowDefinition,
@@ -37,7 +38,10 @@ import {
   requireExecutableOutreachPair,
 } from '@api/services/campaign/outreach-capability.util';
 import { toReplyBotCredentialData } from '@api/services/campaign/reply-bot-credential.util';
-import { BotActionExecutorService } from '@api/services/reply-bot/bot-action-executor.service';
+import {
+  BotActionExecutorService,
+  type ReplyBotSender,
+} from '@api/services/reply-bot/bot-action-executor.service';
 import {
   type ReplyGenerationOptions,
   ReplyGenerationService,
@@ -114,42 +118,30 @@ export class CampaignExecutorService implements OnModuleInit {
     this.systemWorkflowRunner.registerWorkflow(
       buildCampaignReplyPreviewWorkflowDefinition(),
     );
-    this.systemWorkflowRunner.registerAction(
-      CAMPAIGN_REPLY_ACTION_IDS.DISCOVER_TARGETS,
-      (request) => this.discoverTargetsAction(request),
-    );
-    this.systemWorkflowRunner.registerAction(
-      CAMPAIGN_REPLY_ACTION_IDS.CLAIM,
-      (request) => this.claimTargetAction(request),
-    );
-    this.systemWorkflowRunner.registerAction(
-      CAMPAIGN_REPLY_ACTION_IDS.LOAD_CONTEXT,
-      (request) => this.loadContextAction(request),
-    );
-    this.systemWorkflowRunner.registerAction(
-      CAMPAIGN_REPLY_ACTION_IDS.GENERATE,
-      (request) => this.generateReplyAction(request),
-    );
-    this.systemWorkflowRunner.registerAction(
-      CAMPAIGN_REPLY_ACTION_IDS.RESERVE,
-      (request) => this.reserveReplyAction(request),
-    );
-    this.systemWorkflowRunner.registerAction(
-      CAMPAIGN_REPLY_ACTION_IDS.SEND,
-      (request) => this.sendReplyAction(request),
-    );
-    this.systemWorkflowRunner.registerAction(
-      CAMPAIGN_REPLY_ACTION_IDS.FINALIZE,
-      (request) => this.finalizeReplyAction(request),
-    );
-    this.systemWorkflowRunner.registerAction(
-      CAMPAIGN_REPLY_ACTION_IDS.PREVIEW_VALIDATE,
-      (request) => this.validatePreviewAction(request),
-    );
-    this.systemWorkflowRunner.registerAction(
-      CAMPAIGN_REPLY_ACTION_IDS.PREVIEW_GENERATE,
-      (request) => this.generatePreviewAction(request),
-    );
+    const actions = [
+      [
+        CAMPAIGN_REPLY_ACTION_IDS.DISCOVER_TARGETS,
+        this.discoverTargetsAction.bind(this),
+      ],
+      [CAMPAIGN_REPLY_ACTION_IDS.CLAIM, this.claimTargetAction.bind(this)],
+      [
+        CAMPAIGN_REPLY_ACTION_IDS.LOAD_CONTEXT,
+        this.loadContextAction.bind(this),
+      ],
+      [CAMPAIGN_REPLY_ACTION_IDS.GENERATE, this.generateReplyAction.bind(this)],
+      [CAMPAIGN_REPLY_ACTION_IDS.RESERVE, this.reserveReplyAction.bind(this)],
+      [CAMPAIGN_REPLY_ACTION_IDS.SEND, this.sendReplyAction.bind(this)],
+      [CAMPAIGN_REPLY_ACTION_IDS.FINALIZE, this.finalizeReplyAction.bind(this)],
+      [
+        CAMPAIGN_REPLY_ACTION_IDS.PREVIEW_VALIDATE,
+        this.validatePreviewAction.bind(this),
+      ],
+      [
+        CAMPAIGN_REPLY_ACTION_IDS.PREVIEW_GENERATE,
+        this.generatePreviewAction.bind(this),
+      ],
+    ] as const;
+    registerRunOrganizationActions(this.systemWorkflowRunner, actions);
   }
 
   /**
@@ -416,6 +408,11 @@ export class CampaignExecutorService implements OnModuleInit {
       credential,
       target,
       this.requiredString(state.replyText, 'replyText'),
+      {
+        actorUserId: resolveCampaignScope(campaign).userId,
+        brandId: credential.brandId,
+        organizationId: state.organizationId,
+      },
     );
     return { ...state, sendResult };
   }
@@ -468,10 +465,11 @@ export class CampaignExecutorService implements OnModuleInit {
   }> {
     const [campaign, target] = await Promise.all([
       this.campaignsService.findOneById(state.campaignId, state.organizationId),
-      this.campaignTargetsService.findOne({
-        id: state.targetId,
-        organizationId: state.organizationId,
-      }),
+      this.campaignTargetsService.findById(
+        state.targetId,
+        state.organizationId,
+        state.campaignId,
+      ),
     ]);
     if (!campaign) throw new Error(`Campaign ${state.campaignId} not found`);
     if (!target) throw new Error(`Campaign target ${state.targetId} not found`);
@@ -524,10 +522,11 @@ export class CampaignExecutorService implements OnModuleInit {
     state: CampaignReplyWorkflowState,
     error: string,
   ): Promise<void> {
-    const target = await this.campaignTargetsService.findOne({
-      id: state.targetId,
-      organizationId: state.organizationId,
-    });
+    const target = await this.campaignTargetsService.findById(
+      state.targetId,
+      state.organizationId,
+      state.campaignId,
+    );
     await this.campaignTargetsService.markAsFailed(
       state.targetId,
       state.organizationId,
@@ -667,6 +666,7 @@ export class CampaignExecutorService implements OnModuleInit {
     credential: IReplyBotCredentialData,
     target: CampaignTargetDocument,
     replyText: string,
+    sender: ReplyBotSender,
   ):
     | Promise<{
         success: boolean;
@@ -693,6 +693,7 @@ export class CampaignExecutorService implements OnModuleInit {
               text: this.asString(target.contentText) ?? '',
             },
             replyText,
+            sender,
           )
           .then((replyResult) => {
             const error = replyResult.error;

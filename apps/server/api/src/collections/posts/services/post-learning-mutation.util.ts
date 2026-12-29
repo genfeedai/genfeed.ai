@@ -14,10 +14,20 @@ import {
   learningPublicationPostSelect,
 } from '@api/collections/content-learning/services/learning-publication-source.types';
 import type { PostDocument } from '@api/collections/posts/post.schema';
+import {
+  assertGenerationPlaceholder,
+  type GenerationPlaceholderScope,
+  generationPlaceholderWhere,
+} from '@api/collections/posts/services/post-generation-placeholder.util';
 import { readPostGenerationReceipts } from '@api/collections/posts/services/post-generation-receipts.read';
 import { preparePostPatchWrite } from '@api/collections/posts/services/post-patch-write.util';
 import { withPublishedAtFromPublicationDate } from '@api/collections/posts/services/post-published-at.util';
 import { assertPublishingPaymentAdmission } from '@api/collections/posts/services/post-publishing-payment-admission.util';
+import {
+  holdScheduledParents,
+  reapprovalHold,
+  recordEditPause,
+} from '@api/collections/posts/services/post-reapproval-hold.util';
 import {
   needsScheduledPublishApproval,
   prepareScheduledPublishApproval,
@@ -28,6 +38,7 @@ import type { ScheduledPostWorkflowInput } from '@api/collections/posts/services
 import type { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
+import { moveChildPosts } from '@api/post-lifecycle/child-posts.util';
 import type { PopulateInput } from '@api/shared/services/base/base.service';
 import { PopulatePatterns } from '@api/shared/utils/populate/populate.util';
 import { TargetExecutionState } from '@genfeedai/contracts';
@@ -111,6 +122,14 @@ export type GeneratedDraftEditScope = {
   organizationId: string;
   brandId: string;
   userId: string;
+};
+export type PostLearningPatch = {
+  id: string;
+  dto: PostUpdateInput;
+  populate: PopulateInput;
+  draftScope?: GeneratedDraftEditScope;
+  placeholder?: GenerationPlaceholderScope;
+  actorUserId?: string | null;
 };
 const accountSelect = {
   id: true,
@@ -539,8 +558,10 @@ async function preparePostMutation(
   remove: boolean,
   fenceScope: LearningMutationFenceScope,
   draftScope?: GeneratedDraftEditScope,
+  organizationId?: string,
 ): Promise<PostPlan | null> {
   const tenantOrganizationId =
+    organizationId ??
     draftScope?.organizationId ??
     (isCrossOrgUnsafe() ? undefined : getTenantContext()?.organizationId);
   // tenant-scope-ignore: the pre-fence read only resolves the owning organization for its fence; discovery below re-reads under the fence.
@@ -578,51 +599,6 @@ async function preparePostMutation(
   return plan;
 }
 
-const reapprovalHold = {
-  targetExecutionState: TargetExecutionState.PAUSED,
-  targetError: {
-    code: 'publish_reapproval_required',
-    isRetryable: false,
-    message: 'Scheduling paused. Approve your changes to resume this post.',
-  },
-};
-
-// The approved version includes each reply's content and position. Both
-// parents are part of the locked plan when a reply moves between threads.
-async function holdScheduledParents(
-  tx: Prisma.TransactionClient,
-  context: PostLearningMutationContext,
-  plan: PostPlan,
-  parentIds: (string | null | undefined)[],
-  afterCommit: (() => void)[],
-) {
-  for (const parent of plan.rows) {
-    if (
-      !parentIds.includes(parent.id) ||
-      parent.targetExecutionState !== TargetExecutionState.SCHEDULED
-    )
-      continue;
-    if (!context.publishApprovalsService)
-      throw new ConflictException(
-        'Publish approval authority is required for this parent post.',
-      );
-    await context.publishApprovalsService.invalidatePost(
-      plan.organizationId,
-      parent.id,
-      'Post thread content or membership changed.',
-      undefined,
-      tx,
-      (emit) => afterCommit.push(emit),
-    );
-    await context.writePost(
-      tx,
-      { id: parent.id, organizationId: plan.organizationId, isDeleted: false },
-      reapprovalHold,
-      [],
-    );
-  }
-}
-
 function approvalScope({ material, row }: PostSnapshot) {
   return {
     material,
@@ -635,16 +611,10 @@ function approvalScope({ material, row }: PostSnapshot) {
 export async function patchPostWithLearning(
   tx: Prisma.TransactionClient,
   context: PostLearningMutationContext,
-  patch: {
-    id: string;
-    dto: PostUpdateInput;
-    populate: PopulateInput;
-    draftScope?: GeneratedDraftEditScope;
-    actorUserId?: string | null;
-  },
+  patch: PostLearningPatch,
   fenceScope: LearningMutationFenceScope,
 ): Promise<PostLearningPatchResult> {
-  const { id, populate, draftScope } = patch;
+  const { id, populate, draftScope, placeholder } = patch;
   const dto = withPublishedAtFromPublicationDate(patch.dto);
   const plan = await preparePostMutation(
     tx,
@@ -653,8 +623,15 @@ export async function patchPostWithLearning(
     false,
     fenceScope,
     draftScope,
+    placeholder?.organizationId,
   );
   if (!plan) throw new NotFoundException('Post', id);
+  const placeholderWhere = placeholder
+    ? generationPlaceholderWhere(placeholder.outcome)
+    : {};
+  // Under the row lock and before the approval checks, so a post that is being
+  // sent is refused here; the write below carries the same condition.
+  if (placeholder) await assertGenerationPlaceholder(tx, id, placeholder);
   // Recheck the authorized draft under the canonical mutation's row lock.
   if (draftScope) {
     const draft = await tx.post.findFirst({
@@ -709,6 +686,7 @@ export async function patchPostWithLearning(
       transaction: tx,
       organizationId: plan.organizationId,
       childIds: plan.childIds,
+      isGenerationPlaceholder: Boolean(placeholder),
       logger: { log: (...args) => logs.push(args) },
       findOne: (where) =>
         context.readPost(
@@ -753,7 +731,12 @@ export async function patchPostWithLearning(
   }
   let updatedPost = await context.writePost(
     tx,
-    { id, organizationId: plan.organizationId, isDeleted: false },
+    {
+      ...placeholderWhere,
+      id,
+      organizationId: plan.organizationId,
+      isDeleted: false,
+    },
     prepared.prismaWriteData,
     populate,
   );
@@ -800,6 +783,23 @@ export async function patchPostWithLearning(
   }
   if (needsReview) {
     updatedPost = await context.writePost(tx, where, reapprovalHold, populate);
+  }
+  // A schedule moves the replies in `preparePostPatchWrite`, before its approval.
+  if (
+    currentSource?.targetExecutionState === TargetExecutionState.SCHEDULED &&
+    updatedPost.targetExecutionState !== TargetExecutionState.SCHEDULED
+  ) {
+    const stopped = { ...updatedPost, organizationId: plan.organizationId };
+    await moveChildPosts(tx, stopped);
+    if (stopped.targetExecutionState === TargetExecutionState.PAUSED)
+      await recordEditPause(
+        tx,
+        stopped,
+        needsReview
+          ? 'The scheduled post was edited, so it needs approval again'
+          : 'The post was paused',
+        patch.actorUserId,
+      );
   }
   if (changed) {
     await holdScheduledParents(

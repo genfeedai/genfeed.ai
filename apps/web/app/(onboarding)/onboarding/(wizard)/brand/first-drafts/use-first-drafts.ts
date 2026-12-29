@@ -43,18 +43,32 @@ import { useIsDesktopClient } from '@/hooks/ui/use-is-desktop-client/use-is-desk
 import { useIsMacBrowser } from '@/hooks/ui/use-is-mac-browser/use-is-mac-browser';
 import { ONBOARDING_STORAGE_KEYS } from '@/lib/onboarding/onboarding-access.util';
 import {
+  captureOnboardingStepOnce,
+  createOnboardingStepTracker,
+} from '@/lib/onboarding/onboarding-step-analytics';
+import {
   readIsNeverPaid,
   useCompleteOnboarding,
 } from '../../_expert/use-complete-onboarding.hook';
-import { isValidOnboardingLink, toOnboardingLink } from './first-drafts.util';
 import {
+  isBrandDescription,
+  isValidOnboardingLink,
+  resolveSteps,
+  toOnboardingLink,
+  toStepId,
+  waitFor,
+} from './first-drafts.util';
+import {
+  mergeUnderstood,
   readCheckout,
   readContext,
   readHasBrandInput,
   readInterviewView,
   readScannedTone,
   readScanUnderstood,
+  readStoredView,
   readUnderstood,
+  readUrl,
   resolveResumePhase,
 } from './first-drafts-view.util';
 
@@ -68,31 +82,6 @@ const FULL_REWRITES = Object.fromEntries(
 /** How long the wallet gets to show a payment before the member is told to retry. */
 const PAYMENT_POLL_ATTEMPTS = 30;
 const PAYMENT_POLL_INTERVAL_MS = 2000;
-
-function toStepId(
-  phase: FirstDraftsPhase,
-  workingStep: FirstDraftsWorkingStep,
-): FirstDraftsStepId {
-  if (phase === 'url' || phase === 'context' || phase === 'interview')
-    return 'brand';
-  if (phase === 'working')
-    return workingStep === 'scanning' ? 'brand' : 'posts';
-  return phase === 'review' ? 'posts' : phase;
-}
-
-function waitFor(milliseconds: number, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve) => {
-    const timer = setTimeout(resolve, milliseconds);
-    signal.addEventListener(
-      'abort',
-      () => {
-        clearTimeout(timer);
-        resolve();
-      },
-      { once: true },
-    );
-  });
-}
 
 export function useFirstDrafts(): FirstDraftsState {
   const { getToken } = useAuthIdentity();
@@ -169,6 +158,7 @@ export function useFirstDrafts(): FirstDraftsState {
   const liveScope = useRef(scopeKey);
   liveScope.current = scopeKey;
   const storageKey = `genfeed.onboarding.view.${scopeKey}`;
+  const [stepTracker] = useState(createOnboardingStepTracker);
   const getService = useCallback(async () => {
     const token = await resolveAuthToken(tokenRef.current);
     if (!token) throw new Error('Not authenticated');
@@ -192,6 +182,7 @@ export function useFirstDrafts(): FirstDraftsState {
           localStorage.removeItem(ONBOARDING_STORAGE_KEYS.selectedPlan);
           setIsNeverPaid(false);
           setIsPaymentPending(false);
+          captureOnboardingStepOnce('trial', 'completed', liveScope.current);
           await startRef.current(context ?? undefined, { isPaidStart: true });
           return;
         }
@@ -241,6 +232,7 @@ export function useFirstDrafts(): FirstDraftsState {
     controllerRef.current = controller;
     const epoch = scopeKey;
     setIsRestoring(true);
+    stepTracker.reset();
     setResult(null);
     setVerdicts({});
     setSavingPostIds([]);
@@ -277,22 +269,8 @@ export function useFirstDrafts(): FirstDraftsState {
           email: currentUser.email,
           requestedDomain,
         });
-        let saved: string | null = null;
-        try {
-          saved = sessionStorage.getItem(storageKey);
-        } catch {}
-        let view: unknown = null;
-        try {
-          view = saved ? JSON.parse(saved) : null;
-        } catch {}
-        const storedUrl =
-          typeof view === 'object' &&
-          view !== null &&
-          'url' in view &&
-          typeof view.url === 'string'
-            ? view.url
-            : '';
-        setUrl(storedUrl || resolved.websiteUrl || '');
+        const view = readStoredView(storageKey);
+        setUrl(readUrl(view) || resolved.websiteUrl || '');
         setScannedTone(readScannedTone(view));
         setUnderstood(readUnderstood(view));
         const savedInput = readHasBrandInput(view);
@@ -369,11 +347,25 @@ export function useFirstDrafts(): FirstDraftsState {
     getService,
     acceptRun,
     startAfterPayment,
+    stepTracker,
   ]);
 
-  // use-effect-audit: ignore writes to browser storage
+  // An organization that never paid starts with its first payment, between its
+  // brand and its first posts; one that just paid keeps the step so the stepper
+  // does not move under it.
+  const hasTrial = isNeverPaid || checkout === 'success';
+  const isPaid = !isNeverPaid || checkout === 'success';
+  const { phase, stepIds } = resolveSteps({
+    hasDesktop: isMacBrowser && !isDesktopClient,
+    hasTrial,
+    savedPhase,
+    workingStep,
+  });
+
+  // use-effect-audit: ignore writes to browser storage and reports to analytics
   useEffect(() => {
     if (isRestoring || resolvedScope !== scopeKey) return;
+    if (!isReplay) stepTracker.show(phase, scopeKey);
     try {
       sessionStorage.setItem(
         storageKey,
@@ -402,6 +394,9 @@ export function useFirstDrafts(): FirstDraftsState {
     understood,
     url,
     savedPhase,
+    isReplay,
+    phase,
+    stepTracker,
   ]);
 
   // use-effect-audit: ignore abortable request
@@ -456,11 +451,7 @@ export function useFirstDrafts(): FirstDraftsState {
       const previousRequestKey = result?.requestKey;
       const applyContext = () => {
         if (context)
-          setUnderstood((current) => ({
-            ...(current ?? {}),
-            ...(context.audience ? { audience: context.audience } : {}),
-            ...(context.offer ? { offer: context.offer } : {}),
-          }));
+          setUnderstood((current) => mergeUnderstood(current, context));
       };
       try {
         const service = await getService();
@@ -563,6 +554,7 @@ export function useFirstDrafts(): FirstDraftsState {
       setError(null);
       setScan(null);
       setScannedTone(null);
+      setUnderstood(null);
       setIsScanning(true);
       setHasBrandInput(true);
       setPhase('trial');
@@ -601,9 +593,10 @@ export function useFirstDrafts(): FirstDraftsState {
     [brandId, getService, isRestoring, scopeKey, url],
   );
 
+  // A scan that is over, failed ones included, holds back no later payment.
   const waitForScan = useCallback(
-    () => scanPromise.current ?? Promise.resolve(true),
-    [],
+    () => (isScanning && scanPromise.current) || Promise.resolve(true),
+    [isScanning],
   );
 
   const retryMedia = useCallback(async () => {
@@ -761,56 +754,28 @@ export function useFirstDrafts(): FirstDraftsState {
   const likedDrafts = (result?.drafts ?? []).filter(
     (item) => verdicts[item.postId] === 'up',
   );
-  const finish = useCallback(
-    (isPlanChoiceSeen: boolean) => {
-      if (isContinuing) return;
-      setIsContinuing(true);
-      setError(null);
+  const finish = (isPlanChoiceSeen: boolean) => {
+    if (isContinuing) return;
+    setIsContinuing(true);
+    setError(null);
+    const reportExit = stepTracker.leave();
 
-      // Someone who just read their first drafts should land on them: the
-      // workspace has no pointer to the drafts, so they never reach a publish.
-      const done =
-        steps.length > 1
-          ? handleStepComplete('brand')
-          : completeOnboarding({
-              isLandingOnDrafts: (result?.drafts.length ?? 0) > 0,
-              isPlanChoiceSeen,
-            });
-      void done.catch((caught: unknown) => {
-        logger.error('Failed to finish onboarding', caught);
-        setError('continue');
-        setIsContinuing(false);
-      });
-    },
-    [
-      completeOnboarding,
-      handleStepComplete,
-      isContinuing,
-      result?.drafts.length,
-      steps.length,
-    ],
-  );
+    // Someone who just read their first drafts should land on them: the
+    // workspace has no pointer to the drafts, so they never reach a publish.
+    const done =
+      steps.length > 1
+        ? handleStepComplete('brand')
+        : completeOnboarding({
+            isLandingOnDrafts: (result?.drafts.length ?? 0) > 0,
+            isPlanChoiceSeen,
+          });
+    void done.then(reportExit).catch((caught: unknown) => {
+      logger.error('Failed to finish onboarding', caught);
+      setError('continue');
+      setIsContinuing(false);
+    });
+  };
 
-  // An organization that never paid starts with its first payment, between its
-  // brand and its first posts; one that just paid keeps the step so the stepper
-  // does not move under it. Genfeed Desktop is built for Apple silicon, so only
-  // a Mac browser is sent there.
-  const hasTrial = isNeverPaid || checkout === 'success';
-  const isPaid = !isNeverPaid || checkout === 'success';
-  const stepIds: FirstDraftsStepId[] = [
-    'brand',
-    ...(hasTrial ? (['trial'] as const) : []),
-    'posts',
-    'channels',
-    ...(isMacBrowser && !isDesktopClient ? (['desktop'] as const) : []),
-  ];
-  // A step saved or linked to that this member does not see falls back to the
-  // channels, which every member has.
-  const phase: FirstDraftsPhase = stepIds.includes(
-    toStepId(savedPhase, workingStep),
-  )
-    ? savedPhase
-    : 'channels';
   const stepIndex = stepIds.indexOf(toStepId(phase, workingStep));
   const phaseOf = (stepId: FirstDraftsStepId): FirstDraftsPhase =>
     stepId === 'brand'
@@ -829,20 +794,74 @@ export function useFirstDrafts(): FirstDraftsState {
     Boolean(result) ||
     (stepId === 'trial' && hasBrandInput) ||
     (stepId === 'posts' && hasTrial && isPaid);
-  const onContinue = useCallback(() => finish(false), [finish]);
+  const onContinue = () => {
+    stepTracker.skipNext();
+    finish(false);
+  };
   const isFirstPaidRun = isNeverPaid && !isReplay && !result;
+
+  const onSubmitContext = (context: IOnboardingDraftContext) => {
+    if (!isFirstPaidRun) {
+      void startGeneration(context);
+      return;
+    }
+    // The answers wait for the payment, which is what writes the posts.
+    setSavedContext(context);
+    setUnderstood((current) => mergeUnderstood(current, context));
+    setHasBrandInput(true);
+    setError(null);
+    setPhase('trial');
+  };
+
+  // The brand in the member's own words, instead of a link to read it from.
+  const startFromDescription = (offer: string) => {
+    controllerRef.current?.abort();
+    scanPromise.current = null;
+    scannedUrl.current = '';
+    setIsScanning(false);
+    setScan(null);
+    setScannedTone(null);
+    setUnderstood(null);
+    setIsInterview(false);
+    setInterviewAnswers({});
+    onSubmitContext({ offer });
+  };
 
   const onStart = (linkOverride?: string) => {
     const candidate = (linkOverride ?? url).trim();
     if (linkOverride !== undefined) setUrl(candidate);
     if (result) setPhase('review');
     else if (isGenerating) setPhase('working');
+    else if (isBrandDescription(candidate)) startFromDescription(candidate);
     else if (!isValidOnboardingLink(candidate)) setError('invalidUrl');
-    else if (isFirstPaidRun) {
-      if (scan?.status === 'scanned' && scannedUrl.current === candidate)
+    else {
+      // The link replaces what the member typed before it.
+      setSavedContext(null);
+      if (!isFirstPaidRun)
+        void startGeneration(undefined, { linkOverride: candidate });
+      else if (scan?.status === 'scanned' && scannedUrl.current === candidate)
         setPhase('trial');
       else beginScan(candidate);
-    } else void startGeneration(undefined, { linkOverride: candidate });
+    }
+  };
+
+  const onAdvance = () => {
+    if (phase === 'url') {
+      onStart();
+      return;
+    }
+    if (
+      !brandId ||
+      phase === 'working' ||
+      phase === 'context' ||
+      phase === 'interview'
+    )
+      return;
+    if (!isStepOpen(stepIds[stepIndex + 1]) && !result) return;
+    const next = stepIds[stepIndex + 1];
+    if (searchParams.get('step')) replace(APP_ROUTES.ONBOARDING.BRAND);
+    if (next) setPhase(phaseOf(next));
+    else finish(hasTrial);
   };
 
   return {
@@ -873,7 +892,10 @@ export function useFirstDrafts(): FirstDraftsState {
     isScanFailed: scan?.status === 'failed',
     likedDrafts,
     maxRounds: ONBOARDING_MAX_DRAFT_ROUNDS,
-    onCancelRedo: () => setPhase(result ? 'review' : 'url'),
+    onCancelRedo: () => {
+      if (result) stepTracker.skipNext();
+      setPhase(result ? 'review' : 'url');
+    },
     onContinue,
     onNotRight: () => setPhase('context'),
     onNavigate: (step) => {
@@ -891,23 +913,10 @@ export function useFirstDrafts(): FirstDraftsState {
         stepIndex > 0 ? phaseOf(stepIds[stepIndex - 1] ?? 'brand') : 'url',
       );
     },
-    onAdvance: () => {
-      if (phase === 'url') {
-        onStart();
-        return;
-      }
-      if (
-        !brandId ||
-        phase === 'working' ||
-        phase === 'context' ||
-        phase === 'interview'
-      )
-        return;
-      if (!isStepOpen(stepIds[stepIndex + 1]) && !result) return;
-      const next = stepIds[stepIndex + 1];
-      if (searchParams.get('step')) replace(APP_ROUTES.ONBOARDING.BRAND);
-      if (next) setPhase(phaseOf(next));
-      else finish(hasTrial);
+    onAdvance,
+    onSkipStep: () => {
+      stepTracker.skipNext();
+      onAdvance();
     },
     isStepOpen: (index) => isStepOpen(stepIds[index]),
     onRetryStart: () => {
@@ -922,15 +931,18 @@ export function useFirstDrafts(): FirstDraftsState {
     onRewrite: (platform) => void rewriteDraft(platform),
     onVerdict,
     onSkipLink: () => {
+      stepTracker.skipNext();
       if (isExpertAccountType(getBrandOrganizationAccountType(selectedBrand))) {
         void handleStepComplete(
           'brand',
           undefined,
           () => liveScope.current === scopeKey,
-        ).catch((caught) => {
-          logger.error('Failed to continue Expert onboarding', caught);
-          if (liveScope.current === scopeKey) setError('continue');
-        });
+        )
+          .then(stepTracker.leave())
+          .catch((caught) => {
+            logger.error('Failed to continue Expert onboarding', caught);
+            if (liveScope.current === scopeKey) setError('continue');
+          });
         return;
       }
       controllerRef.current?.abort();
@@ -963,22 +975,7 @@ export function useFirstDrafts(): FirstDraftsState {
       else void startGeneration(undefined, { isPaidStart: true });
     },
     onStart,
-    onSubmitContext: (context) => {
-      if (!isFirstPaidRun) {
-        void startGeneration(context);
-        return;
-      }
-      // The answers wait for the payment, which is what writes the posts.
-      setSavedContext(context);
-      setUnderstood((current) => ({
-        ...(current ?? {}),
-        ...(context.audience ? { audience: context.audience } : {}),
-        ...(context.offer ? { offer: context.offer } : {}),
-      }));
-      setHasBrandInput(true);
-      setError(null);
-      setPhase('trial');
-    },
+    onSubmitContext,
     waitForScan,
     onUrlChange: (value: string) => {
       setUrl(value);

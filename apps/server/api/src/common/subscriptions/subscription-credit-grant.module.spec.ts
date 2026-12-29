@@ -1,3 +1,4 @@
+import { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
 import { SubscriptionCreditGrantModule } from '@api/common/subscriptions/subscription-credit-grant.module';
 import { SubscriptionCreditGrantService } from '@api/common/subscriptions/subscription-credit-grant.service';
 import { StripeService } from '@api/services/integrations/stripe/services/stripe.service';
@@ -11,6 +12,7 @@ type FactoryProvider = {
     configService: ConfigService,
     loggerService: LoggerService,
     stripeService: StripeService,
+    platformSettingsService: PlatformSettingsService,
   ) => unknown;
 };
 
@@ -26,7 +28,12 @@ describe('SubscriptionCreditGrantModule', () => {
 
     expect(provider).toEqual(
       expect.objectContaining({
-        inject: [ConfigService, LoggerService, StripeService],
+        inject: [
+          ConfigService,
+          LoggerService,
+          StripeService,
+          PlatformSettingsService,
+        ],
         provide: SubscriptionCreditGrantService,
         useFactory: expect.any(Function),
       }),
@@ -35,8 +42,14 @@ describe('SubscriptionCreditGrantModule', () => {
     const configService = {} as ConfigService;
     const loggerService = {} as LoggerService;
     const stripeService = {} as StripeService;
+    const platformSettingsService = {} as PlatformSettingsService;
     expect(
-      provider?.useFactory(configService, loggerService, stripeService),
+      provider?.useFactory(
+        configService,
+        loggerService,
+        stripeService,
+        platformSettingsService,
+      ),
     ).toBeInstanceOf(SubscriptionCreditGrantService);
   });
 });

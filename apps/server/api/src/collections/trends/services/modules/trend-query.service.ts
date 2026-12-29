@@ -1,3 +1,7 @@
+import {
+  assertPlatformAvailable,
+  hiddenYoutubePerformanceWhere,
+} from '@api/action-origin/youtube-app-only.policy';
 import { TrendEntity } from '@api/collections/trends/entities/trend.entity';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { Trend } from '@genfeedai/prisma';
@@ -76,6 +80,8 @@ export class TrendQueryService {
         return null;
       }
     }
+
+    assertPlatformAvailable(doc.platform);
 
     return this.toTrendEntity(doc);
   }
@@ -201,6 +207,7 @@ export class TrendQueryService {
     },
     options: { activeOnly: boolean },
   ): Promise<TrendEntity[]> {
+    assertPlatformAvailable(filter.platform);
     const now = new Date();
     // tenant-scope-ignore: where names the requested organization (or the platform null with the tenant proof from withPlatformTenantArm); isDeleted is false
     const docs = await this.prisma.trend.findMany({
@@ -213,6 +220,7 @@ export class TrendQueryService {
         isDeleted: false,
         organizationId: filter.organizationId,
         ...(filter.platform ? { platform: filter.platform } : {}),
+        ...hiddenYoutubePerformanceWhere(),
         // A trend without an expiry never expires.
         ...(options.activeOnly
           ? {

@@ -1,4 +1,5 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { assertOrganizationBrand } from '@api/authorization/brand-access/assert-organization-brand.util';
 import { toWorkflowActor } from '@api/authorization/brand-access/workflow-actor.util';
 import { resolveKnowledgeActor } from '@api/collections/contexts/utils/knowledge-actor.util';
 import { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
@@ -13,6 +14,7 @@ import { UpdateTaskDto } from '@api/collections/tasks/dto/update-task.dto';
 import { UpdateTaskOutputDto } from '@api/collections/tasks/dto/update-task-output.dto';
 import { type TaskDocument } from '@api/collections/tasks/schemas/task.schema';
 import { TaskReviewAccessService } from '@api/collections/tasks/services/task-review-access.service';
+import { applyTaskReviewTransition } from '@api/collections/tasks/services/task-review-transition.util';
 import { TasksService } from '@api/collections/tasks/services/tasks.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
@@ -31,6 +33,7 @@ import { handleQuerySort } from '@api/helpers/utils/sort/sort.util';
 import { scopedWhere } from '@api/index';
 import { WorkspaceTaskWorkflowQueueService } from '@api/services/task-orchestration/workspace-task-workflow-queue.service';
 import { BaseCRUDController } from '@api/shared/controllers/base-crud/base-crud.controller';
+import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ApiKeyScope } from '@genfeedai/contracts';
 import type {
   JsonApiCollectionResponse,
@@ -54,6 +57,7 @@ import {
   Post,
   Req,
 } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import { ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 
@@ -72,6 +76,8 @@ export class TasksController extends BaseCRUDController<
     private readonly taskCountersService: TaskCountersService,
     private readonly organizationsService: OrganizationsService,
     private readonly taskReviewAccess: TaskReviewAccessService,
+    private readonly moduleRef: ModuleRef,
+    private readonly prisma: PrismaService,
     @Optional()
     private readonly workspaceTaskWorkflowQueue?: WorkspaceTaskWorkflowQueueService,
   ) {
@@ -86,7 +92,24 @@ export class TasksController extends BaseCRUDController<
     @Body() createDto: CreateTaskDto,
   ): Promise<JsonApiSingleResponse> {
     const organizationId = user.organizationId;
-    const brandId = createDto.brandId ?? user.brandId;
+    // Inside the caller's own brands: a parent of another brand is not found.
+    const parent = createDto.parentId
+      ? await this.tasksService.findOneSelect(
+          scopedWhere(organizationId, { id: createDto.parentId }),
+          { brandId: true },
+        )
+      : null;
+    if (createDto.parentId && !parent) {
+      throw new NotFoundException('Task', createDto.parentId);
+    }
+    const brandId = createDto.brandId ?? parent?.brandId ?? user.brandId;
+    if (createDto.brandId) {
+      await assertOrganizationBrand(
+        this.prisma,
+        organizationId,
+        createDto.brandId,
+      );
+    }
 
     const org = await this.organizationsService.findOneSelect(
       { id: organizationId },
@@ -313,8 +336,26 @@ export class TasksController extends BaseCRUDController<
     @Param('id') id: string,
     @Body() updateDto: UpdateTaskDto,
   ): Promise<JsonApiSingleResponse> {
+    if (updateDto.brandId) {
+      await assertOrganizationBrand(
+        this.prisma,
+        user.organizationId,
+        updateDto.brandId,
+      );
+    }
     if (updateDto.reviewState) {
-      return this.applyReviewTransition(request, user, id, updateDto);
+      const doc = await applyTaskReviewTransition(
+        {
+          tasksService: this.tasksService,
+          taskReviewAccess: this.taskReviewAccess,
+          moduleRef: this.moduleRef,
+        },
+        request,
+        user,
+        id,
+        updateDto,
+      );
+      return serializeSingle(request, TaskSerializer, doc);
     }
 
     await this.taskReviewAccess.assertCanPatchTask(
@@ -348,60 +389,6 @@ export class TasksController extends BaseCRUDController<
     }
 
     return result;
-  }
-
-  /** Review transition driven by `reviewState` on `PATCH /tasks/:id`; exclusive with other field updates. */
-  private async applyReviewTransition(
-    request: Request,
-    user: User,
-    id: string,
-    updateDto: UpdateTaskDto,
-  ): Promise<JsonApiSingleResponse> {
-    const { reviewState, reason, ...rest } = updateDto;
-    // Fields the request left out still arrive as own `undefined` properties.
-    if (Object.values(rest).some((value) => value !== undefined)) {
-      throw new BadRequestException(
-        'A reviewState transition cannot be combined with other field updates.',
-      );
-    }
-
-    const organization = user.organizationId;
-    const userId = user.userId ?? user.id;
-    await this.taskReviewAccess.assertCanDecideTask(user, id, reviewState);
-
-    let doc: TaskDocument;
-    switch (reviewState) {
-      case 'approved':
-        doc = await this.tasksService.approve(
-          id,
-          organization,
-          userId,
-          toWorkflowActor(resolveKnowledgeActor(user)),
-        );
-        break;
-      case 'changes_requested':
-        doc = await this.tasksService.requestChanges(
-          id,
-          organization,
-          userId,
-          reason ?? '',
-          toWorkflowActor(resolveKnowledgeActor(user)),
-        );
-        break;
-      case 'dismissed':
-        doc = await this.tasksService.dismiss(
-          id,
-          organization,
-          userId,
-          reason,
-          toWorkflowActor(resolveKnowledgeActor(user)),
-        );
-        break;
-      default:
-        throw new BadRequestException('Unsupported reviewState transition.');
-    }
-
-    return serializeSingle(request, TaskSerializer, doc);
   }
 
   /** Keep or un-keep a task output: `isKept: true` marks an approved keeper. */

@@ -1,6 +1,7 @@
 import { ASSET_ORIGIN_GENERATION_PENDING } from '@api/collections/assets/constants/asset-origin.constant';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { brandAccessFixture } from '@api/shared/testing/brand-access.fixture';
+import { uniqueViolation } from '@api/shared/testing/unique-violation.fixture';
 
 // Real, schema-derived getModelMeta/PRISMA_MODEL_METADATA.Brand (fontFamily +
 // scope enum fields) via the light @genfeedai/prisma/testing subpath — no
@@ -12,6 +13,8 @@ vi.mock('@genfeedai/prisma', async () => {
   return canonicalPrismaMock();
 });
 
+import { UpdateBrandDto } from '@api/collections/brands/dto/update-brand.dto';
+import { UpdateBrandSettingsDto } from '@api/collections/brands/dto/update-brand-settings.dto';
 import { BrandGenerationService } from '@api/collections/brands/services/brand-generation.service';
 import { BrandKitAssetsService } from '@api/collections/brands/services/brand-kit-assets.service';
 import { BrandKitDraftService } from '@api/collections/brands/services/brand-kit-draft.service';
@@ -34,6 +37,7 @@ import {
 } from '@api/common/constants/cache-patterns.constants';
 import type { AccessBootstrapCacheService } from '@api/common/services/access-bootstrap-cache.service';
 import type { CacheInvalidationService } from '@api/common/services/cache-invalidation.service';
+import { ValidationPipe } from '@api/helpers/pipes/validation.pipe';
 import type { BrandScraperService } from '@api/services/brand-scraper/brand-scraper.service';
 import type { CacheService } from '@api/services/cache/cache.service';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
@@ -171,7 +175,10 @@ describe('BrandsService', () => {
       async (callback: (tx: unknown) => Promise<unknown>) =>
         callback({
           $queryRaw: txQueryRaw,
+          brand: delegate,
           link: linkDelegate,
+          // Staff set no brand limit for this organization.
+          organizationSetting: { updateManyAndReturn: async () => [] },
         }),
     );
     credentialDelegate = { findMany: vi.fn().mockResolvedValue([]) };
@@ -351,10 +358,7 @@ describe('BrandsService', () => {
     );
 
     it('retries with a deterministic suffix when two creates race on the same slug', async () => {
-      const collision = {
-        code: 'P2002',
-        meta: { target: ['slug'] },
-      };
+      const collision = uniqueViolation('brands_slug_key');
       delegate.create.mockRejectedValueOnce(collision).mockResolvedValueOnce({
         ...createBrandDto,
         id: 'brand-winner',
@@ -478,7 +482,11 @@ describe('BrandsService', () => {
         { select: Record<string, boolean>; where: Record<string, unknown> },
       ];
       expect(query.where).toEqual({
-        OR: [{ isConnected: true }, { externalId: { not: null } }],
+        OR: [
+          { isConnected: true },
+          { externalId: { not: null } },
+          { externalName: { not: null }, platform: 'FACEBOOK' },
+        ],
         brandId: { in: ['brand-1', 'brand-2'] },
         isDeleted: false,
         organizationId: 'org-1',
@@ -584,7 +592,11 @@ describe('BrandsService', () => {
       const credentialsInclude =
         delegate.findMany.mock.calls[0]?.[0]?.include?.credentials;
       expect(credentialsInclude.where).toEqual({
-        OR: [{ isConnected: true }, { externalId: { not: null } }],
+        OR: [
+          { isConnected: true },
+          { externalId: { not: null } },
+          { externalName: { not: null }, platform: 'FACEBOOK' },
+        ],
         isDeleted: false,
         organizationId: 'org-1',
       });
@@ -676,6 +688,54 @@ describe('BrandsService', () => {
 
       expect(cachedPublicResponses.size).toBe(3);
     });
+
+    it.each([
+      ['brand', UpdateBrandDto],
+      ['brand settings', UpdateBrandSettingsDto],
+    ] as const)(
+      'clears all eight retired overrides through the %s patch and reads them back by slug',
+      async (_route, metatype) => {
+        const clears = {
+          defaultCopywritingModel: null,
+          defaultImageEditModel: null,
+          defaultImageModel: null,
+          defaultImageToVideoModel: null,
+          defaultMusicModel: null,
+          defaultRewritingModel: null,
+          defaultVideoModel: null,
+          defaultVoiceModel: null,
+        };
+        const row = {
+          id: 'brand-1',
+          organizationId: 'org-1',
+          slug: 'test',
+          ...Object.fromEntries(
+            Object.keys(clears).map((field) => [field, 'provider/retired']),
+          ),
+        };
+        delegate.update.mockImplementation(
+          async ({ data }: { data: Record<string, unknown> }) =>
+            Object.assign(row, data),
+        );
+        delegate.findFirst.mockImplementation(async () => ({ ...row }));
+        const dto = await new ValidationPipe().transform(clears, {
+          metatype,
+          type: 'body',
+        });
+        if (!(dto instanceof metatype)) {
+          throw new Error('Expected validated brand settings');
+        }
+
+        await runWithTenantContext(
+          { organizationId: row.organizationId },
+          async () => {
+            await service.patch(row.id, dto);
+            const reloaded = await service.findOneBySlug({ slug: 'test' });
+            expect(reloaded).toMatchObject({ ...clears, slug: 'test' });
+          },
+        );
+      },
+    );
 
     it('omits undefined DTO fields so Prisma never receives undefined write keys', async () => {
       const existing = {
@@ -2217,6 +2277,31 @@ describe('BrandsService', () => {
       expect(sizes.reduce((total, size) => total + size, 0)).toBe(50);
       expect(Math.max(...sizes)).toBeLessThanOrEqual(9);
       expect(result).toHaveLength(6);
+    });
+
+    it('reads ideas wrapped in a code fence', async () => {
+      delegate.findFirst.mockResolvedValue({
+        agentConfig: { voice: { tone: 'bold' } },
+        id: brandId,
+        isDeleted: false,
+        label: 'Acme',
+        organizationId,
+      });
+      const ideas = JSON.stringify([
+        { caption: 'cap', format: 'image', hook: 'hook' },
+      ]);
+      llmDispatcher.chatCompletion.mockResolvedValue({
+        choices: [{ message: { content: `\`\`\`json\n${ideas}\n\`\`\`` } }],
+      });
+
+      const result = await service.generateTurboIdeas(
+        brandId,
+        { count: 1, formats: ['image'] as TurboIdeaFormat[] },
+        organizationId,
+        'Guardrails: never promise cures.',
+      );
+
+      expect(result).toEqual([expect.objectContaining({ hook: 'hook' })]);
     });
 
     it('returns normalized ideas with unique generated ids for a configured brand', async () => {

@@ -1,8 +1,8 @@
 import { API_KEY_PERMISSION_GROUPS } from '@genfeedai/contracts/constants';
 import { describe, expect, it } from 'vitest';
-import common from './en/common.json';
+import settings from './en/pages/settings.json';
 
-const { groups, levels, resources } = common.settings.apiKeys.permissions;
+const { groups, levels, resources } = settings.apiKeys.permissions;
 
 describe('API key permission catalog', () => {
   it('names every permission group the editor renders', () => {

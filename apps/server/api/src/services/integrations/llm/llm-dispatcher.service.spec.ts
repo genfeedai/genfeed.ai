@@ -43,6 +43,7 @@ describe('LlmDispatcherService', () => {
   };
   let llmCompletionTelemetryService: {
     beginWorkflowOperation: ReturnType<typeof vi.fn>;
+    recordInterrupted: ReturnType<typeof vi.fn>;
     recordCompletion: ReturnType<typeof vi.fn>;
   };
   let configService: { get: ReturnType<typeof vi.fn> };
@@ -95,6 +96,7 @@ describe('LlmDispatcherService', () => {
     };
     llmCompletionTelemetryService = {
       beginWorkflowOperation: vi.fn().mockResolvedValue(undefined),
+      recordInterrupted: vi.fn().mockResolvedValue(undefined),
       recordCompletion: vi.fn().mockResolvedValue(undefined),
     };
     // Platform keys present by default so openai/* and anthropic/* prefer
@@ -268,6 +270,72 @@ describe('LlmDispatcherService', () => {
       await service.chatCompletion(makeParams('x-ai/grok-3'));
 
       expect(openRouterService.chatCompletion).toHaveBeenCalled();
+    });
+
+    it.each(['chatCompletion', 'streamChatCompletionAggregated'] as const)(
+      'does not start a paid fallback when Stop races a %s routing error',
+      async (method) => {
+        const controller = new AbortController();
+        const unavailable = { response: { status: 404 } };
+        openRouterService[method].mockImplementationOnce(async () => {
+          controller.abort();
+          throw unavailable;
+        });
+        await expect(
+          service[method](
+            { ...makeParams('openrouter/free'), signal: controller.signal },
+            orgId,
+          ),
+        ).rejects.toBe(unavailable);
+        expect(
+          llmCompletionTelemetryService.recordInterrupted.mock.calls[0]?.[0],
+        ).toMatchObject({
+          organizationId: orgId,
+          model: 'openrouter/free',
+          provider: 'openrouter',
+        });
+        expect(
+          llmCompletionTelemetryService.recordCompletion,
+        ).not.toHaveBeenCalled();
+      },
+    );
+
+    it('opens no provider receipt when Stop arrives before dispatch', async () => {
+      const stopped = new Error('Stopped');
+      await expect(
+        service.chatCompletion(
+          { ...makeParams('x-ai/grok-3'), signal: AbortSignal.abort(stopped) },
+          orgId,
+        ),
+      ).rejects.toBe(stopped);
+      expect(
+        llmCompletionTelemetryService.beginWorkflowOperation,
+      ).not.toHaveBeenCalled();
+      expect(
+        llmCompletionTelemetryService.recordInterrupted,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('keeps provider cost when a reply arrives after Stop', async () => {
+      const controller = new AbortController();
+      openRouterService.chatCompletion.mockImplementationOnce(async () => {
+        controller.abort();
+        return {
+          ...mockResponse,
+          usage: { ...mockResponse.usage, cost: 0.012345 },
+        };
+      });
+      await service.chatCompletion(
+        { ...makeParams('x-ai/grok-3'), signal: controller.signal },
+        orgId,
+        { runId: 'stopped' },
+      );
+      expect(
+        llmCompletionTelemetryService.recordCompletion.mock.calls[0]?.[0],
+      ).toMatchObject({ runId: 'stopped', vendorCostMicros: 12345 });
+      expect(
+        llmCompletionTelemetryService.recordInterrupted,
+      ).not.toHaveBeenCalled();
     });
 
     it('falls back from the experimental Free router to DeepSeek on capability failure', async () => {
@@ -702,6 +770,33 @@ describe('LlmDispatcherService', () => {
       );
 
       expect(result.usage.is_byok).toBe(false);
+    });
+
+    it('tells before the call whether a model runs on the org key', async () => {
+      const model = 'anthropic/claude-sonnet-5';
+      await expect(service.usesOwnKey(model, orgId)).resolves.toBe(false);
+
+      byokService.lookupApiKey.mockResolvedValue({ apiKey: 'byok-key' });
+      await expect(service.usesOwnKey(model, orgId)).resolves.toBe(true);
+    });
+
+    it('does not count a billed dedicated model as the org key', async () => {
+      byokService.lookupApiKey.mockResolvedValue({ apiKey: 'byok-key' });
+      dedicatedTextRoute.isDedicatedModel.mockResolvedValue(true);
+
+      await expect(
+        service.usesOwnKey('dedicated/org-model', orgId),
+      ).resolves.toBe(false);
+    });
+
+    it('does not guess when the org key cannot be read', async () => {
+      byokService.lookupApiKey.mockRejectedValue(
+        new Error('decryption unavailable'),
+      );
+
+      await expect(
+        service.usesOwnKey('anthropic/claude-sonnet-5', orgId),
+      ).rejects.toThrow('decryption unavailable');
     });
   });
 

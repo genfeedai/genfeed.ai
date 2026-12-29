@@ -6,6 +6,7 @@ vi.mock('@libs/utils/caller/caller.util', () => ({
 }));
 
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { AdsGatewayService } from '@api/services/ads-gateway/ads-gateway.service';
 import type {
   AdsGatewayAdapterContextInput,
@@ -15,13 +16,15 @@ import { AdsGatewayWriteController } from '@api/services/ads-gateway/ads-gateway
 import type { AdsPlatform } from '@genfeedai/contracts/interfaces';
 import { testId } from '@helpers/testing/test-id.helper';
 import { createMockLogger } from '@libs/logger/logger.mock';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 
 describe('AdsGatewayWriteController', () => {
   let controller: AdsGatewayWriteController;
   let logs: string[];
   // Every provider write that actually reached an adapter.
   let providerWrites: Record<string, unknown>[];
+  // The campaigns each platform holds, changed by every campaign write.
+  let campaigns: Record<string, unknown>[];
 
   const user = {
     id: 'user_authProvider_123',
@@ -44,6 +47,9 @@ describe('AdsGatewayWriteController', () => {
   beforeEach(() => {
     logs = [];
     providerWrites = [];
+    campaigns = [
+      { dailyBudget: 25, id: 'campaign-1', name: 'Summer', status: 'ACTIVE' },
+    ];
 
     // Each adapter answers with what it was asked to write and where.
     const adapterFor = (platform: string) => {
@@ -52,6 +58,12 @@ describe('AdsGatewayWriteController', () => {
         async (...args: unknown[]) => {
           const entry = { args, operation, platform };
           providerWrites.push(entry);
+          if (operation === 'updateCampaign')
+            campaigns = campaigns.map((campaign) =>
+              campaign.id === args[1]
+                ? { ...campaign, ...(args[2] as object) }
+                : campaign,
+            );
           if (platform === 'meta' && operation.startsWith('update'))
             return null;
           return entry;
@@ -60,6 +72,7 @@ describe('AdsGatewayWriteController', () => {
         createAd: write('createAd'),
         createAdSet: write('createAdSet'),
         createCampaign: write('createCampaign'),
+        listCampaigns: async () => campaigns,
         updateCampaign: write('updateCampaign'),
         updateAdSet: write('updateAdSet'),
         updateAd: write('updateAd'),
@@ -134,6 +147,81 @@ describe('AdsGatewayWriteController', () => {
         platform: 'google',
       },
     });
+  });
+
+  describe.each(['google', 'linkedin', 'meta', 'tiktok', 'x'])(
+    'a reviewed %s campaign edit',
+    (platform) => {
+      const save = (input: Record<string, unknown>, id = 'campaign-1') =>
+        controller.updateCampaign(user, platform, id, {
+          ...contextFields,
+          ...input,
+        });
+
+      it('refuses the second of two people who both saw the old budget', async () => {
+        await save({ dailyBudget: 40, expected: { dailyBudget: 25 } });
+        await expect(
+          save({ dailyBudget: 30, expected: { dailyBudget: 25 } }),
+        ).rejects.toBeInstanceOf(ConflictException);
+        expect(campaigns[0]).toMatchObject({ dailyBudget: 40 });
+
+        // Reviewed again against the newer budget, the same edit goes through.
+        await save({ dailyBudget: 30, expected: { dailyBudget: 40 } });
+        expect(campaigns[0]).toMatchObject({ dailyBudget: 30 });
+      });
+
+      it('settles a retry after a lost answer without writing twice', async () => {
+        const edit = { dailyBudget: 40, expected: { dailyBudget: 25 } };
+        await save(edit);
+        await expect(save(edit)).resolves.toEqual({
+          applied: { dailyBudget: 40 },
+          id: 'campaign-1',
+          record: campaigns[0],
+        });
+        expect(providerWrites).toHaveLength(1);
+      });
+
+      it('lets two people change different fields', async () => {
+        await save({ dailyBudget: 40, expected: { dailyBudget: 25 } });
+        await save({ expected: { name: 'Summer' }, name: 'Autumn' });
+        expect(campaigns[0]).toMatchObject({ dailyBudget: 40, name: 'Autumn' });
+        // The reviewed values are ours: the ad platform never sees them.
+        expect(providerWrites[1]?.args).toEqual([
+          contextFor(platform),
+          'campaign-1',
+          { name: 'Autumn' },
+        ]);
+      });
+
+      it('refuses a campaign that is not in this account', async () => {
+        await expect(
+          save({ dailyBudget: 40, expected: { dailyBudget: 25 } }, 'other'),
+        ).rejects.toBeInstanceOf(NotFoundException);
+        expect(providerWrites).toEqual([]);
+      });
+    },
+  );
+
+  it('passes the reviewed values to the ad set edit, but not into the answer', async () => {
+    const reviewed = {
+      endTime: '2027-01-01T00:00:00Z',
+      expected: { endTime: null },
+    };
+    await expect(
+      controller.updateAdSet(user, 'meta', '2', {
+        ...contextFields,
+        ...reviewed,
+      }),
+    ).resolves.toEqual({
+      applied: { endTime: reviewed.endTime },
+      id: '2',
+      record: null,
+    });
+    expect(providerWrites[0]?.args).toEqual([
+      contextFor('meta'),
+      '2',
+      reviewed,
+    ]);
   });
 
   it('creates an ad set with the stripped input', async () => {

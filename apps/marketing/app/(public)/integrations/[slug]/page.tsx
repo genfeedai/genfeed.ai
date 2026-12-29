@@ -1,6 +1,7 @@
 import {
   getAllIntegrationSlugs,
   type Integration,
+  isAppOnlyChannel,
 } from '@data/integrations.data';
 import { stringifyJsonLd } from '@data/json-ld';
 import { getMarketingOgImage } from '@data/marketing-og.data';
@@ -20,12 +21,20 @@ export function generateStaticParams() {
 
 export function buildIntegrationTitle(integration: Integration): string {
   return withBrandSuffix(
-    `${integration.name} Integration for Your AI Content Agent`,
+    isAppOnlyChannel(integration.slug)
+      ? `${integration.name} Integration in the Genfeed App`
+      : `${integration.name} Integration for Your AI Content Agent`,
   );
 }
 
 export function buildIntegrationDescription(integration: Integration): string {
   const { description, name } = integration;
+  if (isAppOnlyChannel(integration.slug)) {
+    return fitDescription(
+      `${name}: ${description}`,
+      `${description} Review every draft in the Genfeed app.`,
+    );
+  }
   return fitDescription(
     `${name}: ${description}`,
     `${description} Connect ${name} to your AI agent over MCP and approve every draft.`,

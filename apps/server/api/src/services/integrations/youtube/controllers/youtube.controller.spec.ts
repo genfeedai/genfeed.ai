@@ -12,6 +12,9 @@ vi.mock('@api/shared/utils/youtube-oauth/youtube-oauth.util', () => ({
   },
 }));
 
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { SocialSourceHistoryImportService } from '@api/collections/social-sources/services/social-source-history-import.service';
@@ -20,6 +23,7 @@ import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { YoutubeController } from '@api/services/integrations/youtube/controllers/youtube.controller';
 import { YoutubeService } from '@api/services/integrations/youtube/services/youtube.service';
 import { YoutubeAuthorizedSignalsService } from '@api/services/integrations/youtube/services/youtube-authorized-signals.service';
+import { YoutubeChannelMissingError } from '@api/services/integrations/youtube/utils/youtube-oauth-verify.util';
 import { YoutubeOAuthVerifyErrorCode } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
 import { ConfigService } from '@libs/config/config.service';
@@ -391,30 +395,40 @@ describe('YoutubeController', () => {
       expect(serialized).toContain('channel_lookup');
     });
 
-    it('marks the credential disconnected and rejects when no channel is returned', async () => {
-      youtubeService.getChannelDetails.mockResolvedValueOnce(undefined);
+    it.each([
+      [
+        'the account has no channel',
+        () => Promise.reject(new YoutubeChannelMissingError()),
+      ],
+      ['the lookup returns nothing', () => Promise.resolve(undefined)],
+    ])(
+      'marks the credential disconnected and rejects when %s',
+      async (_case, lookup) => {
+        youtubeService.getChannelDetails.mockImplementationOnce(lookup);
 
-      const failure = await controller
-        .verify(mockRequest, mockUser, dto)
-        .catch((error: unknown) => error);
+        const failure = await controller
+          .verify(mockRequest, mockUser, dto)
+          .catch((error: unknown) => error);
 
-      expect(failure).toBeInstanceOf(HttpException);
-      expect((failure as HttpException).getStatus()).toBe(
-        HttpStatus.BAD_REQUEST,
-      );
-      expect((failure as HttpException).getResponse()).toEqual(
-        expect.objectContaining({
-          code: YoutubeOAuthVerifyErrorCode.CHANNEL_MISSING,
-          title: 'No YouTube channel found',
-        }),
-      );
-      expect(credentialsService.patch).toHaveBeenCalledWith(credentialId, {
-        isConnected: false,
-      });
-      expect(loggedText()).toContain('channel_selection');
-      expect(loggedText()).not.toContain('google_auth_code');
-      expect(loggedText()).not.toContain('opaque-oauth-state');
-    });
+        expect(failure).toBeInstanceOf(HttpException);
+        expect((failure as HttpException).getStatus()).toBe(
+          HttpStatus.BAD_REQUEST,
+        );
+        expect((failure as HttpException).getResponse()).toEqual(
+          expect.objectContaining({
+            code: YoutubeOAuthVerifyErrorCode.CHANNEL_MISSING,
+            title: 'No YouTube channel found',
+          }),
+        );
+        expect(credentialsService.patch).toHaveBeenCalledWith(credentialId, {
+          isConnected: false,
+        });
+        expect(credentialsService.updateExternalProfile).not.toHaveBeenCalled();
+        expect(loggedText()).toContain('channel_selection');
+        expect(loggedText()).not.toContain('google_auth_code');
+        expect(loggedText()).not.toContain('opaque-oauth-state');
+      },
+    );
 
     it('logs token exchange separately from a missing channel', async () => {
       youtubeService.exchangeCodeForTokens.mockRejectedValueOnce(
@@ -588,5 +602,48 @@ describe('YoutubeController', () => {
       const result = await controller.getVideoMetadata('invalid');
       expect(result).toEqual({ data: null, success: false });
     });
+  });
+
+  describe.each(OUTSIDE_CALLERS)('for %s', (_name, caller) => {
+    it.each([
+      [
+        'connect',
+        () => controller.connect(mockRequest, mockUser, { brandId } as never),
+      ],
+      [
+        'verify',
+        () =>
+          controller.verify(mockRequest, mockUser, {
+            code: 'code',
+            state: 'state',
+          } as never),
+      ],
+      [
+        'refreshAuthorizedSignals',
+        () =>
+          controller.refreshAuthorizedSignals(
+            mockRequest,
+            mockUser,
+            credentialId,
+          ),
+      ],
+      ['playlists', () => controller.playlists(mockUser, mockRequest, brandId)],
+      ['getTrends', () => controller.getTrends()],
+      ['getVideoMetadata', () => controller.getVideoMetadata('video-1')],
+    ] as ReadonlyArray<readonly [string, () => Promise<unknown>]>)(
+      'refuses %s before anything is read or stored',
+      async (_route, call) => {
+        await expect(runWithActionOrigin(caller, call)).rejects.toBeInstanceOf(
+          YoutubeAppOnlyException,
+        );
+        for (const service of [
+          youtubeService,
+          credentialsService,
+          youtubeAuthorizedSignalsService,
+        ])
+          for (const method of Object.values(service))
+            expect(method).not.toHaveBeenCalled();
+      },
+    );
   });
 });

@@ -6,7 +6,12 @@ import {
   useAnalyticsContext,
 } from '@contexts/analytics/analytics-context';
 import { ButtonVariant, Timeframe } from '@genfeedai/contracts';
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  getCustomerSettingsPageId,
+  SETTINGS_MODAL_PARAM,
+  withModalParam,
+} from '@genfeedai/contracts/constants';
 import AnalyticsOrganizationsList from '@protected/customers/organizations/analytics-organizations-list';
 import AdminPageShell from '@ui/layout/admin-page-shell/AdminPageShell';
 import { Button } from '@ui/primitives/button';
@@ -15,9 +20,13 @@ import { Building2, Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 
-/** The organization's Settings tab: release preview, released apps, settings. */
+/** The organization's page with its Settings window open on Apps. */
 function getReleaseAccessHref(organizationId: string): string {
-  return `${APP_ROUTES.ADMIN.CUSTOMERS.ORGANIZATIONS}/${organizationId}/settings`;
+  return withModalParam(
+    `${APP_ROUTES.ADMIN.CUSTOMERS.ORGANIZATIONS}/${organizationId}`,
+    SETTINGS_MODAL_PARAM,
+    getCustomerSettingsPageId('apps'),
+  );
 }
 
 function AdminOrganizationsLandingContent() {
@@ -66,7 +75,7 @@ function AdminOrganizationsLandingContent() {
 /**
  * `/admin/customers/organizations` is the organizations list. The live product page is
  * this analytics table; each row links to `/admin/customers/organizations/:id`, where the
- * organization's analytics and settings are tabs.
+ * organization's analytics is the first tab and its settings open in a window.
  *
  * The list publishes its search (with the sort menu attached inside it) to the
  * subbar through `searchNode`, so this route owns an `AdminPageShell` (without

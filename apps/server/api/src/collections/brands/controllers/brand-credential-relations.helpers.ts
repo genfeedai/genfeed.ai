@@ -1,3 +1,4 @@
+import { withoutHiddenYoutube } from '@api/action-origin/youtube-app-only.policy';
 import type { BrandDocument } from '@api/collections/brands/schemas/brand.schema';
 import type { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { fromPrismaCredentialPlatform } from '@genfeedai/contracts';
@@ -28,11 +29,14 @@ export async function attachBrandCredentialRelations(
   brand: BrandDocument,
   organizationId: string,
 ): Promise<BrandDocument> {
-  const credentials = await credentialsService.find({
-    brandId: String(brand.id),
-    isDeleted: false,
-    organizationId,
-  });
+  const credentials = withoutHiddenYoutube(
+    await credentialsService.find({
+      brandId: String(brand.id),
+      isDeleted: false,
+      organizationId,
+    }),
+    ({ platform }) => platform,
+  );
 
   // Copy rather than assign onto the argument: the brand row reaching here is
   // whatever the service returned, and mutating it writes the relation into

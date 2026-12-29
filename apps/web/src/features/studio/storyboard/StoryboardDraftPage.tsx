@@ -3,6 +3,7 @@
 import { useAgentOutputHost } from '@contexts/ui/agent-output-host-context';
 import { ButtonVariant } from '@genfeedai/contracts';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import AgentOutputShell from '@ui/layout/agent-output-layout/AgentOutputShell';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
@@ -238,9 +239,7 @@ export default function StoryboardDraftPage({
     } catch (caught) {
       setRequestState(requestId, 'failed');
       setDraftError(
-        caught instanceof Error && caught.message
-          ? caught.message
-          : translate('draft.draftFailed'),
+        getJsonApiErrorMessage(caught, translate('draft.draftFailed')),
       );
     } finally {
       setIsDrafting(false);

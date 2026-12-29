@@ -4,6 +4,7 @@ import { AssetCategory, AssetScope } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
   createBrandAppRoute,
+  getSettingsLandingPath,
 } from '@genfeedai/contracts/constants';
 import { isPublicAssetScope } from '@genfeedai/helpers';
 import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
@@ -55,13 +56,9 @@ export default function BrandSidebarPanel(props: BrandSidebarPanelProps) {
     );
   }
 
-  const profileHref =
+  const brandHref = (path: string) =>
     orgSlug && activeBrand.slug
-      ? createBrandAppRoute(
-          orgSlug,
-          activeBrand.slug,
-          APP_ROUTES.SETTINGS.PROFILE,
-        )
+      ? createBrandAppRoute(orgSlug, activeBrand.slug, path)
       : undefined;
 
   return (
@@ -79,15 +76,14 @@ export default function BrandSidebarPanel(props: BrandSidebarPanelProps) {
             </Badge>
           </>
         }
-        openHref={profileHref}
+        openHref={brandHref(APP_ROUTES.SETTINGS.PROFILE)}
         openLabel={translate('openSettings')}
       >
         <BrandOverviewPanel
           activeBrand={activeBrand}
-          connectedPlatformsCount={connectedPlatformsCount}
           error={error}
           socialConnections={socialConnections}
-          profileHref={profileHref}
+          accountsHref={brandHref(getSettingsLandingPath('brand/accounts'))}
           onCopy={handleCopy}
           onGenerateBanner={handleGenerateBanner}
           onGenerateLogo={handleGenerateLogo}

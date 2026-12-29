@@ -136,8 +136,6 @@ describe('PromptBarEssentials', () => {
       ref: vi.fn(),
     },
     toggleVoice: vi.fn(),
-    trainingIds: new Set<string>(),
-    trainings: [],
     triggerConfigChange: vi.fn(),
     videoDurations: [],
     voices: [],

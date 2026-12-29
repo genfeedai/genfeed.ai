@@ -1,5 +1,7 @@
 import { AgentMediaArtifactPreview } from '@genfeedai/agent/components/AgentMediaArtifactPreview';
 import type { GenerationActionCardStatus } from '@genfeedai/agent/components/useGenerationActionCard';
+import type { GenerationHdOffer } from '@genfeedai/agent/hooks/use-generation-hd-offer';
+import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
 import {
   ButtonSize,
   ButtonVariant,
@@ -12,9 +14,11 @@ import {
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import GenerationPlaceholder from '@ui/feedback/generation-placeholder/GenerationPlaceholder';
 import GenerationStatus from '@ui/feedback/generation-status/GenerationStatus';
+import UsageCostNote from '@ui/feedback/usage-cost-note/UsageCostNote';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import {
+  ArrowUp,
   Check,
   ExternalLink,
   ImagePlus,
@@ -54,6 +58,9 @@ type GenerationActionCardStatusPanelProps = {
   pilotDurationSeconds?: number | null;
   isPilotCeilingReached?: boolean;
   paidRejectedCount?: number;
+  /** Set while a finished draft can be made again in HD, with its price. */
+  hdOffer?: GenerationHdOffer | null;
+  onMakeHd?: () => void;
 };
 
 export function GenerationActionCardStatusPanel({
@@ -77,10 +84,13 @@ export function GenerationActionCardStatusPanel({
   pilotDurationSeconds,
   isPilotCeilingReached,
   paidRejectedCount,
+  hdOffer,
+  onMakeHd,
 }: GenerationActionCardStatusPanelProps): ReactElement | null {
   const translate = useTranslations('agent.generationActionCard');
   const translateStatus = useTranslations('ui.generationStatus');
   const { href } = useOrgUrl();
+  const creditsRemaining = useAgentChatStore((s) => s.creditsRemaining);
 
   if (status === 'idle') return null;
 
@@ -163,6 +173,28 @@ export function GenerationActionCardStatusPanel({
     );
   }
 
+  const makeHdButton =
+    status === 'done' && hdOffer ? (
+      <div className="space-y-1">
+        <Button
+          variant={ButtonVariant.DEFAULT}
+          size={ButtonSize.SM}
+          onClick={onMakeHd}
+          className="w-full"
+        >
+          <ArrowUp className="size-3.5" />
+          {generationType === 'video'
+            ? translate('makeHdVideo', { seconds: hdOffer.duration })
+            : translate('makeHd')}
+        </Button>
+        <UsageCostNote
+          credits={hdOffer.estimatedCredits}
+          maximumCredits={hdOffer.maximumCredits}
+          remaining={creditsRemaining}
+        />
+      </div>
+    ) : null;
+
   if (status === 'done' && resultUrl) {
     const libraryHref = href(
       createLibraryAssetRoute(
@@ -201,6 +233,7 @@ export function GenerationActionCardStatusPanel({
             onRegenerate={onRegenerateProp ?? onRetry}
           />
         )}
+        {makeHdButton}
         <div className="flex flex-wrap gap-2">
           {onUseAsReference ? (
             <Button
@@ -216,7 +249,9 @@ export function GenerationActionCardStatusPanel({
           {editorHref ? (
             <Button
               asChild
-              variant={ButtonVariant.DEFAULT}
+              variant={
+                makeHdButton ? ButtonVariant.SECONDARY : ButtonVariant.DEFAULT
+              }
               size={ButtonSize.SM}
               className="flex-1"
               withWrapper={false}
@@ -261,5 +296,6 @@ export function GenerationActionCardStatusPanel({
     );
   }
 
-  return null;
+  // The result itself is in the conversation, so only the next step is here.
+  return makeHdButton;
 }

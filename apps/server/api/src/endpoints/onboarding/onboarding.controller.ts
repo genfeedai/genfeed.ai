@@ -11,6 +11,7 @@ import { OnboardingService } from '@api/endpoints/onboarding/onboarding.service'
 import { OnboardingFirstDraftsService } from '@api/endpoints/onboarding/services/onboarding-first-drafts.service';
 import { SkipRoles } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -59,6 +60,7 @@ export class OnboardingController {
   /**
    * Get onboarding status for current user
    */
+  @WithoutBrandLimit('brand-setup')
   @Get('status')
   @SkipRoles()
   @ApiOperation({ summary: 'Get onboarding status' })
@@ -77,6 +79,7 @@ export class OnboardingController {
     return this.onboardingService.getOnboardingStatus(user);
   }
 
+  @WithoutBrandLimit('brand-setup')
   @Get('install-readiness')
   @SkipRoles()
   @ApiOperation({
@@ -89,6 +92,7 @@ export class OnboardingController {
   /**
    * Check if a prefix is available
    */
+  @WithoutBrandLimit('brand-setup')
   @Get('prefix/:prefix/available')
   @SkipRoles()
   @ApiOperation({
@@ -117,6 +121,7 @@ export class OnboardingController {
    * Set organization prefix during onboarding
    * Prefix is immutable once set — used for issue identifiers (e.g., GEN-42)
    */
+  @WithoutBrandLimit('brand-setup')
   @Post('prefix')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @HttpCode(200)

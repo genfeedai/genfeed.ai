@@ -14,6 +14,8 @@ export const AGENT_CONTENT_TOOLS: SourceTool[] = [
     name: 'track_post_link',
     description:
       'Import an already published X or YouTube post by URL and track analytics when its author matches a connected account. LinkedIn share or ugcPost links can track a recent post verified on a connected member account with analytics permission. Other LinkedIn links are saved without metrics. This never publishes content.',
+    mcpDescription:
+      'Import an already published X post by URL and track analytics when its author matches a connected account. LinkedIn share or ugcPost links can track a recent post verified on a connected member account with analytics permission. Other LinkedIn links are saved without metrics. This never publishes content.',
     creditCost: 0,
     requiredRole: 'user',
     parameters: {
@@ -389,6 +391,11 @@ export const AGENT_CONTENT_TOOLS: SourceTool[] = [
           description:
             'Target social account credential ID. Provides the sub-agent with account-specific context (handle, platform, audience).',
           type: 'string',
+        },
+        creditBudget: {
+          description:
+            'Credits to give the sub-agent from this run’s own budget. Only applies when this run has a budget; never more than is left of it. Defaults to an even share. What the sub-agent does not use cannot be used again in this run.',
+          type: 'number',
         },
         task: {
           description:

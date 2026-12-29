@@ -12,6 +12,11 @@ export interface AgentToolResult {
    * again for these results.
    */
   isBillingDelegated?: boolean;
+  /**
+   * What the call set aside from the run's credit budget for a helper it
+   * started. The helper charges it on its own run, so it is not `creditsUsed`.
+   */
+  allocatedCredits?: number;
   riskLevel?: 'low' | 'medium' | 'high';
   requiresConfirmation?: boolean;
   nextActions?: AgentUiAction[];

@@ -1,6 +1,7 @@
 'use client';
 
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
+import { modelCoverUrl } from '@genfeedai/helpers/media/model-cover/model-cover.helper';
 import type { ModelSelectorModelSpecProps } from '@genfeedai/props/ui/model-selector/model-selector.props';
 import {
   buildPricingLabel,
@@ -8,6 +9,7 @@ import {
   getModelSpecCapabilities,
 } from '@ui/dropdowns/model-selector/model-selector.utils';
 import ModelAvatar from '@ui/models/ModelAvatar';
+import Image from 'next/image';
 import { memo } from 'react';
 
 function titleCase(value: string): string {
@@ -17,7 +19,7 @@ function titleCase(value: string): string {
 function SpecRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-baseline gap-2">
-      <span className="w-16 shrink-0 text-2xs font-semibold uppercase tracking-label text-muted-foreground">
+      <span className="w-16 shrink-0 text-2xs font-semibold text-muted-foreground">
         {label}
       </span>
       <span className="min-w-0 flex-1 text-xs font-normal text-foreground/80 tabular-nums">
@@ -39,6 +41,7 @@ const ModelSelectorModelSpec = memo(function ModelSelectorModelSpec({
   const { model, brandLabel } = option;
   const capabilities = getModelSpecCapabilities(model);
   const pricingLabel = buildPricingLabel(model);
+  const coverUrl = modelCoverUrl(model.key);
   const costLabel = [
     formatModelCostLabel(model),
     pricingLabel && pricingLabel !== String(model.cost) ? pricingLabel : '',
@@ -48,8 +51,22 @@ const ModelSelectorModelSpec = memo(function ModelSelectorModelSpec({
 
   return (
     <div className="flex w-64 flex-col gap-2">
+      {coverUrl ? (
+        <Image
+          alt=""
+          className="aspect-video w-full rounded-md object-cover outline-media"
+          height={144}
+          src={coverUrl}
+          width={256}
+        />
+      ) : null}
       <div className="flex items-center gap-2">
-        <ModelAvatar model={model} testId="model-spec-provider-icon" />
+        <ModelAvatar
+          isCoverVisible={false}
+          isProviderVisible={false}
+          model={model}
+          testId="model-spec-provider-icon"
+        />
         <div className="flex min-w-0 flex-col">
           <span className="truncate text-xs font-semibold text-foreground">
             {model.label}

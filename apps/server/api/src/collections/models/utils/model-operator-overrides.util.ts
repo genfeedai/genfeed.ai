@@ -18,6 +18,7 @@ const OPERATOR_OVERRIDABLE_MODEL_FIELDS: ReadonlySet<string> = new Set([
   'hasEndFrame',
   'hasInterpolation',
   'hasResolutionOptions',
+  'hasSpeech',
   'hasVideoReferences',
   'isBatchSupported',
   'isReferencesMandatory',
@@ -35,10 +36,16 @@ const OPERATOR_OVERRIDABLE_MODEL_FIELDS: ReadonlySet<string> = new Set([
 
 /** The row's overridden fields plus the overridable ones this write sets. */
 export function mergeOperatorOverriddenFields(
-  existing: readonly string[] | null | undefined,
+  model: {
+    operatorOverriddenFields?: readonly string[] | null;
+    isDiscovered: boolean;
+  },
   written: Record<string, unknown>,
 ): string[] {
-  const fields = new Set(existing ?? []);
+  const fields = new Set(model.operatorOverriddenFields ?? []);
+  // A discovery starts inactive and stays so when only its rates are approved.
+  // Remember an explicit disable so a sync can tell that decision from it.
+  if (model.isDiscovered && written.isActive === false) fields.add('isActive');
   for (const [key, value] of Object.entries(written)) {
     if (value !== undefined && OPERATOR_OVERRIDABLE_MODEL_FIELDS.has(key))
       fields.add(key);

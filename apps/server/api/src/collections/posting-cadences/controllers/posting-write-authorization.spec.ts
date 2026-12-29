@@ -40,6 +40,7 @@ describe('posting write authorization', () => {
       apiKey.scopes.includes(scope),
     ),
     hasTrustedMcpOriginProof: vi.fn().mockReturnValue(true),
+    isActiveMember: vi.fn().mockResolvedValue(true),
     isIpAllowed: vi.fn().mockReturnValue(true),
     isMcpOAuthSession: vi.fn().mockReturnValue(false),
     resolveActionOrigin: vi.fn(),

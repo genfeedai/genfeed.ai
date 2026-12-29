@@ -6,7 +6,6 @@ import {
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { getWorkflowExecutionLabel } from '@genfeedai/helpers/automation/workflow-execution.helper';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
-import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { Progress } from '@ui/primitives/progress';
 import Link from 'next/link';
@@ -17,16 +16,17 @@ import {
   formatExecutionDuration,
   formatExecutionRelativeTime,
   getExecutionDurationMs,
-  getExecutionStatusLabel,
 } from '@/features/automation/utils/workflow-execution.helpers';
+import RunStatusBadge from '@/features/workflows/components/run-inspector/RunStatusBadge';
+import { getPendingApproval } from '@/features/workflows/utils/workflow-run';
 
 export default function WorkflowExecutionCard({
   execution,
   onCancel,
 }: WorkflowExecutionCardProps) {
-  const translate = useTranslations('common.automation.workflowExecutions');
+  const translate = useTranslations('pages.automation.workflowExecutions');
   const translateExecutions = useTranslations(
-    'common.automation.workflows.executions',
+    'pages.automation.workflows.executions',
   );
   const { href } = useOrgUrl();
   const isActive =
@@ -36,12 +36,13 @@ export default function WorkflowExecutionCard({
   const durationMs = getExecutionDurationMs(execution);
 
   return (
-    <div className="gen-card flex flex-col gap-3 p-4">
-      <div className="flex items-center justify-between gap-3">
+    <div className="gen-card @container flex flex-col gap-3 p-4">
+      <div className="flex flex-col gap-2 @md:flex-row @md:items-center @md:justify-between @md:gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <Badge status={execution.status.toLowerCase()}>
-            {getExecutionStatusLabel(execution.status, translate)}
-          </Badge>
+          <RunStatusBadge
+            isAwaitingApproval={getPendingApproval(execution) !== null}
+            status={execution.status}
+          />
           <span className="truncate text-sm font-medium">
             {getWorkflowExecutionLabel(
               execution,
@@ -50,11 +51,6 @@ export default function WorkflowExecutionCard({
           </span>
         </div>
         <div className="flex shrink-0 items-center gap-3 text-xs text-muted-foreground">
-          {(execution.creditsUsed ?? 0) > 0 ? (
-            <span>
-              {execution.creditsUsed} {translate('creditsSuffix')}
-            </span>
-          ) : null}
           {durationMs ? (
             <span>{formatExecutionDuration(durationMs)}</span>
           ) : null}

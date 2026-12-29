@@ -1,5 +1,6 @@
 import { KLING_V4_VIDEO_GENERATION_BRIEF_FAMILIES } from '@api/services/generation-brief/kling-v4-video-generation-brief-families';
 import { MUSE_VIDEO_GENERATION_BRIEF_FAMILY } from '@api/services/generation-brief/muse-video-generation-brief-family';
+import { SEEDANCE_2_0_MINI_VIDEO_GENERATION_BRIEF_FAMILY } from '@api/services/generation-brief/seedance-2-0-mini-video-generation-brief-family';
 import { SEEDANCE_2_6_VIDEO_GENERATION_BRIEF_FAMILY } from '@api/services/generation-brief/seedance-2-6-video-generation-brief-family';
 import {
   FAL_STABLE_VIDEO_COMPILER_ID,
@@ -30,7 +31,11 @@ import {
   buildRemainingVideoCapabilityProfile,
   type RemainingVideoCapabilityProfile,
 } from '@genfeedai/contracts/api-types/contracts/video-generation-capability-profile-remaining.contract';
-import { ASPECT_RATIOS, MODEL_KEYS } from '@genfeedai/contracts/constants';
+import {
+  ASPECT_RATIOS,
+  getModelDurations,
+  MODEL_KEYS,
+} from '@genfeedai/contracts/constants';
 import { getDefaultVideoResolution } from '@genfeedai/helpers/media/video-resolution/video-resolution.helper';
 
 interface RemainingVideoFamilyDispatchSpec {
@@ -62,15 +67,24 @@ interface RemainingVideoFamilyDispatchSpec {
     | 'reference_video'
     | 'reference_video_urls'
     | 'reference_videos'
-    | 'video';
+    | 'video'
+    | 'video_urls';
 }
 
 export interface RemainingVideoGenerationBriefFamily {
   compilerId: string;
   compilerVersion: number;
   profiles: readonly RemainingVideoCapabilityProfile[];
+  /** The endpoint has no frame inputs: every image is a reference, and one image or clip is required. */
+  isReferenceOnly?: boolean;
   requireFirstFrame?: boolean;
   spec: RemainingVideoFamilyDispatchSpec;
+}
+
+/** The catalog's longest clip, so a listed length is never cut on dispatch. */
+function getLongestListedSeconds(modelKey: string): number | undefined {
+  const durations = getModelDurations(modelKey);
+  return durations.length > 0 ? Math.max(...durations) : undefined;
 }
 
 function profile(
@@ -106,7 +120,7 @@ function profile(
     maxCharacters: extras?.maxCharacters,
     maxReferences: extras?.maxReferences ?? 1,
     maxVideoReferences: extras?.maxVideoReferences,
-    maxSeconds: extras?.maxSeconds,
+    maxSeconds: extras?.maxSeconds ?? getLongestListedSeconds(modelKey),
     minSeconds: extras?.minSeconds,
     modelKey,
     nativeFields: extras?.nativeFields,
@@ -884,6 +898,7 @@ export const REMAINING_VIDEO_GENERATION_BRIEF_FAMILIES: readonly RemainingVideoG
       },
     },
     MUSE_VIDEO_GENERATION_BRIEF_FAMILY,
+    SEEDANCE_2_0_MINI_VIDEO_GENERATION_BRIEF_FAMILY,
     SEEDANCE_2_6_VIDEO_GENERATION_BRIEF_FAMILY,
     {
       compilerId: HIGGSFIELD_CINEMA_STUDIO_VIDEO_COMPILER_ID,

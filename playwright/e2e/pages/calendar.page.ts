@@ -69,19 +69,9 @@ export class CalendarPage {
     );
 
     // Navigation controls
-    this.prevButton = page.locator(
-      'button:has-text("Previous"),' +
-        ' button:has-text("Prev"),' +
-        ' button[aria-label*="prev" i],' +
-        ' button[aria-label*="back" i],' +
-        ' [data-testid="calendar-prev"]',
-    );
-    this.nextButton = page.locator(
-      'button:has-text("Next"),' +
-        ' button[aria-label*="next" i],' +
-        ' button[aria-label*="forward" i],' +
-        ' [data-testid="calendar-next"]',
-    );
+    // By full name: a loose match also takes the sidebar's "Back" button.
+    this.prevButton = page.getByRole('button', { name: 'Previous period' });
+    this.nextButton = page.getByRole('button', { name: 'Next period' });
     this.todayButton = page.locator(
       'button:has-text("Today"),' + ' [data-testid="calendar-today"]',
     );
@@ -116,10 +106,9 @@ export class CalendarPage {
     this.postSidebarTitle = page.locator(
       '[data-testid="context-sidebar-title"]',
     );
-    // The topbar's Context toggle and the panel header's own toggle both close
-    // it; the topbar one is used here because it is on every page.
+    // The top bar's side panel toggle closes it on every page.
     this.modalCloseButton = page.locator(
-      '[data-testid="topbar-context-toggle"]',
+      '[data-testid="topbar-side-panel-toggle"]',
     );
     const postHeaderActions = page.getByTestId(
       'context-sidebar-header-actions',
@@ -178,13 +167,21 @@ export class CalendarPage {
 
   // ── Date navigation ────────────────────────────────────
 
+  /** The grid goes away while a period loads; navigation needs it on screen. */
+  private async waitForGrid(): Promise<void> {
+    await settle(this.page);
+    await expect(this.page.locator('[data-calendar-host]')).toBeVisible();
+  }
+
   async goToPreviousPeriod(): Promise<void> {
-    await this.prevButton.first().click();
+    await this.waitForGrid();
+    await this.prevButton.click();
     await settle(this.page);
   }
 
   async goToNextPeriod(): Promise<void> {
-    await this.nextButton.first().click();
+    await this.waitForGrid();
+    await this.nextButton.click();
     await settle(this.page);
   }
 

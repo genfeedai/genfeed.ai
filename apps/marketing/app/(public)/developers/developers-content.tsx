@@ -136,7 +136,7 @@ function Costs(): React.ReactElement {
     },
     {
       cost: `${formatNumberWithCommas(VIDEO_CREDIT_COSTS.video8s.minCredits)}–${formatNumberWithCommas(VIDEO_CREDIT_COSTS.video8s.maxCredits)} credits`,
-      label: 'Veo 3 video, 8 seconds',
+      label: 'MiniMax H3, 8 seconds (768P–2K)',
     },
   ];
 
@@ -162,7 +162,7 @@ function Costs(): React.ReactElement {
                 key={row.label}
               >
                 <dt className="text-sm text-muted-foreground">{row.label}</dt>
-                <dd className="text-sm font-semibold text-foreground">
+                <dd className="whitespace-nowrap text-sm font-semibold text-foreground">
                   {row.cost}
                 </dd>
               </div>

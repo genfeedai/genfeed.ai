@@ -130,9 +130,10 @@ test.describe('Core Content Loop', () => {
     // read-only detail panel: the failed state is the status badge beside the
     // title plus the "Needs you" row, and an existing schedule stays editable
     // in the inspector's pinned When dock (#6807).
-    await expect(
-      authenticatedPage.getByRole('heading', { name: 'Failed Publish Draft' }),
-    ).toBeVisible();
+    // The page heading only: the side panel's Details tab names the post too.
+    await expect(authenticatedPage.getByTestId('page-header-title')).toHaveText(
+      'Failed Publish Draft',
+    );
     await expect(
       authenticatedPage.getByText('failed', { exact: true }).first(),
     ).toBeVisible();
@@ -148,7 +149,11 @@ test.describe('Core Content Loop', () => {
     const whenDock = authenticatedPage.getByTestId('post-when-dock');
     await expect(whenDock.getByRole('heading', { name: 'When' })).toBeVisible();
     await expect(
-      whenDock.getByRole('radio', { checked: true, name: 'Schedule' }),
+      whenDock.getByRole('radio', {
+        checked: true,
+        exact: true,
+        name: 'Schedule',
+      }),
     ).toBeVisible();
     await expect(whenDock.getByRole('button', { name: 'Date' })).toBeVisible();
   });
@@ -167,7 +172,7 @@ test.describe('Core Content Loop', () => {
     // The review queue is batch-scoped: the Batch facet of the one Filters
     // menu is the surface's stable landmark (the old "Batch <id>" heading was
     // retired in #2572).
-    await filtersTrigger(authenticatedPage).click();
+    await filtersTrigger(authenticatedPage.getByRole('main')).click();
     await expect(
       authenticatedPage.getByRole('menuitem', { name: /^Batch/ }),
     ).toBeVisible();

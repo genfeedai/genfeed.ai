@@ -17,6 +17,11 @@ const WRAPPED_INPUT_VIOLATION_PATTERN =
 const DATABASE_CLIENT_TEXT_PATTERN =
   /\bprisma\.\w+\.\w+\(\)|\bPrismaClient\w*|\bInvalid `prisma\b/i;
 
+/** Text a database client wrote for developers; never shown to a person. */
+export function isDatabaseClientText(message: string): boolean {
+  return DATABASE_CLIENT_TEXT_PATTERN.test(message);
+}
+
 function isInternalError(error: unknown): boolean {
   if (!(error instanceof Error)) {
     return true;
@@ -27,7 +32,7 @@ function isInternalError(error: unknown): boolean {
   return (
     error.name.startsWith('PrismaClient') ||
     INTERNAL_ERROR_NAMES.has(error.name) ||
-    DATABASE_CLIENT_TEXT_PATTERN.test(error.message)
+    isDatabaseClientText(error.message)
   );
 }
 

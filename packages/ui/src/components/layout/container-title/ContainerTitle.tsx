@@ -9,50 +9,15 @@ export default function ContainerTitle({
   icon,
   titleVisibility = 'visible',
 }: ContainerTitleProps) {
-  const { activeGroupId, activePageLabel, hasCanonicalBreadcrumb } =
-    useSidebarNavigation();
+  const { hasCanonicalBreadcrumb } = useSidebarNavigation();
   if (titleVisibility === 'sr-only' || hasCanonicalBreadcrumb) {
     return <h1 className="sr-only">{title}</h1>;
   }
 
-  const normalizedTitle =
-    typeof title === 'string' ? title.trim().toLowerCase() : null;
-  const normalizedPageLabel = activePageLabel?.trim().toLowerCase() ?? null;
-  const isDuplicatePageLabel =
-    !activeGroupId &&
-    normalizedTitle !== null &&
-    normalizedPageLabel !== null &&
-    normalizedTitle === normalizedPageLabel;
-  const hasBreadcrumb = Boolean(
-    activeGroupId || (activePageLabel && !isDuplicatePageLabel),
-  );
-
   const titleContent = (
-    <>
-      <h1 className="text-base font-semibold tracking-normal text-foreground">
-        {title}
-      </h1>
-      {hasBreadcrumb ? (
-        <nav
-          aria-label="Breadcrumb"
-          className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground"
-        >
-          {activeGroupId ? (
-            <span className="truncate">{activeGroupId}</span>
-          ) : null}
-          {activeGroupId && activePageLabel ? (
-            <span aria-hidden="true" className="select-none text-foreground/40">
-              ›
-            </span>
-          ) : null}
-          {activePageLabel ? (
-            <span className="truncate text-foreground/70">
-              {activePageLabel}
-            </span>
-          ) : null}
-        </nav>
-      ) : null}
-    </>
+    <h1 className="text-base font-semibold tracking-normal text-foreground">
+      {title}
+    </h1>
   );
 
   if (!icon) {

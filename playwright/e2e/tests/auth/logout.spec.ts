@@ -98,7 +98,7 @@ test.describe('Logout Flow', () => {
       await expect.poll(() => signOut.requests()).toBeGreaterThan(0);
 
       const passwordLink = authenticatedPage.getByRole('link', {
-        name: 'Email / Password',
+        name: 'Email & password',
       });
       await expect(
         authenticatedPage.getByRole('heading', { name: 'Welcome back' }),
@@ -126,7 +126,7 @@ test.describe('Logout Flow', () => {
       // The first request and its one retry.
       expect(signOut.requests()).toBe(2);
       await expect(
-        authenticatedPage.getByRole('link', { name: 'Email / Password' }),
+        authenticatedPage.getByRole('link', { name: 'Email & password' }),
       ).toHaveAttribute('aria-disabled', 'true');
 
       signOut.release();
@@ -135,7 +135,7 @@ test.describe('Logout Flow', () => {
         .click();
 
       await expect(
-        authenticatedPage.getByRole('link', { name: 'Email / Password' }),
+        authenticatedPage.getByRole('link', { name: 'Email & password' }),
       ).not.toHaveAttribute('aria-disabled', 'true');
     });
 

@@ -25,8 +25,6 @@ export { AgentPanel } from '@genfeedai/agent/components/AgentPanel';
 export { AgentRunsList } from '@genfeedai/agent/components/AgentRunsList';
 export { AgentSidebar } from '@genfeedai/agent/components/AgentSidebar';
 export { AgentSidebarContent } from '@genfeedai/agent/components/AgentSidebarContent';
-export { AgentStrategyConfig } from '@genfeedai/agent/components/AgentStrategyConfig';
-export { AgentStrategyStatus } from '@genfeedai/agent/components/AgentStrategyStatus';
 export {
   AgentThreadList,
   type AgentThreadListProps,
@@ -152,13 +150,6 @@ export type {
   AgentMessageAuthor,
   AgentMessageAuthors,
 } from '@genfeedai/agent/models/agent-message-authors.model';
-export type {
-  AgentStrategy,
-  AgentStrategyRun,
-  ContentMixConfig,
-  CreateAgentStrategyPayload,
-  UpdateAgentStrategyPayload,
-} from '@genfeedai/agent/models/agent-strategy.model';
 export type { SuggestedAction } from '@genfeedai/agent/models/agent-suggested-action.model';
 export type {
   ConversationComposerActionDefinition,
@@ -190,7 +181,6 @@ export {
 } from '@genfeedai/agent/services';
 // Services
 export { AgentApiService } from '@genfeedai/agent/services/agent-api.service';
-export { AgentStrategyApiService } from '@genfeedai/agent/services/agent-strategy-api.service';
 export type {
   AgentChatStore,
   PendingAcpPermission,
@@ -202,8 +192,6 @@ export {
 } from '@genfeedai/agent/stores/agent-chat.store';
 export type { AgentDashboardStore } from '@genfeedai/agent/stores/agent-dashboard.store';
 export { useAgentDashboardStore } from '@genfeedai/agent/stores/agent-dashboard.store';
-export type { AgentStrategyStore } from '@genfeedai/agent/stores/agent-strategy.store';
-export { useAgentStrategyStore } from '@genfeedai/agent/stores/agent-strategy.store';
 export type { StableTimelineEntriesState } from '@genfeedai/agent/utils/compute-stable-timeline-entries';
 export {
   computeStableTimelineEntries,

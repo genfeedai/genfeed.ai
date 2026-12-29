@@ -1,4 +1,5 @@
 {
+  "pageTitle": "Soutenir un créateur",
   "title": "Offrir un pourboire à {creator}",
   "description": "Envoyez des crédits à @{handle}. Il ou elle les dépense en générations dans Genfeed.",
   "amountLabel": "Montant",
@@ -19,6 +20,6 @@
   "buyCredits": "Acheter des crédits",
   "failed": "Le pourboire n’est pas passé. Réessayez.",
   "sentTitle": "Pourboire envoyé",
-  "sentDescription": "{amount, plural, one {# crédit envoyé} other {# crédits envoyés}} à {creator}. Votre solde est maintenant de {balance}.",
+  "sentDescription": "{amount, plural, one {# crédit envoyé} other {# crédits envoyés}} à {creator}.",
   "backToProfile": "Retour à @{handle}"
 }

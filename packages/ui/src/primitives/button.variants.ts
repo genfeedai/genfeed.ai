@@ -77,7 +77,7 @@ export function getMappedButtonSize(size?: ButtonSize | null) {
 
 export function getSizeOverrideClassName(size?: ButtonSize | null) {
   if (size === ButtonSize.PUBLIC) {
-    return 'h-10 px-5 text-sm uppercase tracking-label';
+    return 'h-10 px-5 text-sm';
   }
 
   return '';
@@ -124,8 +124,9 @@ const nativeButtonVariants = cva(
           'justify-center rounded-md bg-primary text-primary-foreground hover:bg-accent-hover shadow-border',
         destructive:
           'justify-center rounded-md bg-destructive/10 text-destructive border border-destructive/20 hover:bg-destructive/20',
+        // `aria-current` marks the row a list is on, or the page a link opened.
         ghost:
-          'rounded-md bg-transparent text-muted-foreground hover:bg-hover hover:text-foreground',
+          'rounded-md bg-transparent text-muted-foreground hover:bg-hover hover:text-foreground aria-[current=true]:bg-hover aria-[current=true]:text-foreground aria-[current=page]:bg-hover aria-[current=page]:text-foreground',
         link: 'justify-center text-foreground underline-offset-4 hover:underline',
         // Sits on media, so its colours are fixed rather than themed.
         overlay:

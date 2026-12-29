@@ -2,7 +2,7 @@
 
 ## Strategy
 
-1. **BullMQ job retry:** `WorkflowExecutionProcessor` persists `priorExecutionIds` after the first trigger attempt. On `attemptsMade > 0` with those ids, it **does not** call `handleTriggerEvent` again (would spawn new executions and re-fire publish/DM/credits).
+1. **BullMQ redelivery (retry, stall, crash):** each trigger or system run is keyed by the queued job (queue, job id, creation time; plus the workflow id for triggers) on the unique `(organizationId, idempotencyKey)` of `workflow_executions`. A later delivery finds the execution and calls `continueExistingExecution` instead of creating a new one (which would re-fire publish/DM/credits). Jobs queued before this carry `priorExecutionIds` and are continued by id.
 
 2. **Durable claims:** table `workflow_node_claims` unique on `(executionId, nodeId)`. Insert `status=running` before dispatch; on P2002 load the existing row and re-emit. Complete with `completed`/`failed` + output.
 

@@ -2,7 +2,7 @@ import { CardGap, CardPadding } from '@genfeedai/contracts';
 import Card from '@ui/card/Card';
 import { Badge } from '@ui/primitives/badge';
 import { Text } from '@ui/typography/text';
-import { Sparkles } from 'lucide-react';
+import { Cpu } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ProvidersStatusCardProps } from '@/features/onboarding/props/providers-status-card.props';
 
@@ -26,7 +26,7 @@ export default function ProvidersStatusCard({
       <div className="rounded-md bg-hover p-4 text-sm text-muted-foreground">
         <Badge
           className="mb-2"
-          icon={<Sparkles />}
+          icon={<Cpu />}
           shape="pill"
           size="lg"
           variant="secondary"

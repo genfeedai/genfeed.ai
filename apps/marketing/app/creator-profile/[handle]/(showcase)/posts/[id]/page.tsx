@@ -1,3 +1,4 @@
+import { postMediaRenditionPath } from '@data/post-media-rendition';
 import { creatorPostPath } from '@genfeedai/contracts/constants';
 import {
   getPostMedia,
@@ -46,9 +47,11 @@ export async function generateMetadata({
       ? result.post.ingredients?.find((item) => item.id === first.id)
           ?.thumbnailUrl
       : undefined;
+  const picture = media.find((item) => item.kind === 'image');
   const image =
     poster ||
-    media.find((item) => item.kind === 'image')?.url ||
+    (picture &&
+      `${EnvironmentService.apps.website}${postMediaRenditionPath(result.handle, result.post.id, picture.id, 1280)}`) ||
     result.brand.bannerUrl ||
     metadata.cards.default;
 

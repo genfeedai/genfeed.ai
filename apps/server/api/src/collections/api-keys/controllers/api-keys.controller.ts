@@ -13,6 +13,7 @@ import {
   updatedKeyReach,
 } from '@api/collections/api-keys/utils/api-key-escalation.util';
 import {
+  existingAgentSignupMetadata,
   existingConnectGenfeedMetadata,
   existingMcpOAuthMetadata,
   existingOperatorMetadata,
@@ -22,9 +23,9 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
-import { ApiAccessGuard } from '@api/helpers/guards/api-access/api-access.guard';
 import {
   serializeCollection,
   serializeSingle,
@@ -55,7 +56,6 @@ import {
   Post,
   Query,
   Req,
-  UseGuards,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -65,6 +65,7 @@ import {
 } from '@nestjs/swagger';
 import type { Request } from 'express';
 
+@WithoutBrandLimit('own-account')
 @ApiTags('API Keys')
 @Controller('api-keys')
 @ApiBearerAuth()
@@ -129,7 +130,6 @@ export class ApiKeysController {
 
   @Post()
   @RequiredScopes(ApiKeyScope.ADMIN)
-  @UseGuards(ApiAccessGuard)
   @RateLimit({ limit: 5, windowMs: 60000 }) // Limit key creation to 5 per minute
   @ApiOperation({ summary: 'Create a new API key' })
   @ApiResponse({
@@ -305,6 +305,7 @@ export class ApiKeysController {
               ...this.trustedExistingOriginMetadata(existingKey),
               ...existingMcpOAuthMetadata(existingKey.metadata),
               ...existingOperatorMetadata(existingKey.metadata),
+              ...existingAgentSignupMetadata(existingKey.metadata),
               ...apiKeyAllowedBrandsMetadata(existingKey.metadata),
             },
           }
@@ -315,7 +316,6 @@ export class ApiKeysController {
 
   @Post(':apiKeyId/rotate')
   @RequiredScopes(ApiKeyScope.ADMIN)
-  @UseGuards(ApiAccessGuard)
   @RateLimit({ limit: 5, windowMs: 60000 })
   @ApiOperation({ summary: 'Rotate an API key' })
   @ApiResponse({
@@ -352,6 +352,7 @@ export class ApiKeysController {
       ...withoutReservedMetadata(existingMetadata),
       ...existingMcpOAuthMetadata(existingKey.metadata),
       ...existingOperatorMetadata(existingKey.metadata),
+      ...existingAgentSignupMetadata(existingKey.metadata),
     };
     const existingOrigin = this.apiKeysService.resolveActionOrigin(existingKey);
     const trustedOrigin =
@@ -403,7 +404,6 @@ export class ApiKeysController {
 
   @Post(':apiKeyId/verify-mcp')
   @RequiredScopes(ApiKeyScope.ADMIN)
-  @UseGuards(ApiAccessGuard)
   @RateLimit({ limit: 10, windowMs: 60000 })
   @ApiOperation({
     summary: 'Verify a selected API key against the configured MCP service',

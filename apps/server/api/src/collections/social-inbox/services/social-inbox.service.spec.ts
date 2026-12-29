@@ -2,6 +2,11 @@ import {
   getActionOriginContext,
   runWithActionOrigin,
 } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import {
   OWNED_INBOX_POST_ORDER_BY,
   publicYoutubeInboxPostFilter,
@@ -31,19 +36,30 @@ import {
 } from '@api/services/integrations/twitter/utils/twitter-api-error.util';
 import { expectCloudGuardPasses } from '@api/shared/testing/cloud-guard-assertions';
 import { createSystemWorkflowRunnerMock } from '@api/shared/testing/system-workflow-runner-mock';
+import { getActionDefinition } from '@genfeedai/actions';
 import {
   ActionOrigin,
+  MemberRole,
   Platform,
   SocialConversationType,
 } from '@genfeedai/contracts';
-import { CredentialPlatform as PrismaCredentialPlatform } from '@genfeedai/prisma';
+import { CredentialPlatform } from '@genfeedai/prisma';
+import { compileActionContract } from '@genfeedai/workflows/engine';
+import { asConfigService } from '@libs/config/config.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import {
   BadGatewayException,
   BadRequestException,
   ConflictException,
+  ForbiddenException,
 } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
+
+const runtime = vi.hoisted(() => ({ cloud: false }));
+vi.mock('@genfeedai/config', async (original) => ({
+  ...(await original<typeof import('@genfeedai/config')>()),
+  isCloudDeployment: () => runtime.cloud,
+}));
 
 vi.mock('@sentry/nestjs', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@sentry/nestjs')>()),
@@ -81,6 +97,7 @@ type StoreConversation = {
   automationState: string;
   assignedOwnerId: string | null;
   tags: string[];
+  isInboxVisible: boolean;
   latestMessageText: string | null;
   latestMessageAt: Date | null;
   lastInboundAt: Date | null;
@@ -94,6 +111,10 @@ type StoreConversation = {
 
 type StoreMessage = {
   id: string;
+  isInboxVisible: boolean;
+  origin: string | null;
+  publishedAt: Date | null;
+  sourcePostId: string | null;
   conversationId: string;
   organizationId: string;
   userId: string | null;
@@ -128,9 +149,37 @@ type StoreMessage = {
   updatedAt: Date;
 };
 
+type StoreCredential = {
+  brandId: string;
+  externalId: string | null;
+  grantedScopes: string[];
+  id: string;
+  isConnected: boolean;
+  isDeleted: boolean;
+  organizationId: string;
+  platform: CredentialPlatform;
+};
+
+type StorePost = {
+  brandId: string;
+  credentialId: string;
+  description: string;
+  externalId: string;
+  id: string;
+  isDeleted: boolean;
+  organizationId: string;
+  platform: string;
+  source: string | null;
+  status: string;
+};
+
 type PrismaMock = {
   $transaction: ReturnType<typeof vi.fn>;
-  credential: { findMany: ReturnType<typeof vi.fn> };
+  member: { findFirst: ReturnType<typeof vi.fn> };
+  credential: {
+    findFirst: ReturnType<typeof vi.fn>;
+    findMany: ReturnType<typeof vi.fn>;
+  };
   post: { findMany: ReturnType<typeof vi.fn> };
   socialConversation: {
     count: ReturnType<typeof vi.fn>;
@@ -157,11 +206,14 @@ type TestContext = {
     releaseOwnedClaim: ReturnType<typeof vi.fn>;
   };
   conversations: StoreConversation[];
+  credentials: StoreCredential[];
   logger: {
     error: ReturnType<typeof vi.fn>;
     warn: ReturnType<typeof vi.fn>;
   };
   messages: StoreMessage[];
+  posts: StorePost[];
+  systemWorkflowRunner: ReturnType<typeof createSystemWorkflowRunnerMock>;
   notificationsPublisher: {
     emit: ReturnType<typeof vi.fn>;
   };
@@ -195,6 +247,7 @@ type TestContext = {
     queueTriggerEvent: ReturnType<typeof vi.fn>;
   };
   service: SocialInboxService;
+  settings: Record<string, string>;
   socialReplyNotifications: {
     markConversationRepliesRead: ReturnType<typeof vi.fn>;
   };
@@ -243,7 +296,8 @@ function matchesWhere<T extends Record<string, unknown>>(
     if (resolveRelation) {
       const related = resolveRelation(item);
       return Boolean(
-        related && matchesWhere(related, value as Record<string, unknown>),
+        related &&
+          matchesWhere(related, value as Record<string, unknown>, relations),
       );
     }
 
@@ -325,30 +379,80 @@ class MemberSocialInboxService extends SocialInboxService {
   }
 }
 
+/** Holds every registered action's real output to its published contract. */
+function enforceOutputContracts(
+  runner: ReturnType<typeof createSystemWorkflowRunnerMock>,
+) {
+  for (const [actionId, execute] of runner.executors) {
+    const action = getActionDefinition(actionId);
+    if (!action) throw new Error(`Missing action ${actionId}`);
+    const contract = compileActionContract(actionId, {
+      inputSchema: action.inputSchema as Readonly<Record<string, unknown>>,
+      outputSchema: action.outputSchema as Readonly<Record<string, unknown>>,
+    });
+    runner.executors.set(actionId, async (request) => {
+      const output = await execute(request);
+      contract.validateOutput(output, {
+        nodeId: 'node',
+        runId: 'run',
+        workflowId: 'workflow',
+        workflowVersionId: 'version',
+      });
+      return output;
+    });
+  }
+}
+
 function createContext(): TestContext {
+  const settings: Record<string, string> = {};
   const conversations: StoreConversation[] = [];
   const messages: StoreMessage[] = [];
-  const messageRelations: RelationResolvers = {
+  const credentials: StoreCredential[] = [];
+  const posts: StorePost[] = [];
+  const relations: RelationResolvers = {
     conversation: (message) =>
       conversations.find((item) => item.id === message.conversationId),
+    credential: (row) =>
+      credentials.find((item) => item.id === row.credentialId),
   };
   let conversationCounter = 0;
   let messageCounter = 0;
 
   const prisma = {
     $transaction: vi.fn(),
+    member: { findFirst: vi.fn().mockResolvedValue(null) },
     credential: {
-      findMany: vi.fn().mockResolvedValue([]),
+      findFirst: vi
+        .fn()
+        .mockImplementation(({ where }) =>
+          Promise.resolve(
+            credentials.find((item) => matchesWhere(item, where)) ?? null,
+          ),
+        ),
+      findMany: vi
+        .fn()
+        .mockImplementation(({ where }) =>
+          Promise.resolve(
+            credentials.filter((item) => matchesWhere(item, where)),
+          ),
+        ),
     },
     post: {
-      findMany: vi.fn().mockResolvedValue([]),
+      findMany: vi
+        .fn()
+        .mockImplementation(({ where }) =>
+          Promise.resolve(
+            posts.filter((item) => matchesWhere(item, where, relations)),
+          ),
+        ),
     },
     socialConversation: {
       count: vi
         .fn()
         .mockImplementation(({ where }) =>
           Promise.resolve(
-            conversations.filter((item) => matchesWhere(item, where)).length,
+            conversations.filter((item) => matchesWhere(item, where, relations))
+              .length,
           ),
         ),
       create: vi.fn().mockImplementation(({ data }) => {
@@ -370,6 +474,7 @@ function createContext(): TestContext {
           id: `conversation-${++conversationCounter}`,
           inboundSequence: data.inboundSequence ?? 0,
           isDeleted: false,
+          isInboxVisible: data.isInboxVisible ?? true,
           lastInboundAt: data.lastInboundAt ?? null,
           lastOutboundAt: data.lastOutboundAt ?? null,
           latestMessageAt: data.latestMessageAt ?? null,
@@ -401,12 +506,14 @@ function createContext(): TestContext {
         .fn()
         .mockImplementation(({ where }) =>
           Promise.resolve(
-            conversations.find((item) => matchesWhere(item, where)) ?? null,
+            conversations.find((item) =>
+              matchesWhere(item, where, relations),
+            ) ?? null,
           ),
         ),
       findMany: vi.fn().mockImplementation(({ orderBy, take, where }) => {
         const matched = conversations.filter((item) =>
-          matchesWhere(item, where),
+          matchesWhere(item, where, relations),
         );
         if (orderBy?.id === 'asc') {
           matched.sort((left, right) => (left.id < right.id ? -1 : 1));
@@ -435,7 +542,7 @@ function createContext(): TestContext {
       }),
       updateMany: vi.fn().mockImplementation(({ data, where }) => {
         const matched = conversations.filter((item) =>
-          matchesWhere(item, where),
+          matchesWhere(item, where, relations),
         );
         for (const conversation of matched) {
           Object.assign(conversation, {
@@ -459,7 +566,8 @@ function createContext(): TestContext {
         .fn()
         .mockImplementation(({ where }) =>
           Promise.resolve(
-            messages.filter((item) => matchesWhere(item, where)).length,
+            messages.filter((item) => matchesWhere(item, where, relations))
+              .length,
           ),
         ),
       create: vi.fn().mockImplementation(({ data }) => {
@@ -492,15 +600,19 @@ function createContext(): TestContext {
           id: `message-${++messageCounter}`,
           idempotencyKey: data.idempotencyKey ?? null,
           isDeleted: false,
+          isInboxVisible: data.isInboxVisible ?? true,
           messageType: data.messageType ?? 'comment',
           metadata: data.metadata ?? {},
           organizationId: data.organizationId,
+          origin: data.origin ?? null,
           platform: data.platform,
           postId: data.postId ?? null,
+          publishedAt: data.publishedAt ?? null,
           senderAvatarUrl: data.senderAvatarUrl ?? null,
           senderExternalId: data.senderExternalId ?? null,
           senderHandle: data.senderHandle ?? null,
           senderName: data.senderName ?? null,
+          sourcePostId: data.sourcePostId ?? null,
           sourceUrl: data.sourceUrl ?? null,
           status: data.status ?? 'received',
           updatedAt: data.updatedAt ?? now,
@@ -516,7 +628,9 @@ function createContext(): TestContext {
         return Promise.resolve(message);
       }),
       findFirst: vi.fn().mockImplementation(({ orderBy, where }) => {
-        const matched = messages.filter((item) => matchesWhere(item, where));
+        const matched = messages.filter((item) =>
+          matchesWhere(item, where, relations),
+        );
         if (orderBy?.createdAt === 'desc') {
           matched.sort(
             (left, right) =>
@@ -527,7 +641,7 @@ function createContext(): TestContext {
       }),
       findMany: vi.fn().mockImplementation(({ take, where }) => {
         const matched = messages.filter((item) =>
-          matchesWhere(item, where, messageRelations),
+          matchesWhere(item, where, relations),
         );
         return Promise.resolve(
           typeof take === 'number' ? matched.slice(0, take) : matched,
@@ -542,7 +656,9 @@ function createContext(): TestContext {
         return Promise.resolve(message);
       }),
       updateMany: vi.fn().mockImplementation(({ data, where }) => {
-        const matched = messages.filter((item) => matchesWhere(item, where));
+        const matched = messages.filter((item) =>
+          matchesWhere(item, where, relations),
+        );
         for (const message of matched) {
           Object.assign(message, data, { updatedAt: new Date() });
         }
@@ -666,6 +782,7 @@ function createContext(): TestContext {
   return {
     cacheService,
     conversations,
+    credentials,
     facebookInboxService,
     facebookService,
     instagramService,
@@ -673,6 +790,7 @@ function createContext(): TestContext {
     logger,
     messages,
     notificationsPublisher,
+    posts,
     prisma: prisma as unknown as PrismaMock,
     queueService,
     service: new MemberSocialInboxService(
@@ -683,6 +801,7 @@ function createContext(): TestContext {
       new SocialInboxFacebookIngestionService(
         ingestionService,
         facebookInboxService as never,
+        asConfigService({ get: (key: string) => settings[key] }),
         logger as never,
       ),
       new SocialInboxThreadsIngestionService(
@@ -690,7 +809,9 @@ function createContext(): TestContext {
         threadsReplyService as never,
       ),
     ),
+    settings,
     socialReplyNotifications,
+    systemWorkflowRunner,
     threadsReplyService,
     twitterService,
     youtubeService,
@@ -778,6 +899,168 @@ describe('SocialInboxService', () => {
       brandTwoOnly.docs[0]?.id as string,
     );
     expect(openedAcrossBrand.brandId).toBe('brand-2');
+  });
+
+  describe('YouTube stays in the Genfeed app', () => {
+    const scope = {
+      brandId: 'brand-1',
+      organizationId: 'org-1',
+      userId: 'user-1',
+    };
+
+    async function seedMixedInbox() {
+      const context = createContext();
+      const youtube = await context.service.ingestInboundMessage({
+        body: 'A YouTube comment',
+        brandId: 'brand-1',
+        conversationType: 'comment',
+        externalConversationId: 'yt-thread',
+        externalMessageId: 'yt-comment',
+        organizationId: 'org-1',
+        participantExternalId: 'yt-author',
+        platform: 'youtube',
+      });
+      const other = await context.service.ingestInboundMessage({
+        body: 'An X reply',
+        brandId: 'brand-1',
+        conversationType: 'comment',
+        externalConversationId: 'x-thread',
+        externalMessageId: 'x-comment',
+        organizationId: 'org-1',
+        participantExternalId: 'x-author',
+        platform: 'twitter',
+      });
+      return {
+        ...context,
+        otherConversationId: other.conversationId,
+        youtubeConversationId: youtube.conversationId,
+      };
+    }
+
+    it.each(OUTSIDE_CALLERS)(
+      'leaves YouTube out of lists and counts for %s and keeps the rest',
+      async (_name, origin) => {
+        const { otherConversationId, service } = await seedMixedInbox();
+
+        await runWithActionOrigin(origin, async () => {
+          const page = await service.listConversations(scope, {});
+          expect(page.docs.map((doc) => doc.id)).toEqual([otherConversationId]);
+          expect(page.totalDocs).toBe(1);
+
+          const unread = await service.listConversations(scope, {
+            unread: true,
+          });
+          expect(unread.docs.map((doc) => doc.id)).toEqual([
+            otherConversationId,
+          ]);
+
+          const badge = await service.countUnreadConversations(scope, {});
+          expect(badge.unreadCount).toBe(1);
+
+          await expect(
+            service.listConversations(scope, { platform: 'youtube' }),
+          ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+        });
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'refuses a YouTube conversation named by id for %s',
+      async (_name, origin) => {
+        const {
+          conversations,
+          otherConversationId,
+          service,
+          youtubeConversationId,
+          youtubeService,
+        } = await seedMixedInbox();
+
+        await runWithActionOrigin(origin, async () => {
+          const refusals = [
+            service.getConversation(scope, youtubeConversationId),
+            service.listMessages(scope, youtubeConversationId),
+            service.markConversationRead(scope, youtubeConversationId),
+            service.createDraft(scope, youtubeConversationId, {
+              text: 'Thanks',
+            }),
+            service.postReply(scope, youtubeConversationId, {
+              text: 'Thanks',
+            }),
+            service.updateConversation(scope, youtubeConversationId, {
+              status: 'archived',
+            }),
+            service.authorizeAgentContextReferences(scope, [
+              {
+                conversationId: youtubeConversationId,
+                kind: 'social-conversation',
+                organizationId: 'org-1',
+              },
+            ]),
+          ];
+          for (const refusal of refusals) {
+            await expect(refusal).rejects.toBeInstanceOf(
+              YoutubeAppOnlyException,
+            );
+          }
+
+          await expect(
+            service.getConversation(scope, otherConversationId),
+          ).resolves.toMatchObject({ id: otherConversationId });
+        });
+
+        expect(
+          conversations.find((item) => item.id === youtubeConversationId),
+        ).toMatchObject({ status: 'open', unreadCount: 1 });
+        expect(youtubeService.postCommentReply).not.toHaveBeenCalled();
+      },
+    );
+
+    it('does not clear YouTube unread counts when an outside caller marks everything read', async () => {
+      const { conversations, otherConversationId, service } =
+        await seedMixedInbox();
+
+      await runWithActionOrigin({ origin: ActionOrigin.MCP }, () =>
+        service.markAllConversationsRead(scope),
+      );
+
+      expect(
+        conversations.map((item) => [item.id, item.unreadCount]).sort(),
+      ).toEqual(expect.arrayContaining([[otherConversationId, 0]]));
+      expect(
+        conversations.find((item) => item.platform === 'youtube')?.unreadCount,
+      ).toBe(1);
+    });
+
+    it.each(IN_APP_CALLERS)(
+      'still lists and opens YouTube for %s',
+      async (_name, origin) => {
+        const { service, youtubeConversationId } = await seedMixedInbox();
+
+        await runWithActionOrigin(origin, async () => {
+          const page = await service.listConversations(scope, {});
+          expect(page.docs).toHaveLength(2);
+          expect(
+            (await service.listConversations(scope, { platform: 'youtube' }))
+              .docs,
+          ).toHaveLength(1);
+          expect(
+            (await service.countUnreadConversations(scope, {})).unreadCount,
+          ).toBe(2);
+          await expect(
+            service.getConversation(scope, youtubeConversationId),
+          ).resolves.toMatchObject({ platform: 'youtube' });
+        });
+      },
+    );
+
+    it('still lists and opens YouTube for background workers', async () => {
+      const { service, youtubeConversationId } = await seedMixedInbox();
+
+      expect((await service.listConversations(scope, {})).docs).toHaveLength(2);
+      await expect(
+        service.getConversation(scope, youtubeConversationId),
+      ).resolves.toMatchObject({ platform: 'youtube' });
+    });
   });
 
   describe('unread state', () => {
@@ -877,6 +1160,7 @@ describe('SocialInboxService', () => {
       expect(context.notificationsPublisher.emit).toHaveBeenLastCalledWith(
         expect.anything(),
         expect.objectContaining({ kind: 'conversation-updated' }),
+        { brandId: 'brand-1', organizationId: 'org-1' },
       );
     });
 
@@ -935,6 +1219,85 @@ describe('SocialInboxService', () => {
       );
 
       expect(read.unreadCount).toBe(0);
+    });
+
+    it('tells the people of each brand that its threads were read', async () => {
+      const context = createContext();
+      await seedThread(context.service, { brandId: 'brand-1', id: 'a' });
+      await seedThread(context.service, { brandId: 'brand-1', id: 'b' });
+      await seedThread(context.service, { brandId: 'brand-2', id: 'c' });
+      context.notificationsPublisher.emit.mockClear();
+
+      await context.service.markAllConversationsRead(scope, {
+        allBrands: true,
+      });
+
+      const audiences = context.notificationsPublisher.emit.mock.calls
+        .filter(([path]) => path === '/social-inbox/org-1')
+        .map(([, , audience]) => audience);
+      expect(audiences).toEqual([
+        { brandId: 'brand-1', organizationId: 'org-1' },
+        { brandId: 'brand-2', organizationId: 'org-1' },
+      ]);
+    });
+
+    it('tells only the people of its brand about work on a thread', async () => {
+      const context = createContext();
+      const { conversationId } = await context.service.ingestInboundMessage({
+        body: 'Inbound',
+        brandId: 'brand-2',
+        conversationType: 'comment',
+        externalConversationId: 'thread-brand-2',
+        externalMessageId: 'comment-brand-2',
+        externalParentId: 'comment-brand-2',
+        organizationId: 'org-1',
+        platform: 'youtube',
+        sourceContentUrl: 'https://youtube.com/watch?v=video-1',
+      });
+      const draft = (text: string) =>
+        context.service.createDraft(scope, conversationId, { text });
+      const { emit } = context.notificationsPublisher;
+      /** What each step told people, without repeats. */
+      const heardAfter = async (step: () => Promise<unknown>) => {
+        emit.mockClear();
+        await step();
+        return [
+          ...new Set(
+            emit.mock.calls.map(([, event, audience]) =>
+              JSON.stringify([event.kind, event.conversationId, audience]),
+            ),
+          ),
+        ];
+      };
+      const toBrand = (kind: string) =>
+        JSON.stringify([
+          kind,
+          conversationId,
+          { brandId: 'brand-2', organizationId: 'org-1' },
+        ]);
+
+      const approved = await draft('Approve me');
+      const rejected = await draft('Reject me');
+      expect(await heardAfter(() => draft('Another'))).toEqual([
+        toBrand('message-created'),
+      ]);
+      expect(
+        await heardAfter(() =>
+          context.service.approveDraft(scope, conversationId, approved.id),
+        ),
+      ).toContain(toBrand('message-updated'));
+      expect(
+        await heardAfter(() =>
+          context.service.rejectDraft(scope, conversationId, rejected.id),
+        ),
+      ).toEqual([toBrand('message-updated')]);
+      expect(
+        await heardAfter(() =>
+          context.service.updateConversation(scope, conversationId, {
+            tags: ['vip'],
+          }),
+        ),
+      ).toEqual([toBrand('conversation-updated')]);
     });
 
     it('marks every unread thread read, past ten thousand of them', async () => {
@@ -1527,16 +1890,16 @@ describe('SocialInboxService', () => {
       {
         conversationId: message.conversationId,
         kind: 'message-created',
-        room: 'org-org-1',
       },
+      { brandId: 'brand-1', organizationId: 'org-1' },
     );
     expect(notificationsPublisher.emit).toHaveBeenCalledWith(
       `/social-inbox/conversations/${message.conversationId}`,
       {
         conversationId: message.conversationId,
         kind: 'message-created',
-        room: 'org-org-1',
       },
+      { brandId: 'brand-1', organizationId: 'org-1' },
     );
     expect(JSON.stringify(notificationsPublisher.emit.mock.calls)).not.toMatch(
       /Sensitive customer text|Sensitive identity/,
@@ -1584,12 +1947,7 @@ describe('SocialInboxService', () => {
     ).toHaveLength(1);
   });
 
-  it.each([
-    ActionOrigin.MCP,
-    ActionOrigin.API,
-    ActionOrigin.AGENT,
-    ActionOrigin.WORKFLOW,
-  ])(
+  it.each([ActionOrigin.AGENT, ActionOrigin.WORKFLOW])(
     'never sends a YouTube reply a %s call asked for, and answers with the approval code',
     async (origin) => {
       const { service, youtubeService } = createContext();
@@ -1618,7 +1976,7 @@ describe('SocialInboxService', () => {
     },
   );
 
-  it('sends a YouTube reply an MCP call made once the member approved it on the card', async () => {
+  it('refuses a YouTube reply an MCP call made, even once a card approved it', async () => {
     const { service, youtubeService } = createContext();
     const inbound = await service.ingestInboundMessage({
       body: 'Inbound',
@@ -1632,7 +1990,7 @@ describe('SocialInboxService', () => {
       sourceContentUrl: 'https://youtube.com/watch?v=video-1',
     });
 
-    await runWithActionOrigin(
+    const error = await runWithActionOrigin(
       { origin: ActionOrigin.MCP, youtubeApprovalId: 'mcp-approval-1' },
       () =>
         service.postReply(
@@ -1640,9 +1998,10 @@ describe('SocialInboxService', () => {
           inbound.conversationId,
           { idempotencyKey: 'card-reply', text: 'Thanks' },
         ),
-    );
+    ).catch((caught: unknown) => caught);
 
-    expect(youtubeService.postCommentReply).toHaveBeenCalledOnce();
+    expect(error).toBeInstanceOf(YoutubeAppOnlyException);
+    expect(youtubeService.postCommentReply).not.toHaveBeenCalled();
   });
 
   it('posts replies idempotently through the connected YouTube account', async () => {
@@ -1693,6 +2052,7 @@ describe('SocialInboxService', () => {
       workflowRunId: 'workflow-run-1',
     });
     expect(first.workflowRunId).toBe('workflow-run-1');
+    expect(first.origin).toBe('WORKFLOW');
     expect(first.status).toBe('sent');
   });
 
@@ -2258,7 +2618,10 @@ describe('SocialInboxService', () => {
     }
 
     it('posts the reply on X under the latest inbound tweet with the conversation credential', async () => {
-      const { messages, service, twitterService } = createContext();
+      const { messages, service, systemWorkflowRunner, twitterService } =
+        createContext();
+      // The posted reply's parent id has to survive the action contracts.
+      enforceOutputContracts(systemWorkflowRunner);
       const first = await ingestXMention(service, {
         createdAt: new Date('2026-09-01T10:00:00Z'),
         externalMessageId: 'tweet-1',
@@ -2290,6 +2653,7 @@ describe('SocialInboxService', () => {
         messageType: 'reply',
         organizationId: 'org-1',
         platform: Platform.TWITTER,
+        origin: 'INBOX',
         sourceUrl: 'https://x.com/genfeed/status/x-reply-1',
         status: 'sent',
       });
@@ -2304,7 +2668,9 @@ describe('SocialInboxService', () => {
     });
 
     it('surfaces an X API failure as a mapped bad-gateway error and marks the reply failed', async () => {
-      const { messages, service, twitterService } = createContext();
+      const { messages, service, systemWorkflowRunner, twitterService } =
+        createContext();
+      enforceOutputContracts(systemWorkflowRunner);
       const inbound = await ingestXMention(service);
       twitterService.postTweet.mockRejectedValueOnce(
         Object.assign(new Error('Request failed with code 429'), {
@@ -2372,6 +2738,8 @@ describe('SocialInboxService', () => {
           externalName: 'Channel',
           id: 'credential-1',
           label: 'Channel',
+          organizationId: 'org-1',
+          platform: CredentialPlatform.YOUTUBE,
           userId: 'user-1',
           username: 'channel',
         },
@@ -2465,6 +2833,9 @@ describe('SocialInboxService', () => {
           ...publicYoutubeInboxPostFilter({
             id: 'credential-1',
             brandId: 'brand-1',
+            externalId: 'channel-1',
+            organizationId: 'org-1',
+            platform: CredentialPlatform.YOUTUBE,
           }),
         },
       });
@@ -2545,7 +2916,7 @@ describe('SocialInboxService', () => {
 
       context.prisma.socialConversation.findFirst.mockClear();
       context.prisma.socialMessage.findFirst.mockClear();
-      context.prisma.socialMessage.updateMany.mockClear();
+      context.queueService.queueTriggerEvent.mockClear();
 
       const second = await context.service.ingestYoutubeComments(scope, {
         limit: 50,
@@ -2565,8 +2936,31 @@ describe('SocialInboxService', () => {
         context.prisma.socialConversation.findFirst,
       ).not.toHaveBeenCalled();
       expect(context.prisma.socialMessage.findFirst).not.toHaveBeenCalled();
-      // The workflow trigger retry claim still runs for known messages.
-      expect(context.prisma.socialMessage.updateMany).toHaveBeenCalledTimes(3);
+      // Their triggers are queued already.
+      expect(context.queueService.queueTriggerEvent).not.toHaveBeenCalled();
+    });
+
+    it('tries a failed trigger again on a resweep, and only that one', async () => {
+      const context = createContext();
+      seedSweep(context);
+      const scope = {
+        brandId: 'brand-1',
+        organizationId: 'org-1',
+        userId: 'user-1',
+      };
+      await context.service.ingestYoutubeComments(scope, { limit: 50 });
+      context.queueService.queueTriggerEvent.mockClear();
+      const [failed] = context.messages;
+      failed.workflowTriggerStatus = 'failed';
+
+      await context.service.ingestYoutubeComments(scope, { limit: 50 });
+
+      expect(
+        context.queueService.queueTriggerEvent.mock.calls.map(
+          ([event]) => event.data.messageId,
+        ),
+      ).toEqual([failed.id]);
+      expect(failed.workflowTriggerStatus).toBe('queued');
     });
 
     it('records one owned-post failure and continues the sweep', async () => {
@@ -2725,7 +3119,7 @@ describe('SocialInboxService', () => {
           isConnected: true,
           isDeleted: false,
           organizationId: 'org-1',
-          platform: PrismaCredentialPlatform.INSTAGRAM,
+          platform: CredentialPlatform.INSTAGRAM,
         }),
       });
 
@@ -3134,6 +3528,16 @@ describe('SocialInboxService', () => {
       ]);
     }
 
+    it("leaves the messages of Genfeed's own Page to the agent", async () => {
+      const context = createContext();
+      seedMessenger(context, HOUR_MS);
+      context.settings.MESSENGER_PAGE_ID = 'page-1';
+
+      await context.service.ingestFacebookInbox(scope, { limit: 25 });
+
+      expect(context.messages).toEqual([]);
+    });
+
     it("stores a person's Messenger messages as one DM thread keyed by the Graph conversation id", async () => {
       const context = createContext();
       seedMessenger(context, HOUR_MS);
@@ -3537,6 +3941,16 @@ describe('SocialInboxService', () => {
     ];
 
     function seedSweep(context: TestContext): void {
+      context.credentials.push({
+        brandId: 'brand-1',
+        externalId: 'brand-user-id',
+        grantedScopes: [],
+        id: 'credential-x',
+        isConnected: true,
+        isDeleted: false,
+        organizationId: 'org-1',
+        platform: CredentialPlatform.TWITTER,
+      });
       context.prisma.credential.findMany.mockResolvedValue([
         {
           brandId: 'brand-1',
@@ -3545,6 +3959,8 @@ describe('SocialInboxService', () => {
           externalName: 'Genfeed',
           id: 'credential-x',
           label: 'X',
+          organizationId: 'org-1',
+          platform: CredentialPlatform.TWITTER,
           userId: 'user-1',
           username: 'genfeedai',
         },
@@ -3592,7 +4008,7 @@ describe('SocialInboxService', () => {
           isConnected: true,
           isDeleted: false,
           organizationId: 'org-1',
-          platform: PrismaCredentialPlatform.TWITTER,
+          platform: CredentialPlatform.TWITTER,
         }),
       });
     });
@@ -4151,6 +4567,341 @@ describe('SocialInboxService', () => {
     });
   });
 
+  describe('an account removed and connected again', () => {
+    const scope = {
+      brandId: 'brand-1',
+      organizationId: 'org-1',
+      userId: 'user-1',
+    };
+
+    function addCredential(
+      context: TestContext,
+      id: string,
+      platform: CredentialPlatform,
+      overrides: Partial<StoreCredential> = {},
+    ): void {
+      context.credentials.push({
+        brandId: 'brand-1',
+        externalId: 'account-1',
+        grantedScopes: [],
+        id,
+        isConnected: true,
+        isDeleted: false,
+        organizationId: 'org-1',
+        platform,
+        ...overrides,
+      });
+    }
+
+    /**
+     * `removed` and `current` are the same account before and after a
+     * reconnect. The others must never be mistaken for it.
+     */
+    function seedReconnect(
+      context: TestContext,
+      platform: CredentialPlatform,
+    ): void {
+      const gone = { isConnected: false, isDeleted: true };
+      addCredential(context, 'removed', platform, gone);
+      addCredential(context, 'current', platform);
+      addCredential(context, 'other-account', platform, {
+        ...gone,
+        externalId: 'account-2',
+      });
+      addCredential(context, 'other-brand', platform, {
+        ...gone,
+        brandId: 'brand-2',
+      });
+      addCredential(context, 'other-org', platform, {
+        ...gone,
+        organizationId: 'org-2',
+      });
+      addCredential(context, 'unidentified', platform, {
+        ...gone,
+        externalId: null,
+      });
+    }
+
+    function seedPosts(context: TestContext, platform: Platform): void {
+      for (const credential of context.credentials) {
+        context.posts.push({
+          brandId: credential.brandId,
+          credentialId: credential.id,
+          description: 'A post',
+          externalId: `content-${credential.id}`,
+          id: `post-${credential.id}`,
+          isDeleted: false,
+          organizationId: credential.organizationId,
+          platform,
+          source: null,
+          status: 'public',
+        });
+      }
+    }
+
+    function ingest(
+      service: SocialInboxService,
+      platform: Platform,
+      overrides: Partial<
+        Parameters<SocialInboxService['ingestInboundMessage']>[0]
+      > = {},
+    ) {
+      return service.ingestInboundMessage({
+        accountExternalId: 'account-1',
+        body: 'Hello',
+        brandId: 'brand-1',
+        conversationType: SocialConversationType.COMMENT,
+        createdAt: new Date(),
+        credentialId: 'removed',
+        externalConversationId: 'thread-1',
+        externalMessageId: 'comment-1',
+        externalParentId: 'comment-1',
+        organizationId: 'org-1',
+        participantExternalId: 'fan-1',
+        platform,
+        sourceContentId: 'content-removed',
+        ...overrides,
+      });
+    }
+
+    it('imports a YouTube comment on a video published before the reconnect', async () => {
+      const context = createContext();
+      seedReconnect(context, CredentialPlatform.YOUTUBE);
+      seedPosts(context, Platform.YOUTUBE);
+      context.youtubeService.listVideoComments.mockImplementation(
+        async (_organizationId: string, _brandId: string, videoId: string) => [
+          {
+            authorChannelId: 'fan-1',
+            commentId: `comment-${videoId}`,
+            createdAt: new Date(),
+            text: 'New comment',
+            threadId: `thread-${videoId}`,
+          },
+        ],
+      );
+
+      await context.service.ingestYoutubeComments(scope);
+
+      expect(context.messages.map((message) => message.postId).sort()).toEqual([
+        'post-current',
+        'post-removed',
+      ]);
+      // Read with the connection that works now.
+      expect(context.messages.map((message) => message.credentialId)).toEqual([
+        'current',
+        'current',
+      ]);
+    });
+
+    it('reads comments on earlier Instagram, X and LinkedIn posts too', async () => {
+      const instagram = createContext();
+      seedReconnect(instagram, CredentialPlatform.INSTAGRAM);
+      seedPosts(instagram, Platform.INSTAGRAM);
+      instagram.instagramService.listMediaComments.mockResolvedValue([]);
+      await instagram.service.ingestInstagramComments(scope);
+
+      const x = createContext();
+      seedReconnect(x, CredentialPlatform.TWITTER);
+      seedPosts(x, Platform.TWITTER);
+      x.twitterService.listMentions.mockResolvedValue([]);
+      x.twitterService.listPostReplies.mockResolvedValue([]);
+      await x.service.ingestXComments(scope);
+
+      const linkedIn = createContext();
+      seedReconnect(linkedIn, CredentialPlatform.LINKEDIN);
+      seedPosts(linkedIn, Platform.LINKEDIN);
+      linkedIn.linkedInService.listPostComments.mockResolvedValue({
+        comments: [],
+      });
+      await linkedIn.service.ingestLinkedInComments(scope);
+
+      for (const read of [
+        instagram.instagramService.listMediaComments,
+        x.twitterService.listPostReplies,
+        linkedIn.linkedInService.listPostComments,
+      ]) {
+        const contentIds = read.mock.calls.map((call) =>
+          call.find(
+            (value) =>
+              typeof value === 'string' && value.startsWith('content-'),
+          ),
+        );
+        expect(contentIds.sort()).toEqual([
+          'content-current',
+          'content-removed',
+        ]);
+      }
+    });
+
+    it('continues an X post from the last reply stored before the reconnect', async () => {
+      const context = createContext();
+      seedReconnect(context, CredentialPlatform.TWITTER);
+      seedPosts(context, Platform.TWITTER);
+      await ingest(context.service, Platform.TWITTER, {
+        externalMessageId: 'tweet-9',
+        postId: 'post-removed',
+      });
+      context.twitterService.listMentions.mockResolvedValue([]);
+      context.twitterService.listPostReplies.mockResolvedValue([]);
+
+      await context.service.ingestXComments(scope);
+
+      const call = context.twitterService.listPostReplies.mock.calls.find(
+        (args) => args.includes('content-removed'),
+      );
+      expect(call?.[3]).toMatchObject({ sinceId: 'tweet-9' });
+    });
+
+    it('answers an earlier comment with the current connection', async () => {
+      const context = createContext();
+      seedReconnect(context, CredentialPlatform.YOUTUBE);
+      const inbound = await ingest(context.service, Platform.YOUTUBE);
+
+      await context.service.postReply(scope, inbound.conversationId, {
+        idempotencyKey: 'reply',
+        text: 'Thanks',
+      });
+
+      expect(context.youtubeService.postCommentReply.mock.calls[0]?.[4]).toBe(
+        'current',
+      );
+    });
+
+    it('answers an earlier Instagram DM with the current connection', async () => {
+      const context = createContext();
+      seedReconnect(context, CredentialPlatform.INSTAGRAM);
+      const inbound = await ingest(context.service, Platform.INSTAGRAM, {
+        conversationType: SocialConversationType.DM,
+      });
+
+      await context.service.sendDm(scope, inbound.conversationId, {
+        idempotencyKey: 'dm',
+        text: 'Thanks',
+      });
+
+      expect(
+        context.instagramService.sendDirectMessage.mock.calls[0]?.[4],
+      ).toBe('current');
+    });
+
+    it.each(['other-account', 'other-brand', 'other-org', 'unidentified'])(
+      'never answers a conversation of the removed %s with this account',
+      async (credentialId) => {
+        const context = createContext();
+        seedReconnect(context, CredentialPlatform.YOUTUBE);
+        const inbound = await ingest(context.service, Platform.YOUTUBE, {
+          credentialId,
+        });
+
+        await context.service.postReply(scope, inbound.conversationId, {
+          idempotencyKey: 'reply',
+          text: 'Thanks',
+        });
+
+        expect(context.youtubeService.postCommentReply.mock.calls[0]?.[4]).toBe(
+          credentialId,
+        );
+      },
+    );
+
+    it('lists and marks read the earlier conversations of the selected account only', async () => {
+      const context = createContext();
+      seedReconnect(context, CredentialPlatform.YOUTUBE);
+      for (const credentialId of ['removed', 'current', 'other-account']) {
+        await ingest(context.service, Platform.YOUTUBE, {
+          credentialId,
+          externalConversationId: `thread-${credentialId}`,
+          externalMessageId: `comment-${credentialId}`,
+        });
+      }
+
+      const page = await runWithActionOrigin({ origin: ActionOrigin.UI }, () =>
+        context.service.listConversations(scope, { credentialId: 'current' }),
+      );
+      await runWithActionOrigin({ origin: ActionOrigin.UI }, () =>
+        context.service.markAllConversationsRead(scope, {
+          credentialId: 'current',
+        }),
+      );
+
+      expect(page.docs.map((item) => item.credentialId).sort()).toEqual([
+        'current',
+        'removed',
+      ]);
+      expect(
+        context.conversations
+          .filter((item) => item.unreadCount > 0)
+          .map((item) => item.credentialId),
+      ).toEqual(['other-account']);
+    });
+
+    it('does not answer a commenter again because the account was reconnected', async () => {
+      const context = createContext();
+      seedReconnect(context, CredentialPlatform.YOUTUBE);
+      const before = await ingest(context.service, Platform.YOUTUBE);
+      const after = await ingest(context.service, Platform.YOUTUBE, {
+        credentialId: 'current',
+        externalConversationId: 'thread-2',
+        externalMessageId: 'comment-2',
+      });
+      const answer = (conversationId: string, run: string) =>
+        runWithActionOrigin({ origin: ActionOrigin.WORKFLOW }, () =>
+          context.service.postWorkflowReply(scope, conversationId, {
+            idempotencyKey: `workflow:${run}:reply`,
+            isAutoSendEnabled: true,
+            text: 'Here is the guide',
+            workflowRunId: run,
+          }),
+        );
+
+      await answer(before.conversationId, 'run-1');
+      const repeat = await answer(after.conversationId, 'run-2');
+
+      expect(repeat).toEqual({ reason: 'already_replied', status: 'skipped' });
+      const [first, second] =
+        context.cacheService.acquireOwnedClaim.mock.calls.map(([key]) => key);
+      expect(second).toBe(first);
+    });
+
+    it('keeps the reply claims of two brands on the same account apart', async () => {
+      const context = createContext();
+      seedReconnect(context, CredentialPlatform.YOUTUBE);
+      addCredential(context, 'second-brand', CredentialPlatform.YOUTUBE, {
+        brandId: 'brand-2',
+      });
+      const inbounds = [
+        await ingest(context.service, Platform.YOUTUBE, {
+          credentialId: 'current',
+        }),
+        await ingest(context.service, Platform.YOUTUBE, {
+          brandId: 'brand-2',
+          credentialId: 'second-brand',
+          externalConversationId: 'thread-2',
+          externalMessageId: 'comment-2',
+        }),
+      ];
+
+      for (const [index, inbound] of inbounds.entries()) {
+        await runWithActionOrigin({ origin: ActionOrigin.WORKFLOW }, () =>
+          context.service.postWorkflowReply(
+            { ...scope, brandId: `brand-${index + 1}` },
+            inbound.conversationId,
+            {
+              idempotencyKey: `workflow:run-${index}:reply`,
+              isAutoSendEnabled: true,
+              text: 'Here is the guide',
+              workflowRunId: `run-${index}`,
+            },
+          ),
+        );
+      }
+
+      const [first, second] =
+        context.cacheService.acquireOwnedClaim.mock.calls.map(([key]) => key);
+      expect(second).not.toBe(first);
+    });
+  });
+
   describe('workflow comment replies', () => {
     const scope = {
       brandId: 'brand-1',
@@ -4178,14 +4929,13 @@ describe('SocialInboxService', () => {
         externalParentId: commentId,
         organizationId: 'org-1',
         participantExternalId: overrides.participantExternalId ?? 'fan-1',
-        platform: overrides.platform ?? Platform.YOUTUBE,
+        platform: overrides.platform ?? Platform.INSTAGRAM,
         sourceContentId: overrides.sourceContentId ?? 'video-1',
-        sourceContentUrl: 'https://youtube.com/watch?v=video-1',
+        sourceContentUrl: 'https://instagram.com/p/video-1',
       });
     }
 
     const reply = (overrides: Partial<SocialWorkflowReplyInput> = {}) => ({
-      hasMemberConsent: true,
       idempotencyKey: 'workflow:run-1:reply',
       isAutoSendEnabled: true,
       text: 'Here is the guide: https://genfeed.ai/gtm',
@@ -4203,8 +4953,42 @@ describe('SocialInboxService', () => {
       );
     }
 
-    it('sends a YouTube reply from a member-saved workflow version without an approval card', async () => {
+    it('leaves a YouTube reply as a draft with Auto-send on, and sends it once a member approves it', async () => {
       const { service, youtubeService } = createContext();
+      const inbound = await ingestComment(service, {
+        platform: Platform.YOUTUBE,
+      });
+
+      const result = await replyAsWorkflow(
+        service,
+        inbound.conversationId,
+        reply(),
+      );
+
+      expect(result).toMatchObject({
+        message: { status: 'draft', workflowRunId: 'run-1' },
+        reason: 'youtube_needs_approval',
+        status: 'drafted',
+      });
+      expect(youtubeService.postCommentReply).not.toHaveBeenCalled();
+
+      const draftId = result.message?.id ?? '';
+      await expect(
+        runWithActionOrigin({ origin: ActionOrigin.WORKFLOW }, () =>
+          service.approveDraft(scope, inbound.conversationId, draftId),
+        ),
+      ).rejects.toBeInstanceOf(YoutubeMemberApprovalRequiredException);
+      expect(youtubeService.postCommentReply).not.toHaveBeenCalled();
+
+      const sent = await runWithActionOrigin({ origin: ActionOrigin.UI }, () =>
+        service.approveDraft(scope, inbound.conversationId, draftId),
+      );
+      expect(sent.status).toBe('sent');
+      expect(youtubeService.postCommentReply).toHaveBeenCalledOnce();
+    });
+
+    it('sends an Instagram reply right away with Auto-send on', async () => {
+      const { instagramService, service } = createContext();
       const inbound = await ingestComment(service);
 
       const result = await replyAsWorkflow(
@@ -4219,32 +5003,57 @@ describe('SocialInboxService', () => {
         status: 'sent',
         workflowRunId: 'run-1',
       });
-      expect(youtubeService.postCommentReply).toHaveBeenCalledOnce();
+      expect(instagramService.replyToComment).toHaveBeenCalledOnce();
     });
 
-    it('drafts a YouTube reply when no member saved the workflow version', async () => {
-      const { service, youtubeService } = createContext();
-      const inbound = await ingestComment(service);
-
-      const result = await replyAsWorkflow(
-        service,
-        inbound.conversationId,
-        reply({ hasMemberConsent: false }),
-      );
-
-      expect(result).toMatchObject({
-        message: { status: 'draft' },
-        reason: 'youtube_needs_member_version',
-        status: 'drafted',
+    describe('hosted', () => {
+      beforeEach(() => {
+        runtime.cloud = true;
       });
-      expect(youtubeService.postCommentReply).not.toHaveBeenCalled();
+      afterEach(() => {
+        runtime.cloud = false;
+      });
+
+      function asMember(
+        context: ReturnType<typeof createContext>,
+        brandIds: string[],
+      ) {
+        context.prisma.member.findFirst.mockResolvedValue({
+          brands: brandIds.map((id) => ({ id })),
+          role: { key: MemberRole.CREATOR },
+        });
+      }
+
+      it('sends for a run whose person is assigned the brand', async () => {
+        const context = createContext();
+        asMember(context, ['brand-1']);
+        const inbound = await ingestComment(context.service);
+
+        const result = await replyAsWorkflow(
+          context.service,
+          inbound.conversationId,
+          reply(),
+        );
+
+        expect(result.status).toBe('sent');
+        expect(context.instagramService.replyToComment).toHaveBeenCalledOnce();
+      });
+
+      it('sends nothing for a run whose person is not assigned the brand', async () => {
+        const context = createContext();
+        asMember(context, ['brand-2']);
+        const inbound = await ingestComment(context.service);
+
+        await expect(
+          replyAsWorkflow(context.service, inbound.conversationId, reply()),
+        ).rejects.toThrow(ForbiddenException);
+        expect(context.instagramService.replyToComment).not.toHaveBeenCalled();
+      });
     });
 
     it('drafts the reply when Auto-send is off', async () => {
       const { instagramService, service } = createContext();
-      const inbound = await ingestComment(service, {
-        platform: Platform.INSTAGRAM,
-      });
+      const inbound = await ingestComment(service);
 
       const result = await replyAsWorkflow(
         service,
@@ -4260,7 +5069,7 @@ describe('SocialInboxService', () => {
     });
 
     it('answers a commenter once per post, across their comments', async () => {
-      const { service, youtubeService } = createContext();
+      const { service, instagramService } = createContext();
       const first = await ingestComment(service, { commentId: 'comment-1' });
       const second = await ingestComment(service, { commentId: 'comment-2' });
 
@@ -4275,11 +5084,11 @@ describe('SocialInboxService', () => {
       );
 
       expect(repeat).toEqual({ reason: 'already_replied', status: 'skipped' });
-      expect(youtubeService.postCommentReply).toHaveBeenCalledOnce();
+      expect(instagramService.replyToComment).toHaveBeenCalledOnce();
     });
 
     it('checks earlier answers with one bounded query through the conversation relation', async () => {
-      const { prisma, service, youtubeService } = createContext();
+      const { prisma, service, instagramService } = createContext();
       const first = await ingestComment(service, { commentId: 'comment-1' });
       await replyAsWorkflow(service, first.conversationId, reply());
       for (const commentId of ['comment-2', 'comment-3', 'comment-4']) {
@@ -4296,7 +5105,7 @@ describe('SocialInboxService', () => {
       );
 
       expect(repeat).toEqual({ reason: 'already_replied', status: 'skipped' });
-      expect(youtubeService.postCommentReply).toHaveBeenCalledOnce();
+      expect(instagramService.replyToComment).toHaveBeenCalledOnce();
       expect(prisma.socialConversation.findMany).not.toHaveBeenCalled();
       expect(prisma.socialMessage.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -4317,7 +5126,7 @@ describe('SocialInboxService', () => {
     });
 
     it('still answers the same commenter on another post, and another commenter on this one', async () => {
-      const { service, youtubeService } = createContext();
+      const { service, instagramService } = createContext();
       const first = await ingestComment(service, { commentId: 'comment-1' });
       const otherPost = await ingestComment(service, {
         commentId: 'comment-2',
@@ -4343,11 +5152,11 @@ describe('SocialInboxService', () => {
       ];
 
       expect(results.map((result) => result.status)).toEqual(['sent', 'sent']);
-      expect(youtubeService.postCommentReply).toHaveBeenCalledTimes(3);
+      expect(instagramService.replyToComment).toHaveBeenCalledTimes(3);
     });
 
     it('lets a retry of the same step finish instead of skipping it', async () => {
-      const { service, youtubeService } = createContext();
+      const { service, instagramService } = createContext();
       const inbound = await ingestComment(service);
 
       await replyAsWorkflow(service, inbound.conversationId, reply());
@@ -4358,11 +5167,11 @@ describe('SocialInboxService', () => {
       );
 
       expect(retry.status).toBe('sent');
-      expect(youtubeService.postCommentReply).toHaveBeenCalledOnce();
+      expect(instagramService.replyToComment).toHaveBeenCalledOnce();
     });
 
     it('skips a reply while another step holds the commenter claim', async () => {
-      const { cacheService, service, youtubeService } = createContext();
+      const { cacheService, service, instagramService } = createContext();
       const inbound = await ingestComment(service);
       cacheService.acquireOwnedClaim.mockResolvedValueOnce('duplicate');
 
@@ -4376,14 +5185,14 @@ describe('SocialInboxService', () => {
         reason: 'reply_in_progress',
         status: 'skipped',
       });
-      expect(youtubeService.postCommentReply).not.toHaveBeenCalled();
+      expect(instagramService.replyToComment).not.toHaveBeenCalled();
       expect(cacheService.releaseOwnedClaim).not.toHaveBeenCalled();
     });
 
     it('releases the claim it took, even when the send fails', async () => {
-      const { cacheService, service, youtubeService } = createContext();
+      const { cacheService, service, instagramService } = createContext();
       const inbound = await ingestComment(service);
-      youtubeService.postCommentReply.mockRejectedValueOnce(
+      instagramService.replyToComment.mockRejectedValueOnce(
         new Error('quota exceeded'),
       );
 
@@ -4395,7 +5204,10 @@ describe('SocialInboxService', () => {
 
     it('finds the conversation a YouTube comment was filed in, only for its tenant', async () => {
       const { service } = createContext();
-      const inbound = await ingestComment(service, { commentId: 'comment-9' });
+      const inbound = await ingestComment(service, {
+        commentId: 'comment-9',
+        platform: Platform.YOUTUBE,
+      });
 
       await expect(
         service.findCommentConversationId(scope, Platform.YOUTUBE, 'comment-9'),
@@ -4455,9 +5267,9 @@ describe('SocialInboxService', () => {
           url: 'https://www.linkedin.com/feed/update/urn:li:share:123',
         },
       ]);
-      context.linkedInService.listPostComments.mockResolvedValue(
-        recordedComments,
-      );
+      context.linkedInService.listPostComments.mockResolvedValue({
+        comments: recordedComments,
+      });
     }
 
     it('normalizes recorded LinkedIn comments through the shared ingest path', async () => {
@@ -4481,7 +5293,7 @@ describe('SocialInboxService', () => {
         where: expect.objectContaining({
           isConnected: true,
           organizationId: 'org-1',
-          platform: PrismaCredentialPlatform.LINKEDIN,
+          platform: CredentialPlatform.LINKEDIN,
         }),
       });
     });

@@ -173,7 +173,7 @@ describe('DeskLightTableView', () => {
 
   it('localizes the untitled fallback and selection label without changing selection behavior', () => {
     mocks.isPseudo = true;
-    const translate = translateFromPseudoCatalog('common.trends.card');
+    const translate = translateFromPseudoCatalog('pages.discoveryTrends.card');
     const item = buildItem({ title: '', text: '', trendTopic: '' });
     const props = renderView({ items: [item] });
     expect(screen.getByText(translate('untitled'))).toBeVisible();
@@ -230,6 +230,22 @@ describe('DeskLightTableView', () => {
     ).toBeVisible();
     expect(card.queryByRole('img')).toBeNull();
     expect(card.queryByText('0/h')).toBeNull();
+  });
+
+  it('names the platform properly when a post has no author', () => {
+    renderView({
+      items: [
+        buildItem({
+          authorHandle: undefined,
+          key: 'trend:no-author',
+          platform: 'tiktok',
+        }),
+      ],
+    });
+
+    const card = within(screen.getByTestId('desk-light-card-trend:no-author'));
+    expect(card.getAllByText('TikTok')[0]).toBeVisible();
+    expect(card.queryByText('tiktok')).toBeNull();
   });
 
   it('shows an image post as media with its caption', () => {

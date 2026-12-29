@@ -33,6 +33,7 @@ import type {
   WebhookSecretResponse,
   WorkflowActionContext,
   WorkflowCreditsEstimate,
+  WorkflowCreditsEstimateOptions,
   WorkflowScheduleInput,
   WorkflowSummary,
   WorkflowTemplate,
@@ -385,7 +386,7 @@ export class WorkflowApiService extends HTTPBaseService {
     try {
       const execBaseURL = `${EnvironmentService.apiEndpoint}${API_ENDPOINTS.WORKFLOW_EXECUTIONS}`;
       const response = await this.instance.get<unknown>(execBaseURL, {
-        params,
+        params: { ...params, view: 'list' },
       });
 
       if (this.isJsonApiDocument(response.data)) {
@@ -436,14 +437,29 @@ export class WorkflowApiService extends HTTPBaseService {
     }
   }
 
-  /** What running this workflow now is expected to cost. */
+  /** What running this workflow now, or a saved run again, is expected to cost. */
   async getCreditsEstimate(
     workflowId: string,
+    {
+      inputValues,
+      nodeIds,
+      runId,
+      signal,
+    }: WorkflowCreditsEstimateOptions = {},
   ): Promise<WorkflowCreditsEstimate> {
     try {
-      const response = await this.instance.get<{
-        data: WorkflowCreditsEstimate;
-      }>(`/${workflowId}/credits-estimate`);
+      const path = `/${workflowId}/credits-estimate`;
+      const response =
+        inputValues || nodeIds
+          ? await this.instance.post<{ data: WorkflowCreditsEstimate }>(
+              path,
+              { inputValues, selectedNodeIds: nodeIds },
+              { signal },
+            )
+          : await this.instance.get<{ data: WorkflowCreditsEstimate }>(path, {
+              params: { runId },
+              signal,
+            });
       return response.data.data;
     } catch (error) {
       logger.error('Failed to estimate workflow credits', {

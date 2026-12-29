@@ -318,6 +318,10 @@ async function planMemberAdd(
 ): Promise<WritePlan> {
   const email = requiredString(args, 'email').toLowerCase();
   const roleKey = args.roleKey === 'member' ? 'member' : 'admin';
+  const brandIds = Array.isArray(args.brandIds)
+    ? args.brandIds.filter((id): id is string => typeof id === 'string')
+    : [];
+  const brands = brandIds.length > 0 ? { brandIds } : {};
   const members = await client.listMembers(organizationId);
   const existing = members.find(
     (member) => String(member.email ?? '').toLowerCase() === email,
@@ -332,9 +336,11 @@ async function planMemberAdd(
         ...(typeof args.lastName === 'string'
           ? { lastName: args.lastName }
           : {}),
+        ...brands,
         roleKey,
       }),
     preview: {
+      ...brands,
       email,
       effect: existing
         ? `Already a member (${String(existing.roleKey)}); their role becomes ${roleKey} and they are reactivated`

@@ -15,6 +15,7 @@ import { ReplicateService } from '@api/services/integrations/replicate/services/
 import { MediaVendorCostLedgerService } from '@api/services/media-vendor-cost/media-vendor-cost-ledger.service';
 import type { BrandVisionModelKind } from '@genfeedai/contracts/constants';
 import type { IBrandVisionModelOption } from '@genfeedai/contracts/interfaces';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { getErrorMessage } from '@libs/utils/error/get-error-message.util';
@@ -42,9 +43,6 @@ const OCR_COST_CATEGORY = 'brand-validation-ocr';
 const DETECT_COST_CATEGORY = 'brand-validation-vision';
 /** Lowest confidence asked of the detector; callers apply their own, higher bar. */
 const DETECT_QUERY_THRESHOLD = 0.1;
-
-const delay = (milliseconds: number) =>
-  new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
 
 const PYTHON_SIMPLE_ESCAPES: Record<string, string> = {
   '"': '"',
@@ -369,7 +367,7 @@ export class BrandReplicateVisionProvider implements BrandVisionProvider {
           if (cancelled) prediction = cancelled;
           throw new Error('brand_vision_timeout');
         }
-        await delay(POLL_INTERVAL_MS);
+        await sleep(POLL_INTERVAL_MS);
         prediction = await client.predictions.get(prediction.id);
       }
       if (prediction.status !== 'succeeded')

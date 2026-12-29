@@ -7,6 +7,7 @@ import type { ChannelDispatchInput } from '@api/services/activity-recording/acti
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { runWithBrandLimit } from '@libs/prisma/brand-limit.context';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { ConflictException, GoneException } from '@nestjs/common';
 
@@ -34,6 +35,7 @@ interface MockPrisma {
     updateMany: MockFn;
   };
   member: {
+    count: MockFn;
     create: MockFn;
     findFirst: MockFn;
     update: MockFn;
@@ -154,7 +156,10 @@ function buildPrisma(): MockPrisma {
       findFirst: vi.fn().mockResolvedValue({ id: 'brand_default_123' }),
       findMany: vi.fn().mockResolvedValue([]),
     },
-    $queryRaw: vi.fn(),
+    // The hosted seat check reads the plan here: one with free seats.
+    $queryRaw: vi
+      .fn()
+      .mockResolvedValue([{ seatsLimit: 5, subscriptionTier: 'pro' }]),
     $transaction: vi.fn(),
     invitation: {
       count: vi.fn(),
@@ -166,6 +171,7 @@ function buildPrisma(): MockPrisma {
       updateMany: vi.fn(),
     },
     member: {
+      count: vi.fn().mockResolvedValue(1),
       create: vi.fn(),
       findFirst: vi.fn(),
       update: vi.fn(),
@@ -347,6 +353,183 @@ describe('InvitationService', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.clearAllMocks();
+    vi.unstubAllEnvs();
+  });
+
+  describe('invitations without a brand', () => {
+    function buildHosted(invitation: Partial<InvitationRow> = {}) {
+      vi.stubEnv('GENFEED_CLOUD', 'true');
+      const built = buildService();
+      const { prisma } = built;
+      prisma.organization.findFirst.mockResolvedValue({
+        id: orgId,
+        label: 'Acme',
+      });
+      prisma.user.findFirst.mockResolvedValue(null);
+      prisma.invitation.updateMany.mockResolvedValue({ count: 1 });
+      prisma.invitation.findFirst.mockResolvedValue(makeInvitation(invitation));
+      prisma.invitation.create.mockImplementation((args: unknown) =>
+        Promise.resolve(
+          makeInvitation((args as { data: Partial<InvitationRow> }).data),
+        ),
+      );
+      return built;
+    }
+
+    const create = (service: InvitationService, brandIds?: string[]) =>
+      service.createInvitation({
+        brandIds,
+        email: 'new@example.com',
+        invitedByUserId: userId,
+        organizationId: orgId,
+      });
+
+    const resend = (service: InvitationService, brandIds?: string[]) =>
+      service.resendInvitation({
+        brandIds,
+        invitationId: 'inv_123',
+        invitedByUserId: userId,
+        organizationId: orgId,
+      });
+
+    it.each(['member', 'user', 'creator', 'analytics'])(
+      'is refused for the %s role',
+      async (key) => {
+        const { notificationsService, prisma, service } = buildHosted();
+        prisma.role.findFirst.mockResolvedValue({ id: roleId, key });
+
+        await expect(create(service)).rejects.toMatchObject({
+          response: { detail: 'Pick at least one brand for this role' },
+          status: 400,
+        });
+        expect(prisma.invitation.create).not.toHaveBeenCalled();
+        expect(notificationsService.sendEmail).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(['owner', 'admin'])(
+      'is sent for the %s role, which reaches every brand',
+      async (key) => {
+        const { prisma, service } = buildHosted();
+        prisma.role.findFirst.mockResolvedValue({ id: roleId, key });
+
+        await expect(create(service)).resolves.toMatchObject({ roleKey: key });
+      },
+    );
+
+    it('is sent while the organization has no brand to give', async () => {
+      const { prisma, service } = buildHosted();
+      prisma.role.findFirst.mockResolvedValue({ id: roleId, key: 'user' });
+      prisma.brand.findFirst.mockResolvedValue(null);
+
+      await expect(create(service)).resolves.toMatchObject({ brandIds: [] });
+    });
+
+    it('is sent when self-hosted, where assignments are ignored', async () => {
+      const { prisma, service } = buildHosted();
+      vi.stubEnv('GENFEED_CLOUD', 'false');
+      prisma.role.findFirst.mockResolvedValue({ id: roleId, key: 'user' });
+
+      await expect(create(service)).resolves.toMatchObject({ brandIds: [] });
+    });
+
+    it.each([
+      ['also gives another brand', ['brand_a', 'brand_b']],
+      ['gives every brand', []],
+    ])(
+      'is left alone by a caller limited to one brand when it %s',
+      async (_case, brandIds) => {
+        const { prisma, service } = buildHosted();
+        prisma.invitation.findFirst.mockResolvedValue(
+          makeInvitation({ brandIds }),
+        );
+        const limited = <T>(work: () => T) =>
+          runWithBrandLimit(['brand_a'], work);
+
+        await expect(
+          limited(() => service.revokeInvitation('inv_123', orgId)),
+        ).rejects.toThrow('Invitation not found');
+        await expect(limited(() => resend(service))).rejects.toThrow(
+          'Invitation not found',
+        );
+        expect(prisma.invitation.update).not.toHaveBeenCalled();
+        expect(prisma.invitation.updateMany).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([
+      ['also gives another brand', ['brand_a', 'brand_b']],
+      ['gives every brand', []],
+    ])(
+      'is not replaced by a caller limited to one brand when it %s',
+      async (_case, brandIds) => {
+        const { notificationsService, prisma, service } = buildHosted({
+          brandIds,
+        });
+        prisma.role.findFirst.mockResolvedValue({ id: roleId, key: 'user' });
+
+        await expect(
+          runWithBrandLimit(['brand_a'], () => create(service, ['brand_a'])),
+        ).rejects.toMatchObject({ status: 409 });
+        expect(prisma.invitation.updateMany).not.toHaveBeenCalled();
+        expect(prisma.invitation.create).not.toHaveBeenCalled();
+        expect(notificationsService.sendEmail).not.toHaveBeenCalled();
+      },
+    );
+
+    it('is replaced by a limited caller who has all of its brands', async () => {
+      const { prisma, service } = buildHosted({ brandIds: ['brand_a'] });
+      prisma.role.findFirst.mockResolvedValue({ id: roleId, key: 'user' });
+
+      await expect(
+        runWithBrandLimit(['brand_a'], () => create(service, ['brand_a'])),
+      ).resolves.toMatchObject({ brandIds: ['brand_a'] });
+      expect(prisma.invitation.updateMany).toHaveBeenCalled();
+    });
+
+    it('is replaced by an owner or admin whatever brands it gives', async () => {
+      const { prisma, service } = buildHosted({ brandIds: ['brand_b'] });
+      prisma.role.findFirst.mockResolvedValue({ id: roleId, key: 'user' });
+
+      await expect(create(service, ['brand_a'])).resolves.toMatchObject({
+        brandIds: ['brand_a'],
+      });
+    });
+
+    it('is not delivered again, and keeps its link', async () => {
+      const { notificationsService, prisma, service } = buildHosted();
+
+      await expect(resend(service)).rejects.toMatchObject({
+        response: {
+          detail:
+            'This invitation has no brand. Invite this person again and pick at least one.',
+        },
+        status: 400,
+      });
+      expect(prisma.invitation.updateMany).not.toHaveBeenCalled();
+      expect(notificationsService.sendEmail).not.toHaveBeenCalled();
+    });
+
+    it('takes the brands the caller supplies when resent', async () => {
+      const { prisma, service } = buildHosted();
+
+      await expect(resend(service, ['brand_a'])).resolves.toMatchObject({
+        brandIds: ['brand_a'],
+      });
+      expect(prisma.invitation.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ brandIds: ['brand_a'] }),
+        }),
+      );
+    });
+
+    it('keeps the brands it already grants when resent', async () => {
+      const { service } = buildHosted({ brandIds: ['brand_b'] });
+
+      await expect(resend(service, ['brand_a'])).resolves.toMatchObject({
+        brandIds: ['brand_b'],
+      });
+    });
   });
 
   describe('createInvitation', () => {
@@ -401,7 +584,7 @@ describe('InvitationService', () => {
         'new@example.com',
         "You're invited to Acme",
         expect.stringContaining(
-          'https://api.public.test/accept-invitation?token=',
+          'https://api.public.test/v1/accept-invitation?token=',
         ),
       );
       expect(result).toMatchObject({
@@ -443,6 +626,7 @@ describe('InvitationService', () => {
         id: orgId,
         label: 'Acme',
       });
+      prisma.brand.findMany.mockResolvedValue([{ id: 'brand_a' }]);
       prisma.user.findFirst.mockResolvedValue(null);
       prisma.invitation.updateMany
         .mockResolvedValueOnce({ count: 0 })
@@ -459,6 +643,7 @@ describe('InvitationService', () => {
 
       // A delivery failure must stay non-fatal — the invitation row is committed.
       const result = await service.createInvitation({
+        brandIds: ['brand_a'],
         email: 'invitee@example.com',
         invitedByUserId: userId,
         organizationId: orgId,
@@ -619,7 +804,7 @@ describe('InvitationService', () => {
     it('rotates delivery on the same invitation record', async () => {
       const { notificationsService, prisma, service } = buildService();
       prisma.invitation.findFirst.mockResolvedValue(
-        makeInvitation({ status: 'delivery-failed' }),
+        makeInvitation({ brandIds: ['brand_a'], status: 'delivery-failed' }),
       );
       prisma.organization.findFirst.mockResolvedValue({
         id: orgId,
@@ -671,7 +856,10 @@ describe('InvitationService', () => {
 
     it('restores the prior token and marks delivery failed when retry transport fails', async () => {
       const { notificationsService, prisma, service } = buildService();
-      const invitation = makeInvitation({ status: 'delivered' });
+      const invitation = makeInvitation({
+        brandIds: ['brand_a'],
+        status: 'delivered',
+      });
       prisma.invitation.findFirst.mockResolvedValue(invitation);
       prisma.organization.findFirst.mockResolvedValue({
         id: orgId,
@@ -909,6 +1097,7 @@ describe('InvitationService', () => {
         data: {
           emailVerified: true,
           isInvited: false,
+          isOnboardingCompleted: true,
           lastUsedOrganizationId: orgId,
         },
         where: { id: userId },
@@ -983,6 +1172,7 @@ describe('InvitationService', () => {
           email: 'new@example.com',
           emailVerified: true,
           isInvited: false,
+          isOnboardingCompleted: true,
           lastUsedOrganizationId: orgId,
         }),
       });
@@ -1184,6 +1374,7 @@ describe('InvitationService', () => {
         label: 'Acme',
       });
       prisma.user.findFirst.mockResolvedValue(null);
+      prisma.brand.findMany.mockResolvedValue([{ id: 'brand_a' }]);
 
       const rows: InvitationRow[] = [];
       const locks = new Map<string, Promise<void>>();
@@ -1258,6 +1449,7 @@ describe('InvitationService', () => {
       );
 
       const input = {
+        brandIds: ['brand_a'],
         email: 'new@example.com',
         invitedByUserId: userId,
         organizationId: orgId,

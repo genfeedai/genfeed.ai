@@ -1,3 +1,4 @@
+import { buildWorkflowOutcomeActivity } from '@api/services/notifications/workflow-notifications/workflow-outcome-activity';
 import {
   buildHiddenSystemWorkflowMetadata,
   HIDDEN_SYSTEM_WORKFLOW_SOURCE_TYPE,
@@ -74,5 +75,80 @@ describe('workflow outcome classification', () => {
         metadata: { ...metadata, source: 'interactive' },
       }),
     ).not.toHaveProperty('summary');
+  });
+
+  it('tells the person a paused schedule ran for and the owner, not the author', () => {
+    const outcome = (isSchedulePause?: boolean) =>
+      buildWorkflowOutcomeActivity(
+        buildWorkflowOutcomeInput(
+          {
+            organizationId: 'org',
+            userId: 'member',
+            workflowId: 'workflow',
+            startedAt: null,
+            estimatedDurationMs: null,
+            retentionPolicy: null,
+            trigger: 'scheduled',
+            workflow: { label: 'Morning post', metadata: {}, userId: 'author' },
+          },
+          'run',
+          new Date(),
+          null,
+          'The schedule was paused',
+          undefined,
+          isSchedulePause,
+        ),
+      );
+
+    expect(outcome(true)).toMatchObject({
+      alert: {
+        isOwnerAlerted: true,
+        payload: {
+          error: 'The schedule was paused',
+          workflowLabel: 'Morning post',
+        },
+      },
+      userId: 'member',
+      value: 'The schedule was paused',
+    });
+    expect(outcome()).toMatchObject({
+      alert: { isOwnerAlerted: false },
+      userId: 'author',
+      value: 'Morning post',
+    });
+  });
+
+  it('shows a stand-in’s failed run as the owner’s, in hidden workflows only (#14652)', () => {
+    const outcome = (workflowMetadata: unknown) =>
+      buildWorkflowOutcomeInput(
+        {
+          organizationId: 'org',
+          userId: 'stand-in',
+          workflowId: 'workflow',
+          startedAt: null,
+          estimatedDurationMs: null,
+          retentionPolicy: null,
+          trigger: 'scheduled',
+          workflow: {
+            label: 'Analytics',
+            metadata: workflowMetadata,
+            userId: 'author',
+          },
+        },
+        'run',
+        new Date(),
+        null,
+        'The platform refused',
+        { metadata: { actingForOwnerUserId: 'owner' } },
+      );
+
+    expect(outcome(hidden)).toMatchObject({
+      actorUserId: 'owner',
+      workflowOwnerUserId: 'owner',
+    });
+    expect(outcome({})).toMatchObject({
+      actorUserId: 'stand-in',
+      workflowOwnerUserId: 'author',
+    });
   });
 });

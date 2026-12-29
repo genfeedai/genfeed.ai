@@ -1,5 +1,6 @@
 import { AgentInputRequestOverlay } from '@genfeedai/agent/components/AgentInputRequestOverlay';
 import type { AgentInputRequest } from '@genfeedai/agent/models/agent-chat.model';
+import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
 import {
   act,
   fireEvent,
@@ -95,6 +96,16 @@ describe('AgentInputRequestOverlay', () => {
 
     expect(container.firstChild).not.toHaveClass('absolute');
     expect(screen.getByText('Choose one')).toBeInTheDocument();
+  });
+
+  it('shows option text as the agent wrote it', () => {
+    render(
+      <AgentInputRequestOverlay onSubmit={vi.fn()} request={makeRequest()} />,
+    );
+
+    expect(screen.getByRole('button', { name: /Hybrid/ })).not.toHaveClass(
+      'capitalize',
+    );
   });
 
   it('submits the selected option immediately', () => {
@@ -363,7 +374,7 @@ describe('AgentInputRequestOverlay docked above the prompt bar', () => {
     expect(screen.getByRole('textbox')).toBeInTheDocument();
   });
 
-  it('renders a layered bg-card drawer that collapses into a one-line preview and expands back', () => {
+  it('collapses into a one-line preview and expands back', () => {
     render(
       <AgentInputRequestOverlay
         onSubmit={vi.fn()}
@@ -372,8 +383,6 @@ describe('AgentInputRequestOverlay docked above the prompt bar', () => {
       />,
     );
 
-    const drawer = screen.getByTestId('agent-input-request-drawer');
-    expect(drawer.firstElementChild).toHaveClass('bg-card');
     expect(screen.getByText('Hybrid')).toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId('agent-input-request-toggle'));
@@ -538,5 +547,29 @@ describe('AgentInputRequestOverlay docked above the prompt bar', () => {
       }),
     );
     expect(onDismiss).toHaveBeenCalledWith('input-request-1');
+  });
+
+  it('says a refused answer was not saved until the next try, on its question only', () => {
+    const message = 'Your answer was not saved. Try again.';
+    const { setRefusedInputRequestId } = useAgentChatStore.getState();
+    act(() => setRefusedInputRequestId('input-request-1'));
+    const { rerender } = render(
+      <AgentInputRequestOverlay onSubmit={vi.fn()} request={makeRequest()} />,
+    );
+    expect(screen.getByText(message)).toBeVisible();
+
+    rerender(
+      <AgentInputRequestOverlay
+        onSubmit={vi.fn()}
+        request={makeRequest({ inputRequestId: 'input-request-2' })}
+      />,
+    );
+    expect(screen.queryByText(message)).toBeNull();
+
+    rerender(
+      <AgentInputRequestOverlay onSubmit={vi.fn()} request={makeRequest()} />,
+    );
+    act(() => setRefusedInputRequestId(null));
+    expect(screen.queryByText(message)).toBeNull();
   });
 });

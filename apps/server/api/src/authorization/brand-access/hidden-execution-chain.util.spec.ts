@@ -12,6 +12,7 @@ import {
   validateHiddenExecutionChain,
 } from '@api/authorization/brand-access/hidden-execution-chain.util';
 import { SYSTEM_WORKFLOW_PRINCIPAL_ID } from '@api/collections/workflows/system-workflow.contract';
+import { CONTENT_LOOP_AUTOPILOT_WORKFLOW_TEMPLATES } from '@api/collections/workflows/templates/content-loop-autopilot-workflows.template';
 import type { Prisma } from '@genfeedai/prisma';
 import { ForbiddenException, Logger } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -671,7 +672,10 @@ describe('hidden single-child execution authority', () => {
               data: {
                 config: {
                   actionId: 'workflow.run-child',
-                  childWorkflowId: 'child',
+                  parameters: { childWorkflowId: 'child' } as Record<
+                    string,
+                    unknown
+                  >,
                 },
               },
             },
@@ -698,6 +702,49 @@ describe('hidden single-child execution authority', () => {
       validateHiddenExecutionChain(tx, ref(child), rule),
     ).resolves.toEqual({ actor: undefined, holder: { organizationId: 'org' } });
     expect(findDiscovery).not.toHaveBeenCalled();
+  });
+  it('admits the winners child of the graph the autopilot template really saves', async () => {
+    const [template] = CONTENT_LOOP_AUTOPILOT_WORKFLOW_TEMPLATES;
+    const parent = {
+      ...hiddenExecutionRow({
+        id: 'root',
+        canonicalId: template.id,
+        metadata: { source: 'platform-schedule' },
+      }),
+      workflowVersion: {
+        ...hiddenExecutionRow({ id: 'root' }).workflowVersion,
+        graph: { edges: template.edges, nodes: template.nodes },
+      },
+    };
+    const child = {
+      ...hiddenExecutionRow({
+        id: 'child',
+        canonicalId: 'harness.winners.promote',
+        metadata: {
+          parentExecutionId: 'root',
+          parentNodeId: 'promoteHarnessWinners',
+          parentWorkflowId: 'workflow-root',
+          source: 'workflow.run-child:root:promoteHarnessWinners',
+        },
+      }),
+      trigger: 'api',
+    };
+    const { tx } = harness([parent, child]);
+    await expect(
+      validateHiddenExecutionChain(tx, ref(child), {
+        matches: (id) => id === 'harness.winners.promote',
+        parents: [
+          {
+            kind: 'hidden-single-child',
+            nodeId: (id) => id === 'promoteHarnessWinners',
+            rule: {
+              matches: (id) => id === 'content-loop-autopilot',
+              rootSources: ['platform-schedule'],
+            },
+          },
+        ],
+      }),
+    ).resolves.toEqual({ actor: undefined, holder: {} });
   });
   it.each([
     [
@@ -727,7 +774,7 @@ describe('hidden single-child execution authority', () => {
     [
       'wrong child',
       (rows: ReturnType<typeof singleChildRows>) => {
-        rows.parent.workflowVersion.graph.nodes[0].data.config.childWorkflowId =
+        rows.parent.workflowVersion.graph.nodes[0].data.config.parameters.childWorkflowId =
           'other';
       },
     ],
@@ -736,6 +783,13 @@ describe('hidden single-child execution authority', () => {
       (rows: ReturnType<typeof singleChildRows>) => {
         rows.parent.workflowVersion.graph.nodes[0].data.config.actionId =
           'other';
+      },
+    ],
+    [
+      'an extra parameter beside the child id',
+      (rows: ReturnType<typeof singleChildRows>) => {
+        rows.parent.workflowVersion.graph.nodes[0].data.config.parameters.brandId =
+          'brand';
       },
     ],
     [

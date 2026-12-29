@@ -1,9 +1,10 @@
 'use client';
 
-import { CardTone } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant, CardTone } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import Card from '@ui/card/Card';
+import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { useTranslations } from 'next-intl';
 import { memo } from 'react';
@@ -32,6 +33,7 @@ const InsightsOverview = memo(function InsightsOverview({
     unavailableReason,
     markInsightRead,
     dismissInsight,
+    refresh,
   } = useInsights({
     brandId,
     enabled: !!propBrandId || pageScope !== 'org',
@@ -47,8 +49,14 @@ const InsightsOverview = memo(function InsightsOverview({
               {translate('analyticsInsightsUnavailable')}
             </InlineMessage>
             <InlineMessage role="none" tone="muted">
-              {unavailableReason || 'Provider data is unavailable right now.'}
+              {unavailableReason}
             </InlineMessage>
+            <Button
+              label={translate('retry')}
+              onClick={() => void refresh()}
+              size={ButtonSize.SM}
+              variant={ButtonVariant.SECONDARY}
+            />
           </div>
         </Card>
       ) : null}

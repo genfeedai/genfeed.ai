@@ -3,6 +3,7 @@ import type {
   ProviderType,
   WorkflowInterface,
 } from '@genfeedai/contracts/types';
+import type { ComponentType } from 'react';
 import type { ApplyEditOperations } from '../stores/workflow/slices/types';
 import type { WorkflowPersistenceService } from '../stores/workflow/types';
 
@@ -112,7 +113,30 @@ export interface SettingsSyncService {
   push: (settings: SyncableSettings) => Promise<void>;
 }
 
+/** A run the editor is about to start. */
+export interface WorkflowUIRunRequest {
+  inputValues: Record<string, unknown>;
+  /** Run only these steps. Left out for the whole workflow. */
+  nodeIds?: string[];
+  /** How many times the workflow runs on this one answer. */
+  runs: number;
+  workflowId: string;
+}
+
+/** Asks the operator before a run spends credits. Resolves to their answer. */
+export type ConfirmWorkflowUIRun = (
+  request: WorkflowUIRunRequest,
+) => Promise<boolean>;
+
+export interface WorkflowUIStepPriceProps {
+  nodeId: string;
+}
+
 export interface WorkflowUIConfig {
+  /** Price of one step, shown next to the button that runs it alone. */
+  StepPrice?: ComponentType<WorkflowUIStepPriceProps>;
+  /** Asked before a canvas run starts. Runs start unasked when omitted. */
+  confirmRun?: ConfirmWorkflowUIRun;
   /** For context menu — set workflow thumbnail */
   workflowsApi?: WorkflowsApiService;
   /** Execution-store error reporting (SSE failures, failed runs). No-op if omitted. */

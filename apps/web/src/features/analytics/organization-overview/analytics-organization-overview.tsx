@@ -1,6 +1,10 @@
 'use client';
 import { useAnalyticsContext } from '@contexts/analytics/analytics-context';
-import { AnalyticsMetric, PageScope } from '@genfeedai/contracts';
+import {
+  AnalyticsMetric,
+  ButtonVariant,
+  PageScope,
+} from '@genfeedai/contracts';
 import { APP_ROUTES, ITEMS_PER_PAGE } from '@genfeedai/contracts/constants';
 import {
   formatCompactNumberIntl,
@@ -13,7 +17,7 @@ import {
   isCollectionFetchReady,
   useCollectionScope,
 } from '@hooks/navigation/use-collection-scope/use-collection-scope';
-import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import type {
   BrandPerformanceData,
   IBrandWithStats,
@@ -63,12 +67,15 @@ const PlatformBreakdownChart = dynamic(
 export interface AnalyticsOrganizationOverviewProps {
   organizationId?: string;
   basePath?: string;
+  /** Off where no sidebar can show a brand's summary; a row then opens its page. */
+  hasBrandSidebar?: boolean;
 }
 
 interface OrganizationMetricCard {
   analyticsMetric?: 'posts' | 'views';
   label: string;
   trend?: number;
+  unavailableLabel?: string;
   value: string;
 }
 
@@ -100,11 +107,12 @@ function OrganizationMetricStrip({
       analyticsMetric: 'views',
       label: isFiltered ? reporting('measuredViews') : translate('totalViews'),
       trend: analytics?.viewsGrowth ?? undefined,
-      value:
+      value: formatCompactNumberIntl(analytics?.totalViews),
+      unavailableLabel:
         analytics?.viewDestinations === 0 &&
         (analytics?.eligibleDestinations ?? 0) > 0
           ? reporting('unavailable')
-          : formatCompactNumberIntl(analytics?.totalViews),
+          : undefined,
     },
     {
       label: translate('totalMembers'),
@@ -133,6 +141,7 @@ function OrganizationMetricStrip({
         action={{
           label: translate('createYourFirstBrand'),
           onClick: () => router.push(APP_ROUTES.ONBOARDING.BRAND),
+          variant: ButtonVariant.DEFAULT,
         }}
       />
     );
@@ -150,6 +159,7 @@ function OrganizationMetricStrip({
               isLoading={isLoading}
               label={metric.label}
               trend={metric.trend}
+              unavailableLabel={metric.unavailableLabel}
               value={metric.value}
             />
           ))}
@@ -160,6 +170,7 @@ function OrganizationMetricStrip({
 
 export default function AnalyticsOrganizationOverview({
   basePath = APP_ROUTES.ANALYTICS.ROOT,
+  hasBrandSidebar = true,
   organizationId: organizationIdProp,
 }: AnalyticsOrganizationOverviewProps) {
   const translate = useTranslations('pages.analytics.organizationOverview');
@@ -167,7 +178,7 @@ export default function AnalyticsOrganizationOverview({
   const { isSignedIn } = useAuthIdentity();
   const router = useRouter();
   const translateCharts = useTranslations('ui.analyticsCharts');
-  const { orgHref } = useOrgUrl();
+  const settingsHref = useSettingsHref();
   const scope = useCollectionScope();
   const organizationId = organizationIdProp ?? scope.organizationId;
   // The brand context resolves the org id asynchronously. Fetching before it
@@ -274,7 +285,7 @@ export default function AnalyticsOrganizationOverview({
     ? undefined
     : {
         label: translateCharts('connectAccounts'),
-        onClick: () => router.push(orgHref(APP_ROUTES.SETTINGS.BRANDS)),
+        onClick: () => router.push(settingsHref(APP_ROUTES.SETTINGS.BRANDS)),
       };
 
   const brandChartData: BrandPerformanceData[] = brandsData.map((brand) => ({
@@ -346,18 +357,22 @@ export default function AnalyticsOrganizationOverview({
             href: `${basePath}/brands/${brand.id}`,
             label: `Open ${brand.name} analytics`,
           })}
-          rowSidebar={{
-            getId: (brand) => brand.id,
-            getSubtitle: (brand) => brand.organizationName,
-            getTitle: (brand) => brand.name,
-            kind: 'brand',
-            render: (brand) => (
-              <AnalyticsBrandSummary
-                brand={brand}
-                openHref={`${basePath}/brands/${brand.id}`}
-              />
-            ),
-          }}
+          rowSidebar={
+            hasBrandSidebar
+              ? {
+                  getId: (brand) => brand.id,
+                  getSubtitle: (brand) => brand.organizationName,
+                  getTitle: (brand) => brand.name,
+                  kind: 'brand',
+                  render: (brand) => (
+                    <AnalyticsBrandSummary
+                      brand={brand}
+                      openHref={`${basePath}/brands/${brand.id}`}
+                    />
+                  ),
+                }
+              : undefined
+          }
           columns={[
             {
               header: translate('brand'),

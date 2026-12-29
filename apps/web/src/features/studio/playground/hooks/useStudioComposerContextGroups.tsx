@@ -1,7 +1,7 @@
 'use client';
 
 import type { StudioPlaygroundJob } from '@genfeedai/contracts/interfaces/studio/studio-playground.interface';
-import { ImageIcon, ImagePlus, Sparkles, Video } from 'lucide-react';
+import { ImageIcon, ImagePlus, Repeat2, Video } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 import type { useStudioAssetActions } from '@/features/studio/playground/hooks/useStudioAssetActions';
@@ -46,6 +46,7 @@ export function useStudioComposerContextGroups({
   const translateInspectorActions = useTranslations(
     'common.videoCreativeActions.inspector',
   );
+  const untitledLabel = useTranslations('ui.assetLabel')('untitled');
   return useMemo(() => {
     const selection: PromptBarContextItem[] = [];
     if (selectedJob && !isFocusedPreview) {
@@ -55,7 +56,7 @@ export function useStudioComposerContextGroups({
         icon: <ImageIcon className="size-3.5" />,
         id: `selected-${selectedJob.id}`,
         isIconOnly: Boolean(mention?.thumbnailUrl && isImage),
-        label: studioAssetAccessibleLabel(selectedJob),
+        label: studioAssetAccessibleLabel(selectedJob, untitledLabel),
         onRemove: handleCloseInspector,
         onSelect: handleOpenFocusedPreview,
         removeLabel: translate('composerContext.clearSelection'),
@@ -65,7 +66,7 @@ export function useStudioComposerContextGroups({
         const ingredient = selectedJob.ingredient;
         selection.push(
           {
-            icon: <Sparkles className="size-3.5" />,
+            icon: <Repeat2 className="size-3.5" />,
             id: 'variation',
             label: translateInspectorActions('createVariation'),
             onSelect: () => handleRemixJob(selectedJob),
@@ -98,11 +99,11 @@ export function useStudioComposerContextGroups({
             .slice(0, COMPOSER_RECENT_LIMIT)
             .map(({ job, thumbnailUrl }) => ({
               ariaLabel: translate('composerContext.moreLikeAria', {
-                name: studioAssetAccessibleLabel(job),
+                name: studioAssetAccessibleLabel(job, untitledLabel),
               }),
               id: `recent-${job.id}`,
               isIconOnly: true,
-              label: studioAssetAccessibleLabel(job),
+              label: studioAssetAccessibleLabel(job, untitledLabel),
               onSelect: () => handleRemixJob(job),
               thumbnailUrl,
             }))
@@ -129,6 +130,7 @@ export function useStudioComposerContextGroups({
     translate,
     translateInspectorActions,
     type,
+    untitledLabel,
     visibleJobs,
   ]);
 }

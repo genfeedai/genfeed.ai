@@ -1,4 +1,5 @@
 import { getArticleResource } from '@data/article-resources.data';
+import { brandAvatarSrc } from '@data/brand-avatar';
 import { ArticleCategory, CardPadding } from '@genfeedai/contracts';
 import {
   creatorArticlePath,
@@ -16,7 +17,6 @@ import {
   YoutubeIcon,
 } from '@genfeedai/helpers/ui/icons/brands';
 import { buildAgentPromptHref } from '@genfeedai/utils/url/desktop-loop-url.util';
-import { cdnAsset } from '@helpers/media/cdn/cdn.helper';
 import { metadata } from '@helpers/media/metadata/metadata.helper';
 import type { Article } from '@models/content/article.model';
 import type { Brand } from '@models/organization/brand.model';
@@ -25,7 +25,6 @@ import { EnvironmentService } from '@services/core/environment.service';
 import Card from '@ui/card/Card';
 import { Alert } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
-import { BrandAvatar } from '@ui/primitives/brand-avatar';
 import { Heading } from '@ui/typography/heading';
 import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
@@ -41,6 +40,7 @@ import Link from 'next/link';
 import { resolvePublicArticleAuthor } from './article-author';
 import ArticleContent from './article-content';
 import ArticleOutline from './article-outline';
+import ArticlePublisherAvatar from './article-publisher-avatar';
 import ArticleResource from './article-resource';
 import { buildArticleSections } from './article-sections';
 import GatedArticleBody from './gated-article-body';
@@ -140,9 +140,6 @@ export function ArticleAbout({
     (isGenfeed
       ? metadata.description
       : `Explore more articles and updates published by ${label}.`);
-  const logoUrl =
-    brand?.logoUrl ||
-    (isGenfeed ? cdnAsset('/assets/branding/logo.jpg') : undefined);
   const socialLinks: readonly AboutSocialLink[] = isGenfeed
     ? GENFEED_SOCIAL_LINKS
     : [
@@ -160,11 +157,11 @@ export function ArticleAbout({
   return (
     <Card actions={actions} padding={CardPadding.XL}>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-        <BrandAvatar
-          alt={`${label} logo`}
+        <ArticlePublisherAvatar
+          isGenfeed={isGenfeed}
+          logoUrl={brandAvatarSrc(brand)}
           name={label}
           size="xl"
-          src={logoUrl}
         />
         <div className="min-w-0 flex-1 space-y-3">
           <Heading as="h2" className="md:text-lg" size="md">
@@ -306,16 +303,11 @@ export default function ArticleDetail({
                 className="flex min-w-0 items-center gap-3"
                 href={creatorProfilePath(handle)}
               >
-                <BrandAvatar
-                  alt={`${brandLabel} logo`}
+                <ArticlePublisherAvatar
+                  isGenfeed={handle === GENFEED_BRAND_HANDLE}
+                  logoUrl={brandAvatarSrc(brand)}
                   name={brandLabel}
                   size="md"
-                  src={
-                    brand?.logoUrl ||
-                    (handle === GENFEED_BRAND_HANDLE
-                      ? cdnAsset('/assets/branding/logo.jpg')
-                      : undefined)
-                  }
                 />
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-semibold text-foreground">
@@ -418,7 +410,7 @@ export default function ArticleDetail({
                   <SupportCreatorButton
                     articleId={article.id}
                     handle={handle}
-                    logoUrl={brand.logoUrl}
+                    logoUrl={brandAvatarSrc(brand)}
                   />
                 ) : null}
               </>

@@ -1,3 +1,9 @@
+import {
+  assertPlatformAvailable,
+  hiddenYoutubePerformanceWhere,
+  isYoutubeHiddenFrom,
+  withoutHiddenYoutube,
+} from '@api/action-origin/youtube-app-only.policy';
 import type {
   TrendCorpusFreshnessResult,
   TrendCorpusFreshnessSegment,
@@ -125,12 +131,13 @@ export class TrendCorpusFreshnessService {
   async getCorpusFreshnessHealth(
     options: TrendCorpusFreshnessHealthOptions = {},
   ): Promise<TrendCorpusFreshnessResult> {
+    assertPlatformAvailable(options.platform);
     const now = options.now ?? new Date();
     const sourcePreviewStaleAfterDays =
       options.sourcePreviewStaleAfterDays ??
       DEFAULT_SOURCE_PREVIEW_STALE_AFTER_DAYS;
 
-    const [referenceDocs, trendDocs, refreshHealth] = await Promise.all([
+    const [referenceDocs, trendDocs, allRefreshHealth] = await Promise.all([
       // Durable evidence only; this service has no provider/queue dependency.
       this.prisma.trendSourceReference.findMany({
         orderBy: [{ platform: 'asc' }, { lastSeenAt: 'asc' }],
@@ -144,6 +151,7 @@ export class TrendCorpusFreshnessService {
         take: MAX_CORPUS_FRESHNESS_REFERENCE_RECORDS,
         where: {
           ...(options.platform ? { platform: options.platform } : {}),
+          ...hiddenYoutubePerformanceWhere(),
           isDeleted: false,
         },
       }) as Promise<ReferenceHealthDoc[]>,
@@ -151,6 +159,10 @@ export class TrendCorpusFreshnessService {
       this.refreshHealth.getHealth(options),
     ]);
 
+    const refreshHealth = withoutHiddenYoutube(
+      allRefreshHealth,
+      (refresh) => refresh.platform,
+    );
     const segments = this.buildFreshnessSegments(referenceDocs, now);
     const providerFailures = [
       ...this.buildProviderFailures(
@@ -263,6 +275,10 @@ export class TrendCorpusFreshnessService {
     options: TrendCorpusFreshnessHealthOptions,
   ): Prisma.TrendWhereInput {
     const where: Prisma.TrendWhereInput = {
+      // In AND: the tenant scope below owns the top-level OR.
+      ...(isYoutubeHiddenFrom()
+        ? { AND: [hiddenYoutubePerformanceWhere()] }
+        : {}),
       ...(options.platform ? { platform: options.platform } : {}),
       isDeleted: false,
     };

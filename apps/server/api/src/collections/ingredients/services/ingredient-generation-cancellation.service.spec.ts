@@ -219,7 +219,6 @@ describe('IngredientGenerationCancellationService', () => {
           organizationId: 'org-1',
           userId: 'user-1',
           websocketMessage: GENERATION_CANCELLED_BY_USER,
-          websocketMethod: 'publishMediaFailed',
           websocketUrl,
         },
       ]);

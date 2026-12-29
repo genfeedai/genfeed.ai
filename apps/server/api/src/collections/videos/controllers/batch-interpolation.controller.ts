@@ -44,6 +44,7 @@ import { ActivityRecorderService } from '@api/services/activity-recording/activi
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
 import { FailedGenerationService } from '@api/shared/services/failed-generation/failed-generation.service';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import {
   ActivityEntityModel,
@@ -83,6 +84,7 @@ import type { Request } from 'express';
 @UseGuards(RolesGuard, CreditsGuard)
 export class BatchInterpolationController {
   constructor(
+    private readonly generationKinds: GenerationKindAccessService,
     private readonly activityRecorder: ActivityRecorderService,
     private readonly brandsService: BrandsService,
     private readonly creditsUtilsService: CreditsUtilsService,
@@ -119,6 +121,10 @@ export class BatchInterpolationController {
     @Body() dto: BatchInterpolationDto,
     @CurrentUser() user: User,
   ) {
+    await this.generationKinds.assertGenerationKindAllowed(
+      user.organizationId,
+      'video',
+    );
     // Generate group ID to link all videos from this storyboard batch together.
     const groupId = randomUUID();
 
@@ -306,13 +312,7 @@ export class BatchInterpolationController {
         },
         context.user.organizationId,
       );
-      const amount = this.billing.quote(
-        context.model,
-        context.duration,
-        context.width,
-        context.height,
-        builtPrompt.input,
-      );
+      const amount = this.billing.quote(context, builtPrompt.input);
       const promptData = await this.promptsService.create(
         new PromptEntity({
           brandId: context.user.brandId,

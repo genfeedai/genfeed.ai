@@ -34,9 +34,17 @@ export function metaInsightsQuery(params?: MetaInsightsParams) {
 export function normalizeMetaInsights(
   row: Record<string, unknown>,
 ): MetaInsightsData {
+  // Meta omits these when there are none, and `undefined` is not a JSON value.
   return {
-    actions: row.actions as MetaInsightsData['actions'],
-    actionValues: row.action_values as MetaInsightsData['actionValues'],
+    ...(row.actions
+      ? { actions: row.actions as MetaInsightsData['actions'] }
+      : {}),
+    ...(row.action_values
+      ? {
+          actionValues: row.action_values as MetaInsightsData['actionValues'],
+        }
+      : {}),
+    ...(row.reach == null ? {} : { reach: Number(row.reach) }),
     clicks: Number(row.clicks || 0),
     conversions: extractConversions(row),
     costPerResult: Number(
@@ -49,7 +57,6 @@ export function normalizeMetaInsights(
     dateStop: String(row.date_stop || ''),
     frequency: Number(row.frequency || 0),
     impressions: Number(row.impressions || 0),
-    reach: Number(row.reach || 0),
     spend: Number(row.spend || 0),
   };
 }

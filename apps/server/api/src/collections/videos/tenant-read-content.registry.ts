@@ -56,15 +56,9 @@ import { VideosController } from '@api/collections/videos/controllers/videos.con
 import { VisualProjectsController } from '@api/collections/visual-projects/controllers/visual-projects.controller';
 import { AdsResearchController } from '@api/endpoints/ads-research/ads-research.controller';
 import { CostReportingController } from '@api/endpoints/cost-reporting/cost-reporting.controller';
-import { FacebookController } from '@api/services/integrations/facebook/controllers/facebook.controller';
 import { GoogleAdsController } from '@api/services/integrations/google-ads/controllers/google-ads.controller';
 import { GoogleSearchConsoleController } from '@api/services/integrations/google-search-console/controllers/google-search-console.controller';
 import { MetaAdsController } from '@api/services/integrations/meta-ads/controllers/meta-ads.controller';
-import { MetaAdsBulkController } from '@api/services/integrations/meta-ads/controllers/meta-ads-bulk.controller';
-import { MetaAdsOptimizationController } from '@api/services/integrations/meta-ads/controllers/meta-ads-optimization.controller';
-import { UnipileController } from '@api/services/integrations/unipile/controllers/unipile.controller';
-import { WhatsappController } from '@api/services/integrations/whatsapp/controllers/whatsapp.controller';
-import { SyncController } from '@api/services/sync/sync.controller';
 
 export const TENANT_READ_CONTENT_ROUTES = [
   {
@@ -548,12 +542,6 @@ export const TENANT_READ_CONTENT_ROUTES = [
     policy: 'selected',
   },
   {
-    controller: FacebookController,
-    handler: 'getUserPages',
-    route: '/v1/services/facebook/pages',
-    policy: 'selected',
-  },
-  {
     controller: GoogleAdsController,
     handler: 'getAdGroupInsights',
     route: '/v1/services/google-ads/ad-groups/{id}/insights',
@@ -620,18 +608,6 @@ export const TENANT_READ_CONTENT_ROUTES = [
     policy: 'owner',
   },
   {
-    controller: MetaAdsBulkController,
-    handler: 'listJobs',
-    route: '/v1/services/meta-ads/bulk/jobs',
-    policy: 'selected',
-  },
-  {
-    controller: MetaAdsBulkController,
-    handler: 'getJobStatus',
-    route: '/v1/services/meta-ads/bulk/jobs/{id}',
-    policy: 'selected',
-  },
-  {
     controller: MetaAdsController,
     handler: 'listCampaigns',
     route: '/v1/services/meta-ads/campaigns',
@@ -656,70 +632,10 @@ export const TENANT_READ_CONTENT_ROUTES = [
     policy: 'owner',
   },
   {
-    controller: MetaAdsOptimizationController,
-    handler: 'listAuditLogs',
-    route: '/v1/services/meta-ads/optimization/audit-logs',
-    policy: 'selected',
-  },
-  {
-    controller: MetaAdsOptimizationController,
-    handler: 'getConfig',
-    route: '/v1/services/meta-ads/optimization/config',
-    policy: 'selected',
-  },
-  {
-    controller: MetaAdsOptimizationController,
-    handler: 'listRecommendations',
-    route: '/v1/services/meta-ads/optimization/recommendations',
-    policy: 'selected',
-  },
-  {
     controller: MetaAdsController,
     handler: 'getTopPerformers',
     route: '/v1/services/meta-ads/top-performers',
     policy: 'owner',
-  },
-  {
-    controller: UnipileController,
-    handler: 'accounts',
-    route: '/v1/services/unipile/accounts',
-    policy: 'selected',
-  },
-  {
-    controller: UnipileController,
-    handler: 'calendarEvents',
-    route: '/v1/services/unipile/calendar/events',
-    policy: 'selected',
-  },
-  {
-    controller: UnipileController,
-    handler: 'emails',
-    route: '/v1/services/unipile/emails',
-    policy: 'selected',
-  },
-  {
-    controller: UnipileController,
-    handler: 'messages',
-    route: '/v1/services/unipile/messages',
-    policy: 'selected',
-  },
-  {
-    controller: UnipileController,
-    handler: 'status',
-    route: '/v1/services/unipile/status',
-    policy: 'selected',
-  },
-  {
-    controller: WhatsappController,
-    handler: 'getMessageStatus',
-    route: '/v1/services/whatsapp/status/{messageSid}',
-    policy: 'selected',
-  },
-  {
-    controller: SyncController,
-    handler: 'getStatus',
-    route: '/v1/sync/status',
-    policy: 'selected',
   },
   {
     controller: TagsController,

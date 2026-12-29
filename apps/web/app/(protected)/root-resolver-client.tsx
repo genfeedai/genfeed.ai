@@ -3,11 +3,8 @@
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { getBrandOrganizationAccountType } from '@contexts/user/brand-context/brand-context.helpers';
 import { useCurrentUser } from '@contexts/user/user-context/user-context';
-import {
-  hasSingleStepOnboarding,
-  isCloudDeployment,
-} from '@genfeedai/config/deployment';
-import { ButtonVariant, MemberRole } from '@genfeedai/contracts';
+import { hasSingleStepOnboarding } from '@genfeedai/config/deployment';
+import { ButtonVariant } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
   ONBOARDING_STEPS,
@@ -16,12 +13,15 @@ import {
 import { useAccessState } from '@providers/access-state/access-state.provider';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
-import { InlineMessage } from '@ui/primitives/inline-message';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { useHomeApp } from '@/components/shell/use-home-app';
+import {
+  useHasNoAssignedBrand,
+  useIsBrandAssignmentPending,
+} from '@/hooks/navigation/use-has-no-assigned-brand/use-has-no-assigned-brand';
 import { appendSearchParamsToHref } from '@/lib/navigation/operator-shell';
 import { resolveOperationalHomeScope } from './home/operational-home.helpers';
 
@@ -29,27 +29,17 @@ const WORKSPACE_RESOLUTION_TIMEOUT_MS = 8_000;
 
 export default function ProtectedRootResolver() {
   const translate = useTranslations('pages.organizationLanding');
-  const {
-    brands,
-    isReady,
-    isBrandScopeResolved,
-    organizationId,
-    refreshBrands,
-    selectedBrand,
-  } = useBrand();
+  const { brands, isReady, organizationId, refreshBrands, selectedBrand } =
+    useBrand();
   const { currentUser, isLoading: isCurrentUserLoading } = useCurrentUser();
   const { accessState, isLoading: isAccessStateLoading } = useAccessState();
   const { replace } = useRouter();
   const searchParams = useSearchParams();
   const { isResolved: isHomeAppResolved, resolveHref: resolveHomeHref } =
     useHomeApp();
-  const hasNoBrandAccess =
-    isCloudDeployment() &&
-    isBrandScopeResolved &&
-    brands.length === 0 &&
-    Boolean(accessState?.memberRole) &&
-    accessState?.memberRole !== MemberRole.OWNER &&
-    accessState?.memberRole !== MemberRole.ADMIN;
+  // The layout shows a member without a brand whom to ask instead of this page.
+  const hasNoAssignedBrand = useHasNoAssignedBrand();
+  const isBrandAssignmentPending = useIsBrandAssignmentPending();
   const hasStartedRef = useRef(false);
   const [needsWorkspaceAction, setNeedsWorkspaceAction] = useState(false);
 
@@ -57,7 +47,8 @@ export default function ProtectedRootResolver() {
   useEffect(() => {
     if (
       !hasSingleStepOnboarding() ||
-      isReady ||
+      hasNoAssignedBrand ||
+      (isReady && !isBrandAssignmentPending) ||
       isAccessStateLoading ||
       isCurrentUserLoading ||
       !currentUser ||
@@ -75,7 +66,9 @@ export default function ProtectedRootResolver() {
     };
   }, [
     currentUser,
+    hasNoAssignedBrand,
     isAccessStateLoading,
+    isBrandAssignmentPending,
     isCurrentUserLoading,
     isReady,
     needsWorkspaceAction,
@@ -88,7 +81,8 @@ export default function ProtectedRootResolver() {
       isCurrentUserLoading ||
       !isReady ||
       !currentUser ||
-      hasNoBrandAccess ||
+      hasNoAssignedBrand ||
+      isBrandAssignmentPending ||
       hasStartedRef.current
     ) {
       return;
@@ -147,9 +141,10 @@ export default function ProtectedRootResolver() {
     setNeedsWorkspaceAction(true);
   }, [
     accessState,
-    hasNoBrandAccess,
     brands,
     currentUser,
+    hasNoAssignedBrand,
+    isBrandAssignmentPending,
     isCurrentUserLoading,
     isAccessStateLoading,
     isReady,
@@ -160,13 +155,6 @@ export default function ProtectedRootResolver() {
     searchParams,
     selectedBrand,
   ]);
-
-  if (hasNoBrandAccess)
-    return (
-      <InlineMessage className="px-6 py-12" tone="muted">
-        {translate('noBrandAccess')}
-      </InlineMessage>
-    );
 
   if (needsWorkspaceAction) {
     // A root bootstrap without a routable slug must never widen into whichever

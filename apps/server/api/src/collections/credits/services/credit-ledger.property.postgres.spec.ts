@@ -44,7 +44,13 @@ const MAX_COMMANDS = 24;
 const FUNDER_BALANCE = 1_000_000;
 const OPENING_BALANCE = 200;
 const REFUND_EXPIRY = new Date('2030-01-01T00:00:00Z');
-const GRANT_SOURCES = ['plan', 'top-up', 'promotional', 'referral'] as const;
+const PLAN_SOURCE = ActivitySource.SUBSCRIPTION;
+const GRANT_SOURCES = [
+  PLAN_SOURCE,
+  'top-up',
+  'promotional',
+  'referral',
+] as const;
 
 type Workspace = {
   billingAccountId: string;
@@ -66,6 +72,11 @@ type Replay = { label: string; run: () => Promise<void> };
 /** What the wallet must hold, written down from the rules and not from the code. */
 type Model = {
   balance: number;
+  /**
+   * Granted outside the plan and not yet replaced by a reset. Spends take plan
+   * credits first, so a reset keeps this much, up to what is left unearned.
+   */
+  besidesPlan: number;
   earned: number;
   earnedSpent: number;
   held: number;
@@ -301,6 +312,7 @@ const grant = (amount: number, source: (typeof GRANT_SOURCES)[number]) =>
         );
       await add();
       model.balance += amount;
+      if (source !== PLAN_SOURCE) model.besidesPlan += amount;
       model.replays.push({ label: `grant ${idempotencyKey}`, run: add });
     },
   );
@@ -493,11 +505,17 @@ const reset = (plan: number) =>
           'renewal',
           'Plan renewal',
         );
-      // A reset replaces what the plan holds and keeps the earned credits. It
-      // applies under open holds too (#11691): the holds stay, and the wallet
-      // is short until they settle.
-      const next = plan + model.earned;
+      // A reset replaces what the plan holds. It keeps the earned credits and
+      // what is left of the credits granted outside the plan. It applies under
+      // open holds too (#11691): the holds stay, and the wallet is short until
+      // they settle.
+      const kept = Math.min(
+        model.besidesPlan,
+        Math.max(0, model.balance - model.earned),
+      );
+      const next = plan + model.earned + kept;
       await run();
+      model.besidesPlan = kept;
       model.balance = next;
       model.shortfall = Math.max(0, model.held - next);
     },
@@ -600,7 +618,8 @@ describe.skipIf(!connectionString)(
           version: 0,
         },
       });
-      // A paid history, so the never-paid rules stay out of the way.
+      // A paid plan grant, so the never-paid rules stay out of the way and a
+      // reset replaces the opening balance.
       await db.creditTransaction.create({
         data: {
           amount: openingBalance,
@@ -608,7 +627,8 @@ describe.skipIf(!connectionString)(
           billingAccountId: owner.billingAccountId,
           category: CreditTransactionCategory.ADD,
           organizationId: owner.organizationId,
-          source: ActivitySource.PAY_AS_YOU_GO,
+          referenceType: 'stripe-invoice',
+          source: PLAN_SOURCE,
         },
       });
       return owner;
@@ -729,6 +749,7 @@ describe.skipIf(!connectionString)(
       };
       const model: Model = {
         balance: OPENING_BALANCE,
+        besidesPlan: 0,
         earned: 0,
         earnedSpent: 0,
         held: 0,

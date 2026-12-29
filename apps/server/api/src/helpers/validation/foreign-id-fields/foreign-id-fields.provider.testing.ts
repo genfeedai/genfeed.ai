@@ -42,10 +42,10 @@ export const PROVIDER_ID_FIELD_RULES: readonly ProviderIdFieldRule[] = [
       'the id of a template in Opus Pro, not one of our workflow templates',
   },
   {
-    onlyIn: /^Facebook[A-Za-z]*Dto$/,
-    pattern: /^pageId$/,
+    onlyIn: /^ReplyBotFiltersDto$/,
+    pattern: /^mediaIds$/,
     reason:
-      'the id of a Facebook page; the page token the caller sends decides which pages can be reached',
+      'ids of Instagram posts or reels on the provider that a comment-to-DM rule is limited to; they name no row of ours',
   },
   {
     onlyIn: /^(AdsGateway|MetaAds)[A-Za-z]*Dto$/,

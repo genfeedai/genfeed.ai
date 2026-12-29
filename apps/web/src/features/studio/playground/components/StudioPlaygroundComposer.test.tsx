@@ -117,7 +117,6 @@ vi.mock('next-intl', async () => {
 
 const advancedModeMocks = vi.hoisted(() => ({
   isAdvancedMode: true,
-  setAdvancedMode: vi.fn(),
 }));
 
 vi.mock(
@@ -126,7 +125,6 @@ vi.mock(
     useAdvancedModePreference: () => ({
       isAdvancedMode: advancedModeMocks.isAdvancedMode,
       isLoaded: true,
-      setAdvancedMode: advancedModeMocks.setAdvancedMode,
     }),
   }),
 );
@@ -232,6 +230,10 @@ vi.mock('@/features/studio/playground/hooks/useStudioLooks', () => ({
     looks: studioLooksMocks.looks,
     saveLook: studioLooksMocks.saveLook,
   }),
+}));
+
+vi.mock('@contexts/user/brand-context/brand-context', () => ({
+  useBrandId: () => 'active-brand',
 }));
 
 const estimateMocks = vi.hoisted(() => ({
@@ -461,6 +463,35 @@ describe('StudioPlaygroundComposer', () => {
     expect(baseProps.onRemoveAttachedAsset).toHaveBeenCalledWith('reference');
   });
 
+  it.each([true, false])(
+    'respects credit visibility %s for the maximum before submission',
+    (visible) => {
+      walletMocks.showCredits = visible;
+      estimateMocks.resolve.withImplementation(
+        () => ({ credits: 5, maximumCredits: 5, status: 'estimated' }),
+        () => {
+          render(
+            <StudioPlaygroundComposer
+              {...baseProps}
+              models={[
+                { key: 'banana', label: 'Nano Banana 2 Lite' } as IModel,
+              ]}
+              prompt="A green apple"
+              settings={{ ...settings, modelKey: 'banana' }}
+              type="image"
+            />,
+          );
+          expect(
+            screen.queryByText(/Unused credits are returned/) !== null,
+          ).toBe(visible);
+          if (visible)
+            expect(
+              screen.getByText('Up to 5 credits. Unused credits are returned.'),
+            ).toBeInTheDocument();
+        },
+      );
+    },
+  );
   describe('Advanced Mode', () => {
     afterEach(() => {
       advancedModeMocks.isAdvancedMode = true;
@@ -481,48 +512,36 @@ describe('StudioPlaygroundComposer', () => {
       expect(screen.getByRole('button', { name: 'Setup' }).textContent).toBe(
         'Image',
       );
-      expect(screen.getByTestId('studio-generation-summary').textContent).toBe(
-        '120',
-      );
-      // Auto has no model chips: the bar is only the type, Auto and Advanced.
+      expect(
+        screen.getByTestId('studio-generation-summary'),
+      ).toBeEmptyDOMElement();
+      // Auto has no model chips: the bar is only the type.
       expect(
         screen.queryByTestId('generation-setup-section-chips'),
       ).not.toBeInTheDocument();
-      expect(setupBarMocks.props.advancedMode).toMatchObject({
-        isEnabled: false,
-      });
     });
 
     it.each([
       ['brand', 'Nano Banana 2 Lite · Set by your brand'],
       ['organization', 'Nano Banana 2 Lite · Set by your organization'],
-    ] as const)(
-      'names the %s default and keeps its estimate in Auto',
-      (source, text) => {
-        advancedModeMocks.isAdvancedMode = false;
-        const view = (savedModelSource?: typeof source) => (
-          <StudioPlaygroundComposer
-            {...baseProps}
-            models={[{ key: 'banana', label: 'Nano Banana 2 Lite' } as IModel]}
-            prompt="A green apple"
-            savedModelSource={savedModelSource}
-            settings={{ ...settings, modelKey: 'banana' }}
-            type="image"
-          />
-        );
-        const { rerender } = render(view(source));
-        const withDefault = screen.getByTestId(
-          'studio-generation-summary',
-        ).textContent;
-        expect(screen.getByTestId('studio-saved-model').textContent).toBe(text);
+    ] as const)('names the %s default in Auto', (source, text) => {
+      advancedModeMocks.isAdvancedMode = false;
+      const view = (savedModelSource?: typeof source) => (
+        <StudioPlaygroundComposer
+          {...baseProps}
+          models={[{ key: 'banana', label: 'Nano Banana 2 Lite' } as IModel]}
+          prompt="A green apple"
+          savedModelSource={savedModelSource}
+          settings={{ ...settings, modelKey: 'banana' }}
+          type="image"
+        />
+      );
+      const { rerender } = render(view(source));
+      expect(screen.getByTestId('studio-saved-model').textContent).toBe(text);
 
-        rerender(view());
-        expect(screen.queryByTestId('studio-saved-model')).toBeNull();
-        expect(
-          screen.getByTestId('studio-generation-summary').textContent,
-        ).not.toBe(withDefault);
-      },
-    );
+      rerender(view());
+      expect(screen.queryByTestId('studio-saved-model')).toBeNull();
+    });
 
     it('has no Reset all button in the bar; Advanced hands Reset to defaults to the Presets panel', () => {
       advancedModeMocks.isAdvancedMode = true;
@@ -543,7 +562,7 @@ describe('StudioPlaygroundComposer', () => {
       expect(baseProps.onResetSettings).toHaveBeenCalledOnce();
     });
 
-    it('keeps the Auto/Advanced picker and the same type tiles for Avatar', () => {
+    it('keeps the same type tiles for Avatar', () => {
       advancedModeMocks.isAdvancedMode = false;
       render(
         <StudioPlaygroundComposer
@@ -554,9 +573,6 @@ describe('StudioPlaygroundComposer', () => {
         />,
       );
 
-      expect(setupBarMocks.props.advancedMode).toMatchObject({
-        isEnabled: false,
-      });
       expect(setupBarMocks.props.imageEditing).toMatchObject({
         isEnabled: false,
       });
@@ -619,33 +635,6 @@ describe('StudioPlaygroundComposer', () => {
       expect(
         screen.queryByTestId('generation-setup-section-chips'),
       ).not.toBeInTheDocument();
-      expect(setupBarMocks.props.advancedMode).toMatchObject({
-        isEnabled: false,
-      });
-    });
-
-    it('turning Advanced off saves it and returns the model to Auto', () => {
-      const onSettingsChange = vi.fn();
-      render(
-        <StudioPlaygroundComposer
-          {...baseProps}
-          models={[{ key: 'banana', label: 'Nano Banana 2 Lite' } as IModel]}
-          onSettingsChange={onSettingsChange}
-          prompt="A green apple"
-          settings={{ ...settings, modelKey: 'banana' }}
-          type="image"
-        />,
-      );
-
-      const advancedMode = setupBarMocks.props.advancedMode as {
-        onChange: (next: boolean) => void;
-      };
-      act(() => advancedMode.onChange(false));
-
-      expect(advancedModeMocks.setAdvancedMode).toHaveBeenCalledWith(false);
-      expect(onSettingsChange).toHaveBeenCalledWith({
-        modelKey: AUTO_MODEL_OPTION_VALUE,
-      });
     });
   });
 
@@ -666,11 +655,7 @@ describe('StudioPlaygroundComposer', () => {
       'true',
     );
     const summary = screen.getByTestId('studio-generation-summary');
-    expect(summary).toBeVisible();
-
-    expect(screen.getByLabelText('120 available')).not.toHaveAttribute(
-      'tabindex',
-    );
+    expect(summary).toBeInTheDocument();
 
     const editor = screen.getByRole('textbox', { name: 'Prompt' });
     editor.focus();
@@ -683,12 +668,7 @@ describe('StudioPlaygroundComposer', () => {
       />,
     );
     expect(shell).toHaveAttribute('data-expanded', 'true');
-    expect(screen.getByTestId('studio-generation-summary')).toBeVisible();
     expect(screen.getByTestId('studio-generation-summary')).toBe(summary);
-
-    expect(screen.getByLabelText('120 available')).not.toHaveAttribute(
-      'tabindex',
-    );
     expect(screen.getByRole('button', { name: 'Generate' })).toBeEnabled();
     expect(screen.getByRole('textbox', { name: 'Prompt' })).toBe(editor);
     expect(editor).toHaveFocus();
@@ -1028,9 +1008,10 @@ describe('StudioPlaygroundComposer', () => {
         voiceProvider: VoiceProvider.ELEVENLABS,
         voiceRef: avatarVoiceRef,
       });
-      expect(screen.getByText('~52 · ~4 s')).toBeVisible();
+      expect(screen.getByText('~4 s')).toBeVisible();
+      // 52 of the 120 left.
       expect(
-        screen.getByLabelText('Estimated 52 credits for a ~4 s clip'),
+        screen.getByText('Uses about 43% of your remaining usage'),
       ).toBeVisible();
       expect(
         screen.queryByText('Estimate unavailable'),
@@ -1130,10 +1111,11 @@ describe('StudioPlaygroundComposer', () => {
       expect(avatarEstimateMocks.resolve.mock.lastCall?.[0]).not.toHaveProperty(
         'prioritize',
       );
-      expect(screen.getByText('~160 · ~4 s')).toBeVisible();
+      expect(screen.getByText('~4 s')).toBeVisible();
+      expect(screen.getByText('Not enough usage left')).toBeVisible();
     });
 
-    it('keeps the avatar price visible in Auto, where the server picks the engine', () => {
+    it('keeps the avatar clip length and cost warning in Auto, where the server picks the engine', () => {
       advancedModeMocks.isAdvancedMode = false;
       avatarEstimateMocks.resolve.mockReturnValue({
         billingMode: 'platform',
@@ -1151,12 +1133,12 @@ describe('StudioPlaygroundComposer', () => {
         />,
       );
 
-      expect(screen.getByTestId('studio-generation-summary').textContent).toBe(
-        '~52 · ~4 s/120',
+      expect(screen.getByTestId('studio-generation-summary')).toHaveTextContent(
+        '~4 sUses about 43% of your remaining usage',
       );
     });
 
-    it('shows that a BYOK render costs no platform credits', () => {
+    it('says that a BYOK render runs on the saved API key', () => {
       avatarEstimateMocks.resolve.mockReturnValue({
         billingMode: 'byok',
         credits: 0,
@@ -1171,7 +1153,7 @@ describe('StudioPlaygroundComposer', () => {
         />,
       );
 
-      expect(screen.getByText('Your API key · 0 credits')).toBeVisible();
+      expect(screen.getByText('Your API key')).toBeVisible();
     });
 
     it.each([
@@ -1205,9 +1187,7 @@ describe('StudioPlaygroundComposer', () => {
 
         expect(avatarEstimateMocks.resolve).toHaveBeenLastCalledWith(null);
         expect(
-          screen.getByText(
-            'Write a script and choose an avatar and a voice to see a price.',
-          ),
+          screen.getByText('Write a script and choose an avatar and a voice.'),
         ).toBeVisible();
         expect(
           screen.queryByText('Estimate unavailable'),
@@ -1227,7 +1207,9 @@ describe('StudioPlaygroundComposer', () => {
       );
 
       expect(avatarEstimateMocks.resolve).toHaveBeenLastCalledWith(null);
-      expect(screen.getByLabelText('Loading estimate…')).toBeVisible();
+      expect(
+        screen.getByTestId('studio-generation-summary'),
+      ).toBeEmptyDOMElement();
     });
 
     it.each(['loading', 'unavailable'])(
@@ -1271,7 +1253,7 @@ describe('StudioPlaygroundComposer', () => {
       );
 
       expect(
-        screen.getByLabelText('The price check failed. Try again.'),
+        screen.getByText('The price check failed. Try again.'),
       ).toBeVisible();
       expect(
         screen.getByRole('button', { name: 'Generate' }),
@@ -1879,7 +1861,6 @@ describe('StudioPlaygroundComposer', () => {
       expect(estimateMocks.resolve.mock.lastCall?.[0]).not.toHaveProperty(
         'duration',
       );
-      expect(screen.getByText('~8')).toBeVisible();
 
       rerender(
         <StudioPlaygroundComposer
@@ -1896,7 +1877,6 @@ describe('StudioPlaygroundComposer', () => {
       expect(estimateMocks.resolve.mock.lastCall?.[0]).not.toHaveProperty(
         'duration',
       );
-      expect(screen.getByText('~8')).toBeVisible();
     } finally {
       advancedModeMocks.isAdvancedMode = true;
     }
@@ -2037,6 +2017,66 @@ describe('StudioPlaygroundComposer', () => {
     expect(
       screen.getByRole('button', { name: 'Generate' }),
     ).toBeInTheDocument();
+  });
+
+  describe('a video approved from the Replicate registry', () => {
+    const model = {
+      category: ModelCategory.VIDEO,
+      key: 'kwaivgi/kling-v4.5-preview',
+      label: 'Kling 4.5 Preview',
+      provider: ModelProvider.REPLICATE,
+      lifecycle: ModelLifecycle.AVAILABLE,
+      isActive: true,
+      hasEndFrame: true,
+      hasSpeech: true,
+      hasAudioToggle: false,
+      resolutions: ['480p', '1080p'],
+      defaultResolution: '1080p',
+    };
+    function renderVideo() {
+      render(
+        <StudioPlaygroundComposer
+          {...baseProps}
+          models={[model] as IModel[]}
+          prompt="A boat crosses the bay"
+          settings={{
+            ...settings,
+            modelKey: model.key,
+            duration: 10,
+            resolution: '480p',
+          }}
+          type="video"
+        />,
+      );
+    }
+
+    it('offers the end frame alongside the start frame in Add context', async () => {
+      renderVideo();
+      fireEvent.pointerDown(
+        screen.getByRole('button', { name: 'Add context' }),
+      );
+      expect(
+        await screen.findByRole('menuitem', { name: 'Start frame' }),
+      ).toBeVisible();
+      expect(screen.getByRole('menuitem', { name: 'End frame' })).toBeVisible();
+    });
+
+    it('quotes the submitted resolution with native sound even when the saved toggle is off', () => {
+      estimateMocks.resolve.withImplementation(
+        () => ({ credits: 74, status: 'estimated' }),
+        renderVideo,
+      );
+      expect(estimateMocks.resolve.mock.lastCall?.[0]).toMatchObject({
+        category: 'video',
+        modelKey: model.key,
+        duration: 10,
+        resolution: '480p',
+        isAudioEnabled: true,
+      });
+      expect(
+        screen.getByText('Uses about 62% of your remaining usage'),
+      ).toBeVisible();
+    });
   });
 
   it('offers start and end frames in Auto video', async () => {
@@ -2323,7 +2363,56 @@ describe('StudioPlaygroundComposer', () => {
     ).not.toHaveAttribute('aria-disabled', 'true');
   });
 
-  it('updates the pre-send credit quote for the selected resolution', () => {
+  it('shows the price for the original Klein photo, waits for it, and submits that ceiling', () => {
+    const key = MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B;
+    const props = {
+      ...baseProps,
+      attachedAssets: [
+        {
+          id: 'attach',
+          ingredientId: 'photo-id',
+          name: 'Phone photo',
+          kind: 'image' as const,
+          role: 'reference' as const,
+          source: 'upload' as const,
+          previewUrl: 'blob:preview',
+        },
+      ],
+      models: [
+        {
+          key,
+          category: ModelCategory.IMAGE,
+          provider: ModelProvider.REPLICATE,
+          isActive: true,
+          label: 'FLUX.2 Klein',
+        } as IModel,
+      ],
+      type: 'image' as const,
+      settings: { ...settings, modelKey: key },
+      prompt: 'A product photo',
+    };
+    estimateMocks.resolve.mockReturnValue({ credits: null, status: 'loading' });
+    const { rerender } = render(<StudioPlaygroundComposer {...props} />);
+    const send = () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
+    send();
+    expect(baseProps.onSubmit.mock.calls).toEqual([]);
+    expect(estimateMocks.resolve.mock.lastCall?.[0]?.brandId).toBe(
+      'active-brand',
+    );
+    expect(estimateMocks.resolve.mock.lastCall?.[0]?.referenceUrls).toEqual([
+      expect.stringMatching(/\/images\/photo-id$/),
+    ]);
+    estimateMocks.resolve.mockReturnValue({ credits: 4, status: 'estimated' });
+    rerender(<StudioPlaygroundComposer {...props} />);
+    expect(screen.getByText('4 credits')).toBeVisible();
+    send();
+    expect(baseProps.onSubmit.mock.calls).toEqual([
+      [{ maximumImageCredits: 4 }],
+    ]);
+  });
+
+  it('updates the pre-send cost warning for the selected resolution', () => {
     const model = {
       category: ModelCategory.VIDEO,
       isActive: true,
@@ -2359,7 +2448,9 @@ describe('StudioPlaygroundComposer', () => {
       />,
     );
 
-    expect(screen.getByText('~50')).toBeVisible();
+    expect(
+      screen.getByText('Uses about 42% of your remaining usage'),
+    ).toBeVisible();
 
     rerender(
       <StudioPlaygroundComposer
@@ -2382,7 +2473,7 @@ describe('StudioPlaygroundComposer', () => {
           | undefined
       )?.onChange(false),
     );
-    expect(screen.getByText('~125')).toBeVisible();
+    expect(screen.getByText('Not enough usage left')).toBeVisible();
     expect(estimateMocks.resolve).toHaveBeenCalledWith(
       expect.objectContaining({
         category: 'video',
@@ -2392,55 +2483,26 @@ describe('StudioPlaygroundComposer', () => {
     );
   });
 
-  it('distinguishes Auto, catalog loading, missing pricing and live wallet states', () => {
+  it('never shows the balance, and says why a model cannot run', () => {
     const props = {
       ...baseProps,
       prompt: 'A product photo',
       settings,
       type: 'image' as const,
     };
+    const summary = () => screen.getByTestId('studio-generation-summary');
     const { rerender } = render(<StudioPlaygroundComposer {...props} />);
-    expect(
-      screen.getByLabelText('Estimate available after model selection'),
-    ).toBeVisible();
-    expect(screen.getByLabelText('120 available')).toBeVisible();
-    Object.assign(walletMocks, {
-      balance: null,
-      isLoaded: false,
-      isLoading: true,
-    });
+    expect(summary()).toBeEmptyDOMElement();
     rerender(<StudioPlaygroundComposer {...props} isLoadingModels />);
-    expect(screen.getByLabelText('Loading estimate…')).toBeVisible();
-    expect(screen.getByLabelText('Loading balance…')).toBeVisible();
-    Object.assign(walletMocks, {
-      balance: null,
-      isLoaded: true,
-      isLoading: false,
-    });
-    rerender(
-      <StudioPlaygroundComposer
-        {...props}
-        settings={{ ...settings, modelKey: 'missing' }}
-      />,
+    expect(summary()).toBeEmptyDOMElement();
+    const missing = { ...settings, modelKey: 'missing' };
+    rerender(<StudioPlaygroundComposer {...props} settings={missing} />);
+    expect(summary()).toHaveTextContent(
+      'This model is not available for your workspace.',
     );
-    expect(
-      screen.getByLabelText('This model is not available for your workspace.'),
-    ).toBeVisible();
-    expect(screen.getByLabelText('Balance unavailable')).toBeVisible();
-    walletMocks.balance = 0;
-    rerender(<StudioPlaygroundComposer {...props} />);
-    expect(screen.getByLabelText('0 available')).toBeVisible();
-    walletMocks.balance = Number.NaN;
-    rerender(<StudioPlaygroundComposer {...props} />);
-    expect(screen.getByLabelText('Balance unavailable')).toBeVisible();
     walletMocks.showCredits = false;
-    rerender(<StudioPlaygroundComposer {...props} />);
-    expect(
-      screen.queryByLabelText('Estimate available after model selection'),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByLabelText('Balance unavailable'),
-    ).not.toBeInTheDocument();
+    rerender(<StudioPlaygroundComposer {...props} settings={missing} />);
+    expect(summary()).toBeEmptyDOMElement();
   });
 
   it('updates image count, setup and total, and blocks Generate when admission would refuse the price', () => {
@@ -2471,7 +2533,9 @@ describe('StudioPlaygroundComposer', () => {
         settings={{ ...settings, modelKey: model.key }}
       />,
     );
-    expect(screen.getByText('~8')).toBeVisible();
+    expect(
+      screen.getByTestId('studio-generation-summary'),
+    ).toBeEmptyDOMElement();
     rerender(
       <StudioPlaygroundComposer
         {...props}
@@ -2484,7 +2548,9 @@ describe('StudioPlaygroundComposer', () => {
         }}
       />,
     );
-    expect(screen.getByText('~24')).toBeVisible();
+    expect(
+      screen.getByText('Uses about 20% of your remaining usage'),
+    ).toBeVisible();
     estimateMocks.resolve.mockReturnValue({
       credits: null,
       status: 'unavailable',
@@ -2497,7 +2563,7 @@ describe('StudioPlaygroundComposer', () => {
       />,
     );
     expect(
-      screen.getByLabelText('This model has no confirmed price yet.'),
+      screen.getByText('This model has no confirmed price yet.'),
     ).toBeVisible();
     expect(screen.getByRole('button', { name: 'Generate' })).toHaveAttribute(
       'aria-disabled',
@@ -2563,7 +2629,7 @@ describe('StudioPlaygroundComposer', () => {
       />,
     );
     expect(
-      screen.getByLabelText('This model is not available for your workspace.'),
+      screen.getByText('This model is not available for your workspace.'),
     ).toBeVisible();
     expect(screen.getByRole('button', { name: 'Generate' })).toHaveAttribute(
       'aria-disabled',
@@ -2684,7 +2750,6 @@ describe('StudioPlaygroundComposer', () => {
 
       const draftControl = () =>
         setupBarMocks.props.videoDraft as {
-          credits?: number;
           isEnabled: boolean;
           onChange: (isEnabled: boolean) => void;
         };
@@ -2793,7 +2858,7 @@ describe('StudioPlaygroundComposer', () => {
       });
     });
 
-    it('prices Auto at the model it routes to, names it in a toast and submits it pinned', async () => {
+    it('prices Auto at the model it routes to and submits it pinned', async () => {
       spendMocks.estimateGenerationCredits.mockResolvedValue({
         credits: 8,
         isAvailable: true,
@@ -2825,9 +2890,8 @@ describe('StudioPlaygroundComposer', () => {
         expect.objectContaining({ modelKey: imagen.key }),
         expect.any(AbortSignal),
       );
-      expect(spendMocks.info).toHaveBeenCalledWith(
-        expect.stringContaining('Imagen 4'),
-      );
+      // 8 of 120 is an ordinary job: nothing to say.
+      expect(spendMocks.info).not.toHaveBeenCalled();
       expect(baseProps.onSubmit).toHaveBeenCalledWith({
         pinnedModelKey: imagen.key,
       });
@@ -2965,8 +3029,8 @@ describe('StudioPlaygroundComposer', () => {
         />,
       );
       expect(
-        screen.getByLabelText('Estimate available after model selection'),
-      ).toBeVisible();
+        screen.getByTestId('studio-generation-summary'),
+      ).toBeEmptyDOMElement();
       expect(estimateMocks.resolve).not.toHaveBeenCalled();
     });
     it('shows the source ratio and does not label Auto with an image-generation default', () => {
@@ -3143,7 +3207,6 @@ describe('FLUX.3 composer controls', () => {
       screen.queryByLabelText('Editing output size'),
     ).not.toBeInTheDocument();
     expect(screen.queryByText('Mask (optional)')).not.toBeInTheDocument();
-    expect(screen.getByText('~12')).toBeVisible();
     expect(
       screen.getByRole('combobox', { name: 'Image editing target' }),
     ).toBeVisible();
@@ -3342,7 +3405,6 @@ describe('complete reviewed Studio video scalar composition', () => {
         screen.getAllByRole('combobox', { name: 'Aspect ratio' }),
       ).toHaveLength(1);
       expect(screen.getByRole('button', { name: 'Generate' })).toBeEnabled();
-      expect(screen.getByText('~11', { exact: true })).toBeVisible();
       if (kling) {
         expect(
           screen.getByRole('spinbutton', { name: 'Guidance' }),

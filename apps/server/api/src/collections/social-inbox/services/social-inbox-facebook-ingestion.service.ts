@@ -5,6 +5,7 @@ import { SocialInboxIngestionService } from '@api/collections/social-inbox/servi
 import { FacebookInboxService } from '@api/services/integrations/facebook/services/facebook-inbox.service';
 import { Platform, SocialConversationType } from '@genfeedai/contracts';
 import { CredentialPlatform as PrismaCredentialPlatform } from '@genfeedai/prisma';
+import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
@@ -32,6 +33,7 @@ export class SocialInboxFacebookIngestionService {
   constructor(
     private readonly ingestionService: SocialInboxIngestionService,
     private readonly facebookInboxService: FacebookInboxService,
+    private readonly configService: ConfigService,
     private readonly logger: LoggerService,
   ) {}
 
@@ -87,7 +89,7 @@ export class SocialInboxFacebookIngestionService {
 
     for (const credential of credentials) {
       const brandId = credential.brandId;
-      if (!brandId) {
+      if (!brandId || this.isBotPage(credential.externalId)) {
         continue;
       }
 
@@ -103,6 +105,7 @@ export class SocialInboxFacebookIngestionService {
 
       const existing = await this.ingestionService.findExistingExternalIds(
         scope.organizationId,
+        credential,
         Platform.FACEBOOK,
         threads.map((thread) => thread.conversationId),
         threads.flatMap((thread) =>
@@ -192,6 +195,7 @@ export class SocialInboxFacebookIngestionService {
       if (comments.length > 0) {
         const existing = await this.ingestionService.findExistingExternalIds(
           scope.organizationId,
+          credential,
           Platform.FACEBOOK,
           comments.map((comment) => comment.threadId),
           comments.map((comment) => comment.commentId),
@@ -282,5 +286,11 @@ export class SocialInboxFacebookIngestionService {
       });
     }
     return undefined;
+  }
+
+  /** Messages to Genfeed's own Page are people talking to the agent. */
+  private isBotPage(pageId: string | null | undefined): boolean {
+    const botPageId = this.configService.get('MESSENGER_PAGE_ID');
+    return Boolean(botPageId) && pageId === botPageId;
   }
 }

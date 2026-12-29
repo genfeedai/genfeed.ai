@@ -4,6 +4,9 @@ import { parseJsonResponse } from '@website-src/api/parse-json-response';
 const RELEASES_API =
   'https://api.github.com/repos/genfeedai/genfeed.ai/releases';
 
+/** Next.js does not cache a response over 2 MB; 100 releases pass that. */
+const RELEASES_PER_PAGE = 30;
+
 export async function getPublishedReleases(): Promise<PublishedRelease[]> {
   const token = process.env.GITHUB_TOKEN?.trim();
   let headers: Record<string, string> = {
@@ -14,7 +17,7 @@ export async function getPublishedReleases(): Promise<PublishedRelease[]> {
   let page = 1;
   while (true) {
     const fetchPage = () =>
-      fetch(`${RELEASES_API}?per_page=100&page=${page}`, {
+      fetch(`${RELEASES_API}?per_page=${RELEASES_PER_PAGE}&page=${page}`, {
         headers,
         next: { revalidate: 300 },
         signal: AbortSignal.timeout(10_000),

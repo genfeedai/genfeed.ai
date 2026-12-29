@@ -15,11 +15,13 @@ import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { isStoryboardEntryAsset } from '@hooks/ui/use-storyboard-entry/storyboard-entry-eligibility';
 import {
   Archive,
+  ArchiveRestore,
   ArrowLeftRight,
   CircleCheck,
   Clapperboard,
   Clipboard,
   Copy,
+  CopyPlus,
   Download,
   ExternalLink,
   Film,
@@ -32,10 +34,10 @@ import {
   RectangleHorizontal,
   RectangleVertical,
   RefreshCw,
+  Repeat2,
   Scaling,
   Scissors,
   Share2,
-  Sparkles,
   Square,
   Star,
   Terminal,
@@ -43,7 +45,6 @@ import {
   Trash2,
   Upload,
   Video,
-  WandSparkles,
   X,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -81,6 +82,7 @@ export const ACTION_SECTION_BY_ID: Partial<Record<string, QuickActionSection>> =
     'mark-rejected': 'Review',
     'mark-validated': 'Review',
     mirror: 'Transform',
+    multiply: 'Transform',
     'open-in-editor': 'Library',
     portrait: 'Transform',
     publish: 'Library',
@@ -91,6 +93,7 @@ export const ACTION_SECTION_BY_ID: Partial<Record<string, QuickActionSection>> =
     'resize-landscape': 'Transform',
     'resize-portrait': 'Transform',
     'resize-square': 'Transform',
+    restore: 'Library',
     reverse: 'Transform',
     'set-as-banner': 'Branding',
     'set-as-logo': 'Branding',
@@ -618,7 +621,7 @@ export function buildGeneratedQuickActions({
         ingredient,
         handlers.onUseAsVideoReference,
         {
-          icon: renderIcon(Sparkles),
+          icon: renderIcon(Clapperboard),
           id: 'use-as-video-reference',
           label: 'Add to Storyboard',
         },
@@ -702,7 +705,7 @@ export function buildGeneratedQuickActions({
       : null,
     isVideo && copy?.repostVariant
       ? createStandardAction(ingredient, handlers.onRepostVariant, {
-          icon: renderIcon(WandSparkles),
+          icon: renderIcon(Repeat2),
           id: 'repost-variant',
           label: copy.repostVariant.label,
           tooltip: copy.repostVariant.tooltip,
@@ -716,6 +719,16 @@ export function buildGeneratedQuickActions({
           id: 'translate',
           label: copy.translate.label,
           tooltip: copy.translate.tooltip,
+        })
+      : null,
+    isVideo &&
+      copy?.multiply &&
+      INGREDIENT_READY_STATUSES.includes(ingredient.status)
+      ? createStandardAction(ingredient, handlers.onMultiply, {
+          icon: renderIcon(CopyPlus),
+          id: 'multiply',
+          label: copy.multiply.label,
+          tooltip: copy.multiply.tooltip,
         })
       : null,
     isVideo
@@ -744,7 +757,23 @@ export function buildGeneratedQuickActions({
           loadingStates.isReversing,
         )
       : null,
-    createDeleteAction(ingredient, handlers.onDelete, loadingStates.isDeleting),
+    ingredient.isDeleted && copy?.restore
+      ? createStandardAction(
+          ingredient,
+          handlers.onRestore,
+          {
+            icon: renderIcon(ArchiveRestore),
+            id: 'restore',
+            label: copy.restore.label,
+            tooltip: copy.restore.tooltip,
+          },
+          loadingStates.isRestoring,
+        )
+      : createDeleteAction(
+          ingredient,
+          handlers.onDelete,
+          loadingStates.isDeleting,
+        ),
   );
 
   return actions.filter((action): action is IQuickAction => action != null);

@@ -1,9 +1,15 @@
 import { MissingProviderKeyException } from '@api/helpers/exceptions/missing-provider-key/missing-provider-key.exception';
+import type { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
 import type { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
-import { ReplicateProviderError } from '@api/services/integrations/replicate/errors/replicate-provider.error';
+import {
+  isReplicateSubmissionRejected,
+  ReplicateProviderError,
+} from '@api/services/integrations/replicate/errors/replicate-provider.error';
+import inputSchema from '@api/services/prompt-builder/builders/replicate/fixtures/kling-v4.5-preview.input.json';
+import { ReplicatePromptBuilder } from '@api/services/prompt-builder/builders/replicate-prompt.builder';
 import { runtimeSettingsMock } from '@api-test/helpers/runtime-settings.mock';
 import { isCloudDeployment } from '@genfeedai/config';
-import { AgentFailureReason } from '@genfeedai/contracts';
+import { AgentFailureReason, ModelCategory } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
@@ -62,8 +68,14 @@ function createHarness(
     get: vi.fn((key: string) => values[key]),
   });
   const loggerService = createMockLogger();
+  const signals = new Map<string, string>();
+  const alerts = {
+    refused: (provider: string) => signals.set(provider, 'refused'),
+    recovered: (provider: string) => signals.delete(provider),
+  } as unknown as ProviderCreditReporter;
 
   return {
+    signals,
     configService,
     loggerService,
     service: new ReplicateService(
@@ -71,6 +83,7 @@ function createHarness(
       configService,
       loggerService,
       openRouterService as OpenRouterService | undefined,
+      alerts,
     ),
   };
 }
@@ -137,7 +150,10 @@ describe('ReplicateService', () => {
     });
     await expect(
       service.separateDialogue('https://cdn.test/ad.mp4', 'organization-key'),
-    ).resolves.toEqual({ backgroundUrl: 'https://cdn.test/background.wav' });
+    ).resolves.toEqual({
+      backgroundUrl: 'https://cdn.test/background.wav',
+      dialogueUrl: 'https://cdn.test/vocals.wav',
+    });
     expect(predictionsCreate).toHaveBeenCalledWith({
       version:
         '25a173108cff36ef9f80f854c162d01df9e6528be175794b81158fa03836d953',
@@ -166,6 +182,21 @@ describe('ReplicateService', () => {
     await expect(
       service.separateDialogue('https://cdn.test/ad.mp4'),
     ).rejects.toThrow('background audio stem');
+  });
+
+  it('rejects a speech stem that is not served over https', async () => {
+    const { service } = createHarness();
+    wait.mockResolvedValue({
+      status: 'succeeded',
+      output: {
+        other: 'https://cdn.test/background.wav',
+        vocals: 'http://cdn.test/vocals.wav',
+      },
+    });
+
+    await expect(
+      service.separateDialogue('https://cdn.test/ad.mp4'),
+    ).rejects.toThrow('insecure dialogue URL');
   });
 
   describe('construction', () => {
@@ -250,6 +281,25 @@ describe('ReplicateService', () => {
             'https://hooks.test/v1/webhooks/replicate/callback?workflowContinuationId=continuation%2F1',
         }),
       );
+    });
+
+    it('names the waiting workflow step in the webhook of a video', async () => {
+      isCloudMock.mockReturnValue(true);
+      const { service } = createHarness();
+
+      await service.generateTextToVideo(
+        'owner/t2v',
+        { prompt: 'x' },
+        undefined,
+        undefined,
+        true,
+        'continuation-1',
+      );
+
+      expect(predictionsCreate.mock.calls[0][0]).toMatchObject({
+        webhook:
+          'https://hooks.test/v1/webhooks/replicate/callback?workflowContinuationId=continuation-1',
+      });
     });
 
     it('never registers the platform webhook for a BYOK prediction', async () => {
@@ -380,6 +430,77 @@ describe('ReplicateService', () => {
         AgentFailureReason.INSUFFICIENT_CREDITS,
       );
       expect(loggerService.error).toHaveBeenCalled();
+    });
+  });
+
+  describe('approved video model from https://replicate.com/kwaivgi/kling-v4.5-preview/api/schema', () => {
+    const model = 'kwaivgi/kling-v4.5-preview';
+    const start = 'https://cdn.test/start.jpg';
+    const end = 'https://cdn.test/end.png';
+
+    it.each([
+      [3, '480p'],
+      [10, '1080p'],
+      [45, '1080p'],
+    ] as const)(
+      'submits the selected frames and native sound direction at %is %s',
+      async (duration, resolution) => {
+        const { service, configService } = createHarness();
+        const input = new ReplicatePromptBuilder(configService).buildPrompt(
+          model,
+          {
+            modelCategory: ModelCategory.VIDEO,
+            modelInputSchema: inputSchema,
+            width: 1080,
+            height: 1920,
+            duration,
+            resolution,
+            isAudioEnabled: true,
+            sounds: ['waves'],
+            speech: 'Come aboard.',
+            references: [start],
+            endFrame: end,
+            prompt: 'A boat',
+          },
+          'A boat',
+        );
+        await service.generateTextToVideo(model, input);
+        expect(predictionsCreate).toHaveBeenCalledWith({
+          model,
+          input: {
+            start_image: start,
+            end_image: end,
+            duration,
+            resolution,
+            aspect_ratio: '9:16',
+            prompt: 'A boat\nSound: waves\nDialogue: Come aboard.',
+          },
+        });
+      },
+    );
+
+    it.each([
+      { duration: 2 },
+      { duration: 46 },
+      { duration: 4.5 },
+      { resolution: '720p' },
+      { aspectRatio: '4:3' },
+      { endFrame: end },
+      { references: [start, end] },
+    ])('refuses unsupported controls before dispatch %j', (params) => {
+      const { configService } = createHarness();
+      expect(() =>
+        new ReplicatePromptBuilder(configService).buildPrompt(
+          model,
+          {
+            modelCategory: ModelCategory.VIDEO,
+            modelInputSchema: inputSchema,
+            prompt: 'A boat',
+            ...params,
+          },
+          'A boat',
+        ),
+      ).toThrow();
     });
   });
 
@@ -1124,15 +1245,15 @@ describe('ReplicateService', () => {
   });
 
   describe('transcribeAudio', () => {
-    it('reads the pinned Whisper transcription and detected language contract', async () => {
+    it('reads the WhisperX lines and detected language', async () => {
       const { service } = createHarness();
       wait.mockResolvedValueOnce({
         id: 'pred-whisper',
         output: {
-          detected_language: 'English',
-          transcription: 'Actual source transcript',
+          detected_language: 'en',
           segments: [{ start: 0, end: 3.5, text: 'Actual source transcript' }],
         },
+        status: 'succeeded',
       });
       await expect(
         service.transcribeAudio({
@@ -1140,7 +1261,7 @@ describe('ReplicateService', () => {
         }),
       ).resolves.toMatchObject({
         text: 'Actual source transcript',
-        language: 'English',
+        language: 'en',
         duration: 3.5,
       });
       expect(predictionsCreate.mock.calls[0][0]).not.toHaveProperty('model');
@@ -1150,7 +1271,11 @@ describe('ReplicateService', () => {
       const { service } = createHarness();
       wait.mockResolvedValueOnce({
         id: 'pred-1',
-        output: { language: 'en', text: 'hello there' },
+        status: 'succeeded',
+        output: {
+          detected_language: 'en',
+          segments: [{ end: 1, start: 0, text: 'hello there' }],
+        },
       });
 
       const result = await service.transcribeAudio({
@@ -1158,22 +1283,25 @@ describe('ReplicateService', () => {
       });
 
       expect(predictionsCreate).toHaveBeenCalledWith({
-        input: { audio: 'https://cdn.test/a.mp3' },
+        input: { align_output: true, audio_file: 'https://cdn.test/a.mp3' },
         version:
-          '8099696689d249cf8b122d833c36ac3f75505c666a395ca40ef26f68e7d3d16e',
+          '655845d6190ef70573c669245f245892cd039df4b880a1e3a65852c09252f5cc',
       });
       expect(result).toEqual({
-        confidence: undefined,
-        duration: 0,
+        duration: 1,
         language: 'en',
-        segments: undefined,
+        segments: [{ end: 1, start: 0, text: 'hello there' }],
         text: 'hello there',
       });
     });
 
     it('encodes a buffer as a data URI using the filename mime type', async () => {
       const { service } = createHarness();
-      wait.mockResolvedValueOnce({ id: 'pred-1', output: {} });
+      wait.mockResolvedValueOnce({
+        id: 'pred-1',
+        status: 'succeeded',
+        output: {},
+      });
 
       await service.transcribeAudio({
         audio: {
@@ -1183,14 +1311,18 @@ describe('ReplicateService', () => {
         },
       });
 
-      expect(predictionsCreate.mock.calls[0][0].input.audio).toBe(
+      expect(predictionsCreate.mock.calls[0][0].input.audio_file).toBe(
         `data:audio/wav;base64,${Buffer.from('abc').toString('base64')}`,
       );
     });
 
     it('defaults to audio/mpeg for an unknown extension', async () => {
       const { service } = createHarness();
-      wait.mockResolvedValueOnce({ id: 'pred-1', output: {} });
+      wait.mockResolvedValueOnce({
+        id: 'pred-1',
+        status: 'succeeded',
+        output: {},
+      });
 
       await service.transcribeAudio({
         audio: {
@@ -1200,7 +1332,7 @@ describe('ReplicateService', () => {
         },
       });
 
-      expect(predictionsCreate.mock.calls[0][0].input.audio).toContain(
+      expect(predictionsCreate.mock.calls[0][0].input.audio_file).toContain(
         'data:audio/mpeg;base64,',
       );
     });
@@ -1223,7 +1355,11 @@ describe('ReplicateService', () => {
 
     it('forwards an explicit language and prompt', async () => {
       const { service } = createHarness();
-      wait.mockResolvedValueOnce({ id: 'pred-1', output: {} });
+      wait.mockResolvedValueOnce({
+        id: 'pred-1',
+        status: 'succeeded',
+        output: {},
+      });
 
       await service.transcribeAudio({
         audio: { type: 'url', url: 'https://cdn.test/a.mp3' },
@@ -1232,7 +1368,8 @@ describe('ReplicateService', () => {
       });
 
       expect(predictionsCreate.mock.calls[0][0].input).toEqual({
-        audio: 'https://cdn.test/a.mp3',
+        align_output: true,
+        audio_file: 'https://cdn.test/a.mp3',
         initial_prompt: 'context',
         language: 'fr',
       });
@@ -1240,7 +1377,11 @@ describe('ReplicateService', () => {
 
     it('omits the language parameter when set to auto', async () => {
       const { service } = createHarness();
-      wait.mockResolvedValueOnce({ id: 'pred-1', output: {} });
+      wait.mockResolvedValueOnce({
+        id: 'pred-1',
+        status: 'succeeded',
+        output: {},
+      });
 
       await service.transcribeAudio({
         audio: { type: 'url', url: 'https://cdn.test/a.mp3' },
@@ -1256,12 +1397,12 @@ describe('ReplicateService', () => {
       const { service } = createHarness();
       wait.mockResolvedValueOnce({
         id: 'pred-1',
+        status: 'succeeded',
         output: {
           segments: [
             { end: 2, start: 0, text: 'a' },
             { end: 7.5, start: 2, text: 'b' },
           ],
-          text: 'ab',
         },
       });
 
@@ -1273,9 +1414,46 @@ describe('ReplicateService', () => {
       expect(result.segments).toHaveLength(2);
     });
 
+    it('keeps the source spacing and the full length when lines are cut', async () => {
+      const { service } = createHarness();
+      const output = {
+        detected_language: 'ja',
+        segments: [
+          {
+            end: 30,
+            start: 0,
+            text: '今日は。元気',
+            words: [...'今日は。元気'].map((word, index) => ({
+              end: index + 1,
+              start: index,
+              word,
+            })),
+          },
+        ],
+      };
+      wait.mockResolvedValue({ id: 'pred-1', output, status: 'succeeded' });
+      const audio = { type: 'url' as const, url: 'https://cdn.test/a.mp3' };
+
+      const lines = await service.transcribeAudio({ audio });
+      expect(lines).toMatchObject({ duration: 30, text: '今日は。元気' });
+      expect(lines.segments).toHaveLength(2);
+
+      const passages = await service.transcribeAudio({
+        audio,
+        segmentation: 'passages',
+      });
+      expect(passages.segments).toEqual([
+        { end: 30, start: 0, text: '今日は。元気' },
+      ]);
+    });
+
     it('defaults missing transcript fields', async () => {
       const { service } = createHarness();
-      wait.mockResolvedValueOnce({ id: 'pred-1', output: {} });
+      wait.mockResolvedValueOnce({
+        id: 'pred-1',
+        status: 'succeeded',
+        output: {},
+      });
 
       const result = await service.transcribeAudio({
         audio: { type: 'url', url: 'https://cdn.test/a.mp3' },
@@ -1299,6 +1477,22 @@ describe('ReplicateService', () => {
   });
 
   describe('quota circuit breaker', () => {
+    it('records only a confirmed platform refusal, excluding BYOK and short-circuited attempts', async () => {
+      const { signals, service } = createHarness();
+      const run = (key?: string) =>
+        service.runModel('black-forest-labs/flux-schnell', {}, key);
+      predictionsCreate.mockRejectedValue({ response: { status: 402 } });
+      const customerError = await run('customer-key').catch((error) => error);
+      expect(customerError).toMatchObject({ statusCode: 402 });
+      expect(customerError.providerBalance).toBeUndefined();
+      expect(isReplicateSubmissionRejected(customerError)).toBe(true);
+      expect(signals.size).toBe(0);
+      await expect(run()).rejects.toMatchObject({ statusCode: 402 });
+      expect(signals.get('replicate')).toBe('refused');
+      signals.clear();
+      await expect(run()).rejects.toMatchObject({ circuitBroken: true });
+      expect(signals.size).toBe(0);
+    });
     it('trips on platform 402 insufficient credit, short-circuits subsequent platform calls, and still allows BYOK calls', async () => {
       const { loggerService, service } = createHarness();
       predictionsCreate.mockReset();

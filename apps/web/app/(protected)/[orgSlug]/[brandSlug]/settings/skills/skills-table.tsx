@@ -41,13 +41,14 @@ function getModalityBadgeVariant(
 
 export default function SkillsTable({
   enabledSlugs,
+  isFiltered,
   isLoading,
   pendingSlugs,
   onSkillSelect,
   onToggleSkill,
   skills,
 }: SkillsTableProps) {
-  const translate = useTranslations('common.settings.skills');
+  const translate = useTranslations('pages.settings.skills');
 
   return (
     <AppTable<Skill>
@@ -120,7 +121,9 @@ export default function SkillsTable({
           ),
         },
       ]}
-      emptyLabel={translate('catalog.empty')}
+      emptyLabel={translate(
+        isFiltered ? 'catalog.emptyFiltered' : 'catalog.empty',
+      )}
       getRowKey={(skill) => skill.id}
       isLoading={isLoading}
       items={skills}

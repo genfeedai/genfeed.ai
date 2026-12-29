@@ -21,6 +21,7 @@ import { CrunModule } from '@api/services/integrations/crun/crun.module';
 import { GoogleSearchConsoleModule } from '@api/services/integrations/google-search-console/google-search-console.module';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import { NotificationsModule } from '@api/services/notifications/notifications.module';
+import { ReplyBotModule } from '@api/services/reply-bot/reply-bot.module';
 import { StillBrandLayerModule } from '@api/services/still-brand-layer/still-brand-layer.module';
 import { WorkspaceTaskRollupModule } from '@api/services/task-orchestration/workspace-task-rollup.module';
 import { VideoCompletionCoreModule } from '@api/services/video-completion/video-completion-core.module';
@@ -34,6 +35,7 @@ import { LoggerModule } from '@libs/logger/logger.module';
 import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@workers/config/config.module';
+import { CronAgentSignupCleanupModule } from '@workers/crons/agent-signup-cleanup/cron.agent-signup-cleanup.module';
 import { CronAvatarTwinsModule } from '@workers/crons/avatar-twins/cron.avatar-twins.module';
 import { CronBrandedDispatchRecoveryModule } from '@workers/crons/branded-dispatch-recovery/cron.branded-dispatch-recovery.module';
 import { CronCredentialsModule } from '@workers/crons/credentials/cron.credentials.module';
@@ -153,6 +155,7 @@ import { DailyBriefScheduleService } from './daily-brief-schedule.service';
     CronBrandedDispatchRecoveryModule,
     CronNewsletterSendsModule,
     CronNotificationRetentionModule,
+    CronAgentSignupCleanupModule,
     CronOAuthClientCleanupModule,
     CronOutlierLibraryReadModule,
     CronPatternExtractionModule,
@@ -167,6 +170,7 @@ import { DailyBriefScheduleService } from './daily-brief-schedule.service';
     CronTrendsModule,
     CronVideoRetentionModule,
     CronWorkflowArtifactsModule,
+    ReplyBotModule,
     CronXRepliesModule,
     CronYoutubeModule,
     NotificationDeliveryRecoveryModule,

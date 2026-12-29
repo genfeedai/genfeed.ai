@@ -232,6 +232,29 @@ describe('useConfirmPostRemoval', () => {
     ]);
   });
 
+  it('offers the network delete for a published Facebook post and keeps it listed when refused', async () => {
+    world.failing.add('fb-post');
+    const user = userEvent.setup();
+    const removedBatches = start([
+      post({ id: 'fb-post', platform: 'facebook' as IPost['platform'] }),
+    ]);
+    render(<>{confirmation().children}</>);
+
+    await user.click(
+      screen.getByRole('checkbox', { name: 'deleteOnPlatform' }),
+    );
+    await act(async () => {
+      await confirmation().onConfirm();
+    });
+
+    expect(world.removals).toEqual([
+      { deleteOnPlatform: true, id: 'fb-post', includeMedia: false },
+    ]);
+    expect(removedBatches).toEqual([]);
+    expect(world.successes).toEqual([]);
+    expect(world.errors).toEqual(['failedOne']);
+  });
+
   it('offers no network option when no post is published on a supported platform', () => {
     start([post({ platform: 'instagram' as IPost['platform'] })]);
     render(<>{confirmation().children}</>);

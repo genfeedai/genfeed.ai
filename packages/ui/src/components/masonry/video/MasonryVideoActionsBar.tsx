@@ -16,6 +16,7 @@ type VideoActionHandlers = {
   handleExtend: (ingredient: IVideo) => void;
   handleClone: (ingredient: IVideo) => void;
   handleDelete: (ingredient: IVideo) => void;
+  handleRestore: (ingredient: IVideo) => void;
   handleConvertToGif: (ingredient: IVideo) => void;
   handlePortrait: (ingredient: IVideo) => void;
   handleSquare: (ingredient: IVideo) => void;
@@ -150,6 +151,7 @@ export default function MasonryVideoActionsBar({
                   onExtend={handlers.handleExtend}
                   onClone={handlers.handleClone}
                   onDelete={handlers.handleDelete}
+                  onRestore={handlers.handleRestore}
                   onConvertToGif={handlers.handleConvertToGif}
                   onPortrait={handlers.handlePortrait}
                   onSquare={handlers.handleSquare}

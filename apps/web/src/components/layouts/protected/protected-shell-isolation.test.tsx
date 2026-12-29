@@ -86,6 +86,11 @@ vi.mock('@genfeedai/agent', () => ({
   useAgentPageContext: vi.fn(),
 }));
 
+vi.mock(
+  '@/hooks/navigation/use-has-no-assigned-brand/use-has-no-assigned-brand',
+  () => ({ useHasNoAssignedBrand: () => false }),
+);
+
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
   useBrand: () => ({
     brandId: 'brand-123',
@@ -112,6 +117,10 @@ vi.mock('@contexts/ui/context-sidebar-context', () => ({
   ),
 }));
 
+vi.mock('@/components/side-panel/SidePanelProvider', () => ({
+  default: ({ children }: { children: ReactNode }) => <>{children}</>,
+}));
+
 vi.mock('@contexts/features/command-palette.provider', () => ({
   CommandPaletteProvider: ({ children }: { children: ReactNode }) => (
     <>{children}</>
@@ -132,6 +141,16 @@ vi.mock('@/components/shell/rail-preferences.provider', () => ({
   RailPreferencesProvider: ({ children }: { children: ReactNode }) => (
     <>{children}</>
   ),
+}));
+
+vi.mock('@/components/workspace-shell/agent-thread-directory.provider', () => ({
+  AgentThreadDirectoryProvider: ({ children }: { children: ReactNode }) => (
+    <>{children}</>
+  ),
+}));
+
+vi.mock('@/components/shell/app-sidebar/AppProtectedSidebar', () => ({
+  default: ({ moduleMenu }: { moduleMenu?: ReactNode }) => <>{moduleMenu}</>,
 }));
 
 vi.mock('@/components/guards/onboarding/OnboardingGuard', () => ({
@@ -187,9 +206,6 @@ vi.mock('./impersonation-banner', () => ({ default: () => null }));
 vi.mock('@/components/banners/production-data/ProductionDataBanner', () => ({
   default: () => null,
 }));
-vi.mock('@/components/shell/AppProtectedRail', () => ({
-  default: () => null,
-}));
 vi.mock('@/components/shell/AppProtectedTopbar', () => ({
   default: () => null,
 }));
@@ -243,10 +259,6 @@ vi.mock(
     useDesktopRuntimeContext: () => ({ context: null, status: 'web' }),
   }),
 );
-
-vi.mock('@/components/shell/use-available-rail-apps', () => ({
-  useHasAppsBeyondDashboard: () => true,
-}));
 
 vi.mock('next/dynamic', () => ({
   default: () =>

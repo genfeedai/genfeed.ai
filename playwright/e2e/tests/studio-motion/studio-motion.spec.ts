@@ -108,7 +108,7 @@ test('Motion reviews exact output cost and retains source on a revision conflict
   ).toBeVisible();
   await page
     .getByRole('checkbox', {
-      name: 'I approve up to 3 credits for this request.',
+      name: 'I approve the cost of this request.',
     })
     .check();
   await page.getByRole('button', { name: 'Start' }).click();
@@ -252,7 +252,7 @@ test('Motion opens a project with the agent on the left and the project on the r
   await expectOpenProjectLayout(page);
   await expect(
     page
-      .getByTestId('agent-output-output-pane')
-      .getByRole('link', { name: 'All projects' }),
+      .getByRole('navigation', { name: 'Breadcrumb' })
+      .getByRole('link', { name: 'Projects' }),
   ).toBeVisible();
 });

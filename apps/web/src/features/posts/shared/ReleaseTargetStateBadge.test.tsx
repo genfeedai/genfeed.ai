@@ -6,7 +6,7 @@ import ReleaseTargetStateBadge from '@/features/posts/shared/ReleaseTargetStateB
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
-  return { useTranslations: translateFromCatalog };
+  return { useLocale: () => 'en', useTranslations: translateFromCatalog };
 });
 
 describe('ReleaseTargetStateBadge', () => {
@@ -52,6 +52,22 @@ describe('ReleaseTargetStateBadge', () => {
 
     expect(screen.getByText('Converting video')).toBeInTheDocument();
     expect(screen.queryByText(/^scheduled$/i)).not.toBeInTheDocument();
+  });
+
+  it('reads as deleted, not published, for a post its network lost', () => {
+    render(
+      <ReleaseTargetStateBadge
+        executionState={TargetExecutionState.PUBLISHED}
+        platform={CredentialPlatform.INSTAGRAM}
+        removedFromPlatformAt="2026-12-24T12:00:00.000Z"
+      />,
+    );
+
+    expect(screen.getByText('Deleted')).toBeInTheDocument();
+    expect(
+      screen.getByText(/gone from Instagram on December 24, 2026/),
+    ).toHaveClass('sr-only');
+    expect(screen.queryByText(/published/i)).not.toBeInTheDocument();
   });
 
   it('keeps the execution-state label for a post that is live', () => {

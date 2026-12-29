@@ -41,7 +41,6 @@ function describeStatus(
 /** Agent: the threads that need the member, what is running, what is recent. */
 export default function AgentRailPreview(_props: AppRailPreviewContentProps) {
   const translate = useTranslations('common.appRail.preview.agent');
-  const translateScheduled = useTranslations('common.automation.scheduled');
   const untitled = useTranslations('common.agentThreads')('untitled');
   const { brandId } = useBrand();
   const { brandSlug, href, orgHref } = useOrgUrl();
@@ -67,9 +66,10 @@ export default function AgentRailPreview(_props: AppRailPreviewContentProps) {
   ] as const;
   // Needs-you first; "recent" only fills a row when nothing else is open.
   const isEmpty = sections.every((section) => section.items.length === 0);
+  const schedulesPath = `${APP_ROUTES.AUTOMATION.RUNS}?view=schedules`;
   const scheduledHref = brandSlug
-    ? href(APP_ROUTES.AGENT.SCHEDULED)
-    : orgHref(APP_ROUTES.AUTOMATION.SCHEDULED);
+    ? href(schedulesPath)
+    : orgHref(schedulesPath);
 
   return (
     <>
@@ -103,7 +103,7 @@ export default function AgentRailPreview(_props: AppRailPreviewContentProps) {
                 className="size-4 shrink-0 text-muted-foreground"
               />
             }
-            title={translateScheduled('title')}
+            title={translate('scheduledTitle')}
           />
         </ul>
       </div>

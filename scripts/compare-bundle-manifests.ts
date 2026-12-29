@@ -49,6 +49,8 @@ interface CliArgs {
 /** Below this, a delta is bundler chunk-hash noise rather than a real change. */
 const DEFAULT_THRESHOLD_BYTES = 512;
 const TOP_ROUTE_COUNT = 15;
+/** Read by `_bundle-size.yml`, which posts no new comment for such a report. */
+const UNCHANGED_MARKER = '<!-- bundle-size:unchanged -->';
 
 function parseArgs(argv: string[]): CliArgs {
   const args: Partial<CliArgs> = {};
@@ -227,6 +229,7 @@ async function main(): Promise<void> {
 
     if (!moved.length) {
       lines.push(
+        UNCHANGED_MARKER,
         `No route moved by more than ${formatBytes(args.threshold)}. Shared chunks: ${formatBytes(head.sharedGzipBytes)}.`,
       );
     } else {

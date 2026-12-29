@@ -10,6 +10,9 @@ interface SidebarSearchTriggerProps {
   label?: string;
 }
 
+/**
+ * The phone drawer's Search row. It names no shortcut: a phone has no keys.
+ */
 export default function SidebarSearchTrigger({
   className,
   isDisabled = false,
@@ -25,7 +28,6 @@ export default function SidebarSearchTrigger({
       className={className}
       icon={<Search className="size-4 flex-shrink-0" />}
       label={label}
-      shortcut="⌘K"
     />
   );
 }

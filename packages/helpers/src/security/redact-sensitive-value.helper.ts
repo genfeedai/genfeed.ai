@@ -2,13 +2,13 @@ import { isRecord } from '@genfeedai/contracts/constants/type-guards.constant';
 export const REDACTED_VALUE = '[REDACTED]';
 
 const SENSITIVE_KEY_PATTERN =
-  /(^|[_-])(access[_-]?token|api[_-]?key|authorization|bearer|client[_-]?secret|code[_-]?verifier|cookie|id[_-]?token|oauth[_-]?state|password|private[_-]?key|refresh[_-]?token|secret|session|token)([_-]|$)/i;
+  /(^|[_-])(access[_-]?token|api[_-]?key|authorization|bearer|client[_-]?secret|code[_-]?verifier|cookie|credential|install[_-]?key|id[_-]?token|oauth[_-]?state|password|private[_-]?key|refresh[_-]?token|secret|session|token)([_-]|$)/i;
 
 const SENSITIVE_CAMEL_CASE_KEY_PATTERN =
-  /(authorization|cookie|password|secret|token|privateKey|apiKey|codeVerifier|oauthState|authorizationCode)(hash|encrypted|ciphertext|value)?$/i;
+  /(authorization|cookie|credential|installKey|password|secret|token|privateKey|apiKey|codeVerifier|oauthState|authorizationCode)(hash|encrypted|ciphertext|value)?$/i;
 
 const SENSITIVE_QUERY_PARAM_PATTERN =
-  /([?&][^=&#]*(?:access[_-]?token|api[_-]?key|client[_-]?secret|id[_-]?token|password|refresh[_-]?token|secret|session|token)[^=&#]*=)[^&#]*/gi;
+  /([?&][^=&#]*(?:access[_-]?token|api[_-]?key|client[_-]?secret|credential|install[_-]?key|id[_-]?token|password|refresh[_-]?token|secret|session|token)[^=&#]*=)[^&#]*/gi;
 
 // `code` and `state` are too common as key names (error codes, execution
 // states) to redact by key, so they are matched by exact parameter name here
@@ -17,7 +17,7 @@ const OAUTH_QUERY_PARAM_PATTERN =
   /([?&](?:code|auth[_-]?code|state|oauth[_-]?state|code[_-]?verifier)=)[^&#\s]*/gi;
 
 const INLINE_SECRET_PATTERN =
-  /\b((?:access[_-]?token|api[_-]?key|authorization|client[_-]?secret|id[_-]?token|password|private[_-]?key|refresh[_-]?token|secret|session|token)\s*[:=]\s*)["']?[^\s,&"'#]+/gi;
+  /\b((?:access[_-]?token|api[_-]?key|authorization|client[_-]?secret|credential|install[_-]?key|id[_-]?token|password|private[_-]?key|refresh[_-]?token|secret|session|token)\s*[:=]\s*)["']?[^\s,&"'#]+/gi;
 
 interface TokenShape {
   name: string;
@@ -58,6 +58,22 @@ const TOKEN_SHAPES: readonly TokenShape[] = [
     name: 'telegram-bot-path',
     pattern: /(\/bot)\d+:[\w-]+/gi,
     replacement: `$1${REDACTED_VALUE}`,
+  },
+  {
+    // Our own API routes that take a key in the path: whoever holds the URL
+    // can open the order, the email or the preview. `preview` and `resend` are
+    // routes, not keys.
+    name: 'api-key-in-path',
+    pattern:
+      /(\/(?:email-media|email-performance\/click|public\/events\/(?:checkout-sessions|films|orders)|public\/newsletter\/(?:c|confirm|unsubscribe)|public\/youtube-clipper)\/)(?!(?:preview|resend)(?:[/?#\s]|$))[^/?#\s"'<>]+/gi,
+    replacement: `$1${REDACTED_VALUE}`,
+  },
+  {
+    // The address of a workflow webhook. It starts the workflow on its own
+    // when the workflow asks for no other secret.
+    name: 'workflow-webhook-id',
+    pattern: /\bwh_[A-Za-z0-9_-]{22}(?![A-Za-z0-9_-])/g,
+    replacement: `wh_${REDACTED_VALUE}`,
   },
   {
     name: 'telegram-bot-token',

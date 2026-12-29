@@ -4,6 +4,7 @@ import { useSidebarNavigation } from '@genfeedai/contexts/ui/sidebar-navigation-
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import type { SectionTopbarProps } from '@genfeedai/props/ui/layout/section-topbar.props';
 import { useOutputPaneHeader } from '@ui/layout/agent-output-layout/output-pane-header.context';
+import ParentPageLink from '@ui/navigation/parent-page-link/ParentPageLink';
 import { usePageHeaderSlot } from '@ui/primitives/page-header-slot.context';
 import { createPortal } from 'react-dom';
 
@@ -33,6 +34,9 @@ import { createPortal } from 'react-dom';
  * output pane there is no page header title (the top bar breadcrumb names the
  * page) and the controls stay in the pane's own header.
  *
+ * On phones the top bar has no breadcrumb, so a detail page's
+ * {@link ParentPageLink} sits above its title, or first in the pane's header.
+ *
  * Prefer this over hand-rolled toolbars. Pages may render it directly, or let
  * {@link Container} emit it from `headerTabs` / promoted body `tabs` / `right`.
  */
@@ -45,6 +49,7 @@ export default function SectionTopbar({
   leading,
   tabs,
   titleVisibility = 'auto',
+  isTitleInBreadcrumb = false,
   forceVisible = false,
   className,
 }: SectionTopbarProps) {
@@ -117,12 +122,16 @@ export default function SectionTopbar({
 
   const pageTitleNode = pageHeader?.titleElement
     ? createPortal(
-        <h1
-          className="truncate text-2xl font-semibold tracking-tight text-foreground"
-          data-testid="page-header-title"
-        >
-          {title}
-        </h1>,
+        <>
+          <ParentPageLink />
+          <h1
+            className="break-words text-2xl font-semibold tracking-tight text-foreground"
+            data-in-breadcrumb={isTitleInBreadcrumb || undefined}
+            data-testid="page-header-title"
+          >
+            {title}
+          </h1>
+        </>,
         pageHeader.titleElement,
       )
     : null;
@@ -137,7 +146,13 @@ export default function SectionTopbar({
           {title}
         </h1>
         {outputPaneHeader.slot
-          ? createPortal(controls, outputPaneHeader.slot)
+          ? createPortal(
+              <>
+                <ParentPageLink />
+                {controls}
+              </>,
+              outputPaneHeader.slot,
+            )
           : null}
       </>
     );
@@ -166,7 +181,9 @@ export default function SectionTopbar({
                 {refresh}
                 {hasTitleRowTabs ? (
                   <div
-                    className="order-last ml-1 min-w-0"
+                    // On a phone they follow the page's buttons, on the row
+                    // Filters and the date range share.
+                    className="order-last ml-1 min-w-0 @max-[640px]:order-2 @max-[640px]:ml-0 @max-[640px]:max-w-full"
                     data-testid="section-topbar-tabs"
                   >
                     {tabs}
@@ -183,12 +200,24 @@ export default function SectionTopbar({
           ? createPortal(
               <>
                 <div
-                  className="flex min-w-0 flex-1 items-center gap-2 [&>*:first-child]:w-full @max-[640px]:w-full @max-[640px]:flex-wrap @max-[640px]:[&>*:first-child]:max-w-none @max-[640px]:[&>*:first-child]:flex-1"
+                  className={cn(
+                    'flex min-w-0 flex-1 items-center gap-2 @max-[640px]:w-full @max-[640px]:flex-wrap @max-[640px]:[&>*:first-child]:max-w-none',
+                    // The search keeps a usable width: tabs that do not fit
+                    // beside it take their own line.
+                    hasTabs
+                      ? 'flex-wrap [&>*:first-child]:flex-[1_1_20rem]'
+                      : '[&>*:first-child]:w-full @max-[640px]:[&>*:first-child]:flex-1',
+                  )}
                   data-testid="section-topbar-leading"
                 >
                   {leading}
                   {hasTabs ? (
-                    <div data-testid="section-topbar-tabs">{tabs}</div>
+                    <div
+                      className="min-w-0 max-w-full"
+                      data-testid="section-topbar-tabs"
+                    >
+                      {tabs}
+                    </div>
                   ) : null}
                 </div>
                 {hasActionControls ? (

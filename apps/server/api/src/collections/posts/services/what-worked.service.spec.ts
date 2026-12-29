@@ -1,3 +1,9 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { AnalyticsAggregationService } from '@api/collections/posts/services/analytics-aggregation.service';
 import {
   mapDailyPostMetrics,
@@ -245,6 +251,42 @@ describe('WhatWorkedService', () => {
     });
   });
 
+  it('gives a post without a view count its impressions, under their own name', async () => {
+    aggregation.getTopPerformingContent.mockResolvedValueOnce([
+      { ...top('p-text', 'twitter', 0), likes: 41 },
+    ]);
+    prisma.postAnalytics.findMany.mockResolvedValueOnce([
+      {
+        impressions: 31_200,
+        metricAvailability: { views: 'unavailable' },
+        postId: 'p-text',
+      },
+    ]);
+
+    const [item] = await service.readOwn(base);
+
+    expect(item).toMatchObject({
+      id: 'p-text',
+      impressions: 31_200,
+      likes: 41,
+    });
+    expect(item).not.toHaveProperty('views');
+  });
+
+  it('reads the faces of posts inside the organization only', async () => {
+    const faces = await service.readPostFaces('org-1', ['p-video', 'p-link']);
+
+    expect(faces.get('p-video')).toMatchObject({
+      media: { ingredientId: 'ing-v', kind: 'video' },
+    });
+    expect(faces.get('p-link')).toEqual({});
+    for (const { findMany } of [prisma.postIngredient, prisma.post]) {
+      expect(JSON.stringify(findMany.mock.calls[0][0].where)).toContain(
+        'org-1',
+      );
+    }
+  });
+
   it('keeps only the format asked for', async () => {
     const videos = await service.readOwn({ ...base, format: 'video' });
     expect(videos.map((item) => item.id)).toEqual(['p-video', 'p-tiktok']);
@@ -439,7 +481,11 @@ describe('WhatWorkedService', () => {
 
       const items = await service.readOwn(base);
 
-      expect(items[1]).toMatchObject({ id: 'sp-seen', likes: 10 });
+      expect(items[1]).toMatchObject({
+        id: 'sp-seen',
+        impressions: 4500,
+        likes: 10,
+      });
       expect(items[1]).not.toHaveProperty('views');
     });
 
@@ -475,6 +521,52 @@ describe('WhatWorkedService', () => {
 
       expect(items.map((item) => item.id)).toEqual(['sp-only']);
       expect(prisma.postIngredient.findMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('YouTube is available only in the Genfeed app', () => {
+    it.each(OUTSIDE_CALLERS)(
+      'leaves imported YouTube posts out for %s',
+      async (_caller, context) => {
+        await runWithActionOrigin(context, () => service.readOwn(base));
+
+        const [{ where }] = prisma.sourcePost.findMany.mock.calls[0];
+        expect(where.platform).toEqual({ not: 'youtube' });
+      },
+    );
+
+    it.each(IN_APP_CALLERS)(
+      'keeps imported YouTube posts for %s',
+      async (_caller, context) => {
+        await runWithActionOrigin(context, () => service.readOwn(base));
+
+        const [{ where }] = prisma.sourcePost.findMany.mock.calls[0];
+        expect(where).not.toHaveProperty('platform');
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'refuses an explicit YouTube request for %s',
+      async (_caller, context) => {
+        await expect(
+          runWithActionOrigin(context, () =>
+            service.readOwn({ ...base, platform: ' YouTube ' }),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+        expect(aggregation.getTopPerformingContent).not.toHaveBeenCalled();
+      },
+    );
+
+    it('answers an explicit YouTube request inside the app', async () => {
+      await runWithActionOrigin(IN_APP_CALLERS[0][1], () =>
+        service.readOwn({ ...base, platform: 'youtube' }),
+      );
+
+      const [{ where }] = prisma.sourcePost.findMany.mock.calls[0];
+      expect(where.platform).toEqual({
+        equals: 'youtube',
+        mode: 'insensitive',
+      });
     });
   });
 });

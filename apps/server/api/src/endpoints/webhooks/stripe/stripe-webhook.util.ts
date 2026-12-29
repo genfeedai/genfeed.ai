@@ -78,6 +78,34 @@ export function extractInvoiceSubscriptionId(
   return undefined;
 }
 
+/**
+ * The period a subscription invoice pays for. Stripe's invoice-level dates
+ * say when items could be added, which for a renewal is the period that just
+ * ended, so this reads the subscription's own line. Proration lines cover part
+ * of a period and are skipped.
+ */
+export function extractInvoiceServicePeriod(
+  invoice: StripeInvoice,
+  stripeSubscriptionId: string,
+): { end: Date; start: Date } | undefined {
+  const [latest] = (invoice.lines?.data ?? [])
+    .filter((line) => {
+      const details = line.parent?.subscription_item_details;
+      return (
+        details?.subscription === stripeSubscriptionId &&
+        !details.proration &&
+        line.period.end > line.period.start
+      );
+    })
+    .sort((a, b) => b.period.end - a.period.end);
+  return latest
+    ? {
+        end: new Date(latest.period.end * 1000),
+        start: new Date(latest.period.start * 1000),
+      }
+    : undefined;
+}
+
 export function extractInvoiceSubscriptionMetadata(
   invoice: StripeInvoice,
 ): Record<string, string> | undefined {

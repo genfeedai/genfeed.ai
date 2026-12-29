@@ -3,6 +3,8 @@ import type { TextActionMode } from '@genfeedai/contracts/interfaces';
 export interface TextActionPromptInput {
   /** False when the brand has no approved voice: edit without voice context. */
   hasBrandVoice: boolean;
+  /** A channel with no length target for a post; `maxCharacters` only gates it. */
+  isLengthOpen?: boolean;
   maxCharacters: number;
   mode: TextActionMode;
   platformLabel: string;
@@ -34,7 +36,9 @@ export function buildTextActionPrompt(input: TextActionPromptInput): string {
     ].join('\n');
   }
   return [
-    `Rewrite this draft as one ${input.platformLabel} post of at most ${input.maxCharacters} characters.`,
+    input.isLengthOpen
+      ? `Rewrite this draft as one ${input.platformLabel} post. Let the idea decide its length: a long post is fine when it earns it, and never pad.`
+      : `Rewrite this draft as one ${input.platformLabel} post of at most ${input.maxCharacters} characters.`,
     input.hasBrandVoice
       ? 'Say the same thing in the brand voice.'
       : "Say the same thing more clearly, in the author's own voice.",

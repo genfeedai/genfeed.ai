@@ -1,8 +1,5 @@
 import { ClipperProjectsService } from '@api/collections/clipper-projects/clipper-projects.service';
-import {
-  isTranscriptSegment,
-  type TranscriptSegment,
-} from '@api/collections/clipper-projects/services/clip-srt.util';
+import { readTranscriptSegments } from '@api/collections/clipper-projects/services/clip-srt.util';
 import {
   planClipEdit,
   selectTranscriptWindow,
@@ -20,10 +17,6 @@ import type {
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
-
-function readTranscriptSegments(value: unknown): TranscriptSegment[] {
-  return Array.isArray(value) ? value.filter(isTranscriptSegment) : [];
-}
 
 /**
  * Re-cuts a finished raw-cut clip to a new window of its source video. The

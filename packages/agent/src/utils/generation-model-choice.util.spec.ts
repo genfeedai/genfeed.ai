@@ -3,18 +3,12 @@ import {
   findSavedGenerationModel,
   resolveGenerationModelStart,
 } from '@genfeedai/agent/utils/generation-model-choice.util';
+import { ModelLifecycle, QualityTier } from '@genfeedai/contracts';
 import { describe, expect, it } from 'vitest';
 
 const models = ['brand-model', 'org-model', 'animate-model'].map(
   (key) => ({ key }) as GenerationModel,
 );
-const noPreference = {
-  hasModelPreference: false,
-  model: '',
-  outputs: null,
-  priority: null,
-};
-
 describe('findSavedGenerationModel', () => {
   it('reads the brand, then the organization, and skips models not offered', () => {
     const find = (brandModel: string | null) =>
@@ -101,23 +95,119 @@ describe('findSavedGenerationModel', () => {
       })?.modelKey,
     ).toBe('not-loaded-yet');
   });
+
+  describe('a saved result', () => {
+    const offered = (key: string, cost: number, isPremium: boolean) =>
+      ({
+        cost,
+        createdAt: '2026-06-01T00:00:00.000Z',
+        isActive: true,
+        isDefault: false,
+        key,
+        lifecycle: ModelLifecycle.RECOMMENDED,
+        qualityTier: isPremium ? QualityTier.HIGH : QualityTier.BASIC,
+      }) as GenerationModel;
+    const find = (
+      offeredModels: GenerationModel[] | undefined,
+      generationType: 'image' | 'music' = 'image',
+    ) =>
+      findSavedGenerationModel({
+        brand: { defaultImageModel: 'cheap', defaultMusicModel: 'cheap' },
+        generationType,
+        hasStartFrame: false,
+        models: offeredModels,
+        organization: null,
+        personal: {
+          defaultImageModel: 'choice:hd',
+          defaultMusicModel: 'choice:hd',
+        },
+      });
+    const cheap = offered('cheap', 1, false);
+
+    it('runs the model Genfeed recommends for it today', () => {
+      expect(find([cheap, offered('best', 9, true)])).toEqual({
+        choiceId: 'hd',
+        modelKey: 'best',
+        source: 'personal',
+      });
+      expect(
+        find([
+          cheap,
+          offered('best', 9, true),
+          {
+            ...offered('newer-best', 9, true),
+            createdAt: '2026-09-01T00:00:00.000Z',
+          },
+        ])?.modelKey,
+      ).toBe('newer-best');
+    });
+
+    it('gives way to the next default when no offered model serves it', () => {
+      expect(find([cheap])).toEqual({ modelKey: 'cheap', source: 'brand' });
+      expect(find([cheap], 'music')?.source).toBe('brand');
+    });
+
+    it('names no model while the offered models are still loading', () => {
+      expect(find(undefined)).toBeUndefined();
+    });
+  });
 });
 
 describe('resolveGenerationModelStart', () => {
   it('leaves room for the saved default only when nobody chose', () => {
-    expect(resolveGenerationModelStart(noPreference, undefined)).toEqual({
+    expect(
+      resolveGenerationModelStart({
+        conversationChoice: undefined,
+        requestedModel: undefined,
+      }),
+    ).toEqual({ isAutoMode: true, isUnchosen: true, modelKey: '' });
+    expect(
+      resolveGenerationModelStart({
+        conversationChoice: undefined,
+        requestedModel: 'asked-model',
+      }),
+    ).toEqual({
+      isAutoMode: false,
+      isUnchosen: false,
+      modelKey: 'asked-model',
+    });
+  });
+
+  it('keeps an Auto picked on the card ahead of the asked model', () => {
+    expect(
+      resolveGenerationModelStart({
+        conversationChoice: undefined,
+        hasPickedAuto: true,
+        requestedModel: 'asked-model',
+      }),
+    ).toEqual({ isAutoMode: true, isUnchosen: false, modelKey: '' });
+  });
+
+  it("starts on the conversation's result, ahead of the asked model", () => {
+    expect(
+      resolveGenerationModelStart({
+        conversationChoice: { choiceId: 'hd', modelKey: '' },
+        requestedModel: 'asked-model',
+      }),
+    ).toEqual({
+      choiceId: 'hd',
       isAutoMode: true,
       isUnchosen: true,
       modelKey: '',
     });
+  });
+
+  it("starts on the conversation's exact model, ahead of the asked one", () => {
     expect(
-      resolveGenerationModelStart(noPreference, 'asked-model'),
-    ).toMatchObject({ isAutoMode: false, isUnchosen: false });
-    expect(
-      resolveGenerationModelStart(
-        { ...noPreference, hasModelPreference: true },
-        'asked-model',
-      ),
-    ).toEqual({ isAutoMode: true, isUnchosen: false, modelKey: '' });
+      resolveGenerationModelStart({
+        conversationChoice: { choiceId: '', modelKey: 'exact-model' },
+        hasPickedAuto: true,
+        requestedModel: 'asked-model',
+      }),
+    ).toEqual({
+      isAutoMode: false,
+      isUnchosen: false,
+      modelKey: 'exact-model',
+    });
   });
 });

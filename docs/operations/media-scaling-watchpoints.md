@@ -11,13 +11,12 @@ watchpoint when its trigger is observed in metrics or product requirements.
 
 | Setting | Current value | Source |
 | --- | --- | --- |
-| `files` ECS task | `512 CPU / 2048 MB`, `FARGATE_SPOT`, `ARM64` | `infra/tofu/hosted-saas/locals.tf` |
+| `files` ECS task | `4096 CPU / 8192 MB`, `FARGATE_SPOT`, `ARM64` | `infra/tofu/hosted-saas/locals.tf` |
 | Watermark source size cap | `MAX_VIDEO_BYTES = 512 MB` (`MAX_DOWNLOAD_BYTES = 1 GB` images) | `apps/server/files/src/services/watermark-export/watermark-export.service.ts` |
 | Watermark resolution cap | `MAX_VIDEO_PIXELS = 2560 × 1440` (4K rejected) | `apps/server/files/src/services/watermark-export/watermark-export.service.ts` |
 | Watermark concurrency cap | `activeRenders <= 2` (returns `429` above cap) | `apps/server/files/src/services/watermark-export/watermark-export.service.ts` |
 | `files-render` ECS task | `4096 CPU / 8192 MB`, on-demand `FARGATE`, `ARM64`, 0 to 1 task, started by the editor render backlog | `infra/tofu/hosted-saas/editor-render.tf` |
-| Remotion renderer | One Chromium tab per CPU as far as memory allows, at most 8: 1 on `files`, 4 on `files-render` (1080p) | `apps/server/files/src/services/remotion/render-parallelism.util.ts` |
-| FFmpeg task queue | `concurrency: 4` | `apps/server/files/src/processors/task.processor.ts` |
+| Remotion renderer | One Chromium tab per CPU as far as memory allows, at most 8: 4 on `files` and on `files-render` (1080p) | `apps/server/files/src/services/remotion/render-parallelism.util.ts` |
 | Fargate ephemeral storage (`files`) | `30 GiB` (override over 20 GiB default; shared with container layers + `public/tmp`) | `infra/tofu/hosted-saas/services.tf` |
 | ECS Application Auto Scaling | `min = 1, max = 3` (CPU 70% / Memory 75%) on `api`, `workers`, `files`; `desired_count` ignored by OpenTofu | AWS Application Auto Scaling + `infra/tofu/modules/service/main.tf` |
 
@@ -39,12 +38,11 @@ encoding and Chromium compositing (enforced by
 
 ## 2. Scale watchpoints (fine today, revisit as volume grows)
 
-### A. Synchronous watermark export vs. ALB idle timeout and 0.5 vCPU encode speed
+### A. Synchronous watermark export vs. ALB idle timeout
 - **Current behavior:** `POST /v1/files/watermark-export` runs synchronously over
   HTTP (`api` → `files`), while the public ALB idle timeout is `60s`.
-- **Why it matters:** On `512 CPU` (0.5 vCPU), `libx264 -preset veryfast` encodes
-  1080p/1440p at roughly 0.5–1.5× realtime. Short AI/social clips finish well
-  within 60s, but multi-minute sources approaching 512 MB can exceed the HTTP
+- **Why it matters:** Short AI/social clips finish well within 60s, but
+  multi-minute sources approaching 512 MB can exceed the HTTP
   timeout even if memory is sufficient. `renderVideo` also re-encodes audio with
   `-c:a aac` and does not cap `-threads`.
 - **Trigger:** 504 gateway timeouts or p95 latency spikes on watermark export, or
@@ -52,22 +50,19 @@ encoding and Chromium compositing (enforced by
 - **Next step:** Move video watermark export to an async BullMQ job with
   cached-result polling/SSE, pass `-threads 2` to `ffmpeg` (preventing host-core
   thread over-allocation on Fargate), copy compatible AAC audio streams
-  (`-c:a copy` when input audio is already AAC), and raise `files` to
-  `1024 CPU / 4096 MB` (still `FARGATE_SPOT` + `ARM64`) if enabling 4K or >512 MB
-  sources.
+  (`-c:a copy` when input audio is already AAC).
 
 ### B. Fargate ephemeral disk (`30 GiB` on `files`)
 - **Current behavior:** `files` overrides Fargate's 20 GiB default to `30 GiB`
   and writes temporary inputs/outputs under `FILES_TMP_ROOT` (`public/tmp`).
-- **Why it matters:** Concurrent `task.processor` jobs (`concurrency: 4`),
+- **Why it matters:** Concurrent video (`concurrency: 2`) and image jobs,
   watermark renders (`activeRenders <= 2`, up to 1 GB downloads), and Remotion
-  renders share that 30 GiB budget alongside unpacked container layers. Any task
-  killed mid-job (`SIGKILL` / Spot reclaim) leaves temp files until the task
-  replaces.
+  renders share that 30 GiB budget alongside unpacked container layers. Files
+  nobody collected (a caller stopped waiting, or a task was killed mid-job) are
+  removed by `ScratchSweepService` once they are 24 hours old.
 - **Trigger:** `ENOSPC` errors in `files` logs or regular concurrent >250 MB
   video jobs.
-- **Next step:** Raise `ephemeral_storage_gib` on `files` to `50–80 GiB` and
-  prune stale `public/tmp` directories older than 1 hour on startup/interval.
+- **Next step:** Raise `ephemeral_storage_gib` on `files` to `50–80 GiB`.
 
 ### C. `files` Spot interruption window (`min = 1, max = 3` autoscaling)
 - **Current behavior:** `api`, `workers`, and `files` autoscale `1..3` on

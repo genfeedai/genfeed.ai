@@ -15,13 +15,15 @@
  *     bun run scripts/desktop/render-cask.ts <manifest.json> [--out <cask.rb>]
  */
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
 /** Cask token — the name users type: `brew install genfeedai/tap/genfeed`. */
 export const CASK_TOKEN = 'genfeed';
 
 /** The release runner is Apple Silicon, so arm64 is the only artifact built. */
 export const MAC_ARM64_ASSET_PATTERN = /^Genfeed-.+-arm64\.dmg$/i;
+
+const CASK_VERSION_PATTERN = /^\s*version "([^"]+)"/m;
 
 export interface DesktopReleaseArtifact {
   name: string;
@@ -67,8 +69,7 @@ export function renderCask(manifest: DesktopReleaseManifest): string {
   version "${manifest.version}"
   sha256 "${artifact.sha256}"
 
-  url "https://github.com/genfeedai/genfeed.ai/releases/download/desktop-v#{version}/Genfeed-#{version}-arm64.dmg",
-      verified: "github.com/genfeedai/genfeed.ai/"
+  url "https://github.com/genfeedai/genfeed.ai/releases/download/desktop-v#{version}/Genfeed-#{version}-arm64.dmg"
   name "Genfeed"
   desc "AI content studio: generate, review, schedule, and publish from one workspace"
   homepage "https://genfeed.ai/"
@@ -85,21 +86,62 @@ export function renderCask(manifest: DesktopReleaseManifest): string {
   # electron-updater installs its own updates in the background; without this
   # Homebrew reports the self-updated app as an outdated cask forever.
   auto_updates true
-
   depends_on arch: :arm64
-  depends_on macos: ">= :ventura"
+  depends_on macos: :ventura
 
   app "Genfeed.app"
 
   zap trash: [
     "~/Library/Application Support/Genfeed",
+    "~/Library/Caches/@genfeedaidesktop-updater",
     "~/Library/Caches/ai.genfeed.desktop",
+    "~/Library/Caches/ai.genfeed.desktop.ShipIt",
     "~/Library/HTTPStorages/ai.genfeed.desktop",
     "~/Library/Preferences/ai.genfeed.desktop.plist",
     "~/Library/Saved Application State/ai.genfeed.desktop.savedState",
   ]
 end
 `;
+}
+
+function compareReleaseVersions(left: string, right: string): number {
+  const [leftCore, ...leftPrerelease] = left.split('-');
+  const [rightCore, ...rightPrerelease] = right.split('-');
+  const byCore = leftCore.localeCompare(rightCore, 'en', { numeric: true });
+
+  if (byCore !== 0) {
+    return byCore;
+  }
+
+  // A prerelease comes before the final release of the same version.
+  if (leftPrerelease.length === 0 || rightPrerelease.length === 0) {
+    return rightPrerelease.length - leftPrerelease.length;
+  }
+
+  return leftPrerelease
+    .join('-')
+    .localeCompare(rightPrerelease.join('-'), 'en', { numeric: true });
+}
+
+/**
+ * Re-running the cask job of an older release must not put that release back
+ * on the tap once a newer one is published there.
+ */
+export function assertNotDowngrade(
+  publishedCask: string,
+  version: string,
+): void {
+  const published = publishedCask.match(CASK_VERSION_PATTERN)?.[1];
+
+  if (published === undefined) {
+    throw new Error('The published cask has no version to compare against.');
+  }
+
+  if (compareReleaseVersions(published, version) > 0) {
+    throw new Error(
+      `The tap already serves ${published}, newer than ${version}. Refusing to downgrade the cask.`,
+    );
+  }
 }
 
 function main(): void {
@@ -122,6 +164,10 @@ function main(): void {
   if (outPath === undefined) {
     process.stdout.write(cask);
     return;
+  }
+
+  if (existsSync(outPath)) {
+    assertNotDowngrade(readFileSync(outPath, 'utf8'), manifest.version);
   }
 
   writeFileSync(outPath, cask);

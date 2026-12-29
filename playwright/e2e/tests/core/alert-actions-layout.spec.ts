@@ -1,19 +1,20 @@
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { Page } from '@playwright/test';
 import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { brandPath } from '../../utils/app-chrome';
 
-const ROUTE = brandPath('/settings/knowledge');
+const ROUTE = brandPath(APP_ROUTES.SETTINGS.KNOWLEDGE);
 const MESSAGE = 'Knowledge could not be loaded.';
 
 /**
  * Measured on this page: the Retry action fits beside the message down to a
- * 390px-wide viewport and wraps under it from 375px. The shared Alert wraps
+ * 430px-wide viewport and wraps under it from 390px. The shared Alert wraps
  * once its body is narrower than the 12rem message basis, the gap and the
  * action together.
  */
-const BESIDE_VIEWPORT_WIDTHS = [1440, 390] as const;
-const WRAPPED_VIEWPORT_WIDTH = 375;
+const BESIDE_VIEWPORT_WIDTHS = [1440, 430] as const;
+const WRAPPED_VIEWPORT_WIDTH = 390;
 
 async function openFailedKnowledgeSources(
   page: Page,
@@ -35,14 +36,21 @@ async function openFailedKnowledgeSources(
 
   await page.goto(ROUTE);
 
-  // The shell reports the failed request in its own dialog; dismiss it so
-  // the page's alert is reachable.
-  await page
-    .getByRole('dialog', { name: 'Request failed' })
-    .getByRole('button', { name: /close/i })
-    .first()
-    .click({ timeout: 15_000 })
-    .catch(() => undefined);
+  // Outside a production build the shell also reports each failed request in
+  // place of the page. The query retries once, so wait for the page's alert, which
+  // renders after the last attempt, before closing the dialog: closed any
+  // earlier, the retry opens it again over the alert.
+  await expect(
+    page.getByRole('alert', { includeHidden: true }).filter({
+      hasText: MESSAGE,
+    }),
+  ).toBeAttached();
+  const debugDialog = page.getByRole('region', { name: 'Request failed' });
+  if (await debugDialog.isVisible()) {
+    await debugDialog
+      .getByRole('button', { name: 'Back', exact: true })
+      .click();
+  }
 
   const alert = page.getByRole('alert').filter({
     has: page.getByRole('button', { name: 'Retry' }),

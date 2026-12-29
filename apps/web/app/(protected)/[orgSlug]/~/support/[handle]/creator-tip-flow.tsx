@@ -1,5 +1,7 @@
 'use client';
 
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
+
 import { ButtonVariant, CardPadding } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
@@ -20,6 +22,7 @@ import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-serv
 import { EnvironmentService } from '@services/core/environment.service';
 import { getJsonApiErrorMember } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
+import BuyerOnly from '@ui/billing/buyer-only/BuyerOnly';
 import Card from '@ui/card/Card';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
@@ -78,6 +81,12 @@ export default function CreatorTipFlow() {
   const [targetState, setTargetState] = useState<CreatorTipTargetState>({
     status: 'loading',
   });
+  useRegisterBreadcrumbLeaf(
+    rawHandle ?? '',
+    targetState.status === 'ready' && targetState.target.handle === handle
+      ? targetState.target.label
+      : undefined,
+  );
   const [choice, setChoice] = useState<string>(DEFAULT_PRESET);
   const [customAmount, setCustomAmount] = useState('');
   const [message, setMessage] = useState('');
@@ -175,7 +184,6 @@ export default function CreatorTipFlow() {
         label={translate('sentTitle')}
         description={translate('sentDescription', {
           amount: sendState.result.amount,
-          balance: sendState.result.balanceAfter,
           creator: sendState.result.creatorLabel,
         })}
       >
@@ -254,7 +262,9 @@ export default function CreatorTipFlow() {
               <AlertTitle>{translate('needCreditsTitle')}</AlertTitle>
               <AlertDescription>
                 {translate('needCreditsDescription')}{' '}
-                <Link href={creditsHref}>{translate('buyCredits')}</Link>
+                <BuyerOnly>
+                  <Link href={creditsHref}>{translate('buyCredits')}</Link>
+                </BuyerOnly>
               </AlertDescription>
             </Alert>
           ) : null}

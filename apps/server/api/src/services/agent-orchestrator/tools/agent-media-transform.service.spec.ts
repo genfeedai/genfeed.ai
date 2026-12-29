@@ -355,6 +355,38 @@ describe('AgentMediaTransformService video upscale', () => {
     });
   });
 
+  it('keeps the brand limit of the calling API key on upscales, quotes and merges', async () => {
+    const { gateway, service, upscaleGateway } = createService();
+    const limited = {
+      ...context,
+      apiKeyContext: { allowedBrandIds: ['brand-2'] },
+    } as typeof context;
+
+    await service.transformMedia(
+      { operation: 'upscale', videoId: 'video-1' },
+      limited,
+    );
+    await service.transformMedia(
+      { operation: 'upscale_quote', videoId: 'video-1' },
+      limited,
+    );
+    await service.transformMedia(
+      { ids: ['clip-1', 'clip-2'], operation: 'merge' },
+      limited,
+    );
+
+    const limit = { allowedBrandIds: ['brand-2'] };
+    expect(
+      upscaleGateway.upscaleVideo.mock.calls[0]?.[0].principal,
+    ).toMatchObject(limit);
+    expect(upscaleGateway.quoteVideoUpscale.mock.calls[0]?.[0]).toMatchObject(
+      limit,
+    );
+    expect(gateway.mergeVideos.mock.calls[0]?.[0].principal).toMatchObject(
+      limit,
+    );
+  });
+
   it('rejects image fields on a quote before pricing anything', async () => {
     const { service, upscaleGateway } = createService();
 

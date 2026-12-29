@@ -11,6 +11,7 @@ import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { buildProtectedAppBootstrapPayload } from '../../utils/api-interceptor';
 import { brandPath } from '../../utils/app-chrome';
+import { pickSpecificModel } from '../../utils/generation-setup';
 import {
   assertNoErrorBoundaryFallback,
   expectNoErrorOverlay,
@@ -442,21 +443,17 @@ async function closeGenerationSetup(page: Page) {
   await page.keyboard.press('Escape');
   await expect(page.getByRole('menu')).toHaveCount(0);
 }
-async function expectSubmitTooltip(page: Page, statusName: string) {
+// An ordinary quote's tooltip carries no credit number: the usage bar shows the
+// plan, and a cost note appears only for a large job.
+async function expectSubmitTooltip(page: Page) {
   const generate = page
     .getByTestId('studio-playground-composer-shell')
     .getByRole('button', { name: 'Generate', exact: true });
-  await expect(
-    page
-      .getByTestId('studio-playground-composer-shell')
-      .getByText(statusName, { exact: true }),
-  ).toHaveCount(0);
   await generate.focus();
   const tooltip = page.getByRole('tooltip');
   await expect(tooltip).toBeVisible();
-  await expect(
-    tooltip.getByRole('status', { name: statusName, exact: true }),
-  ).toBeVisible();
+  await expect(tooltip.getByRole('status')).toHaveCount(0);
+  await expect(tooltip).not.toContainText(/credit/i);
   const descriptionId = await tooltip.getAttribute('id');
   expect(descriptionId).toBeTruthy();
   await expect(generate).toHaveAttribute(
@@ -590,7 +587,7 @@ for (const key of [klingKey, veoKey]) {
       '9:16',
     );
     await closeGenerationSetup(page);
-    await expectSubmitTooltip(page, '3 credits');
+    await expectSubmitTooltip(page);
     const generate = fixture.composer.getByRole('button', {
       name: 'Generate',
       exact: true,
@@ -659,11 +656,9 @@ test('Kling binds ordered authorized frames and clears them on Veo switch before
   await expect(
     page.getByText('Aspect ratio comes from the frames', { exact: true }),
   ).toBeVisible();
-  // Close the Output submenu before opening Model's.
-  await page.keyboard.press('Escape');
-  await openConfiguration(page, 'Model');
-  await page.getByRole('option', { name: /Veo 3.1 Fast/ }).click();
-  await page.keyboard.press('Escape');
+  // Close the Output menu before opening the model modal.
+  await closeGenerationSetup(page);
+  await pickSpecificModel(page, 'Veo 3.1 Fast');
   await expect
     .poll(() => {
       const latest = fixture.previews.at(-1);

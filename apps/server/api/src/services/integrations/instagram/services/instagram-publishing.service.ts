@@ -19,6 +19,7 @@ import type {
   InstagramCredentialResponse,
   InstagramMessageRecipient,
 } from '@genfeedai/contracts/interfaces/integrations/instagram.interface';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import { readNonBlankString } from '@genfeedai/utils/data/extract.util';
 import { cleanYouTubeLinksInText } from '@helpers/utm/youtube-url.helper';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -904,7 +905,7 @@ export class InstagramPublishingService {
             : 'Media processing failed',
         );
       }
-      await new Promise((resolve) => setTimeout(resolve, delayMs));
+      await sleep(delayMs);
     }
 
     throw new PublishError(

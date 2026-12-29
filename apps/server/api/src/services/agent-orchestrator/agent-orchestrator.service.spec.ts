@@ -3,7 +3,7 @@ import type { SystemWorkflowRunnerService } from '@api/collections/workflows/sys
 import { AgentOrchestratorService } from '@api/services/agent-orchestrator/agent-orchestrator.service';
 import type { AgentThreadEventRecorderService } from '@api/services/agent-orchestrator/agent-thread-event-recorder.service';
 import type { AgentTurnAcceptanceService } from '@api/services/agent-orchestrator/agent-turn-acceptance.service';
-import { ActionOrigin } from '@genfeedai/contracts';
+import { ActionOrigin, AgentAutonomyMode } from '@genfeedai/contracts';
 import type { ValidatedAgentScope } from '@genfeedai/contracts/interfaces';
 import {
   GenerationEntryAttribution,
@@ -100,6 +100,23 @@ describe('AgentOrchestratorService.handleThreadUiAction', () => {
     ).toBeLessThan(recorder.recordUiActionQueued.mock.invocationCallOrder[0]);
   });
 
+  it('keeps the id of the request that asked for the run', async () => {
+    await service().handleThreadUiAction(
+      { ...request, clientRequestId: 'request-1' },
+      context,
+    );
+    await service().handleThreadUiAction(request, context);
+
+    const [withId, withoutId] = workflowRunner.enqueueWorkflow.mock.calls.map(
+      ([input]) => input.metadata,
+    );
+    expect(withId).toEqual({
+      clientRequestId: 'request-1',
+      threadId: 'thread-1',
+    });
+    expect(withoutId).toEqual({ threadId: 'thread-1' });
+  });
+
   it('still acks when the queued record fails; the worker records it again', async () => {
     recorder.recordUiActionQueued.mockRejectedValue(
       new Error('Thread not found'),
@@ -114,5 +131,33 @@ describe('AgentOrchestratorService.handleThreadUiAction', () => {
     await expect(
       service(false).handleThreadUiAction(request, context),
     ).resolves.toMatchObject({ executionId: 'exec-1' });
+  });
+});
+
+describe('AgentOrchestratorService.chat', () => {
+  it('hands a helper’s limits to acceptance apart from the request', async () => {
+    const accepted: unknown[][] = [];
+    const orchestrator = new AgentOrchestratorService(
+      {
+        accept: async (...received: unknown[]) => {
+          accepted.push(received);
+        },
+      } as unknown as AgentTurnAcceptanceService,
+      {} as SystemWorkflowRunnerService,
+    );
+    const request = { clientRequestId: 'helper', content: 'Write a post' };
+    const context = { organizationId: 'org-1', userId: 'user-1' };
+    const helperLimits = {
+      autonomyMode: AgentAutonomyMode.SUPERVISED,
+      budget: {
+        creditBudget: 20,
+        parentRunId: 'run-1',
+        strategyId: 'strategy-1',
+      },
+    };
+
+    await orchestrator.chat(request, context, helperLimits);
+
+    expect(accepted).toEqual([[request, context, helperLimits]]);
   });
 });

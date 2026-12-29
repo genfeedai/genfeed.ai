@@ -1,7 +1,12 @@
 import * as crypto from 'node:crypto';
-import { isTrustedMcpOriginProof } from '@api/action-origin/mcp-origin-proof.util';
+import {
+  isTrustedMcpOriginProof,
+  isTrustedMcpWorkflowReviewProof,
+} from '@api/action-origin/mcp-origin-proof.util';
+import { isDesktopSessionKey } from '@api/authorization/brand-access/mcp-session-brand-view.util';
 import { CreateApiKeyDto } from '@api/collections/api-keys/dto/create-api-key.dto';
 import { UpdateApiKeyDto } from '@api/collections/api-keys/dto/update-api-key.dto';
+import type { DesktopKeyTarget } from '@api/collections/api-keys/interfaces/desktop-key-target.interface';
 import type { ApiKeyDocument } from '@api/collections/api-keys/schemas/api-key.schema';
 import {
   type LocalLastUsedThrottle,
@@ -12,6 +17,10 @@ import {
   signActionOrigin,
 } from '@api/collections/api-keys/utils/api-key-origin-metadata.util';
 import {
+  type ApiKeyRateLimitResult,
+  FIXED_RATE_LIMITS,
+} from '@api/collections/api-keys/utils/api-key-rate-limit.util';
+import {
   API_KEY_VERIFY_CACHE_ID_PREFIX,
   API_KEY_VERIFY_CACHE_PREFIX,
   readVerifiedKeyCache,
@@ -19,10 +28,23 @@ import {
 } from '@api/collections/api-keys/utils/api-key-verify-cache.util';
 import { assertBrandKitWriteGrant } from '@api/collections/api-keys/utils/brand-kit-write-grant.util';
 import {
+  findRecordOutsideBrands,
+  type RecordOutsideBrands,
+} from '@api/collections/api-keys/utils/find-record-outside-brands.util';
+import {
+  findDesktopKeyOrganizationId,
+  hasActiveMembership,
+} from '@api/collections/api-keys/utils/key-owner-organization.util';
+import {
+  isStandardMcpGrant,
+  withoutModuleScopes,
+} from '@api/collections/api-keys/utils/standard-mcp-grant.util';
+import {
   CACHE_PATTERNS,
   CACHE_TAGS,
 } from '@api/common/constants/cache-patterns.constants';
 import { CacheInvalidationService } from '@api/common/services/cache-invalidation.service';
+import { MembershipAccessCacheService } from '@api/common/services/membership-access-cache.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   BaseService,
@@ -50,7 +72,6 @@ import { getApiRateLimitForTier } from '@genfeedai/pricing';
 import type { Prisma } from '@genfeedai/prisma';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
-import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { RedisService } from '@libs/redis/redis.service';
 import { SLIDING_WINDOW_LUA } from '@libs/redis/sliding-window';
 import { Traced } from '@libs/tracing/traced';
@@ -79,17 +100,6 @@ const DEFAULT_API_KEY_SCOPES: readonly string[] = [
   'analytics:read',
 ];
 
-/**
- * Result of a rate-limit check. `limit` is `null` when the caller has no
- * platform-enforced ceiling (Enterprise custom / non-cloud unlimited).
- * `retryAfterSeconds` is only meaningful when `allowed` is `false`.
- */
-export interface ApiKeyRateLimitResult {
-  allowed: boolean;
-  limit: number | null;
-  retryAfterSeconds: number;
-}
-
 @Traced()
 @Injectable()
 export class ApiKeysService extends BaseService<
@@ -108,6 +118,7 @@ export class ApiKeysService extends BaseService<
     private readonly configService: ConfigService,
     private readonly redisService: RedisService,
     private readonly cacheInvalidationService: CacheInvalidationService,
+    private readonly membershipAccessCacheService: MembershipAccessCacheService,
   ) {
     super(prisma, 'apiKey', logger);
   }
@@ -195,6 +206,22 @@ export class ApiKeysService extends BaseService<
     });
     const live = new Set(brands.map((brand) => brand.id));
     return allowedBrandIds.filter((brandId) => live.has(brandId));
+  }
+
+  /** The kind of record among `ids` that is outside `allowedBrandIds`. */
+  findRecordOutsideBrands(
+    organizationId: string,
+    allowedBrandIds: readonly string[],
+    ids: readonly string[],
+    usableIngredients?: Record<string, unknown>,
+  ): Promise<RecordOutsideBrands | null> {
+    return findRecordOutsideBrands(
+      this.prisma,
+      organizationId,
+      allowedBrandIds,
+      ids,
+      usableIngredients,
+    );
   }
 
   /**
@@ -323,7 +350,12 @@ export class ApiKeysService extends BaseService<
   ): Promise<{ apiKey: ApiKeyDocument; plainKey: string }> {
     const { allowedBrandIds, ...keyFields } = createApiKeyDto;
     const scopes = keyFields.scopes ?? [...DEFAULT_API_KEY_SCOPES];
-    this.assertValidScopes(scopes);
+    // The connector consent page offers module scopes that no plain key may hold.
+    this.assertValidScopes(
+      isStandardMcpGrant(keyFields.metadata, trustedOrigin)
+        ? withoutModuleScopes(scopes)
+        : scopes,
+    );
     assertBrandKitWriteGrant(
       { ...keyFields, allowedBrandIds, scopes },
       trustedOrigin,
@@ -507,6 +539,10 @@ export class ApiKeysService extends BaseService<
       now,
     );
     if (cached) {
+      // A stale verification entry must not undo Desktop sign-out, even if
+      // eviction failed or raced an in-flight verification.
+      if (isDesktopSessionKey(cached.metadata))
+        return this.findActiveById(cached.id);
       return cached;
     }
 
@@ -677,14 +713,17 @@ export class ApiKeysService extends BaseService<
    * The organization this key acts in right now. The key row never moves
    * organizations; a switchable MCP session records the chosen organization in
    * its metadata, and it is honoured only while the user is still an active
-   * member there. Anything else falls back to the organization the key was
-   * issued for.
+   * member there. A Desktop sign-in acts where the route says its owner's
+   * thread is. Anything else falls back to the organization the key was issued
+   * for.
    */
   async resolveEffectiveOrganizationId(
     apiKey: ApiKeyDocument,
     requestedOrganizationId?: string,
+    desktopTarget?: DesktopKeyTarget,
   ): Promise<string> {
-    if (!this.canSwitchOrganizations(apiKey)) {
+    const isDesktop = isDesktopSessionKey(apiKey.metadata);
+    if (!isDesktop && !this.canSwitchOrganizations(apiKey)) {
       if (
         requestedOrganizationId &&
         requestedOrganizationId !== apiKey.organizationId
@@ -704,7 +743,8 @@ export class ApiKeysService extends BaseService<
         return apiKey.organizationId;
       }
       if (
-        !(await this.hasActiveMembership(
+        !(await hasActiveMembership(
+          this.prisma,
           apiKey.userId,
           requestedOrganizationId,
         ))
@@ -714,6 +754,16 @@ export class ApiKeysService extends BaseService<
         );
       }
       return requestedOrganizationId;
+    }
+
+    if (isDesktop) {
+      return (
+        (await findDesktopKeyOrganizationId(
+          this.prisma,
+          apiKey.userId,
+          desktopTarget,
+        )) ?? apiKey.organizationId
+      );
     }
 
     const active = (apiKey.metadata as Record<string, unknown>)[
@@ -727,59 +777,22 @@ export class ApiKeysService extends BaseService<
       return apiKey.organizationId;
     }
 
-    return (await this.hasActiveMembership(apiKey.userId, active))
+    return (await hasActiveMembership(this.prisma, apiKey.userId, active))
       ? active
       : apiKey.organizationId;
   }
 
   /**
-   * Point a switchable MCP session at another organization the user belongs
-   * to. Returns false when the session may not switch or the user has no live
-   * membership there; the caller turns that into a 403.
+   * Whether a key's owner may still act in the organization. A key grants
+   * nothing on its own, so both API authentication and OAuth refresh ask this.
+   * Cached; `UserAccessCacheService.invalidateAll` drops the answer.
    */
-  async switchActiveOrganization(
-    apiKey: ApiKeyDocument,
-    organizationId: string,
-  ): Promise<boolean> {
-    if (
-      !this.canSwitchOrganizations(apiKey) ||
-      !(await this.hasActiveMembership(apiKey.userId, organizationId))
-    ) {
-      return false;
-    }
-
-    // The row belongs to its issued organization, whichever one the request
-    // is currently acting in, so write it under that tenant.
-    await runWithTenantContext({ organizationId: apiKey.organizationId }, () =>
-      this.delegate.update({
-        where: { id: apiKey.id, organizationId: apiKey.organizationId },
-        data: {
-          metadata: {
-            ...(apiKey.metadata as Record<string, unknown>),
-            [MCP_ACTIVE_ORGANIZATION_METADATA_KEY]: organizationId,
-          } as Prisma.InputJsonValue,
-        },
-      }),
+  isActiveMember(userId: string, organizationId: string): Promise<boolean> {
+    return this.membershipAccessCacheService.isActiveMember(
+      userId,
+      organizationId,
+      () => hasActiveMembership(this.prisma, userId, organizationId),
     );
-    await this.invalidateVerificationCache(apiKey.id);
-    return true;
-  }
-
-  // Organization is a root model, so this relation-filtered read does not
-  // inherit the request tenant; the member filter is the tenant boundary.
-  private async hasActiveMembership(
-    userId: string,
-    organizationId: string,
-  ): Promise<boolean> {
-    const organization = await this.prisma.organization.findFirst({
-      select: { id: true },
-      where: {
-        id: organizationId,
-        isDeleted: false,
-        members: { some: { userId, isActive: true, isDeleted: false } },
-      },
-    });
-    return organization !== null;
   }
 
   readMcpAccessMode(apiKey: ApiKeyDocument): McpAccessMode {
@@ -800,6 +813,18 @@ export class ApiKeysService extends BaseService<
 
     return isTrustedMcpOriginProof(
       this.configService.get('GENFEEDAI_API_KEY'),
+      supplied,
+    );
+  }
+
+  /** Whether the MCP server proved a person gave this answer to this review. */
+  isTrustedWorkflowReviewAnswer(
+    review: Parameters<typeof isTrustedMcpWorkflowReviewProof>[1],
+    supplied: unknown,
+  ): boolean {
+    return isTrustedMcpWorkflowReviewProof(
+      this.configService.get('GENFEEDAI_API_KEY'),
+      review,
       supplied,
     );
   }
@@ -846,7 +871,7 @@ export class ApiKeysService extends BaseService<
    * In managed cloud, the org's subscription tier governs ("Model B"): the tier
    * limit overrides the per-key value, so a downgraded org is throttled to its
    * current entitlement. `null` = no platform-enforced ceiling (Enterprise
-   * custom); `0` = the tier has no API access at all.
+   * custom).
    *
    * In self-hosted / community / desktop deployments there are no tiers, so the
    * historical per-key limit is honored unchanged (a falsy per-key limit stays
@@ -866,7 +891,7 @@ export class ApiKeysService extends BaseService<
   /**
    * Read the org's subscription tier from OrganizationSetting, scoped by the
    * (unique) organizationId — the tenant boundary for this lookup. Returns null
-   * when no org/setting is found (default-deny in cloud).
+   * when no org/setting is found, which gets the free tier's limit.
    */
   private async resolveOrganizationTier(
     organizationId: string | null | undefined,
@@ -888,38 +913,20 @@ export class ApiKeysService extends BaseService<
    * round trip instead of four sequential ZREMRANGEBYSCORE/ZCARD/ZADD/EXPIRE
    * calls). The effective limit is the org's per-tier ceiling in managed
    * cloud, or the per-key limit off cloud. `allowed` is false when the limit
-   * is exceeded or the org's tier has no API access.
+   * is exceeded.
    */
   async checkRateLimit(
     apiKey: ApiKeyDocument,
-    budget: 'api' | 'mcp-identity' = 'api',
+    budget: 'api' | keyof typeof FIXED_RATE_LIMITS = 'api',
   ): Promise<ApiKeyRateLimitResult> {
-    const tierLimit = await this.resolveEffectiveRateLimit(apiKey);
-    // Signed whoami requests still require plan access. Reserve one identity
-    // check per startup message (6) and ordinary request (1) at 60/minute.
     const effectiveLimit =
-      budget === 'mcp-identity' && (tierLimit === null || tierLimit > 0)
-        ? 420
-        : tierLimit;
+      budget === 'api'
+        ? await this.resolveEffectiveRateLimit(apiKey)
+        : FIXED_RATE_LIMITS[budget];
 
     // No platform-enforced ceiling (Enterprise custom, or non-cloud unlimited).
     if (effectiveLimit === null) {
       return { allowed: true, limit: null, retryAfterSeconds: 0 };
-    }
-
-    // A zero/negative ceiling means the tier has no API access → deny.
-    if (effectiveLimit <= 0) {
-      this.logger?.warn('API key request denied — tier lacks API access', {
-        apiKeyId: apiKey.id,
-        organizationId: apiKey.organizationId,
-      });
-      return {
-        allowed: false,
-        limit: effectiveLimit,
-        retryAfterSeconds: Math.ceil(
-          ApiKeysService.RATE_LIMIT_WINDOW_MS / 1000,
-        ),
-      };
     }
 
     const client = this.redisService.getPublisher();
@@ -932,9 +939,9 @@ export class ApiKeysService extends BaseService<
     }
 
     const key =
-      budget === 'mcp-identity'
-        ? `rateLimit:mcp-identity:${apiKey.id}`
-        : `rateLimit:${apiKey.id}`;
+      budget === 'api'
+        ? `rateLimit:${apiKey.id}`
+        : `rateLimit:${budget}:${apiKey.id}`;
     const now = Date.now();
     const windowStart = now - ApiKeysService.RATE_LIMIT_WINDOW_MS;
     const ttlSeconds =

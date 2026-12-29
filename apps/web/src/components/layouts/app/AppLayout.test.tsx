@@ -49,12 +49,39 @@ function RailComponent({
   );
 }
 
+function ClosableMenu({
+  onClose,
+  onRender,
+}: {
+  onClose?: () => void;
+  onRender: (onClose?: () => void) => void;
+}): ReactElement {
+  onRender(onClose);
+  return <div data-testid="closable-menu">Menu</div>;
+}
+
+function DrawerClosingMenu({
+  onCloseDrawer,
+}: {
+  onCloseDrawer?: () => void;
+}): ReactElement | null {
+  return onCloseDrawer ? (
+    <button onClick={onCloseDrawer} type="button">
+      Close the drawer
+    </button>
+  ) : null;
+}
+
 function MenuToggleTopbar({ onMenuToggle }: TopbarProps): ReactElement {
   return (
     <button type="button" onClick={onMenuToggle}>
       Open navigation
     </button>
   );
+}
+
+function SwitcherTopbar({ isBesideMenu }: TopbarProps): ReactElement {
+  return <span>{isBesideMenu ? 'beside the menu' : 'alone'}</span>;
 }
 
 function TopbarMock() {
@@ -172,6 +199,11 @@ describe('AppLayout', () => {
 
     expect(layoutRoot).toHaveClass('h-dvh', 'overflow-hidden');
     expect(contentShell).toHaveClass('h-dvh', 'overflow-hidden', 'flex');
+    // Every box between the shell and the page may shrink at every width.
+    // One that cannot pushes the prompt bar below the screen on phones.
+    const contentPanel = screen.getByTestId('app-content-panel');
+    expect(contentPanel).toHaveClass('min-h-0', 'flex-1');
+    expect(contentPanel.parentElement).toHaveClass('min-h-0', 'flex-1');
     expect(mainContent).toHaveClass(
       'flex',
       'min-h-0',
@@ -266,63 +298,81 @@ describe('AppLayout', () => {
       topbar,
     );
   });
-  it('puts the menu and page in one rounded panel under a full-width top bar', () => {
+  it('runs the menu and the page to the window edges as full-height columns', () => {
     render(
       <AppLayout
+        hasShellChrome
         menuComponent={<MenuComponent />}
-        railComponent={<RailComponent />}
         topbarComponent={MenuToggleTopbar}
       >
         <div>Content</div>
       </AppLayout>,
     );
 
-    const layoutRoot = screen.getByTestId('app-content-shell').parentElement;
-    const contentShell = screen.getByTestId('app-content-shell');
     const panel = screen.getByTestId('app-content-panel');
     const mainContent = screen.getByTestId('app-main-content');
     const sidebar = screen.getByTestId('desktop-sidebar-rail');
     const topbar = screen.getByTestId('app-topbar-shell');
 
-    expect(layoutRoot).toHaveClass(
-      'bg-background',
-      '[--shell-topbar-offset:var(--shell-topbar-height)]',
-    );
-    expect(contentShell).toHaveClass(
+    expect(screen.getByTestId('app-content-shell')).toHaveClass(
       'md:pt-[var(--desktop-titlebar-height)]',
       'md:h-dvh',
       'md:overflow-hidden',
     );
-    // One rounded, bordered panel holds the menu and the page.
-    expect(panel).toHaveClass(
-      'md:flex-row',
-      'md:overflow-hidden',
-      'md:rounded-xl',
-      'md:border',
-    );
+    // No box around the app: no outline, no rounded corners, no gutter.
+    for (const wrapper of [panel, panel.parentElement]) {
+      expect(wrapper?.className).not.toMatch(
+        /(?:^|\s)(?:md:)?(?:border|rounded|p[xrblt]?-)/,
+      );
+    }
     expect(panel).toContainElement(sidebar);
     expect(panel).toContainElement(mainContent);
     expect(sidebar).toHaveClass('relative', 'bg-menu');
-    expect(sidebar).not.toHaveClass('fixed');
-    // The panel starts after the rail, with an 8px gutter right and below.
-    expect(panel.parentElement).toHaveClass(
-      'md:pl-[var(--desktop-rail-width)]',
-      'md:pr-2',
-      'md:pb-2',
+    // The bar lies over the columns' header rows: it takes no height, draws no
+    // line across them and lets clicks through between its controls.
+    expect(topbar).toHaveClass(
+      'md:absolute',
+      'md:border-b-0',
+      'md:bg-transparent',
+      'md:pointer-events-none',
     );
-    // The top bar runs the full window width, above the rail and the panel.
-    expect(panel).not.toContainElement(topbar);
-    expect(topbar).toHaveClass('md:static', 'md:border-b-0');
-    expect(
-      topbar.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    // The page keeps clear of the side panel fixed over the panel's right.
+    // The page keeps clear of its header row and of the open side panel.
     expect(mainContent).toHaveClass(
+      'md:mt-[var(--shell-topbar-height)]',
       'md:mr-[var(--workspace-inspector-width,0px)]',
       'md:overflow-y-auto',
     );
     expect(mainContent.style.transition).toBe('');
     expect(mainContent).toHaveAttribute('data-scroll-container', 'shell');
+  });
+
+  it("puts the menu's header in the menu while it is open, and in the top bar once closed", () => {
+    render(
+      <AppLayout
+        hasShellChrome
+        menuComponent={<MenuComponent />}
+        sidebarHeader={<div>Switchers</div>}
+        topbarComponent={SwitcherTopbar}
+      >
+        <div>Content</div>
+      </AppLayout>,
+    );
+
+    const sidebar = screen.getByTestId('desktop-sidebar-rail');
+    const topbar = screen.getByTestId('app-topbar-shell');
+    expect(within(sidebar).getByText('Switchers')).toBeInTheDocument();
+    expect(within(topbar).getByText('beside the menu')).toBeInTheDocument();
+    expect(screen.getByTestId('topbar-menu-header')).toHaveStyle({
+      minWidth:
+        'calc(var(--desktop-rail-width) + var(--desktop-sidebar-width))',
+    });
+
+    fireEvent.click(
+      within(topbar).getByRole('button', { name: /collapse|hide|close/i }),
+    );
+
+    expect(screen.queryByText('Switchers')).not.toBeInTheDocument();
+    expect(within(topbar).getByText('alone')).toBeInTheDocument();
   });
 
   it("renders a page's title and controls in the page header instead of the top bar", () => {
@@ -348,6 +398,28 @@ describe('AppLayout', () => {
     expect(screen.getByTestId('app-topbar-shell')).not.toContainElement(
       screen.getByRole('button', { name: 'Filters' }),
     );
+  });
+
+  it('fades the page under its header only where the page itself scrolls', () => {
+    const { rerender } = render(
+      <AppLayout railComponent={<RailComponent />} topbarComponent={TopbarMock}>
+        <div>Rows</div>
+      </AppLayout>,
+    );
+    expect(screen.getByTestId('app-main-content')).toContainElement(
+      screen.getByTestId('scroll-fade-strip'),
+    );
+
+    rerender(
+      <AppLayout
+        lockViewportHeight
+        railComponent={<RailComponent />}
+        topbarComponent={TopbarMock}
+      >
+        <div>Rows</div>
+      </AppLayout>,
+    );
+    expect(screen.queryByTestId('scroll-fade-strip')).toBeNull();
   });
 
   it('keeps the page header on phones, without pinning it', () => {
@@ -553,6 +625,86 @@ describe('AppLayout', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.queryByTestId('mobile-app-rail')).not.toBeInTheDocument();
     expect(screen.getAllByTestId('menu-component')).toHaveLength(1);
+  });
+
+  it('gives the phone menu the same close handler on every render', () => {
+    const closeHandlers: unknown[] = [];
+    const renderLayout = (content: string) => (
+      <AppLayout
+        menuComponent={
+          <ClosableMenu onRender={(onClose) => closeHandlers.push(onClose)} />
+        }
+        topbarComponent={MenuToggleTopbar}
+      >
+        <div>{content}</div>
+      </AppLayout>
+    );
+    const { rerender } = render(renderLayout('First'));
+    fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }));
+    rerender(renderLayout('Second'));
+
+    // The desktop menu gets no handler; the open drawer's is always the same.
+    const phoneHandlers = closeHandlers.filter(Boolean);
+    expect(phoneHandlers.length).toBeGreaterThan(1);
+    expect(new Set(phoneHandlers).size).toBe(1);
+  });
+
+  it('lets the menu outside the drawer close it', () => {
+    render(
+      <AppLayout
+        menuComponent={<DrawerClosingMenu />}
+        topbarComponent={MenuToggleTopbar}
+      >
+        <div>Content</div>
+      </AppLayout>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }));
+    const drawer = screen.getByRole('dialog', { name: 'Navigation' });
+
+    // Only the menu outside the drawer is given it.
+    fireEvent.click(screen.getByText('Close the drawer'));
+
+    expect(drawer).not.toBeInTheDocument();
+  });
+
+  it('lets the mobile menu shrink to the drawer instead of its longest line', () => {
+    render(
+      <AppLayout
+        menuComponent={<MenuComponent />}
+        topbarComponent={MenuToggleTopbar}
+      >
+        <div>Content</div>
+      </AppLayout>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }));
+
+    // Every flex item between the drawer and the menu needs min-w-0: one
+    // without it takes the width of its longest unwrapped line.
+    const drawer = screen.getByRole('dialog', { name: 'Navigation' });
+    const menu = drawer.querySelector('[data-testid="menu-component"]');
+    const menuColumn = menu?.parentElement;
+    expect(menuColumn).toHaveClass('min-w-0');
+    expect(menuColumn?.parentElement).toHaveClass('min-w-0');
+    expect(menuColumn?.parentElement?.parentElement).toBe(drawer);
+  });
+
+  it('sizes the mobile drawer from variables set on the drawer itself', () => {
+    render(
+      <AppLayout
+        menuComponent={<MenuComponent />}
+        topbarComponent={MenuToggleTopbar}
+      >
+        <div>Content</div>
+      </AppLayout>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }));
+
+    // The drawer is portalled out of the layout root, so it inherits nothing.
+    const drawer = screen.getByRole('dialog', { name: 'Navigation' });
+    expect(drawer.style.getPropertyValue('--shell-topbar-height')).toBe('48px');
+    expect(drawer.style.getPropertyValue('--desktop-rail-width')).toBe('0px');
   });
 
   it('closes the mobile drawer on Escape', () => {

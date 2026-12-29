@@ -15,6 +15,9 @@ export const SOCIAL_REPLY_NOTIFICATION_TOPIC = 'social.reply' as const;
 export const BREAKOUT_REMIX_NOTIFICATION_TOPIC = 'breakout.remix' as const;
 export const PUBLISHING_DRAFTS_READY_NOTIFICATION_TOPIC =
   'publishing.drafts_ready' as const;
+/** A scheduled post went live; separate from `publishing.status` problems. */
+export const PUBLISHING_PUBLISHED_NOTIFICATION_TOPIC =
+  'publishing.published' as const;
 export const DISCOVERY_NEWS_NOTIFICATION_TOPIC = 'discovery.news' as const;
 export const ANALYTICS_DAILY_BRIEF_NOTIFICATION_TOPIC =
   'analytics.daily_brief' as const;
@@ -28,6 +31,7 @@ export type GrowthDeskNotificationTopic =
 /** In-app alert topics raised by the activity alert policy (#5197). */
 export const ALERT_ONLY_NOTIFICATION_TOPICS = [
   'publishing.status',
+  PUBLISHING_PUBLISHED_NOTIFICATION_TOPIC,
   'integration.status',
   'approval.requests',
   'trends.summary',
@@ -129,11 +133,51 @@ export function defaultInAppNotificationPreference(topic: string): boolean {
 }
 
 /**
- * Mobile push topics default on when a user has registered a device; an
- * explicit disabled row opts the user out for that topic.
+ * The push categories the mobile app lists. Every topic here is one an alert
+ * policy sends to a phone. Without a stored row the default below applies.
  */
-export function defaultPushNotificationPreference(_topic: string): boolean {
-  return true;
+export const PUSH_NOTIFICATION_PREFERENCES = [
+  {
+    topic: PUBLISHING_DRAFTS_READY_NOTIFICATION_TOPIC,
+    label: 'Drafts ready for review',
+    description: 'New drafts are waiting for your approval.',
+    isDefaultEnabled: true,
+  },
+  {
+    topic: PUBLISHING_PUBLISHED_NOTIFICATION_TOPIC,
+    label: 'Posts published',
+    description: 'A post went live.',
+    isDefaultEnabled: true,
+  },
+  {
+    topic: 'publishing.status',
+    label: 'Publishing problems',
+    description: 'A post failed or needs your attention.',
+    isDefaultEnabled: true,
+  },
+  {
+    topic: 'trends.summary',
+    label: 'Trends',
+    description:
+      'Topics are rising for your brand. Uses your in-app trend alerts.',
+    isDefaultEnabled: false,
+  },
+] as const satisfies ReadonlyArray<{
+  description: string;
+  isDefaultEnabled: boolean;
+  label: string;
+  topic: NotificationTopic;
+}>;
+
+/**
+ * Push applies once a user has registered a device. An explicit row wins;
+ * topics without a category of their own are on.
+ */
+export function defaultPushNotificationPreference(topic: string): boolean {
+  return (
+    PUSH_NOTIFICATION_PREFERENCES.find((entry) => entry.topic === topic)
+      ?.isDefaultEnabled ?? true
+  );
 }
 
 export const NOTIFICATION_CHANNELS = [

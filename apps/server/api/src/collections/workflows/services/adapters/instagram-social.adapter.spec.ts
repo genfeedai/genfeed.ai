@@ -36,8 +36,6 @@ describe('InstagramSocialAdapter', () => {
         text: 'Great post!',
         userId: 'brand1',
         workflowRunId: 'workflow-run-1',
-        workflowId: 'workflow-1',
-        workflowVersionId: 'workflow-version-1',
         isAutoSendEnabled: true,
       });
 
@@ -96,8 +94,6 @@ describe('InstagramSocialAdapter', () => {
         text: 'Great post!',
         userId: 'legacy-user',
         workflowRunId: 'workflow-run-1',
-        workflowId: 'workflow-1',
-        workflowVersionId: 'workflow-version-1',
         isAutoSendEnabled: true,
       });
 
@@ -120,8 +116,6 @@ describe('InstagramSocialAdapter', () => {
           text: 'Great post!',
           userId: 'legacy-user',
           workflowRunId: 'workflow-run-1',
-          workflowId: 'workflow-1',
-          workflowVersionId: 'workflow-version-1',
           isAutoSendEnabled: true,
         }),
       ).rejects.toThrow('brandId is required for Instagram reply publishing');

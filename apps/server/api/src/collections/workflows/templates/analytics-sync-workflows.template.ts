@@ -45,9 +45,14 @@ function actionNode(
   label: string,
   y: number,
   config: Record<string, unknown> = {},
+  inputVariableKeys: string[] = [],
 ) {
   return createTemplateActionNode(actionId, {
-    data: { config, label },
+    data: {
+      config,
+      ...(inputVariableKeys.length > 0 ? { inputVariableKeys } : {}),
+      label,
+    },
     id,
     position: { x: 0, y },
   });
@@ -158,6 +163,12 @@ const GENERIC_ANALYTICS_SYNC_TEMPLATE: AnalyticsSyncWorkflowTemplate = {
       required: false,
       type: 'string',
     },
+    {
+      key: 'isYoutubeExcluded',
+      label: 'Leave YouTube out',
+      required: false,
+      type: 'boolean',
+    },
   ],
   name: 'Analytics Sync',
   nodes: [
@@ -166,6 +177,8 @@ const GENERIC_ANALYTICS_SYNC_TEMPLATE: AnalyticsSyncWorkflowTemplate = {
       'resolve-window',
       'Resolve analytics window',
       0,
+      {},
+      ['isYoutubeExcluded'],
     ),
     actionNode(
       ANALYTICS_SYNC_ACTION_IDS.GENERIC_DISCOVER,
@@ -188,7 +201,7 @@ const GENERIC_ANALYTICS_SYNC_TEMPLATE: AnalyticsSyncWorkflowTemplate = {
     ),
   ],
   schedule: '0 */6 * * *',
-  version: 2,
+  version: 3,
 };
 
 export const ANALYTICS_SYNC_WORKFLOW_TEMPLATES = [

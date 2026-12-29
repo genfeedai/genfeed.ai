@@ -2,39 +2,39 @@
   "files": [
     {
       "path": "ad/ad-screen-demo/preset.json",
-      "sha256": "9c530e39624bcc7099519887eba32535db194fb72b208a07c682571c06196f06"
+      "sha256": "8ef57f218dc0857a959308480c22974572f04ad4b4142d86394fea55ff0614b1"
     },
     {
       "path": "ad/ad-talking-head/preset.json",
-      "sha256": "419b2939a2575024ff9bf7c94fbed347b45414f129d66fbb95b77646155183f3"
+      "sha256": "7e954c79686fb636aad1fbda2a603525e3c10e12a096f6ebeec8444d6aed6965"
     },
     {
       "path": "ad/ad-ugc-selfie/preset.json",
-      "sha256": "0a2641785abb13920782d84f7f482e4e13ecad7eb3d99b0f30b66d1cf73cb593"
+      "sha256": "5c343d6292505db8275943cca6903bde17e5f567091d5722608e81e2bcc4c802"
     },
     {
       "path": "b2b/b2b-ad-variation/preset.json",
-      "sha256": "575436c2b72d25ccae2ad2cac0077c7fa6488b3d91e14729bd794f94bae34f87"
+      "sha256": "a9584b24c84db4df6ffc4bfa97eea4496517a6f71d088f5ea29450ff50bf93df"
     },
     {
       "path": "b2b/b2b-case-study-slide/preset.json",
-      "sha256": "85c8c27337521e0c7a386b8a04f9d01ad9ef4eeee7dc519deb9dd2aa7295388c"
+      "sha256": "559e651f30080694e13033bcef35d52f45559d05db044b0e25bc3a34129498e8"
     },
     {
       "path": "b2b/b2b-customer-quote-card/preset.json",
-      "sha256": "48f8530ec4206399f5e51c2c4597a3b0af04dece6be72827c8e77809894be183"
+      "sha256": "91974446ffe440fb5b54703594630212cf5fe526dc81070ca192036bd41593fd"
     },
     {
       "path": "b2b/b2b-founder-talking-clip/preset.json",
-      "sha256": "44991e61f3e95de93e4167bfe4f5c3f4d97267e8b4e1ba60b170851674c6fc12"
+      "sha256": "407ea33a58683628281d0e6196cbaf5b813efab27a77ce8f8fe8e1c71c3ed825"
     },
     {
       "path": "b2b/b2b-product-explainer-clip/preset.json",
-      "sha256": "93efad0cceefa1856e06c13c9b18644a2e32e8ac6c92f443600281c3b80bea0a"
+      "sha256": "b8684b4c8e07ac2d4032788ed111ce99087e358b7971c84c6f32363d39315d70"
     },
     {
       "path": "b2b/b2b-stat-insight-card/preset.json",
-      "sha256": "714fbd8aa600a8a6b2c7f4eb591054eb0d68558b29c0dd0bc5f99dd15801ec9c"
+      "sha256": "612b4c1c4208828f6719d9f3c1a7e1111f54d5b573d5ffaa9b57e224a4eab3aa"
     },
     {
       "path": "catalog.json",
@@ -330,7 +330,7 @@
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "6a4a1865bdcf8ff37c0f3d167a3ce397e1595932",
-  "sourceCommittedAt": "2026-12-15T20:23:36.000Z",
+  "sourceCommit": "e3206b558e3f06f87926ef96e291fa08960594cd",
+  "sourceCommittedAt": "2026-12-26T14:40:24.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }

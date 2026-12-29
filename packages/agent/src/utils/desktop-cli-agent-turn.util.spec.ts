@@ -5,6 +5,7 @@ import {
   runDesktopCliAgentTurn,
 } from '@genfeedai/agent/utils/desktop-cli-agent-turn.util';
 import { writeDesktopWorkspaceFolder } from '@genfeedai/agent/utils/desktop-workspace-folder.util';
+import { formatAgentError } from '@genfeedai/agent/utils/format-agent-error.util';
 import { AgentThreadStatus } from '@genfeedai/contracts';
 import type {
   DesktopCliAgentEvent,
@@ -56,9 +57,12 @@ const flushAnimationFrame = () =>
   });
 
 describe('runDesktopCliAgentTurn', () => {
+  const updateThread = vi.fn();
+  const apiService = { updateThread };
   let activeTurnRef: DesktopCliAgentTurnHandleRef;
 
   beforeEach(() => {
+    updateThread.mockReset().mockResolvedValue({});
     useAgentChatStore.setState(useAgentChatStore.getInitialState(), true);
     activeTurnRef = { current: null };
   });
@@ -82,6 +86,7 @@ describe('runDesktopCliAgentTurn', () => {
     const first = createBridge();
     void runDesktopCliAgentTurn({
       activeTurnRef,
+      apiService,
       bridge: first.bridge,
       content: 'Hi',
       runtimeKey: 'local/claude-cli',
@@ -92,6 +97,7 @@ describe('runDesktopCliAgentTurn', () => {
     const second = createBridge();
     void runDesktopCliAgentTurn({
       activeTurnRef,
+      apiService,
       bridge: second.bridge,
       content: 'Hi',
       runtimeKey: 'local/claude-cli',
@@ -100,6 +106,71 @@ describe('runDesktopCliAgentTurn', () => {
 
     expect(first.requests[0]?.model).toBe('opus');
     expect(second.requests[0]).not.toHaveProperty('model');
+  });
+
+  it('creates the conversation with the picks made before it existed', async () => {
+    const image = { choiceId: 'hd', modelKey: '' } as const;
+    useAgentChatStore.setState({ draftModelChoices: { image } });
+    const first = createBridge();
+    void runDesktopCliAgentTurn({
+      activeTurnRef,
+      apiService,
+      bridge: first.bridge,
+      content: 'Hi',
+      runtimeKey: 'local/claude-cli',
+    });
+    await flush();
+
+    expect(first.requests[0]?.modelChoices).toEqual({ image });
+    const { draftModelChoices, threads } = useAgentChatStore.getState();
+    expect(threads[0]).toMatchObject({
+      id: 'thread-new',
+      modelChoices: { image },
+    });
+    expect(draftModelChoices).toEqual({});
+  });
+
+  it('saves a pick changed while the conversation was being created', async () => {
+    const image = { choiceId: 'hd', modelKey: '' } as const;
+    const video = { choiceId: 'draft', modelKey: '' } as const;
+    useAgentChatStore.setState({ draftModelChoices: { image } });
+    const first = createBridge();
+    void runDesktopCliAgentTurn({
+      activeTurnRef,
+      apiService,
+      bridge: first.bridge,
+      content: 'Hi',
+      runtimeKey: 'local/claude-cli',
+    });
+    useAgentChatStore.getState().setDraftModelChoices({ image, video });
+    await flush();
+
+    expect(first.requests[0]?.modelChoices).toEqual({ image });
+    expect(updateThread).toHaveBeenCalledWith('thread-new', {
+      modelChoices: { image, video },
+    });
+    expect(useAgentChatStore.getState().threads[0]?.modelChoices).toEqual({
+      image,
+      video,
+    });
+  });
+
+  it('keeps draft picks out of a conversation that already exists', async () => {
+    useAgentChatStore.setState({
+      activeThreadId: 'thread-1',
+      draftModelChoices: { image: { choiceId: 'hd', modelKey: '' } },
+    });
+    const first = createBridge();
+    void runDesktopCliAgentTurn({
+      activeTurnRef,
+      apiService,
+      bridge: first.bridge,
+      content: 'Hi',
+      runtimeKey: 'local/claude-cli',
+    });
+    await flush();
+
+    expect(first.requests[0]).not.toHaveProperty('modelChoices');
   });
 
   it('sends the visible page, without the page controls', async () => {
@@ -125,6 +196,7 @@ describe('runDesktopCliAgentTurn', () => {
 
     void runDesktopCliAgentTurn({
       activeTurnRef,
+      apiService,
       bridge,
       content: 'Make it cinematic',
       runtimeKey: 'local/claude-cli',
@@ -145,6 +217,7 @@ describe('runDesktopCliAgentTurn', () => {
 
     void runDesktopCliAgentTurn({
       activeTurnRef,
+      apiService,
       bridge,
       content: 'Hi',
       runtimeKey: 'local/claude-cli',
@@ -161,6 +234,7 @@ describe('runDesktopCliAgentTurn', () => {
       const allowed = createBridge();
       void runDesktopCliAgentTurn({
         activeTurnRef,
+        apiService,
         bridge: allowed.bridge,
         supportsWorkspaceFolder: true,
         content: 'Cut the intro',
@@ -170,6 +244,7 @@ describe('runDesktopCliAgentTurn', () => {
 
       const denied = createBridge();
       void runDesktopCliAgentTurn({
+        apiService,
         activeTurnRef: { current: null },
         bridge: denied.bridge,
         supportsWorkspaceFolder: false,
@@ -193,6 +268,7 @@ describe('runDesktopCliAgentTurn', () => {
 
     void runDesktopCliAgentTurn({
       activeTurnRef,
+      apiService,
       bridge,
       content: 'Hi',
       runtimeKey: 'local/claude-cli',
@@ -221,6 +297,7 @@ describe('runDesktopCliAgentTurn', () => {
 
     const done = runDesktopCliAgentTurn({
       activeTurnRef,
+      apiService,
       bridge,
       content: 'Write a post',
       runtimeKey: 'local/claude-cli',
@@ -326,6 +403,7 @@ describe('runDesktopCliAgentTurn', () => {
     const { bridge, emit } = createBridge();
     const done = runDesktopCliAgentTurn({
       activeTurnRef,
+      apiService,
       bridge,
       content: 'Make an image',
       runtimeKey: 'local/claude-cli',
@@ -366,6 +444,7 @@ describe('runDesktopCliAgentTurn', () => {
 
     const done = runDesktopCliAgentTurn({
       activeTurnRef,
+      apiService,
       bridge,
       content: 'Make an image',
       runtimeKey: 'local/claude-cli',
@@ -402,6 +481,7 @@ describe('runDesktopCliAgentTurn', () => {
 
     const done = runDesktopCliAgentTurn({
       activeTurnRef,
+      apiService,
       bridge,
       content: 'Hi',
       runtimeKey: 'local/claude-cli',
@@ -428,6 +508,7 @@ describe('runDesktopCliAgentTurn', () => {
 
     const done = runDesktopCliAgentTurn({
       activeTurnRef,
+      apiService,
       bridge,
       content: 'Plan my week',
       runtimeKey: 'local/codex-cli',
@@ -464,6 +545,7 @@ describe('runDesktopCliAgentTurn', () => {
     const first = createBridge();
     const failing = runDesktopCliAgentTurn({
       activeTurnRef,
+      apiService,
       bridge: first.bridge,
       content: 'Hi',
       runtimeKey: 'local/claude-cli',
@@ -486,6 +568,7 @@ describe('runDesktopCliAgentTurn', () => {
     const controller = new AbortController();
     const cancelled = runDesktopCliAgentTurn({
       activeTurnRef,
+      apiService,
       bridge: second.bridge,
       content: 'Long task',
       options: { signal: controller.signal },
@@ -513,14 +596,58 @@ describe('runDesktopCliAgentTurn', () => {
 
     await runDesktopCliAgentTurn({
       activeTurnRef,
+      apiService,
       bridge,
       content: 'Hi',
       runtimeKey: 'local/claude-cli',
     });
 
-    expect(useAgentChatStore.getState().error).toBe(
-      'Sign in to Genfeed in Desktop first.',
+    expect(formatAgentError(useAgentChatStore.getState().error)).toMatchObject({
+      summary: 'Sign in to Genfeed in Desktop first.',
+      title: 'Message not sent',
+    });
+  });
+
+  it('gives a message that never started back, and leaves its thread as it was', async () => {
+    useAgentChatStore.setState({
+      activeThreadId: 'thread-1',
+      threads: [
+        {
+          contextVersion: 1,
+          createdAt: '2026-12-26T00:00:00.000Z',
+          id: 'thread-1',
+          runStatus: 'completed',
+          runtimeKey: 'local/antigravity-cli',
+          status: AgentThreadStatus.ACTIVE,
+          updatedAt: '2026-12-26T00:00:00.000Z',
+        },
+      ],
+    });
+    const { bridge } = createBridge();
+    vi.mocked(bridge.agentRuntime.startTurn).mockRejectedValueOnce(
+      new Error(
+        "Error invoking remote method 'desktop:agentRuntime:startTurn': Error: Genfeed could not find this conversation.",
+      ),
     );
+
+    await runDesktopCliAgentTurn({
+      activeTurnRef,
+      apiService,
+      bridge,
+      content: 'who are you?',
+      runtimeKey: 'local/antigravity-cli',
+    });
+
+    const state = useAgentChatStore.getState();
+    expect(formatAgentError(state.error)).toMatchObject({
+      summary: 'Genfeed could not find this conversation.',
+      title: 'Message not sent',
+    });
+    expect(state.composerSeed).toMatchObject({ content: 'who are you?' });
+    expect(state.messages).toEqual([]);
+    expect(state.threads[0]?.runStatus).toBe('completed');
+    expect(selectActiveRun(state)).toMatchObject({ isGenerating: false });
+    expect(selectActiveRun(state).status).not.toBe('failed');
   });
 
   it('refuses attachments instead of silently dropping them', async () => {
@@ -528,6 +655,7 @@ describe('runDesktopCliAgentTurn', () => {
 
     await runDesktopCliAgentTurn({
       activeTurnRef,
+      apiService,
       bridge,
       content: 'Look at this',
       options: {
@@ -564,6 +692,7 @@ describe('runDesktopCliAgentTurn', () => {
 
       const done = runDesktopCliAgentTurn({
         activeTurnRef,
+        apiService,
         bridge,
         content: 'Stream test',
         runtimeKey: 'local/claude-cli',
@@ -610,15 +739,15 @@ describe('runDesktopCliAgentTurn', () => {
     }
   });
 
-  it('tracks startup-phase events and forwards selectedSpecialistRole to startTurn', async () => {
+  it('tracks startup-phase events and leaves the specialist to Genfeed', async () => {
     useAgentChatStore.setState({
       activeThreadId: 'thread-1',
-      selectedSpecialistRole: 'visual_thumbnail',
     });
     const { bridge, emit } = createBridge();
 
     const done = runDesktopCliAgentTurn({
       activeTurnRef,
+      apiService,
       bridge,
       content: 'Design 3 thumbnail hooks',
       runtimeKey: 'local/claude-cli',
@@ -626,10 +755,7 @@ describe('runDesktopCliAgentTurn', () => {
     await flush();
 
     expect(bridge.agentRuntime.startTurn).toHaveBeenCalledWith(
-      expect.objectContaining({
-        runtimeKey: 'local/claude-cli',
-        specialistRole: 'visual_thumbnail',
-      }),
+      expect.not.objectContaining({ specialistRole: expect.anything() }),
     );
 
     emit({ phase: 'launching', type: 'startup-phase' });

@@ -3,7 +3,10 @@ import {
   type AgentClientFaq,
   getAgentClientCommandBlocks,
 } from '@data/agent-clients.data';
-import { getIntegrationBySlug } from '@data/integrations.data';
+import {
+  getIntegrationBySlug,
+  isAppOnlyChannel,
+} from '@data/integrations.data';
 import { fitDescription } from '@data/seo-copy';
 
 /**
@@ -18,7 +21,7 @@ import { fitDescription } from '@data/seo-copy';
  * publishers but are storefront and creator-subscription destinations, not
  * the social scheduling these agent pages target, so they are left out too.
  */
-export const AGENT_CLIENT_CHANNEL_SLUGS = [
+const CHANNEL_SLUGS = [
   'x-twitter',
   'linkedin',
   'instagram',
@@ -31,8 +34,11 @@ export const AGENT_CLIENT_CHANNEL_SLUGS = [
   'beehiiv',
 ] as const;
 
-export type AgentClientChannelSlug =
-  (typeof AGENT_CLIENT_CHANNEL_SLUGS)[number];
+export type AgentClientChannelSlug = (typeof CHANNEL_SLUGS)[number];
+
+/** The channels above an outside agent can reach today. */
+export const AGENT_CLIENT_CHANNEL_SLUGS: readonly AgentClientChannelSlug[] =
+  CHANNEL_SLUGS.filter((slug) => !isAppOnlyChannel(slug));
 
 interface ChannelCopy {
   /**
@@ -116,7 +122,7 @@ const CHANNEL_COPY: Record<AgentClientChannelSlug, ChannelCopy> = {
     noun: 'Posts',
     prompts: [
       'Turn this podcast transcript into an X thread and hold it for review.',
-      'Draft five X posts from our changelog, each under 280 characters.',
+      'Draft five X posts from our changelog.',
       'Schedule the approved posts across tomorrow at peak times.',
     ],
   },

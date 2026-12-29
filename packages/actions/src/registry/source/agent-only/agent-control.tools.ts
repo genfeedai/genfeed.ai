@@ -14,6 +14,11 @@ export const AGENT_AGENT_CONTROL_TOOLS: SourceTool[] = [
           enum: ['image', 'video', 'text', 'audio'],
           type: 'string',
         },
+        creditBudget: {
+          description:
+            'Credits to give the target agent from this run’s own budget. Only applies when this run has a budget; never more than is left of it. Defaults to an even share. What the target agent does not use cannot be used again in this run.',
+          type: 'number',
+        },
         prompt: {
           description: 'Detailed prompt describing the desired asset',
           type: 'string',

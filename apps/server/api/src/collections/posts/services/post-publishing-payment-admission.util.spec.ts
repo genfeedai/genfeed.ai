@@ -33,7 +33,10 @@ function neverPaid(overrides: Partial<OrganizationRow> = {}): OrganizationRow {
 /** An organization table holding one row, as the admission reads it. */
 function clientWith(row: OrganizationRow | null) {
   return {
-    organization: { findFirst: vi.fn().mockResolvedValue(row) },
+    organization: {
+      findFirst: vi.fn().mockResolvedValue(row),
+      findUniqueOrThrow: vi.fn().mockResolvedValue({ slug: 'acme' }),
+    },
   } as unknown as Parameters<typeof assertPublishingPaymentAdmission>[0];
 }
 
@@ -71,6 +74,10 @@ describe('assertPublishingPaymentAdmission', () => {
       );
       expect((result as HttpException).getResponse()).toMatchObject({
         code: 'publishing_payment_required',
+        meta: {
+          upgradeUrl:
+            'https://app.genfeed.ai/onboarding/plans?organization=acme',
+        },
       });
     },
   );

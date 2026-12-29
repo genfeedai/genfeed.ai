@@ -1,6 +1,11 @@
 'use client';
 import { useBrand } from '@contexts/user/brand-context/brand-context';
-import { ButtonVariant, MemberRole, ModalEnum } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  MemberRole,
+  ModalEnum,
+} from '@genfeedai/contracts';
 import {
   APP_ROUTES,
   EMPTY_PAGE_TOTALS,
@@ -8,6 +13,7 @@ import {
   ITEMS_PER_PAGE,
 } from '@genfeedai/contracts/constants';
 import type {
+  IMember,
   IMemberInvitation,
   IPagedItems,
   IQueryParams,
@@ -28,7 +34,7 @@ import {
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { usePagedAuthedQuery } from '@hooks/auth/use-paged-authed-query/use-paged-authed-query';
 import { useRefreshScope } from '@hooks/auth/use-refresh-scope/use-refresh-scope';
-import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import type { Member } from '@models/organization/member.model';
 import { Member as MemberModel } from '@models/organization/member.model';
 import type { TableColumn } from '@props/ui/display/table.props';
@@ -36,6 +42,7 @@ import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { MembersService } from '@services/organization/members.service';
 import { useQueryClient } from '@tanstack/react-query';
+import BuyerOnly from '@ui/billing/buyer-only/BuyerOnly';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import SearchField from '@ui/content/search-field/SearchField';
 import AppTable from '@ui/display/table/Table';
@@ -47,6 +54,7 @@ import { Avatar } from '@ui/primitives/avatar';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
+import { ErrorHandler } from '@utils/error/error-handler.util';
 import { Ban, Lock, RotateCw, UserPlus } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -58,6 +66,7 @@ import type { MemberBrandAccessProps } from '@/features/settings/props/members-l
 import { useUserRole } from '@/hooks/auth/use-user-role/use-user-role';
 import { useOrganizationRoles } from '@/hooks/data/organization/use-organization-roles/use-organization-roles';
 import { useTableSort } from '@/hooks/ui/use-table-sort/use-table-sort';
+import { getMemberBrandAccess } from './member-brand-access';
 import MemberDetails from './member-details';
 import SeatRetentionPanel from './seat-retention-panel';
 
@@ -91,6 +100,12 @@ function invitationStatusVariant(
   }
 }
 
+/** The API's own words for a request it refused; nothing for other failures. */
+function getRefusalReason(error: unknown): string | undefined {
+  const { message, status } = ErrorHandler.extractErrorDetails(error);
+  return status === 400 ? message : undefined;
+}
+
 function canRetryInvitation(invitation: IMemberInvitation): boolean {
   return invitation.status !== 'accepted' && invitation.status !== 'revoked';
 }
@@ -116,11 +131,12 @@ const MEMBER_SORT_KEYS = [
 
 function MembersListContent() {
   const translateText = useTranslations('pages.organizationSettings.members');
+  const translateTotal = useTranslations('ui.listTotals');
 
   const notificationsService = NotificationsService.getInstance();
   const { organizationId, settings, brands } = useBrand();
   const userRole = useUserRole();
-  const { orgHref } = useOrgUrl();
+  const settingsHref = useSettingsHref();
   const searchParams = useSearchParams();
   const currentPage = Number(searchParams.get('page')) || 1;
   const { search, setSearch } = useAdminSearchParam();
@@ -137,11 +153,18 @@ function MembersListContent() {
   const canManageInvitations =
     userRole === MemberRole.OWNER || userRole === MemberRole.ADMIN;
 
+  // The member the invite dialog is assigning brands to; null while inviting.
+  const [assigningMember, setAssigningMember] = useState<Member | null>(null);
+  const assignBrands = useCallback((member: IMember) => {
+    setAssigningMember(member as Member);
+    openModal(ModalEnum.MEMBER);
+  }, []);
+
   const getMembersService = useAuthedService(
     useCallback((token: string) => MembersService.getInstance(token), []),
   );
 
-  const translate = useTranslations('common.settings.members');
+  const translate = useTranslations('pages.settings.members');
   const rowSidebarT = useTranslations('ui.rowSidebar');
   const queryClient = useQueryClient();
   const { orgId, userId } = useAuthIdentity();
@@ -274,7 +297,13 @@ function MembersListContent() {
     {
       header: translate('columnBrands'),
       key: 'brands',
-      render: (member: Member) => <MemberBrandAccess member={member} />,
+      render: (member: Member) => (
+        <MemberBrandAccess
+          member={member}
+          onAssignBrands={assignBrands}
+          viewerRole={userRole}
+        />
+      ),
     },
     {
       header: translate('inlineEdit.status'),
@@ -310,6 +339,7 @@ function MembersListContent() {
         isLoadingRoles={isLoadingRoles}
         rolesError={rolesError}
         onLoadRoles={loadRoles}
+        onAssignBrands={assignBrands}
         onUpdated={async (updated) => {
           // Only this viewer's cache: another account may have signed in.
           await updateCachedQueries<IPagedItems<Member>>(
@@ -388,7 +418,7 @@ function MembersListContent() {
         logger.error(`Invitation ${action} failed`, error);
         notificationsService.error(
           action === 'resend'
-            ? 'Failed to retry invitation delivery'
+            ? (getRefusalReason(error) ?? 'Failed to retry invitation delivery')
             : 'Failed to revoke invitation',
         );
       } finally {
@@ -457,7 +487,10 @@ function MembersListContent() {
           primaryAction={
             !isTeamSubscriptionLocked && canManageInvitations ? (
               <Button
-                onClick={() => openModal(ModalEnum.MEMBER)}
+                onClick={() => {
+                  setAssigningMember(null);
+                  openModal(ModalEnum.MEMBER);
+                }}
                 icon={<UserPlus className="size-4" />}
                 label={translate('inlineEdit.inviteMember')}
               />
@@ -470,11 +503,17 @@ function MembersListContent() {
         <EmptyState
           surface="card"
           actions={
-            <Button asChild variant={ButtonVariant.DEFAULT} withWrapper={false}>
-              <Link href={orgHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}>
-                {translateText('getTier', { tier: upgradeTierLabel })}
-              </Link>
-            </Button>
+            <BuyerOnly>
+              <Button
+                asChild
+                variant={ButtonVariant.DEFAULT}
+                withWrapper={false}
+              >
+                <Link href={settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}>
+                  {translateText('getTier', { tier: upgradeTierLabel })}
+                </Link>
+              </Button>
+            </BuyerOnly>
           }
           icon={Lock}
           title={translateText('unlockTeamMembers', { tier: upgradeTierLabel })}
@@ -516,12 +555,16 @@ function MembersListContent() {
           <div className="mt-4">
             <AutoPagination
               showTotal
-              totalLabel="members"
+              totalLabel={translateTotal('members', {
+                count: membersPage?.totals.totalDocs ?? 0,
+              })}
               totals={membersPage?.totals ?? EMPTY_PAGE_TOTALS}
             />
           </div>
 
           <LazyModalMember
+            key={assigningMember?.id ?? 'invite'}
+            member={assigningMember}
             organizationId={organizationId ?? ''}
             onConfirm={() => {
               void refreshMembers();
@@ -541,20 +584,15 @@ export default function MembersList() {
   );
 }
 
-/**
- * Owners and admins bypass brand assignments, and an empty assignment list
- * means unrestricted — both read as "All brands" (matches server access checks).
- */
-function MemberBrandAccess({ member }: MemberBrandAccessProps) {
-  const translate = useTranslations('common.settings.members');
-  const roleKey = member.role?.key ?? member.roleKey;
-  const brands = member.brands ?? [];
-  const isUnrestricted =
-    roleKey === MemberRole.OWNER ||
-    roleKey === MemberRole.ADMIN ||
-    brands.length === 0;
+function MemberBrandAccess({
+  member,
+  onAssignBrands,
+  viewerRole,
+}: MemberBrandAccessProps) {
+  const translate = useTranslations('pages.settings.members');
+  const access = getMemberBrandAccess(member, viewerRole);
 
-  if (isUnrestricted) {
+  if (access === 'all') {
     return (
       <span className="text-sm text-muted-foreground">
         {translate('allBrands')}
@@ -562,6 +600,26 @@ function MemberBrandAccess({ member }: MemberBrandAccessProps) {
     );
   }
 
+  if (access === 'none') {
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge variant="warning">{translate('inlineEdit.noBrands')}</Badge>
+        <Button
+          label={translate('inlineEdit.assignBrands')}
+          size={ButtonSize.INLINE}
+          variant={ButtonVariant.LINK}
+          withWrapper={false}
+          onClick={() => onAssignBrands(member)}
+        />
+      </div>
+    );
+  }
+
+  if (access === 'unknown') {
+    return '-';
+  }
+
+  const brands = member.brands ?? [];
   return (
     <div className="flex flex-wrap gap-1">
       {brands.slice(0, 3).map((brand) => (

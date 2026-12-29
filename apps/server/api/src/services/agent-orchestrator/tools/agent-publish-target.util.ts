@@ -15,6 +15,7 @@ import {
 } from '@genfeedai/contracts/api-types/contracts/channel-capabilities.contract';
 import { getCaptionCeiling } from '@genfeedai/contracts/api-types/contracts/channel-caption.contract';
 import type { ChannelTargetInput } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
+import { resolveXLongPostSupport } from '@genfeedai/contracts/api-types/contracts/twitter-authorized-signals.contract';
 import type {
   AgentPublishSettingField,
   AgentPublishTargetMedia,
@@ -50,6 +51,21 @@ export function readDomainPlatform(
   }
 
   return fromPrismaCredentialPlatform(value) ?? parsePlatform(value);
+}
+
+/** The distinct platforms a set of connected accounts can publish to. */
+export function connectedPlatforms(
+  credentials: ReadonlyArray<{ platform?: unknown }>,
+): CredentialPlatform[] {
+  return Array.from(
+    new Set(
+      credentials
+        .map((credential) => readDomainPlatform(credential.platform))
+        .filter((platform): platform is CredentialPlatform =>
+          Boolean(platform),
+        ),
+    ),
+  );
 }
 
 function readAccountText(value: unknown): string | undefined {
@@ -202,6 +218,7 @@ function defaultTargetSettings(
 function validatePublishTarget(params: {
   caption?: string;
   credentialId: string;
+  hasLongPosts?: boolean;
   media?: AgentPublishTargetMedia[];
   platform: string;
   publishMode: ChannelPublishMode;
@@ -215,6 +232,7 @@ function validatePublishTarget(params: {
   const result = validateChannelTargetSettings({
     caption: params.caption,
     credentialId: params.credentialId,
+    hasLongPosts: params.hasLongPosts,
     media: toValidationMedia(params.media),
     platform: params.platform,
     publishMode: params.publishMode,
@@ -233,6 +251,7 @@ function buildAgentPublishTargetProposal(params: {
   caption?: string;
   credentialId: string;
   account?: { avatarUrl?: string; handle?: string; name?: string };
+  hasLongPosts?: boolean;
   isSelected: boolean;
   media: AgentPublishTargetMedia[];
   platform: CredentialPlatform;
@@ -244,6 +263,7 @@ function buildAgentPublishTargetProposal(params: {
   const validation = validatePublishTarget({
     caption: params.caption,
     credentialId: params.credentialId,
+    hasLongPosts: params.hasLongPosts,
     media: params.media,
     platform: params.platform,
     publishMode: params.publishMode,
@@ -275,7 +295,10 @@ function buildAgentPublishTargetProposal(params: {
 }
 
 export function buildAgentPublishTargetProposals(params: {
-  caption?: string;
+  resolveCaption: (target: {
+    credentialId: string;
+    platform: string;
+  }) => string | undefined;
   credentials: Array<{
     externalAvatar?: unknown;
     externalHandle?: unknown;
@@ -283,6 +306,7 @@ export function buildAgentPublishTargetProposals(params: {
     id?: unknown;
     label?: unknown;
     platform?: unknown;
+    warmupSignals?: unknown;
   }>;
   defaultPlatforms: string[];
   media: AgentPublishTargetMedia[];
@@ -310,8 +334,12 @@ export function buildAgentPublishTargetProposals(params: {
             readAccountText(credential.label) ??
             readAccountText(credential.externalName),
         },
-        caption: params.caption,
+        caption: params.resolveCaption({ credentialId, platform }),
         credentialId,
+        hasLongPosts:
+          platform === CredentialPlatform.TWITTER
+            ? resolveXLongPostSupport(credential.warmupSignals)
+            : undefined,
         isSelected:
           selectedPlatforms.size === 0 || selectedPlatforms.has(platform),
         media: params.media,

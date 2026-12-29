@@ -761,6 +761,7 @@ describe('VideoStitchService', () => {
       expect(fixture.queued.at(-1)).toMatchObject({
         params: {
           captionContent: 'caption content',
+          isPersistedOutputOnly: true,
           s3Key: `ingredients/videos/${handle.outputId}`,
         },
         type: 'add-captions',

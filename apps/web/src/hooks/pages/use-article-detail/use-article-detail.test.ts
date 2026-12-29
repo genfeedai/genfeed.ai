@@ -1,3 +1,4 @@
+import { translateFromPseudoCatalog } from '@app-tests/next-intl.stub';
 import {
   createTestQueryClient,
   queryClientWrapper,
@@ -10,6 +11,19 @@ import {
   type UseArticleDetailOptions,
   useArticleDetail,
 } from '@/hooks/pages/use-article-detail/use-article-detail';
+
+const intl = vi.hoisted(() => ({ isPseudo: false }));
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog, translateFromPseudoCatalog } = await import(
+    '@app-tests/next-intl.stub'
+  );
+  return {
+    useTranslations: (namespace: string) =>
+      intl.isPseudo
+        ? translateFromPseudoCatalog(namespace)
+        : translateFromCatalog(namespace),
+  };
+});
 
 const pushMock = vi.fn();
 const postMock = vi.fn();
@@ -229,9 +243,9 @@ describe('useArticleDetail', () => {
       expect(result.current.isLoading).toBe(false);
     });
 
-    expect(result.current.error).toBe('Failed to load article');
+    expect(result.current.error).toBe('This article could not be loaded');
     expect(notificationsServiceMock.error).toHaveBeenCalledWith(
-      'Failed to load article',
+      'This article could not be loaded',
     );
   });
 
@@ -284,6 +298,26 @@ describe('useArticleDetail', () => {
       'Article saved',
     );
     expect(result.current.isDirty).toBe(false);
+  });
+
+  it('reports a save in the language of the app', async () => {
+    intl.isPseudo = true;
+    patchMock.mockResolvedValue({ id: 'article-1', label: 'Renamed' });
+    const { result } = renderArticleDetail({ articleId: 'article-1' });
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+    await act(async () => {
+      await result.current.handleSave();
+    });
+    intl.isPseudo = false;
+
+    const expected = translateFromPseudoCatalog('common.articleDetail')(
+      'toast.saved',
+    );
+    expect(expected).not.toBe('Article saved');
+    expect(notificationsServiceMock.success).toHaveBeenCalledWith(expected);
   });
 
   it('notifies when saving fails', async () => {

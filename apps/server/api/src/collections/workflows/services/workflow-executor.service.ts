@@ -1,6 +1,8 @@
+import { AgentCreditLimitError } from '@api/collections/agent-strategies/services/agent-strategy-spend-limits.util';
 import { WorkflowGenerationBillingService } from '@api/collections/credits/services/workflow-generation-billing.service';
 import { VideoGenerationCreditsService } from '@api/collections/videos/services/video-generation-credits.service';
 import type { WorkflowExecutionDocument } from '@api/collections/workflow-executions/schemas/workflow-execution.schema';
+import { countsTowardStrategy } from '@api/collections/workflow-executions/services/strategy-run-retry.util';
 import {
   type PendingReviewGateExecution,
   WorkflowExecutionsService,
@@ -8,10 +10,12 @@ import {
 import type { WorkflowDocument } from '@api/collections/workflows/schemas/workflow.schema';
 import { ReviewGateNotificationService } from '@api/collections/workflows/services/review-gate-notification.service';
 import { WorkflowArtifactLifecycleService } from '@api/collections/workflows/services/workflow-artifact-lifecycle.service';
+import { WorkflowDelayResumeService } from '@api/collections/workflows/services/workflow-delay-resume.service';
 import { WorkflowEngineAdapterService } from '@api/collections/workflows/services/workflow-engine-adapter.service';
 import { WorkflowExecutionFinalizerService } from '@api/collections/workflows/services/workflow-execution-finalizer.service';
 import { WorkflowExecutionGraphService } from '@api/collections/workflows/services/workflow-execution-graph.service';
 import { WorkflowExecutionProgressService } from '@api/collections/workflows/services/workflow-execution-progress.service';
+import { WorkflowExecutionQueueService } from '@api/collections/workflows/services/workflow-execution-queue.service';
 import { WorkflowExecutionRunnerService } from '@api/collections/workflows/services/workflow-execution-runner.service';
 import {
   EXECUTABLE_WORKFLOW_SELECT,
@@ -34,12 +38,12 @@ import { WorkflowNodeContinuationService } from '@api/collections/workflows/serv
 import { WorkflowNodeGraphRunnerService } from '@api/collections/workflows/services/workflow-node-graph-runner.service';
 import { WorkflowNodeProgressTrackerService } from '@api/collections/workflows/services/workflow-node-progress-tracker.service';
 import {
-  buildRevokedWorkflowActorMessage,
   requireRecordedWorkflowActor,
   WorkflowActorMembershipVerifier,
 } from '@api/collections/workflows/services/workflow-resume-actor.util';
 import { WorkflowReviewGateService } from '@api/collections/workflows/services/workflow-review-gate.service';
 import { WorkflowReviewGateFeedbackService } from '@api/collections/workflows/services/workflow-review-gate-feedback.service';
+import { readStoredTriggerEvent } from '@api/collections/workflows/utils/workflow-persisted-run-options.util';
 import {
   AgentScopeContextService,
   resolveNestedActionOrigin,
@@ -95,6 +99,7 @@ export class WorkflowExecutorService {
   private readonly actorMembership: WorkflowActorMembershipVerifier;
   private readonly nodeProgressTracker: WorkflowNodeProgressTrackerService;
   private readonly graphRunner: WorkflowNodeGraphRunnerService;
+  private readonly durableClaims: WorkflowNodeClaimService;
   private readonly executionRunner: WorkflowExecutionRunnerService;
 
   constructor(
@@ -102,14 +107,13 @@ export class WorkflowExecutorService {
     private readonly logger: LoggerService,
     private readonly engineAdapter: WorkflowEngineAdapterService,
     private readonly executionsService: WorkflowExecutionsService,
+    queueService: WorkflowExecutionQueueService,
     @Optional()
     private readonly websocketService?: NotificationsPublisherService,
     @Optional()
     private readonly reviewGateNotifier?: ReviewGateNotificationService,
     @Optional()
     private readonly agentScopeContextService?: AgentScopeContextService,
-    @Optional()
-    private readonly nodeClaimService?: WorkflowNodeClaimService,
     @Optional()
     private readonly artifactLifecycleService?: WorkflowArtifactLifecycleService,
     @Optional()
@@ -163,15 +167,13 @@ export class WorkflowExecutorService {
           },
         ),
       presignedRefresh ? (urls) => presignedRefresh.refresh(urls) : undefined,
+      (executionId, organizationId) =>
+        this.renewFunding(executionId, organizationId),
     );
     this.nodeProgressTracker = new WorkflowNodeProgressTrackerService(
       this.progressService,
     );
-    // Prefer injected claim service; fall back to a prisma-backed instance so
-    // durable (executionId, nodeId) claims always exist in process (#2359).
-    const durableClaims =
-      this.nodeClaimService ??
-      new WorkflowNodeClaimService(this.prisma, this.logger);
+    this.durableClaims = new WorkflowNodeClaimService(this.prisma, this.logger);
     this.graphRunner = new WorkflowNodeGraphRunnerService(
       this.engineAdapter,
       this.graphService,
@@ -179,9 +181,10 @@ export class WorkflowExecutorService {
       this.nodeProgressTracker,
       this.reviewGateService,
       this.executionsService,
-      durableClaims,
+      this.durableClaims,
       this.nodeContinuationService,
       this.generationBilling,
+      new WorkflowDelayResumeService(queueService, this.logger),
     );
     this.executionRunner = new WorkflowExecutionRunnerService(
       this.prisma,
@@ -195,11 +198,26 @@ export class WorkflowExecutorService {
       this.graphRunner,
       this.agentScopeContextService,
       this.admissionPlan,
+      (executionId, organizationId) =>
+        this.renewFunding(executionId, organizationId),
     );
   }
 
+  private async renewFunding(
+    executionId: string,
+    organizationId: string,
+  ): Promise<void> {
+    await this.generationBilling?.renewAdmission(executionId, organizationId);
+  }
+
+  /**
+   * @param options.idempotencyKeyPrefix identifies the queued delivery: a
+   * redelivery finds the run it already created for each workflow and continues
+   * it instead of starting another.
+   */
   async handleTriggerEvent(
     event: TriggerEvent,
+    options: { idempotencyKeyPrefix?: string } = {},
   ): Promise<WorkflowExecutionResult[]> {
     this.logger.log(`${this.logContext} handling trigger event`, {
       organizationId: event.organizationId,
@@ -236,13 +254,21 @@ export class WorkflowExecutorService {
     const results: WorkflowExecutionResult[] = [];
 
     for (const workflow of matchingWorkflows) {
+      const workflowId = String(
+        (workflow as unknown as Record<string, unknown>).id ??
+          (workflow as unknown as { id: string }).id,
+      );
       try {
-        results.push(await this.executeTriggeredWorkflow(workflow, event));
-      } catch (error) {
-        const workflowId = String(
-          (workflow as unknown as Record<string, unknown>).id ??
-            (workflow as unknown as { id: string }).id,
+        results.push(
+          await this.executeTriggeredWorkflow(
+            workflow,
+            event,
+            options.idempotencyKeyPrefix
+              ? `${options.idempotencyKeyPrefix}:${workflowId}`
+              : undefined,
+          ),
         );
+      } catch (error) {
         this.logger.error(
           `${this.logContext} workflow execution failed`,
           error,
@@ -316,14 +342,14 @@ export class WorkflowExecutorService {
       executionId,
       execution.userId,
     );
-    if (
-      !(await this.actorMembership.isActiveMember(
-        event.organizationId,
-        actorUserId,
-      ))
-    ) {
-      return this.failUnavailablePinnedExecution({
-        errorMessage: buildRevokedWorkflowActorMessage(executionId),
+    const refusal = await this.actorMembership.findResumeRefusal(
+      execution,
+      event.organizationId,
+      actorUserId,
+    );
+    if (refusal) {
+      return this.failUnresumableExecution({
+        errorMessage: refusal,
         executionId,
         organizationId: event.organizationId,
         startedAt: execution.startedAt ?? new Date(),
@@ -342,7 +368,7 @@ export class WorkflowExecutorService {
       );
     } catch (error) {
       if (error instanceof RetiredWorkflowExecutionError) {
-        return this.failUnavailablePinnedExecution({
+        return this.failUnresumableExecution({
           errorMessage: error.message,
           executionId,
           organizationId: event.organizationId,
@@ -354,7 +380,7 @@ export class WorkflowExecutorService {
       throw error;
     }
     if (!normalizedWorkflow) {
-      return this.failUnavailablePinnedExecution({
+      return this.failUnresumableExecution({
         errorMessage: `Workflow version ${execution.workflowVersionId} not found for execution ${executionId}`,
         executionId,
         organizationId: event.organizationId,
@@ -389,17 +415,76 @@ export class WorkflowExecutorService {
         variations: execution.inputValues?.variations,
       };
     }
-    return this.executeWorkflowDocumentWithActionOrigin(
-      { ...normalizedWorkflow, userId: actorUserId },
-      resumeEvent,
-      (execution.trigger as WorkflowExecutionTrigger | null) ??
-        WorkflowExecutionTrigger.EVENT,
-      {
-        ...(execution.metadata ?? {}),
-        continuedFromExecutionId: executionId,
-      },
-      executionId,
-    );
+    if (status === WorkflowExecutionStatus.FAILED) {
+      await this.generationBilling?.recordResume(
+        executionId,
+        event.organizationId,
+        event.type === 'resume',
+      );
+    }
+    const continueRun = () =>
+      this.executeWorkflowDocumentWithActionOrigin(
+        { ...normalizedWorkflow, userId: actorUserId },
+        resumeEvent,
+        (execution.trigger as WorkflowExecutionTrigger | null) ??
+          WorkflowExecutionTrigger.EVENT,
+        {
+          ...(execution.metadata ?? {}),
+          continuedFromExecutionId: executionId,
+        },
+        executionId,
+      );
+    return status === WorkflowExecutionStatus.FAILED &&
+      countsTowardStrategy(execution)
+      ? this.retryStrategyRun(execution, event, continueRun)
+      : continueRun();
+  }
+
+  /**
+   * Restarting a failed run of an agent strategy spends like starting one, so
+   * the strategy's credit limits decide first. A person who asked for it gets
+   * the refusal; a queue delivery leaves the run failed as it was.
+   */
+  private async retryStrategyRun(
+    execution: WorkflowExecutionDocument,
+    event: TriggerEvent,
+    continueRun: () => Promise<WorkflowExecutionResult>,
+  ): Promise<WorkflowExecutionResult> {
+    try {
+      const isReopened = await this.executionsService.reopenStrategyRun(
+        event.organizationId,
+        execution.id,
+      );
+      if (!isReopened)
+        return this.storedExecutionResult(
+          execution,
+          WorkflowExecutionStatus.RUNNING,
+        );
+    } catch (error: unknown) {
+      if (!(error instanceof AgentCreditLimitError) || event.type === 'resume')
+        throw error;
+      this.logger.warn(`${this.logContext} strategy run not retried`, {
+        executionId: execution.id,
+        organizationId: event.organizationId,
+        reason: error.message,
+      });
+      return this.storedExecutionResult(
+        execution,
+        WorkflowExecutionStatus.FAILED,
+      );
+    }
+    try {
+      return await continueRun();
+    } catch (error: unknown) {
+      // The run is already open. A failure before its first step must close it,
+      // or its budget stays held; a run that closed itself is left alone.
+      await this.executionsService.completeExecution(
+        execution.id,
+        event.organizationId,
+        error instanceof Error ? error.message : String(error),
+      );
+      throw error;
+    }
   }
 
   private storedExecutionResult(
@@ -447,30 +532,49 @@ export class WorkflowExecutorService {
       );
     }
 
-    return this.continueExistingExecution(input.executionId, {
-      data: execution.inputValues ?? {},
-      organizationId: input.organizationId,
-      platform:
-        typeof execution.metadata?.platform === 'string'
-          ? execution.metadata.platform
-          : 'provider-callback',
-      type:
-        typeof execution.metadata?.triggerType === 'string'
-          ? execution.metadata.triggerType
-          : 'manual',
-      userId: execution.userId,
-    });
+    return this.continueExistingExecution(
+      input.executionId,
+      readStoredTriggerEvent(execution, 'provider-callback'),
+    );
   }
 
   async executeTriggeredWorkflow(
     workflowDoc: WorkflowDocument,
     event: TriggerEvent,
+    idempotencyKey?: string,
   ): Promise<WorkflowExecutionResult> {
-    return this.executeWorkflowDocument(
-      workflowDoc,
-      event,
-      WorkflowExecutionTrigger.EVENT,
+    return (
+      (await this.continueKeyedExecution(event, idempotencyKey)) ??
+      this.executeWorkflowDocument(
+        workflowDoc,
+        event,
+        WorkflowExecutionTrigger.EVENT,
+        undefined,
+        undefined,
+        idempotencyKey,
+      )
     );
+  }
+
+  /**
+   * The run already recorded under this key, resumed if it is unfinished. Two
+   * deliveries racing past this check converge on one row through the unique
+   * (organizationId, idempotencyKey) constraint.
+   */
+  private async continueKeyedExecution(
+    event: TriggerEvent,
+    idempotencyKey: string | undefined,
+  ): Promise<WorkflowExecutionResult | null> {
+    if (!idempotencyKey) return null;
+    const existing = await this.executionsService.findOneSelect(
+      {
+        idempotencyKey,
+        isDeleted: false,
+        organizationId: event.organizationId,
+      },
+      { id: true },
+    );
+    return existing ? this.continueExistingExecution(existing.id, event) : null;
   }
 
   async executeManualWorkflow(
@@ -585,28 +689,6 @@ export class WorkflowExecutorService {
       );
     }
 
-    if (idempotencyKey) {
-      const existingExecution = await this.executionsService.findOneSelect(
-        { idempotencyKey, isDeleted: false, organizationId },
-        { id: true },
-      );
-      if (existingExecution) {
-        return {
-          execution: await this.continueExistingExecution(
-            existingExecution.id,
-            {
-              data: inputValues,
-              organizationId,
-              platform: 'manual',
-              type: 'manual',
-              userId,
-            },
-          ),
-          workflowLabel: this.documentService.getWorkflowLabel(workflowDoc),
-        };
-      }
-    }
-
     return {
       execution: await this.executeManualWorkflowDocument(
         workflowDoc,
@@ -630,19 +712,23 @@ export class WorkflowExecutorService {
     trigger: WorkflowExecutionTrigger = WorkflowExecutionTrigger.MANUAL,
     idempotencyKey?: string,
   ): Promise<WorkflowExecutionResult> {
-    return this.executeWorkflowDocument(
-      this.documentService.normalizeWorkflowDocument(workflowDoc),
-      {
-        data: inputValues,
-        organizationId,
-        platform: 'manual',
-        type: 'manual',
-        userId,
-      },
-      trigger,
-      metadata,
-      undefined,
-      idempotencyKey,
+    const event: TriggerEvent = {
+      data: inputValues,
+      organizationId,
+      platform: 'manual',
+      type: 'manual',
+      userId,
+    };
+    return (
+      (await this.continueKeyedExecution(event, idempotencyKey)) ??
+      this.executeWorkflowDocument(
+        this.documentService.normalizeWorkflowDocument(workflowDoc),
+        event,
+        trigger,
+        metadata,
+        undefined,
+        idempotencyKey,
+      )
     );
   }
 
@@ -760,6 +846,13 @@ export class WorkflowExecutorService {
   ): Promise<WorkflowExecutionResult> {
     return this.executionRunner.resumeAfterDelay(jobData);
   }
+
+  /** See {@link WorkflowNodeClaimService.findHeldClaimExpiry}. */
+  findHeldClaimExpiry(
+    params: Parameters<WorkflowNodeClaimService['findHeldClaimExpiry']>[0],
+  ): Promise<Date | null> {
+    return this.durableClaims.findHeldClaimExpiry(params);
+  }
   private async executeWorkflowDocument(
     workflowDoc: WorkflowDocument,
     event: TriggerEvent,
@@ -803,7 +896,8 @@ export class WorkflowExecutorService {
     );
   }
 
-  private failUnavailablePinnedExecution(input: {
+  /** Ends a run that can never go on, with the reason its owner reads. */
+  failUnresumableExecution(input: {
     errorMessage: string;
     executionId: string;
     organizationId: string;

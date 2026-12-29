@@ -2,12 +2,14 @@ import { Platform } from '@genfeedai/contracts';
 import type {
   OutlierLibraryPlatform,
   OutlierNiche,
+  OutlierPostedBy,
 } from '@genfeedai/contracts/interfaces';
 
 export interface OutlierNicheSeed {
   handle: string;
   niche: OutlierNiche;
   platform: OutlierLibraryPlatform;
+  postedBy: OutlierPostedBy;
 }
 
 /**
@@ -21,27 +23,132 @@ export interface OutlierNicheSeed {
  */
 export const OUTLIER_NICHE_SEEDS: readonly OutlierNicheSeed[] = [
   // ai: tools, news and AI influencers (the niche of Genfeed's own brands).
-  { handle: 'aisavvy', niche: 'ai', platform: Platform.TIKTOK },
-  { handle: 'alliekmiller', niche: 'ai', platform: Platform.TIKTOK },
-  { handle: 'tommythings', niche: 'ai', platform: Platform.TIKTOK },
-  { handle: 'rileybrown.ai', niche: 'ai', platform: Platform.TIKTOK },
-  { handle: 'mattvidpro', niche: 'ai', platform: Platform.TIKTOK },
-  { handle: 'therundownai', niche: 'ai', platform: Platform.INSTAGRAM },
-  { handle: 'fit_aitana', niche: 'ai', platform: Platform.INSTAGRAM },
-  { handle: 'lilmiquela', niche: 'ai', platform: Platform.INSTAGRAM },
-  { handle: 'rowancheung', niche: 'ai', platform: Platform.TWITTER },
-  { handle: 'fofrai', niche: 'ai', platform: Platform.TWITTER },
-  { handle: 'javilopen', niche: 'ai', platform: Platform.TWITTER },
-  { handle: 'charaspowerai', niche: 'ai', platform: Platform.TWITTER },
-  { handle: 'emollick', niche: 'ai', platform: Platform.TWITTER },
+  {
+    handle: 'aisavvy',
+    niche: 'ai',
+    platform: Platform.TIKTOK,
+    postedBy: 'creator',
+  },
+  {
+    handle: 'alliekmiller',
+    niche: 'ai',
+    platform: Platform.TIKTOK,
+    postedBy: 'creator',
+  },
+  {
+    handle: 'tommythings',
+    niche: 'ai',
+    platform: Platform.TIKTOK,
+    postedBy: 'creator',
+  },
+  {
+    handle: 'rileybrown.ai',
+    niche: 'ai',
+    platform: Platform.TIKTOK,
+    postedBy: 'creator',
+  },
+  {
+    handle: 'mattvidpro',
+    niche: 'ai',
+    platform: Platform.TIKTOK,
+    postedBy: 'creator',
+  },
+  {
+    handle: 'therundownai',
+    niche: 'ai',
+    platform: Platform.INSTAGRAM,
+    postedBy: 'brand',
+  },
+  {
+    handle: 'fit_aitana',
+    niche: 'ai',
+    platform: Platform.INSTAGRAM,
+    postedBy: 'creator',
+  },
+  {
+    handle: 'lilmiquela',
+    niche: 'ai',
+    platform: Platform.INSTAGRAM,
+    postedBy: 'creator',
+  },
+  {
+    handle: 'rowancheung',
+    niche: 'ai',
+    platform: Platform.TWITTER,
+    postedBy: 'creator',
+  },
+  {
+    handle: 'fofrai',
+    niche: 'ai',
+    platform: Platform.TWITTER,
+    postedBy: 'creator',
+  },
+  {
+    handle: 'javilopen',
+    niche: 'ai',
+    platform: Platform.TWITTER,
+    postedBy: 'creator',
+  },
+  {
+    handle: 'charaspowerai',
+    niche: 'ai',
+    platform: Platform.TWITTER,
+    postedBy: 'creator',
+  },
+  {
+    handle: 'emollick',
+    niche: 'ai',
+    platform: Platform.TWITTER,
+    postedBy: 'creator',
+  },
   // business: founders who build in public and write about it.
-  { handle: 'levelsio', niche: 'business', platform: Platform.TWITTER },
-  { handle: 'thejustinwelsh', niche: 'business', platform: Platform.TWITTER },
-  { handle: 'gregisenberg', niche: 'business', platform: Platform.TWITTER },
-  { handle: 'sahilbloom', niche: 'business', platform: Platform.TWITTER },
+  {
+    handle: 'levelsio',
+    niche: 'business',
+    platform: Platform.TWITTER,
+    postedBy: 'creator',
+  },
+  {
+    handle: 'thejustinwelsh',
+    niche: 'business',
+    platform: Platform.TWITTER,
+    postedBy: 'creator',
+  },
+  {
+    handle: 'gregisenberg',
+    niche: 'business',
+    platform: Platform.TWITTER,
+    postedBy: 'creator',
+  },
+  {
+    handle: 'sahilbloom',
+    niche: 'business',
+    platform: Platform.TWITTER,
+    postedBy: 'creator',
+  },
   // pets: small dogs and Pomeranians (the niche of the Koro brand).
-  { handle: 'jiffpom', niche: 'pets', platform: Platform.INSTAGRAM },
-  { handle: 'bonthepom', niche: 'pets', platform: Platform.TIKTOK },
-  { handle: 'lola_thepom', niche: 'pets', platform: Platform.TIKTOK },
-  { handle: 'tunameltsmyheart', niche: 'pets', platform: Platform.INSTAGRAM },
+  {
+    handle: 'jiffpom',
+    niche: 'pets',
+    platform: Platform.INSTAGRAM,
+    postedBy: 'creator',
+  },
+  {
+    handle: 'bonthepom',
+    niche: 'pets',
+    platform: Platform.TIKTOK,
+    postedBy: 'creator',
+  },
+  {
+    handle: 'lola_thepom',
+    niche: 'pets',
+    platform: Platform.TIKTOK,
+    postedBy: 'creator',
+  },
+  {
+    handle: 'tunameltsmyheart',
+    niche: 'pets',
+    platform: Platform.INSTAGRAM,
+    postedBy: 'creator',
+  },
 ];

@@ -19,7 +19,7 @@ import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator
 import { CreditsGuard } from '@api/helpers/guards/credits/credits.guard';
 import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
-import { finalizeDeferredTextCredits } from '@api/helpers/utils/credits/finalize-deferred-credits.util';
+import { settleDeferredTextCredits } from '@api/helpers/utils/credits/finalize-deferred-credits.util';
 import {
   assertOrganizationCreditsAvailable,
   getDefaultTextMinimumCredits,
@@ -80,18 +80,14 @@ export class OptimizersController {
       await getDefaultTextMinimumCredits(this.modelsService),
     );
 
-    let billedCredits = 0;
-
-    const result = await this.optimizersService.analyzeContent(
-      dto,
-      organization,
-      user.id,
-      (amount) => {
-        billedCredits += amount;
-      },
+    const result = await settleDeferredTextCredits(request, (onBilling) =>
+      this.optimizersService.analyzeContent(
+        dto,
+        organization,
+        user.id,
+        onBilling,
+      ),
     );
-
-    finalizeDeferredTextCredits(request, billedCredits);
 
     return result;
   }
@@ -120,18 +116,14 @@ export class OptimizersController {
       await getDefaultTextMinimumCredits(this.modelsService),
     );
 
-    let billedCredits = 0;
-
-    const result = await this.optimizersService.optimizeContent(
-      dto,
-      organization,
-      user.id,
-      (amount) => {
-        billedCredits += amount;
-      },
+    const result = await settleDeferredTextCredits(request, (onBilling) =>
+      this.optimizersService.optimizeContent(
+        dto,
+        organization,
+        user.id,
+        onBilling,
+      ),
     );
-
-    finalizeDeferredTextCredits(request, billedCredits);
 
     return result;
   }
@@ -160,17 +152,9 @@ export class OptimizersController {
       await getDefaultTextMinimumCredits(this.modelsService),
     );
 
-    let billedCredits = 0;
-
-    const result = await this.optimizersService.suggestHashtags(
-      dto,
-      organization,
-      (amount) => {
-        billedCredits += amount;
-      },
+    const result = await settleDeferredTextCredits(request, (onBilling) =>
+      this.optimizersService.suggestHashtags(dto, organization, onBilling),
     );
-
-    finalizeDeferredTextCredits(request, billedCredits);
 
     return result;
   }
@@ -200,17 +184,9 @@ export class OptimizersController {
       await getDefaultTextMinimumCredits(this.modelsService),
     );
 
-    let billedCredits = 0;
-
-    const result = await this.optimizersService.generateVariants(
-      dto,
-      organization,
-      (amount) => {
-        billedCredits += amount;
-      },
+    const result = await settleDeferredTextCredits(request, (onBilling) =>
+      this.optimizersService.generateVariants(dto, organization, onBilling),
     );
-
-    finalizeDeferredTextCredits(request, billedCredits);
 
     return result;
   }
@@ -240,17 +216,9 @@ export class OptimizersController {
       await getDefaultTextMinimumCredits(this.modelsService),
     );
 
-    let billedCredits = 0;
-
-    const result = await this.optimizersService.generatePrompts(
-      dto,
-      organization,
-      (amount) => {
-        billedCredits += amount;
-      },
+    const result = await settleDeferredTextCredits(request, (onBilling) =>
+      this.optimizersService.generatePrompts(dto, organization, onBilling),
     );
-
-    finalizeDeferredTextCredits(request, billedCredits);
 
     return result;
   }
@@ -259,6 +227,7 @@ export class OptimizersController {
    * Get best posting times
    */
   @Get('times')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @UseGuards(CreditsGuard)
   @Credits({
     description: 'Best posting times (text model)',
@@ -279,18 +248,14 @@ export class OptimizersController {
       await getDefaultTextMinimumCredits(this.modelsService),
     );
 
-    let billedCredits = 0;
-
-    const result = await this.optimizersService.getBestPostingTimes(
-      platform,
-      timezone || 'UTC',
-      organization,
-      (amount) => {
-        billedCredits += amount;
-      },
+    const result = await settleDeferredTextCredits(request, (onBilling) =>
+      this.optimizersService.getBestPostingTimes(
+        platform,
+        timezone || 'UTC',
+        organization,
+        onBilling,
+      ),
     );
-
-    finalizeDeferredTextCredits(request, billedCredits);
 
     return result;
   }

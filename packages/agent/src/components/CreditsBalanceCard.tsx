@@ -3,9 +3,9 @@
 import type { AgentUiActionOf } from '@genfeedai/agent/models/agent-chat.model';
 import { CardGap, CardVariant } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
-import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSettingsHref } from '@hooks/navigation/use-settings-href';
+import BuyerOnly from '@ui/billing/buyer-only/BuyerOnly';
 import Card from '@ui/card/Card';
-import MetricCard from '@ui/card/metric-card/MetricCard';
 import { Progress } from '@ui/primitives/progress';
 import { DollarSign } from 'lucide-react';
 import type { ReactElement } from 'react';
@@ -17,9 +17,8 @@ interface CreditsBalanceCardProps {
 export function CreditsBalanceCard({
   action,
 }: CreditsBalanceCardProps): ReactElement {
-  const { orgHref } = useOrgUrl();
-  const billingHref = orgHref(APP_ROUTES.SETTINGS.CREDITS);
-  const balance = action.balance ?? 0;
+  const settingsHref = useSettingsHref();
+  const billingHref = settingsHref(APP_ROUTES.SETTINGS.CREDITS);
   const usagePercent = action.usagePercent ?? 0;
   const usageLabel = action.usageLabel ?? `${usagePercent}% used`;
 
@@ -34,9 +33,7 @@ export function CreditsBalanceCard({
     <Card className="my-2" gap={CardGap.NONE} variant={CardVariant.BORDERED}>
       <div className="mb-3 flex items-center gap-2">
         <DollarSign className="size-5 text-muted-foreground" />
-        <h3 className="text-sm font-semibold">
-          {action.title || 'Credits Balance'}
-        </h3>
+        <h3 className="text-sm font-semibold">{action.title || 'Usage'}</h3>
       </div>
 
       {action.description && (
@@ -45,44 +42,38 @@ export function CreditsBalanceCard({
         </p>
       )}
 
-      <div className="mb-3">
-        <MetricCard
-          appearance="inset"
-          label="credits remaining"
-          value={balance.toLocaleString()}
-        />
-      </div>
-
-      {/* Usage bar */}
-      <div className="mb-3">
-        <div className="mb-1 flex items-center justify-between text-xs text-muted-foreground">
-          <span>{usageLabel}</span>
+      {action.usagePercent != null && (
+        <div className="mb-3">
+          <div className="mb-1 flex items-center justify-between text-xs text-muted-foreground">
+            <span>{usageLabel}</span>
+          </div>
+          <Progress tone={barTone} value={Math.min(usagePercent, 100)} />
         </div>
-        <Progress tone={barTone} value={Math.min(usagePercent, 100)} />
-      </div>
-
-      {/* Buy Credits CTA */}
-      {action.ctas && action.ctas.length > 0 ? (
-        <div className="flex gap-2">
-          {action.ctas.map((cta) => (
-            <a
-              key={cta.label}
-              href={cta.href}
-              className="flex flex-1 items-center justify-center gap-1.5 bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
-            >
-              {cta.label}
-            </a>
-          ))}
-        </div>
-      ) : (
-        <a
-          href={billingHref}
-          className="flex w-full items-center justify-center gap-1.5 bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
-        >
-          <DollarSign className="size-4" />
-          Buy Credits
-        </a>
       )}
+
+      <BuyerOnly>
+        {action.ctas && action.ctas.length > 0 ? (
+          <div className="flex gap-2">
+            {action.ctas.map((cta) => (
+              <a
+                key={cta.label}
+                href={cta.href}
+                className="flex flex-1 items-center justify-center gap-1.5 bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+              >
+                {cta.label}
+              </a>
+            ))}
+          </div>
+        ) : (
+          <a
+            href={billingHref}
+            className="flex w-full items-center justify-center gap-1.5 bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+          >
+            <DollarSign className="size-4" />
+            Top up
+          </a>
+        )}
+      </BuyerOnly>
     </Card>
   );
 }

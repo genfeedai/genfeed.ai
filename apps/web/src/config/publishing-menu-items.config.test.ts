@@ -5,7 +5,6 @@ import { ANALYTICS_MENU_ITEMS } from './analytics-menu-items.config';
 import { AUTOMATION_MENU_ITEMS } from './automation-menu-items.config';
 import { DISCOVERY_MENU_ITEMS } from './discovery-menu-items.config';
 import { APP_MENU_ITEMS } from './menu-items.config';
-import { ORG_MENU_ITEMS } from './org-menu-items.config';
 import { PUBLISHING_MENU_ITEMS } from './publishing-menu-items.config';
 
 describe('PUBLISHING_MENU_ITEMS', () => {
@@ -14,7 +13,6 @@ describe('PUBLISHING_MENU_ITEMS', () => {
     ['Publishing', PUBLISHING_MENU_ITEMS, APP_ROUTES.PUBLISHING.OVERVIEW],
     ['Analytics', ANALYTICS_MENU_ITEMS, APP_ROUTES.ANALYTICS.OVERVIEW],
     ['Automation', AUTOMATION_MENU_ITEMS, APP_ROUTES.AUTOMATION.OVERVIEW],
-    ['Organization workspace', ORG_MENU_ITEMS, APP_ROUTES.WORKSPACE.OVERVIEW],
   ] as const)(
     '%s uses the shared Overview label and icon in both selection states',
     (_module, items, href) => {

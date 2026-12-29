@@ -156,6 +156,7 @@ export function useIngredientsList({
     formatFilter,
     handleArchiveIngredient: actionsState.handleArchiveIngredient,
     handleBulkDelete: actionsState.handleBulkDelete,
+    handleBulkRestore: actionsState.handleBulkRestore,
     handleClearSelection: actionsState.handleClearSelection,
     handleCloseImageToVideoModal: generationState.handleCloseImageToVideoModal,
     handleConvertToPortrait: actionsState.handleConvertToPortrait,

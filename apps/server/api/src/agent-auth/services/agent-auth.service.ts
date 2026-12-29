@@ -1,20 +1,18 @@
 import { randomBytes, randomInt } from 'node:crypto';
+import { CLAIMED_AGENT_SIGNUP_SCOPES } from '@api/agent-auth/agent-signup.constants';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { hashToken, toBase64Url } from '@api/auth/shared/pkce.util';
 import { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { isCloudDeployment } from '@genfeedai/config';
-import { ApiKeyCategory, PlatformRole } from '@genfeedai/contracts';
+import { ApiKeyCategory } from '@genfeedai/contracts';
 import {
   API_KEY_SCOPE_PRESETS,
   APP_ROUTES,
 } from '@genfeedai/contracts/constants';
-import { hasApiAccess, PLAN_LABELS } from '@genfeedai/pricing';
 import { ConfigService } from '@libs/config/config.service';
 import { Traced } from '@libs/tracing/traced';
 import {
   BadRequestException,
-  ForbiddenException,
   GoneException,
   Injectable,
   UnauthorizedException,
@@ -49,6 +47,17 @@ type AgentAuthRegistrationRecord = {
   revokedAt: Date | null;
   userCodeHash: string;
   userId: string | null;
+};
+
+type CredentialClaim = {
+  organizationId: string;
+  registrationId: string;
+  /** Undoes `reserve` when the key could not be created. */
+  release: (exchangedAt: Date) => Promise<void>;
+  /** Marks the claim as exchanged, only if nobody has yet. */
+  reserve: (exchangedAt: Date) => Promise<{ count: number }>;
+  scopes: string[];
+  userId: string;
 };
 
 function agentAuthError(
@@ -242,7 +251,14 @@ export class AgentAuthService {
   }
 
   async exchangeClaim(dto: ExchangeAgentAuthClaimDto) {
-    const registration = await this.findByClaimToken(dto.claim_token);
+    const claimTokenHash = hashToken(dto.claim_token);
+    // tenant-scope-ignore: registration tokens are one-time secrets looked up by hash before any tenant exists
+    const registration = (await this.prisma.agentAuthRegistration.findUnique({
+      where: { claimTokenHash },
+    })) as AgentAuthRegistrationRecord | null;
+    if (!registration) {
+      return this.exchangeSignupClaim(claimTokenHash);
+    }
     this.assertActive(registration);
 
     if (
@@ -262,16 +278,115 @@ export class AgentAuthService {
       );
     }
 
-    await this.assertApiAccess(
-      registration.userId,
-      registration.organizationId,
-    );
-    const activeKeyCount = await this.prisma.apiKey.count({
-      where: {
-        isRevoked: false,
-        organizationId: registration.organizationId,
-        userId: registration.userId,
+    const { claimedAt, id, organizationId, requestedScopes, userId } =
+      registration;
+    return this.issueCredential({
+      organizationId,
+      registrationId: id,
+      release: async (exchangedAt) => {
+        await this.prisma.agentAuthRegistration.updateMany({
+          data: { exchangedAt: null },
+          where: {
+            exchangedAt,
+            id,
+            organizationId: registration.organizationId,
+            revokedAt: null,
+            userId,
+          },
+        });
       },
+      reserve: (exchangedAt) =>
+        this.prisma.agentAuthRegistration.updateMany({
+          data: { exchangedAt },
+          where: {
+            claimedAt,
+            exchangedAt: null,
+            expiresAt: { gt: new Date() },
+            id,
+            organizationId: registration.organizationId,
+            revokedAt: null,
+            userId,
+          },
+        }),
+      scopes: requestedScopes,
+      userId,
+    });
+  }
+
+  /**
+   * The same exchange for a workspace the agent opened without an email
+   * (#6760): once its person has claimed it, the agent collects the key that
+   * replaces the one the claim revoked.
+   */
+  private async exchangeSignupClaim(claimTokenHash: string) {
+    // tenant-scope-ignore: claim tokens are one-time secrets looked up by hash; the row names the workspace
+    const signup = await this.prisma.agentSignup.findUnique({
+      select: {
+        claimedAt: true,
+        claimedByUserId: true,
+        exchangedAt: true,
+        expiresAt: true,
+        id: true,
+        organizationId: true,
+      },
+      where: { claimTokenHash },
+    });
+    if (!signup) {
+      throw agentAuthError('invalid_claim_token', 'Invalid claim token.');
+    }
+    if (signup.exchangedAt) {
+      throw agentAuthError(
+        'invalid_grant',
+        'This claim was already exchanged.',
+      );
+    }
+    if (signup.expiresAt <= new Date()) {
+      throw new GoneException('This registration expired or was revoked.');
+    }
+    const { claimedByUserId: userId, id, organizationId } = signup;
+    if (!signup.claimedAt || !userId || !organizationId) {
+      throw agentAuthError(
+        'authorization_pending',
+        'Nobody has claimed this workspace yet. Pay for it first, then send your person the claim link.',
+      );
+    }
+
+    return this.issueCredential({
+      organizationId,
+      registrationId: id,
+      release: async (exchangedAt) => {
+        await this.prisma.agentSignup.updateMany({
+          data: { exchangedAt: null },
+          where: { claimedByUserId: userId, exchangedAt, id, organizationId },
+        });
+      },
+      reserve: (exchangedAt) =>
+        this.prisma.agentSignup.updateMany({
+          data: { exchangedAt },
+          where: {
+            claimedByUserId: userId,
+            exchangedAt: null,
+            expiresAt: { gt: new Date() },
+            id,
+            organizationId,
+          },
+        }),
+      scopes: [...CLAIMED_AGENT_SIGNUP_SCOPES],
+      userId,
+    });
+  }
+
+  /** Issues one key for a completed claim; a failed issue can be retried. */
+  private async issueCredential({
+    organizationId,
+    registrationId,
+    release,
+    reserve,
+    scopes,
+    userId,
+  }: CredentialClaim) {
+    const activeKeyCount = await this.prisma.apiKey.count({
+      where: { isRevoked: false, organizationId, userId },
     });
     if (activeKeyCount >= MAX_ACTIVE_API_KEYS) {
       throw agentAuthError(
@@ -280,20 +395,8 @@ export class AgentAuthService {
       );
     }
 
-    const exchangeReservedAt = new Date();
-    const consumeResult = await this.prisma.agentAuthRegistration.updateMany({
-      data: { exchangedAt: exchangeReservedAt },
-      where: {
-        claimedAt: registration.claimedAt,
-        exchangedAt: null,
-        expiresAt: { gt: new Date() },
-        id: registration.id,
-        organizationId: registration.organizationId,
-        revokedAt: null,
-        userId: registration.userId,
-      },
-    });
-    if (consumeResult.count !== 1) {
+    const reservedAt = new Date();
+    if ((await reserve(reservedAt)).count !== 1) {
       throw agentAuthError(
         'invalid_grant',
         'This claim was already exchanged.',
@@ -308,26 +411,14 @@ export class AgentAuthService {
         description: 'Credential issued through Auth.md agent registration',
         expiresAt: expiresAt.toISOString(),
         label: 'Agent registration',
-        metadata: {
-          kind: 'agent-auth-registration',
-          registrationId: registration.id,
-        },
-        organizationId: registration.organizationId,
+        metadata: { kind: 'agent-auth-registration', registrationId },
+        organizationId,
         rateLimit: 120,
-        scopes: registration.requestedScopes,
-        userId: registration.userId,
+        scopes,
+        userId,
       });
     } catch (error) {
-      await this.prisma.agentAuthRegistration.updateMany({
-        data: { exchangedAt: null },
-        where: {
-          exchangedAt: exchangeReservedAt,
-          id: registration.id,
-          organizationId: registration.organizationId,
-          revokedAt: null,
-          userId: registration.userId,
-        },
-      });
+      await release(reservedAt);
       throw error;
     }
     const { apiKey, plainKey } = createdCredential;
@@ -337,7 +428,7 @@ export class AgentAuthService {
       credential: plainKey,
       credential_expires: persistedExpiry.toISOString(),
       credential_type: 'api_key',
-      scopes: registration.requestedScopes,
+      scopes,
     };
   }
 
@@ -382,52 +473,9 @@ export class AgentAuthService {
     return registration as AgentAuthRegistrationRecord;
   }
 
-  private async findByClaimToken(
-    token: string,
-  ): Promise<AgentAuthRegistrationRecord> {
-    // tenant-scope-ignore: registration tokens are one-time secrets looked up by hash before any tenant exists
-    const registration = await this.prisma.agentAuthRegistration.findUnique({
-      where: { claimTokenHash: hashToken(token) },
-    });
-    if (!registration) {
-      throw agentAuthError('invalid_claim_token', 'Invalid claim token.');
-    }
-    return registration as AgentAuthRegistrationRecord;
-  }
-
   private assertActive(registration: AgentAuthRegistrationRecord): void {
     if (registration.revokedAt || registration.expiresAt <= new Date()) {
       throw new GoneException('This registration expired or was revoked.');
-    }
-  }
-
-  private async assertApiAccess(
-    userId: string,
-    organizationId: string,
-  ): Promise<void> {
-    if (!isCloudDeployment()) {
-      return;
-    }
-
-    const [user, setting] = await Promise.all([
-      this.prisma.user.findFirst({
-        select: { platformRole: true },
-        where: { id: userId, isDeleted: false },
-      }),
-      this.prisma.organizationSetting.findUnique({
-        select: { subscriptionTier: true },
-        where: { organizationId },
-      }),
-    ]);
-    if (
-      user?.platformRole !== PlatformRole.SUPERADMIN &&
-      !hasApiAccess(setting?.subscriptionTier)
-    ) {
-      throw new ForbiddenException({
-        code: 'PLAN_LIMIT_EXCEEDED',
-        detail: `API access is available on paid plans. Upgrade to ${PLAN_LABELS.scale} before authorizing an agent.`,
-        title: 'API access requires a paid plan',
-      });
     }
   }
 

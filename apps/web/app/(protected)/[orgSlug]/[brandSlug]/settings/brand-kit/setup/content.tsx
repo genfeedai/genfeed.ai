@@ -14,6 +14,7 @@ import { logger } from '@services/core/logger.service';
 import { BrandInterviewService } from '@services/social/brand-interview.service';
 import { useQueryClient } from '@tanstack/react-query';
 import Card from '@ui/card/Card';
+import Container from '@ui/layout/container/Container';
 import Loading from '@ui/loading/default/Loading';
 import { Button } from '@ui/primitives/button';
 import { Form } from '@ui/primitives/form';
@@ -29,7 +30,7 @@ import {
 import { Textarea } from '@ui/primitives/textarea';
 import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
-import { Check, Circle, Sparkles } from 'lucide-react';
+import { Check, Circle, Palette } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import {
   type FormEvent,
@@ -45,8 +46,6 @@ import { useBrandInterview } from '@/hooks/utils/use-brand-interview/use-brand-i
 import { useBrandInterviewDraftStore } from '@/store/brand-interview-draft.store';
 
 const LIST_SEPARATOR_PATTERN = /[\n,]/;
-
-const INTERVIEW_CREDIT_COST = 10;
 
 const GROUP_LABELS: Record<BrandInterviewGroup, string> = {
   expert: 'Positioning',
@@ -425,6 +424,16 @@ function InterviewStepsSidebar({
  * (localStorage) so a refresh does not wipe mid-type answers.
  */
 export default function BrandGuidedSetupPage() {
+  const translate = useTranslations('pages.brandKitSettings');
+
+  return (
+    <Container label={translate('guidedSetup')} icon={Palette}>
+      <BrandGuidedSetup />
+    </Container>
+  );
+}
+
+function BrandGuidedSetup() {
   const translate = useTranslations('pages.brandKitSettings.setupFlow');
 
   const { brand, brandId, hasBrandId, isLoading, handleRefreshBrand } =
@@ -660,11 +669,11 @@ export default function BrandGuidedSetupPage() {
               <Text as="p" variant="eyebrow">
                 {translate('brandContext')}
               </Text>
-              <h1 className="text-xl font-semibold tracking-tight text-balance">
+              <h2 className="text-xl font-semibold tracking-tight text-balance">
                 {translate('interviewTitle', {
                   brand: brand.label || translate('thisBrand'),
                 })}
-              </h1>
+              </h2>
               <p className="max-w-2xl text-sm text-muted-foreground">
                 {translate('fillIdentityVoiceAndStrategy')}
               </p>
@@ -677,7 +686,7 @@ export default function BrandGuidedSetupPage() {
               onClick={() => {
                 void startInterview();
               }}
-              icon={<Sparkles className="size-3.5" />}
+              icon={<Palette className="size-3.5" />}
             >
               {translate('startInterview')}
             </Button>
@@ -688,9 +697,7 @@ export default function BrandGuidedSetupPage() {
               <ProgressBar label={`${idleScore}%`} percent={idleScore} />
             ) : null}
             <p className="text-xs text-muted-foreground">
-              {translate('newInterviewCost', {
-                credits: INTERVIEW_CREDIT_COST,
-              })}
+              {translate('newInterviewCost')}
             </p>
             {error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
           </div>
@@ -708,9 +715,9 @@ export default function BrandGuidedSetupPage() {
               <Text as="p" variant="eyebrow">
                 {translate('brandContext')}
               </Text>
-              <h1 className="text-xl font-semibold tracking-tight text-balance">
+              <h2 className="text-xl font-semibold tracking-tight text-balance">
                 {translate('interviewComplete')}
-              </h1>
+              </h2>
               <p className="text-sm text-muted-foreground">
                 {translate('brandContextUpdated', { score: completenessScore })}
               </p>
@@ -745,9 +752,9 @@ export default function BrandGuidedSetupPage() {
                 <Text as="p" variant="eyebrow">
                   {translate('brandContext')}
                 </Text>
-                <h1 className="text-xl font-semibold tracking-tight text-balance">
+                <h2 className="text-xl font-semibold tracking-tight text-balance">
                   {brand.label || 'Brand interview'}
-                </h1>
+                </h2>
                 <MetaLine
                   as="p"
                   size="sm"

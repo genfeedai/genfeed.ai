@@ -18,8 +18,9 @@ export default function AgentOpportunityPanel({
   isOpportunitiesLoading,
 }: AgentOpportunityPanelProps) {
   const translate = useTranslations(
-    'common.automation.agentDetail.opportunityPanel',
+    'pages.automation.agentDetail.opportunityPanel',
   );
+  const translateTotal = useTranslations('ui.listTotals');
 
   return (
     <InsetSurface className="p-4">
@@ -118,7 +119,9 @@ export default function AgentOpportunityPanel({
         <AutoPagination
           totals={pageTotals}
           showTotal
-          totalLabel={translate('totalLabel')}
+          totalLabel={translateTotal('opportunities', {
+            count: pageTotals.totalDocs,
+          })}
         />
       </div>
     </InsetSurface>

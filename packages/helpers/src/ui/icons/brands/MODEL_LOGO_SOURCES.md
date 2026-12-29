@@ -48,6 +48,9 @@ Verified 2026-10-06 for the admin provider column.
 - Leonardo: [official documentation favicon](https://files.readme.io/e6fd24fe6d94d90d5c885217bfc7e206f382cccef4e950586465ac1a3750f90d-Leonardo_Icon_ElectricPurple_1.png), embedded unchanged as PNG, linked from [the provider documentation](https://docs.leonardo.ai/).
 - Voyager: the `platforms/voyager.svg` file served from the [official site](https://voyager.so/), verified 2026-12-07. The official SVG wraps a 96×96 raster image; it is embedded unchanged, not traced.
 - Fliq: the [official site icon](https://letsfliq.com/icon.svg), verified 2026-12-18, preserving its 16×16 viewBox, tile, paths and fills.
+- Claude: the [official favicon](https://claude.ai/favicon.svg), the same copy the client picker uses, preserving its 248×248 viewBox, path and fill.
+- OpenCode: [`opencode.svg`](https://github.com/anomalyco/opencode/blob/781a52dfe1eb556a08b02a989c8b2ef2ac5abb1c/packages/ui/src/assets/icons/provider/opencode.svg) from the official repository (MIT), verified 2026-12-26, preserving its 24×24 viewBox and path.
+- Antigravity: the application icon shipped inside the official Antigravity macOS app (`icon.icns`), verified 2026-12-26, scaled to a 64×64 PNG without redrawing or cropping.
 - Genfeed retains its existing first-party `GenfeedIcon`.
 
 The raster-backed marks are intentionally not presented as vector artwork. Nateraw is an individual model publisher without a verified brand asset here; the UI shows its initial instead of fabricating a logo. Unknown future providers use the same explicit text fallback.

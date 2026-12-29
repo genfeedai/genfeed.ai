@@ -194,4 +194,23 @@ describe('OutreachCampaignsList', () => {
       screen.getByText('Success Rate').closest('[aria-busy="true"]'),
     ).toBeNull();
   });
+
+  it('counts a single sequence in the singular', async () => {
+    const campaign = {
+      id: 'c1',
+      label: 'Only sequence',
+      status: 'active',
+      totalFailed: 0,
+      totalReplies: 0,
+      totalSuccessful: 0,
+      totalTargets: 0,
+    };
+    mocks.findAllByOrganization.mockResolvedValue([campaign]);
+    mocks.findPageByOrganization.mockResolvedValue(
+      paginatedResponse([campaign], { totalDocs: 1, totalPages: 1 }),
+    );
+    render(<OutreachCampaignsList />, { wrapper: queryClientWrapper() });
+
+    expect(await screen.findByText('1 sequence')).toBeInTheDocument();
+  });
 });

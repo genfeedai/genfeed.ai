@@ -1,7 +1,6 @@
 /**
- * Which settings surface the operator is on. Derived from the route:
- * `/settings` → personal, `/:org/~/settings` → organization,
- * `/:org/:brand/settings` → brand.
+ * Whose settings a page of the Settings window holds: the person's, the
+ * organization's or the brand's.
  *
  * This is UI/route language, not a persisted Prisma column — lowercase
  * product values are correct (`enum_source_of_truth.md` rule 3).

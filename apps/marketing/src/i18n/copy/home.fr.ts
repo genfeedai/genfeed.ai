@@ -15,6 +15,8 @@ export const HOME_COPY_FR: HomeCopy = {
   agents: {
     body: 'Ajoutez Genfeed via MCP et travaillez là où vous travaillez déjà. Le tableau de bord sert à relire les brouillons, publier et voir ce qui a marché.',
     title: 'Commencez dans votre agent',
+    appOnlyNote:
+      'Les chaînes YouTube connectées fonctionnent uniquement dans l’application Genfeed. Leurs données et actions sont exclues de notre serveur MCP, de l’API externe et des connecteurs pour agents IA.',
   },
   asks: {
     body: 'Partez d’un brief ou d’une référence. Genfeed crée des brouillons avec le contexte de votre marque. Relisez-les, puis publiez sur vos canaux connectés.',
@@ -65,6 +67,12 @@ export const HOME_COPY_FR: HomeCopy = {
     agentsLabel: 'Fonctionne avec votre agent',
     body: 'Les agents repèrent les tendances, créent vidéo, images, posts et articles aux couleurs de votre marque, publient sur vos canaux et suivent ce qui marche.',
     connectAgent: 'Connecter un agent',
+    copyPrompt: {
+      copied: 'Copié',
+      errorMessage: 'La copie a échoué. Réessayez.',
+      label: 'Copier le prompt',
+      successMessage: 'Prompt copié. Collez-le dans votre agent.',
+    },
     start: (price) => `Commencer pour ${price}`,
     signUp: 'Commencer',
     title: 'Votre studio de contenu, piloté par des agents',

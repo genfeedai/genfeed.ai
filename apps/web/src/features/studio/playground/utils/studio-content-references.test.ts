@@ -17,6 +17,14 @@ function ingredient(overrides: Partial<IIngredient>): IIngredient {
 }
 
 describe('resolveSupportsInterpolation', () => {
+  it('allows both frames when the registry marks a new video as interpolating', () => {
+    expect(
+      resolveSupportsInterpolation('kwaivgi/kling-v4.5-preview', {
+        hasInterpolation: true,
+      }),
+    ).toBe(true);
+  });
+
   it('lets Auto accept a start and an end frame together', () => {
     expect(resolveSupportsInterpolation('auto', undefined)).toBe(true);
   });
@@ -24,7 +32,9 @@ describe('resolveSupportsInterpolation', () => {
 
 describe('toContentReference', () => {
   it('drops an image asset that has no preview', () => {
-    expect(toContentReference(ingredient({}), 'reference')).toBeNull();
+    expect(
+      toContentReference(ingredient({}), 'reference', 'Untitled asset'),
+    ).toBeNull();
   });
 
   it('keeps an audio asset with a stored file for the audio role only', () => {
@@ -33,16 +43,16 @@ describe('toContentReference', () => {
       s3Key: 'audio/key.mp3',
     });
 
-    expect(toContentReference(audio, 'audioReference')?.item.id).toBe(
-      'asset-1',
-    );
-    expect(toContentReference(audio, 'reference')).toBeNull();
+    expect(
+      toContentReference(audio, 'audioReference', 'Untitled asset')?.item,
+    ).toMatchObject({ contentTitle: 'Untitled asset', id: 'asset-1' });
+    expect(toContentReference(audio, 'reference', 'Untitled asset')).toBeNull();
   });
 });
 
 describe('toRestoredAttachment', () => {
   it('cannot restore an upload that has neither a url nor a stored audio file', () => {
-    expect(toRestoredAttachment(ingredient({}))).toBeNull();
+    expect(toRestoredAttachment(ingredient({}), 'Untitled asset')).toBeNull();
   });
 
   it('restores a stored audio file as a completed upload', () => {
@@ -51,6 +61,7 @@ describe('toRestoredAttachment', () => {
         category: IngredientCategory.AUDIO,
         s3Key: 'audio/key.mp3',
       }),
+      'Untitled asset',
     );
 
     expect(restored).toMatchObject({

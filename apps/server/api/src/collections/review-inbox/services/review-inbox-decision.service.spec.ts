@@ -153,6 +153,31 @@ describe('ReviewInboxDecisionService', () => {
     });
   });
 
+  it('only resumes the run for its current task and refuses a stale second tap', async () => {
+    const pendingApproval = { nodeId: 'gate', taskId: 'task' };
+    const execution = {
+      workflow: { brandId: 'brand-1' },
+      workflowId: 'wf-1',
+      result: { metadata: { pendingApproval } },
+    };
+    prisma.workflowExecution.findFirst.mockResolvedValue(execution);
+    const submit = (taskId: string) =>
+      service.decide(
+        user,
+        fullAccess,
+        { decision: 'approve', itemId: 'workflow_review_gate:exec-1:gate' },
+        { taskId, workflowId: 'wf-1' },
+      );
+    await expect(submit('another')).rejects.toThrow();
+    await expect(submit('task')).resolves.toMatchObject({ status: 'approved' });
+    prisma.workflowExecution.findFirst.mockResolvedValue({
+      ...execution,
+      result: { metadata: {} },
+    });
+    await expect(submit('task')).rejects.toThrow();
+    expect(workflowExecutor.submitReviewGateApproval).toHaveBeenCalledTimes(1);
+  });
+
   it('rejects a gate without requiring the automation module', async () => {
     workflowExecutor.submitReviewGateApproval.mockResolvedValue({
       approvedAt: '2026-10-03T00:00:00.000Z',

@@ -1,9 +1,7 @@
 'use client';
 
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
-import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import SearchField from '@ui/content/search-field/SearchField';
-import { BrandAvatar } from '@ui/primitives/brand-avatar';
 import { Button } from '@ui/primitives/button';
 import {
   Dialog,
@@ -12,43 +10,15 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogWindow,
 } from '@ui/primitives/dialog';
 import {
   PageHeaderSlotContext,
   type PageHeaderSlotValue,
 } from '@ui/primitives/page-header-slot.context';
-import { Switch } from '@ui/primitives/switch';
 import { X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, type ReactNode, useMemo, useState } from 'react';
-import { useOptionalModalOrganizationScope } from '@/components/shell/modal-organization-scope.context';
-
-/**
- * The test ids of the two modals, spelled out so a spec's id and the source it
- * asserts against can be found by search.
- */
-const MODAL_TEST_IDS = {
-  'connectors-modal': {
-    headerId: 'connectors-modal-header',
-    iconActions: 'connectors-modal-icon-actions',
-    menu: 'connectors-modal-menu',
-    page: 'connectors-modal-page',
-    root: 'connectors-modal',
-    titleId: 'connectors-modal-title',
-    titleRow: 'connectors-modal-title-row',
-  },
-  'settings-modal': {
-    headerId: 'settings-modal-header',
-    iconActions: 'settings-modal-icon-actions',
-    menu: 'settings-modal-menu',
-    page: 'settings-modal-page',
-    root: 'settings-modal',
-    titleId: 'settings-modal-title',
-    titleRow: 'settings-modal-title-row',
-  },
-} as const;
-
-type ModalTestId = keyof typeof MODAL_TEST_IDS;
 
 const EMPTY_SLOT: PageHeaderSlotValue = {
   controlsElement: null,
@@ -92,11 +62,12 @@ export function useModalHeaderSlot(): {
 }
 
 interface SettingsModalFrameProps {
-  /** A panel to the right of the page area (the Connectors detail panel). */
+  /** A panel to the right of the page area: the detail of a selected row. */
   aside?: ReactNode;
-  /** The one scope the modal was opened for: its name, a caption, its picture. */
-  context: ModalContextProps;
-  headerContent?: ReactNode;
+  /** What the window is about: the top of the menu, a `SettingsScopeSwitcher`. */
+  context: ReactNode;
+  /** The page crumb after the window title: a `ModalPageCrumb`. */
+  headerContent: ReactNode;
   /** Fills the page area. */
   children: ReactNode;
   onClose: () => void;
@@ -106,80 +77,19 @@ interface SettingsModalFrameProps {
   query: string;
   /** Where the page header's controls render. */
   slot: PageHeaderSlotValue;
-  /** The window title: "Settings" or "Connectors". */
+  /** The window title: "Settings". */
   title: string;
-  /** Which modal this is; names its test ids. */
-  testId: ModalTestId;
-}
-
-interface ModalContextProps {
-  caption: string;
-  imageUrl?: string | null;
-  label: string;
-  /** Offer the client-side "All organizations" view (organization scope only). */
-  offersAllOrganizations?: boolean;
 }
 
 /**
- * The context row at the top of the menu: what the modal is about, such as
- * "Shayla Monroe, Brand settings". It is a label, never a switcher: the gear
- * or plug that opened the modal chose the scope, and the app behind the modal
- * never changes. Only "All organizations" is offered here, because it reads
- * every organization without moving the app.
- */
-function ModalContext({
-  caption,
-  imageUrl,
-  label,
-  offersAllOrganizations = false,
-}: ModalContextProps): ReactElement {
-  const translate = useTranslations('common.settings.multiOrg');
-  const scope = useOptionalModalOrganizationScope();
-  const canOfferAll =
-    offersAllOrganizations && Boolean(scope?.canUseAllOrganizations);
-
-  return (
-    <div className="flex flex-col gap-1" data-testid="modal-context">
-      <div className="flex h-10 min-w-0 items-center gap-2.5 px-2">
-        <BrandAvatar alt={label} name={label} size="xs" src={imageUrl} />
-        <span className="min-w-0 flex-1">
-          <span
-            className="block truncate text-sm font-medium leading-4 text-foreground"
-            data-testid="modal-context-label"
-          >
-            {label}
-          </span>
-          <span className="block truncate text-xs leading-4 text-muted-foreground">
-            {caption}
-          </span>
-        </span>
-      </div>
-      {canOfferAll && scope ? (
-        <div className="px-2">
-          <Switch
-            aria-label={translate('allOrganizationsLabel', {
-              count: scope.organizations.length,
-            })}
-            isChecked={scope.isAllOrganizations}
-            label={translate('allOrganizationsLabel', {
-              count: scope.organizations.length,
-            })}
-            onCheckedChange={scope.setAllOrganizations}
-            size="sm"
-          />
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-/**
- * The window of the Settings and Connectors modals, shaped like a desktop
+ * The window of the Settings modal, shaped like a desktop
  * app's settings: one fixed-size window (`size="window"`) whose left column
  * holds the scope's name, a search field and the menu at full height, and
  * whose page area carries the title bar. The window is a raised surface over a
  * light scrim, the menu a lifted column on it. Pages keep their own width and
- * padding, so a list is as wide here as on any other page of the app.
+ * padding, so a list is as wide here as on any other page of the app. A dialog
+ * opened from here takes over the page area, with Back: never a second modal,
+ * never a form under the page's table.
  */
 export default function SettingsModalFrame({
   aside,
@@ -191,12 +101,10 @@ export default function SettingsModalFrame({
   onQueryChange,
   query,
   slot,
-  testId,
   title,
 }: SettingsModalFrameProps): ReactElement {
   const translate = useTranslations('common.appRail');
   const iconTranslate = useTranslations('ui.iconLabels');
-  const ids = MODAL_TEST_IDS[testId];
 
   return (
     <Dialog
@@ -214,21 +122,16 @@ export default function SettingsModalFrame({
           classes change, so the open page stays open across a resize. */}
       <DialogContent
         aria-describedby={undefined}
-        className="grid grid-rows-[auto_auto_minmax(0,1fr)] gap-0 overflow-hidden bg-muted p-0 md:grid-cols-[16rem_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)]"
-        data-testid={ids.root}
+        className="grid grid-rows-[auto_auto_minmax(0,1fr)] gap-0 overflow-hidden bg-muted p-0 [&:has([data-modal-trail]>*)_[data-modal-toolbar]]:hidden md:grid-cols-[16rem_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)]"
+        data-testid="settings-modal"
         showCloseButton={false}
         size="window"
       >
         <DialogHeader
-          className="min-h-12 min-w-0 flex-row flex-wrap items-center gap-x-3 gap-y-1 py-2 pl-5 pr-2 md:col-start-2 md:row-start-1 md:h-12 md:flex-nowrap md:py-0"
-          data-testid={ids.headerId}
+          className="h-12 min-w-0 flex-row items-center gap-x-3 py-0 pl-5 pr-2 md:col-start-2 md:row-start-1"
+          data-testid="settings-modal-header"
         >
-          <DialogTitle
-            className={cn(
-              'shrink-0',
-              headerContent && 'text-sm font-normal text-muted-foreground',
-            )}
-          >
+          <DialogTitle className="shrink-0 text-sm font-normal text-muted-foreground">
             {title}
           </DialogTitle>
           {headerContent}
@@ -246,23 +149,15 @@ export default function SettingsModalFrame({
         </DialogHeader>
         <aside
           className="flex min-h-0 min-w-0 flex-col overflow-hidden border-y border-border bg-gray-alpha-100 max-md:max-h-[35dvh] md:col-start-1 md:row-span-2 md:row-start-1 md:border-y-0 md:border-r"
-          data-testid={ids.menu}
+          data-testid="settings-modal-menu"
         >
           <div className="flex flex-col gap-2 p-2">
-            <ModalContext {...context} />
+            {context}
             <SearchField
-              ariaLabel={translate(
-                testId === 'connectors-modal'
-                  ? 'searchConnectors'
-                  : 'searchSettings',
-              )}
+              ariaLabel={translate('searchSettings')}
               className="w-full"
               onChange={(event) => onQueryChange(event.target.value)}
-              placeholder={translate(
-                testId === 'connectors-modal'
-                  ? 'searchConnectors'
-                  : 'searchSettings',
-              )}
+              placeholder={translate('searchSettings')}
               value={query}
             />
           </div>
@@ -277,130 +172,113 @@ export default function SettingsModalFrame({
           className="flex min-w-0 overflow-hidden md:col-start-2 md:row-start-2"
           scrollable={false}
         >
-          <PageHeaderSlotContext.Provider value={slot}>
-            <div
-              className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
-              data-testid={ids.page}
-            >
-              {children}
-            </div>
-          </PageHeaderSlotContext.Provider>
-          {aside}
+          <DialogWindow backLabel={iconTranslate('back')}>
+            <PageHeaderSlotContext.Provider value={slot}>
+              {/* Isolated, so no control of the page paints over the row detail
+                that covers it on a phone. */}
+              <div
+                className="isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+                data-testid="settings-modal-page"
+              >
+                {children}
+              </div>
+            </PageHeaderSlotContext.Provider>
+            {aside}
+          </DialogWindow>
         </DialogBody>
       </DialogContent>
     </Dialog>
   );
 }
 
-interface ModalPageHeaderProps {
+type ModalHeaderRefs = ReturnType<typeof useModalHeaderSlot>['refs'];
+
+interface ModalPageCrumbProps {
   /** The open menu row's name: the page title. */
   label: string;
-  refs: Record<
-    keyof PageHeaderSlotValue,
-    (element: HTMLElement | null) => void
-  >;
-  /** The Connectors trail replaces the title while a page inside a section is open. */
+  refs: ModalHeaderRefs;
+  /**
+   * The crumbs of what a page opened in place of its list ("Accounts / Connect account"). While
+   * they are filled they take the page name's place.
+   */
   trail?: ReactNode;
-  testId: ModalTestId;
 }
 
-/** Settings places these slots beside the window title. Connectors keeps its drill-down trail in the page. */
-export function ModalPageHeading({
+/**
+ * The window header's page crumb: the page's name after the window's title,
+ * and nothing else. The page's buttons live in `ModalPageToolbar`, in the
+ * page, never here: the header is the breadcrumb and the close button.
+ */
+export function ModalPageCrumb({
   label,
   refs,
-  testId,
   trail,
-}: ModalPageHeaderProps): ReactElement {
-  const ids = MODAL_TEST_IDS[testId];
-  // Below md the title takes a line of its own and the page's buttons wrap
-  // under it, so a long label (German Brands) never pushes them off the window.
+}: ModalPageCrumbProps): ReactElement {
   return (
-    <div
-      className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2 md:flex-nowrap"
-      data-testid={testId === 'settings-modal' ? ids.titleRow : undefined}
-    >
-      <div className="sr-only" ref={refs.titleElement} />
-      <h1
-        className={cn(
-          'min-w-0 flex-1 truncate text-foreground max-md:basis-full',
-          testId === 'settings-modal'
-            ? 'text-sm font-medium'
-            : 'text-xl font-semibold',
-        )}
-        data-modal-title=""
-        data-testid={ids.titleId}
+    <>
+      <span aria-hidden="true" className="text-sm text-muted-foreground">
+        /
+      </span>
+      <div
+        className="flex min-w-0 flex-1 items-center gap-x-3 [&:has([data-modal-trail]>*)>[data-modal-title]]:hidden"
+        data-testid="settings-modal-title-row"
       >
-        {label}
-      </h1>
-      {trail}
-      <div
-        className="flex flex-wrap items-center gap-1 empty:hidden"
-        data-testid={ids.iconActions}
-        ref={refs.iconActionsElement}
-      />
-      <div
-        className="flex flex-wrap items-center gap-2 empty:hidden"
-        data-modal-controls=""
-        data-testid="page-header-secondary"
-        ref={refs.secondaryElement}
-      />
-      <div
-        className="flex flex-wrap items-center gap-2 empty:hidden"
-        data-modal-controls=""
-        data-testid="page-header-primary"
-        ref={refs.primaryElement}
-      />
-    </div>
+        <div className="sr-only" ref={refs.titleElement} />
+        <h1
+          className="min-w-0 flex-1 truncate text-left text-sm font-medium text-foreground"
+          data-modal-title=""
+          data-testid="settings-modal-title"
+        >
+          {label}
+        </h1>
+        {trail}
+      </div>
+    </>
   );
 }
 
-export function ModalPageTools({
+/**
+ * The top of a modal page: its search and filters on the left, its buttons
+ * on the right ("...", secondary actions, the main button last). It sits in the
+ * page, under the window header, and takes no room while the page has none, or
+ * while a page inside a section is open (the header shows its trail).
+ */
+export function ModalPageToolbar({
   refs,
-}: Pick<ModalPageHeaderProps, 'refs'>): ReactElement {
+}: Pick<ModalPageCrumbProps, 'refs'>): ReactElement {
+  // The slots are direct children, so the row takes its top padding only while
+  // one of them holds something.
   return (
-    <>
+    <div
+      className="flex flex-wrap items-center justify-end gap-2 px-5 sm:px-6 has-[>div>*]:pt-5"
+      data-modal-toolbar=""
+      data-testid="page-toolbar"
+    >
       <div
-        className="flex flex-wrap items-center gap-2 empty:hidden"
-        data-modal-controls=""
+        className="flex min-w-0 flex-1 basis-60 flex-wrap items-center gap-2 empty:hidden"
         data-testid="page-header-tools"
         ref={refs.toolsElement}
       />
       <div
         className="flex items-center gap-2 empty:hidden"
-        data-modal-controls=""
         data-testid="page-header-controls"
         ref={refs.controlsElement}
       />
-    </>
-  );
-}
-
-export function ModalPageHeader({
-  label,
-  refs,
-  testId,
-  trail,
-}: ModalPageHeaderProps): ReactElement {
-  const ids = MODAL_TEST_IDS[testId];
-
-  return (
-    <div
-      className={cn(
-        'mx-auto flex w-full max-w-[1280px] flex-col gap-3 px-5 pt-6 sm:px-6',
-        // While a section shows one of its pages (its crumbs fill the trail),
-        // the crumbs take the title's place and the page's search and main
-        // button step aside.
-        '[&:has([data-modal-trail]>*)_[data-modal-title]]:hidden [&:has([data-modal-trail]>*)_[data-modal-controls]]:hidden',
-      )}
-      data-testid={ids.titleRow}
-    >
-      <ModalPageHeading
-        label={label}
-        refs={refs}
-        testId={testId}
-        trail={trail}
+      <div
+        className="flex flex-wrap items-center gap-1 empty:hidden"
+        data-testid="settings-modal-icon-actions"
+        ref={refs.iconActionsElement}
       />
-      <ModalPageTools refs={refs} />
+      <div
+        className="flex flex-wrap items-center gap-2 empty:hidden"
+        data-testid="page-header-secondary"
+        ref={refs.secondaryElement}
+      />
+      <div
+        className="flex flex-wrap items-center gap-2 empty:hidden"
+        data-testid="page-header-primary"
+        ref={refs.primaryElement}
+      />
     </div>
   );
 }

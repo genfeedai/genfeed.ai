@@ -1,13 +1,16 @@
 import { RetiredModelException } from '@api/helpers/exceptions/retired-model/retired-model.exception';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ModelLifecycle } from '@genfeedai/contracts';
+import { isRetiredGenerationModel } from '@genfeedai/contracts/constants';
 import type { ExecutableNode } from '@genfeedai/workflows/engine';
 import { traced } from '@libs/tracing/traced';
 
 function readNodeModelKey(node: ExecutableNode): string | null {
-  const config = node.config as Record<string, unknown>;
+  const config = node.config;
   const parameters = config.parameters;
+  // Match unwrapExecutableActionNode: runtime fields override saved parameters.
   const source =
+    !Object.hasOwn(config, 'model') &&
     typeof parameters === 'object' &&
     parameters !== null &&
     !Array.isArray(parameters)
@@ -81,7 +84,7 @@ export const assertNoRetiredWorkflowModels = traced(
       },
     });
     for (const key of keys) {
-      if (!isRetiredKey(key, rows)) {
+      if (!isRetiredGenerationModel(key) && !isRetiredKey(key, rows)) {
         continue;
       }
       const row = rows.find(

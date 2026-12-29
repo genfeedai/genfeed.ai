@@ -7,12 +7,17 @@ import {
   WorkflowExecutionStatus,
 } from '@genfeedai/contracts';
 import {
+  selectNodes,
   selectUpdateNodeData,
+  useUIStore,
   useWorkflowStore,
 } from '@genfeedai/workflows/ui/stores';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { EnvironmentService } from '@services/core/environment.service';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
+import { CopyButton } from '@ui/buttons/CopyButton';
+import { ListRow } from '@ui/lists/list-row/ListRow';
 import Loading from '@ui/loading/default/Loading';
 import { Alert, AlertDescription } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
@@ -20,7 +25,7 @@ import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Progress } from '@ui/primitives/progress';
 import { useTranslations } from 'next-intl';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ExecutionPanelProps } from '@/features/workflows/props/workflow-editor-context-panel.props';
 import {
   createWorkflowApiService,
@@ -29,6 +34,8 @@ import {
 } from '@/features/workflows/services/workflow-api';
 import { getExecutionEtaDisplayState } from '@/features/workflows/utils/eta-display';
 import { buildExecutionNodePatches } from '@/features/workflows/utils/execution-node-sync';
+import { humanizeIdentifier } from '@/features/workflows/utils/execution-steps';
+import { resolveWorkflowStep } from '@/features/workflows/utils/workflow-step';
 
 interface ExecutionLoadState {
   isLoading: boolean;
@@ -47,6 +54,12 @@ export function ExecutionPanel({
   onTerminalExecution,
 }: ExecutionPanelProps) {
   const translate = useTranslations('common.contextSidebar');
+  const selectNode = useUIStore((state) => state.selectNode);
+  const nodes = useWorkflowStore(selectNodes);
+  const nodesById = useMemo(
+    () => new Map(nodes.map((node) => [node.id, node])),
+    [nodes],
+  );
   const currentRunId = runId ?? null;
   const [execution, setExecution] = useState<ExecutionResult | null>(null);
   const [loadState, setLoadState] = useState<ExecutionLoadState>({
@@ -62,7 +75,6 @@ export function ExecutionPanel({
     createWorkflowApiService,
     EnvironmentService.JWT_LABEL,
   );
-  const pollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reportedTerminalExecutionIdRef = useRef<string | null>(null);
   const etaDisplay = getExecutionEtaDisplayState({
     durationMs: execution?.durationMs,
@@ -106,8 +118,7 @@ export function ExecutionPanel({
         if (signal.aborted) {
           return;
         }
-        const message =
-          err instanceof Error ? err.message : 'Failed to load execution';
+        const message = getJsonApiErrorMessage(err, 'Failed to load execution');
         logger.error('Failed to fetch execution', {
           error: err,
           executionId: runId,
@@ -136,9 +147,19 @@ export function ExecutionPanel({
       }
 
       if (data && !isTerminalWorkflowExecutionStatus(data.status)) {
-        timerId = setTimeout(poll, POLL_INTERVAL_MS);
-        pollTimerRef.current = timerId;
+        schedulePoll();
       }
+    };
+
+    // Nobody is watching a hidden tab: wait for it to come back before reading.
+    const schedulePoll = () => {
+      timerId = setTimeout(() => {
+        if (document.visibilityState === 'hidden') {
+          schedulePoll();
+          return;
+        }
+        void poll();
+      }, POLL_INTERVAL_MS);
     };
 
     poll();
@@ -253,30 +274,73 @@ export function ExecutionPanel({
                 </p>
               ) : (
                 <div className="space-y-2">
-                  {execution.nodeResults.map((result: ExecutionNodeResult) => (
-                    <div
-                      key={result.nodeId}
-                      className="border border-border p-3"
-                    >
-                      <div className="mb-1 flex items-center justify-between">
-                        <span className="font-medium">{result.nodeId}</span>
-                        <Badge status={result.status} />
-                      </div>
-                      {result.error && (
-                        <InlineMessage role="none" tone="error">
-                          {result.error}
-                        </InlineMessage>
-                      )}
-                      {result.progress != null && result.progress < 100 && (
-                        <Progress
-                          aria-label={`${result.progress}%`}
-                          className="mt-1"
-                          size="sm"
-                          value={result.progress}
+                  {execution.nodeResults.map(
+                    (result: ExecutionNodeResult, index) => {
+                      const node = nodesById.get(result.nodeId);
+                      const label =
+                        (node &&
+                          resolveWorkflowStep(node.data, node.type).label) ||
+                        (result.nodeType
+                          ? humanizeIdentifier(result.nodeType)
+                          : null) ||
+                        translate('stepNumber', { number: index + 1 });
+                      return (
+                        <ListRow
+                          key={result.nodeId}
+                          density="compact"
+                          title={
+                            node ? (
+                              <Button
+                                variant={ButtonVariant.UNSTYLED}
+                                withWrapper={false}
+                                className="max-w-full truncate text-left underline underline-offset-4"
+                                onClick={() => {
+                                  onClose();
+                                  selectNode(node.id);
+                                }}
+                              >
+                                {label}
+                              </Button>
+                            ) : (
+                              label
+                            )
+                          }
+                          trailing={
+                            <div className="flex items-center gap-1">
+                              <Badge status={result.status} />
+                              <CopyButton
+                                label={translate('copyStepId', { name: label })}
+                                value={result.nodeId}
+                              />
+                            </div>
+                          }
+                          meta={
+                            <>
+                              {!node && (
+                                <InlineMessage tone="muted">
+                                  {translate('removedStep')}
+                                </InlineMessage>
+                              )}
+                              {result.error && (
+                                <InlineMessage role="none" tone="error">
+                                  {result.error}
+                                </InlineMessage>
+                              )}
+                              {result.progress != null &&
+                                result.progress < 100 && (
+                                  <Progress
+                                    aria-label={`${result.progress}%`}
+                                    className="mt-1"
+                                    size="sm"
+                                    value={result.progress}
+                                  />
+                                )}
+                            </>
+                          }
                         />
-                      )}
-                    </div>
-                  ))}
+                      );
+                    },
+                  )}
                 </div>
               )}
             </div>

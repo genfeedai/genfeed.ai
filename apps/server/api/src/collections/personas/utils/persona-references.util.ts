@@ -2,8 +2,13 @@ import type {
   PersonaReferencesClient,
   PersonaWithReferences,
 } from '@api/collections/personas/services/persona-references.types';
+import { brandAvailabilityWhere } from '@api/collections/personas/utils/persona-availability.util';
+import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
+import { MAX_CHARACTER_REFERENCES } from '@genfeedai/contracts/constants';
+import { getFullBrandLimit } from '@libs/prisma/brand-limit.context';
+import { traced } from '@libs/tracing/traced';
 
 /**
  * `references` select for a persona read: position order, with the
@@ -87,7 +92,9 @@ export function orderedReferenceIdsFromRow(
 ): string[] {
   const references = row.references ?? [];
   if (references.length === 0) {
-    return row.avatarIngredientId ? [row.avatarIngredientId] : [];
+    return row.avatarIngredientId && !row.avatarIngredient?.isDeleted
+      ? [row.avatarIngredientId]
+      : [];
   }
   const ids: string[] = [];
   for (const reference of [...references].sort(
@@ -117,6 +124,25 @@ export function characterAssetIdsFromRow(row: PersonaWithReferences): string[] {
       ...(row.references ?? []).map((reference) => reference.ingredientId),
     ]),
   ];
+}
+
+/**
+ * The live pictures a character has after a duplicate is merged into it: its
+ * own first, then the duplicate's in order, up to the cap.
+ */
+export function planMergedReferenceIds(
+  kept: PersonaWithReferences,
+  duplicate: PersonaWithReferences,
+): { leftOutIds: string[]; referenceIds: string[] } {
+  const own = orderedReferenceIdsFromRow(kept);
+  const added = orderedReferenceIdsFromRow(duplicate).filter(
+    (id) => !own.includes(id),
+  );
+  const room = Math.max(0, MAX_CHARACTER_REFERENCES - own.length);
+  return {
+    leftOutIds: added.slice(room),
+    referenceIds: [...own, ...added.slice(0, room)],
+  };
 }
 
 /** Prisma filter for personas using any of the assets as a reference image. */
@@ -151,3 +177,35 @@ export async function loadOrderedReferenceIds(
   });
   return new Map(rows.map((row) => [row.id, orderedReferenceIdsFromRow(row)]));
 }
+
+/**
+ * Which of the files are pictures of a Library element the brand may use. None
+ * for work a limited key saved before keys could use shared elements.
+ */
+export const findSharedElementImageIds = traced(
+  'findSharedElementImageIds',
+  async (
+    client: Pick<PrismaService, 'libraryElementReference'>,
+    organizationId: string,
+    brandId: string | null | undefined,
+    ingredientIds: readonly string[],
+  ): Promise<string[]> => {
+    const limit = getFullBrandLimit();
+    if (!brandId || (limit && !limit.sharedCharactersIn)) {
+      return [];
+    }
+    const references = await client.libraryElementReference.findMany({
+      distinct: ['ingredientId'],
+      select: { ingredientId: true },
+      take: ingredientIds.length,
+      where: {
+        element: {
+          is: scopedWhere(organizationId, brandAvailabilityWhere(brandId)),
+        },
+        ingredientId: { in: [...ingredientIds] },
+        organizationId,
+      },
+    });
+    return references.map((reference) => reference.ingredientId);
+  },
+);

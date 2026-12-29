@@ -12,6 +12,8 @@ import { EvaluationsService } from '@api/collections/evaluations/services/evalua
 import { ImagesController } from '@api/collections/images/controllers/images.controller';
 import { ImagesService } from '@api/collections/images/services/images.service';
 import { IngredientsController } from '@api/collections/ingredients/controllers/ingredients.controller';
+import { IngredientReviewStateService } from '@api/collections/ingredients/services/ingredient-review-state.service';
+import { IngredientStackService } from '@api/collections/ingredients/services/ingredient-stack.service';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { PostsController } from '@api/collections/posts/controllers/posts.controller';
 import { PostAnalyticsService } from '@api/collections/posts/services/post-analytics.service';
@@ -25,6 +27,7 @@ import { CacheClientService } from '@api/services/cache/cache-client.service';
 import { CacheTagsService } from '@api/services/cache/cache-tags.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BaseService } from '@api/shared/services/base/base.service';
+import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import {
   IngredientCategory,
   IngredientStatus,
@@ -135,6 +138,11 @@ describe.skipIf(!databaseUrl || !redisUrl)(
       getOrganizationCreditsBalance: vi.fn().mockResolvedValue(100),
       deductCreditsFromOrganization: vi.fn(),
       refundOrganizationCredits: vi.fn(),
+      releaseReservation: vi.fn().mockResolvedValue(undefined),
+      reserveCredits: vi
+        .fn()
+        .mockResolvedValue({ amount: 1, id: 'reservation-1' }),
+      settleReservation: vi.fn().mockResolvedValue(undefined),
     };
     const websocket = { emit: vi.fn() };
     const get = (url: string) => request(app.getHttpServer()).get(url);
@@ -191,6 +199,7 @@ describe.skipIf(!databaseUrl || !redisUrl)(
       const posts = new FixtureReadService(prisma, 'post', logger, config);
       const postReads = {
         findOne: posts.findOne.bind(posts),
+        findOneSelect: posts.findOneSelect.bind(posts),
         findAll: posts.findAll.bind(posts),
         getChildren: (id: string) =>
           prisma.post.findMany({
@@ -237,7 +246,19 @@ describe.skipIf(!databaseUrl || !redisUrl)(
           { provide: PostsService, useValue: postReads },
           {
             provide: VotesService,
-            useValue: { findOne: vi.fn().mockResolvedValue(null) },
+            useValue: {
+              findOne: vi.fn().mockResolvedValue(null),
+              findOneSelect: delegateFindOneSelect(),
+            },
+          },
+          // The library list's review and stack decorations are not under test.
+          {
+            provide: IngredientReviewStateService,
+            useValue: { attachToPage: vi.fn(), buildFilter: () => ({}) },
+          },
+          {
+            provide: IngredientStackService,
+            useValue: { attachToPage: vi.fn(), buildFilter: () => ({}) },
           },
           {
             provide: PostAnalyticsService,
@@ -515,7 +536,7 @@ describe.skipIf(!databaseUrl || !redisUrl)(
         where: {
           organizationId: ids.org,
           contentId: ids.video,
-          contentType: 'video',
+          contentType: IngredientCategory.VIDEO,
           isDeleted: false,
         },
         orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }, { id: 'asc' }],

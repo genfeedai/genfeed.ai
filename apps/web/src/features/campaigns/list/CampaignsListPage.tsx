@@ -48,6 +48,7 @@ export default function CampaignsListPage({
 }: CampaignsListPageProps = {}) {
   const [isCreating, setIsCreating] = useState(isCreateOpen);
   const translate = useTranslations('pages.publishing.campaigns');
+  const translateTotal = useTranslations('ui.listTotals');
   const collectionScope = useCollectionScope();
   const { brands } = useBrand();
   const { href } = useOrgUrl();
@@ -310,7 +311,7 @@ export default function CampaignsListPage({
       <div className="mt-4">
         <Pagination
           totalItems={total}
-          totalLabel="campaigns"
+          totalLabel={translateTotal('campaigns', { count: total })}
           currentPage={page}
           onPageChange={replacePage}
           totalPages={totalPages}

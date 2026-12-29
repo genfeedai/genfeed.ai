@@ -1,3 +1,4 @@
+import { FoldersModule } from '@api/collections/folders/folders.module';
 import { MusicsModule } from '@api/collections/musics/musics.module';
 import { MusicGenerationService } from '@api/collections/musics/services/music-generation.service';
 import { MusicGenerationCreditsService } from '@api/collections/musics/services/music-generation-credits.service';
@@ -22,5 +23,12 @@ describe('MusicsModule', () => {
       Reflect.getMetadata(MODULE_METADATA.IMPORTS, MusicsModule) ?? [];
 
     expect(imports).toContain(WebhooksMediaModule);
+  });
+
+  it('imports the folders lookup the controller checks ownership with', () => {
+    const imports =
+      Reflect.getMetadata(MODULE_METADATA.IMPORTS, MusicsModule) ?? [];
+
+    expect(imports).toContain(FoldersModule);
   });
 });

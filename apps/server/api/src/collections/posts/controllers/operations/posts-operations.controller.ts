@@ -1,3 +1,4 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
@@ -14,6 +15,7 @@ import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.d
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
+import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import {
   API_KEY_POST_CREATION_SCOPES,
   API_KEY_POST_DRAFTING_SCOPES,
@@ -153,6 +155,7 @@ export class PostsOperationsController {
           id: dto.credentialId,
           isConnected: true,
           organizationId: user.organizationId,
+          ...brandRestrictionWhere(user),
         },
         { platform: true },
       );
@@ -167,6 +170,7 @@ export class PostsOperationsController {
           HttpStatus.NOT_FOUND,
         );
       }
+      assertPlatformAvailable(credential.platform);
 
       // Ingredient ids are still validated up front — the batch write only
       // attaches ingredients the caller's organization actually owns.
@@ -203,7 +207,7 @@ export class PostsOperationsController {
       // One scoped read + one transaction for the whole batch, replacing the
       // per-item `patch` loop (2–4 sequential round-trips each).
       const {
-        invalidTargetPostIds,
+        refusedTargets,
         missingPostIds,
         posts: updatedPosts,
       } = await this.postsService.batchSchedule(
@@ -237,10 +241,10 @@ export class PostsOperationsController {
           postIds: missingPostIds,
         });
       }
-      if (invalidTargetPostIds.length > 0) {
+      if (refusedTargets.length > 0) {
         this.logger.warn('Skipped posts that failed channel validation', {
-          count: invalidTargetPostIds.length,
-          postIds: invalidTargetPostIds,
+          count: refusedTargets.length,
+          postIds: refusedTargets.map(({ targetId }) => targetId),
         });
       }
 
@@ -258,9 +262,12 @@ export class PostsOperationsController {
         })),
       );
 
-      return serializeCollection(request, PostListSerializer, {
+      const result = serializeCollection(request, PostListSerializer, {
         docs: updatedPosts,
       });
+      if (refusedTargets.length)
+        result.meta = { ...result.meta, refusedTargets };
+      return result;
     } catch (error) {
       if (error instanceof HttpException) {
         throw error;

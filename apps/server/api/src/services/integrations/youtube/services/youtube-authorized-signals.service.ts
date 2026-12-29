@@ -1,3 +1,4 @@
+import { assertYoutubeAvailable } from '@api/action-origin/youtube-app-only.policy';
 import type { CredentialDocument } from '@api/collections/credentials/schemas/credential.schema';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { SocialWarmupEnrollmentsService } from '@api/collections/social-warmup-enrollments/services/social-warmup-enrollments.service';
@@ -164,6 +165,7 @@ export class YoutubeAuthorizedSignalsService {
   async refresh(
     params: RefreshYoutubeAuthorizedSignalsParams,
   ): Promise<YoutubeAuthorizedSignalsSnapshot> {
+    assertYoutubeAvailable();
     const credential = await this.credentialsService.findOne({
       id: params.credentialId,
       organizationId: params.organizationId,

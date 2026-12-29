@@ -1,4 +1,5 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { assertOrganizationBrand } from '@api/authorization/brand-access/assert-organization-brand.util';
 import {
   ProposeBrandRulesDto,
   SaveBrandRulesDto,
@@ -22,6 +23,7 @@ import {
   serializeCollection,
   serializeSingle,
 } from '@api/helpers/utils/response/response.util';
+import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { htmlToText } from '@api/shared/utils/html-to-text/html-to-text.util';
 import { ApiKeyScope, WorkflowExecutionTrigger } from '@genfeedai/contracts';
 import { HarnessProfileRevisionSource } from '@genfeedai/prisma';
@@ -53,6 +55,7 @@ import type { Request } from 'express';
 export class HarnessProfilesController {
   constructor(
     private readonly harnessProfilesService: HarnessProfilesService,
+    private readonly prisma: PrismaService,
     @Optional()
     private readonly systemWorkflowRunner?: SystemWorkflowRunnerService,
     @Optional()
@@ -155,6 +158,7 @@ export class HarnessProfilesController {
     if (!dto.brandId?.trim()) {
       throw new BadRequestException('brandId is required');
     }
+    await assertOrganizationBrand(this.prisma, organization, dto.brandId);
 
     const runner = this.resolveSystemWorkflowRunner();
     if (!runner) {

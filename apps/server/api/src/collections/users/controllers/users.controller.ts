@@ -25,6 +25,7 @@ import { UserAccessCacheService } from '@api/common/services/user-access-cache.s
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -67,6 +68,7 @@ import {
 import { ApiExcludeEndpoint } from '@nestjs/swagger';
 import type { Request } from 'express';
 
+@WithoutBrandLimit('own-account')
 @AutoSwagger()
 @Controller('users')
 @UseGuards(RolesGuard)
@@ -85,12 +87,8 @@ export class UsersController {
   ) {}
 
   private isActiveSubscriptionStatus(value: unknown): boolean {
-    return (
-      value === SubscriptionStatus.ACTIVE ||
-      value === SubscriptionStatus.TRIALING ||
-      value === 'ACTIVE' ||
-      value === 'TRIALING'
-    );
+    const { ACTIVE, TRIALING } = SubscriptionStatus;
+    return value === ACTIVE || value === TRIALING;
   }
 
   private canAccessUser(targetUserId: string, currentUser: User): boolean {
@@ -142,6 +140,7 @@ export class UsersController {
   }
 
   @Get()
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @SetMetadata('roles', ['superadmin'])
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findAll(
@@ -198,8 +197,7 @@ export class UsersController {
 
     const hasAccessByEntitlement =
       getIsSuperAdmin(user, request) ||
-      subscriptionStatus === SubscriptionStatus.ACTIVE ||
-      subscriptionStatus === SubscriptionStatus.TRIALING ||
+      this.isActiveSubscriptionStatus(subscriptionStatus) ||
       hasActiveDbSubscription;
 
     let data = await this.usersService.findOne({
@@ -496,6 +494,7 @@ export class UsersController {
   }
 
   @Get(':userId')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @SetMetadata('roles', ['superadmin'])
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findOne(@Req() request: Request, @Param('userId') userId: string) {

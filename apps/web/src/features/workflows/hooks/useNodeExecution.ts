@@ -5,12 +5,14 @@ import {
   WorkflowExecutionStatus,
   WorkflowNodeStatus,
 } from '@genfeedai/contracts';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import {
   selectUpdateNodeData,
   useWorkflowStore,
 } from '@genfeedai/workflows/ui/stores';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { EnvironmentService } from '@services/core/environment.service';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import { useCallback, useRef } from 'react';
 import {
@@ -74,7 +76,7 @@ export function useNodeExecution(): UseNodeExecutionReturn {
         // Poll for execution completion
         let attempts = 0;
         while (attempts < MAX_POLL_ATTEMPTS && !signal.aborted) {
-          await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
+          await sleep(POLL_INTERVAL_MS);
           if (signal.aborted) {
             break;
           }
@@ -113,7 +115,7 @@ export function useNodeExecution(): UseNodeExecutionReturn {
         if (!signal.aborted) {
           logger.error('Node execution failed', { error, nodeId, workflowId });
           updateNodeData(nodeId, {
-            error: error instanceof Error ? error.message : 'Execution failed',
+            error: getJsonApiErrorMessage(error, 'Execution failed'),
             status: WorkflowNodeStatus.ERROR,
           });
         }

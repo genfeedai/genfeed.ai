@@ -1,605 +1,896 @@
-import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
+import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
+import {
+  createOrganizationsOperationsWorld,
+  type OrganizationsOperationsWorld,
+} from '@api/collections/organizations/services/organizations-operations.world.testing';
+import { DEFAULT_FIRST_PARTY_SKILL_SLUGS } from '@api/collections/skills/catalog/default-first-party-skills';
+import { MemberRole, SubscriptionTier } from '@genfeedai/contracts';
+import { getTenantContext } from '@libs/prisma/tenant-context';
+import { HttpException } from '@nestjs/common';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-let mockCloudMode = true;
-vi.mock('@genfeedai/config', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@genfeedai/config')>();
-  return {
-    ...actual,
-    isCloudDeployment: () => mockCloudMode,
-  };
-});
+const CLAIM = 'organization-create:ada';
+const BRAND_SLUG = /^brand-/;
 
-import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
-import type { BillingAccountsService } from '@api/collections/billing-accounts/services/billing-accounts.service';
-import type { BrandsService } from '@api/collections/brands/services/brands.service';
-import type { MembersService } from '@api/collections/members/services/members.service';
-import type { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
-import type { OrganizationDocument } from '@api/collections/organizations/schemas/organization.schema';
-import type { OrganizationLogoService } from '@api/collections/organizations/services/organization-logo.service';
-import type { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
-import { OrganizationsOperationsService } from '@api/collections/organizations/services/organizations-operations.service';
-import type { RolesService } from '@api/collections/roles/services/roles.service';
-import type { UsersService } from '@api/collections/users/services/users.service';
-import type { UserAccessCacheService } from '@api/common/services/user-access-cache.service';
-import type { CacheService } from '@api/services/cache/cache.service';
-import { SubscriptionTier } from '@genfeedai/contracts';
-import { SINGLE_ORGANIZATION_LIMIT } from '@genfeedai/pricing';
-import { HttpException, HttpStatus } from '@nestjs/common';
-import type { EventEmitter2 } from '@nestjs/event-emitter';
+/** What a refused call answers: its status and its body. */
+async function refusalOf(call: Promise<unknown>) {
+  const failure = await call.then(
+    () => undefined,
+    (error: unknown) => error,
+  );
+  expect(failure).toBeInstanceOf(HttpException);
+  const refusal = failure as HttpException;
+  return { body: refusal.getResponse(), status: refusal.getStatus() };
+}
 
 describe('OrganizationsOperationsService', () => {
-  const brandsService = {
-    create: vi.fn(),
-    findOne: vi.fn(),
-    findOneSelect: delegateFindOneSelect(),
-  };
-  const membersService = {
-    create: vi.fn(),
-    remove: vi.fn(),
-    findActiveForUserAccess: vi.fn(),
-    findOne: vi.fn(),
-    findOneSelect: delegateFindOneSelect(),
-    setCurrentBrand: vi.fn(),
-  };
-  const organizationSettingsService = {
-    ensureForOrganization: vi.fn(),
-    findOne: vi.fn(),
-    findOneSelect: delegateFindOneSelect(),
-  };
-  const organizationsService = {
-    count: vi.fn(),
-    create: vi.fn(),
-    remove: vi.fn(),
-    findOne: vi.fn(),
-    findOneSelect: delegateFindOneSelect(),
-    generateUniqueSlug: vi.fn(),
-  };
-  const rolesService = {
-    findOne: vi.fn(),
-    findOneSelect: delegateFindOneSelect(),
-    create: vi.fn(),
-  };
-  const usersService = {
-    findOne: vi.fn(),
-    findOneSelect: delegateFindOneSelect(),
-    patch: vi.fn(),
-  };
-  const billingAccountsService = {
-    ensureForOrganization: vi.fn().mockResolvedValue({ id: 'ba_new' }),
-  };
-  const userAccessCacheService = { invalidateAll: vi.fn() };
-  const organizationLogoService = { resolveLogoUrls: vi.fn() };
-  const eventEmitter = { emit: vi.fn() };
-  // In-memory claim store with the real set-if-absent / owner-only-release
-  // semantics; `cacheOutage` makes it report `unavailable` like a down cache.
-  const claims = new Map<string, string>();
-  let cacheOutage = false;
-  const cacheService = {
-    acquireOwnedClaim: async (key: string, token: string) => {
-      if (cacheOutage) return 'unavailable';
-      if (claims.has(key)) return 'duplicate';
-      claims.set(key, token);
-      return 'claimed';
-    },
-    releaseOwnedClaim: async (key: string, token: string) => {
-      if (claims.get(key) !== token) return false;
-      claims.delete(key);
-      return true;
-    },
-  };
-  const user = {
-    brandId: 'brand_active',
-    id: 'user_1',
-    isSuperAdmin: false,
-    organizationId: 'org_active',
-    userId: 'user_1',
-  } as User;
-  const service = new OrganizationsOperationsService(
-    billingAccountsService as unknown as BillingAccountsService,
-    brandsService as unknown as BrandsService,
-    membersService as unknown as MembersService,
-    organizationSettingsService as unknown as OrganizationSettingsService,
-    organizationsService as unknown as OrganizationsService,
-    rolesService as unknown as RolesService,
-    usersService as unknown as UsersService,
-    userAccessCacheService as unknown as UserAccessCacheService,
-    organizationLogoService as unknown as OrganizationLogoService,
-    eventEmitter as unknown as EventEmitter2,
-    cacheService as unknown as CacheService,
-  );
+  let world: OrganizationsOperationsWorld;
+  /** Ada, signed in to the workspace of her sign-up. */
+  let ada: AuthenticatedUser;
+  let home: { brandId: string; organizationId: string };
 
-  beforeEach(() => {
-    vi.clearAllMocks();
-    claims.clear();
-    cacheOutage = false;
-    mockCloudMode = true;
-    organizationSettingsService.findOne.mockResolvedValue({
-      subscriptionTier: SubscriptionTier.FREE,
-    });
-    organizationsService.count.mockResolvedValue(0);
-    organizationsService.generateUniqueSlug.mockResolvedValue('new-org');
-    organizationsService.create.mockResolvedValue({
-      id: 'org_new',
-      label: 'New Org',
-      slug: 'new-org',
-    });
-    organizationSettingsService.ensureForOrganization.mockResolvedValue({
-      id: 'settings_new',
-    });
-    brandsService.create.mockResolvedValue({
-      id: 'brand_new',
-      label: 'New Org',
-    });
-    rolesService.findOne.mockResolvedValue({ id: 'role_owner', key: 'owner' });
-    membersService.create.mockResolvedValue({ id: 'member_new' });
-    membersService.setCurrentBrand.mockResolvedValue(undefined);
-    usersService.findOne.mockResolvedValue({ id: 'user_1' });
-    usersService.patch.mockResolvedValue({ id: 'user_1' });
-    userAccessCacheService.invalidateAll.mockResolvedValue(undefined);
-    organizationLogoService.resolveLogoUrls.mockResolvedValue(
-      new Map([['org_a', 'https://cdn.test/logos/asset_1']]),
-    );
+  /** An upgrade after the sign-up: only the workspace learns about it. */
+  const setPlan = (tier: SubscriptionTier) => {
+    for (const row of world.rows('organizationSetting'))
+      if (row.organizationId === home.organizationId)
+        row.subscriptionTier = tier;
+  };
+  const live = (table: string) =>
+    world.rows(table).filter((row) => !row.isDeleted);
+  const lastUsed = (userId: string) =>
+    world.rows('user').find((row) => row.id === userId)?.lastUsedOrganizationId;
+
+  /** The organization each of these queries runs for, in order. */
+  const tenantsOf = (...statements: string[]) => {
+    const tenants: unknown[] = [];
+    world.world.onQuery = (statement) => {
+      if (statements.includes(statement))
+        tenants.push([statement, getTenantContext()?.organizationId]);
+      if (statement === 'skill.findMany' && statements.includes('fail'))
+        throw new Error('connection lost');
+    };
+    return tenants;
+  };
+
+  const start = async (
+    options?: Parameters<typeof createOrganizationsOperationsWorld>[0],
+  ) => {
+    world = createOrganizationsOperationsWorld(options);
+    const { brand, organization } = await world.signUp('ada', 'ada@acme.io');
+    home = { brandId: brand.id, organizationId: organization.id };
+    ada = {
+      ...home,
+      id: 'ada',
+      isSuperAdmin: false,
+      userId: 'ada',
+    } as AuthenticatedUser;
+  };
+
+  beforeEach(async () => {
+    vi.stubEnv('GENFEED_CLOUD', '1');
+    await start();
   });
 
-  describe('findMine', () => {
-    it('deduplicates valid membership organizations and skips missing ids', async () => {
-      membersService.findActiveForUserAccess.mockResolvedValue([
-        { id: 'member_1', organizationId: 'org_a' },
-        { id: 'member_2', organizationId: 'org_a' },
-        { id: 'member_broken', organizationId: undefined },
-      ]);
-      organizationsService.findOne.mockResolvedValue({
-        id: 'org_a',
-        label: 'Org A',
-        slug: 'org-a',
-        userId: 'user_1',
-      });
-      brandsService.findOne.mockResolvedValue({
-        id: 'brand_a',
-        label: 'Brand A',
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  describe('creating an organization', () => {
+    beforeEach(() => {
+      setPlan(SubscriptionTier.TEAM);
+    });
+
+    it('stores a complete workspace on the same billing account', async () => {
+      world.seed('skill', {
+        config: { slug: DEFAULT_FIRST_PARTY_SKILL_SLUGS[0] },
+        currentVersionId: 'version',
+        id: 'skill',
+        isQuarantined: false,
+        organizationId: null,
+        ownerKind: 'system',
       });
 
-      await expect(service.findMine(user)).resolves.toEqual([
-        {
-          brand: { id: 'brand_a', label: 'Brand A' },
-          id: 'org_a',
-          isActive: false,
-          isOwner: true,
-          label: 'Org A',
-          logoUrl: 'https://cdn.test/logos/asset_1',
-          slug: 'org-a',
+      const result = await world.operations.createOrganization(
+        { description: '  Shoes for runners ', label: '  Second Shop ' },
+        ada,
+      );
+
+      const [, organization] = world.rows('organization');
+      const [, brand] = world.rows('brand');
+      const [account] = world.rows('billingAccount');
+      expect(result).toEqual({
+        brand: { id: brand.id, label: 'Second Shop' },
+        organization: {
+          id: organization.id,
+          label: 'Second Shop',
+          slug: 'second-shop',
         },
-      ]);
-      expect(organizationLogoService.resolveLogoUrls).toHaveBeenCalledWith([
-        'org_a',
-      ]);
-      expect(organizationsService.findOne).toHaveBeenCalledOnce();
-      expect(organizationsService.findOne).toHaveBeenCalledWith({
-        id: 'org_a',
-        isDeleted: false,
       });
-    });
-
-    it('rejects membership discovery when identity has no canonical user id', async () => {
-      const missingIdentity = {
-        ...user,
-        id: undefined,
-        userId: undefined,
-      } as unknown as User;
-
-      const error = await service
-        .findMine(missingIdentity)
-        .catch((thrown: unknown) => thrown);
-
-      expect(error).toBeInstanceOf(HttpException);
-      expect((error as HttpException).getStatus()).toBe(HttpStatus.BAD_REQUEST);
-      expect(membersService.findActiveForUserAccess).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('canUserReadEntity', () => {
-    const organization = (values: Record<string, unknown>) =>
-      values as OrganizationDocument;
-
-    it('allows an organization owner without a membership lookup', async () => {
-      await expect(
-        service.canUserReadEntity(
-          user,
-          organization({ id: 'org_other', userId: 'user_1' }),
-        ),
-      ).resolves.toBe(true);
-      expect(membersService.findOne).not.toHaveBeenCalled();
-    });
-
-    it('allows an active member and denies a non-member', async () => {
-      const otherOrganization = organization({
-        id: 'org_other',
-        userId: 'user_other',
+      expect(world.counts()).toEqual({
+        billingAccount: 1,
+        billingAccountMember: 1,
+        billingAccountOrganization: 2,
+        brand: 2,
+        creditBalance: 1,
+        member: 2,
+        organization: 2,
+        organizationSetting: 2,
+        setting: 1,
       });
-      membersService.findOne.mockResolvedValueOnce({ id: 'member_1' });
-      await expect(
-        service.canUserReadEntity(user, otherOrganization),
-      ).resolves.toBe(true);
-
-      membersService.findOne.mockResolvedValueOnce(null);
-      await expect(
-        service.canUserReadEntity(user, otherOrganization),
-      ).resolves.toBe(false);
-      expect(membersService.findOne).toHaveBeenLastCalledWith({
-        isActive: true,
-        organizationId: 'org_other',
-        userId: 'user_1',
-      });
-    });
-
-    it('allows a superadmin without exposing membership state', async () => {
-      await expect(
-        service.canUserReadEntity(
-          { ...user, isSuperAdmin: true },
-          organization({ id: 'org_other', userId: 'user_other' }),
-        ),
-      ).resolves.toBe(true);
-      expect(membersService.findOne).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('createOrganization', () => {
-    it('provisions an unsubscribed platform superadmin beyond the free organization limit', async () => {
-      organizationsService.count.mockResolvedValue(SINGLE_ORGANIZATION_LIMIT);
-
-      await expect(
-        service.createOrganization(
-          { label: 'Second Org' },
-          {
-            ...user,
-            isSuperAdmin: true,
-            stripeSubscriptionStatus: '',
-            subscriptionTier: SubscriptionTier.FREE,
-          },
-        ),
-      ).resolves.toEqual({
-        brand: { id: 'brand_new', label: 'New Org' },
-        organization: { id: 'org_new', label: 'New Org', slug: 'new-org' },
-      });
-      expect(organizationsService.count).not.toHaveBeenCalled();
-      expect(organizationsService.create).toHaveBeenCalledWith({
+      expect(organization).toMatchObject({
+        billingAccountId: account.id,
         isSelected: false,
-        label: 'Second Org',
-        slug: 'new-org',
-        userId: 'user_1',
+        label: 'Second Shop',
+        slug: 'second-shop',
+        userId: 'ada',
       });
-      expect(membersService.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          organizationId: 'org_new',
-          roleId: 'role_owner',
-          roleKey: 'owner',
-          userId: 'user_1',
-        }),
-      );
-      expect(billingAccountsService.ensureForOrganization).toHaveBeenCalledWith(
-        expect.objectContaining({
-          isSeparateAccount: true,
-          organizationId: 'org_new',
-          planTier: SubscriptionTier.FREE,
-          userId: 'user_1',
-        }),
-      );
-      expect(userAccessCacheService.invalidateAll).toHaveBeenCalledWith(
-        'user_1',
-      );
-    });
-
-    it('creates owner when neither privileged role exists and links billing after membership', async () => {
-      rolesService.findOne.mockResolvedValue(null);
-      rolesService.create.mockResolvedValue({ id: 'new_owner', key: 'owner' });
-      await service.createOrganization({ label: 'New Org' }, user);
-      expect(rolesService.create).toHaveBeenCalledWith({
-        key: 'owner',
-        label: 'Owner',
+      expect(brand).toMatchObject({
+        backgroundColor: '#000000',
+        description: 'Shoes for runners',
+        fontFamily: 'MONTSERRAT_BLACK',
+        label: 'Second Shop',
+        organizationId: organization.id,
+        primaryColor: '#000000',
+        secondaryColor: '#FFFFFF',
+        slug: expect.stringMatching(BRAND_SLUG),
+        userId: 'ada',
       });
-      expect(membersService.create).toHaveBeenCalledWith(
-        expect.objectContaining({ roleId: 'new_owner', roleKey: 'owner' }),
+      expect(world.rows('member')[1]).toMatchObject({
+        currentBrandId: brand.id,
+        isActive: true,
+        organizationId: organization.id,
+        roleId: 'role-owner',
+        roleKey: 'owner',
+        userId: 'ada',
+      });
+      expect(world.rows('organizationSetting')[1].organizationId).toBe(
+        organization.id,
       );
-      expect(membersService.create.mock.invocationCallOrder[0]).toBeLessThan(
-        billingAccountsService.ensureForOrganization.mock
-          .invocationCallOrder[0],
-      );
+      expect(world.rows('billingAccountOrganization')[1]).toMatchObject({
+        billingAccountId: account.id,
+        organizationId: organization.id,
+        status: 'LINKED',
+      });
+      expect(world.rows('skillAssignment')).toEqual([
+        expect.objectContaining({
+          organizationId: organization.id,
+          skillId: 'skill',
+        }),
+      ]);
     });
 
-    it('prefers owner when the role catalog includes admin', async () => {
-      await service.createOrganization({ label: 'New Org' }, user);
-      expect(rolesService.findOne).toHaveBeenCalledWith({ key: 'owner' });
-      expect(rolesService.findOne).not.toHaveBeenCalledWith({ key: 'admin' });
-      expect(membersService.create).toHaveBeenCalledWith(
-        expect.objectContaining({ roleKey: 'owner' }),
-      );
-    });
-
-    it('enforces the cloud plan organization limit', async () => {
-      organizationsService.count.mockResolvedValue(SINGLE_ORGANIZATION_LIMIT);
+    it('is filled and cleaned up inside its own tenant', async () => {
+      const tenants = tenantsOf('brand.create', 'member.update', 'fail');
 
       await expect(
-        service.createOrganization({ label: 'Second Org' }, user),
-      ).rejects.toMatchObject({
-        response: {
+        world.operations.createOrganization({ label: 'Second' }, ada),
+      ).rejects.toThrow('connection lost');
+
+      const { id } = world.rows('organization')[1];
+      expect(tenants).toEqual([
+        ['brand.create', id],
+        ['member.update', id],
+      ]);
+    });
+
+    it('becomes the last used organization and drops the cached access', async () => {
+      const { organization } = await world.operations.createOrganization(
+        { label: 'Second' },
+        ada,
+      );
+
+      expect(lastUsed('ada')).toBe(organization.id);
+      expect(world.droppedAccess).toEqual(['ada']);
+    });
+
+    it.each([
+      { announced: { websiteUrl: 'acme.com' }, websiteUrl: '  acme.com ' },
+      { announced: {}, websiteUrl: '   ' },
+      { announced: {}, websiteUrl: undefined },
+    ])(
+      'announces it with the website "$websiteUrl"',
+      async ({ announced, websiteUrl }) => {
+        const { brand, organization } =
+          await world.operations.createOrganization(
+            { label: 'Second', websiteUrl },
+            ada,
+          );
+
+        expect(world.announced).toEqual([
+          {
+            brandId: brand.id,
+            organizationId: organization.id,
+            userId: 'ada',
+            ...announced,
+          },
+        ]);
+      },
+    );
+
+    it.each([undefined, '   '])(
+      'keeps the brand description empty for "%s"',
+      async (description) => {
+        await world.operations.createOrganization(
+          { description, label: 'Second' },
+          ada,
+        );
+
+        expect(world.rows('brand')[1].description ?? null).toBeNull();
+      },
+    );
+
+    it('takes the next free slug', async () => {
+      const { organization } = await world.operations.createOrganization(
+        { label: 'Acme' },
+        ada,
+      );
+
+      expect(organization).toMatchObject({ label: 'Acme', slug: 'acme-2' });
+    });
+
+    it('joins the billing account it is given, whatever the own one allows', async () => {
+      setPlan(SubscriptionTier.FREE);
+      world.seed('billingAccount', { id: 'chosen' });
+      world.seed('billingAccountMember', {
+        billingAccountId: 'chosen',
+        role: 'ADMINISTRATOR',
+        userId: 'ada',
+      });
+
+      await world.operations.createOrganization(
+        { billingAccountId: 'chosen', label: 'Second' },
+        ada,
+      );
+
+      expect(world.rows('organization')[1].billingAccountId).toBe('chosen');
+    });
+
+    it('gives a platform superadmin a separate billing account, past every limit', async () => {
+      setPlan(SubscriptionTier.FREE);
+
+      await world.operations.createOrganization(
+        { label: 'Second' },
+        { ...ada, isSuperAdmin: true },
+      );
+
+      const [own, separate] = world.rows('billingAccount');
+      expect(separate).toMatchObject({ label: 'Second' });
+      expect(separate.id).not.toBe(own.id);
+      expect(world.rows('organization')[1].billingAccountId).toBe(separate.id);
+    });
+
+    it.each([
+      { label: '   ', what: 'blank' },
+      { label: undefined, what: 'missing' },
+    ])('needs a name: $what', async ({ label }) => {
+      const stored = world.snapshot();
+
+      expect(
+        await refusalOf(
+          world.operations.createOrganization(
+            { label: label as unknown as string },
+            ada,
+          ),
+        ),
+      ).toEqual({
+        body: { detail: 'Organization name is required', title: 'Bad Request' },
+        status: 400,
+      });
+      expect(world.snapshot()).toEqual(stored);
+    });
+
+    it('needs a user who exists', async () => {
+      const stored = world.snapshot();
+
+      expect(
+        await refusalOf(
+          world.operations.createOrganization(
+            { label: 'Second' },
+            { ...ada, id: 'ghost', userId: 'ghost' },
+          ),
+        ),
+      ).toEqual({
+        body: { detail: 'User document not found', title: 'Not Found' },
+        status: 404,
+      });
+      expect(world.snapshot()).toEqual(stored);
+      expect(world.claims.size).toBe(0);
+    });
+
+    describe('within the limit of the plan', () => {
+      const FREE_LIMIT = {
+        body: expect.objectContaining({
           code: 'PLAN_LIMIT_EXCEEDED',
           meta: {
-            currentCount: SINGLE_ORGANIZATION_LIMIT,
-            limit: SINGLE_ORGANIZATION_LIMIT,
+            currentCount: 1,
+            limit: 1,
             resource: 'organizations',
-            upgradeTier: SubscriptionTier.TEAM,
+            upgradeTier: 'team',
           },
-        },
-        status: HttpStatus.FORBIDDEN,
+        }),
+        status: 403,
+      };
+
+      it('refuses a second organization on a plan with one', async () => {
+        setPlan(SubscriptionTier.FREE);
+        const stored = world.snapshot();
+
+        expect(
+          await refusalOf(
+            world.operations.createOrganization({ label: 'Second' }, ada),
+          ),
+        ).toEqual(FREE_LIMIT);
+        expect(world.snapshot()).toEqual(stored);
       });
-      expect(organizationsService.create).not.toHaveBeenCalled();
+
+      it('allows the next one from inside a workspace of the same account', async () => {
+        const { organization } = await world.operations.createOrganization(
+          { label: 'Client' },
+          ada,
+        );
+
+        await world.operations.createOrganization(
+          { label: 'Third' },
+          { ...ada, organizationId: organization.id },
+        );
+
+        expect(live('organization')).toHaveLength(3);
+      });
+
+      it('does not lend the plan of a company to its members', async () => {
+        const company = await world.signUp('bob', 'bob@shoes.io');
+        setPlan(SubscriptionTier.FREE);
+        for (const row of world.rows('organizationSetting'))
+          if (row.organizationId === company.organization.id)
+            row.subscriptionTier = SubscriptionTier.SCALE;
+
+        expect(
+          await refusalOf(
+            world.operations.createOrganization(
+              { label: 'Second' },
+              {
+                ...ada,
+                organizationId: company.organization.id,
+                subscriptionTier: SubscriptionTier.SCALE,
+              },
+            ),
+          ),
+        ).toEqual(FREE_LIMIT);
+      });
+
+      it.each([
+        { days: 3, isCreated: true, what: 'still paid for' },
+        { days: -3, isCreated: false, what: 'over' },
+      ])(
+        'goes by the paid period of a cancelled plan that is $what',
+        async ({ days, isCreated }) => {
+          world.seed('subscription', {
+            cancelAtPeriodEnd: true,
+            currentPeriodEnd: new Date(Date.now() + days * 86_400_000),
+            organizationId: home.organizationId,
+            plan: 'monthly',
+            status: 'ACTIVE',
+          });
+
+          await world.operations
+            .createOrganization({ label: 'Second' }, ada)
+            .catch(() => undefined);
+
+          expect(live('organization')).toHaveLength(isCreated ? 2 : 1);
+          expect(world.rows('organization')).toHaveLength(isCreated ? 2 : 1);
+        },
+      );
+
+      it('counts the live organizations this person owns', async () => {
+        await world.signUp('bob', 'bob@shoes.io');
+        world.seed('organization', {
+          id: 'closed',
+          isDeleted: true,
+          slug: 'closed',
+          userId: 'ada',
+        });
+        for (const label of ['Two', 'Three', 'Four'])
+          await world.operations.createOrganization({ label }, ada);
+
+        const { body } = await refusalOf(
+          world.operations.createOrganization({ label: 'Five' }, ada),
+        );
+
+        expect(body).toMatchObject({
+          meta: { currentCount: 4, limit: 4, upgradeTier: 'scale' },
+        });
+      });
+
+      it('does not ask for the plan of the organization when self-hosted', async () => {
+        vi.stubEnv('GENFEED_CLOUD', '0');
+        setPlan(SubscriptionTier.FREE);
+
+        await world.operations.createOrganization({ label: 'Second' }, ada);
+
+        expect(live('organization')).toHaveLength(2);
+      });
+
+      it('has no limit on the Scale plan', async () => {
+        setPlan(SubscriptionTier.SCALE);
+
+        for (let count = 2; count <= 7; count += 1)
+          await world.operations.createOrganization(
+            { label: `Shop ${count}` },
+            ada,
+          );
+
+        expect(live('organization')).toHaveLength(7);
+      });
     });
 
-    describe('persisted organization state', () => {
-      interface StoredOrganization {
-        id: string;
-        isDeleted: boolean;
-        userId: string;
-      }
-      interface StoredMember {
-        id: string;
-        isDeleted: boolean;
-      }
-      let organizations: StoredOrganization[];
-      let members: StoredMember[];
-      const drain = () => new Promise((resolve) => setImmediate(resolve));
-      const liveOrganizations = () =>
-        organizations.filter((organization) => !organization.isDeleted);
-
-      beforeEach(() => {
-        organizations = [];
-        members = [];
-        organizationsService.count.mockImplementation(async () => {
-          await drain();
-          return liveOrganizations().length;
-        });
-        organizationsService.create.mockImplementation(
-          async (data: { userId: string }) => {
-            await drain();
-            const stored = {
-              id: `org_${organizations.length + 1}`,
-              isDeleted: false,
-              userId: data.userId,
-            };
-            organizations.push(stored);
-            return { ...stored, label: 'New Org', slug: 'new-org' };
-          },
-        );
-        organizationsService.remove.mockImplementation(async (id: string) => {
-          const stored = organizations.find((row) => row.id === id);
-          if (stored) stored.isDeleted = true;
-          return stored ?? null;
-        });
-        membersService.create.mockImplementation(async () => {
-          const stored = {
-            id: `member_${members.length + 1}`,
-            isDeleted: false,
-          };
-          members.push(stored);
-          return stored;
-        });
-        membersService.remove.mockImplementation(async (id: string) => {
-          const stored = members.find((row) => row.id === id);
-          if (stored) stored.isDeleted = true;
-          return stored ?? null;
-        });
-      });
-
-      it('lets exactly one of two concurrent creates at the limit boundary through', async () => {
-        const results = await Promise.allSettled([
-          service.createOrganization({ label: 'Org A' }, user),
-          service.createOrganization({ label: 'Org B' }, user),
+    describe('one at a time', () => {
+      it('refuses a second creation while the first one runs', async () => {
+        const [first, second] = await Promise.allSettled([
+          world.operations.createOrganization({ label: 'First' }, ada),
+          refusalOf(
+            world.operations.createOrganization({ label: 'Second' }, ada),
+          ),
         ]);
 
-        expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
-        expect(liveOrganizations()).toHaveLength(SINGLE_ORGANIZATION_LIMIT);
+        expect(first.status).toBe('fulfilled');
+        expect(second).toEqual({
+          status: 'fulfilled',
+          value: {
+            body: {
+              detail: 'An organization is already being created',
+              title: 'Conflict',
+            },
+            status: 409,
+          },
+        });
+        expect(live('organization').map((row) => row.label)).toEqual([
+          'Acme',
+          'First',
+        ]);
+        expect(world.claims.size).toBe(0);
       });
 
-      it('accepts a create again once the previous one finished and was refused by the limit', async () => {
-        await service.createOrganization({ label: 'Org A' }, user);
+      it('leaves the claim of a running creation alone', async () => {
+        const holder = { seconds: 60, token: 'holder' };
+        world.claims.set(CLAIM, holder);
 
-        await expect(
-          service.createOrganization({ label: 'Org B' }, user),
-        ).rejects.toMatchObject({ status: HttpStatus.FORBIDDEN });
-        expect(liveOrganizations()).toHaveLength(1);
-        expect(claims.size).toBe(0);
-      });
-
-      it('leaves no live organization or membership when a late step fails', async () => {
-        billingAccountsService.ensureForOrganization.mockRejectedValueOnce(
-          new Error('billing unavailable'),
+        await refusalOf(
+          world.operations.createOrganization({ label: 'Second' }, ada),
         );
 
-        await expect(
-          service.createOrganization({ label: 'Org A' }, user),
-        ).rejects.toThrow('billing unavailable');
-
-        expect(organizations).toHaveLength(1);
-        expect(liveOrganizations()).toHaveLength(0);
-        expect(members.filter((member) => !member.isDeleted)).toHaveLength(0);
-        expect(eventEmitter.emit).not.toHaveBeenCalled();
-        expect(claims.size).toBe(0);
-
-        // The failed attempt no longer counts against the plan limit.
-        await expect(
-          service.createOrganization({ label: 'Org A' }, user),
-        ).resolves.toMatchObject({ organization: { id: 'org_2' } });
-        expect(liveOrganizations()).toHaveLength(1);
+        expect(world.claims.get(CLAIM)).toBe(holder);
       });
 
-      it('still creates the organization when the cache is unavailable', async () => {
-        cacheOutage = true;
+      it('holds its claim for a minute at most', async () => {
+        let held: unknown;
+        world.world.onQuery = (statement) => {
+          if (statement === 'organization.create') held = [...world.claims];
+        };
 
-        await service.createOrganization({ label: 'Org A' }, user);
+        await world.operations.createOrganization({ label: 'Second' }, ada);
 
-        expect(liveOrganizations()).toHaveLength(1);
+        expect(held).toEqual([
+          [CLAIM, { seconds: 60, token: expect.any(String) }],
+        ]);
+      });
+
+      it('goes on without a claim when Redis is down', async () => {
+        world.world.isRedisUp = false;
+
+        await world.operations.createOrganization({ label: 'Second' }, ada);
+
+        expect(live('organization')).toHaveLength(2);
       });
     });
 
     it.each([
-      ['self-hosted', false, false],
-      ['superadmin', true, true],
-    ])(
-      'bypasses the cloud limit for %s provisioning',
-      async (_case, cloud, admin) => {
-        mockCloudMode = cloud;
-        organizationsService.count.mockResolvedValue(SINGLE_ORGANIZATION_LIMIT);
-
-        await service.createOrganization(
-          { label: 'New Org' },
-          { ...user, isSuperAdmin: admin },
-        );
-
-        expect(organizationsService.count).not.toHaveBeenCalled();
-        expect(organizationsService.create).toHaveBeenCalledOnce();
-      },
-    );
-
-    it('falls back from owner to admin role and provisions the full default workspace', async () => {
-      rolesService.findOne.mockImplementation(async ({ key }) =>
-        key === 'owner' ? null : { id: 'role_admin', key: 'admin' },
-      );
+      'organizationSetting.create',
+      'brand.create',
+      'member.create',
+      'billingAccountOrganization.create',
+      'skill.findMany',
+    ])('leaves nothing live when %s fails, and no less room', async (step) => {
+      world.world.onQuery = (statement) => {
+        if (statement === step) throw new Error('connection lost');
+      };
 
       await expect(
-        service.createOrganization(
-          { description: 'Description', label: '  New Org  ' },
-          user,
-        ),
-      ).resolves.toEqual({
-        brand: { id: 'brand_new', label: 'New Org' },
-        organization: { id: 'org_new', label: 'New Org', slug: 'new-org' },
-      });
-      expect(rolesService.findOne).toHaveBeenNthCalledWith(1, { key: 'owner' });
-      expect(rolesService.findOne).toHaveBeenNthCalledWith(2, { key: 'admin' });
-      expect(
-        organizationSettingsService.ensureForOrganization,
-      ).toHaveBeenCalledWith('org_new');
-      expect(brandsService.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          description: 'Description',
-          label: 'New Org',
-          organizationId: 'org_new',
-          userId: 'user_1',
-        }),
-      );
-      expect(membersService.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          currentBrandId: 'brand_new',
-          organizationId: 'org_new',
-          roleId: 'role_admin',
-          roleKey: 'admin',
-          userId: 'user_1',
-        }),
-      );
-      expect(usersService.patch).toHaveBeenCalledWith('user_1', {
-        lastUsedOrganizationId: 'org_new',
-      });
-      expect(billingAccountsService.ensureForOrganization).toHaveBeenCalledWith(
-        expect.objectContaining({ isSeparateAccount: false }),
-      );
-      expect(userAccessCacheService.invalidateAll).toHaveBeenCalledWith(
-        'user_1',
-      );
-      expect(eventEmitter.emit).toHaveBeenCalledWith('organization.created', {
-        brandId: 'brand_new',
-        organizationId: 'org_new',
-        userId: 'user_1',
-      });
-    });
+        world.operations.createOrganization({ label: 'Second' }, ada),
+      ).rejects.toThrow('connection lost');
 
-    it('creates the default brand without placeholder copy when no description is given', async () => {
-      await service.createOrganization({ label: 'New Org' }, user);
+      expect(live('organization').map((row) => row.id)).toEqual([
+        home.organizationId,
+      ]);
+      expect(live('member').map((row) => row.organizationId)).toEqual([
+        home.organizationId,
+      ]);
+      expect(live('brand').map((row) => row.id)).toEqual([home.brandId]);
+      expect(lastUsed('ada')).toBeUndefined();
+      expect(world.announced).toEqual([]);
+      expect(world.droppedAccess).toContain('ada');
+      expect(world.claims.size).toBe(0);
 
-      const brandInput = brandsService.create.mock.calls[0]?.[0] as Record<
-        string,
-        unknown
-      >;
-      expect(brandInput.description).toBeUndefined();
-    });
-
-    it('passes the typed website to the brand scan through the created event', async () => {
-      await service.createOrganization(
-        { label: 'New Org', websiteUrl: '  acme.com  ' },
-        user,
-      );
-
-      expect(eventEmitter.emit).toHaveBeenCalledWith('organization.created', {
-        brandId: 'brand_new',
-        organizationId: 'org_new',
-        userId: 'user_1',
-        websiteUrl: 'acme.com',
-      });
+      world.world.onQuery = () => {};
+      for (const label of ['Two', 'Three', 'Four'])
+        await world.operations.createOrganization({ label }, ada);
+      expect(live('organization')).toHaveLength(4);
     });
   });
 
-  describe('switchOrganization', () => {
-    it('denies a non-member without probing brands or organizations', async () => {
-      membersService.findOne.mockResolvedValue(null);
+  describe('switching to an organization', () => {
+    /** Bob's company, with a second and older brand. */
+    let company: { brandId: string; organizationId: string };
 
-      const error = await service
-        .switchOrganization('org_other', user)
-        .catch((thrown: unknown) => thrown);
-
-      expect(error).toBeInstanceOf(HttpException);
-      expect((error as HttpException).getStatus()).toBe(HttpStatus.FORBIDDEN);
-      expect(brandsService.findOne).not.toHaveBeenCalled();
-      expect(organizationsService.findOne).not.toHaveBeenCalled();
+    beforeEach(async () => {
+      const { brand, organization } = await world.signUp('bob', 'bob@shoes.io');
+      company = { brandId: brand.id, organizationId: organization.id };
     });
 
-    it('falls back from the last-used brand and persists both pointers before invalidating access', async () => {
-      membersService.findOne.mockResolvedValue({
-        id: 'member_1',
-        currentBrandId: 'brand_stale',
+    const join = (more: Record<string, unknown> = {}) =>
+      world.seed('member', {
+        currentBrandId: company.brandId,
+        id: 'guest',
+        organizationId: company.organizationId,
+        roleId: 'role-admin',
+        userId: 'ada',
+        ...more,
       });
-      brandsService.findOne
-        .mockResolvedValueOnce(null)
-        .mockResolvedValueOnce({ id: 'brand_live', label: 'Live Brand' });
-      organizationsService.findOne.mockResolvedValue({
-        id: 'org_other',
-        label: 'Other Org',
+    const brandOf = (memberId: unknown) =>
+      world.rows('member').find((row) => row.id === memberId)?.currentBrandId;
+
+    it('goes on with the brand used there last', async () => {
+      world.seed('brand', {
+        id: 'boots',
+        label: 'Boots',
+        organizationId: company.organizationId,
+        slug: 'boots',
+      });
+      join({ currentBrandId: 'boots' });
+
+      expect(
+        await world.operations.switchOrganization(company.organizationId, ada),
+      ).toEqual({
+        brand: { id: 'boots', label: 'Boots' },
+        organization: { id: company.organizationId, label: 'Shoes' },
+      });
+      expect(lastUsed('ada')).toBe(company.organizationId);
+      expect(brandOf('guest')).toBe('boots');
+      expect(world.droppedAccess).toEqual(['ada']);
+    });
+
+    it.each([
+      { currentBrandId: null, what: 'none' },
+      { currentBrandId: 'closed', what: 'a deleted one' },
+      { currentBrandId: 'foreign', what: 'one of another organization' },
+    ])(
+      'takes a live brand when the last one is $what',
+      async ({ currentBrandId }) => {
+        world.seed('brand', {
+          id: 'closed',
+          isDeleted: true,
+          organizationId: company.organizationId,
+          slug: 'closed',
+        });
+        world.seed('brand', {
+          id: 'foreign',
+          organizationId: home.organizationId,
+          slug: 'foreign',
+        });
+        join({ currentBrandId });
+
+        const { brand } = await world.operations.switchOrganization(
+          company.organizationId,
+          ada,
+        );
+
+        expect(brand).toEqual({ id: company.brandId, label: 'Shoes' });
+        expect(brandOf('guest')).toBe(company.brandId);
+      },
+    );
+
+    it.each([
+      { more: undefined, what: 'without a membership' },
+      { more: { isActive: false }, what: 'with an inactive membership' },
+      { more: { isDeleted: true }, what: 'with a removed membership' },
+    ])('refuses a user $what', async ({ more }) => {
+      if (more) join(more);
+
+      expect(
+        await refusalOf(
+          world.operations.switchOrganization(company.organizationId, ada),
+        ),
+      ).toEqual({
+        body: {
+          detail: 'You are not a member of this organization',
+          title: 'Forbidden',
+        },
+        status: 403,
+      });
+      expect(lastUsed('ada')).toBeUndefined();
+    });
+
+    it('reads inside the tenant of that organization', async () => {
+      join();
+      const tenants = tenantsOf('member.findFirst', 'member.updateMany');
+
+      await world.operations.switchOrganization(company.organizationId, ada);
+
+      expect(tenants).toEqual([
+        ['member.findFirst', company.organizationId],
+        ['member.updateMany', company.organizationId],
+      ]);
+    });
+
+    it('lets a platform superadmin in without a membership', async () => {
+      const members = structuredClone(world.rows('member'));
+
+      const { brand } = await world.operations.switchOrganization(
+        company.organizationId,
+        { ...ada, isSuperAdmin: true },
+      );
+
+      expect(brand.id).toBe(company.brandId);
+      expect(lastUsed('ada')).toBe(company.organizationId);
+      expect(world.rows('member')).toEqual(members);
+    });
+
+    it('refuses an organization without a brand', async () => {
+      join();
+      for (const row of world.rows('brand'))
+        if (row.id === company.brandId) row.isDeleted = true;
+
+      expect(
+        await refusalOf(
+          world.operations.switchOrganization(company.organizationId, ada),
+        ),
+      ).toEqual({
+        body: {
+          detail: 'No brand found for this organization',
+          title: 'Not Found',
+        },
+        status: 404,
+      });
+      expect(lastUsed('ada')).toBeUndefined();
+    });
+  });
+
+  describe('listing my organizations', () => {
+    it('describes each one with its brands and logos', async () => {
+      const { brand, member, organization } = await world.signUp(
+        'bob',
+        'bob@shoes.io',
+      );
+      world.seed('brand', {
+        createdAt: new Date('2100-01-01T00:00:00.000Z'),
+        id: 'boots',
+        label: 'Boots',
+        organizationId: organization.id,
+        slug: 'boots',
+      });
+      world.seed('member', {
+        id: 'guest',
+        organizationId: organization.id,
+        roleId: 'role-admin',
+        userId: 'ada',
+      });
+      for (const asset of [
+        { parentOrgId: home.organizationId, parentType: 'ORGANIZATION' },
+        {
+          parentBrandId: 'boots',
+          parentOrgId: organization.id,
+          parentType: 'BRAND',
+        },
+      ])
+        world.seed('asset', {
+          category: 'LOGO',
+          cloudObjectKey: `logos/${asset.parentBrandId ?? 'acme'}.png`,
+          ...asset,
+        });
+
+      expect(member.userId).toBe('bob');
+      expect(await world.operations.findMine(ada)).toEqual([
+        {
+          brand: { id: home.brandId, label: 'Acme' },
+          brands: [
+            { id: home.brandId, label: 'Acme', logoUrl: null, slug: 'acme' },
+          ],
+          id: home.organizationId,
+          isActive: true,
+          isOwner: true,
+          label: 'Acme',
+          logoUrl: 'https://cdn.test/logos/acme.png',
+          slug: 'acme',
+        },
+        {
+          brand: { id: brand.id, label: 'Shoes' },
+          brands: [
+            { id: brand.id, label: 'Shoes', logoUrl: null, slug: 'shoes' },
+            {
+              id: 'boots',
+              label: 'Boots',
+              logoUrl: 'https://cdn.test/logos/boots.png',
+              slug: 'boots',
+            },
+          ],
+          id: organization.id,
+          isActive: false,
+          isOwner: false,
+          label: 'Shoes',
+          logoUrl: null,
+          slug: 'shoes',
+        },
+      ]);
+    });
+
+    it('leaves out deleted ones and those the user left, and names none twice', async () => {
+      for (const [id, more] of Object.entries({
+        closed: { isDeleted: true },
+        left: {},
+      }))
+        world.seed('organization', { id, slug: id, userId: 'bob', ...more });
+      for (const [organizationId, isActive] of [
+        ['closed', true],
+        ['left', false],
+        [home.organizationId, true],
+        [null, true],
+      ] as const)
+        world.seed('member', { isActive, organizationId, userId: 'ada' });
+
+      const mine = await world.operations.findMine(ada);
+
+      expect(mine.map(({ id }) => id)).toEqual([home.organizationId]);
+    });
+
+    it('lists an organization without a brand', async () => {
+      for (const row of world.rows('brand')) row.isDeleted = true;
+
+      expect(await world.operations.findMine(ada)).toEqual([
+        expect.objectContaining({ brand: null, brands: [] }),
+      ]);
+    });
+
+    it('shows an API key only the brands it may use', async () => {
+      world.seed('brand', {
+        id: 'boots',
+        label: 'Boots',
+        organizationId: home.organizationId,
+        slug: 'boots',
+      });
+      world.seed('apiKey', {
+        id: 'key',
+        isRevoked: false,
+        metadata: { allowedBrandIds: ['boots'] },
+        organizationId: home.organizationId,
+        scopes: ['admin'],
+        userId: 'ada',
       });
 
-      await expect(
-        service.switchOrganization('org_other', user),
-      ).resolves.toEqual({
-        brand: { id: 'brand_live', label: 'Live Brand' },
-        organization: { id: 'org_other', label: 'Other Org' },
+      const [mine] = await world.operations.findMine({
+        ...ada,
+        apiKeyId: 'key',
+        isApiKey: true,
+        scopes: ['admin'],
       });
-      expect(brandsService.findOne).toHaveBeenNthCalledWith(1, {
-        id: 'brand_stale',
-        organizationId: 'org_other',
-      });
-      expect(brandsService.findOne).toHaveBeenNthCalledWith(2, {
-        organizationId: 'org_other',
-      });
-      expect(usersService.patch).toHaveBeenCalledWith('user_1', {
-        lastUsedOrganizationId: 'org_other',
-      });
-      expect(membersService.setCurrentBrand).toHaveBeenCalledWith(
-        {
-          isActive: true,
-          isDeleted: false,
-          organizationId: 'org_other',
-          userId: 'user_1',
-        },
-        'brand_live',
-      );
-      expect(userAccessCacheService.invalidateAll).toHaveBeenCalledWith(
-        'user_1',
-      );
-      expect(usersService.patch.mock.invocationCallOrder[0]).toBeLessThan(
-        userAccessCacheService.invalidateAll.mock.invocationCallOrder[0],
-      );
+
+      expect(mine.brands.map(({ id }) => id)).toEqual(['boots']);
+    });
+
+    it('is empty for a user without a membership', async () => {
       expect(
-        membersService.setCurrentBrand.mock.invocationCallOrder[0],
-      ).toBeLessThan(
-        userAccessCacheService.invalidateAll.mock.invocationCallOrder[0],
+        await world.operations.findMine({ ...ada, id: 'eve', userId: 'eve' }),
+      ).toEqual([]);
+    });
+  });
+
+  describe('reading an organization', () => {
+    const read = (
+      userId: string,
+      more: Partial<AuthenticatedUser> = {},
+      hasSuperAdminAccess?: boolean,
+    ) =>
+      world.operations.canUserReadEntity(
+        { ...ada, id: userId, organizationId: 'elsewhere', userId, ...more },
+        world.rows('organization')[0] as unknown as Parameters<
+          typeof world.operations.canUserReadEntity
+        >[1],
+        hasSuperAdminAccess,
       );
+    const join = (more: Record<string, unknown> = {}) =>
+      world.seed('member', {
+        organizationId: home.organizationId,
+        userId: 'eve',
+        ...more,
+      });
+
+    it('is open to its owner, also without a membership', async () => {
+      for (const row of world.rows('member')) row.isDeleted = true;
+
+      expect(await read('ada')).toBe(true);
+    });
+
+    it('is open to a user signed in to it', async () => {
+      expect(await read('eve', { organizationId: home.organizationId })).toBe(
+        true,
+      );
+    });
+
+    it('is open to an active member', async () => {
+      join();
+
+      expect(await read('eve')).toBe(true);
+    });
+
+    it.each([
+      { more: { isActive: false }, what: 'an inactive member' },
+      { more: { organizationId: 'other' }, what: 'a member of another one' },
+      { more: { userId: 'bob' }, what: 'a stranger' },
+    ])('is closed to $what', async ({ more }) => {
+      join(more);
+
+      expect(await read('eve')).toBe(false);
+    });
+
+    it('is open to a superadmin, unless this request is not one', async () => {
+      expect(await read('eve', { isSuperAdmin: true })).toBe(true);
+      expect(await read('eve', { isSuperAdmin: true }, false)).toBe(false);
+      expect(await read('eve', {}, true)).toBe(true);
+    });
+
+    it('is closed for an organization or user without an id', async () => {
+      expect(
+        await world.operations.canUserReadEntity(
+          ada,
+          {} as unknown as Parameters<
+            typeof world.operations.canUserReadEntity
+          >[1],
+        ),
+      ).toBe(false);
+      expect(
+        await read('eve', {
+          id: undefined,
+          userId: undefined,
+        } as unknown as Partial<AuthenticatedUser>),
+      ).toBe(false);
+    });
+  });
+
+  it('goes by the user id when the session has another account id', async () => {
+    expect(
+      await world.operations.findMine({ ...ada, id: 'account' }),
+    ).toHaveLength(1);
+  });
+
+  it('takes the account id without a user id, and refuses a session without both', async () => {
+    const anonymous = {
+      ...ada,
+      id: undefined,
+      userId: undefined,
+    } as unknown as AuthenticatedUser;
+
+    const { userId: _userId, ...account } = ada;
+    expect(
+      await world.operations.findMine(account as unknown as AuthenticatedUser),
+    ).toHaveLength(1);
+    for (const call of [
+      world.operations.findMine(anonymous),
+      world.operations.createOrganization({ label: 'Second' }, anonymous),
+      world.operations.switchOrganization(home.organizationId, anonymous),
+    ])
+      expect(await refusalOf(call)).toEqual({
+        body: { detail: 'User not found in metadata', title: 'Bad Request' },
+        status: 400,
+      });
+  });
+
+  it('gives the creator the admin role when there is no owner role', async () => {
+    await start({ roles: [MemberRole.ADMIN] });
+    setPlan(SubscriptionTier.TEAM);
+
+    await world.operations.createOrganization({ label: 'Second' }, ada);
+
+    expect(world.rows('member')[1]).toMatchObject({
+      roleId: 'role-admin',
+      roleKey: 'admin',
     });
   });
 });

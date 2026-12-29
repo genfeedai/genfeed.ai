@@ -52,15 +52,16 @@ function CloudGenfeedActionNodeComponent(props: NodeProps) {
       Object.keys(onNodeProperties).length -
       (properties.brandId ? 1 : 0),
   );
+  // Only the saved brand: a fallback shown here would look set but never be saved.
   const brandValue =
-    (typeof parameters.brandId === 'string' && parameters.brandId) ||
-    scope.brandId;
+    typeof parameters.brandId === 'string' ? parameters.brandId : '';
+  const onlyBrandId = brandValue || scope.brandId;
 
   const brandOptions = (
     scope.brands.length > 0
       ? scope.brands
-      : brandValue
-        ? [{ id: brandValue, label: scope.brandLabel }]
+      : onlyBrandId
+        ? [{ id: onlyBrandId, label: scope.brandLabel }]
         : []
   ).map((brand) => ({ label: brand.label, value: brand.id }));
 

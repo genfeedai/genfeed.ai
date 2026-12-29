@@ -1,9 +1,11 @@
+import { hiddenYoutubeSql } from '@api/action-origin/youtube-app-only.policy';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type {
   IPublicBrandAnalytics,
   IPublicBrandReach,
 } from '@genfeedai/contracts/interfaces';
 import { Prisma } from '@genfeedai/prisma';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
@@ -29,6 +31,12 @@ interface PublicBrandPlatformFollowersRow {
 }
 
 /**
+ * A post removed from its network leaves the public totals. The owner's totals
+ * keep it: those views happened.
+ */
+const STILL_ON_PLATFORM_SQL = Prisma.sql`AND p."removedFromPlatformAt" IS NULL`;
+
+/**
  * Each post and platform keeps one cumulative snapshot per day, so the
  * lifetime total is the latest snapshot of every post and platform, summed.
  * Summing every row would count a post once per day. Soft-deleted posts and
@@ -36,8 +44,9 @@ interface PublicBrandPlatformFollowersRow {
  * post, and the two are the same reach counted differently, so a post's views
  * are the larger of the two: none is left out and none is counted twice.
  */
-function publicBrandReachSql(options: {
+function brandReachSql(options: {
   brandId: string;
+  isPublic: boolean;
   organizationId: string;
 }): Prisma.Sql {
   return Prisma.sql`
@@ -53,9 +62,11 @@ function publicBrandReachSql(options: {
         pa."totalShares", pa."totalSaves", pa."impressions"
       FROM "post_analytics" pa
       JOIN "posts" p ON p."id" = pa."postId" AND p."isDeleted" = false
+        ${options.isPublic ? STILL_ON_PLATFORM_SQL : Prisma.empty}
       WHERE pa."brandId" = ${options.brandId}
         AND pa."organizationId" = ${options.organizationId}
         AND pa."isDeleted" = false
+        ${hiddenYoutubeSql('pa."platform"')}
       ORDER BY pa."postId", pa."platform", pa."date" DESC
     ) latest
   `;
@@ -85,6 +96,7 @@ function publicBrandFollowersSql(options: {
       WHERE s."brandId" = ${options.brandId}
         AND s."organizationId" = ${options.organizationId}
         AND s."isDeleted" = false
+        ${hiddenYoutubeSql('s."platform"')}
         AND COALESCE(s."followers", s."subscribers") IS NOT NULL
       ORDER BY s."credentialId", s."date" DESC
     ) latest
@@ -131,9 +143,11 @@ function publicBrandPlatformsSql(options: {
         pa."totalShares", pa."totalSaves", pa."impressions"
       FROM "post_analytics" pa
       JOIN "posts" p ON p."id" = pa."postId" AND p."isDeleted" = false
+        ${STILL_ON_PLATFORM_SQL}
       WHERE pa."brandId" = ${options.brandId}
         AND pa."organizationId" = ${options.organizationId}
         AND pa."isDeleted" = false
+        ${hiddenYoutubeSql('pa."platform"')}
       ORDER BY pa."postId", pa."platform", pa."date" DESC
     ) latest
     GROUP BY latest."platform"
@@ -160,6 +174,7 @@ function publicBrandPlatformFollowersSql(options: {
       WHERE s."brandId" = ${options.brandId}
         AND s."organizationId" = ${options.organizationId}
         AND s."isDeleted" = false
+        ${hiddenYoutubeSql('s."platform"')}
         AND COALESCE(s."followers", s."subscribers") IS NOT NULL
       ORDER BY s."credentialId", s."date" DESC
     ) latest
@@ -177,20 +192,40 @@ function publicBrandPlatformFollowersSql(options: {
 export class BrandReachService {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** The owner's totals, with the posts since removed from their network. */
   async findForBrand(
     brandId: string,
     organizationId: string,
   ): Promise<IPublicBrandReach> {
-    // sql-risk-audit: ignore raw-sql-review -- Filtered by brandId and organizationId on the (brandId, date) index; one brand's snapshots only, and the public route caches the answer for 30 minutes. Verified against PostgreSQL in public-brand-reach.postgres.spec.ts.
-    const [rows, followersRows] = await Promise.all([
-      this.prisma.$queryRaw<PublicBrandReachRow[]>(
-        publicBrandReachSql({ brandId, organizationId }),
-      ),
-      // sql-risk-audit: ignore raw-sql-review -- Same brandId and organizationId filter, on the (brandId, isDeleted, date) index of account_analytics_snapshots; one row per connected account.
-      this.prisma.$queryRaw<PublicBrandFollowersRow[]>(
-        publicBrandFollowersSql({ brandId, organizationId }),
-      ),
-    ]);
+    return this.readTotals({ brandId, isPublic: false, organizationId });
+  }
+
+  /** The totals a visitor sees: only posts still on their network. */
+  async findPublicForBrand(
+    brandId: string,
+    organizationId: string,
+  ): Promise<IPublicBrandReach> {
+    return this.readTotals({ brandId, isPublic: true, organizationId });
+  }
+
+  private async readTotals(options: {
+    brandId: string;
+    isPublic: boolean;
+    organizationId: string;
+  }): Promise<IPublicBrandReach> {
+    // Every caller passes a brand it checked, and the SQL reads only that one.
+    const [rows, followersRows] = await runHandledRawSql(
+      'checked-records',
+      () =>
+        Promise.all([
+          // sql-risk-audit: ignore raw-sql-review -- Filtered by brandId and organizationId on the (brandId, date) index; one brand's snapshots only, and the public route caches the answer for 30 minutes. Verified against PostgreSQL in public-brand-reach.postgres.spec.ts.
+          this.prisma.$queryRaw<PublicBrandReachRow[]>(brandReachSql(options)),
+          // sql-risk-audit: ignore raw-sql-review -- Same brandId and organizationId filter, on the (brandId, isDeleted, date) index of account_analytics_snapshots; one row per connected account.
+          this.prisma.$queryRaw<PublicBrandFollowersRow[]>(
+            publicBrandFollowersSql(options),
+          ),
+        ]),
+    );
     return toPublicBrandReach(rows[0], followersRows[0]);
   }
 
@@ -205,7 +240,7 @@ export class BrandReachService {
   ): Promise<IPublicBrandAnalytics> {
     // sql-risk-audit: ignore raw-sql-review -- Same brandId and organizationId filters as findForBrand, grouped by platform: at most one row per connected platform.
     const [totals, platformRows, followerRows] = await Promise.all([
-      this.findForBrand(brandId, organizationId),
+      this.findPublicForBrand(brandId, organizationId),
       this.prisma.$queryRaw<PublicBrandPlatformRow[]>(
         publicBrandPlatformsSql({ brandId, organizationId }),
       ),

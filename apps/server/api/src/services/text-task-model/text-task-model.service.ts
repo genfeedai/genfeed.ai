@@ -1,10 +1,19 @@
 import { resolvePlatformOverride } from '@api/collections/brands/utils/brand-agent-config-resolution.util';
 import { PersonalDefaultModelService } from '@api/collections/models/services/personal-default-model.service';
+import {
+  findNonWritingModelKeys,
+  findWritingModelKey,
+} from '@api/collections/models/utils/non-writing-models.util';
 import { resolveGenerationDefaultModel } from '@api/helpers/utils/generation-defaults/generation-defaults.util';
 import { scopedWhere } from '@api/index';
 import { AgentChatModelRegistryService } from '@api/services/agent-orchestrator/agent-chat-model-registry.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { LLM_DEFAULTS } from '@genfeedai/contracts/constants';
+import {
+  isSavedChoice,
+  LLM_DEFAULTS,
+  readSavedChoice,
+  resolveWritingChoiceModelKey,
+} from '@genfeedai/contracts/constants';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
@@ -35,6 +44,13 @@ const TEXT_TASKS = {
   },
 } as const satisfies Record<TextTask, { field: string; systemDefault: string }>;
 
+/** The model a saved value runs today: the result it names, or the key itself. */
+function toModelKey(saved: string | null | undefined): string | undefined {
+  if (!isSavedChoice(saved)) return saved ?? undefined;
+  const choiceId = readSavedChoice('post', saved);
+  return choiceId && resolveWritingChoiceModelKey(choiceId);
+}
+
 /**
  * The text model that runs a content task: the one picked for this run, then
  * the member's own default, the brand's, the organization's, then the system's
@@ -54,18 +70,29 @@ export class TextTaskModelService {
    * The member's own default for a task, for callers that hand the run over as
    * an explicit model. Undefined without a member or a usable default.
    */
-  personalDefault(
+  async personalDefault(
     task: TextTask,
     scope: Pick<TextTaskModelScope, 'organizationId' | 'userId'>,
   ): Promise<string | undefined> {
-    return this.personalDefaultModel.find(TEXT_TASKS[task].field, scope);
+    return this.writingModelKey(
+      toModelKey(
+        await this.personalDefaultModel.find(TEXT_TASKS[task].field, scope),
+      ),
+    );
+  }
+
+  /** `key`, unless it names a model that cannot write: then no default. */
+  async writingModelKey(
+    key: string | null | undefined,
+  ): Promise<string | undefined> {
+    return findWritingModelKey(this.prisma, key);
   }
 
   async resolve(task: TextTask, scope: TextTaskModelScope): Promise<string> {
     const { field, systemDefault } = TEXT_TASKS[task];
     const { brandId, organizationId, platform, userId } = scope;
     const explicit =
-      scope.explicit?.trim() ||
+      (await this.writingModelKey(scope.explicit?.trim())) ||
       (await this.personalDefault(task, { organizationId, userId }));
     const [brand, organization] =
       explicit || !organizationId
@@ -97,12 +124,21 @@ export class TextTaskModelService {
             platform,
           )?.defaultModel
         : undefined;
+    const brandKey = toModelKey(brand?.[field]);
+    const organizationKey = toModelKey(organization?.[field]);
+    const nonWriting = await findNonWritingModelKeys(this.prisma, [
+      platformDefault,
+      brandKey,
+      organizationKey,
+    ]);
+    const writing = (key: string | undefined) =>
+      key && !nonWriting.has(key) ? key : undefined;
 
     return this.agentChatModelRegistry.resolveModelKey(
       resolveGenerationDefaultModel<string>({
-        brandDefault: platformDefault || brand?.[field],
+        brandDefault: writing(platformDefault) || writing(brandKey),
         explicit,
-        organizationDefault: organization?.[field],
+        organizationDefault: writing(organizationKey),
         systemDefault,
       }),
       undefined,

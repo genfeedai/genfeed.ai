@@ -8,9 +8,7 @@ import {
   APP_ROUTES,
   createBrandAppRoute,
   hasCompletedBrandOnboardingStep,
-  isBrandOnlySettingsPath,
   isExpertAccountType,
-  isPersonalSettingsPath,
   ONBOARDING_STEPS,
   parseScopedAppPath,
   resolveForcedOnboardingHref,
@@ -22,12 +20,12 @@ import {
   computeSessionTag,
   SESSION_TAG_COOKIE_NAME,
 } from '@/lib/auth/session-tag';
+import { isMemberWithoutBrand } from '@/lib/navigation/member-without-brand';
 import {
   getApiNamespacePoisonedProtectedPath,
   getTopLevelSegment,
   isBareProtectedPath,
   isSeededWorkspaceEntrypoint,
-  ORG_SCOPED_PREFIXES,
 } from '@/lib/navigation/protected-path-scope';
 import {
   type BootstrapRead,
@@ -36,6 +34,11 @@ import {
   getBetterAuthBearerToken,
   type OrganizationMineResponseItem,
 } from '@/lib/navigation/proxy-api';
+import {
+  getSafeSignedInCallbackPath,
+  isPermissionSignIn,
+} from '@/lib/navigation/signed-in-callback';
+import { isPlainCloudRootVisit } from '@/lib/navigation/signed-out-root';
 import { createSlugCache } from '@/lib/navigation/slug-cache';
 
 const SEMVER_PATTERN =
@@ -137,7 +140,7 @@ function enforceMinimumDesktopVersion(req: NextRequest): NextResponse | null {
 
 const FLAT_PATH_REDIRECTS = new Map<string, string>([
   [APP_ROUTES.ANALYTICS.ROOT, APP_ROUTES.ANALYTICS.OVERVIEW],
-  [APP_ROUTES.ADS.ROOT, APP_ROUTES.ADS.CAMPAIGNS],
+  [APP_ROUTES.ADS.ROOT, APP_ROUTES.ADS.OVERVIEW],
   [APP_ROUTES.AUTOMATION.ROOT, APP_ROUTES.AUTOMATION.OVERVIEW],
   [APP_ROUTES.LIBRARY.ROOT, APP_ROUTES.LIBRARY.OVERVIEW],
   [APP_ROUTES.DISCOVERY.ROOT, APP_ROUTES.DISCOVERY.FEED],
@@ -694,6 +697,15 @@ async function readOnboardingRedirectState(
     return { completedSteps, shouldRedirect: false };
   }
 
+  if (
+    isMemberWithoutBrand(
+      bootstrap.access?.memberRole,
+      bootstrap.brands?.length ?? 0,
+    )
+  ) {
+    return { completedSteps, shouldRedirect: false };
+  }
+
   return {
     accountType: bootstrap.brands?.[0]?.organization?.accountType ?? null,
     completedSteps,
@@ -735,7 +747,6 @@ const ORG_ROOT_APP_PREFIXES = [
   'discovery',
   'library',
   'publishing',
-  ...ORG_SCOPED_PREFIXES,
   'workspace',
   ...STUDIO_APP_ROUTE_PREFIXES.map((prefix) => prefix.slice(1)),
 ] as const;
@@ -801,45 +812,11 @@ async function resolveCanonicalProtectedPath(
     };
   }
 
-  const topLevelSegment = getTopLevelSegment(canonicalPath);
-
-  if (topLevelSegment === 'settings') {
-    if (isPersonalSettingsPath(canonicalPath)) {
-      if (canonicalPath === APP_ROUTES.SETTINGS.ROOT) {
-        return { cookieValue, path: APP_ROUTES.SETTINGS.PERSONAL };
-      }
-
-      return { cookieValue, path: canonicalPath };
-    }
-
-    // Brand-only settings have no org-level page: send them to the active
-    // brand's copy, or to the org brand selector when no brand resolves.
-    if (isBrandOnlySettingsPath(canonicalPath)) {
-      return {
-        cookieValue,
-        path: slugs.brandSlug
-          ? `/${slugs.orgSlug}/${slugs.brandSlug}${canonicalPath}`
-          : `/${slugs.orgSlug}/~${APP_ROUTES.SETTINGS.BRANDS}`,
-      };
-    }
-
-    return { cookieValue, path: `/${slugs.orgSlug}/~${canonicalPath}` };
-  }
-
   if (!slugs.brandSlug) {
     return {
       cookieValue,
       path: createOrgScopedCanonicalPath(canonicalPath, slugs.orgSlug),
     };
-  }
-
-  if (
-    topLevelSegment &&
-    ORG_SCOPED_PREFIXES.includes(
-      topLevelSegment as (typeof ORG_SCOPED_PREFIXES)[number],
-    )
-  ) {
-    return { cookieValue, path: `/${slugs.orgSlug}/~${canonicalPath}` };
   }
 
   return {
@@ -875,27 +852,6 @@ function getBetterAuthSessionCookie(req: NextRequest): string | null {
     req.cookies.get('__Secure-better-auth.session_token')?.value ||
     null
   );
-}
-
-/**
- * Product continuation from `callbackUrl` / `return_to` / `redirect_url`.
- * Absolute web URLs, runtime paths, and auth-loop routes are rejected by the
- * shared resolver.
- */
-function getSafeSignedInCallbackPath(req: NextRequest): string | null {
-  const raw =
-    req.nextUrl.searchParams.get('callbackUrl') ||
-    req.nextUrl.searchParams.get('return_to') ||
-    req.nextUrl.searchParams.get('redirect_url');
-
-  if (!raw) {
-    return null;
-  }
-
-  const continuation = resolveAuthContinuation(raw);
-  return continuation?.startsWith('/') && continuation !== '/'
-    ? continuation
-    : null;
 }
 
 function getContinuationWorkspaceSlugs(
@@ -1086,7 +1042,11 @@ async function routeBetterAuthRequest(
   }
 
   if (isBetterAuthPublicRoute(pathname)) {
-    if (hasSession && pathname.startsWith(APP_ROUTES.LOGIN)) {
+    if (
+      hasSession &&
+      pathname.startsWith(APP_ROUTES.LOGIN) &&
+      !isPermissionSignIn(req)
+    ) {
       const token =
         options.preferredBearerToken ??
         (await getBetterAuthBearerToken(req)).token;
@@ -1128,7 +1088,10 @@ async function routeBetterAuthRequest(
   }
 
   if (!hasSession) {
-    return redirectToLoginPreservingDestination(req);
+    // A desktop that holds its token only lacks a browser session: sign-in.
+    return !options.preferredBearerToken && isPlainCloudRootVisit(req)
+      ? redirectDroppingSearch(req, APP_ROUTES.LOGIN_START)
+      : redirectToLoginPreservingDestination(req);
   }
 
   if (isScopedPageRead(req)) {
@@ -1278,10 +1241,6 @@ async function routeWorkspacePath(
     });
 
     return resolved ? redirectRoot(resolved) : NextResponse.next();
-  }
-
-  if (pathname === APP_ROUTES.SETTINGS.ROOT) {
-    return redirectPreservingSearch(req, APP_ROUTES.SETTINGS.PERSONAL);
   }
 
   if (isBareProtectedPath(pathname)) {
@@ -1449,7 +1408,7 @@ export const config = {
   matcher: [
     {
       source:
-        '/((?!_next|workflow-previews/(?:fashion-camera-loop|camera-motion-test)[.]mp4$|serwist(?:/|$)|v1(?:/|$)|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest|xml|txt)).*)',
+        '/((?!_next|serwist(?:/|$)|v1(?:/|$)|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest|xml|txt)).*)',
       // Router prefetches fetch the prerendered route shell, which is the same
       // cached file for every visitor and carries no tenant data. Sending them
       // through the proxy turned each one into a function invocation: a page
@@ -1457,10 +1416,10 @@ export const config = {
       // waited behind them. Navigations and full loads still run the proxy.
       missing: [{ type: 'header', key: 'next-router-prefetch' }],
     },
-    // Prefetches of the paths the proxy redirects (the root, `/settings`,
+    // Prefetches of the paths the proxy redirects (the root,
     // bare module paths and API-namespace-poisoned paths) still run it, so a
     // prefetch never caches a page the click would have been redirected away
-    // from. Keep in sync with BRAND_SCOPED_PREFIXES / ORG_SCOPED_PREFIXES;
+    // from. Keep in sync with BRAND_SCOPED_PREFIXES;
     // proxy.test.ts checks every one.
     {
       source: '/',
@@ -1468,7 +1427,7 @@ export const config = {
     },
     {
       source:
-        '/(ads|analytics|agent|library|automation|overview|publishing|discovery|playground|storyboard|turbo|motion|clipper|editor|workspace|settings)(.*)',
+        '/(ads|analytics|agent|library|automation|overview|publishing|discovery|playground|storyboard|turbo|motion|clipper|editor|workspace)(.*)',
       has: [{ type: 'header', key: 'next-router-prefetch' }],
     },
     '/(api|trpc)(.*)',

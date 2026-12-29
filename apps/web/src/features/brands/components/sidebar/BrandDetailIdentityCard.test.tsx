@@ -34,8 +34,9 @@ const {
   updateAgentConfigMock: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
-  useConnectorsModalHref: () => (section: string) => `?connectors=${section}`,
+vi.mock('@genfeedai/hooks/navigation/use-settings-href', () => ({
+  useSettingsModalHref: () => (pageId: string) =>
+    `?settings=${encodeURIComponent(pageId)}`,
 }));
 
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
@@ -227,7 +228,56 @@ describe('BrandDetailIdentityCard.tsx', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Reconnect HeyGen');
     expect(
       screen.getByRole('link', { name: 'Reconnect HeyGen' }),
-    ).toHaveAttribute('href', '?connectors=providers');
+    ).toHaveAttribute('href', '?settings=organization%2Fintegrations');
+  });
+
+  it('names an unnamed avatar in the picker and in the summary', () => {
+    mockDefaults();
+    mockUseAvatarImages.mockReturnValue({
+      avatars: [{ id: 'avatar-1' }],
+      isLoading: false,
+    });
+    render(
+      <BrandDetailIdentityCard
+        {...props}
+        brand={{
+          ...props.brand,
+          agentConfig: { defaultAvatarIngredientId: 'avatar-1' },
+        }}
+      />,
+    );
+    expect(
+      screen.getByRole('button', { name: 'Untitled asset' }),
+    ).toHaveAttribute('data-value', 'avatar-1');
+    expect(screen.getByTestId('brand-identity-card')).toHaveTextContent(
+      /avatar[^.]*: Untitled asset/i,
+    );
+  });
+
+  it('names an unnamed voice in the picker and in its preview', () => {
+    mockDefaults();
+    mockUseVoiceCatalog.mockReturnValue({
+      isLoading: false,
+      voices: [
+        createVoice({
+          id: 'voice-1',
+          metadataLabel: undefined,
+          sampleAudioUrl: 'https://example.com/voice.mp3',
+        }),
+      ],
+    });
+    render(
+      <BrandDetailIdentityCard
+        {...props}
+        brand={{ ...props.brand, agentConfig: { defaultVoiceId: 'voice-1' } }}
+      />,
+    );
+    expect(
+      screen.getByRole('button', { name: /^Untitled voice/ }),
+    ).toHaveAttribute('data-value', 'voice-1');
+    expect(
+      screen.getByTestId('brand-default-voice-preview-label'),
+    ).toHaveTextContent('Untitled voice (heygen)');
   });
 
   it('shows no reconnect link for a plain catalogue outage', () => {

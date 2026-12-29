@@ -118,6 +118,7 @@ env:
   TF_VAR_cdn_bucket: ${{ vars.CDN_BUCKET }}
   TF_VAR_permissions_boundary_arn: ${{ vars.WORKLOAD_PERMISSIONS_BOUNDARY_ARN }}
   TF_VAR_alarm_topic_arn: ${{ vars.ALARM_SNS_TOPIC_ARN }}
+  TF_VAR_uptime_alarm_topic_arn: ${{ vars.UPTIME_ALARM_SNS_TOPIC_ARN }}
 
 jobs:
   deploy:
@@ -518,7 +519,6 @@ jobs:
         run: |
           set -euo pipefail
           # Fail closed: never run migrations without a fresh pre-migration snapshot.
-          # Mirrors the Vitae GCP db-migrate "Create pre-migration Cloud SQL backup".
           # If create/wait fails, the job stops HERE — before the migrate task can
           # touch the database — so a bad migration is always recoverable.
           # RDS snapshot identifiers allow only letters, digits and single

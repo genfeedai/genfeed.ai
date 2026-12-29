@@ -232,7 +232,7 @@
     "backToCurrent": "Back to current",
     "interviewTitle": "Interview {brand}",
     "thisBrand": "this brand",
-    "newInterviewCost": "New interview: {credits} credits. Resume is free.",
+    "newInterviewCost": "A new interview counts toward your usage. Resuming is free.",
     "brandContextUpdated": "Brand context is updated. Completeness is {score}%."
   },
   "manualKit": {

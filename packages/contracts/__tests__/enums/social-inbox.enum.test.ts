@@ -19,7 +19,6 @@ describe('social inbox enums', () => {
       'tiktok',
       'twitter',
       'linkedin',
-      'unipile',
     ]);
     expect(Object.values(SocialConversationStatus)).toEqual([
       'open',
@@ -45,6 +44,7 @@ describe('social inbox enums', () => {
       'inbound',
       'outbound',
       'system',
+      'observed',
     ]);
     expect(Object.values(SocialMessageType)).toEqual([
       'comment',

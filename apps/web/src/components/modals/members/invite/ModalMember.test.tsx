@@ -30,6 +30,7 @@ const mocks = vi.hoisted(() => ({
   brands: [] as Array<{ id: string; label: string }>,
   findRoles: vi.fn(),
   inviteMember: vi.fn(),
+  updateMember: vi.fn(),
 }));
 
 vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', async () => ({
@@ -49,7 +50,10 @@ vi.mock('@services/organization/roles.service', () => ({
 
 vi.mock('@services/organization/organizations.service', () => ({
   OrganizationsService: {
-    getInstance: () => ({ inviteMember: mocks.inviteMember }),
+    getInstance: () => ({
+      inviteMember: mocks.inviteMember,
+      updateOrganizationMember: mocks.updateMember,
+    }),
   },
 }));
 
@@ -77,6 +81,8 @@ function renderInviteModal(client = createTestQueryClient()) {
 describe('ModalMember', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // Brand assignments apply on the hosted product.
+    vi.stubEnv('NEXT_PUBLIC_GENFEED_CLOUD', 'true');
     mocks.findRoles.mockResolvedValue(ROLES);
     mocks.brands = [];
     mocks.inviteMember.mockResolvedValue({});
@@ -182,5 +188,107 @@ describe('ModalMember', () => {
         roleId: 'role-user',
       }),
     );
+  });
+
+  it('assigns the ticked brands to an existing member', async () => {
+    mocks.brands = [{ id: 'brand-a', label: 'Brand A' }];
+    mocks.updateMember.mockResolvedValue({});
+    render(
+      <ModalMember
+        member={{ brands: [], id: 'member-1', userFullName: 'Sam' } as never}
+        onConfirm={vi.fn()}
+        organizationId="org-1"
+      />,
+      { wrapper: queryClientWrapper(createTestQueryClient()) },
+    );
+
+    fireEvent.click(await screen.findByLabelText('Brand A'));
+    fireEvent.click(screen.getByRole('button', { name: /save/i }));
+
+    await waitFor(() =>
+      expect(mocks.updateMember).toHaveBeenCalledWith('org-1', 'member-1', {
+        brandIds: ['brand-a'],
+      }),
+    );
+    expect(mocks.inviteMember).not.toHaveBeenCalled();
+  });
+
+  async function fillInvite() {
+    mocks.brands = [
+      { id: 'brand-a', label: 'Brand A' },
+      { id: 'brand-b', label: 'Brand B' },
+    ];
+    renderInviteModal();
+    await waitFor(() => {
+      expect(screen.getByRole('combobox')).toHaveTextContent('Member');
+    });
+    fireEvent.change(screen.getByPlaceholderText('member@example.com'), {
+      target: { value: 'new@example.com' },
+    });
+    return screen.getByRole('button', { name: /send invitation/i });
+  }
+
+  it('does not send a member invite until a brand is picked', async () => {
+    const send = await fillInvite();
+
+    expect(screen.getByText('Pick at least one brand.')).toBeInTheDocument();
+    expect(
+      screen.getByText(/Brands you add later are not included/),
+    ).toBeInTheDocument();
+    await act(async () => {});
+    expect(send).toBeDisabled();
+
+    fireEvent.click(screen.getByLabelText('Brand A'));
+
+    await waitFor(() => expect(send).toBeEnabled());
+    expect(
+      screen.queryByText('Pick at least one brand.'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('picks every current brand with "All brands"', async () => {
+    const send = await fillInvite();
+
+    fireEvent.click(screen.getByLabelText('All brands'));
+    expect(screen.getByLabelText('Brand A')).toBeChecked();
+    expect(screen.getByLabelText('Brand B')).toBeChecked();
+    await waitFor(() => expect(send).toBeEnabled());
+    fireEvent.click(send);
+
+    await waitFor(() =>
+      expect(mocks.inviteMember).toHaveBeenCalledWith(
+        'org-1',
+        expect.objectContaining({ brandIds: ['brand-a', 'brand-b'] }),
+      ),
+    );
+  });
+
+  it('lets an organization with no brand yet invite a member', async () => {
+    renderInviteModal();
+    await waitFor(() => {
+      expect(screen.getByRole('combobox')).toHaveTextContent('Member');
+    });
+    fireEvent.change(screen.getByPlaceholderText('member@example.com'), {
+      target: { value: 'new@example.com' },
+    });
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: /send invitation/i }),
+      ).toBeEnabled(),
+    );
+  });
+
+  it('asks for no brand when self-hosted, where assignments are ignored', async () => {
+    vi.stubEnv('NEXT_PUBLIC_GENFEED_CLOUD', 'false');
+    const send = await fillInvite();
+
+    await waitFor(() => expect(send).toBeEnabled());
+    expect(
+      screen.getByText(
+        'Every member can access all brands on this installation.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText('All brands')).not.toBeInTheDocument();
   });
 });

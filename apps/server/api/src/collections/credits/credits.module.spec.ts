@@ -1,24 +1,44 @@
+import { CreditsModule } from '@api/collections/credits/credits.module';
+import { CreditPaymentReversalService } from '@api/collections/credits/services/credit-payment-reversal.service';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
+import { WorkChargeService } from '@api/collections/credits/services/work-charge.service';
 import { OssCreditsUtilsService } from '@api/common/credits/oss-credits-utils.service';
 import { isEEEnabled, usesMeteredCredits } from '@genfeedai/config';
 import {
   resetLicenseVerificationForTests,
   setLicenseVerificationVerdictForTests,
 } from '@genfeedai/config/license-server';
+import { MODULE_METADATA } from '@nestjs/common/constants';
 import { Test } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const CREDITS_UTILS_TOKEN = 'CreditsUtilsService';
 
 /**
- * Mirrors credits.module provider selection. The module itself is not imported
- * here (heavy graph); the selection rule is the regression under test.
+ * Mirrors credits.module provider selection, which the module settles once at
+ * import; the selection rule is the regression under test.
  */
 function resolveCreditsUtilsClass() {
   return usesMeteredCredits() ? CreditsUtilsService : OssCreditsUtilsService;
 }
 
 describe('CreditsModule', () => {
+  it('offers the payment reversal to the Stripe webhook', () => {
+    for (const key of [MODULE_METADATA.PROVIDERS, MODULE_METADATA.EXPORTS]) {
+      expect(Reflect.getMetadata(key, CreditsModule)).toContain(
+        CreditPaymentReversalService,
+      );
+    }
+  });
+
+  it('offers the one-time work charge to skills and workflow steps', () => {
+    for (const key of [MODULE_METADATA.PROVIDERS, MODULE_METADATA.EXPORTS]) {
+      expect(Reflect.getMetadata(key, CreditsModule)).toContain(
+        WorkChargeService,
+      );
+    }
+  });
+
   beforeEach(() => {
     resetLicenseVerificationForTests();
     vi.unstubAllEnvs();

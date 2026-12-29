@@ -1,21 +1,20 @@
 import type { GenerationModel } from '@genfeedai/agent/services/agent-api.service';
+import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
 import {
   GENERATION_PROMPT_COMPACT_MAX_HEIGHT,
   GENERATION_PROMPT_COMPACT_ROWS,
   shouldOfferGenerationPromptPreview,
 } from '@genfeedai/agent/utils/generation-prompt-preview.util';
-import {
-  ButtonSize,
-  ButtonVariant,
-  type RouterPriority,
-} from '@genfeedai/contracts';
+import { useIsChoosingModels } from '@genfeedai/contexts/user/use-is-choosing-models/use-is-choosing-models';
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import type { ModelChoiceSelection } from '@genfeedai/contracts/constants';
 import type { AgentGenerationQuoteUnavailableReason } from '@genfeedai/contracts/interfaces';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { SHELL_CONTROL_HEIGHT_CLASS } from '@ui/constants/shell-chrome.constant';
 import AspectRatioDropdown from '@ui/dropdowns/aspect-ratio/AspectRatioDropdown';
-import ModelSelectorPopover from '@ui/dropdowns/model-selector/ModelSelectorPopover';
-import { AUTO_MODEL_OPTION_VALUE } from '@ui/dropdowns/model-selector/model-selector.constants';
+import ModelChoicePicker from '@ui/dropdowns/model-selector/ModelChoicePicker';
 import { useModelFavorites } from '@ui/dropdowns/model-selector/useModelFavorites';
+import UsageCostNote from '@ui/feedback/usage-cost-note/UsageCostNote';
 import { Button } from '@ui/primitives/button';
 import {
   Dialog,
@@ -37,6 +36,7 @@ import {
   SelectValue,
 } from '@ui/primitives/select';
 import { Textarea } from '@ui/primitives/textarea';
+import { MetaLine } from '@ui/typography/meta-line';
 import { ArrowUp, Expand, ExternalLink, RefreshCw, Square } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, type RefObject, useState } from 'react';
@@ -51,12 +51,9 @@ type GenerationActionCardControlsProps = {
   isAllowlistEmpty?: boolean;
   onRetryLoadModels: () => void;
   filteredModels: GenerationModel[];
-  isAutoMode: boolean;
-  modelKey: string;
-  autoModelLabel: string;
-  prioritize: RouterPriority;
-  onPrioritizeChange: (value: RouterPriority) => void;
-  onModelChange: (name: string, values: string[]) => void;
+  hasImageInput: boolean;
+  modelSelection: ModelChoiceSelection;
+  onModelChange: (selection: ModelChoiceSelection) => void;
   outputs: number;
   maxOutputs: number;
   onOutputsChange: (value: number) => void;
@@ -67,6 +64,7 @@ type GenerationActionCardControlsProps = {
   duration: number;
   durationOptions: number[];
   estimatedCredits?: number | null;
+  maximumCredits?: number;
   /** `false` when the server could not price this generation (#4672). */
   isEstimateAvailable?: boolean;
   isEstimatePending?: boolean;
@@ -106,11 +104,8 @@ export function GenerationActionCardControls({
   isAllowlistEmpty = false,
   onRetryLoadModels,
   filteredModels,
-  isAutoMode,
-  modelKey,
-  autoModelLabel,
-  prioritize,
-  onPrioritizeChange,
+  hasImageInput,
+  modelSelection,
   onModelChange,
   outputs,
   maxOutputs,
@@ -122,6 +117,7 @@ export function GenerationActionCardControls({
   duration,
   durationOptions,
   estimatedCredits,
+  maximumCredits,
   isEstimateAvailable = false,
   isEstimatePending = false,
   estimateUnavailableReason,
@@ -142,6 +138,8 @@ export function GenerationActionCardControls({
   variant = 'card',
 }: GenerationActionCardControlsProps): ReactElement {
   const translate = useTranslations('agent.generationActionCard');
+  const isChoosingModels = useIsChoosingModels();
+  const creditsRemaining = useAgentChatStore((state) => state.creditsRemaining);
   const { favoriteModelKeys, onFavoriteToggle } = useModelFavorites();
   const [isPromptPreviewOpen, setIsPromptPreviewOpen] = useState(false);
   // An empty catalog is indistinguishable from a failed fetch at the picker —
@@ -255,188 +253,213 @@ export function GenerationActionCardControls({
       </Dialog>
 
       {/*
-        Settings stay on one row and the model name truncates first. When the
-        row cannot hold the settings and the price, the price and the buttons
-        move down together, right-aligned.
+        The agent picks the settings, so they read as one quiet line; they are
+        controls only for someone who chooses models themselves. When the row
+        cannot hold both, the buttons move down together, right-aligned.
       */}
       <div
         className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1.5"
         data-testid="generation-controls-row"
       >
         <div className="flex min-w-0 flex-auto items-center gap-1.5">
-          <div className="min-w-0 shrink">
-            {modelsLoading ? (
-              <Select disabled value="loading-models">
-                <SelectTrigger
-                  className={cn('w-44 max-w-full', SHELL_CONTROL_HEIGHT_CLASS)}
+          {modelsLoading && !isChoosingModels ? null : (
+            <div className="min-w-0 shrink">
+              {modelsLoading ? (
+                <Select disabled value="loading-models">
+                  <SelectTrigger
+                    className={cn(
+                      'w-44 max-w-full',
+                      SHELL_CONTROL_HEIGHT_CLASS,
+                    )}
+                  >
+                    <SelectValue placeholder={translate('loadingModels')} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="loading-models">
+                      {translate('loadingModels')}
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              ) : isAllowlistEmpty ? (
+                <Button
+                  ariaLabel={translate('noModelsEnabled')}
+                  variant={ButtonVariant.GHOST}
+                  size={ButtonSize.SM}
+                  isDisabled
+                  className={cn(
+                    'w-44 justify-start',
+                    SHELL_CONTROL_HEIGHT_CLASS,
+                  )}
+                  textTransform="none"
+                  title={translate('noModelsEnabledTitle')}
                 >
-                  <SelectValue placeholder={translate('loadingModels')} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="loading-models">
-                    {translate('loadingModels')}
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-            ) : isAllowlistEmpty ? (
-              <Button
-                ariaLabel={translate('noModelsEnabled')}
-                variant={ButtonVariant.GHOST}
-                size={ButtonSize.SM}
-                isDisabled
-                className={cn('w-44 justify-start', SHELL_CONTROL_HEIGHT_CLASS)}
-                textTransform="none"
-                title={translate('noModelsEnabledTitle')}
-              >
-                <span className="truncate text-xs">
-                  {translate('noModelsEnabled')}
-                </span>
-              </Button>
-            ) : modelsError || hasNoSelectableModels ? (
-              <Button
-                variant={ButtonVariant.GHOST}
-                size={ButtonSize.SM}
-                onClick={onRetryLoadModels}
-                disabled={isDisabled}
-                className={cn('w-44 justify-start', SHELL_CONTROL_HEIGHT_CLASS)}
-                title={modelsError ?? 'No models available for this generation'}
-              >
-                <RefreshCw className="mr-2 size-3.5 shrink-0" />
-                <span className="truncate text-xs">
-                  {modelsError ? 'Models failed — retry' : 'No models — retry'}
-                </span>
-              </Button>
-            ) : (
-              <div
-                className={isDisabled ? 'pointer-events-none opacity-50' : ''}
-              >
-                <ModelSelectorPopover
-                  name="models"
-                  className="w-44 min-w-0 max-w-full border-0 bg-transparent shadow-none hover:bg-hover"
-                  models={filteredModels}
-                  values={
-                    isAutoMode
-                      ? [AUTO_MODEL_OPTION_VALUE]
-                      : modelKey
-                        ? [modelKey]
-                        : []
+                  <span className="truncate text-xs">
+                    {translate('noModelsEnabled')}
+                  </span>
+                </Button>
+              ) : modelsError || hasNoSelectableModels ? (
+                <Button
+                  variant={ButtonVariant.GHOST}
+                  size={ButtonSize.SM}
+                  onClick={onRetryLoadModels}
+                  disabled={isDisabled}
+                  className={cn(
+                    'w-44 justify-start',
+                    SHELL_CONTROL_HEIGHT_CLASS,
+                  )}
+                  title={
+                    modelsError ?? 'No models available for this generation'
                   }
-                  autoLabel={autoModelLabel}
-                  prioritize={prioritize}
-                  onPrioritizeChange={onPrioritizeChange}
+                >
+                  <RefreshCw className="mr-2 size-3.5 shrink-0" />
+                  <span className="truncate text-xs">
+                    {modelsError
+                      ? 'Models failed — retry'
+                      : 'No models — retry'}
+                  </span>
+                </Button>
+              ) : isChoosingModels ? (
+                <ModelChoicePicker
+                  className="w-44 min-w-0 max-w-full border-0 bg-transparent shadow-none hover:bg-hover"
                   favoriteModelKeys={favoriteModelKeys}
-                  onFavoriteToggle={onFavoriteToggle}
+                  hasImageInput={hasImageInput}
+                  isConversationScoped
+                  isDisabled={isDisabled}
+                  models={filteredModels}
                   onChange={onModelChange}
-                  selectionMode="single"
+                  onFavoriteToggle={onFavoriteToggle}
+                  selection={modelSelection}
+                  type={isImage ? 'image' : 'video'}
+                />
+              ) : null}
+            </div>
+          )}
+          {isChoosingModels ? (
+            <>
+              <div className="shrink-0">
+                <AspectRatioDropdown
+                  name="aspectRatio"
+                  value={aspectRatio}
+                  ratios={availableAspectRatios}
+                  onChange={onAspectRatioChange}
+                  className="border-0 bg-transparent shadow-none hover:bg-hover"
+                  isDisabled={isDisabled}
+                  placeholder="Aspect ratio"
                 />
               </div>
-            )}
-          </div>
-          <div className="shrink-0">
-            <AspectRatioDropdown
-              name="aspectRatio"
-              value={aspectRatio}
-              ratios={availableAspectRatios}
-              onChange={onAspectRatioChange}
-              className="border-0 bg-transparent shadow-none hover:bg-hover"
-              isDisabled={isDisabled}
-              placeholder="Aspect ratio"
+              {isImage ? (
+                <div className="shrink-0">
+                  <OptionSelect
+                    ariaLabel="Number of outputs"
+                    className="border-0 bg-transparent shadow-none hover:bg-hover"
+                    isDisabled={isDisabled}
+                    onValueChange={(value) => onOutputsChange(Number(value))}
+                    options={Array.from({ length: maxOutputs }, (_, index) => {
+                      const count = index + 1;
+                      return { label: `${count}x`, value: String(count) };
+                    })}
+                    placeholder="1x"
+                    value={String(outputs)}
+                  />
+                </div>
+              ) : null}
+              {showDuration ? (
+                <div className="shrink-0">
+                  <Select
+                    value={String(duration)}
+                    onValueChange={(value) => onDurationChange(Number(value))}
+                    disabled={isDisabled}
+                  >
+                    <SelectTrigger
+                      aria-label="Duration in seconds"
+                      id="gen-action-duration"
+                      className={cn('w-28', SHELL_CONTROL_HEIGHT_CLASS)}
+                      variant="ghost"
+                    >
+                      <SelectValue placeholder="Duration" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {durationOptions.map((option) => (
+                        <SelectItem key={option} value={String(option)}>
+                          {translate('durationSeconds', { seconds: option })}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              ) : null}
+              {resolutionOptions.length > 0 ? (
+                <div className="shrink-0">
+                  <Select
+                    disabled={isDisabled}
+                    onValueChange={onResolutionChange}
+                    value={resolution}
+                  >
+                    <SelectTrigger
+                      aria-label={
+                        isImage ? 'Image resolution' : 'Video resolution'
+                      }
+                      className={cn('w-32', SHELL_CONTROL_HEIGHT_CLASS)}
+                    >
+                      <SelectValue placeholder="Resolution" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {resolutionOptions.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              ) : null}
+            </>
+          ) : (
+            <MetaLine
+              data-testid="generation-settings-summary"
+              isTruncated
+              items={[
+                aspectRatio,
+                isImage && outputs > 1 ? `${outputs}x` : null,
+                showDuration
+                  ? translate('durationSeconds', { seconds: duration })
+                  : null,
+                resolutionOptions.find((option) => option.value === resolution)
+                  ?.label,
+              ]}
             />
-          </div>
-          {isImage ? (
-            <div className="shrink-0">
-              <OptionSelect
-                ariaLabel="Number of outputs"
-                className="border-0 bg-transparent shadow-none hover:bg-hover"
-                isDisabled={isDisabled}
-                onValueChange={(value) => onOutputsChange(Number(value))}
-                options={Array.from({ length: maxOutputs }, (_, index) => {
-                  const count = index + 1;
-                  return { label: `${count}x`, value: String(count) };
-                })}
-                placeholder="1x"
-                value={String(outputs)}
-              />
-            </div>
-          ) : null}
-          {showDuration ? (
-            <div className="shrink-0">
-              <Select
-                value={String(duration)}
-                onValueChange={(value) => onDurationChange(Number(value))}
-                disabled={isDisabled}
-              >
-                <SelectTrigger
-                  aria-label="Duration in seconds"
-                  id="gen-action-duration"
-                  className={cn('w-28', SHELL_CONTROL_HEIGHT_CLASS)}
-                  variant="ghost"
-                >
-                  <SelectValue placeholder="Duration" />
-                </SelectTrigger>
-                <SelectContent>
-                  {durationOptions.map((option) => (
-                    <SelectItem key={option} value={String(option)}>
-                      {translate('durationSeconds', { seconds: option })}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          ) : null}
-          {resolutionOptions.length > 0 ? (
-            <div className="shrink-0">
-              <Select
-                disabled={isDisabled}
-                onValueChange={onResolutionChange}
-                value={resolution}
-              >
-                <SelectTrigger
-                  aria-label={isImage ? 'Image resolution' : 'Video resolution'}
-                  className={cn('w-32', SHELL_CONTROL_HEIGHT_CLASS)}
-                >
-                  <SelectValue placeholder="Resolution" />
-                </SelectTrigger>
-                <SelectContent>
-                  {resolutionOptions.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          ) : null}
+          )}
         </div>
 
-        <div className="ml-auto flex shrink-0 items-center gap-1">
-          {resolvedModelKey ||
-          estimatedCredits !== null ||
-          !isEstimateAvailable ? (
-            <span
-              aria-live="polite"
-              className="mr-1 flex flex-col items-end text-xs font-medium text-muted-foreground"
-            >
-              {resolvedModelKey ? (
-                <span className="max-w-[8rem] truncate">
-                  {translate('resolvedModel', { model: resolvedModelKey })}
-                </span>
-              ) : null}
-              <span>
-                {isEstimatePending
-                  ? translate('estimateLoading')
-                  : isEstimateAvailable && typeof estimatedCredits === 'number'
-                    ? translate('estimatedCredits', {
-                        credits: estimatedCredits,
-                      })
-                    : estimateUnavailableReason
-                      ? translate(
-                          `estimateReasons.${estimateUnavailableReason}`,
-                        )
-                      : translate('estimateUnavailable')}
+        <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1">
+          <span
+            aria-live="polite"
+            className={cn(
+              'mr-1 flex min-w-0 flex-col items-end text-right text-xs font-medium text-muted-foreground empty:hidden',
+              maximumCredits !== undefined && 'basis-full',
+            )}
+          >
+            {isChoosingModels && resolvedModelKey ? (
+              <span className="max-w-[8rem] truncate">
+                {translate('resolvedModel', { model: resolvedModelKey })}
               </span>
-            </span>
-          ) : null}
+            ) : null}
+            {isEstimatePending ? (
+              <span>{translate('estimateLoading')}</span>
+            ) : isEstimateAvailable ? (
+              <UsageCostNote
+                credits={estimatedCredits}
+                maximumCredits={maximumCredits}
+                remaining={creditsRemaining}
+              />
+            ) : (
+              <span>
+                {estimateUnavailableReason
+                  ? translate(`estimateReasons.${estimateUnavailableReason}`)
+                  : translate('estimateUnavailable')}
+              </span>
+            )}
+          </span>
           {onOpenInStudio ? (
             <Button
               ariaLabel={translate('openInStudioAria')}

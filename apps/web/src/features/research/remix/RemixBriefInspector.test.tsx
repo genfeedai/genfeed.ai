@@ -106,6 +106,10 @@ vi.mock('@/features/library/voices/hooks/use-voice-catalog', () => ({
   useVoiceCatalog: (...args: unknown[]) => mocks.voiceHook(...args),
 }));
 
+vi.mock('@hooks/navigation/use-org-url', () => ({
+  useOrgUrl: () => ({ href: (path: string) => `/acme/demo${path}` }),
+}));
+
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
   return { useTranslations: translateFromCatalog };
@@ -315,6 +319,13 @@ describe('RemixBriefInspector', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Choose library asset' }),
     );
+    expect(screen.getByRole('link', { name: 'View asset 1' })).toHaveAttribute(
+      'href',
+      '/acme/demo/library/assets?asset=ingredient-1',
+    );
+    expect(
+      screen.getByRole('button', { name: 'Remove asset 1' }),
+    ).toBeEnabled();
     fireEvent.click(screen.getByRole('combobox', { name: 'Fidelity' }));
     fireEvent.click(screen.getByRole('option', { name: 'Strict' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save idea' }));
@@ -584,6 +595,70 @@ describe('RemixBriefInspector', () => {
         name: 'Other Brand Voice (elevenlabs)',
       }),
     ).not.toBeInTheDocument();
+  });
+
+  it('offers an unnamed avatar as untitled', () => {
+    mocks.avatarHook.mockReturnValue({
+      avatars: [
+        { brandId: 'brand-1', id: 'avatar-row-1', status: 'GENERATED' },
+      ],
+      isLoading: false,
+    });
+    mocks.run.value = {
+      ...run,
+      draft: {
+        ...run.draft,
+        identity: {},
+        output: {
+          aspectRatio: '9:16',
+          count: 2,
+          durationSeconds: 8,
+          kind: 'avatar',
+        },
+      },
+    };
+
+    render(<RemixBriefInspector />);
+
+    fireEvent.click(screen.getByRole('combobox', { name: 'Avatar identity' }));
+    expect(
+      screen.getByRole('option', { name: 'Untitled asset' }),
+    ).toBeVisible();
+  });
+
+  it('offers an unnamed voice as untitled', () => {
+    mocks.voiceHook.mockReturnValue({
+      isLoading: false,
+      voices: [
+        {
+          brandId: 'brand-1',
+          externalVoiceId: 'provider-voice-99',
+          id: 'voice-row-1',
+          provider: 'elevenlabs',
+          status: 'GENERATED',
+        },
+      ],
+    });
+    mocks.run.value = {
+      ...run,
+      draft: {
+        ...run.draft,
+        identity: {},
+        output: {
+          aspectRatio: '9:16',
+          count: 2,
+          durationSeconds: 8,
+          kind: 'avatar',
+        },
+      },
+    };
+
+    render(<RemixBriefInspector />);
+
+    fireEvent.click(screen.getByRole('combobox', { name: 'Voice identity' }));
+    expect(
+      screen.getByRole('option', { name: /Untitled voice/ }),
+    ).toBeVisible();
   });
 
   it('emits durable ingredient row ids for a complete avatar identity', () => {

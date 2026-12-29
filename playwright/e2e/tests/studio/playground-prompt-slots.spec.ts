@@ -138,3 +138,17 @@ test('Edit slots and run again reopens the generation without generating', async
   expect(generationWrites).toEqual([]);
   await expectNoErrorOverlay(page);
 });
+
+test('the prompt bar keeps its toolbar on screen when it is taller than the page', async ({
+  authenticatedPage: page,
+}) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await mountPlayground(page);
+  const generate = page.getByRole('button', { name: 'Generate', exact: true });
+  await expect(generate).toBeVisible();
+
+  await page.setViewportSize({ width: 1440, height: 180 });
+
+  await expect(generate).toBeInViewport({ ratio: 1 });
+});

@@ -1,6 +1,7 @@
 import { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
 import type { AgentArtifactReferenceService } from '@api/index';
 import type { IPreparePostMediaInput } from '@api/services/channel-video/channel-video.types';
+import { createMemberTables } from '@api/shared/testing/member-tables.fixture';
 import { CredentialPlatform } from '@genfeedai/contracts';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -47,6 +48,11 @@ function createService(preparedMedia: string | null) {
   });
   const service = new PublishApprovalsService(
     {
+      ...createMemberTables({
+        brandId: 'brand-1',
+        organizationId: 'org-1',
+        userId: 'user-1',
+      }).delegates,
       $transaction: vi.fn(async (callback) =>
         callback({ post, publishApproval }),
       ),

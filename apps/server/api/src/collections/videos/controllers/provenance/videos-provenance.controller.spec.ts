@@ -109,4 +109,20 @@ describe('VideosProvenanceController', () => {
       },
     );
   });
+
+  it("passes the key's brand limit to both reads", async () => {
+    const limitedUser = { ...mockUser, allowedBrandIds: ['brand-1'] };
+
+    await controller.getProvenance(limitedUser, 'video-1');
+    await controller.getWatermarkEvaluation(limitedUser, 'video-1');
+
+    for (const read of [
+      videoProvenanceService.buildProvenance,
+      videoProvenanceService.buildWatermarkAttributionEvaluation,
+    ]) {
+      expect(read.mock.calls[0]?.[1]).toMatchObject({
+        allowedBrandIds: ['brand-1'],
+      });
+    }
+  });
 });

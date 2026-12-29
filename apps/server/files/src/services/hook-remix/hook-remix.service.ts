@@ -9,6 +9,7 @@ import type {
   HookRemixJobData,
   HookRemixResult,
 } from '@files/services/hook-remix/hook-remix.interfaces';
+import { S3Service } from '@files/services/s3/s3.service';
 import { UploadService } from '@files/services/upload/upload.service';
 import { YtDlpService } from '@files/services/ytdlp/ytdlp.service';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -17,7 +18,6 @@ import {
   resolveContainedObjectKey,
   resolveContainedPath,
 } from '@libs/security';
-import { safeFetch } from '@libs/security/destination-guard';
 import { createBadRequest } from '@libs/utils/error/create-bad-request.util';
 import { Injectable, Optional } from '@nestjs/common';
 
@@ -31,6 +31,7 @@ export class HookRemixService {
     private readonly ffmpegService: FFmpegService,
     private readonly uploadService: UploadService,
     private readonly logger: LoggerService,
+    private readonly s3Service: S3Service,
     @Optional() private readonly configService?: ConfigService,
   ) {}
 
@@ -78,7 +79,7 @@ export class HookRemixService {
 
       // Step 3: Download CTA clip from CDN
       this.logger.log('[HookRemix] Downloading CTA clip');
-      await this.downloadFile(data.ctaVideoUrl, ctaPath);
+      await this.s3Service.downloadFromUrl(data.ctaVideoUrl, ctaPath);
 
       // Step 4: Concatenate hook + CTA
       this.logger.log('[HookRemix] Stitching hook + CTA');
@@ -135,18 +136,5 @@ export class HookRemixService {
         this.logger.warn(`[HookRemix] Failed to cleanup temp dir: ${tempDir}`);
       }
     }
-  }
-
-  private async downloadFile(url: string, outputPath: string): Promise<void> {
-    // CTA URLs arrive in job data and are not a configured internal service.
-    // Keep the public-network policy fail-closed.
-    const response = await safeFetch(url);
-    if (!response.ok) {
-      throw new Error(
-        `Failed to download CTA clip: ${response.status} ${response.statusText}`,
-      );
-    }
-    const buffer = Buffer.from(await response.arrayBuffer());
-    fs.writeFileSync(outputPath, buffer);
   }
 }

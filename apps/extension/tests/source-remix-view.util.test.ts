@@ -109,9 +109,9 @@ describe('remix summaries', () => {
     expect(failureReason(view())).toBe('The generation did not finish.');
   });
 
-  it('states what an approval would spend, or that a key is billed', () => {
+  it('states what an approval starts and who pays, without a credit total', () => {
     expect(quoteSummary(quoteOf(view({ generationQuote: remixQuote() })))).toBe(
-      '3 copy variations × 2 credits = 6 credits.',
+      '3 copy variations, counted toward your Genfeed usage.',
     );
     expect(
       quoteSummary(
@@ -125,8 +125,6 @@ describe('remix summaries', () => {
           }),
         ),
       ),
-    ).toMatch(
-      /1 copy variation billed to your own provider key\. Genfeed credits: 0/,
-    );
+    ).toBe('1 copy variation, billed to your own provider key.');
   });
 });

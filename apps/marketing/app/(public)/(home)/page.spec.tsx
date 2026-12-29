@@ -40,7 +40,7 @@ describe('homepage metadata', () => {
     expect(result.twitter?.title).toBe(result.title);
     expect(result.openGraph?.images).toEqual([
       expect.objectContaining({
-        url: 'https://genfeed.ai/og/home',
+        url: 'https://genfeed.ai/og/home?v=giants-1',
         width: 1200,
         height: 630,
         type: 'image/png',
@@ -57,7 +57,7 @@ describe('homepage metadata', () => {
       {
         height: 630,
         type: 'video/mp4',
-        url: 'https://cdn.genfeed.ai/assets/og/home.mp4',
+        url: 'https://cdn.genfeed.ai/assets/og/home-giants-1.mp4',
         width: 1200,
       },
     ]);
@@ -66,13 +66,13 @@ describe('homepage metadata', () => {
 });
 
 describe('homepage campaign', () => {
-  it('leads with a single brief, one signup action and one board', () => {
+  it('leads with a single brief, sign-up, the agent prompt and one board', () => {
     render(<PageModule.default />);
     expect(screen.getByRole('heading', { level: 1 })).toHaveAccessibleName(
       'One brief. A week of content.',
     );
     expect(screen.getByTestId('home-hero-actions')).toHaveTextContent(
-      'Start for $5',
+      'Start for $5Copy Prompt',
     );
     expect(screen.getAllByTestId('home-brief-scene')).toHaveLength(1);
     expect(

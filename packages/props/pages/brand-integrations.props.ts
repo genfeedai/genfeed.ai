@@ -1,9 +1,16 @@
 import type { CredentialPlatform } from '@genfeedai/contracts';
-import type { AccountHealthSummary } from '@genfeedai/contracts/interfaces';
+import type {
+  AccountHealthSummary,
+  AccountPublishingContext,
+} from '@genfeedai/contracts/interfaces';
 import type { IconComponent } from '@genfeedai/contracts/types/icon';
 import type { BrandDetailSocialConnection } from '@genfeedai/props/pages/brand-detail.props';
 
-export type AccountConnectionStatus = 'connected' | 'needsReconnect';
+/** `adsOnly`: a Facebook login that shared no Page, usable for Meta Ads only. */
+export type AccountConnectionStatus =
+  | 'adsOnly'
+  | 'connected'
+  | 'needsReconnect';
 
 export interface AccountCellProps {
   connection: BrandDetailSocialConnection;
@@ -20,9 +27,58 @@ export interface AccountStatusBadgeProps {
   health?: AccountHealthSummary;
 }
 
-export type AccountStatusIconsProps = AccountStatusBadgeProps;
+/** Whether each connected account can publish, by credential. */
+export interface AccountsReadiness {
+  contexts: Readonly<Record<string, AccountPublishingContext>>;
+  /** Connected accounts whose readiness could not be read. */
+  failedCredentialIds: readonly string[];
+}
 
-export type AccountSettingsSection = 'health' | 'import' | 'postingTimes';
+type ReadinessCheckName =
+  | 'appReview'
+  | 'callback'
+  | 'permissions'
+  | 'quota'
+  | 'token';
+
+/** An account's status in its row: a message key and how it reads. */
+export interface AccountRowStatus {
+  label:
+    | 'adsOnly'
+    | 'dmReconnectBadge'
+    | `readiness.status.${
+        | ReadinessCheckName
+        | 'blocked'
+        | 'checking'
+        | 'ready'
+        | 'reconnect'
+        | 'setup'
+        | 'unavailable'}`;
+  /** `attention` sorts first and counts as needing attention. */
+  tone: 'attention' | 'neutral' | 'ready';
+}
+
+export interface AccountRowStatusInput {
+  connection: BrandDetailSocialConnection;
+  hasReadinessFailed: boolean;
+  readiness?: AccountPublishingContext['readiness'];
+}
+
+/** One account in the Accounts table. */
+export interface AccountRow {
+  connection: BrandDetailSocialConnection;
+  context: AccountPublishingContext | undefined;
+  hasReadinessFailed: boolean;
+  status: AccountRowStatus;
+}
+
+export interface AccountRowDetailProps extends Omit<AccountRow, 'status'> {
+  isReconnectDisabled: boolean;
+  isReconnecting: boolean;
+  onGoLive: (connection: BrandDetailSocialConnection) => void;
+  onOpenSettings: (connection: BrandDetailSocialConnection) => void;
+  onReconnect: (connection: BrandDetailSocialConnection) => void;
+}
 
 export interface AccountSettingsSectionsProps {
   brandId: string;
@@ -38,7 +94,8 @@ export interface AccountSettingsPageProps extends AccountSettingsSectionsProps {
   isReconnectDisabled: boolean;
   onCancelDisconnect: () => void;
   onConfirmDisconnect: () => void;
-  onRequestDisconnect: () => void;
+  /** Omitted for roles that may not disconnect, which hides the button. */
+  onRequestDisconnect?: () => void;
 }
 
 export interface AccountHistoryImportPanelProps {
@@ -51,10 +108,10 @@ export interface AccountsTableProps {
   accountHealth: AccountHealthSummary[];
   connections: BrandDetailSocialConnection[];
   onConnectAccount: () => void;
-  onDisconnect: (connection: BrandDetailSocialConnection) => void;
   onGoLive: (connection: BrandDetailSocialConnection) => void;
   onOpenSettings: (connection: BrandDetailSocialConnection) => void;
   onReconnect: (connection: BrandDetailSocialConnection) => void;
+  readiness: AccountsReadiness;
   /** Which specific credential's Reconnect flow is in flight — disables only that row, not every account on the same platform. */
   reconnectingCredentialId: string | null;
   /** Platforms whose OAuth connect route is not currently available (e.g. Threads readiness). */
@@ -113,11 +170,6 @@ export interface ConnectAccountPlatformGroup {
 
 export interface ConnectAccountModalProps {
   connectingPlatform: string | null;
-  /**
-   * Render the list in place, as a page inside a modal, instead of a dialog.
-   * `open` and `onOpenChange` are then the caller's to honour.
-   */
-  inline?: boolean;
   onConnect: (item: ConnectAccountPlatform) => void;
   onOpenChange: (open: boolean) => void;
   open: boolean;
@@ -150,10 +202,12 @@ export interface ApiKeyConnectFormFields {
 
 export interface ApiKeyConnectDialogProps {
   brandId: string;
-  /** A page in place (inside the Connectors modal) instead of a dialog. */
-  inline?: boolean;
-  /** Runs after the credential is stored, to reload the brand's accounts. */
-  onConnected: () => void | Promise<void>;
+  /**
+   * Runs after the credential is stored, to reload the brand's accounts.
+   * `isFormCurrent` is false when the member had already left that form: what
+   * they opened since must stay open.
+   */
+  onConnected: (isFormCurrent: boolean) => void | Promise<void>;
   onOpenChange: (open: boolean) => void;
   open: boolean;
   /** Kept after close so the form does not change while it animates out. */

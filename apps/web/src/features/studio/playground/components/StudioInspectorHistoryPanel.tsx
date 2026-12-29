@@ -23,6 +23,7 @@ export default function StudioInspectorHistoryPanel({
   onSelect,
   siblingJobs,
 }: StudioInspectorHistoryPanelProps): ReactElement {
+  const untitledLabel = useTranslations('ui.assetLabel')('untitled');
   const translate = useTranslations('pages.studioPlayground');
   return (
     <div className="flex flex-col gap-3 px-4 py-3">
@@ -44,7 +45,7 @@ export default function StudioInspectorHistoryPanel({
                 {siblingJobs.map((sibling) => (
                   <li key={sibling.id}>
                     <Button
-                      label={studioAssetAccessibleLabel(sibling)}
+                      label={studioAssetAccessibleLabel(sibling, untitledLabel)}
                       onClick={() => onSelect(sibling)}
                       size={ButtonSize.SM}
                       variant={ButtonVariant.LINK}
@@ -70,7 +71,7 @@ export default function StudioInspectorHistoryPanel({
                     className="truncate text-xs text-foreground/80"
                     key={child.id}
                   >
-                    {studioIngredientAccessibleLabel(child)}
+                    {studioIngredientAccessibleLabel(child, untitledLabel)}
                   </li>
                 ))}
               </ul>

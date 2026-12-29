@@ -165,7 +165,41 @@ describe('QuickActionsConfig', () => {
     [IngredientStatus.UPLOADED, true],
     [IngredientStatus.PROCESSING, false],
     [IngredientStatus.FAILED, false],
-  ])('offers translation of a %s video: %s', (status, isOffered) => {
+  ])(
+    'offers translation and versions of a %s video: %s',
+    (status, isOffered) => {
+      const actions = QuickActionsConfig.buildGeneratedQuickActions({
+        copy: {
+          openInEditor: { label: 'Open Editor', tooltip: 'Open in the editor' },
+          rename: 'Rename',
+          repostVariant: { label: 'Repost variant', tooltip: 'New version' },
+          resize: {
+            [IngredientFormat.LANDSCAPE]: 'Resize to Landscape',
+            [IngredientFormat.PORTRAIT]: 'Resize to Portrait',
+            [IngredientFormat.SQUARE]: 'Resize to Square',
+          },
+          multiply: { label: 'Multiply', tooltip: 'Make versions' },
+          translate: { label: 'Translate', tooltip: 'Dub the video' },
+        },
+        handlers: { onMultiply: vi.fn(), onTranslate: vi.fn() },
+        ingredient: {
+          category: IngredientCategory.VIDEO,
+          id: 'video-1',
+          status,
+        } as IIngredient,
+        isVideo: true,
+        loadingStates: {},
+      });
+
+      expect(actions.some(({ id }) => id === 'translate')).toBe(isOffered);
+      expect(actions.some(({ id }) => id === 'multiply')).toBe(isOffered);
+    },
+  );
+
+  it.each([
+    [true, ['restore']],
+    [false, ['delete']],
+  ])('offers restore instead of delete when trashed: %s', (isDeleted, ids) => {
     const actions = QuickActionsConfig.buildGeneratedQuickActions({
       copy: {
         openInEditor: { label: 'Open Editor', tooltip: 'Open in the editor' },
@@ -176,18 +210,24 @@ describe('QuickActionsConfig', () => {
           [IngredientFormat.PORTRAIT]: 'Resize to Portrait',
           [IngredientFormat.SQUARE]: 'Resize to Square',
         },
+        restore: { label: 'Restore', tooltip: 'Restore from Trash' },
         translate: { label: 'Translate', tooltip: 'Dub the video' },
       },
-      handlers: { onTranslate: vi.fn() },
+      handlers: { onDelete: vi.fn(), onRestore: vi.fn() },
       ingredient: {
-        category: IngredientCategory.VIDEO,
-        id: 'video-1',
-        status,
+        category: IngredientCategory.IMAGE,
+        id: 'image-1',
+        isDeleted,
+        status: IngredientStatus.GENERATED,
       } as IIngredient,
-      isVideo: true,
+      isVideo: false,
       loadingStates: {},
     });
 
-    expect(actions.some(({ id }) => id === 'translate')).toBe(isOffered);
+    expect(
+      actions
+        .map(({ id }) => id)
+        .filter((id) => id === 'restore' || id === 'delete'),
+    ).toEqual(ids);
   });
 });

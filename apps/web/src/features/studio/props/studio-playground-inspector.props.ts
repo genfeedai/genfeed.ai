@@ -1,7 +1,6 @@
 import type { CanonicalStructuredPrompt } from '@genfeedai/contracts/api-types/contracts/structured-asset-prompt.contract';
 import type { IIngredient, IPost } from '@genfeedai/contracts/interfaces';
 import type { StudioPlaygroundJob } from '@genfeedai/contracts/interfaces/studio/studio-playground.interface';
-import type { useIngredientGenerationCost } from '@/components/ingredients/inspector/use-ingredient-generation-cost';
 import type { resolveStudioAssetFacts } from '@/features/studio/playground/utils/studio-playground-asset';
 import type { readStoredPrompt } from '@/features/studio/playground/utils/studio-playground-prompt-slots';
 import type { resolveRecipeForJob } from '@/features/studio/playground/utils/studio-playground-recipe';
@@ -30,7 +29,6 @@ export interface StudioInspectorPreviewProps {
 
 export interface StudioInspectorFactsProps {
   facts: ReturnType<typeof resolveStudioAssetFacts>;
-  generationCost: ReturnType<typeof useIngredientGenerationCost>;
   label: string;
 }
 

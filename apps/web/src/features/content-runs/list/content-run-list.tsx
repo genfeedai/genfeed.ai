@@ -3,6 +3,7 @@ import {
   ButtonVariant,
   CardPadding,
   ContentRunStatus,
+  formatEnumLabel,
 } from '@genfeedai/contracts';
 import { APP_ROUTES, ITEMS_PER_PAGE } from '@genfeedai/contracts/constants';
 import type {
@@ -29,7 +30,7 @@ import AutoPagination from '@ui/navigation/pagination/auto-pagination/AutoPagina
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
-import { CirclePlay, Sparkles } from 'lucide-react';
+import { CirclePlay, Play } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -77,8 +78,9 @@ function getPublishCount(run: ContentRunRecord): number {
 }
 
 export default function ContentRunListPage() {
-  const translate = useTranslations('common.automation.contentRuns');
+  const translate = useTranslations('pages.automation.contentRuns');
   const translateMenu = useTranslations('ui.filtersButton');
+  const translateTotal = useTranslations('ui.listTotals');
   const collectionScope = useCollectionScope();
   const { brandId, pageScope } = collectionScope;
   const isBrandReady = isBrandResourceReady(collectionScope);
@@ -206,7 +208,7 @@ export default function ContentRunListPage() {
               </Card>
               <AutoPagination
                 showTotal
-                totalLabel="runs"
+                totalLabel={translateTotal('runs', { count: runsPage.total })}
                 totals={{
                   totalDocs: runsPage.total,
                   totalPages: runsPage.totalPages,
@@ -216,7 +218,7 @@ export default function ContentRunListPage() {
           ) : (
             <EmptyState
               surface="card"
-              icon={Sparkles}
+              icon={Play}
               preview="rows"
               title={
                 search
@@ -274,7 +276,7 @@ function ContentRunRow({
           {getRunTitle(run.brief)}
         </div>
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-foreground/60">
-          <span>{run.skillSlug ?? 'content-run'}</span>
+          {run.skillSlug ? <span>{formatEnumLabel(run.skillSlug)}</span> : null}
           <span>
             {variantCount} {variantCount === 1 ? 'variant' : 'variants'}
           </span>

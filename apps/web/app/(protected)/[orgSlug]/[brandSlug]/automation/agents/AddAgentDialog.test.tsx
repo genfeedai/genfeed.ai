@@ -62,11 +62,14 @@ vi.mock('@hooks/navigation/use-collection-scope/use-collection-scope', () => ({
   useCollectionScope: () => ({ brandId: 'brand-1', pageScope: 'brand' }),
 }));
 
-vi.mock('./open-content-agent-conversation', () => ({
+vi.mock('./content-agent-prompts', () => ({
   buildContentAgentSetupPrompt: (brandId: string) =>
     `Help me hire an agent. Brand id: ${brandId}.`,
-  useOpenContentAgentConversation: () => mocks.openConversation,
 }));
+vi.mock(
+  '@/hooks/agent/use-open-agent-conversation/use-open-agent-conversation',
+  () => ({ useOpenAgentConversation: () => mocks.openConversation }),
+);
 
 describe('AddAgentDialog', () => {
   beforeEach(() => {

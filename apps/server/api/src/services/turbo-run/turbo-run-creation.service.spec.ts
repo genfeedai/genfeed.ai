@@ -1,3 +1,8 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { TurboRunCreationService } from '@api/services/turbo-run/turbo-run-creation.service';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
@@ -193,6 +198,37 @@ describe('TurboRunCreationService manual review Post linking', () => {
       }),
     });
   });
+
+  it.each(OUTSIDE_CALLERS)(
+    'refuses %s a review run over a YouTube post',
+    async (_name, caller) => {
+      prisma.post.findMany.mockResolvedValue([
+        { id: 'post-1', platform: 'youtube' },
+      ]);
+      await expect(
+        runWithActionOrigin(caller, () =>
+          service.createManualReviewTurboRun(dto, 'user-1', 'org-1'),
+        ),
+      ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+      expect(prisma.turboRun.create).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(OUTSIDE_CALLERS)(
+    'refuses %s a review run with a new YouTube item',
+    async (_name, caller) => {
+      const youtubeItems = {
+        ...dto,
+        items: dto.items.map((item) => ({ ...item, platform: 'youtube' })),
+      } as typeof dto;
+      await expect(
+        runWithActionOrigin(caller, () =>
+          service.createManualReviewTurboRun(youtubeItems, 'user-1', 'org-1'),
+        ),
+      ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+      expect(prisma.turboRun.create).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe('TurboRunCreationService platform normalize (#2696)', () => {
@@ -274,6 +310,33 @@ describe('TurboRunCreationService platform normalize (#2696)', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
 
     expect(prisma.turboRun.create).not.toHaveBeenCalled();
+  });
+
+  it.each(OUTSIDE_CALLERS)(
+    'refuses %s bulk generation for YouTube',
+    async (_name, caller) => {
+      await expect(
+        runWithActionOrigin(caller, () =>
+          service.createTurboRun(
+            { ...baseDto, platforms: ['instagram', 'YouTube'] },
+            'user-1',
+            'org-1',
+          ),
+        ),
+      ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+    },
+  );
+
+  it('still generates for YouTube in the app', async () => {
+    await expect(
+      runWithActionOrigin(IN_APP_CALLERS[0][1], () =>
+        service.createTurboRun(
+          { ...baseDto, platforms: ['youtube'] },
+          'user-1',
+          'org-1',
+        ),
+      ),
+    ).resolves.toBeDefined();
   });
 
   it('rejects unmappable platform ids so malformed strings never land', async () => {

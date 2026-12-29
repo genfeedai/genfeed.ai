@@ -2,6 +2,12 @@ import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type { CreditPackTier } from '@genfeedai/contracts/interfaces';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  AGENT_SIGNUP_OFFER,
+  ONBOARDING_STARTER_OFFER,
+  ONBOARDING_STARTER_PACK,
+  resolvePaygCreditPack,
+} from '../src/checkout-offers';
+import {
   AVATAR_CREDIT_COSTS,
   applyMargin,
   avatarClipCreditRange,
@@ -27,14 +33,11 @@ import {
   IMAGE_CREDIT_COSTS,
   type LaunchPromotionProps,
   MAX_MARGIN_MULTIPLIER,
-  ONBOARDING_STARTER_OFFER,
-  ONBOARDING_STARTER_PACK,
   PAYG_CREDIT_PACKS,
   PAYG_CREDITS_PER_USD,
   PLAN_COPY,
   PLAN_LABELS,
   PRO_LAUNCH_PROMOTION,
-  resolvePaygCreditPack,
   SUBSCRIPTION_PRICE_CONTRACTS,
   setRuntimeMarginMultiplier,
   TIER_INCLUDED_MONTHLY_CREDITS,
@@ -338,6 +341,14 @@ describe('credit packs', () => {
       expect(PAYG_CREDIT_PACKS).toContain(pack);
     }
   });
+  it('adds no bonus to the first payment of an agent workspace', () => {
+    expect(
+      resolvePaygCreditPack(
+        ONBOARDING_STARTER_PACK.credits,
+        AGENT_SIGNUP_OFFER,
+      ),
+    ).toBeUndefined();
+  });
   it('sells the $5 start only with its offer and its exact amount', () => {
     expect(resolvePaygCreditPack(500, ONBOARDING_STARTER_OFFER)).toBe(
       ONBOARDING_STARTER_PACK,
@@ -378,10 +389,10 @@ describe('pricing constants', () => {
   });
 
   it('prices the public video and voiceover from the reviewed rates', () => {
-    // Veo 3: $0.20/s silent and $0.40/s with audio, 8 s at the 1.5 margin.
+    // H3 bills $0.08/s at 768P and $0.13/s at 2K, with no reference video.
     expect(VIDEO_CREDIT_COSTS.video8s).toEqual({
-      maxCredits: 480,
-      minCredits: 240,
+      maxCredits: 156,
+      minCredits: 96,
     });
     // ElevenLabs: $0.00004 and $0.00008 per character, at the 1.5 margin.
     expect(VOICE_CREDIT_COSTS.voice1kCharacters).toEqual({

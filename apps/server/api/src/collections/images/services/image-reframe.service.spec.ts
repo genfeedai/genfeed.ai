@@ -10,8 +10,10 @@ import { ReplicateService } from '@api/services/integrations/replicate/services/
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
 import { FailedGenerationService } from '@api/shared/services/failed-generation/failed-generation.service';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import { PopulatePatterns } from '@api/shared/utils/populate/populate.util';
+import { brandLimitedLookup } from '@api-test/fixtures/brand-limited-lookup.fixture';
 import {
   ActivityEntityModel,
   ActivityKey,
@@ -31,7 +33,7 @@ import { testId } from '@helpers/testing/test-id.helper';
 import { ConfigService } from '@libs/config/config.service';
 import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import { getUserRoomName } from '@libs/websockets/room-name.util';
-import { HttpStatus } from '@nestjs/common';
+import { HttpException, HttpStatus } from '@nestjs/common';
 import type { Request } from 'express';
 
 describe('ImageReframeService', () => {
@@ -147,6 +149,7 @@ describe('ImageReframeService', () => {
     };
 
     service = new ImageReframeService(
+      generationKindsWithOff(),
       activitiesService as unknown as ActivityRecorderService,
       {
         ingredientsEndpoint: 'https://api.example.com/ingredients',
@@ -327,6 +330,23 @@ describe('ImageReframeService', () => {
       );
     },
   );
+
+  it('keeps a key limited to some brands on images of those brands', async () => {
+    imagesService.findOne.mockImplementation(brandLimitedLookup(parent));
+    const run = (allowedBrandIds: string[]) =>
+      service.reframeImage(
+        request,
+        imageId,
+        { ...user, allowedBrandIds },
+        body,
+      );
+
+    await expect(run([user.brandId])).rejects.toBeInstanceOf(HttpException);
+    expect(sharedService.createMediaDocuments).not.toHaveBeenCalled();
+
+    await run([parent.brandId]);
+    expect(sharedService.createMediaDocuments).toHaveBeenCalledOnce();
+  });
 
   it('uses the canonical session id fallback and preserves the not-found response', async () => {
     const legacyUser = { ...user, userId: undefined } as unknown as User;

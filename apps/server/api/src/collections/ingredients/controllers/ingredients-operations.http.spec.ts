@@ -1,5 +1,6 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { IngredientsOperationsController } from '@api/collections/ingredients/controllers/ingredients-operations.controller';
+import { IngredientsRestoreController } from '@api/collections/ingredients/controllers/ingredients-restore.controller';
 import { IngredientsModule } from '@api/collections/ingredients/ingredients.module';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { MembersService } from '@api/collections/members/services/members.service';
@@ -17,6 +18,7 @@ import {
   AssetScope,
   IngredientCategory,
   IngredientStatus,
+  MemberRole,
 } from '@genfeedai/contracts';
 import { IngredientBulkDeleteSerializer } from '@genfeedai/serializers';
 import { testId } from '@helpers/testing/test-id.helper';
@@ -37,6 +39,7 @@ type AssetRow = {
   brandId: string;
   scope: AssetScope;
   isDeleted: boolean;
+  storagePurgedAt?: Date | null;
   category: IngredientCategory;
   status: IngredientStatus;
   s3Key?: string;
@@ -73,11 +76,19 @@ function asset(id: string, overrides: Partial<AssetRow> = {}): AssetRow {
   };
 }
 
+function matchesPurgeFilter(
+  row: AssetRow,
+  where: { storagePurgedAt?: null },
+): boolean {
+  return where.storagePurgedAt === undefined || !row.storagePurgedAt;
+}
+
 describe('Ingredients operations registered HTTP boundary', () => {
   let app: INestApplication;
   let rows: AssetRow[];
   let service: IngredientsService;
   const findMany = vi.fn();
+  const findMember = vi.fn();
   const updateMany = vi.fn();
   const invalidateByTags = vi.fn();
   const metadataPatch = vi.fn();
@@ -94,6 +105,10 @@ describe('Ingredients operations registered HTTP boundary', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     rows = [asset(ingredientId)];
+    findMember.mockResolvedValue({
+      id: 'membership',
+      role: { key: MemberRole.CREATOR },
+    });
     config.isAuthorizedMediaDeliveryEnabled = false;
     invalidateByTags.mockReset().mockResolvedValue(1);
     metadataPatch.mockImplementation(async (_id, data) => {
@@ -135,7 +150,8 @@ describe('Ingredients operations registered HTTP boundary', () => {
         (row) =>
           args.where.id.in.includes(row.id) &&
           row.organizationId === args.where.organizationId &&
-          row.isDeleted === args.where.isDeleted,
+          row.isDeleted === args.where.isDeleted &&
+          matchesPurgeFilter(row, args.where),
       );
     });
     updateMany.mockImplementation(async (args) => {
@@ -145,7 +161,8 @@ describe('Ingredients operations registered HTTP boundary', () => {
         if (
           args.where.id.in.includes(row.id) &&
           row.organizationId === args.where.organizationId &&
-          row.isDeleted === args.where.isDeleted
+          row.isDeleted === args.where.isDeleted &&
+          matchesPurgeFilter(row, args.where)
         ) {
           row.isDeleted = args.data.isDeleted;
           count += 1;
@@ -156,7 +173,10 @@ describe('Ingredients operations registered HTTP boundary', () => {
     const controllers = Reflect.getMetadata(
       MODULE_METADATA.CONTROLLERS,
       IngredientsModule,
-    ) as Array<typeof IngredientsOperationsController>;
+    ) as Array<
+      | typeof IngredientsOperationsController
+      | typeof IngredientsRestoreController
+    >;
     expect(
       controllers.filter(
         (controller) => controller === IngredientsOperationsController,
@@ -164,7 +184,9 @@ describe('Ingredients operations registered HTTP boundary', () => {
     ).toHaveLength(1);
     const module = await Test.createTestingModule({
       controllers: controllers.filter(
-        (controller) => controller === IngredientsOperationsController,
+        (controller) =>
+          controller === IngredientsOperationsController ||
+          controller === IngredientsRestoreController,
       ),
       providers: [
         IngredientsService,
@@ -187,7 +209,7 @@ describe('Ingredients operations registered HTTP boundary', () => {
         {
           provide: MembersService,
           useValue: {
-            findOne: vi.fn().mockResolvedValue({ id: 'membership' }),
+            findOne: findMember,
             findOneSelect: delegateFindOneSelect(),
           },
         },
@@ -294,6 +316,71 @@ describe('Ingredients operations registered HTTP boundary', () => {
       },
     });
     expect(invalidateByTags).toHaveBeenCalledWith(['ingredients']);
+  });
+
+  it('restores editable trashed assets only within the active organization', async () => {
+    const trashedId = testId('ingredient', 3);
+    const privateId = testId('ingredient', 4);
+    const foreignId = testId('ingredient', 5);
+    const purgedId = testId('ingredient', 6);
+    rows.push(
+      asset(trashedId, { isDeleted: true }),
+      asset(privateId, { isDeleted: true, userId: testId('user', 2) }),
+      asset(foreignId, { isDeleted: true, organizationId: testId('org', 2) }),
+      asset(purgedId, { isDeleted: true, storagePurgedAt: new Date() }),
+    );
+
+    const response = await request(app.getHttpServer())
+      .post('/ingredients/restore')
+      .send({
+        ids: [trashedId, ingredientId, privateId, foreignId, purgedId],
+      })
+      .expect(201);
+
+    expect(response.body).toEqual({
+      failed: [ingredientId, privateId, foreignId, purgedId],
+      restored: [trashedId],
+    });
+    expect(rows.filter((row) => row.isDeleted).map((row) => row.id)).toEqual([
+      privateId,
+      foreignId,
+      purgedId,
+    ]);
+    expect(invalidateByTags).toHaveBeenCalledWith(['ingredients']);
+  });
+
+  it('refuses a restore from a read-only analytics member', async () => {
+    const trashedId = testId('ingredient', 3);
+    rows.push(asset(trashedId, { isDeleted: true }));
+    findMember.mockResolvedValue({
+      id: 'membership',
+      role: { key: MemberRole.ANALYTICS },
+    });
+
+    await request(app.getHttpServer())
+      .post('/ingredients/restore')
+      .send({ ids: [trashedId] })
+      .expect(403);
+
+    expect(rows.find((row) => row.id === trashedId)?.isDeleted).toBe(true);
+  });
+
+  it('rejects oversized, malformed and unauthenticated restores before the database', async () => {
+    await request(app.getHttpServer())
+      .post('/ingredients/restore')
+      .send({ ids: Array.from({ length: 101 }, (_, i) => `id-${i}`) })
+      .expect(400);
+    await request(app.getHttpServer())
+      .post('/ingredients/restore')
+      .send({ ids: [1] })
+      .expect(400);
+    await request(app.getHttpServer())
+      .post('/ingredients/restore')
+      .set('x-anonymous', '1')
+      .send({ ids: [ingredientId] })
+      .expect(403);
+    expect(findMany).not.toHaveBeenCalled();
+    expect(updateMany).not.toHaveBeenCalled();
   });
 
   it('supports plain bulk bodies and does not fail a successful write when cache is unavailable', async () => {

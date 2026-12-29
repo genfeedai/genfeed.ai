@@ -5,7 +5,9 @@ import {
   formatPlatformLabel,
 } from '@genfeedai/contracts';
 import type { OverviewCard } from '@genfeedai/contracts/interfaces/ui/overview-card.interface';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import Container from '@ui/layout/container/Container';
@@ -20,8 +22,8 @@ import {
   MessageCircleReply,
   MessageSquare,
   Plug,
+  Plus,
   Radio,
-  Sparkles,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -29,7 +31,6 @@ import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import OverviewLayout from '@/components/overview/OverviewLayout';
 import { useIsHrefAvailable } from '@/components/shell/use-available-rail-apps';
-import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import type {
   PlatformConnectionHealth,
   PlatformHomeContentProps,
@@ -58,7 +59,7 @@ export default function PlatformHomePage({
 }: PlatformHomeContentProps) {
   const translate = useTranslations('pages.platforms.home');
   const { href } = useOrgUrl();
-  const connectorsHref = useConnectorsModalHref();
+  const settingsModalHref = useSettingsModalHref();
   const { brand, brandId, hasBrandId, isLoading, socialConnections } =
     useBrandDetail();
   const connectPlatform = usePlatformOAuthConnect({ brandId });
@@ -83,9 +84,10 @@ export default function PlatformHomePage({
     } catch (error) {
       logger.error('Platform home OAuth connect failed', error);
       toast.error(
-        error instanceof Error
-          ? error.message
-          : translate('empty.connect', { platform: platformLabel }),
+        getJsonApiErrorMessage(
+          error,
+          translate('empty.connect', { platform: platformLabel }),
+        ),
       );
       setIsConnecting(false);
     }
@@ -97,10 +99,8 @@ export default function PlatformHomePage({
 
   if (!brand) {
     return (
-      <Container>
-        <p className="text-sm text-muted-foreground">
-          {translate('brandMissing')}
-        </p>
+      <Container label={translate('title', { platform: platformLabel })}>
+        <EmptyState surface="card" title={translate('brandMissing')} />
       </Container>
     );
   }
@@ -111,31 +111,34 @@ export default function PlatformHomePage({
   if (!primaryConnection) {
     return (
       <Container label={translate('title', { platform: platformLabel })}>
-        <div className="mx-auto flex max-w-xl flex-col items-center gap-4">
-          <EmptyState
-            surface="card"
-            title={translate('empty.title', { platform: platformLabel })}
-            icon={Plug}
-            action={{
-              label: translate('empty.connect', { platform: platformLabel }),
-              onClick: () => {
-                if (!isConnecting) {
-                  void handleConnect();
-                }
-              },
-            }}
-          />
-          <Button
-            asChild
-            variant={ButtonVariant.SECONDARY}
-            size={ButtonSize.SM}
-            withWrapper={false}
-          >
-            <Link href={connectorsHref('socials')}>
-              {translate('empty.manage')}
-            </Link>
-          </Button>
-        </div>
+        <EmptyState
+          surface="card"
+          title={translate('empty.title', { platform: platformLabel })}
+          icon={Plug}
+          actions={
+            <div className="mt-3 flex flex-wrap justify-center gap-2">
+              <Button
+                isDisabled={isConnecting}
+                onClick={() => void handleConnect()}
+                size={ButtonSize.SM}
+                variant={ButtonVariant.DEFAULT}
+                withWrapper={false}
+              >
+                {translate('empty.connect', { platform: platformLabel })}
+              </Button>
+              <Button
+                asChild
+                variant={ButtonVariant.SECONDARY}
+                size={ButtonSize.SM}
+                withWrapper={false}
+              >
+                <Link href={settingsModalHref('brand/accounts')}>
+                  {translate('empty.manage')}
+                </Link>
+              </Button>
+            </div>
+          }
+        />
       </Container>
     );
   }
@@ -177,7 +180,7 @@ export default function PlatformHomePage({
       color: 'bg-categorical-emerald/10 text-categorical-emerald',
       cta: connectionCta,
       description: connectionDescription,
-      href: connectorsHref('socials'),
+      href: settingsModalHref('brand/accounts'),
       icon: Plug,
       id: 'connection',
       label: translate('connection.label'),
@@ -186,7 +189,7 @@ export default function PlatformHomePage({
       color: 'bg-categorical-violet/10 text-categorical-violet',
       cta: translate('create.cta'),
       href: href(destinations.create),
-      icon: Sparkles,
+      icon: Plus,
       id: 'create',
       label: translate('create.label'),
     },

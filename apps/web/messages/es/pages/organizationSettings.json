@@ -83,18 +83,14 @@
     "seats": "Puestos",
     "api": "API",
     "bringYourOwnKeys": "Usa tus propias claves",
-    "subscription": "Suscripción",
     "currentPlan": "Plan actual",
     "openBillingPortal": "Abrir el portal de facturación",
     "currentPeriodEnds": "El período actual termina el",
     "noActiveSubscriptionSubscribeTo": "No hay ninguna suscripción activa. Suscríbete para desbloquear todas las funciones.",
     "billingAccount": "Cuenta de facturación",
     "billingIdentityIsStaleCheckout": "La identidad de facturación está desactualizada. El pago queda bloqueado hasta que se repare la asociación.",
-    "available": "Disponibles",
-    "held": "Retenidos",
-    "settled": "Liquidados",
     "fundedOrganizations": "Organizaciones financiadas",
-    "used": "usados"
+    "shareOfUsage": "{percent} % del uso"
   },
   "brands": {
     "brand": "Marca",
@@ -111,12 +107,6 @@
     "addBrand": "Añadir marca",
     "noBrandsYet": "Aún no hay marcas",
     "noMatchingBrands": "Ninguna marca coincide con tu búsqueda."
-  },
-  "scenes": {
-    "label": "Etiqueta",
-    "key": "Clave",
-    "scenes": "Escenas",
-    "noScenesFound": "No se encontraron escenas"
   },
   "modelsLayout": {
     "models": "Modelos",

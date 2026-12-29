@@ -2,8 +2,11 @@ import type { SocialConversationDocument } from '@api/collections/social-inbox/s
 
 const HAS_NAME_PLACEHOLDER = /\{\{\s*name\s*\}\}/i;
 const NAME_PLACEHOLDER = /\{\{\s*name\s*\}\}/gi;
-// Without a name, "Thanks {{name}}!" reads "Thanks!", not "Thanks !".
-const NAME_PLACEHOLDER_WITH_LEADING_SPACE = /[ \t]*\{\{\s*name\s*\}\}/gi;
+// Without a name, "Thanks {{name}}!" reads "Thanks!", not "Thanks !". The
+// lookbehind starts a match only at the head of a run of spaces, which keeps
+// long runs linear.
+const NAME_PLACEHOLDER_WITH_LEADING_SPACE =
+  /(?<![ \t])[ \t]*\{\{\s*name\s*\}\}/gi;
 // "{{name}}, here is the link" reads "Here is the link".
 const OPENING_NAME_PLACEHOLDER = /^\s*\{\{\s*name\s*\}\}[\s,;:.!-]*/i;
 const URL_PATTERN = /^https?:\/\//i;

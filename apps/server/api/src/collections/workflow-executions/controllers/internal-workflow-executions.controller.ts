@@ -1,16 +1,21 @@
+import { runWithGenerationEntry } from '@api/action-origin/action-origin.context';
+import { isYoutubeHiddenFromChatApps } from '@api/action-origin/youtube-app-only.policy';
 import {
   CreateWorkflowExecutionDto,
   UpdateWorkflowExecutionDto,
 } from '@api/collections/workflow-executions/dto/create-workflow-execution.dto';
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
+import { serializeVisibleRun } from '@api/collections/workflow-executions/utils/hidden-youtube-run.util';
 import { WorkflowExecutorService } from '@api/collections/workflows/services/workflow-executor.service';
 import { WorkflowsService } from '@api/collections/workflows/services/workflows.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { AdminApiKeyGuard } from '@api/helpers/guards/admin-api-key/admin-api-key.guard';
 import { InternalCallers } from '@api/helpers/guards/admin-api-key/internal-callers.decorator';
-import { serializeSingle } from '@api/helpers/utils/response/response.util';
 import { WorkflowExecutionStatus } from '@genfeedai/contracts';
-import { WorkflowExecutionSerializer } from '@genfeedai/serializers';
+import {
+  GenerationEntryAttribution,
+  GenerationEntryChannel,
+} from '@genfeedai/contracts/interfaces/content/generation-entry.interface';
 import { Public } from '@libs/decorators/public.decorator';
 import {
   BadRequestException,
@@ -65,20 +70,28 @@ export class InternalWorkflowExecutionsController {
       throw new NotFoundException('Workflow');
     }
 
-    const result = await this.workflowExecutorService.executeManualWorkflow(
-      dto.workflowId,
-      userId,
-      orgId,
-      dto.inputValues ?? {},
-      dto.metadata,
-      dto.trigger,
+    // A linked chat app is outside the Genfeed app: the run keeps that.
+    const result = await runWithGenerationEntry(
+      {
+        attribution: GenerationEntryAttribution.SERVER_VERIFIED,
+        channel: GenerationEntryChannel.CHAT_APP,
+      },
+      () =>
+        this.workflowExecutorService.executeManualWorkflow(
+          dto.workflowId,
+          userId,
+          orgId,
+          dto.inputValues ?? {},
+          dto.metadata,
+          dto.trigger,
+        ),
     );
     const execution = await this.workflowExecutionsService.findOne({
       id: result.executionId,
       organizationId: orgId,
     });
 
-    return serializeSingle(req, WorkflowExecutionSerializer, execution);
+    return serializeVisibleRun(req, execution, isYoutubeHiddenFromChatApps());
   }
 
   @Get(':id')
@@ -96,7 +109,7 @@ export class InternalWorkflowExecutionsController {
       throw new NotFoundException('Execution');
     }
 
-    return serializeSingle(req, WorkflowExecutionSerializer, execution);
+    return serializeVisibleRun(req, execution, isYoutubeHiddenFromChatApps());
   }
 
   @Patch(':id')
@@ -127,6 +140,6 @@ export class InternalWorkflowExecutionsController {
       id,
       orgId,
     );
-    return serializeSingle(req, WorkflowExecutionSerializer, cancelled);
+    return serializeVisibleRun(req, cancelled, isYoutubeHiddenFromChatApps());
   }
 }

@@ -1,9 +1,11 @@
+import { readReleaseOutcome } from '@api/collections/posts/services/post-schedule-refusal.util';
+import { PublishingPaymentRequiredException } from '@api/exceptions/business-logic.exception';
 import { BrandedGenerationBlockedException } from '@api/helpers/exceptions/branded-generation-blocked/branded-generation-blocked.exception';
 import { PersistedVideoGenerationException } from '@api/helpers/exceptions/persisted-video-generation/persisted-video-generation.exception';
 import { ResearchScanLimitReachedException } from '@api/helpers/exceptions/research-scan-limit/research-scan-limit.exception';
 import { WorkflowMissingInputException } from '@api/helpers/exceptions/workflow-missing-input/workflow-missing-input.exception';
 import { AllExceptionFilter } from '@api/helpers/filters/all-exception/all-exception.filter';
-import { redactEmailTrackingUrl } from '@api/helpers/utils/email-tracking-url.util';
+import { redactSensitiveString } from '@genfeedai/helpers/security/redact-sensitive-value.helper';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import { recordWideEventError } from '@libs/logger/wide-event/wide-event.context';
 import {
@@ -12,7 +14,6 @@ import {
   HttpException,
   HttpStatus,
 } from '@nestjs/common';
-import * as Sentry from '@sentry/nestjs';
 import type { Request as ExpressRequest } from 'express';
 
 interface ValidatorFieldError {
@@ -116,10 +117,11 @@ export class HttpExceptionFilter extends AllExceptionFilter {
     // page Sentry — mirrors AllExceptionFilter's 4xx handling.
     recordWideEventError(exception, { code, message: detail, status });
     if (status >= 500 && this.SENTRY_ENVIRONMENT !== 'development') {
-      Sentry.captureException(exception);
+      this.captureServerError(exception);
     }
 
-    if (fieldErrors.length > 0) {
+    const outcome = readReleaseOutcome(exception);
+    if (!outcome && fieldErrors.length > 0) {
       res.status(status).json({
         errors: fieldErrors.map((fieldError, index) => ({
           ...(index === 0 &&
@@ -143,12 +145,14 @@ export class HttpExceptionFilter extends AllExceptionFilter {
     }
 
     this.writeJsonApiError(res, {
+      refusedTargets: this.scheduleRefusals(exception),
+      approvedTargetIds: outcome?.approved.map((target) => target.id),
       brandedGenerationReceiptId:
         exception instanceof BrandedGenerationBlockedException
           ? exception.brandedGenerationReceiptId
           : undefined,
       code,
-      detail,
+      detail: outcome?.message ?? detail,
       missingInputs:
         exception instanceof WorkflowMissingInputException
           ? exception.missingInputs
@@ -157,7 +161,7 @@ export class HttpExceptionFilter extends AllExceptionFilter {
         exception instanceof PersistedVideoGenerationException
           ? exception.persistedVideoIngredientIds
           : undefined,
-      pointer: redactEmailTrackingUrl(req.originalUrl),
+      pointer: redactSensitiveString(req.originalUrl),
       scanLimit:
         exception instanceof ResearchScanLimitReachedException
           ? exception.meta
@@ -165,6 +169,10 @@ export class HttpExceptionFilter extends AllExceptionFilter {
       source,
       status,
       title,
+      upgradeUrl:
+        exception instanceof PublishingPaymentRequiredException
+          ? exception.upgradeUrl
+          : undefined,
     });
   }
 }

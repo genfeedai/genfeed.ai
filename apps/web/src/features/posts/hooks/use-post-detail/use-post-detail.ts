@@ -37,6 +37,7 @@ export interface UsePostDetailReturn {
   // State
   post: IPost | null;
   sortedChildren: IPost[];
+  scheduleCheckedAt: number;
   isLoading: boolean;
   error: string | null;
   credential: ICredential | undefined;
@@ -100,6 +101,7 @@ export interface UsePostDetailReturn {
     tone?: 'professional' | 'casual' | 'viral' | 'educational' | 'humorous',
   ) => Promise<string[] | null>;
   handleDeletePost: () => void;
+  handleAnswerLiveCheck: UsePostDetailActionsReturn['handleAnswerLiveCheck'];
   handleEditOnPlatform: UsePostDetailActionsReturn['handleEditOnPlatform'];
   handleDeleteChild: (childId: string) => void;
   handleChangeMedia: (
@@ -221,6 +223,7 @@ export function usePostDetail({
 
   // 4. CRUD actions (save, delete, enhance)
   const actions = usePostDetailActions({
+    adoptSavedText: drafts.adoptSavedText,
     autoSaveRefs: drafts.autoSaveRefs,
     flushDrafts: drafts.flushDrafts,
     fetchPost: state.fetchPost,
@@ -276,6 +279,7 @@ export function usePostDetail({
     handleContentSave: actions.handleContentSave,
     handleDeleteChild: thread.handleDeleteChild,
     handleDeletePost: actions.handleDeletePost,
+    handleAnswerLiveCheck: actions.handleAnswerLiveCheck,
     handleEditOnPlatform: actions.handleEditOnPlatform,
     handleDragEnd: thread.handleDragEnd,
     handleDragStart: thread.handleDragStart,
@@ -302,6 +306,7 @@ export function usePostDetail({
     isExpandingToThread: state.isExpandingToThread,
     isLastChildGrokTweet: state.isLastChildGrokTweet,
     isLoading: state.isLoading,
+    scheduleCheckedAt: state.scheduleCheckedAt,
     isPublished: state.isPublished,
     isPublishBlocked: state.isPublishBlocked,
     isSavingDescription: state.isSavingDescription,

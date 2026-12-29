@@ -27,8 +27,12 @@ export interface GiftShellProps {
  */
 export function GiftShell({ children, isOrder = false, page }: GiftShellProps) {
   const { kind, languages, locale, parent, path, slug, title } = page;
+  // The Genfeed mark stays on the event. Only the gifts home, which belongs to
+  // no event, leads to the homepage.
+  const home =
+    kind === 'hub' ? '/' : kind === 'recipient' && parent ? parent.path : path;
   const trail = [
-    { path: '/', title: 'Genfeed' },
+    { path: home, title: 'Genfeed' },
     ...(kind === 'recipient' && parent ? [parent] : []),
     ...(isOrder ? [{ path, title }] : []),
   ];
@@ -57,7 +61,7 @@ export function GiftShell({ children, isOrder = false, page }: GiftShellProps) {
         <Breadcrumb>
           <BreadcrumbList>
             {trail.map(({ path, title }, index) => (
-              <Fragment key={path}>
+              <Fragment key={title}>
                 {index > 0 && (
                   <BreadcrumbSeparator className="rtl:-scale-x-100" />
                 )}
@@ -92,7 +96,7 @@ export function GiftShell({ children, isOrder = false, page }: GiftShellProps) {
         <footer className="container mx-auto mt-auto flex flex-col gap-5 px-6 pb-10 pt-6 text-sm text-muted-foreground md:flex-row md:items-center md:justify-between">
           <a
             className="py-2 font-semibold transition-colors hover:text-foreground"
-            href="/"
+            href={home}
           >
             Genfeed
           </a>

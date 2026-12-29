@@ -209,6 +209,8 @@ export interface StudioPlaygroundSettings {
   lens?: string;
   lighting?: string;
   lyrics?: string;
+  /** The result asked for; see `GenerationSetupValues.modelChoice`. */
+  modelChoice?: string;
   modelKey: string;
   mood?: string;
   outputs: number;
@@ -397,6 +399,8 @@ export type StudioGenerateDraftSaveStatus =
  * admission charges; `unavailableReason` is that quote's code when it declined.
  */
 export interface StudioSubmitOptions {
+  /** The image price displayed before Generate. Admission rejects a higher charge. */
+  maximumImageCredits?: number;
   /**
    * Submit the cheap preview of a video instead of the full render: the
    * model's draft sibling, lowest resolution, shortest length and no audio.
@@ -407,6 +411,8 @@ export interface StudioSubmitOptions {
 }
 
 export interface StudioGenerationCostEstimate {
+  estimatedCredits?: number;
+  maximumCredits?: number;
   /** Avatar and voice quotes: a BYOK render holds no platform credits. */
   billingMode?: 'byok' | 'platform';
   credits: number | null;

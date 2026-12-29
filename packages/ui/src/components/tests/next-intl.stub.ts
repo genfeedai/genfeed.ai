@@ -8,6 +8,8 @@ const CARDINAL_PLURAL_PATTERN =
   /\{(\w+),\s*plural,\s*((?:[^{}]*\{[^{}]*\})+[^{}]*)\}/g;
 const PLURAL_CLAUSE_PATTERN =
   /(=\d+|zero|one|two|few|many|other)\s*\{([^{}]*)\}/g;
+const SELECT_PATTERN = /\{(\w+),\s*select,\s*((?:[^{}]*\{[^{}]*\})+[^{}]*)\}/g;
+const SELECT_CLAUSE_PATTERN = /(\w+)\s*\{([^{}]*)\}/g;
 
 function selectPluralClause(body: string, value: number): string | undefined {
   const clauses = new Map<string, string>();
@@ -22,6 +24,16 @@ function selectPluralClause(body: string, value: number): string | undefined {
     (value === 1 ? clauses.get('one') : undefined) ??
     clauses.get('other')
   );
+}
+
+function selectClause(body: string, value: string): string | undefined {
+  const clauses = new Map<string, string>();
+
+  for (const [, selector, text] of body.matchAll(SELECT_CLAUSE_PATTERN)) {
+    clauses.set(selector, text);
+  }
+
+  return clauses.get(value) ?? clauses.get('other');
 }
 
 function interpolateMessage(
@@ -45,7 +57,27 @@ function interpolateMessage(
     },
   );
 
-  return withPlurals.replace(/\{(\w+)\}/g, (token, name: string) =>
+  const withSelects = withPlurals.replace(
+    SELECT_PATTERN,
+    (token, name: string, body: string) => {
+      const value = values?.[name];
+
+      return value === undefined
+        ? token
+        : (selectClause(body, String(value)) ?? token);
+    },
+  );
+
+  const withNumbers = withSelects.replace(
+    /\{(\w+),\s*number\}/g,
+    (token, name: string) => {
+      const value = values?.[name];
+
+      return typeof value === 'number' ? value.toLocaleString('en') : token;
+    },
+  );
+
+  return withNumbers.replace(/\{(\w+)\}/g, (token, name: string) =>
     values?.[name] === undefined ? token : String(values[name]),
   );
 }
@@ -175,7 +207,7 @@ const UI_TEST_MESSAGES = {
       homeDescription: 'The app you land on after signing in.',
       homeDefault: 'Default ({app})',
       saveFailed:
-        'Could not save your rail changes. They will be sent again on your next change.',
+        'Could not save your pinned apps. They will be sent again on your next change.',
       reordered: '{app} moved to position {position} of {total}.',
       navigation: 'App navigation',
       goTo: 'Go to {app}',
@@ -268,90 +300,6 @@ const UI_TEST_MESSAGES = {
       expand: 'Expand details',
       open: 'Open details',
     },
-    oauth: {
-      platformCallback: {
-        selectAccount: {
-          alreadyConnected: 'Already connected',
-          back: 'Go back',
-          cancel: 'Cancel',
-          confirm:
-            '{count, plural, =0 {Connect accounts} one {Connect # account} other {Connect # accounts}}',
-          confirmError: 'Failed to connect these accounts. Please try again.',
-          confirming: 'Connecting…',
-          continue: 'Continue',
-          description:
-            'Meta shared more than one account with Genfeed. Tick every account this brand should use. Each one connects as its own account.',
-          empty: 'No eligible accounts were found.',
-          error: 'Failed to load accounts. Please try again.',
-          loading: 'Loading accounts…',
-          partial:
-            'Connected {connected} of {selected} accounts. Not connected: {missing}. Run connect again to add them.',
-          retry: 'Try again',
-          title: 'Choose accounts',
-        },
-        selectAdsAccount: {
-          alreadyConnected: 'Already connected',
-          back: 'Go back',
-          cancel: 'Cancel',
-          confirm: 'Connect account',
-          confirmError: 'Failed to connect this account. Please try again.',
-          confirming: 'Connecting…',
-          description:
-            'Google shared more than one Google Ads account with Genfeed. Pick the account this brand should read campaigns from. Manager accounts group other accounts and have no campaigns of their own, so their client accounts are listed instead.',
-          empty: 'No Google Ads accounts were found for this Google login.',
-          error: 'Failed to load accounts. Please try again.',
-          loading: 'Loading accounts…',
-          managerBadge: 'Manager',
-          ownAccounts: 'Your accounts',
-          retry: 'Try again',
-          title: 'Choose an ads account',
-        },
-        selectLocation: {
-          alreadyConnected: 'Already connected',
-          back: 'Go back',
-          cancel: 'Cancel',
-          confirm:
-            '{count, plural, =0 {Connect locations} one {Connect # location} other {Connect # locations}}',
-          confirmError: 'Failed to connect these locations. Please try again.',
-          confirming: 'Connecting…',
-          continue: 'Continue',
-          description:
-            'Google shared more than one business location with Genfeed. Tick every location this brand should post to. Each one connects as its own channel.',
-          empty: 'No locations were found.',
-          error: 'Failed to load locations. Please try again.',
-          limit: 'Connect up to {max} locations at a time.',
-          limitReached:
-            '{max} locations selected, the most one connect can add. Untick one to choose another.',
-          loading: 'Loading locations…',
-          partial:
-            'Connected {connected} of {selected} locations. Not connected: {missing}. Run connect again to add them.',
-          retry: 'Try again',
-          title: 'Choose locations',
-        },
-        selectPage: {
-          alreadyConnected: 'Already connected',
-          back: 'Go back',
-          cancel: 'Cancel',
-          confirm:
-            '{count, plural, =0 {Connect Pages} one {Connect # Page} other {Connect # Pages}}',
-          confirmError: 'Failed to connect these Pages. Please try again.',
-          confirming: 'Connecting…',
-          continue: 'Continue',
-          description:
-            'Facebook shared more than one Page with Genfeed. Tick every Page this brand should post to. Each one connects as its own channel.',
-          empty: 'No Pages were found.',
-          error: 'Failed to load Pages. Please try again.',
-          limit: 'Connect up to {max} Pages at a time.',
-          limitReached:
-            '{max} Pages selected, the most one connect can add. Untick one to choose another.',
-          loading: 'Loading Pages…',
-          partial:
-            'Connected {connected} of {selected} Pages. Not connected: {missing}. Run connect again to add them.',
-          retry: 'Try again',
-          title: 'Choose Pages',
-        },
-      },
-    },
     libraryCanvas: {
       fit: 'Fit',
       fitBoard: 'Fit board',
@@ -374,6 +322,7 @@ const UI_TEST_MESSAGES = {
       retry: 'Retry',
       retryAriaLabel: 'Retry generation',
       moveToTrash: 'Move to Trash',
+      restore: 'Restore',
     },
     modelProviderContract: {
       discoveredAtLabel: 'Discovered:',
@@ -428,13 +377,9 @@ const UI_TEST_MESSAGES = {
         'This model sizes the video from your source image, so the result follows that image and may not match the ratio you pick.',
       aspectRatio: 'Aspect ratio',
       auto: 'Auto',
-      autoModeTooltip: 'Auto: Genfeed picks the model and settings',
-      advancedModeTooltip: 'Advanced: choose the model and settings',
       modeDraft: 'Draft',
-      modeDraftCredits: '{credits, plural, one {# credit} other {# credits}}',
       modeEdit: 'Edit',
       resetToAgent: 'Reset {field}',
-      setupModeSwitch: 'Setup mode: {mode}',
       moreSetup: 'More setup',
       brand: 'Brand',
       addLogo: 'Add logo',
@@ -445,7 +390,6 @@ const UI_TEST_MESSAGES = {
       brandVoice: 'Brand voice',
       configureSection: 'Configure {section}',
       current: 'Current',
-      legacy: 'Legacy',
       customize: 'Customize',
       customizeSetup: 'Customize setup',
       deletePreset: 'Delete preset {label}',
@@ -453,8 +397,6 @@ const UI_TEST_MESSAGES = {
       durationSeconds: '{seconds}s',
       editField: 'Edit {field}',
       generationControls: 'Generation controls',
-      advancedMode: 'Advanced',
-      advancedModeDescription: 'Choose the model yourself instead of Auto.',
       identityRetryAria: 'Retry HeyGen identities',
       generationType: 'Generation type',
       generationTypeTrigger: 'Generation type: {type}',
@@ -466,7 +408,6 @@ const UI_TEST_MESSAGES = {
       model: 'Model',
       noMatches: 'No matches',
       noMatchingFields: 'No matching fields',
-      noModels: 'No models found',
       noPresets: 'No saved presets yet.',
       off: 'Off',
       on: 'On',
@@ -478,13 +419,9 @@ const UI_TEST_MESSAGES = {
       promptEnhance: 'Prompt enhance',
       promptTools: 'Prompt tools',
       resetToDefaults: 'Reset to defaults',
-      resetModel: 'Reset model to agent',
       searchField: 'Search {field}',
       searchFieldPlaceholder: 'Search {field}…',
       searchFields: 'Search fields…',
-      autoHint: 'Genfeed picks the best model and settings',
-      searchModels: 'Search models',
-      searchModelsPlaceholder: 'Search models…',
       savedPresets: 'Saved',
       searchSetupFields: 'Search setup fields',
       style: 'Style',
@@ -550,19 +487,78 @@ const UI_TEST_MESSAGES = {
     },
   },
   ui: {
-    modelSelector: {
-      clear: 'Clear',
-      clearFilters: 'Clear filters',
-      clearSearch: 'Clear search',
-      clearSelectionAria: 'Clear selected models',
-      noModelsAvailable: 'No models available',
-      noModelsFound: 'No models found',
-      searchPlaceholder: 'Search models…',
-      selectedCount: '{count} selected',
+    promptBarSubmitSlot: {
+      voiceInput:
+        'Voice input: 1 credit per {seconds} seconds, up to {minutes} minutes',
     },
-    modelSelectorFilters: {
-      capabilities: 'Model capabilities',
-      categories: 'Model categories',
+    creditsStatus: { lowLabel: 'Usage running low' },
+    usageBar: {
+      available: 'Usage available',
+      extraUsage: 'Extra usage available',
+      left: '{percent}% left',
+      resets: 'Resets',
+      used: '{percent}% used',
+    },
+    assetLabel: { untitled: 'Untitled asset' },
+    usageCostNote: {
+      bounds: 'Up to {maximum} credits. Unused credits are returned.',
+      workflowEstimate:
+        'Estimated {estimate} credits. Price checked again at launch.',
+      large: 'Uses about {percent}% of your remaining usage',
+      notEnough: 'Not enough usage left',
+    },
+    modelChoice: {
+      auto: 'Auto',
+      autoDescription: 'Genfeed matches each request to the right choice.',
+      brandModels: 'Brand models',
+      choices: {
+        article: {
+          draft: 'Fast and cheap, for trying angles.',
+          finished: 'Best writing, ready to publish.',
+        },
+        image: {
+          draft: 'Fast and cheap, for trying ideas.',
+          hd: 'Sharp and finished, ready to publish.',
+          portrait: 'Natural faces and skin.',
+          product: 'Keeps products, labels and text accurate.',
+        },
+        video: {
+          cinematic: 'Film-like light and camera moves.',
+          draft: 'Fast and cheap, for trying ideas.',
+          hd: 'Sharp and finished, ready to publish.',
+        },
+      },
+      choose: 'Choose a result',
+      conversationScope: 'Your pick applies to this conversation.',
+      description:
+        'Pick the result. Genfeed keeps the best model behind each choice.',
+      done: 'Done',
+      favorites: 'Favorites',
+      groupAria: 'Result',
+      moreModels: 'More models',
+      names: {
+        cinematic: 'Cinematic',
+        draft: 'Draft',
+        finished: 'Finished',
+        hd: 'HD',
+        portrait: 'Portrait',
+        product: 'Product',
+      },
+      noModels: 'No models found',
+      now: 'Now {model}',
+      recommended: 'Recommended',
+      reset: 'Reset to default',
+      searchPlaceholder: 'Search models…',
+      specificModel: 'Use a specific model',
+      specificModelHint:
+        'A specific model stays the same when Genfeed updates the choices.',
+      specificModelSelected: 'Specific model: {model}',
+      title: {
+        article: 'What kind of article?',
+        image: 'What kind of image?',
+        other: 'Choose a model',
+        video: 'What kind of video?',
+      },
     },
     viewMenu: {
       label: 'View',
@@ -914,7 +910,8 @@ const UI_TEST_MESSAGES = {
       splitIntoThreadHelp:
         'Publishes to X as a linked thread, split into posts of 280 characters or fewer.',
       threadCount: '{count} posts in this thread',
-      longPostHelp: 'Over 280 characters, X publishes this as a long post.',
+      longPostsUnavailable:
+        'This X account does not have long posts, so X will probably refuse this post. Your text is kept as written.',
       linkCostHelp:
         'A link in an X post uses more credits to publish than a post without one.',
       titleOptional: 'Title',
@@ -1102,6 +1099,90 @@ const UI_TEST_MESSAGES = {
     },
   },
   pages: {
+    oauth: {
+      platformCallback: {
+        selectAccount: {
+          alreadyConnected: 'Already connected',
+          back: 'Go back',
+          cancel: 'Cancel',
+          confirm:
+            '{count, plural, =0 {Connect accounts} one {Connect # account} other {Connect # accounts}}',
+          confirmError: 'Failed to connect these accounts. Please try again.',
+          confirming: 'Connecting…',
+          continue: 'Continue',
+          description:
+            'Meta shared more than one account with Genfeed. Tick every account this brand should use. Each one connects as its own account.',
+          empty: 'No eligible accounts were found.',
+          error: 'Failed to load accounts. Please try again.',
+          loading: 'Loading accounts…',
+          partial:
+            'Connected {connected} of {selected} accounts. Not connected: {missing}. Run connect again to add them.',
+          retry: 'Try again',
+          title: 'Choose accounts',
+        },
+        selectAdsAccount: {
+          alreadyConnected: 'Already connected',
+          back: 'Go back',
+          cancel: 'Cancel',
+          confirm: 'Connect account',
+          confirmError: 'Failed to connect this account. Please try again.',
+          confirming: 'Connecting…',
+          description:
+            'Google shared more than one Google Ads account with Genfeed. Pick the account this brand should read campaigns from. Manager accounts group other accounts and have no campaigns of their own, so their client accounts are listed instead.',
+          empty: 'No Google Ads accounts were found for this Google login.',
+          error: 'Failed to load accounts. Please try again.',
+          loading: 'Loading accounts…',
+          managerBadge: 'Manager',
+          ownAccounts: 'Your accounts',
+          retry: 'Try again',
+          title: 'Choose an ads account',
+        },
+        selectLocation: {
+          alreadyConnected: 'Already connected',
+          back: 'Go back',
+          cancel: 'Cancel',
+          confirm:
+            '{count, plural, =0 {Connect locations} one {Connect # location} other {Connect # locations}}',
+          confirmError: 'Failed to connect these locations. Please try again.',
+          confirming: 'Connecting…',
+          continue: 'Continue',
+          description:
+            'Google shared more than one business location with Genfeed. Tick every location this brand should post to. Each one connects as its own channel.',
+          empty: 'No locations were found.',
+          error: 'Failed to load locations. Please try again.',
+          limit: 'Connect up to {max} locations at a time.',
+          limitReached:
+            '{max} locations selected, the most one connect can add. Untick one to choose another.',
+          loading: 'Loading locations…',
+          partial:
+            'Connected {connected} of {selected} locations. Not connected: {missing}. Run connect again to add them.',
+          retry: 'Try again',
+          title: 'Choose locations',
+        },
+        selectPage: {
+          alreadyConnected: 'Already connected',
+          back: 'Go back',
+          cancel: 'Cancel',
+          confirm:
+            '{count, plural, =0 {Connect Pages} one {Connect # Page} other {Connect # Pages}}',
+          confirmError: 'Failed to connect these Pages. Please try again.',
+          confirming: 'Connecting…',
+          continue: 'Continue',
+          description:
+            'Facebook shared more than one Page with Genfeed. Tick every Page this brand should post to. Each one connects as its own channel.',
+          empty: 'No Pages were found.',
+          error: 'Failed to load Pages. Please try again.',
+          limit: 'Connect up to {max} Pages at a time.',
+          limitReached:
+            '{max} Pages selected, the most one connect can add. Untick one to choose another.',
+          loading: 'Loading Pages…',
+          partial:
+            'Connected {connected} of {selected} Pages. Not connected: {missing}. Run connect again to add them.',
+          retry: 'Try again',
+          title: 'Choose Pages',
+        },
+      },
+    },
     posts: {
       detail: {
         threadFooter: {
@@ -1124,6 +1205,7 @@ const UI_TEST_MESSAGES = {
     },
     library: {
       emptyOpenPlayground: 'Open Playground',
+      emptyTrash: 'Trash is empty',
       scrollTable: 'Scroll table horizontally',
       recovery: {
         actions: {
@@ -1210,6 +1292,7 @@ const UI_TEST_MESSAGES = {
           tags: 'Tags',
           type: 'Type',
         },
+        openVideoWithSound: 'Open {label} to play it with sound',
       },
       stack: {
         count: 'Carousel of {count} images',
@@ -1234,6 +1317,7 @@ const UI_TEST_MESSAGES = {
         modelUnavailable: 'This 3D model could not be loaded.',
         openPreview: 'Open full-size preview',
         origin: 'Origin',
+        originallyFrom: 'Which was made from',
         prompt: 'Prompt',
         provider: 'Provider',
         showFullPrompt: 'Show full prompt',

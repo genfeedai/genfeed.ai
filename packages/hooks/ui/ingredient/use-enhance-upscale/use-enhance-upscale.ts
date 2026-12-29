@@ -11,7 +11,6 @@ import {
   isImageIngredient,
   isVideoIngredient,
 } from '@genfeedai/utils/media/ingredient-type.util';
-import { formatNumberWithCommas } from '@helpers/formatting/format/format.helper';
 import { useElements } from '@hooks/data/elements/use-elements/use-elements';
 import {
   getUpscaleAdmission,
@@ -302,10 +301,8 @@ export function useEnhanceUpscale({
       };
       upscaleOwner.current = owner.current.epoch;
       if (isImage) {
-        // Nothing to choose for an image: say what it costs and start.
-        notificationsService.info(
-          `Upscaling image with Topaz AI for ${formatNumberWithCommas(confirmation.cost)} credits.`,
-        );
+        // Nothing to choose for an image: say it started.
+        notificationsService.info('Upscaling image.');
         await performUpscale(confirmation, owner.current.epoch);
         return;
       }
@@ -441,9 +438,7 @@ export function useEnhanceUpscale({
         ingredient: { ...ingredient },
         modelKey: topazModel.key as string,
       };
-      notificationsService.info(
-        `Enhancing ${isVideo ? 'video' : 'image'} with Topaz AI for ${formatNumberWithCommas(cost)} credits.`,
-      );
+      notificationsService.info(`Enhancing ${isVideo ? 'video' : 'image'}.`);
       await performEnhance(confirmation, owner.current.epoch);
     },
     [

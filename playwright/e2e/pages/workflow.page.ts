@@ -52,6 +52,7 @@ export class WorkflowPage {
   // Toolbar
   readonly saveButton: Locator;
   readonly runButton: Locator;
+  readonly runQuestion: Locator;
   readonly undoButton: Locator;
   readonly redoButton: Locator;
 
@@ -161,6 +162,7 @@ export class WorkflowPage {
         ' button[aria-label*="save" i]',
     );
     this.runButton = page.getByTestId('workflow-editor-run');
+    this.runQuestion = page.getByRole('dialog', { name: 'Run now?' });
     this.undoButton = page.locator(
       '[data-testid="undo-button"],' + ' button[aria-label*="undo" i]',
     );
@@ -275,7 +277,7 @@ export class WorkflowPage {
   }
 
   async gotoExecutions(): Promise<void> {
-    await this.page.goto(this.runsPath);
+    await this.page.goto(`${this.runsPath}?view=runs`);
     await this.waitForPageLoad();
   }
 
@@ -340,6 +342,13 @@ export class WorkflowPage {
   async clickRun(): Promise<void> {
     await expect(this.canvas).toBeVisible();
     await this.runButton.click();
+  }
+
+  async confirmRun(): Promise<void> {
+    await this.runQuestion
+      .getByRole('button', { exact: true, name: 'Run' })
+      .click();
+    await expect(this.runQuestion).toBeHidden();
   }
 
   async clickUndo(): Promise<void> {

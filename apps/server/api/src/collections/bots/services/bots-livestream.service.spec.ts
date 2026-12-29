@@ -18,10 +18,11 @@ describe('BotsLivestreamService', () => {
     log: vi.fn(),
     warn: vi.fn(),
   };
-  const replicateService = {};
+  const speechToText = { transcribeUrl: vi.fn() };
   const runtimeService = {
     buildContextAwareQuestion: vi.fn(),
     getDeliveryEligibility: vi.fn(),
+    resolveContextState: vi.fn(() => ({})),
   };
 
   let service: BotsLivestreamService;
@@ -45,9 +46,40 @@ describe('BotsLivestreamService', () => {
       prisma as never,
       deliveryService as never,
       loggerService as never,
-      replicateService as never,
+      speechToText as never,
       runtimeService as never,
     );
+  });
+
+  it('transcribes linked host audio at the shared price, for the bot owner', async () => {
+    speechToText.transcribeUrl.mockResolvedValue({ text: 'Welcome back' });
+
+    await service.ingestTranscriptChunk(
+      {
+        ...botRow('bot-1'),
+        brandId: 'brand-1',
+        userId: 'user-1',
+      } as never,
+      { audioUrl: 'https://cdn.example.com/host.mp3', language: 'en' },
+    );
+
+    expect(speechToText.transcribeUrl).toHaveBeenCalledWith(
+      'https://cdn.example.com/host.mp3',
+      expect.objectContaining({
+        brandId: 'brand-1',
+        language: 'en',
+        organizationId: 'org-1',
+        userId: 'user-1',
+      }),
+    );
+  });
+
+  it('never prices host speech that arrives as text', async () => {
+    await service.ingestTranscriptChunk(botRow('bot-1') as never, {
+      text: 'Welcome back',
+    });
+
+    expect(speechToText.transcribeUrl).not.toHaveBeenCalled();
   });
 
   it('processes only active livestream sessions for the workflow organization', async () => {
@@ -64,12 +96,19 @@ describe('BotsLivestreamService', () => {
       }),
     ]);
     prisma.bot.findFirst.mockResolvedValue(botRow('bot-1'));
+    prisma.livestreamBotSession.findFirst.mockResolvedValue(
+      sessionRow('session-1', {
+        botId: 'bot-1',
+        organizationId: 'org-1',
+        status: 'active',
+      }),
+    );
 
     const sessions =
       await service.discoverActiveSessionsForOrganization('org-1');
     const session = sessions[0];
     if (!session) throw new Error('Expected an active session');
-    const result = await service.loadActiveSessionContext('org-1', session);
+    const result = await service.loadActiveSessionContext('org-1', session.id);
 
     expect(prisma.livestreamBotSession.findMany).toHaveBeenCalledWith({
       where: { isDeleted: false, organizationId: 'org-1' },
@@ -95,19 +134,26 @@ describe('BotsLivestreamService', () => {
       }),
     ]);
     prisma.bot.findFirst.mockResolvedValue(null);
+    prisma.livestreamBotSession.findFirst.mockResolvedValue(
+      sessionRow('session-1', {
+        botId: 'missing-bot',
+        organizationId: 'org-1',
+        status: 'active',
+      }),
+    );
 
     const [session] =
       await service.discoverActiveSessionsForOrganization('org-1');
     if (!session) throw new Error('Expected an active session');
-    const result = await service.loadActiveSessionContext('org-1', session);
+    const result = await service.loadActiveSessionContext('org-1', session.id);
 
     expect(result).toMatchObject({ sessionId: 'session-1', status: 'skipped' });
   });
 
-  it('discovers only eligible delivery targets for one loaded session', () => {
+  it('discovers only eligible delivery targets for one loaded session', async () => {
     runtimeService.getDeliveryEligibility.mockReturnValue({ allowed: true });
-    const result = service.discoverActiveSessionTargets({
-      bot: botRow('bot-1', {
+    prisma.bot.findFirst.mockResolvedValue(
+      botRow('bot-1', {
         targets: [
           {
             channelId: 'channel-1',
@@ -121,16 +167,69 @@ describe('BotsLivestreamService', () => {
           },
         ],
       }),
-      session: sessionRow('session-1', {
+    );
+    prisma.livestreamBotSession.findFirst.mockResolvedValue(
+      sessionRow('session-1', {
         botId: 'bot-1',
         organizationId: 'org-1',
         status: 'active',
       }),
+    );
+    const result = await service.discoverActiveSessionTargets('org-1', {
+      sessionId: 'session-1',
       status: 'loaded',
     });
 
     expect(result.items).toHaveLength(1);
     expect(result.baseInput).toMatchObject({ sessionId: 'session-1' });
+  });
+
+  it('posts automatically to Twitch and never to YouTube', async () => {
+    runtimeService.getDeliveryEligibility.mockReturnValue({ allowed: true });
+    const youtube = {
+      channelId: 'youtube-1',
+      credentialId: 'credential-1',
+      isEnabled: true,
+      platform: BotPlatform.YOUTUBE,
+    };
+    const twitch = {
+      channelId: 'twitch-1',
+      credentialId: 'credential-2',
+      isEnabled: true,
+      platform: BotPlatform.TWITCH,
+    };
+    prisma.bot.findFirst.mockResolvedValue(
+      botRow('bot-1', { targets: [youtube, twitch] }),
+    );
+    const session = sessionRow('session-1', {
+      botId: 'bot-1',
+      organizationId: 'org-1',
+      status: 'active',
+    });
+    prisma.livestreamBotSession.findFirst.mockResolvedValue(session);
+    prisma.livestreamBotSession.update.mockResolvedValue(session);
+    deliveryService.deliverMessage.mockResolvedValue({});
+
+    const discovered = await service.discoverActiveSessionTargets('org-1', {
+      sessionId: 'session-1',
+      status: 'loaded',
+    });
+    expect(discovered.items).toEqual([twitch]);
+
+    // The delivery step can run without the discovery before it.
+    await expect(
+      service.deliverActiveSessionTarget('org-1', {
+        item: youtube,
+        sessionId: 'session-1',
+      }),
+    ).resolves.toMatchObject({ status: 'skipped' });
+    expect(deliveryService.deliverMessage).not.toHaveBeenCalled();
+    await expect(
+      service.deliverActiveSessionTarget('org-1', {
+        item: twitch,
+        sessionId: 'session-1',
+      }),
+    ).resolves.toMatchObject({ status: 'processed' });
   });
 
   it('returns no work when the organization has no active sessions', async () => {
@@ -146,6 +245,53 @@ describe('BotsLivestreamService', () => {
 
     expect(prisma.bot.findFirst).not.toHaveBeenCalled();
     expect(result).toEqual([]);
+  });
+
+  it('leaves out a session that started more than a day ago', async () => {
+    const startedHoursAgo = (id: string, hours: number) =>
+      sessionRow(id, {
+        botId: 'bot-1',
+        organizationId: 'org-1',
+        startedAt: new Date(Date.now() - hours * 60 * 60 * 1000).toISOString(),
+        status: 'active',
+      });
+    prisma.livestreamBotSession.findMany.mockResolvedValue([
+      startedHoursAgo('abandoned', 25),
+      startedHoursAgo('live', 23),
+    ]);
+
+    const sessions =
+      await service.discoverActiveSessionsForOrganization('org-1');
+
+    expect(sessions.map((session) => session.id)).toEqual(['live']);
+  });
+
+  it('keeps an old session in service once someone resumes it', async () => {
+    prisma.livestreamBotSession.findFirst.mockResolvedValue(
+      sessionRow('session-1', {
+        botId: 'bot-1',
+        organizationId: 'org-1',
+        startedAt: new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString(),
+        status: 'paused',
+      }),
+    );
+    prisma.livestreamBotSession.update.mockImplementation(
+      async ({ data }: { data: Record<string, unknown> }) => ({
+        ...sessionRow('session-1', {
+          botId: 'bot-1',
+          organizationId: 'org-1',
+          status: 'paused',
+        }),
+        ...data,
+      }),
+    );
+
+    const resumed = await service.resumeSession(botRow('bot-1') as never);
+    prisma.livestreamBotSession.findMany.mockResolvedValue([resumed]);
+    const sessions =
+      await service.discoverActiveSessionsForOrganization('org-1');
+
+    expect(sessions.map((session) => session.id)).toEqual(['session-1']);
   });
 
   it('fails closed when creating a session without organizationId', async () => {
@@ -179,6 +325,7 @@ function sessionRow(
   data: {
     botId: string;
     organizationId: string;
+    startedAt?: string;
     status: string;
   },
 ): Record<string, unknown> {

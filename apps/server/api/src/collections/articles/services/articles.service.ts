@@ -79,6 +79,7 @@ import { OrganizationSettingsService } from '@api/collections/organization-setti
 import { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
 import { UsersService } from '@api/collections/users/services/users.service';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
+import { holdToRunBrand } from '@api/collections/workflows/utils/run-brand-action.util';
 import { toWorkflowInputDocument } from '@api/collections/workflows/utils/workflow-input-document.util';
 import { CacheInvalidationService } from '@api/common/services/cache-invalidation.service';
 import { DEFAULT_MINI_TEXT_MODEL } from '@api/constants/default-mini-text-model.constant';
@@ -176,7 +177,7 @@ export class ArticlesService
     const runner = this.requireWorkflowRunner();
     runner.registerAction(
       ARTICLE_LOAD_GENERATION_ACTION_ID,
-      async ({ context, input }) => {
+      holdToRunBrand(this.prisma, async ({ context, input }) => {
         const dto = readArticleGenerationInput(input.dto);
         const brandId = requiredString(input.brandId, 'brandId');
         const modelConfig = await this.resolveArticleCycleModelConfig(
@@ -191,7 +192,7 @@ export class ArticlesService
           brandId,
           modelConfig,
         );
-      },
+      }),
     );
     runner.registerAction(ARTICLE_GENERATE_DRAFTS_ACTION_ID, (request) =>
       this.requireArticlesContentService().generateDrafts(
@@ -455,7 +456,6 @@ export class ArticlesService
             organizationId,
             publishedAtFromDto: updateArticleDto.publishedAt,
             updateData,
-            userId,
           },
         );
       }
@@ -771,7 +771,7 @@ export class ArticlesService
   ): Promise<ArticleExistingReviewContext> {
     const article = await this.findOne({
       id: articleId,
-      OR: [{ userId }, { organizationId }],
+      organizationId,
     });
 
     if (!article) {
@@ -819,8 +819,14 @@ export class ArticlesService
         explicit: generationModelOverride,
         organizationId,
       }),
-      reviewModel: settings?.defaultModelReview || DEFAULT_MINI_TEXT_MODEL,
-      updateModel: settings?.defaultModelUpdate || DEFAULT_MINI_TEXT_MODEL,
+      reviewModel:
+        (await this.textTaskModel.writingModelKey(
+          settings?.defaultModelReview,
+        )) || DEFAULT_MINI_TEXT_MODEL,
+      updateModel:
+        (await this.textTaskModel.writingModelKey(
+          settings?.defaultModelUpdate,
+        )) || DEFAULT_MINI_TEXT_MODEL,
     };
   }
 
@@ -871,9 +877,7 @@ export class ArticlesService
    */
   async convertToTwitterThread(
     articleId: string,
-    userId: string,
     organizationId: string,
-    _brandId: string,
   ): Promise<TwitterThreadResponse> {
     if (!this.articlesContentService) {
       throw new Error('ArticlesContentService not available');
@@ -881,7 +885,7 @@ export class ArticlesService
 
     const article = await this.findOne({
       id: articleId,
-      OR: [{ userId }, { organizationId }],
+      organizationId,
     });
 
     if (!article) {
@@ -897,14 +901,11 @@ export class ArticlesService
   /** Analyze article virality potential using AI */
   analyzeVirality(
     articleId: string,
-    userId: string,
     organizationId: string,
-    _brandId: string,
     byokApiKeyOverride?: string,
   ): Promise<ViralityAnalysisResponse> {
     return this.articleInsightsService.analyzeVirality(
       articleId,
-      userId,
       organizationId,
       (criteria) => this.findOne(criteria),
       (id, updates) => this.patch(id, updates),

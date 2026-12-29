@@ -39,6 +39,8 @@ const FETCHED_NOW =
 
 const DISCORD_CARD =
   'The grant goes into a Discord card, which copies the media at delivery (#7809) and never links the grant, a button or a log line.';
+const CHAT_MEDIA =
+  'The grant is the file address in one send call. Telegram downloads the file during that call and keeps its own copy; no message text, button or stored card holds the grant.';
 const POST_PROCESSING =
   "The grant goes to the bot reply and the thumbnailer. The Discord bot uploads the media with the reply; the other bot adapters fetch the URL when they post, except Slack's video link.";
 const PUBLISHER =
@@ -104,6 +106,11 @@ export const SHORT_LIVED_MEDIA_GRANT_ALLOWANCES: ShortLivedMediaGrantAllowance[]
       count: 2,
       file: 'apps/server/api/src/helpers/utils/reference/reference.util.ts',
       reason: FETCHED_NOW,
+    },
+    {
+      count: 1,
+      file: 'apps/server/api/src/services/bot-gateway/chat/bot-chat-delivery.service.ts',
+      reason: CHAT_MEDIA,
     },
     {
       count: 1,

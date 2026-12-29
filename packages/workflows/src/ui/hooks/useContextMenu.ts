@@ -1,5 +1,5 @@
 import type { WorkflowNodeData } from '@genfeedai/contracts/types';
-import { useReactFlow } from '@xyflow/react';
+import { type NodeTypes, useReactFlow } from '@xyflow/react';
 import { useCallback, useMemo, useRef } from 'react';
 import type { ContextMenuItemConfig } from '../components/context-menu';
 import {
@@ -23,7 +23,8 @@ import {
 import { useNodeActions } from './useNodeActions';
 import { usePaneActions } from './usePaneActions';
 
-export function useContextMenu() {
+/** @param nodeTypes The node components the canvas can draw. */
+export function useContextMenu(nodeTypes: NodeTypes) {
   const {
     isOpen,
     position,
@@ -94,7 +95,7 @@ export function useContextMenu() {
     (nodeIds: string[]) => {
       for (const nodeId of nodeIds) {
         const node = nodeMap.get(nodeId);
-        if (node && !node.data.locked) {
+        if (node && !node.data.isLocked) {
           toggleNodeLock(nodeId);
         }
       }
@@ -107,7 +108,7 @@ export function useContextMenu() {
     (nodeIds: string[]) => {
       for (const nodeId of nodeIds) {
         const node = nodeMap.get(nodeId);
-        if (node?.data.locked) {
+        if (node?.data.isLocked) {
           toggleNodeLock(nodeId);
         }
       }
@@ -251,7 +252,7 @@ export function useContextMenu() {
       case 'node': {
         if (!targetId) return [];
         const node = nodeMap.get(targetId);
-        const isLocked = Boolean(node?.data.locked);
+        const isLocked = Boolean(node?.data.isLocked);
         const nodeHasMediaOutput = hasMediaOutput(targetId);
         const currentColor = (node?.data as { color?: string })?.color;
         return getNodeMenuItems({
@@ -281,6 +282,7 @@ export function useContextMenu() {
       case 'pane':
         return getPaneMenuItems({
           hasClipboard: !!clipboard,
+          nodeTypes,
           onAddNode: handlers.addNodeAtPosition,
           onAutoLayout: () => handlers.autoLayout('LR'),
           onFitView: handlers.fitView,
@@ -311,6 +313,7 @@ export function useContextMenu() {
     targetId,
     targetIds,
     nodeMap,
+    nodeTypes,
     position,
     clipboard,
     lockNodes,

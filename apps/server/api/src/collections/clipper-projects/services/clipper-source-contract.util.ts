@@ -5,8 +5,6 @@ import {
   type ClipperSourceContract,
 } from '@genfeedai/contracts/interfaces';
 
-const NODES_FAILED_PREFIX_PATTERN = /^Nodes failed: [\w.-]+: /;
-
 export const DEFAULT_CLIP_SOURCE_MAX_RETRIES = 3;
 
 export function buildYoutubeSource(
@@ -38,12 +36,4 @@ export function withClipperSourceJobId(
 
 export function hashSource(value: string): string {
   return `sha256:${createHash('sha256').update(value).digest('hex')}`;
-}
-
-/**
- * A failed workflow graph reports `Nodes failed: <node>: <reason>`. The node
- * id is an internal step name; the creator sees only the reason.
- */
-export function toClipFailureMessage(workflowError: string): string {
-  return workflowError.replace(NODES_FAILED_PREFIX_PATTERN, '');
 }

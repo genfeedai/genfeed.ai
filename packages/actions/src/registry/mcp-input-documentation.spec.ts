@@ -201,19 +201,15 @@ describe('MCP input documentation', () => {
       'local merge is free',
     );
     expect(
-      tool('get_generation_catalog').inputSchema.properties.action,
-    ).toMatchObject({
-      description: expect.stringContaining(
-        'never charges or authorizes generation',
+      JSON.stringify(
+        tool('get_generation_catalog').inputSchema.properties.input,
       ),
-    });
+    ).toContain('never charges or authorizes generation');
     expect(
-      tool('get_generation_catalog').inputSchema.properties.action,
-    ).toMatchObject({
-      description: expect.stringContaining(
-        'balance null = unreadable wallet, 0 = empty',
+      JSON.stringify(
+        tool('get_generation_catalog').inputSchema.properties.input,
       ),
-    });
+    ).toContain('balance null = unreadable wallet, 0 = empty');
     expect(tool('resolve_approval').description).toContain('Owners/admins');
     expect(original('control_scheduled_release').description).toContain(
       'publish-now, resume and reopen with scheduledDate: first call changes nothing',
@@ -222,6 +218,27 @@ describe('MCP input documentation', () => {
       'Live-content changes may update public posts',
     );
   });
+});
+
+it('tells MCP callers how to price Auto and leaves the video edit model to the router', () => {
+  const tools = toMcpTools(getToolsForSurface('mcp'));
+  const named = (name: string) => tools.find((entry) => entry.name === name);
+
+  expect(
+    named('get_generation_catalog')?.inputSchema.properties.input,
+  ).toMatchObject({
+    anyOf: expect.arrayContaining([
+      expect.objectContaining({
+        properties: expect.objectContaining({
+          hasImageInput: expect.objectContaining({ type: 'boolean' }),
+          speech: expect.objectContaining({ type: 'string' }),
+        }),
+      }),
+    ]),
+  });
+  expect(named('generate_media')?.description).toContain(
+    'sourceVideoId edits that owned Library video',
+  );
 });
 
 it.each([

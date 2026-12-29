@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest';
 describe('agent-publish-target.util', () => {
   it('builds one proposal per connected credential with effective settings', () => {
     const proposals = buildAgentPublishTargetProposals({
-      caption: 'Ship this now',
+      resolveCaption: () => 'Ship this now',
       credentials: [
         { id: 'cred-linkedin', platform: 'LINKEDIN' },
         { id: 'cred-twitter', platform: 'twitter' },
@@ -46,7 +46,7 @@ describe('agent-publish-target.util', () => {
 
   it('carries the account avatar, handle and name so a card shows who it posts to', () => {
     const [proposal] = buildAgentPublishTargetProposals({
-      caption: 'Ship this now',
+      resolveCaption: () => 'Ship this now',
       credentials: [
         {
           externalAvatar: 'https://cdn.example/avatar.png',
@@ -70,28 +70,47 @@ describe('agent-publish-target.util', () => {
     });
   });
 
+  it('blocks only the image-only Reel in a scheduled Instagram release', () => {
+    const blockers = collectInvalidTargetBlockers({
+      media: [{ id: 'photo', kind: 'image' }],
+      publishMode: 'scheduled',
+      targets: ['reel', 'feed'].map((placement) => ({
+        credentialId: placement,
+        platform: 'instagram',
+        settings: { placement },
+      })),
+      visibility: PostVisibility.PUBLIC,
+    });
+    expect(blockers).toEqual([
+      {
+        label: 'Instagram',
+        messages: [expect.stringContaining('Add a video')],
+      },
+    ]);
+  });
+
   it('records a target-specific blocker when media is unsupported', () => {
     const proposals = buildAgentPublishTargetProposals({
-      caption: 'Launch video',
+      resolveCaption: () => 'Launch video',
       credentials: [
-        { id: 'cred-youtube', platform: CredentialPlatform.YOUTUBE },
+        { id: 'cred-beehiiv', platform: CredentialPlatform.BEEHIIV },
         { id: 'cred-linkedin', platform: CredentialPlatform.LINKEDIN },
       ],
-      defaultPlatforms: ['youtube', 'linkedin'],
+      defaultPlatforms: ['beehiiv', 'linkedin'],
       media: [{ id: 'ingredient-1', kind: 'image' }],
       publishMode: 'publish_now',
       visibility: PostVisibility.PUBLIC,
     });
 
-    const youtube = proposals.find(
-      (target) => target.platform === CredentialPlatform.YOUTUBE,
+    const beehiiv = proposals.find(
+      (target) => target.platform === CredentialPlatform.BEEHIIV,
     );
     const linkedin = proposals.find(
       (target) => target.platform === CredentialPlatform.LINKEDIN,
     );
 
-    expect(youtube?.blockers.map((blocker) => blocker.message)).toEqual(
-      expect.arrayContaining(['YouTube does not support image media.']),
+    expect(beehiiv?.blockers.map((blocker) => blocker.message)).toEqual(
+      expect.arrayContaining(['Beehiiv does not support image media.']),
     );
     expect(linkedin?.blockers).toEqual([]);
   });
@@ -234,4 +253,41 @@ it('preserves first-seen platform normalization without aliases', () => {
   ).toEqual(['twitter', 'x', 'linkedin']);
   expect(normalizePublishPlatforms('twitter')).toEqual([]);
   expect(normalizePublishPlatforms(null)).toEqual([]);
+});
+
+describe('long X captions in publish proposals', () => {
+  const warningsFor = (subscriptionType: string) => {
+    const [proposal] = buildAgentPublishTargetProposals({
+      resolveCaption: () => 'a'.repeat(281),
+      credentials: [
+        {
+          id: 'cred-twitter',
+          platform: 'twitter',
+          warmupSignals: {
+            twitterAuthorized: {
+              evidence: [
+                {
+                  key: 'profile-completeness-signal',
+                  value: { subscriptionType },
+                },
+              ],
+            },
+          },
+        },
+      ],
+      defaultPlatforms: ['twitter'],
+      media: [],
+      publishMode: 'publish_now',
+      visibility: PostVisibility.PUBLIC,
+    });
+    return JSON.stringify(proposal);
+  };
+
+  it('warns when the account has no long posts', () => {
+    expect(warningsFor('None')).toContain('does not have long posts');
+  });
+
+  it('says nothing for a Premium account', () => {
+    expect(warningsFor('Premium')).not.toContain('long posts');
+  });
 });

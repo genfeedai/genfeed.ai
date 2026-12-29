@@ -16,6 +16,10 @@ import type {
 import { WORKFLOW_REVIEW_PREFIX } from '@mcp/ui/card-approval-proof';
 import { BriefComposer } from '@mcp/ui/card-composer';
 import {
+  GENERATION_FACT_LABELS,
+  GenerationSummary,
+} from '@mcp/ui/card-generation';
+import {
   FactValue,
   FollowUpFeedback,
   followUpLabel,
@@ -23,6 +27,9 @@ import {
   MetricList,
   StatusText,
 } from '@mcp/ui/card-parts';
+import { PostList } from '@mcp/ui/card-post-list';
+import { ReplyHint, useReplyMode } from '@mcp/ui/card-replies';
+import { replyFor } from '@mcp/ui/card-tool-calls';
 import { record, safeUrl, trustedImageUrl } from '@mcp/ui/card-urls';
 import Card from '@ui/card/Card';
 import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
@@ -218,6 +225,7 @@ export function SummaryCard({
   isActionPending,
   isSelected,
   followUpState,
+  followUps,
   onAction,
   resolvedDecision,
   when,
@@ -229,7 +237,9 @@ export function SummaryCard({
   );
   const link = safeUrl(item.url);
   const facts = (item.facts || []).filter(
-    (fact) => !hasIdentity || fact.label !== 'Handle',
+    (fact) =>
+      (!hasIdentity || fact.label !== 'Handle') &&
+      (!item.generation || !GENERATION_FACT_LABELS.has(fact.label)),
   );
   const metrics = item.metrics ?? [];
   // Scheduling and workflow reviews both use Reject.
@@ -263,7 +273,17 @@ export function SummaryCard({
   ) : item.status ? (
     <StatusText status={item.status} />
   ) : null;
-  const actions = item.actions && !resolvedDecision ? item.actions : [];
+  const isReplyMode = useReplyMode();
+  const offered = item.actions && !resolvedDecision ? item.actions : [];
+  // An approval button calls Genfeed itself, so it works everywhere.
+  const actions = isReplyMode
+    ? offered.filter((action) => action.kind === 'resolve_approval')
+    : offered;
+  const replies = isReplyMode
+    ? offered
+        .filter((action) => action.kind !== 'resolve_approval')
+        .map((action) => replyFor(action, item.composer ? '' : item.title))
+    : [];
   const issues = item.issues ?? [];
   return (
     <article className="content-card min-w-0">
@@ -272,27 +292,39 @@ export function SummaryCard({
         className="h-full"
         bodyClassName="h-full"
       >
-        <div className="flex min-w-0 items-center justify-between gap-3">
-          <SummaryIdentity
+        {item.generation ? (
+          <GenerationSummary
             bridge={bridge}
-            hasIdentity={hasIdentity}
+            followUpState={followUpState}
+            generation={item.generation}
+            isActionPending={isActionPending}
             item={item}
+            onAction={onAction}
+            renderMedia={renderMedia}
           />
-          {statusNode || (link && item.linkLabel) ? (
-            <div className="flex shrink-0 items-center gap-1">
-              {statusNode}
-              {link && item.linkLabel ? (
-                <IconAction
-                  bridge={bridge}
-                  icon={<ExternalLink aria-hidden="true" />}
-                  label={item.linkLabel}
-                  url={link}
-                />
-              ) : null}
-            </div>
-          ) : null}
-        </div>
-        {item.description && (
+        ) : (
+          <div className="flex min-w-0 items-center justify-between gap-3">
+            <SummaryIdentity
+              bridge={bridge}
+              hasIdentity={hasIdentity}
+              item={item}
+            />
+            {statusNode || (link && item.linkLabel) ? (
+              <div className="flex shrink-0 items-center gap-1">
+                {statusNode}
+                {link && item.linkLabel ? (
+                  <IconAction
+                    bridge={bridge}
+                    icon={<ExternalLink aria-hidden="true" />}
+                    label={item.linkLabel}
+                    url={link}
+                  />
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        )}
+        {item.description && !(resolvedDecision && item.isOnlyWhilePending) && (
           <Description content={item.description} bridge={bridge} />
         )}
         {item.media?.map(
@@ -344,20 +376,35 @@ export function SummaryCard({
           </ul>
         ) : null}
         {metrics.length ? <MetricList metrics={metrics} /> : null}
+        {item.posts?.length ? (
+          <PostList
+            followUps={followUps}
+            isActionPending={isActionPending}
+            onAction={onAction}
+            origins={bridge.origins}
+            posts={item.posts}
+            onResize={bridge.resize}
+            renderLink={(url, label) => (
+              <IconAction
+                bridge={bridge}
+                icon={<ExternalLink aria-hidden="true" />}
+                label={label}
+                url={url}
+              />
+            )}
+          />
+        ) : null}
         {facts.length ? (
-          <DefinitionList variant="compact" className="facts">
+          <DefinitionList
+            variant="ruled"
+            className="facts border-t border-foreground/10"
+          >
             {facts.map((fact) => (
               <div
                 key={fact.label}
-                className={
-                  fact.items?.length
-                    ? 'flex flex-col gap-1.5'
-                    : 'flex flex-wrap items-center gap-x-2 gap-y-1'
-                }
+                className="grid items-baseline gap-x-4 gap-y-1.5 py-2 last:pb-0 min-[26rem]:grid-cols-[8.5rem_minmax(0,1fr)]"
               >
-                <DefinitionTerm className="text-foreground/70">
-                  {fact.label}
-                </DefinitionTerm>
+                <DefinitionTerm>{fact.label}</DefinitionTerm>
                 <DefinitionDetail className="min-w-0 text-sm text-foreground">
                   <FactValue fact={withTrustedAvatars(fact, bridge.origins)} />
                 </DefinitionDetail>
@@ -418,6 +465,10 @@ export function SummaryCard({
             })}
           </div>
         ) : null}
+        <ReplyHint
+          {...(item.composer ? { lead: 'Or reply:' } : {})}
+          replies={replies}
+        />
         <FollowUpFeedback state={followUpState} />
       </Card>
     </article>

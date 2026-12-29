@@ -330,6 +330,23 @@ describe('AgentThreadEngineService', () => {
       );
     });
 
+    it('reads no more events than the page asks for', async () => {
+      mockPrisma.agentThreadEvent.findMany.mockImplementationOnce(
+        async ({ take }: { take?: number }) =>
+          [1, 2, 3].map((sequence) => ({ sequence, data: {} })).slice(0, take),
+      );
+
+      const result = await service.listEvents(
+        threadId,
+        orgId,
+        undefined,
+        userId,
+        2,
+      );
+
+      expect(result.map((event) => event.sequence)).toEqual([1, 2]);
+    });
+
     it('throws BadRequestException for invalid threadId', async () => {
       await expect(
         service.listEvents('bad', orgId, undefined, userId),
@@ -728,6 +745,7 @@ describe('AgentThreadEngineService', () => {
               ...pendingRequest,
               status: 'resolved',
               answer: 'same',
+              optionIds: ['saved'],
               resolvedAt,
             },
           ],
@@ -746,6 +764,10 @@ describe('AgentThreadEngineService', () => {
       expect(resolved.resolvedAt).toBe(resolvedAt);
       expect(mockPrisma.agentThreadSnapshot.updateMany).not.toHaveBeenCalled();
       expect(append).toHaveBeenCalledOnce();
+      expect(append.mock.calls[0]?.[0].payload).toMatchObject({
+        answer: 'same',
+        optionIds: ['saved'],
+      });
     });
 
     it('throws NotFoundException when snapshot not found', async () => {

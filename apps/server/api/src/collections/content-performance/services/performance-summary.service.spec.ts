@@ -1,4 +1,11 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
+import { rowsMatchingPlatformWhere } from '@api/action-origin/youtube-rows.testing';
 import type { ServerPrisma } from '@api/server.dependencies';
+import { actionContractFor } from '@api/shared/testing/action-contract.fixture';
 import {
   DEFAULT_WORST_PERFORMER_MIN_VIEWS,
   PerformanceSummaryService,
@@ -58,6 +65,36 @@ describe('PerformanceSummaryService', () => {
     sourcePostFindMany.mockResolvedValue([]);
     queryRaw.mockResolvedValue([]);
     analyticsAggregate.mockResolvedValue({ _sum: {} });
+  });
+
+  it('passes the summary and ranked rows through the optimization contracts', async () => {
+    analyticsFindMany.mockResolvedValue([makeAnalytics()]);
+    postFindMany.mockResolvedValue([makePost()]);
+    postCount.mockResolvedValue(1);
+    sourcePostFindMany.mockResolvedValue([
+      {
+        contentType: 'video',
+        id: 'source-1',
+        metrics: { likes: 4, views: 100 },
+        platform: 'twitter',
+        publishedAt: new Date('2026-07-20T10:00:00.000Z'),
+        text: 'Imported post',
+      },
+    ]);
+
+    actionContractFor('content.optimization.summary.load').validateOutput(
+      await service.getWeeklySummary('org-1', 'brand-1'),
+    );
+    actionContractFor(
+      'content.optimization.prompt.load-context',
+    ).validateOutput({
+      performanceContext: await service.generatePerformanceContext(
+        'org-1',
+        'brand-1',
+      ),
+      topPerformers: await service.getTopPerformers('org-1', 'brand-1'),
+      worstPerformers: await service.getWorstPerformers('org-1', 'brand-1'),
+    });
   });
 
   describe('getTopPerformers', () => {
@@ -830,6 +867,19 @@ describe('PerformanceSummaryService', () => {
       expect(args.where.publishedAt.lte).toBeInstanceOf(Date);
     });
 
+    it('rates an imported X video by impressions, not video plays', async () => {
+      sourcePostFindMany.mockResolvedValue([
+        makeSourcePost({
+          metrics: { comments: 1, impressions: 80, likes: 3, views: 10 },
+          platform: 'twitter',
+        }),
+      ]);
+
+      const [item] = await service.getTopPerformers('org-1', 'brand-1', 1);
+
+      expect(item).toMatchObject({ engagementRate: 5, views: 10 });
+    });
+
     it('ranks imported posts alongside Genfeed analytics and marks their origin', async () => {
       analyticsFindMany.mockResolvedValue([
         makeAnalytics({ engagementRate: 5, postId: 'post-1' }),
@@ -962,6 +1012,75 @@ describe('PerformanceSummaryService', () => {
         'Your top hooks last week: [Imported hook line].',
       );
       expect(context).toContain('Best platform: instagram.');
+    });
+  });
+
+  describe('YouTube is available only in the Genfeed app', () => {
+    const analyticsRows = [
+      makeAnalytics({ id: 'yt', platform: 'YOUTUBE', postId: 'post-yt' }),
+      makeAnalytics({ id: 'ig', platform: 'INSTAGRAM', postId: 'post-ig' }),
+    ];
+
+    beforeEach(() => {
+      analyticsFindMany.mockImplementation(({ where }) =>
+        Promise.resolve(rowsMatchingPlatformWhere(analyticsRows, where)),
+      );
+    });
+
+    it.each(OUTSIDE_CALLERS)(
+      'ranks only non-YouTube content for %s',
+      async (_caller, context) => {
+        const items = await runWithActionOrigin(context, () =>
+          service.getTopPerformers('org-1', 'brand-1'),
+        );
+        expect(items.map((item) => item.id)).toEqual(['ig']);
+      },
+    );
+
+    it.each(IN_APP_CALLERS)(
+      'still ranks YouTube content for %s',
+      async (_caller, context) => {
+        const items = await runWithActionOrigin(context, () =>
+          service.getTopPerformers('org-1', 'brand-1'),
+        );
+        expect(items.map((item) => item.id)).toEqual(['yt', 'ig']);
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'keeps YouTube out of every section of the weekly summary for %s',
+      async (_caller, context) => {
+        await runWithActionOrigin(context, () =>
+          service.getWeeklySummary('org-1', 'brand-1'),
+        );
+
+        for (const [{ where }] of analyticsFindMany.mock.calls) {
+          expect(where.platform).toEqual({ not: 'YOUTUBE' });
+        }
+        for (const [{ where }] of sourcePostFindMany.mock.calls) {
+          expect(where.platform).toEqual({ not: 'youtube' });
+        }
+        // Posting-time SQL and the dataset size leave YouTube out as well.
+        for (const [query] of queryRaw.mock.calls) {
+          expect(query.sql).toContain(`<> 'youtube'`);
+        }
+        expect(postCount.mock.calls[0][0].where.AND).toEqual([
+          { OR: [{ platform: null }, { platform: { not: 'youtube' } }] },
+        ]);
+      },
+    );
+
+    it('does not filter the weekly summary for a caller inside the app', async () => {
+      await runWithActionOrigin(IN_APP_CALLERS[0][1], () =>
+        service.getWeeklySummary('org-1', 'brand-1'),
+      );
+
+      for (const [{ where }] of analyticsFindMany.mock.calls) {
+        expect(where.platform).toBeUndefined();
+      }
+      for (const [query] of queryRaw.mock.calls) {
+        expect(query.sql).not.toContain(`'youtube'`);
+      }
     });
   });
 });

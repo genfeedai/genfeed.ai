@@ -1,11 +1,19 @@
+import {
+  type CreditReset,
+  computePlanShares,
+  isShareActive,
+  type PlanCreditShare,
+  planSharesMetadata,
+} from '@api/collections/credits/services/plan-credit-share.util';
+import { walletLedgerWhere } from '@api/collections/credits/services/wallet-ledger-where.util';
 import type { PrismaTransactionClient } from '@api/helpers/utils/transaction/transaction.util';
-import { scopedWhere } from '@api/index';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   ActivitySource,
   CreditTransactionCategory,
   SubscriptionPlan,
 } from '@genfeedai/contracts';
+import type { Prisma } from '@genfeedai/prisma';
 import { traced } from '@libs/tracing/traced';
 
 /**
@@ -37,7 +45,8 @@ const PLAN_CREDIT_SOURCES: ReadonlySet<string> = new Set<string>([
 /** The key a reset writes on its ledger row, read back by the next reset. */
 const RETAINED_GRANTS_METADATA_KEY = 'retainedGrants';
 
-function readExpiresAt(metadata: unknown): string | undefined {
+/** The expiry a ledger row carries, as the ISO text it was written with. */
+export function readExpiresAt(metadata: unknown): string | undefined {
   if (!metadata || typeof metadata !== 'object') {
     return undefined;
   }
@@ -45,7 +54,7 @@ function readExpiresAt(metadata: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
-function isUnexpired(grant: RetainedCreditGrant, now: Date): boolean {
+export function isUnexpired(grant: RetainedCreditGrant, now: Date): boolean {
   if (!grant.expiresAt) {
     return true;
   }
@@ -98,6 +107,29 @@ export function nonPlanGrant(
   return { amount: entry.amount, ...(expiresAt ? { expiresAt } : {}) };
 }
 
+/** Takes withdrawn credits out of the grants that share their expiry. */
+function subtractWithdrawals(
+  grants: readonly RetainedCreditGrant[],
+  withdrawals: readonly RetentionLedgerEntry[],
+): RetainedCreditGrant[] {
+  return withdrawals.reduce<RetainedCreditGrant[]>(
+    (left, withdrawal) => {
+      const expiresAt = readExpiresAt(withdrawal.metadata);
+      let remaining = withdrawal.amount;
+      return left.flatMap((grant) => {
+        if (grant.expiresAt !== expiresAt) {
+          return [grant];
+        }
+        const taken = Math.min(grant.amount, remaining);
+        remaining -= taken;
+        const amount = grant.amount - taken;
+        return amount > 0 ? [{ ...grant, amount }] : [];
+      });
+    },
+    [...grants],
+  );
+}
+
 /**
  * What a plan reset keeps besides the new allocation and earned credits.
  *
@@ -108,21 +140,40 @@ export function nonPlanGrant(
  * comes off the grants that expire first.
  *
  * `priorRetained` is what the previous reset carried; `grantsSinceReset` are
- * the ledger's credit grants after it.
+ * the ledger's credit grants after it. `withdrawnSinceReset` left the wallet
+ * since then because the payment behind it was reversed; a withdrawal carries
+ * the expiry of the grant it came from.
  */
 export function computeRetainedGrants(input: {
   grantsSinceReset: readonly RetentionLedgerEntry[];
   now: Date;
   priorRetained: readonly RetainedCreditGrant[];
   unearnedBalance: number;
+  withdrawnSinceReset?: readonly RetentionLedgerEntry[];
 }): RetainedCreditGrant[] {
-  const pool = [
+  return unspentNonPlanGrants(input).filter((grant) =>
+    isUnexpired(grant, input.now),
+  );
+}
+
+/**
+ * The non-plan credits still in the balance, expired ones included: those stay
+ * spendable until the next reset drops them, and must not read as plan credits.
+ */
+function unspentNonPlanGrants(input: {
+  grantsSinceReset: readonly RetentionLedgerEntry[];
+  priorRetained: readonly RetainedCreditGrant[];
+  unearnedBalance: number;
+  withdrawnSinceReset?: readonly RetentionLedgerEntry[];
+}): RetainedCreditGrant[] {
+  const granted = [
     ...input.priorRetained,
     ...input.grantsSinceReset.flatMap((entry) => {
       const grant = nonPlanGrant(entry);
       return grant ? [grant] : [];
     }),
-  ].filter((grant) => isUnexpired(grant, input.now));
+  ];
+  const pool = subtractWithdrawals(granted, input.withdrawnSinceReset ?? []);
 
   // Spent first: the grants that expire soonest, never-expiring ones last.
   const soonestFirst = [...pool].sort((a, b) => {
@@ -146,16 +197,62 @@ export function computeRetainedGrants(input: {
   return kept;
 }
 
-export function totalRetained(grants: readonly RetainedCreditGrant[]): number {
+const CREDIT_RESET_SELECT = {
+  amount: true,
+  createdAt: true,
+  id: true,
+  metadata: true,
+  organizationId: true,
+  source: true,
+} satisfies Prisma.CreditTransactionSelect;
+
+/**
+ * The organization's own latest plan reset on its wallet. Another organization
+ * on the same billing account resets its own plan usage, never this one's.
+ */
+export const readLastReset = traced(
+  'readLastReset',
+  async (
+    client: PrismaTransactionClient | PrismaService,
+    organizationId: string,
+  ): Promise<CreditReset | null> => {
+    const ledger = await walletLedgerWhere(client, organizationId);
+    // tenant-scope-ignore: walletLedgerWhere carries isDeleted and its proven billing account, and organizationId is set on top of it
+    return await client.creditTransaction.findFirst({
+      orderBy: { createdAt: 'desc' },
+      select: CREDIT_RESET_SELECT,
+      where: {
+        ...ledger,
+        category: CreditTransactionCategory.RESET,
+        organizationId,
+      },
+    });
+  },
+);
+
+export function totalRetained(
+  grants: readonly Pick<RetainedCreditGrant, 'amount'>[],
+): number {
   return grants.reduce((sum, grant) => sum + grant.amount, 0);
 }
 
 /**
  * The non-plan credits a reset keeps, read through the reset's own
  * transaction: a top-up that commits first is seen, and one that commits later
- * conflicts with the serializable write instead of being wiped.
- * `total` is what the balance gains; `metadata` goes on the RESET ledger row so
- * the next reset carries the same grants forward with their expiry.
+ * conflicts with the serializable write instead of being wiped. The whole
+ * wallet's ledger counts, so a top-up bought by another organization on the
+ * same billing account is kept too.
+ *
+ * Plan usage is replaced for the resetting organization only. `otherShares` is
+ * the unspent usage of the other organizations on the wallet whose period is
+ * not over: it stays, on top of the new allocation.
+ *
+ * `total` is the non-plan part of what the balance keeps and `grants` the list
+ * behind it; `metadata` goes on the RESET ledger row so the next reset carries
+ * the same grants and shares forward. `expiredTotal` is what the balance drops
+ * besides the organization's own unspent plan credits. `lastReset` is the
+ * organization's reset being replaced, or null before its first one, and
+ * `ownGranted` what it granted.
  */
 export const readResetRetention = traced(
   'readResetRetention',
@@ -165,31 +262,71 @@ export const readResetRetention = traced(
     unearnedBalance: number,
     now: Date = new Date(),
   ): Promise<{
-    metadata: Record<string, RetainedCreditGrant[]>;
+    expiredTotal: number;
+    grants: RetainedCreditGrant[];
+    lastReset: CreditReset | null;
+    metadata: Record<string, unknown>;
+    otherShares: PlanCreditShare[];
+    ownGranted: number;
     total: number;
   }> => {
-    const lastReset = await client.creditTransaction.findFirst({
+    const ledger = await walletLedgerWhere(client, organizationId);
+    // tenant-scope-ignore: walletLedgerWhere carries isDeleted and the organization or its proven billing account on every branch
+    const resets = await client.creditTransaction.findMany({
+      distinct: ['organizationId'],
       orderBy: { createdAt: 'desc' },
-      select: { createdAt: true, metadata: true },
-      where: scopedWhere(organizationId, {
-        category: CreditTransactionCategory.RESET,
-      }),
+      select: CREDIT_RESET_SELECT,
+      where: { ...ledger, category: CreditTransactionCategory.RESET },
     });
-    const grants = await client.creditTransaction.findMany({
-      select: { amount: true, metadata: true, source: true },
-      where: scopedWhere(organizationId, {
-        category: CreditTransactionCategory.ADD,
-        ...(lastReset ? { createdAt: { gt: lastReset.createdAt } } : {}),
-      }),
+    const walletReset = resets[0];
+    // tenant-scope-ignore: walletLedgerWhere carries isDeleted and the organization or its proven billing account on every branch
+    const entries = await client.creditTransaction.findMany({
+      select: { amount: true, category: true, metadata: true, source: true },
+      where: {
+        ...ledger,
+        category: {
+          in: [CreditTransactionCategory.ADD, CreditTransactionCategory.EXPIRE],
+        },
+        ...(walletReset ? { createdAt: { gt: walletReset.createdAt } } : {}),
+      },
     });
-    const retained = computeRetainedGrants({
-      grantsSinceReset: grants,
-      now,
-      priorRetained: readRetainedGrants(lastReset?.metadata),
+    const unspent = unspentNonPlanGrants({
+      grantsSinceReset: entries.filter(
+        (entry) => entry.category === CreditTransactionCategory.ADD,
+      ),
+      priorRetained: readRetainedGrants(walletReset?.metadata),
       unearnedBalance,
+      withdrawnSinceReset: entries.filter(
+        (entry) => entry.category === CreditTransactionCategory.EXPIRE,
+      ),
     });
+    const retained = unspent.filter((grant) => isUnexpired(grant, now));
+
+    const shares = computePlanShares(
+      resets,
+      unearnedBalance - totalRetained(unspent),
+    );
+    const ownShare = shares.find(
+      (share) => share.organizationId === organizationId,
+    );
+    const others = shares.filter((share) => share !== ownShare);
+    const otherShares = others.filter((share) => isShareActive(share, now));
+
     return {
-      metadata: { [RETAINED_GRANTS_METADATA_KEY]: retained },
+      expiredTotal:
+        totalRetained(unspent) -
+        totalRetained(retained) +
+        totalRetained(others) -
+        totalRetained(otherShares),
+      grants: retained,
+      lastReset:
+        resets.find((reset) => reset.organizationId === organizationId) ?? null,
+      metadata: {
+        [RETAINED_GRANTS_METADATA_KEY]: retained,
+        ...planSharesMetadata(otherShares),
+      },
+      otherShares,
+      ownGranted: ownShare?.granted ?? 0,
       total: totalRetained(retained),
     };
   },

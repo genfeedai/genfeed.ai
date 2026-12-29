@@ -67,6 +67,20 @@ describe('buildSettingsSearchCatalog', () => {
     ).toBe(APP_ROUTES.SETTINGS.PROGRESS);
   });
 
+  it.each(['model picker', 'advanced'])(
+    'finds the model picker switch when someone searches for "%s"',
+    (query) => {
+      const catalog = buildSettingsSearchCatalog({
+        isEnterprise: false,
+        scope: SettingsSurface.PERSONAL,
+      });
+
+      expect(
+        filterSettingsSearchCatalog(catalog, query).map((item) => item.href),
+      ).toContain(`${APP_ROUTES.SETTINGS.PERSONAL}#model-picker`);
+    },
+  );
+
   it('keeps organization search inside organization settings', () => {
     const catalog = buildSettingsSearchCatalog({
       isEnterprise: true,
@@ -129,7 +143,7 @@ describe('resolveSettingsSearchHref', () => {
         {
           description: 'Chat Defaults',
           group: 'Account',
-          href: '/settings#chat-defaults',
+          href: '/agent?settings=personal%2Fpersonal#chat-defaults',
           id: 'personal-section:chat-defaults',
           keywords: ['model'],
           label: 'Chat Defaults',
@@ -137,7 +151,7 @@ describe('resolveSettingsSearchHref', () => {
         },
         { brandSlug: 'fud-news', orgSlug: 'demo' },
       ),
-    ).toBe('/settings#chat-defaults');
+    ).toBe('/agent?settings=personal%2Fpersonal#chat-defaults');
 
     expect(
       resolveSettingsSearchHref(
@@ -145,29 +159,29 @@ describe('resolveSettingsSearchHref', () => {
           description: 'Models',
           group: 'Organization',
           href: APP_ROUTES.SETTINGS.MODELS,
-          id: 'organization:/settings/models',
+          id: 'organization/models',
           keywords: ['models'],
           label: 'Models',
           scope: SettingsSurface.ORGANIZATION,
         },
         { brandSlug: 'fud-news', orgSlug: 'demo' },
       ),
-    ).toBe('/demo/~/settings/models');
+    ).toBe('/demo/~/agent?settings=organization%2Fmodels');
 
     expect(
       resolveSettingsSearchHref(
         {
           description: 'Brand voice',
           group: 'Brand',
-          href: '/settings/brand-kit#voice',
-          id: 'brand:/settings/brand-kit#voice',
+          href: APP_ROUTES.SETTINGS.BRAND_KIT_VOICE,
+          id: 'brand:writing-voice',
           keywords: ['voice'],
           label: 'Brand voice',
           scope: SettingsSurface.BRAND,
         },
         { brandSlug: 'fud-news', orgSlug: 'demo' },
       ),
-    ).toBe('/demo/fud-news/settings/brand-kit#voice');
+    ).toBe('/demo/fud-news/agent?settings=brand%2Fbrand-kit#voice');
   });
 
   it('returns null when org or brand context is missing', () => {
@@ -177,7 +191,7 @@ describe('resolveSettingsSearchHref', () => {
           description: 'Members',
           group: 'Organization',
           href: APP_ROUTES.SETTINGS.MEMBERS,
-          id: 'organization:/settings/members',
+          id: 'organization/members',
           keywords: [],
           label: 'Members',
           scope: SettingsSurface.ORGANIZATION,

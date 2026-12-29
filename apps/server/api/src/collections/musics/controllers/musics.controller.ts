@@ -1,9 +1,13 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { FoldersService } from '@api/collections/folders/services/folders.service';
+import { isFolderInScope } from '@api/collections/folders/utils/folder-scope.util';
+import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { MusicQueryDto } from '@api/collections/musics/dto/music-query.dto';
 import { UpdateMusicDto } from '@api/collections/musics/dto/update-music.dto';
 import type { MusicDocument } from '@api/collections/musics/schemas/music.schema';
 import { MusicsService } from '@api/collections/musics/services/musics.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { LibraryReadScopes } from '@api/helpers/decorators/scopes/library-read-scopes.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -11,6 +15,7 @@ import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
 import type { ITenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.types';
+import { brandOrUnbrandedClauses } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import { getIsSuperAdmin } from '@api/helpers/utils/auth/auth.util';
 import { CollectionFilterUtil } from '@api/helpers/utils/collection-filter/collection-filter.util';
 import { ErrorResponse } from '@api/helpers/utils/error-response/error-response.util';
@@ -23,6 +28,7 @@ import {
 } from '@api/helpers/utils/response/response.util';
 import { handleQuerySort } from '@api/helpers/utils/sort/sort.util';
 import { isEntityId } from '@api/helpers/validation/entity-id.validator';
+import { scopedWhere } from '@api/index';
 import type { AggregatePaginateResult } from '@api/shared/controllers/base-crud/base-crud.types';
 import { PopulatePatterns } from '@api/shared/utils/populate/populate.util';
 import { ApiKeyScope, IngredientCategory } from '@genfeedai/contracts';
@@ -61,9 +67,12 @@ export class MusicsController {
   constructor(
     readonly loggerService: LoggerService,
     private readonly musicsService: MusicsService,
+    private readonly foldersService: FoldersService,
+    private readonly ingredientsService: IngredientsService,
   ) {}
 
   @Get()
+  @LibraryReadScopes()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findAll(
     @Req() request: Request,
@@ -85,6 +94,7 @@ export class MusicsController {
 
   @TenantReadPolicy('selected')
   @Get(':id')
+  @LibraryReadScopes()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findOne(
     @Req() request: Request,
@@ -130,9 +140,11 @@ export class MusicsController {
       ErrorResponse.notFound('Music', id);
     }
 
+    await this.assertClientRelations(updateDto, existing, user);
+
     const data = await this.musicsService.patch(
       id,
-      this.enrichUpdateDto(updateDto, user),
+      updateDto,
       MUSIC_POPULATE_FIELDS,
     );
     if (!data) {
@@ -249,6 +261,7 @@ export class MusicsController {
             status,
             // Filter default musics by brand when brand is specified
             ...(query.brandId && isEntityId(query.brandId) ? { brandId } : {}),
+            AND: brandOrUnbrandedClauses(user),
           },
         ],
       },
@@ -283,15 +296,32 @@ export class MusicsController {
     );
   }
 
-  private enrichUpdateDto(
+  /** The folder and tags a request names must be usable by this asset. */
+  private async assertClientRelations(
     updateDto: UpdateMusicDto,
+    existing: MusicDocument,
     user: User,
-  ): UpdateMusicDto {
-    return {
-      ...updateDto,
-      brandId: updateDto.brandId ?? user.brandId,
-      organizationId: user.organizationId,
-      userId: user.userId ?? user.id,
-    };
+  ): Promise<void> {
+    const organizationId = existing.organizationId ?? user.organizationId;
+    const { folderId, tags } = updateDto;
+
+    if (folderId) {
+      const folder = await this.foldersService.findOneSelect(
+        scopedWhere(organizationId, { id: folderId }),
+        { brandId: true, isDeleted: true, organizationId: true },
+      );
+
+      if (!folder || !isFolderInScope(folder, organizationId, user.brandId)) {
+        ErrorResponse.notFound('Folder', folderId);
+      }
+    }
+
+    if (tags) {
+      await this.ingredientsService.assertClientTags(
+        tags,
+        organizationId,
+        existing.brandId,
+      );
+    }
   }
 }

@@ -165,8 +165,10 @@ describe('official X timeline prospective exposure metadata', () => {
       {
         authorId: 'member-1',
         authorUsername: 'member',
+        conversationId: '90',
         id: '99',
-        inReplyToId: null,
+        inReplyToId: 'account',
+        inReplyToPostId: '95',
         isRetweet: false,
         language: 'en',
         text: 'From a list member',
@@ -190,7 +192,16 @@ describe('official X timeline prospective exposure metadata', () => {
     expect(result).toMatchObject({
       handle: '42',
       platform: SocialSourcePlatform.TWITTER,
-      posts: [{ authorUsername: 'member', id: '99', language: 'en' }],
+      posts: [
+        {
+          authorUsername: 'member',
+          conversationId: '90',
+          id: '99',
+          inReplyToId: 'account',
+          inReplyToPostId: '95',
+          language: 'en',
+        },
+      ],
       provider: 'app-bearer',
     });
   });

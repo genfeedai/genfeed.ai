@@ -103,6 +103,32 @@ export interface IFalPriceEstimate {
   status: string;
 }
 
+/** The registry facts the Higgsfield scan reads about a model it already has. */
+export interface IHiggsfieldRegistryRow {
+  endpoint: string;
+  id: string;
+  isActive: boolean;
+  key: string;
+  lifecycle: string | null;
+  providerSyncFailureCode: string | null;
+  reviewedProviderContractVersion: string | null;
+}
+
+/** A listed model without an approved price, to be priced from estimates. */
+export interface IHiggsfieldEstimateTarget {
+  endpoint: string;
+  /** Null when the docs page states no readable input schema. */
+  inputSchema: Record<string, unknown> | null;
+  isVideo: boolean;
+  modelId: string;
+  sourceUrl: string;
+}
+
+/** Rates stored for review, or the stable code of why there are none. */
+export type HiggsfieldEstimateSyncResult =
+  | { billingUnit: string; providerCostUsd: number; status: 'priced' }
+  | { reason: string; status: 'unpriced' };
+
 /**
  * Input for creating a draft model from discovered data
  */

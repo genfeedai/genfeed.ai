@@ -56,12 +56,11 @@ class WorkflowExecutionsServiceClass {
   async list(
     params: WorkflowExecutionListQueryParams = {},
   ): Promise<IPaginatedResponse<IWorkflowExecution>> {
-    const query = new URLSearchParams();
+    const query = new URLSearchParams({ view: 'list' });
     for (const [key, value] of Object.entries(params)) {
       if (value !== undefined) query.set(key, String(value));
     }
-    const suffix = query.size > 0 ? `?${query.toString()}` : '';
-    const document = await this.request(`/workflow-executions${suffix}`);
+    const document = await this.request(`/workflow-executions?${query}`);
     return toPaginatedResponse(
       deserializeCollection<IWorkflowExecution>(document),
       document,

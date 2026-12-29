@@ -1,5 +1,6 @@
 import { ASSET_ORIGIN_GENERATION_PENDING } from '@api/collections/assets/constants/asset-origin.constant';
 import { PRISMA_ASSET_CATEGORY_BY_ROLE } from '@api/collections/brands/constants/brand-kit-assets.constant';
+import { resolveBrandLogoKeys } from '@api/collections/brands/utils/brand-logo-urls.util';
 import { MediaUrlService } from '@api/services/media-urls/media-url.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { AssetParent } from '@genfeedai/contracts';
@@ -67,7 +68,38 @@ export class OrganizationLogoService {
           this.mediaUrlService.buildUrl(objectKey),
         );
       } catch (error: unknown) {
-        this.reportUnresolvedLogo(asset.parentOrgId, asset.id, error);
+        this.reportUnresolvedLogo(
+          asset.parentOrgId,
+          { assetId: asset.id },
+          error,
+        );
+      }
+    }
+
+    return logoUrls;
+  }
+
+  /** Logos of the brands of several organizations, keyed by brand id. */
+  async resolveBrandLogoUrls(
+    brandIdsByOrganization: ReadonlyMap<string, readonly string[]>,
+  ): Promise<Map<string, string>> {
+    const logoKeys = await resolveBrandLogoKeys(
+      this.prisma,
+      brandIdsByOrganization,
+    );
+    const logoUrls = new Map<string, string>();
+
+    for (const [organizationId, brandIds] of brandIdsByOrganization) {
+      for (const brandId of brandIds) {
+        const objectKey = logoKeys.get(brandId);
+        if (!objectKey) {
+          continue;
+        }
+        try {
+          logoUrls.set(brandId, this.mediaUrlService.buildUrl(objectKey));
+        } catch (error: unknown) {
+          this.reportUnresolvedLogo(organizationId, { brandId }, error);
+        }
       }
     }
 
@@ -76,7 +108,7 @@ export class OrganizationLogoService {
 
   private reportUnresolvedLogo(
     organizationId: string,
-    assetId: string,
+    logo: { assetId: string } | { brandId: string },
     error: unknown,
   ): void {
     if (this.reportedOrganizationIds.has(organizationId)) {
@@ -85,12 +117,12 @@ export class OrganizationLogoService {
     this.reportedOrganizationIds.add(organizationId);
 
     this.loggerService.warn('Organization logo URL could not be built', {
-      assetId,
+      ...logo,
       error: error instanceof Error ? error.message : String(error),
       organizationId,
     });
     Sentry.captureException(error, {
-      extra: { assetId },
+      extra: logo,
       level: 'warning',
       tags: {
         component: 'OrganizationLogoService',

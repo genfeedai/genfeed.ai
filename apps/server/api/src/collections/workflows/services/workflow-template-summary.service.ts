@@ -1,9 +1,16 @@
 import { ModelCreditQuoteService } from '@api/collections/models/services/model-credit-quote.service';
+import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import {
   WORKFLOW_TEMPLATES,
   type WorkflowTemplate,
 } from '@api/collections/workflows/templates/workflow-templates';
+import {
+  assessWorkflowPublishing,
+  type PublishingGraph,
+  workflowEffectOf,
+} from '@api/collections/workflows/utils/workflow-publishing.util';
 import type { ModelCreditQuoteInput } from '@api/helpers/utils/credits/model-credit-quote.util';
+import type { McpDeclaredRun, McpWorkflowEffect } from '@genfeedai/actions';
 import {
   NANO_BANANA_DEFAULT_RESOLUTION,
   normalizeNanoBananaResolution,
@@ -20,14 +27,22 @@ import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
 export interface WorkflowTemplateWithEstimate extends WorkflowTemplateSummary {
+  effect: McpWorkflowEffect;
   estimate: WorkflowTemplateEstimate;
+  /** A step can change what exists, by OpenAI's destructive rule. */
+  isDestructive: boolean;
+  /** A step reaches past the workspace, by OpenAI's open-world rule. */
+  isOpenWorld: boolean;
 }
 
 /** Template read model for agents: inputs, outputs and the price of one run. */
 @Traced()
 @Injectable()
 export class WorkflowTemplateSummaryService {
-  constructor(private readonly quotes: ModelCreditQuoteService) {}
+  constructor(
+    private readonly quotes: ModelCreditQuoteService,
+    private readonly systemWorkflowRunner: SystemWorkflowRunnerService,
+  ) {}
 
   findTemplate(key: string): WorkflowTemplate | undefined {
     return Object.hasOwn(WORKFLOW_TEMPLATES, key)
@@ -89,11 +104,35 @@ export class WorkflowTemplateSummaryService {
     );
     return {
       ...summary,
+      ...(await this.readReach(template.id)),
       estimate: estimateWorkflowTemplateCredits(
         summary,
         (node) => prices.get(node.nodeId) ?? null,
       ),
     };
+  }
+
+  private async readReach(key: string): Promise<McpDeclaredRun> {
+    const graph = this.readGraph(key);
+    if (!graph)
+      return { effect: 'unknown', isDestructive: true, isOpenWorld: true };
+    const assessment = await assessWorkflowPublishing(
+      graph,
+      async (workflowId) => this.readGraph(workflowId),
+    );
+    return {
+      effect: workflowEffectOf(assessment),
+      isDestructive: assessment.isDestructive,
+      isOpenWorld: assessment.isOpenWorld,
+    };
+  }
+
+  /** The graph a run of this key uses, a system workflow first. */
+  private readGraph(key: string): PublishingGraph | undefined {
+    return (
+      this.systemWorkflowRunner.getWorkflow(key)?.definition ??
+      this.findTemplate(key)
+    );
   }
 
   /** The price the model tariff gives one output of a step; null when it is unavailable. */

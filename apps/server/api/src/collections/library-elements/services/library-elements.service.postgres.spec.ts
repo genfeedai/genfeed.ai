@@ -6,6 +6,7 @@ import {
 import { resetLibraryElementSharingForRelocation } from '@api/collections/library-elements/utils/library-element-relocation.util';
 import { PersonaGrantReadService } from '@api/collections/personas/services/persona-grant-read.service';
 import { PersonasService } from '@api/collections/personas/services/personas.service';
+import { lockPersonaHandleScope } from '@api/collections/personas/utils/persona-handle-lock.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { ValidationException } from '@api/exceptions/validation.exception';
 import {
@@ -109,6 +110,7 @@ describe.skipIf(!connectionString)(
           createMockLogger(),
           new PersonaGrantReadService(prismaService),
         ),
+        new PersonaGrantReadService(prismaService),
       );
     });
 
@@ -118,6 +120,9 @@ describe.skipIf(!connectionString)(
       }
       await prisma.libraryElement.deleteMany({
         where: { organizationId: { in: [orgA, orgB] } },
+      });
+      await prisma.personaGrant.deleteMany({
+        where: { recipientOrganizationId: orgA },
       });
       await prisma.persona.deleteMany({
         where: { organizationId: { in: [orgA, orgB] } },
@@ -312,11 +317,91 @@ describe.skipIf(!connectionString)(
       expect(again.id).not.toBe(element.id);
     });
 
+    it('clears the description with null and keeps it when omitted', async () => {
+      const element = await service.create(actor(orgA, brandA1), {
+        description: 'Warm light',
+        handle: 'described-set',
+        label: 'Described set',
+        type: LibraryElementType.LOCATION,
+      });
+
+      const renamed = await service.update(actor(orgA, brandA1), element.id, {
+        label: 'Renamed set',
+      });
+      expect(renamed.description).toBe('Warm light');
+
+      const cleared = await service.update(actor(orgA, brandA1), element.id, {
+        description: null,
+      });
+      expect(cleared.description).toBeNull();
+    });
+
+    it('checks a new handle against sharing committed while it waited for the lock', async () => {
+      const db = database();
+      const element = await service.create(actor(orgA, brandA1), {
+        handle: 'waiting-set',
+        label: 'Waiting set',
+        type: LibraryElementType.LOCATION,
+      });
+      await service.create(actor(orgA, brandA2), {
+        handle: 'taken-in-a2',
+        label: 'Second brand set',
+        type: LibraryElementType.LOCATION,
+      });
+
+      let renaming: Promise<unknown> = Promise.resolve();
+      await db.$transaction(
+        async (tx) => {
+          await lockPersonaHandleScope(tx, orgA);
+          renaming = service
+            .update(actor(orgA, brandA1), element.id, { handle: 'taken-in-a2' })
+            .catch((error: unknown) => error);
+          await vi.waitFor(
+            async () => {
+              const waiting = await db.$queryRaw<unknown[]>`
+                SELECT 1 FROM pg_locks
+                WHERE locktype = 'advisory' AND NOT granted
+                  AND database = (
+                    SELECT oid FROM pg_database
+                    WHERE datname = current_database()
+                  )`;
+              expect(waiting).toHaveLength(1);
+            },
+            { interval: 20, timeout: 10_000 },
+          );
+          await tx.libraryElement.updateMany({
+            data: { availabilityMode: PersonaAvailabilityMode.ALL_BRANDS },
+            where: { id: element.id, organizationId: orgA },
+          });
+        },
+        { timeout: 20_000 },
+      );
+
+      expect(await renaming).toBeInstanceOf(ValidationException);
+      const saved = await service.findOne(actor(orgA, brandA1), element.id);
+      expect(saved.handle).toBe('waiting-set');
+    });
+
     it('lists characters and elements together, filtered by kind', async () => {
+      await database().persona.create({
+        data: {
+          brandId: brandA1,
+          handle: 'listed-by-kind',
+          label: 'Listed character',
+          organizationId: orgA,
+          userId,
+        },
+      });
+      await service.create(actor(orgA, brandA2), {
+        handle: 'listed-by-kind',
+        label: 'Listed prop',
+        type: LibraryElementType.PROP,
+      });
+
       const all = await service.list(actor(orgA, brandA1), {
         limit: 50,
         page: 1,
-        q: 'anna-shared',
+        q: 'listed-by-kind',
       });
       expect(all.docs.map((row) => row.kind)).toEqual(['CHARACTER']);
 
@@ -324,11 +409,82 @@ describe.skipIf(!connectionString)(
         kind: ['PROP'],
         limit: 50,
         page: 1,
-        q: 'anna-shared',
+        q: 'listed-by-kind',
       });
       expect(props.docs.map((row) => [row.kind, row.handle])).toEqual([
-        ['PROP', 'anna-shared'],
+        ['PROP', 'listed-by-kind'],
       ]);
+    });
+
+    it('lists a granted character once, in order, without naming its brand', async () => {
+      const db = database();
+      const term = 'paged-with-grant';
+      const day = (number: number) => new Date(Date.UTC(2026, 0, number));
+      const grantedId = id('granted');
+      await db.persona.createMany({
+        data: [
+          { brandId: brandA1, id: id('paged-old'), organizationId: orgA },
+          { brandId: brandB1, id: grantedId, organizationId: orgB },
+        ].map((persona, index) => ({
+          ...persona,
+          handle: `${term}-${index}`,
+          label: persona.id,
+          updatedAt: day(index + 1),
+          userId,
+        })),
+      });
+      await db.personaGrant.create({
+        data: {
+          grantedByUserId: userId,
+          ownerOrganizationId: orgB,
+          personaId: grantedId,
+          recipientOrganizationId: orgA,
+        },
+      });
+      await db.libraryElement.create({
+        data: {
+          availabilityMode: PersonaAvailabilityMode.ALL_BRANDS,
+          brandId: brandA1,
+          handle: `${term}-2`,
+          id: id('paged-new'),
+          label: 'Paged place',
+          organizationId: orgA,
+          type: LibraryElementType.LOCATION,
+          updatedAt: day(3),
+          userId,
+        },
+      });
+
+      const read = (page: number) =>
+        service.list(actor(orgA, brandA1), { limit: 1, page, q: term });
+      const pages = [await read(1), await read(2), await read(3)];
+
+      expect(pages.map((page) => page.totalDocs)).toEqual([3, 3, 3]);
+      expect(pages.flatMap((page) => page.docs.map((row) => row.id))).toEqual([
+        id('paged-new'),
+        grantedId,
+        id('paged-old'),
+      ]);
+      expect(pages[0]?.docs[0]).toMatchObject({
+        availableBrandCount: 2,
+        isGranted: false,
+        isShared: true,
+      });
+      expect(pages[1]?.docs[0]).toMatchObject({
+        brandId: null,
+        grantedByOrganizationName: orgB,
+        isGranted: true,
+        organizationId: orgA,
+        owningBrandId: null,
+        owningBrandName: null,
+      });
+      const props = await service.list(actor(orgA, brandA1), {
+        kind: ['LOCATION'],
+        limit: 10,
+        page: 1,
+        q: term,
+      });
+      expect(props.docs.map((row) => row.id)).toEqual([id('paged-new')]);
     });
   },
 );

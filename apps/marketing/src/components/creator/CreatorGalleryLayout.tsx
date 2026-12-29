@@ -1,3 +1,4 @@
+import { brandAvatarSrc } from '@data/brand-avatar';
 import { creatorProfilePath } from '@genfeedai/contracts/constants';
 import type { CreatorGalleryLayoutProps } from '@props/content/creator.props';
 import { BrandAvatar } from '@ui/primitives/brand-avatar';
@@ -43,7 +44,7 @@ export default function CreatorGalleryLayout({
             alt={`${name} logo`}
             name={name}
             size="xl"
-            src={brand.logoUrl}
+            src={brandAvatarSrc(brand)}
           />
           <div>
             <h1 className="mb-1 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">

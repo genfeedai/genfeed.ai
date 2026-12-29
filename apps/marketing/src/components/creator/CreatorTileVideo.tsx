@@ -83,6 +83,8 @@ export function CreatorTileVideoHover({
 interface CreatorTileVideoProps {
   /** The frame's real height over its width, when the API knows it. */
   height?: number;
+  /** Fills its positioned frame, cropping mostly below the face, instead of setting the height. */
+  isFilled?: boolean;
   src: string;
   width?: number;
 }
@@ -94,6 +96,7 @@ interface CreatorTileVideoProps {
  */
 export function CreatorTileVideo({
   height,
+  isFilled = false,
   src,
   width,
 }: CreatorTileVideoProps): React.ReactElement {
@@ -104,7 +107,11 @@ export function CreatorTileVideo({
 
   return (
     <video
-      className="block h-auto w-full bg-card object-cover"
+      className={
+        isFilled
+          ? 'absolute inset-0 size-full bg-card object-cover object-[50%_25%]'
+          : 'block h-auto w-full bg-card object-cover'
+      }
       loop
       muted
       onLoadedMetadata={(event) => {
@@ -121,7 +128,7 @@ export function CreatorTileVideo({
         }
       }}
       src={src}
-      style={{ aspectRatio }}
+      style={isFilled ? undefined : { aspectRatio }}
     />
   );
 }

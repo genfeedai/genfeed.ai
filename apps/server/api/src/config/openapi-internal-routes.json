@@ -10,10 +10,6 @@
       "reason": "Inbound provider/bot webhooks (signature-verified, machine-called)"
     },
     {
-      "pathPrefix": "/telegram-bot/webhook",
-      "reason": "Inbound Telegram bot webhook"
-    },
-    {
       "pathPrefix": "/lifecycle-emails/unsubscribe",
       "reason": "Email preference browser-link callback"
     },

@@ -49,6 +49,22 @@ function buildRefineContent(
   group: ThreadOutputGroup,
   variant: ThreadOutputVariant,
 ): string {
+  const reference = buildVariantReference(group, variant);
+  const isAmbiguous = group.variants.some(
+    (other) =>
+      other.id !== variant.id &&
+      buildVariantReference(group, other) === reference,
+  );
+
+  return isAmbiguous
+    ? `Refine variant ${group.variants.indexOf(variant) + 1} of ${reference}: `
+    : `Refine ${reference}: `;
+}
+
+function buildVariantReference(
+  group: ThreadOutputGroup,
+  variant: ThreadOutputVariant,
+): string {
   const label = variant.title ?? group.title;
 
   if (variant.kind === 'text' && variant.textContent) {
@@ -59,12 +75,10 @@ function buildRefineContent(
       source.length > REFINE_EXCERPT_MAX_LENGTH
         ? `${source.slice(0, REFINE_EXCERPT_MAX_LENGTH).trimEnd()}…`
         : source;
-    return `Refine the ${label} ("${excerpt}"): `;
+    return `the ${label} ("${excerpt}")`;
   }
 
-  return variant.url
-    ? `Refine ${label} (${variant.url}): `
-    : `Refine ${label}: `;
+  return variant.url ? `${label} (${variant.url})` : label;
 }
 
 function getVariantLabel(
@@ -152,15 +166,16 @@ export function AgentOutputsPanel({
   const activeThreadId = useAgentChatStore((s) => s.activeThreadId);
   const messages = useAgentChatStore((s) => s.messages);
   const focusedOutputId = useAgentChatStore((s) => s.focusedOutputId);
+  const setFocusedOutputId = useAgentChatStore((s) => s.setFocusedOutputId);
   const seedComposer = useAgentChatStore((s) => s.seedComposer);
   const outputs = useMemo(() => extractThreadOutputs(messages), [messages]);
-  const [chosenGroupId, setSelectedGroupId] = useState<string | null>(null);
-  const [chosenVariantId, setSelectedVariantId] = useState<string | null>(null);
+  const [heldGroupId, setHeldGroupId] = useState<string | null>(null);
+  const [heldVariantId, setHeldVariantId] = useState<string | null>(null);
   const [inspectorView, setInspectorView] = useState<'compare' | 'single'>(
     'single',
   );
 
-  // Sync external chip focus (from inline conversation chips) into the panel.
+  // Conversation chips and panel picks share one focus, so the latest wins.
   const focusedGroup = focusedOutputId
     ? (outputs.find(
         (group) =>
@@ -172,22 +187,23 @@ export function AgentOutputsPanel({
   // A pick that no longer exists falls back to the first group and variant.
   const selectedGroup =
     focusedGroup ??
-    outputs.find((group) => group.id === chosenGroupId) ??
+    outputs.find((group) => group.id === heldGroupId) ??
     outputs[0] ??
     null;
   const selectedVariant =
-    selectedGroup?.variants.find((variant) => variant.id === chosenVariantId) ??
+    selectedGroup?.variants.find((variant) => variant.id === focusedOutputId) ??
+    selectedGroup?.variants.find((variant) => variant.id === heldVariantId) ??
     selectedGroup?.variants[0] ??
     null;
   const selectedGroupId = selectedGroup?.id ?? null;
   const selectedVariantId = selectedVariant?.id ?? null;
   // Keep the resolved pick, so older outputs loading in ahead of it do not
   // move the selection to a different group.
-  if (chosenGroupId !== selectedGroupId) {
-    setSelectedGroupId(selectedGroupId);
+  if (heldGroupId !== selectedGroupId) {
+    setHeldGroupId(selectedGroupId);
   }
-  if (chosenVariantId !== selectedVariantId) {
-    setSelectedVariantId(selectedVariantId);
+  if (heldVariantId !== selectedVariantId) {
+    setHeldVariantId(selectedVariantId);
   }
   const visualVariants =
     selectedGroup?.variants.filter(
@@ -323,7 +339,7 @@ export function AgentOutputsPanel({
                     </span>
                     <Button
                       onClick={() => {
-                        setSelectedVariantId(variant.id);
+                        setFocusedOutputId(variant.id);
                         seedComposer(
                           `Use ${getVariantLabel(selectedGroup, variant, index)} (${variant.url ?? ''}): `,
                           activeThreadId,
@@ -353,7 +369,7 @@ export function AgentOutputsPanel({
           <div className="flex flex-wrap gap-2">
             <SegmentedControl
               ariaLabel={selectedGroup.title}
-              onValueChange={setSelectedVariantId}
+              onValueChange={setFocusedOutputId}
               options={selectedGroup.variants.map((variant, index) => ({
                 icon: <VariantIcon kind={variant.kind} />,
                 label: getVariantLabel(selectedGroup, variant, index),
@@ -431,10 +447,7 @@ export function AgentOutputsPanel({
                 key={group.id}
                 variant={ButtonVariant.UNSTYLED}
                 withWrapper={false}
-                onClick={() => {
-                  setSelectedGroupId(group.id);
-                  setSelectedVariantId(group.variants[0]?.id ?? null);
-                }}
+                onClick={() => setFocusedOutputId(previewVariant.id)}
                 textTransform="none"
                 className="gen-shell-surface flex w-full items-start gap-3 rounded-card p-3.5 text-left transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                 data-active={group.id === selectedGroupId ? 'true' : 'false'}

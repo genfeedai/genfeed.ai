@@ -27,6 +27,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import Table from '@ui/display/table/Table';
 import TableDateCell from '@ui/display/table/TableDateCell';
+import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import Pagination from '@ui/navigation/pagination/Pagination';
 import { Button } from '@ui/primitives/button';
@@ -56,6 +57,7 @@ const createService = (token: string) => TrackedLinksService.getInstance(token);
 
 export default function LinksContent() {
   const translate = useTranslations('pages.analytics.links');
+  const translateTotal = useTranslations('ui.listTotals');
   const { dateRange, filters, refreshTrigger, setFilter } =
     useAnalyticsContext();
   const scope = useCollectionScope();
@@ -258,20 +260,19 @@ export default function LinksContent() {
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-lg font-semibold">{translate('title')}</h1>
-          <p className="text-sm text-muted-foreground">
-            {translate('description')}
-          </p>
-        </div>
-        <Button
-          icon={<Plus aria-hidden="true" />}
-          label={translate('newLink')}
-          onClick={() => setIsCreating(true)}
-          size={ButtonSize.SM}
-        />
-      </div>
+      <SubbarControls
+        primaryAction={
+          <Button
+            icon={<Plus aria-hidden="true" />}
+            label={translate('newLink')}
+            onClick={() => setIsCreating(true)}
+            size={ButtonSize.SM}
+          />
+        }
+      />
+      <p className="text-sm text-muted-foreground">
+        {translate('description')}
+      </p>
       <LinkTrackingSetting />
       {resultsQuery.isError && !resultsQuery.data ? (
         <InlineMessage tone="error">
@@ -312,7 +313,9 @@ export default function LinksContent() {
         currentPage={page}
         onPageChange={(nextPage) => setPageState({ filterKey, page: nextPage })}
         totalItems={linksQuery.data?.total ?? 0}
-        totalLabel={translate('linkCount')}
+        totalLabel={translateTotal('links', {
+          count: linksQuery.data?.total ?? 0,
+        })}
         totalPages={linksQuery.data?.totalPages ?? 1}
       />
       {isCreating ? (

@@ -1,0 +1,384 @@
+{
+  "card": {
+    "actions": {
+      "copyPrompt": "Copy prompt",
+      "disclosureOnly": "Disclosure-only ad — cannot be remixed",
+      "inspectAd": "Inspect {title}",
+      "openSource": "Open source",
+      "remix": "Remix",
+      "remixUnavailable": "Remix unavailable",
+      "saveAd": "Save ad",
+      "sendToAgent": "Ask Agent",
+      "unsaveAd": "Remove saved ad",
+      "useAsContext": "Use as context"
+    },
+    "select": "Select {title}",
+    "untitled": "Untitled",
+    "metrics": {
+      "comments": "comments",
+      "likes": "likes",
+      "shares": "shares",
+      "views": "views"
+    },
+    "velocityPerHour": "{value}/h",
+    "paidBadge": "Paid",
+    "provenBadge": "Proven",
+    "readOn": "Read",
+    "versions": "{count} versions",
+    "videoBadge": "Video",
+    "reelBadge": "Reel",
+    "carousel": "Images in {title}",
+    "previousSlide": "Previous image",
+    "nextSlide": "Next image",
+    "followingReason": "From a source you follow",
+    "savedReason": "Saved reference",
+    "topicReason": "Brand topic: {topic}",
+    "brandReason": "Brand-relevant research",
+    "published": "Published",
+    "observed": "Observed"
+  },
+  "desk": {
+    "filters": {
+      "origin": "Paid / Organic",
+      "origins": {
+        "all": "All",
+        "organic": "Organic",
+        "paid": "Paid"
+      },
+      "proven": "Proven",
+      "provenOptions": {
+        "all": "All",
+        "proven": "Proven ({days}d+ or {versions}+ versions)"
+      },
+      "source": "Source",
+      "menu": "Filters",
+      "clear": "Clear filters",
+      "all": "All",
+      "activeCount": "{count, plural, one {# active filter} other {# active filters}}",
+      "platforms": "Platforms",
+      "contentType": "Content type",
+      "sort": "Sort",
+      "types": {
+        "all": "All types",
+        "video": "Video",
+        "image": "Image",
+        "post": "Post"
+      },
+      "sortOptions": {
+        "velocity": "Velocity",
+        "virality": "Virality",
+        "recency": "Recency",
+        "engagement": "Engagement",
+        "days_running": "Days running"
+      }
+    },
+    "title": "Discovery",
+    "searchPlaceholder": "Search signals",
+    "signalsLoading": "Loading",
+    "signalsCount": "{count} signals",
+    "viewToggle": {
+      "desk": "Desk",
+      "lightTable": "Light table"
+    },
+    "errors": {
+      "loadTitle": "A discovery source is unavailable",
+      "loadDescription": "Available signals stay visible. Retry to read the latest results.",
+      "retry": "Retry",
+      "remixUnavailable": "Remix is not available for this item."
+    },
+    "loading": "Loading the Desk…",
+    "emptyState": {
+      "connectAccounts": "Connect accounts",
+      "followCreators": "Follow creators",
+      "checkSourceHealth": "Check source health",
+      "filteredTitle": "No matching signals",
+      "filteredDescription": "No loaded signals match these filters. Clear filters to return to the collected feed.",
+      "clearFilters": "Clear filters",
+      "collectedTitle": "No collected brand signals yet",
+      "setupTitle": "Personalize your discovery feed",
+      "collectedDescription": "No matching observations from configured sources. Check source health and last sync before scanning again.",
+      "setupDescription": "Follow a source or set brand topics. Refresh reads existing results without running a scan."
+    },
+    "selectionBar": {
+      "count": "{count} selected",
+      "remix": "Remix {count}",
+      "clear": "Clear",
+      "skippedRemix": "{count} items skipped — remix is not available for them.",
+      "hints": {
+        "keyJ": "J",
+        "keyK": "K",
+        "moveLabel": "move",
+        "keyX": "X",
+        "selectLabel": "select",
+        "keyR": "R",
+        "remixLabel": "remix",
+        "keyEsc": "Esc",
+        "clearLabel": "clear"
+      }
+    },
+    "streamers": {
+      "title": "Watch streamers",
+      "description": "Follow four YouTube channels hourly. Compare uploads from the last 72 hours with older videos on the same channel.",
+      "follow": "Follow and sync channels",
+      "loading": "Loading recent uploads…",
+      "failed": "Some channels could not refresh. Check Manage sources.",
+      "empty": "No uploads with views in the last 72 hours.",
+      "views": "{count, number} views",
+      "median": "{ratio}× median",
+      "review": "Review",
+      "start": "Start (seconds)",
+      "end": "End (seconds)",
+      "search": "Find recent posts on X",
+      "quote": "X post URL or ID (optional)",
+      "local": "Supply the source footage locally and check audio rights before publishing. This downloads a brief only.",
+      "approve": "Approve and download Blender brief",
+      "range": "Enter a valid time range and check any X link."
+    },
+    "sourcesMenu": {
+      "imported": "Imported",
+      "followSource": "Follow source",
+      "manageSources": "Manage sources",
+      "syncAll": "Sync all",
+      "watchCompetitors": "Watch competitors",
+      "manageSourcesDescription": "{count, plural, one {# source followed for this brand.} other {# sources followed for this brand.}}",
+      "noSourcesFollowed": "No sources followed yet.",
+      "list": "List",
+      "search": "Search"
+    },
+    "tableHeaders": {
+      "select": "Select",
+      "author": "Author",
+      "content": "Content",
+      "source": "Source",
+      "velocity": "Velocity",
+      "virality": "Virality",
+      "engagement": "Engagement",
+      "published": "Published",
+      "actions": "Actions"
+    },
+    "following": {
+      "title": "Following",
+      "subtitle": "One column per platform — every post from the creators you follow, newest first",
+      "emptyTitle": "Follow creators to build your deck",
+      "emptyDescription": "Each platform you follow becomes its own column, like a TweetDeck for every social network.",
+      "openSource": "Open original",
+      "remix": "Remix",
+      "imported": "Imported",
+      "video": "Video"
+    },
+    "sourcesLabel": "Discovery sources",
+    "sourceTabs": {
+      "all": "All",
+      "trends": "Public trends",
+      "imported": "Imported",
+      "ads": "Competitor ads",
+      "outliers": "Outliers"
+    },
+    "forYou": "For you",
+    "overviewDescription": "Brand topics, followed sources and saved references. Ranked by available counts since publication, not measured growth.",
+    "browseMarket": "Browse market trends",
+    "editContext": "Edit brand context",
+    "sourceFailureTitle": "{count, plural, one {# followed source couldn’t sync} other {# followed sources couldn’t sync}}",
+    "sourceFailureDescription": "{sources}. Their earlier posts stay in the feed; reconnect them from Sources.",
+    "readiness": {
+      "coverage": "Source coverage",
+      "locked": "Locked sources",
+      "state": "Feed state",
+      "ready": "Ready",
+      "waiting": "Waiting"
+    },
+    "refresh": "Refresh"
+  },
+  "hookRemix": {
+    "brand": "Brand",
+    "cancel": "Cancel",
+    "create": "Create Remix",
+    "createFailed": "Failed to create hook remix",
+    "ctaClip": "CTA Clip",
+    "description": "Extract the viral hook from this video and combine it with your CTA clip to create a new remix.",
+    "hookDuration": "Hook Duration: {seconds}s",
+    "loadingClips": "Loading clips...",
+    "seconds": "{seconds}s",
+    "selectBrand": "Select a brand",
+    "selectBrandFirst": "Select a brand first",
+    "selectCtaClip": "Select a CTA clip",
+    "source": "Source",
+    "sourceValue": "{title} by @{handle}",
+    "title": "Hook Remix",
+    "untitled": "Untitled",
+    "views": "Views"
+  },
+  "outliers": {
+    "match": {
+      "creator": "Creator only",
+      "post": "Post match"
+    },
+    "rankedIntro": "Posts that mention the niche come first. Within each group, counts read in the last week lead. Click a row to open it.",
+    "openings": {
+      "browseTopics": "Browse topics and videos",
+      "noPosts": "No outlier posts match {niche} with these filters. Try another niche or clear the filters.",
+      "choose": "Choose one niche to compare caption openings.",
+      "creators": "Creators",
+      "examples": "Examples",
+      "intro": "First words of captions from the last 45 days. Only posts with a caption or hashtag related to {niche} count.",
+      "median": "Median",
+      "opening": "Opening and formula",
+      "sparse": "Not enough data. No opening type appears across {count} different creators with these filters.",
+      "title": "Caption openings",
+      "types": {
+        "pov": "POV",
+        "question": "Question",
+        "list": "List",
+        "number": "Number",
+        "command": "Command",
+        "versus": "Comparison"
+      }
+    },
+    "empty": "No outliers match these filters",
+    "filters": {
+      "group": "Group by",
+      "niche": "Niche",
+      "platform": "Platform",
+      "postedBy": "Posted by",
+      "size": "Account size",
+      "tier": "Size of the win",
+      "type": "Type"
+    },
+    "footnote": "Multiple is a post's views divided by its creator's typical post: the median of their last 20 posts older than 48 hours (the number in brackets). Genfeed calculates it from the platform's public counts. YouTube joins once its policy step is done.",
+    "groups": {
+      "creator": "Creator",
+      "none": "No grouping"
+    },
+    "intro": "Recent posts that beat their own creator's typical post. Click a row to open it.",
+    "loadError": "The outlier list could not be loaded",
+    "openOriginal": "Open original",
+    "platforms": {
+      "instagram": "Instagram",
+      "tiktok": "TikTok",
+      "youtube": "YouTube",
+      "twitter": "X"
+    },
+    "player": {
+      "summary": "{multiple} their usual: {views} views against a typical {median}",
+      "terms": "Plays in {platform}'s own player, with its branding and the creator's name. Genfeed keeps the link and the numbers, never the video file. Numbers read on {date}.",
+      "textTerms": "{platform} posts open on {platform}, under the creator's name. Genfeed keeps the link, the start of the text and the numbers. Numbers read on {date}."
+    },
+    "columns": {
+      "countsReadAt": "Counts read",
+      "multiple": "Multiple",
+      "niche": "Niche",
+      "platform": "Platform",
+      "posted": "Posted",
+      "tier": "Tier",
+      "typical": "Typical post",
+      "post": "Post",
+      "views": "Views",
+      "format": "Format"
+    },
+    "remix": "Remix for my brand",
+    "searchLabel": "Search outliers",
+    "searchPlaceholder": "Search outliers",
+    "tableLabel": "Outlier posts",
+    "tiers": {
+      "breakout": "Breakout, 10x or more",
+      "outlier": "Outlier, 3x or more"
+    },
+    "postBy": "Post by {handle}",
+    "niches": {
+      "ai": "AI",
+      "beauty": "Beauty",
+      "business": "Business",
+      "education": "Education",
+      "entertainment": "Entertainment",
+      "fashion": "Fashion",
+      "finance": "Finance",
+      "fitness": "Fitness",
+      "food": "Food",
+      "gaming": "Gaming",
+      "health": "Health",
+      "home": "Home",
+      "lifestyle": "Lifestyle",
+      "parenting": "Parenting",
+      "pets": "Pets",
+      "travel": "Travel"
+    },
+    "types": {
+      "post": "Post",
+      "reel": "Reel",
+      "video": "Video"
+    },
+    "postedBy": {
+      "brand": "Brand",
+      "creator": "Creator"
+    },
+    "sizes": {
+      "macro": "1M followers or more",
+      "micro": "10k to 100k followers",
+      "mid": "100k to 1M followers",
+      "nano": "Under 10k followers"
+    },
+    "formats": {
+      "title": "Formats",
+      "format": "Format",
+      "intro": "How the top videos are made. AI watched {count, plural, one {# video} other {# videos}} in this list. A format shows once 3 different creators used it.",
+      "sparse": "Not enough data. No format appears across {count} different creators with these filters.",
+      "notAnalysed": "Not analysed",
+      "notAnalysedDetail": "Not analysed. The video could not be read, so there is no format or breakdown.",
+      "seen": "Seen in the video",
+      "opening": "Opening",
+      "pacing": "Pacing",
+      "guess": "Why it may work",
+      "guessNote": "This part is an AI guess, not a measured cause.",
+      "types": {
+        "talking_head": {
+          "name": "Talking head",
+          "description": "One person speaks to the camera"
+        },
+        "tutorial": {
+          "name": "Tutorial",
+          "description": "Steps shown in order to reach a result"
+        },
+        "list": {
+          "name": "List",
+          "description": "Separate items, one after another"
+        },
+        "demo": {
+          "name": "Demo",
+          "description": "A product or tool shown in use"
+        },
+        "before_after": {
+          "name": "Before and after",
+          "description": "Two states compared"
+        },
+        "skit": {
+          "name": "Skit",
+          "description": "A short acted scene"
+        },
+        "interview": {
+          "name": "Interview",
+          "description": "One person asks, another answers"
+        },
+        "reaction": {
+          "name": "Reaction",
+          "description": "A person responds to another clip"
+        },
+        "day_in_life": {
+          "name": "Day in the life",
+          "description": "Moments of one day in order"
+        },
+        "voiceover_footage": {
+          "name": "Voiceover",
+          "description": "A voice over footage, no speaker shown"
+        },
+        "text_on_screen": {
+          "name": "Text on screen",
+          "description": "Text carries the message, no speech"
+        },
+        "other": {
+          "name": "Other",
+          "description": "None of the listed formats"
+        }
+      }
+    }
+  }
+}

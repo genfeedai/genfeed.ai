@@ -16,6 +16,11 @@ describe('ssrf.util', () => {
       '192.168.1.1',
       'service.internal',
       'printer.local',
+      '100.64.0.1',
+      '224.0.0.1',
+      '2130706433',
+      'fd12:3456::1',
+      'metadata.google.internal.',
     ])('blocks %s', (host) => {
       expect(() => assertHostNotPrivate(host)).toThrow(BadRequestException);
     });

@@ -40,7 +40,7 @@ export function AdsResearchWatchlistModal({
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl" showCloseButton={!scanStatus}>
-        <DialogHeader>
+        <DialogHeader className={scanStatus ? 'text-left' : undefined}>
           {scanStatus ? (
             <div className="flex items-start gap-2">
               <div className="flex min-h-8 min-w-0 flex-1 flex-wrap items-center justify-between gap-2">

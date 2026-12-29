@@ -22,6 +22,11 @@ export class PushDevicesService {
   ): Promise<NotificationDevice> {
     const token = dto.token.trim();
     const now = new Date();
+    // tenant-scope-ignore: a token is one physical phone, so signing in on it ends delivery to whoever used it before, in any organization. Their sign-out may have failed offline.
+    await this.prisma.notificationDevice.updateMany({
+      data: { isDeleted: true },
+      where: { isDeleted: false, token, userId: { not: userId } },
+    });
     // Revive a previously soft-deleted token for this tenant and user before upserting.
     await this.prisma.notificationDevice.updateMany({
       data: {

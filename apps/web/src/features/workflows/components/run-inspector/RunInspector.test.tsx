@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
     getExecution: vi.fn(),
     listExecutionOutputs: vi.fn(),
     resumeExecution: vi.fn(),
+    submitApproval: vi.fn(),
   },
   notify: { error: vi.fn(), success: vi.fn() },
 }));
@@ -118,11 +119,31 @@ describe('RunInspector', () => {
     mocks.service.getExecution.mockResolvedValue(completedRun);
     mocks.service.listExecutionOutputs.mockResolvedValue([]);
     mocks.service.getCreditsEstimate.mockResolvedValue({
+      availableCredits: 1000,
       hasInsufficientCredits: false,
       totalCredits: 12,
     });
     mocks.service.execute.mockResolvedValue({});
     mocks.service.cancel.mockResolvedValue({});
+  });
+
+  it('lets a person approve a waiting run from the panel', async () => {
+    mocks.service.getExecution.mockResolvedValue({
+      ...completedRun,
+      metadata: { pendingApproval: { nodeId: 'finalCheck' } },
+      status: 'RUNNING',
+    });
+    mocks.service.submitApproval.mockImplementation(async () => {
+      mocks.service.getExecution.mockResolvedValue(completedRun);
+    });
+    renderInspector();
+
+    expect(await screen.findByText('Waiting for approval')).toBeInTheDocument();
+    expect(screen.queryByText('Running')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
+
+    expect(await screen.findByText('Completed')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
   });
 
   it('links each media the run made to its asset in the Library', async () => {
@@ -175,19 +196,52 @@ describe('RunInspector', () => {
     );
   });
 
-  it('starts a run again only after its price is confirmed', async () => {
+  it('prices a run again with the inputs of that run', async () => {
+    mocks.service.getCreditsEstimate.mockImplementation(
+      async (_workflowId: string, options?: { runId?: string }) => ({
+        availableCredits: 20,
+        breakdown: [],
+        hasInsufficientCredits: options?.runId !== 'exec-1',
+        totalCredits: options?.runId === 'exec-1' ? 12 : 48,
+      }),
+    );
+    renderInspector();
+    await userEvent.click(await primary('Run again'));
+
+    await waitFor(() => expect(mocks.openConfirm).toHaveBeenCalled());
+    expect(mocks.openConfirm.mock.calls[0]?.[0].message).toContain(
+      'uses about 60% of your remaining usage',
+    );
+  });
+
+  it('starts a run again only after it is confirmed', async () => {
     renderInspector();
     await userEvent.click(await primary('Run again'));
 
     await waitFor(() => expect(mocks.openConfirm).toHaveBeenCalled());
     const question = mocks.openConfirm.mock.calls[0]?.[0];
-    expect(question.message).toContain('12');
+    expect(question.message).toContain('counts toward your usage');
+    expect(question.message).not.toMatch(/\d/);
     expect(mocks.service.execute).not.toHaveBeenCalled();
 
     await question.onConfirm();
     expect(mocks.service.execute).toHaveBeenCalledWith('wf-1', {
       inputValues: { topic: 'Launch' },
     });
+  });
+
+  it('names no share when the run cannot be priced', async () => {
+    mocks.service.getCreditsEstimate.mockResolvedValue({
+      hasInsufficientCredits: false,
+      totalCredits: null,
+    });
+    renderInspector();
+    await userEvent.click(await primary('Run again'));
+
+    await waitFor(() => expect(mocks.openConfirm).toHaveBeenCalled());
+    const { message } = mocks.openConfirm.mock.calls[0][0];
+    expect(message).toContain('counts toward your usage');
+    expect(message).not.toMatch(/\d/);
   });
 
   it('refuses to run again when the credits do not cover it', async () => {

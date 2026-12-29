@@ -11,14 +11,9 @@ import { useTranslations } from 'next-intl';
 import type { ReactElement } from 'react';
 import type { StudioInspectorFactsProps } from '@/features/studio/props/studio-playground-inspector.props';
 
-const CREDITS_FORMAT = new Intl.NumberFormat('en-US', {
-  maximumFractionDigits: 2,
-});
-
-/** The asset's type, model, shape, cost and creation time, one row each. */
+/** The asset's type, model, shape and creation time, one row each. */
 export default function StudioInspectorFacts({
   facts,
-  generationCost,
   label,
 }: StudioInspectorFactsProps): ReactElement {
   const translate = useTranslations('pages.studioPlayground');
@@ -49,20 +44,6 @@ export default function StudioInspectorFacts({
           },
         ]
       : []),
-    ...(generationCost?.credits == null
-      ? []
-      : [
-          {
-            key: 'credits',
-            label: translate('inspector.facts.credits'),
-            value:
-              generationCost.status === 'reserved'
-                ? translate('inspector.facts.creditsReserved', {
-                    count: CREDITS_FORMAT.format(generationCost.credits),
-                  })
-                : CREDITS_FORMAT.format(generationCost.credits),
-          },
-        ]),
     ...(facts.createdAt
       ? [
           {

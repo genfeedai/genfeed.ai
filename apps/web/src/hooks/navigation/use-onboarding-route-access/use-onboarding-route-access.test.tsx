@@ -14,10 +14,17 @@ const state = vi.hoisted(() => ({
   isSubscribed: false,
   isSuperAdmin: false,
   hasBrand: true,
+  hasNoAssignedBrand: false,
 }));
+vi.mock(
+  '@/hooks/navigation/use-has-no-assigned-brand/use-has-no-assigned-brand',
+  () => ({
+    useHasNoAssignedBrand: () => state.hasNoAssignedBrand,
+    useIsBrandAssignmentPending: () => false,
+  }),
+);
 vi.mock('@genfeedai/config/deployment', () => ({
   hasSingleStepOnboarding: () => state.isSingleStep,
-  isCloudDeployment: () => false,
 }));
 vi.mock('@genfeedai/config/license', () => ({
   hasOrganizationBillingHint: () => state.hasBilling,
@@ -71,6 +78,7 @@ describe('onboarding route access', () => {
     state.isSubscribed = false;
     state.isSuperAdmin = false;
     state.hasBrand = true;
+    state.hasNoAssignedBrand = false;
   });
   it('allows the onboarding page before the brand step is complete', () => {
     const { result } = renderHook(() =>
@@ -83,6 +91,13 @@ describe('onboarding route access', () => {
       useOnboardingRouteAccess('/acme/brand/workspace'),
     );
     expect(result.current.redirectTarget).toBe('/onboarding/brand');
+  });
+  it('lets a member without a brand in instead of sending them to brand setup', () => {
+    state.hasNoAssignedBrand = true;
+    for (const path of ['/acme/~/settings/members', '/acme/~/agent']) {
+      const { result } = renderHook(() => useOnboardingRouteAccess(path));
+      expect(result.current).toEqual({ canRender: true, redirectTarget: null });
+    }
   });
   it('resumes experts at positioning after the brand step', () => {
     state.accountType = 'EXPERT';
@@ -108,10 +123,8 @@ describe('onboarding route access', () => {
     });
     const readablePaths = [
       '/acme/brand/library/assets',
-      '/acme/brand/settings/brand-kit',
       '/acme/brand/studio/generate',
-      '/acme/~/settings/members',
-      '/acme/~/settings/credits',
+      '/acme/~/library/assets',
     ];
     it('keeps every route reachable on the single-step surface', () => {
       for (const path of readablePaths) {
@@ -135,7 +148,7 @@ describe('onboarding route access', () => {
     it('keeps every route reachable for an org without brands', () => {
       state.hasBrand = false;
       const { result } = renderHook(() =>
-        useOnboardingRouteAccess('/acme/~/settings/members'),
+        useOnboardingRouteAccess('/acme/~/library/assets'),
       );
       expect(result.current.redirectTarget).toBeNull();
     });

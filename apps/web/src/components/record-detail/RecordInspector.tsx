@@ -27,7 +27,7 @@ import { Fragment, useState } from 'react';
 export function RecordInspector({ children, testId }: RecordInspectorProps) {
   return (
     <div
-      className="flex min-h-0 flex-1 flex-col overflow-y-auto"
+      className="scroll-fade-y flex min-h-0 flex-1 flex-col overflow-y-auto"
       data-testid={testId}
     >
       {children}

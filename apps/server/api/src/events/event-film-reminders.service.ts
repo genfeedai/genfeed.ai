@@ -91,14 +91,14 @@ export class EventFilmRemindersService
         if (!claim.count || spent) continue;
         const film = await this.db.eventFilm.findFirst({
           where: { ...eligible, orderId, reminderAt: lease },
-          include: { order: true },
+          include: { order: true, items: { where: { kind: 'poster' } } },
         });
         if (!film) continue;
         const last = now.getTime() >= deadline;
         try {
           if (now.getTime() < filmCutoff(slug))
             await this.email.send(
-              film.order,
+              { ...film.order, film },
               last ? 'deadline' : 'reminder',
               reminderCount,
             );

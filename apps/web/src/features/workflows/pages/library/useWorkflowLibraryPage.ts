@@ -9,6 +9,7 @@ import {
 } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { type QueryKey, useQueryClient } from '@tanstack/react-query';
@@ -20,7 +21,6 @@ import {
   isCanonicalSystemWorkflow,
   type WorkflowSummary,
 } from '@/features/workflows/services/workflow-api';
-import { useCloudSession } from '@/hooks/useCloudSession';
 import { TURBO_WORKFLOW_OPTIONS_QUERY_KEY } from '@/lib/constants/workflow-query-keys';
 
 const WORKFLOW_LIBRARY_PAGE_SIZE = ITEMS_PER_PAGE;
@@ -52,7 +52,6 @@ export function useWorkflowLibraryPage({
   const { href } = useOrgUrl();
   const { push } = useRouter();
   const { brandId, isReady, organizationId, pageScope } = useCollectionScope();
-  const { isConnected, isCapable } = useCloudSession();
   const notificationsService = NotificationsService.getInstance();
   const [searchInput, setSearchInput] = useState('');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -110,7 +109,7 @@ export function useWorkflowLibraryPage({
   const pagination = workflowsQuery.data?.pagination ?? FIRST_PAGE_PAGINATION;
   const isLoading = workflowsQuery.isPending;
   const error = workflowsQuery.error
-    ? workflowsQuery.error.message || 'Failed to load workflows'
+    ? getJsonApiErrorMessage(workflowsQuery.error, 'Failed to load workflows')
     : null;
   const { refetch } = workflowsQuery;
 
@@ -150,7 +149,7 @@ export function useWorkflowLibraryPage({
           workflowId: id,
         });
         notificationsService.error(
-          err instanceof Error ? err.message : 'Could not duplicate workflow',
+          getJsonApiErrorMessage(err, 'Could not duplicate workflow'),
         );
       }
     },
@@ -240,9 +239,7 @@ export function useWorkflowLibraryPage({
           workflowId: id,
         });
         notificationsService.error(
-          err instanceof Error
-            ? err.message
-            : 'Could not update workflow schedule',
+          getJsonApiErrorMessage(err, 'Could not update workflow schedule'),
         );
       }
     },
@@ -318,8 +315,6 @@ export function useWorkflowLibraryPage({
 
   return {
     href,
-    isConnected,
-    isCapable,
     workflows,
     isLoading,
     error,

@@ -104,7 +104,7 @@
           },
           "platform": {
             "description": "Social media platform",
-            "enum": ["twitter", "linkedin", "instagram", "tiktok", "youtube"],
+            "enum": ["twitter", "linkedin", "instagram", "tiktok"],
             "type": "string"
           },
           "publishedAt": {
@@ -174,7 +174,7 @@
     "securitySchemes": {
       "bearerAuth": {
         "bearerFormat": "JWT",
-        "description": "Enter your Genfeed API key. Get one at https://app.genfeed.ai/agent?connectors=api-keys",
+        "description": "Enter your Genfeed API key. Get one at https://app.genfeed.ai/agent?settings=organization/api-keys",
         "scheme": "bearer",
         "type": "http"
       }

@@ -6,6 +6,7 @@ import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import { closeModal, openModal } from '@helpers/ui/modal/modal.helper';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import { HookRemixService } from '@services/hook-remix/hook-remix.service';
 import { VideosService } from '@services/ingredients/videos.service';
@@ -23,7 +24,7 @@ import {
 import FormControl from '@ui/primitives/field';
 import { SelectField } from '@ui/primitives/select';
 import { Slider } from '@ui/primitives/slider';
-import { Film, Sparkles } from 'lucide-react';
+import { Film, Repeat2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ChangeEvent } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -54,7 +55,7 @@ export default function HookRemixModal({
   onSubmit,
   onClose,
 }: ModalHookRemixProps) {
-  const translate = useTranslations('common.trends.hookRemix');
+  const translate = useTranslations('pages.discoveryTrends.hookRemix');
   const { brands, brandId: contextBrandId } = useBrand();
 
   const [selectedBrandId, setSelectedBrandId] = useState(contextBrandId);
@@ -137,9 +138,7 @@ export default function HookRemixModal({
       handleCancel();
     } catch (error) {
       logger.error('Failed to create hook remix', { error });
-      setSubmitError(
-        error instanceof Error ? error.message : translate('createFailed'),
-      );
+      setSubmitError(getJsonApiErrorMessage(error, translate('createFailed')));
     } finally {
       setIsSubmitting(false);
     }
@@ -281,7 +280,7 @@ export default function HookRemixModal({
             onClick={handleSubmit}
             isLoading={isSubmitting}
             isDisabled={!isFormValid || isSubmitting}
-            icon={<Sparkles className="size-3.5" />}
+            icon={<Repeat2 className="size-3.5" />}
           />
         </ModalActions>
       </div>

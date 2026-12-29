@@ -6,6 +6,7 @@ import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import type { StudioPlaygroundJob } from '@genfeedai/contracts/interfaces/studio/studio-playground.interface';
 import { normalizeCrunVideoDraft } from '@genfeedai/helpers/crun-video-input.helper';
 import type { PromptEditorDocumentSeed } from '@genfeedai/props/prompt-bars/prompt-editor.props';
+import { useTranslations } from 'next-intl';
 import type { Dispatch, SetStateAction } from 'react';
 import { useCallback, useRef } from 'react';
 import type { StudioCrunRestoreStatus } from '@/features/studio/playground/hooks/useStudioCrunRestore';
@@ -97,6 +98,7 @@ export function useStudioContinuation({
   translate,
   type,
 }: UseStudioContinuationParams) {
+  const untitledLabel = useTranslations('ui.assetLabel')('untitled');
   const { openConfirm } = useConfirmModal();
   const continuationDraft = JSON.stringify([
     prompt,
@@ -170,6 +172,7 @@ export function useStudioContinuation({
       const reference = toContentReference(
         ingredient,
         targetType === 'video' ? 'startFrame' : 'reference',
+        untitledLabel,
       );
       if (!reference) {
         notificationsService.info(translate('continuation.sourceUnavailable'));
@@ -180,7 +183,7 @@ export function useStudioContinuation({
           ? 'continuation.animateSource'
           : 'continuation.variationSource',
         {
-          name: studioIngredientAccessibleLabel(ingredient),
+          name: studioIngredientAccessibleLabel(ingredient, untitledLabel),
         },
       );
       prepareContinuation(() => {
@@ -202,6 +205,7 @@ export function useStudioContinuation({
       prepareContinuation,
       setType,
       translate,
+      untitledLabel,
       setRestoredAttachments,
       setContentReferences,
       restoredRolesRef.current.clear,
@@ -217,7 +221,11 @@ export function useStudioContinuation({
         notificationsService.info(translate('continuation.sourceUnavailable'));
         return;
       }
-      const reference = toContentReference(ingredient, 'editSource');
+      const reference = toContentReference(
+        ingredient,
+        'editSource',
+        untitledLabel,
+      );
       if (!reference) return;
       prepareContinuation(() => {
         clearCrunRestore();
@@ -259,6 +267,7 @@ export function useStudioContinuation({
       organizationId,
       notificationsService,
       translate,
+      untitledLabel,
       prepareContinuation,
       restoredRolesRef.current.clear,
       setContentReferences,
@@ -365,6 +374,7 @@ export function useStudioContinuation({
                   ? toContentReference(
                       asset,
                       id === recipe.endFrameId ? 'endFrame' : 'startFrame',
+                      untitledLabel,
                     )
                   : null;
               if (!reference) throw new Error('Unavailable frame');
@@ -428,6 +438,7 @@ export function useStudioContinuation({
                   ? toContentReference(
                       ingredient,
                       id === edit.maskId ? 'editMask' : 'editSource',
+                      untitledLabel,
                     )
                   : null;
               return reference ? [reference] : [];
@@ -460,6 +471,7 @@ export function useStudioContinuation({
       getIngredientsService,
       notificationsService,
       translate,
+      untitledLabel,
       restoredRolesRef.current.clear,
       promptDocumentRef,
       setRestoredAttachments,

@@ -1,11 +1,8 @@
 import { isFalDestination } from '@api/collections/models/utils/model-key.util';
 import { findReviewedFalVideoOutputContract } from '@api/collections/models/utils/model-reviewed-fal-video-output-contract.util';
 import { PersonasService } from '@api/collections/personas/services/personas.service';
-import {
-  isMuseVideo2SubEndpoint,
-  MUSE_VIDEO_2_TEXT_ENDPOINT,
-} from '@api/collections/videos/services/muse-video-reference-evidence.util';
 import { prepareFalVideoDispatch } from '@api/collections/videos/services/providers/fal-video-generation-provider.adapter';
+import { isReviewedFalVideoTarget } from '@api/collections/videos/services/providers/fal-video-mode-endpoint.util';
 import { prepareSeedanceNativeOutputQuote } from '@api/collections/videos/services/seedance-native-output-quote.util';
 import { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
 import type {
@@ -15,6 +12,7 @@ import type {
   WorkflowMotionControlProviderPlan,
   WorkflowVideoProviderPlan,
 } from '@api/collections/workflows/services/workflow-media-provider-plan.interface';
+import { assertWorkflowVideoResolution } from '@api/collections/workflows/utils/assert-workflow-video-resolution.util';
 import { planMotionControl } from '@api/collections/workflows/utils/motion-control-plan.util';
 import { assertWorkflowExtensionSourceEvidence } from '@api/collections/workflows/utils/workflow-extension-source-evidence.util';
 import {
@@ -29,6 +27,14 @@ import {
   type WorkflowReferenceScope,
   workflowImageReferenceFields,
 } from '@api/collections/workflows/utils/workflow-media-plan-values.util';
+import {
+  authorizeWorkflowProviderInput,
+  needsNamedVideoSource,
+} from '@api/collections/workflows/utils/workflow-named-video-source.util';
+import {
+  pendingGuideEvidence,
+  standInForPendingGuide,
+} from '@api/collections/workflows/utils/workflow-pending-guide.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
 import {
@@ -45,7 +51,6 @@ import {
 } from '@api/services/generation-brief';
 import { resolvePredictionTarget } from '@api/services/integrations/replicate/helpers/replicate-prediction-target.util';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
-import { authorizeProviderMediaInput } from '@api/services/media-urls/provider-media-input.util';
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
@@ -115,6 +120,20 @@ function readIdentityReferences(value: unknown): ClipChainIdentityReference[] {
   });
 }
 
+/** The source video and identity stills an output is recorded as made from. */
+function lineageReferences(
+  params: Record<string, unknown>,
+  identityLock: VideoGenerationIdentityLock | undefined,
+): string[] | undefined {
+  const ids = [
+    ...(typeof params.parentIngredientId === 'string'
+      ? [params.parentIngredientId]
+      : []),
+    ...(identityLock?.references.map((reference) => reference.assetId) ?? []),
+  ];
+  return ids.length > 0 ? ids : undefined;
+}
+
 @Traced()
 @Injectable()
 export class WorkflowMediaProviderPlanService {
@@ -140,7 +159,11 @@ export class WorkflowMediaProviderPlanService {
     context: ExecutionContext,
     {
       isImagePending,
-    }: Pick<WorkflowMediaProviderPlanInput, 'isImagePending'> = {},
+      pendingGuideSeconds,
+    }: Pick<
+      WorkflowMediaProviderPlanInput,
+      'isImagePending' | 'pendingGuideSeconds'
+    > = {},
   ): Promise<WorkflowMediaProviderPlan> {
     const executable = unwrapExecutableActionNode(node);
     if (executable.type === 'imageGen') {
@@ -149,7 +172,15 @@ export class WorkflowMediaProviderPlanService {
     }
     if (executable.type === 'videoGen') {
       const request = buildVideoGenerationResolverRequest(executable, inputs);
-      return this.prepareVideo({ ...request, context, node: executable });
+      // The guide replaces a clip set on the step, so never price that clip.
+      if (pendingGuideSeconds !== undefined)
+        request.params.videoReferences = undefined;
+      return this.prepareVideo({
+        ...request,
+        context,
+        node: executable,
+        pendingGuideSeconds,
+      });
     }
     if (executable.type === 'motionControl') {
       const request = buildMotionControlResolverRequest(executable, inputs);
@@ -180,7 +211,7 @@ export class WorkflowMediaProviderPlanService {
     organizationId: string;
     values: readonly unknown[];
   }) {
-    const hosts = this.internalHosts();
+    const hosts = internalMediaHosts(this.internalOrigins());
     const targets: Array<{ id?: string; isInternalUrl: boolean }> = [];
     for (const value of args.values) {
       if (typeof value === 'string') {
@@ -225,35 +256,39 @@ export class WorkflowMediaProviderPlanService {
   }
 
   /**
-   * Replaces the internal media URLs of a prepared provider input with fresh
-   * grants, at dispatch and before the output exists. Preparation keeps the stable
-   * canonical URL because the prepared input is hashed between quote and
-   * dispatch; a grant changes with its expiry. Unchanged when authorized
-   * delivery is off.
+   * The provider input to send, made at dispatch and before the output exists.
+   * Its internal media URLs become fresh grants while authorized delivery is
+   * on, and the videos of a model that reads the container from the URL become
+   * `.mp4`-named copies. Preparation keeps the stable canonical URL because the
+   * prepared input is hashed between quote and dispatch; a signed URL changes
+   * with its expiry.
    */
-  authorizeProviderInput<T>(
-    input: T,
+  async authorizeProviderInput(
+    input: Record<string, unknown>,
     scope: { brandId?: string; organizationId: string; userId: string },
-  ): Promise<T> {
-    if (!this.configService?.isAuthorizedMediaDeliveryEnabled) {
-      return Promise.resolve(input);
-    }
+    model: string,
+  ): Promise<Record<string, unknown>> {
     const issuer = this.mediaIssuer;
-    if (!issuer) throw new Error('Authorized media delivery is unavailable');
-    const config = this.configService;
-    return authorizeProviderMediaInput(input, {
-      issue: (ids) => issuer.issueExecutionUrls(scope, ids),
-      origins: [config.cdnUrl, config.ingredientsEndpoint, config.apiUrl],
+    const hasGrants = this.configService?.isAuthorizedMediaDeliveryEnabled;
+    if (hasGrants && !issuer)
+      throw new Error('Authorized media delivery is unavailable');
+    return authorizeWorkflowProviderInput(input, model, {
+      files: () => this.requireReferenceFiles(),
+      findVideo: (assetId) =>
+        this.helper.requireMediaAsset(assetId, scope.organizationId, [
+          IngredientCategory.VIDEO,
+        ]),
+      issue:
+        hasGrants && issuer
+          ? (ids) => issuer.issueExecutionUrls(scope, ids)
+          : undefined,
+      origins: this.internalOrigins(),
     });
   }
 
-  private internalHosts(): Set<string> {
+  private internalOrigins(): Array<string | undefined> {
     const config = this.configService;
-    return internalMediaHosts([
-      config?.cdnUrl,
-      config?.ingredientsEndpoint,
-      config?.apiUrl,
-    ]);
+    return [config?.cdnUrl, config?.ingredientsEndpoint, config?.apiUrl];
   }
 
   async prepareImage({
@@ -476,6 +511,12 @@ export class WorkflowMediaProviderPlanService {
         params.parentIngredientId,
       ],
     });
+    await assertWorkflowVideoResolution(
+      this.prisma,
+      context.organizationId,
+      model,
+      params.resolution,
+    );
     return { brandId, identityReferences, availableAvatarIds, personaId };
   }
 
@@ -484,6 +525,7 @@ export class WorkflowMediaProviderPlanService {
     params,
     context,
     node,
+    pendingGuideSeconds,
   }: WorkflowMediaProviderPlanInput): Promise<WorkflowVideoProviderPlan> {
     const { brandId, identityReferences, availableAvatarIds, personaId } =
       await this.admitVideoSource({ model, params, context, node });
@@ -492,10 +534,16 @@ export class WorkflowMediaProviderPlanService {
       referenceAssetIds,
       referenceReplacements,
       videoReferenceAssetIds,
-    } = await this.resolveVideoReferenceInputs(params, {
+    } = await this.resolveVideoReferenceInputs(model, params, {
       brandId,
       organizationId: context.organizationId,
       availableAvatarIds,
+    });
+    const guideSeconds = standInForPendingGuide({
+      model,
+      referenceReplacements,
+      seconds: pendingGuideSeconds,
+      videoReferenceAssetIds,
     });
     await this.resolveExtensionAssetUrls(
       params,
@@ -566,14 +614,6 @@ export class WorkflowMediaProviderPlanService {
           referenceReplacements,
         ) as Record<string, unknown>)
       : { prompt };
-    const lineageReferences = [
-      ...(typeof params.parentIngredientId === 'string'
-        ? [params.parentIngredientId]
-        : []),
-      ...(identityPlan?.identityLock.references.map(
-        (reference) => reference.assetId,
-      ) ?? []),
-    ];
     const providerPlan = isFalDestination(model)
       ? await this.prepareFalVideoInput({
           model,
@@ -588,6 +628,8 @@ export class WorkflowMediaProviderPlanService {
           videoReferenceAssetIds,
           referenceReplacements,
           endFrameId,
+          nodeId: node.id,
+          pendingGuideSeconds: guideSeconds,
         })
       : {
           provider: 'replicate' as const,
@@ -619,8 +661,7 @@ export class WorkflowMediaProviderPlanService {
         providerData: toRedactedVideoGenerationBriefProviderData(
           compiled.evidence,
         ),
-        references:
-          lineageReferences.length > 0 ? lineageReferences : undefined,
+        references: lineageReferences(params, identityPlan?.identityLock),
         userId: context.userId,
       },
     };
@@ -654,6 +695,8 @@ export class WorkflowMediaProviderPlanService {
     videoReferenceAssetIds: string[];
     referenceReplacements: ReadonlyMap<string, string>;
     endFrameId?: string;
+    nodeId: string;
+    pendingGuideSeconds?: number;
   }) {
     const prisma = this.prisma;
     if (!prisma)
@@ -674,16 +717,25 @@ export class WorkflowMediaProviderPlanService {
       return url;
     };
     const images = args.referenceAssetIds?.map(resolve) ?? [];
-    const isMuseContract =
-      reviewed.contract.endpoint === MUSE_VIDEO_2_TEXT_ENDPOINT;
     const { measuredReferences, referenceQuoteEvidence } =
-      await measureFalWorkflowVideoReferences({
-        assetIds: args.videoReferenceAssetIds,
-        endpoint: reviewed.contract.endpoint,
-        getFiles: () => this.requireReferenceFiles(),
-        organizationId: args.context.organizationId,
-        prisma,
-      });
+      args.pendingGuideSeconds === undefined
+        ? await measureFalWorkflowVideoReferences({
+            assetIds: args.videoReferenceAssetIds,
+            endpoint: reviewed.contract.endpoint,
+            getFiles: () => this.requireReferenceFiles(),
+            organizationId: args.context.organizationId,
+            prisma,
+          })
+        : {
+            measuredReferences: undefined,
+            referenceQuoteEvidence: pendingGuideEvidence({
+              endpoint: reviewed.contract.endpoint,
+              executionId: args.context.executionId,
+              nodeId: args.nodeId,
+              organizationId: args.context.organizationId,
+              seconds: args.pendingGuideSeconds,
+            }),
+          };
     const videos = measuredReferences
       ? measuredReferences.map((reference) => reference.url)
       : args.videoReferenceAssetIds.map(resolve);
@@ -697,7 +749,7 @@ export class WorkflowMediaProviderPlanService {
       'seed',
       'draft',
     ]) {
-      if (Object.hasOwn(args.params, key)) promptParams[key] = args.params[key];
+      if (args.params[key] !== undefined) promptParams[key] = args.params[key];
     }
     if (images.length) {
       promptParams.image_url = images[0];
@@ -720,11 +772,11 @@ export class WorkflowMediaProviderPlanService {
       height: args.height,
       imageUrl: images[0],
     });
-    const allowedMuseSubEndpoint =
-      isMuseContract && isMuseVideo2SubEndpoint(preparedFalDispatch.endpoint);
     if (
-      preparedFalDispatch.endpoint !== reviewed.contract.endpoint &&
-      !allowedMuseSubEndpoint
+      !isReviewedFalVideoTarget(
+        reviewed.contract.endpoint,
+        preparedFalDispatch.endpoint,
+      )
     )
       throw new Error('Fal workflow dispatch changed its reviewed endpoint');
     assertFalWorkflowReferenceMapping(
@@ -734,12 +786,10 @@ export class WorkflowMediaProviderPlanService {
       args.endFrameId,
       resolve,
     );
-    const reviewedOutput = allowedMuseSubEndpoint
-      ? {
-          ...reviewed.contract,
-          target: { endpoint: preparedFalDispatch.endpoint },
-        }
-      : reviewed.contract;
+    const reviewedOutput = {
+      ...reviewed.contract,
+      target: { endpoint: preparedFalDispatch.endpoint },
+    };
     return {
       provider: 'fal' as const,
       target: { endpoint: preparedFalDispatch.endpoint },
@@ -775,6 +825,7 @@ export class WorkflowMediaProviderPlanService {
    * videos) to brief asset ids and the provider URL each id resolves to.
    */
   private async resolveVideoReferenceInputs(
+    model: string,
     params: Record<string, unknown>,
     scope: WorkflowReferenceScope,
   ): Promise<{
@@ -841,6 +892,9 @@ export class WorkflowMediaProviderPlanService {
           ).get(ingredientId);
           if (!authorizedUrl)
             throw new Error('The reference video is unavailable');
+          providerUrl = this.helper.buildVideoIngredientUrl(ingredientId);
+        } else if (ingredientId && needsNamedVideoSource(model)) {
+          // `authorizeProviderInput` names the file at dispatch.
           providerUrl = this.helper.buildVideoIngredientUrl(ingredientId);
         } else if (ingredientId && this.filesClientService) {
           providerUrl = await this.filesClientService.getPresignedDownloadUrl(

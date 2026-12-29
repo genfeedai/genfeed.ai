@@ -14,6 +14,11 @@ import type {
 } from '@genfeedai/agent/models/agent-chat.model';
 import type { AgentMessagesPage } from '@genfeedai/agent/services/agent-api/agent-api.threads';
 import {
+  type AgentComposerSeed,
+  buildComposerQuote,
+  buildComposerSeed,
+} from '@genfeedai/agent/stores/agent-chat.store.composer-seed';
+import {
   type AgentRunEvent,
   type AgentRunRecord,
   type AgentRunStatus,
@@ -29,6 +34,7 @@ import {
 } from '@genfeedai/agent/stores/agent-chat-acp-output.slice';
 import type { AgentPageContextState } from '@genfeedai/agent/utils/agent-page-context.util';
 import { resolveStatusPushPatch } from '@genfeedai/agent/utils/agent-thread-run-summary.util';
+import { isAgentErrorWithoutRun } from '@genfeedai/agent/utils/format-agent-error.util';
 import { isMutationApprovalReplacement } from '@genfeedai/agent/utils/is-mutation-approval-replacement.util';
 import {
   deriveLatestProposedPlan,
@@ -47,6 +53,7 @@ import {
   buildAgentGenerationSetupScope,
 } from '@ui/dropdowns/generation-setup/generation-setup.store';
 import { create } from 'zustand';
+import { mergeThreadPatch } from './agent-chat.store.thread-picture';
 import {
   resolveActiveThreadPatch,
   resolveSnoozePatch,
@@ -172,12 +179,6 @@ interface AgentStreamState {
   pendingUiActions: AgentUiAction[];
 }
 
-interface AgentComposerSeed {
-  content: string;
-  nonce: number;
-  threadId: string | null;
-}
-
 /**
  * What a thread's conversation looked like when the user last left it.
  *
@@ -250,6 +251,8 @@ interface AgentChatState extends AgentChatAcpOutputState, ThreadWaitState {
   modelCosts: Record<string, number>;
   threadPrompts: Record<string, string | undefined>;
   pendingInputRequest: AgentInputRequest | null;
+  /** The question whose answer the server refused, until the next try. */
+  refusedInputRequestId: string | null;
   pageContext: AgentPageContextState | null;
   overlayActiveIds: string[];
   overlayAutoCollapsedAgent: boolean;
@@ -292,6 +295,7 @@ interface AgentChatActions extends AgentChatAcpOutputActions {
   ) => void;
   clearStaleActiveRun: () => void;
   clearPendingInputRequest: (inputRequestId?: string) => void;
+  setRefusedInputRequestId: (inputRequestId: string | null) => void;
   resolvePendingInputRequest: (
     threadId: string,
     inputRequestId: string,
@@ -346,6 +350,11 @@ interface AgentChatActions extends AgentChatAcpOutputActions {
   addMemoryEntry: (entry: AgentMemoryEntry) => void;
   removeMemoryEntry: (entryId: string) => void;
   appendStreamToken: (token: string) => void;
+  /**
+   * Puts text at its place in the streamed reply; text already there is
+   * skipped. False when something before it is missing.
+   */
+  syncStreamText: (part: { offset: number; text: string }) => boolean;
   setStreamingReasoning: (content: string) => void;
   addActiveToolCall: (toolCall: AgentToolCall) => void;
   updateActiveToolCall: (
@@ -373,7 +382,9 @@ interface AgentChatActions extends AgentChatAcpOutputActions {
     streamSequenceFloor?: number,
   ) => 'applied' | 'stale' | 'unknown-thread';
   clearThreadAttention: (threadId: string) => void;
-  seedComposer: (content: string, threadId?: string | null) => void;
+  /** Adds quoted thread text to the composer, under what is already there. */
+  quoteInComposer: (text: string) => void;
+  seedComposer: (...seed: Parameters<typeof buildComposerSeed>) => void;
   clearComposerSeed: () => void;
   setDraftRuntimeKey: (runtimeKey: string | null) => void;
   setLatestProposedPlan: (plan: AgentProposedPlan | null) => void;
@@ -741,6 +752,19 @@ export function createAgentChatStore(options: { ephemeral?: boolean } = {}) {
         );
       }
     },
+    syncStreamText: ({ offset, text }) => {
+      flushPendingStreamTokens();
+      const { streamingContent } = get().stream;
+      if (offset + text.length > streamingContent.length) {
+        set((state) => ({
+          stream: {
+            ...state.stream,
+            streamingContent: streamingContent.slice(0, offset) + text,
+          },
+        }));
+      }
+      return offset <= streamingContent.length;
+    },
     beginOverlaySession: (overlayId) =>
       set((state) => {
         if (state.overlayActiveIds.includes(overlayId)) {
@@ -1090,14 +1114,9 @@ export function createAgentChatStore(options: { ephemeral?: boolean } = {}) {
 
       return true;
     },
-    seedComposer: (content, threadId = null) =>
-      set({
-        composerSeed: {
-          content,
-          nonce: Date.now(),
-          threadId,
-        },
-      }),
+    quoteInComposer: (text) => set({ composerSeed: buildComposerQuote(text) }),
+    seedComposer: (...seed) =>
+      set({ composerSeed: buildComposerSeed(...seed) }),
     setActiveRun: (runId, options) =>
       set((state) =>
         runTransitionPatch(state, state.activeThreadId, {
@@ -1157,7 +1176,7 @@ export function createAgentChatStore(options: { ephemeral?: boolean } = {}) {
       set((state) => ({
         error,
         // Credit/limit failures should not leave the composer stuck on Stop.
-        ...(error
+        ...(error && !isAgentErrorWithoutRun(error)
           ? runTransitionPatch(state, state.activeThreadId, { type: 'error' })
           : {}),
       })),
@@ -1215,7 +1234,10 @@ export function createAgentChatStore(options: { ephemeral?: boolean } = {}) {
       }),
     setModelCosts: (costs) => set({ modelCosts: costs }),
     setPageContext: (context) => set({ pageContext: context }),
+    refusedInputRequestId: null,
     setPendingInputRequest: (request) => set({ pendingInputRequest: request }),
+    setRefusedInputRequestId: (refusedInputRequestId) =>
+      set({ refusedInputRequestId }),
     setRunStartedAt: (startedAt) =>
       set((state) =>
         runTransitionPatch(state, state.activeThreadId, {
@@ -1514,8 +1536,7 @@ export function createAgentChatStore(options: { ephemeral?: boolean } = {}) {
           state.threads.map((thread) =>
             thread.id === threadId
               ? {
-                  ...thread,
-                  ...update,
+                  ...mergeThreadPatch(thread, update),
                   updatedAt:
                     update.updatedAt ??
                     update.lastActivityAt ??
@@ -1540,7 +1561,7 @@ export function createAgentChatStore(options: { ephemeral?: boolean } = {}) {
           existingIndex === -1
             ? [thread, ...state.threads]
             : state.threads.map((item, index) =>
-                index === existingIndex ? { ...item, ...thread } : item,
+                index === existingIndex ? mergeThreadPatch(item, thread) : item,
               );
 
         return { threads: sortThreads(next) };

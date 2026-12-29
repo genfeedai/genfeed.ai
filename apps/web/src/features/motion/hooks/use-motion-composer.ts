@@ -16,9 +16,13 @@ import type {
   VisualCodeJson,
   VisualCodeQuoteRequest,
 } from '@genfeedai/contracts/interfaces';
+import { getIngredientDisplayLabel } from '@genfeedai/utils/media/ingredient-type.util';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
-import { getJsonApiErrorMember } from '@services/core/json-api-error-message';
+import {
+  getJsonApiErrorMember,
+  getJsonApiErrorMessage,
+} from '@services/core/json-api-error-message';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -49,6 +53,7 @@ const MAX_LABEL_LENGTH = 120;
  */
 export function useMotionComposer({ projectId }: UseMotionComposerOptions) {
   const t = useTranslations('pages.studioMotion');
+  const translateAsset = useTranslations('ui.assetLabel');
   const quoteEpoch = useRef(0);
   const isMounted = useRef(true);
   // use-effect-audit: ignore tracks whether the component is mounted
@@ -232,9 +237,7 @@ export function useMotionComposer({ projectId }: UseMotionComposerOptions) {
       setError(
         isStale
           ? t('staleRevision')
-          : cause instanceof Error
-            ? cause.message
-            : t('failed'),
+          : getJsonApiErrorMessage(cause, t('failed')),
       );
     } finally {
       setIsBusy(false);
@@ -360,10 +363,7 @@ export function useMotionComposer({ projectId }: UseMotionComposerOptions) {
     )
     .map((item) => ({
       id: item.id,
-      label:
-        typeof item.metadata === 'object'
-          ? (item.metadata?.label ?? item.id)
-          : item.id,
+      label: getIngredientDisplayLabel(item) || translateAsset('untitled'),
     }));
   const inheritedOutputs = current?.outputRequests
     .map(

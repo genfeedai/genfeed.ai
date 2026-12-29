@@ -28,7 +28,7 @@ export class PatternMatcherService {
       cacheKey,
       async () =>
         this.creativePatternsService.findTopForBrand(orgId, brandId, options),
-      { ttl: 3600 }, // 60 min cache
+      { brandId, ttl: 3600 }, // 60 min cache
     );
   }
 }

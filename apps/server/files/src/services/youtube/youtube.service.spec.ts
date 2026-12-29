@@ -499,6 +499,20 @@ describe('YoutubeService', () => {
       expect(fs.rmdirSync).toHaveBeenCalled();
     });
 
+    it('removes the downloaded video when the upload fails', async () => {
+      (fs.existsSync as Mock).mockReturnValue(true);
+      (fs.readdirSync as Mock).mockReturnValue([]);
+      mockYoutubeAPI.videos.insert.mockRejectedValue(new Error('quota'));
+
+      await expect(service.uploadVideo(mockUploadParams)).rejects.toThrow(
+        'quota',
+      );
+
+      expect(fs.unlinkSync).toHaveBeenCalledWith(
+        expect.stringMatching(/youtube\/.+\/video\.mp4$/),
+      );
+    });
+
     it('should throw error if upload fails without video ID', async () => {
       mockYoutubeAPI.videos.insert.mockResolvedValue({
         data: { id: undefined },

@@ -28,6 +28,7 @@ function getViralityBadgeProps(score: number): {
 }
 
 export default function TrendingTopicsSection({
+  hasRowSidebar = true,
   isLoadingTrends,
   relevance,
   trendingTopics,
@@ -93,23 +94,27 @@ export default function TrendingTopicsSection({
           isHeaderPinned={false}
           getRowKey={(item) => item.id}
           getRowLink={getRowLink}
-          rowSidebar={{
-            getId: (item) => item.id,
-            getSubtitle: (item) =>
-              platformConfigLookup[item.platform]?.label || item.platform,
-            getTitle: (item) => item.topic,
-            kind: 'trend',
-            render: (item) => {
-              const rowLink = getRowLink(item);
-              return (
-                <TrendRowSummary
-                  openHref={rowLink.href}
-                  openLabel={rowLink.label}
-                  trend={item}
-                />
-              );
-            },
-          }}
+          rowSidebar={
+            hasRowSidebar
+              ? {
+                  getId: (item) => item.id,
+                  getSubtitle: (item) =>
+                    platformConfigLookup[item.platform]?.label || item.platform,
+                  getTitle: (item) => item.topic,
+                  kind: 'trend',
+                  render: (item) => {
+                    const rowLink = getRowLink(item);
+                    return (
+                      <TrendRowSummary
+                        openHref={rowLink.href}
+                        openLabel={rowLink.label}
+                        trend={item}
+                      />
+                    );
+                  },
+                }
+              : undefined
+          }
           columns={[
             {
               className: 'min-w-48',

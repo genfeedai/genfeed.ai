@@ -277,22 +277,17 @@ describe('proxy', () => {
   });
 
   it.each([
-    ['/workflow-previews/fashion-camera-loop.mp4', false],
-    ['/workflow-previews/camera-motion-test.mp4', false],
-    ['/workflow-previews/other.mp4', true],
-    ['/org/brand/workflow-previews/fashion-camera-loop.mp4', true],
-  ])(
-    'matches only routes outside the two public demo clips (%s)',
-    async (url, expected) => {
-      const { config } = await import('./proxy');
-      expect(
-        unstable_doesMiddlewareMatch({
-          config,
-          url: new URL(url, 'https://app.genfeed.ai').href,
-        }),
-      ).toBe(expected);
-    },
-  );
+    '/workflow-previews/fashion-camera-loop.mp4',
+    '/workflow-previews/camera-motion-test.mp4',
+  ])('has no exception for the removed demo clip %s', async (url) => {
+    const { config } = await import('./proxy');
+    expect(
+      unstable_doesMiddlewareMatch({
+        config,
+        url: new URL(url, 'https://app.genfeed.ai').href,
+      }),
+    ).toBe(true);
+  });
 
   it('excludes the runtime config script from the proxy matcher', async () => {
     const { config } = await import('./proxy');
@@ -339,7 +334,6 @@ describe('proxy', () => {
   // away from.
   it.each([
     '/',
-    APP_ROUTES.SETTINGS.ROOT,
     APP_ROUTE_PREFIXES.ADS,
     APP_ROUTE_PREFIXES.ANALYTICS,
     APP_ROUTE_PREFIXES.AGENT,
@@ -435,6 +429,22 @@ describe('proxy', () => {
     },
   );
 
+  it.each(['/login', '/login/password', '/login/magic-link'])(
+    'keeps %s open for an explicit pending permission callback',
+    async (path) => {
+      const { default: proxy } = await import('./proxy');
+      const callbackUrl =
+        '/acme/studio/agent/thread-1?permissionRequest=perm_1';
+      const response = await proxy(
+        makeSignedInRequest(path, {
+          search: `?${new URLSearchParams({ callbackUrl })}`,
+        }),
+      );
+      expect(response.headers.get('location')).toBeNull();
+      expect(response.status).toBe(200);
+    },
+  );
+
   it('redirects a signed-in user on /login without callbackUrl to the brand address, which opens their home app', async () => {
     const { default: proxy } = await import('./proxy');
 
@@ -519,17 +529,14 @@ describe('proxy', () => {
     const { default: proxy } = await import('./proxy');
 
     const response = await proxy(
-      makeSignedOutRequest(
-        '/',
-        '?callbackUrl=%2Facme%2F~%2Fsettings%2Fcredits',
-      ),
+      makeSignedOutRequest('/', '?callbackUrl=%2Facme%2F~%2Flibrary%2Fassets'),
     );
 
     expect(response.status).toBe(307);
     const location = new URL(response.headers.get('location') ?? '');
     expect(location.pathname).toBe('/login');
     expect(location.searchParams.get('callbackUrl')).toBe(
-      '/acme/~/settings/credits',
+      '/acme/~/library/assets',
     );
   });
 
@@ -844,6 +851,51 @@ describe('proxy', () => {
     );
   });
 
+  it.each([
+    { expected: '/acme', path: '/', role: 'user' },
+    { expected: '/acme', path: '/login', role: 'user' },
+    {
+      expected: '/acme/~/workspace/overview',
+      path: '/workspace',
+      role: 'user',
+    },
+    { expected: '/onboarding', path: '/', role: 'owner' },
+    { expected: '/onboarding', path: '/login', role: 'admin' },
+  ])(
+    'opens $expected for an invited $role without a brand on $path',
+    async ({ expected, path, role }) => {
+      vi.stubEnv('NEXT_PUBLIC_GENFEED_CLOUD', 'true');
+      fetchMock.mockImplementation(async (input: string | URL) => {
+        const url = String(input);
+        const answer = url.endsWith('/auth/token')
+          ? { token: BEARER_TOKEN }
+          : url.endsWith('/auth/bootstrap')
+            ? {
+                access: { isOnboardingCompleted: false, memberRole: role },
+                brands: [],
+                currentUser: {
+                  id: 'user_1',
+                  isOnboardingCompleted: false,
+                  onboardingStepsCompleted: [],
+                },
+              }
+            : [{ isActive: true, slug: 'acme' }];
+        return new Response(JSON.stringify(answer), { status: 200 });
+      });
+      const { default: proxy } = await import('./proxy');
+
+      const response = await proxy(makeSignedInRequest(path));
+
+      expect(response.status).toBe(307);
+      const location = new URL(response.headers.get('location') ?? '');
+      expect(location.pathname).toBe(expected);
+      if (expected === '/onboarding') return;
+      // The address it opens is served as it is: no second redirect.
+      const next = await proxy(makeSignedInRequest(location.pathname));
+      expect(next.headers.get('location')).toBeNull();
+    },
+  );
+
   it('returns a brand-new magic-link account on / to the OAuth consent screen', async () => {
     fetchMock.mockImplementation(async (input: string | URL) => {
       const url = String(input);
@@ -902,8 +954,7 @@ describe('proxy', () => {
       ['/publishing/posts', ''],
       ['/publishing/posts', '?view=calendar'],
       ['/analytics', ''],
-      ['/settings', ''],
-      [APP_ROUTES.SETTINGS.GENERAL, ''],
+      ['/agent', '?settings=organization%2Fgeneral'],
       ['/api/stale-brand/workspace/inbox', ''],
     ])(
       'canonicalizes %s%s exactly as a signed-in production request',
@@ -1221,7 +1272,7 @@ describe('proxy', () => {
       mockIncompleteUser([]);
 
       const { default: proxy } = await import('./proxy');
-      const response = await proxy(makeSignedInRequest('/settings'));
+      const response = await proxy(makeSignedInRequest('/workspace'));
 
       expect(response.status).toBe(307);
       expect(response.headers.get('location')).toBe(
@@ -1361,7 +1412,7 @@ describe('proxy', () => {
 
     const { default: proxy } = await import('./proxy');
     const orgScopedResponse = await proxy(
-      makeSignedInRequest('/settings/members'),
+      makeSignedInRequest('/library/assets'),
     );
     const cookieValue = (orgScopedResponse.headers.get('set-cookie') ?? '')
       .match(/gf_ws=([^;]+)/)
@@ -1665,17 +1716,150 @@ describe('proxy', () => {
     });
   });
 
-  it('redirects unauthenticated root to login without a redundant callbackUrl', async () => {
-    // Root `/` is already the login flow's default callback, so the bounce
-    // must not append a noisy `callbackUrl=/` param (Finding #25 guard).
-    const { default: proxy } = await import('./proxy');
+  describe('signed-out first page', () => {
+    beforeEach(() => {
+      vi.stubEnv('GENFEED_CLOUD', 'true');
+    });
 
-    const response = await proxy(makeSignedOutRequest('/'));
+    it('keeps a self-hosted root visit on login', async () => {
+      vi.stubEnv('GENFEED_CLOUD', undefined);
+      const { default: proxy } = await import('./proxy');
 
-    expect(response.status).toBe(307);
-    expect(response.headers.get('location')).toBe(
-      'http://localhost:3000/login',
+      const response = await proxy(makeSignedOutRequest('/'));
+
+      expect(response.headers.get('location')).toBe(
+        'http://localhost:3000/login',
+      );
+    });
+
+    function rejectSession() {
+      fetchMock.mockImplementation(
+        async () => new Response('unauthorized', { status: 401 }),
+      );
+    }
+
+    it('opens the signed-out page for a plain root visit', async () => {
+      const { default: proxy } = await import('./proxy');
+
+      const response = await proxy(makeSignedOutRequest('/'));
+
+      expect(response.status).toBe(307);
+      expect(response.headers.get('location')).toBe(
+        'http://localhost:3000/login/start',
+      );
+    });
+
+    it('renders the signed-out page without a further redirect', async () => {
+      const { default: proxy } = await import('./proxy');
+
+      const response = await proxy(makeSignedOutRequest('/login/start'));
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get('location')).toBeNull();
+    });
+
+    it.each(['?callbackUrl=%2Facme%2F~%2Fsettings', '?error=access_denied'])(
+      'keeps sending a root visit with %s to login',
+      async (search) => {
+        const { default: proxy } = await import('./proxy');
+
+        const response = await proxy(makeSignedOutRequest('/', search));
+
+        expect(response.status).toBe(307);
+        expect(new URL(response.headers.get('location') ?? '').pathname).toBe(
+          '/login',
+        );
+      },
     );
+
+    it.each([
+      '/workspace',
+      '/library',
+      '/acme/moonrise-studio',
+      '/acme/~/library/assets',
+      '/admin',
+    ])('keeps sending signed-out %s to login', async (pathname) => {
+      const { default: proxy } = await import('./proxy');
+
+      const response = await proxy(makeSignedOutRequest(pathname));
+
+      expect(response.status).toBe(307);
+      expect(new URL(response.headers.get('location') ?? '').pathname).toBe(
+        '/login',
+      );
+    });
+
+    it('opens the signed-out page in a desktop app that is not connected', async () => {
+      const { default: proxy } = await import('./proxy');
+
+      const response = await proxy(
+        makeDesktopRequest('/', { hasSession: false }),
+      );
+
+      expect(response.status).toBe(307);
+      expect(response.headers.get('location')).toBe(
+        'http://localhost:3000/login/start',
+      );
+    });
+
+    it('sends a connected desktop app without its browser session to login', async () => {
+      const { default: proxy } = await import('./proxy');
+
+      const response = await proxy(
+        makeDesktopRequest('/', {
+          desktopToken: 'gf_valid_desktop_token',
+          hasSession: false,
+        }),
+      );
+
+      expect(response.headers.get('location')).toBe(
+        'http://localhost:3000/login',
+      );
+    });
+
+    it.each([
+      '/workspace',
+      '/library',
+      '/acme/moonrise-studio',
+      '/acme/~/library/assets',
+      '/admin',
+      '/onboarding',
+    ])('keeps sending signed-out desktop %s to login', async (pathname) => {
+      const { default: proxy } = await import('./proxy');
+
+      const response = await proxy(
+        makeDesktopRequest(pathname, { hasSession: false }),
+      );
+
+      expect(response.status).toBe(307);
+      expect(new URL(response.headers.get('location') ?? '').pathname).toBe(
+        '/login',
+      );
+    });
+
+    it('sends a signed-in visitor on the signed-out page to their workspace', async () => {
+      const { default: proxy } = await import('./proxy');
+
+      const response = await proxy(makeSignedInRequest('/login/start'));
+
+      expect(response.headers.get('location')).toBe(
+        'http://localhost:3000/acme/moonrise-studio',
+      );
+    });
+
+    it('ends on a usable page when the session cookie is no longer valid', async () => {
+      rejectSession();
+      const { default: proxy } = await import('./proxy');
+
+      const root = await proxy(makeSignedInRequest('/'));
+      expect(root.headers.get('location')).toBe('http://localhost:3000/login');
+
+      for (const pathname of ['/login', '/login/start']) {
+        const page = await proxy(makeSignedInRequest(pathname));
+        expect(page.status).toBe(200);
+        expect(page.headers.get('location')).toBeNull();
+      }
+    });
   });
 
   it('redirects keyless self-hosted protected entrypoints to the seeded workspace', async () => {
@@ -1685,7 +1869,7 @@ describe('proxy', () => {
     vi.resetModules();
     const { default: proxy } = await import('./proxy');
 
-    for (const pathname of ['/settings', '/workspace']) {
+    for (const pathname of ['/library', '/workspace']) {
       const response = await proxy(makeSignedOutRequest(pathname));
 
       expect(response.status).toBe(307);
@@ -1884,49 +2068,6 @@ describe('proxy', () => {
     expect(adsResponse.headers.get('location')).toBe(
       'http://localhost:3000/acme/~/discovery/ads',
     );
-  });
-
-  it('keeps personal settings canonical when no brand is selected', async () => {
-    fetchMock.mockImplementation(async (input: string | URL) => {
-      const url = String(input);
-
-      if (url.endsWith('/auth/token')) {
-        return new Response(JSON.stringify({ token: BEARER_TOKEN }), {
-          status: 200,
-        });
-      }
-
-      if (url.endsWith('/auth/bootstrap')) {
-        return new Response(
-          JSON.stringify({
-            access: {},
-            brands: [{ id: 'brand_1', slug: 'moonrise-studio' }],
-          }),
-          { status: 200 },
-        );
-      }
-
-      if (url.endsWith('/organizations?mine=true')) {
-        return new Response(
-          JSON.stringify([{ isActive: true, slug: 'acme' }]),
-          { status: 200 },
-        );
-      }
-
-      return new Response('not found', { status: 404 });
-    });
-
-    const { default: proxy } = await import('./proxy');
-
-    const personalHome = await proxy(makeSignedInRequest('/settings/personal'));
-    const notifications = await proxy(
-      makeSignedInRequest('/settings/notifications'),
-    );
-
-    expect(personalHome.status).toBe(200);
-    expect(personalHome.headers.get('location')).toBeNull();
-    expect(notifications.status).toBe(200);
-    expect(notifications.headers.get('location')).toBeNull();
   });
 
   it('redirects signed-in bare protected routes to onboarding when no projects exist', async () => {
@@ -2402,17 +2543,6 @@ describe('proxy', () => {
     expect(response.headers.get('location')).toBe('http://localhost:3000/acme');
   });
 
-  it('keeps signed-in personal settings on the canonical personal route', async () => {
-    const { default: proxy } = await import('./proxy');
-
-    const response = await proxy(makeSignedInRequest('/settings'));
-
-    expect(response.status).toBe(307);
-    expect(response.headers.get('location')).toBe(
-      'http://localhost:3000/settings/personal',
-    );
-  });
-
   describe.each([
     {
       desktopToken: 'gf_valid_desktop_token',
@@ -2681,42 +2811,16 @@ describe('proxy', () => {
     ).toBe(true);
   });
 
-  it('does not preserve legacy org settings detail routes as a compatibility layer', async () => {
+  it('opens the Settings modal over the active brand conversation from a flat link', async () => {
     const { default: proxy } = await import('./proxy');
 
     const response = await proxy(
-      makeSignedInRequest('/settings/organization/members'),
+      makeSignedInRequest('/agent', { search: '?settings=brand%2Faccounts' }),
     );
 
     expect(response.status).toBe(307);
     expect(response.headers.get('location')).toBe(
-      'http://localhost:3000/acme/~/settings/organization/members',
-    );
-  });
-
-  it('does not preserve legacy brand settings detail routes as a compatibility layer', async () => {
-    const { default: proxy } = await import('./proxy');
-
-    const response = await proxy(
-      makeSignedInRequest('/settings/brands/moonrise-studio/voice'),
-    );
-
-    expect(response.status).toBe(307);
-    expect(response.headers.get('location')).toBe(
-      'http://localhost:3000/acme/~/settings/brands/moonrise-studio/voice',
-    );
-  });
-
-  it('opens the Connectors modal over the active brand conversation from a flat link', async () => {
-    const { default: proxy } = await import('./proxy');
-
-    const response = await proxy(
-      makeSignedInRequest('/agent', { search: '?connectors=socials' }),
-    );
-
-    expect(response.status).toBe(307);
-    expect(response.headers.get('location')).toBe(
-      'http://localhost:3000/acme/moonrise-studio/agent?connectors=socials',
+      'http://localhost:3000/acme/moonrise-studio/agent?settings=brand%2Faccounts',
     );
   });
 
@@ -2726,17 +2830,6 @@ describe('proxy', () => {
     const response = await proxy(makeSignedInRequest('/connectors/api-keys'));
 
     expect(response.headers.get('location') ?? '').not.toContain('/connectors');
-  });
-
-  it('routes flat brand-only settings to the active brand instead of the org scope', async () => {
-    const { default: proxy } = await import('./proxy');
-
-    const response = await proxy(makeSignedInRequest('/settings/brand-kit'));
-
-    expect(response.status).toBe(307);
-    expect(response.headers.get('location')).toBe(
-      'http://localhost:3000/acme/moonrise-studio/settings/brand-kit',
-    );
   });
 
   it('uses the bootstrap organization slug without fetching organizations', async () => {
@@ -2786,16 +2879,12 @@ describe('proxy', () => {
   it('redirects signed-out protected routes to login instead of invoking legacy auth provider dev handshake', async () => {
     const { default: proxy } = await import('./proxy');
 
-    const response = await proxy(
-      makeSignedOutRequest('/settings/organization/members'),
-    );
+    const response = await proxy(makeSignedOutRequest('/publishing/posts'));
 
     expect(response.status).toBe(307);
     const location = new URL(response.headers.get('location') ?? '');
     expect(location.pathname).toBe('/login');
-    expect(location.searchParams.get('callbackUrl')).toBe(
-      '/settings/organization/members',
-    );
+    expect(location.searchParams.get('callbackUrl')).toBe('/publishing/posts');
   });
 
   it('falls through on signed-in public routes when canonical slug resolution fails', async () => {

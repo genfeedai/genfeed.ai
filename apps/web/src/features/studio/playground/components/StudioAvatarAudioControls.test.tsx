@@ -8,6 +8,10 @@ import { getDefaultStudioPlaygroundSettings } from '@/features/studio/playground
 
 const mocks = vi.hoisted(() => ({ estimate: vi.fn(), generate: vi.fn() }));
 
+vi.mock('@/hooks/data/billing/use-topbar-balances/use-topbar-balances', () => ({
+  useTopbarBalances: () => ({ genfeedBalance: 100 }),
+}));
+
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
   return { useTranslations: translateFromCatalog };
@@ -66,10 +70,24 @@ describe('StudioAvatarAudioControls', () => {
     });
   });
 
-  it('shows the price and spends nothing until asked', () => {
+  it('spends nothing until asked and keeps the price of a small job to itself', () => {
     render(<Harness />);
 
-    expect(screen.getByText('3 credits')).toBeInTheDocument();
+    expect(screen.queryByText(/credit|usage/i)).not.toBeInTheDocument();
+    expect(mocks.generate).not.toHaveBeenCalled();
+  });
+
+  it('warns before a narration that takes a large share of what is left', () => {
+    mocks.estimate.mockReturnValue({
+      billingMode: 'platform',
+      credits: 40,
+      status: 'estimated',
+    });
+    render(<Harness />);
+
+    expect(
+      screen.getByText('Uses about 40% of your remaining usage'),
+    ).toBeInTheDocument();
     expect(mocks.generate).not.toHaveBeenCalled();
   });
 

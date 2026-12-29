@@ -4,6 +4,7 @@ import { ADMIN_CREDIT_GRANT_SOURCE } from '@api/collections/credits/services/nev
 import { AdminAccessGuard } from '@api/endpoints/admin/guards/admin-access.guard';
 import { McpOperatorAccess } from '@api/endpoints/admin/guards/mcp-operator-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import {
   serializeCollection,
   serializeSingle,
@@ -71,6 +72,7 @@ const ledgerQuerySchema = z
 
 @Controller('admin/organizations/:organizationId/credits')
 @UseGuards(AdminAccessGuard)
+@WithoutBrandLimit('platform-operator')
 export class AdminOrganizationCreditsController {
   constructor(
     private readonly credits: CreditsUtilsService,
@@ -85,6 +87,7 @@ export class AdminOrganizationCreditsController {
    */
   @McpOperatorAccess()
   @Get('ledger')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @RateLimit({ limit: 30, scope: 'user', windowMs: 60_000 })
   async ledger(
     @Req() request: Request,
@@ -122,6 +125,7 @@ export class AdminOrganizationCreditsController {
    */
   @McpOperatorAccess()
   @Get('usage')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @RateLimit({ limit: 60, scope: 'user', windowMs: 60_000 })
   async usage(
     @Req() request: Request,

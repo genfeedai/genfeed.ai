@@ -49,17 +49,9 @@
   },
   "liveRuns": "Ejecuciones en directo",
   "runCards": {
-    "credits": "{credits} créditos",
     "open": "Abrir",
     "openLabel": "Abrir {label}",
     "progress": "{percent} % hecho",
-    "status": {
-      "cancelled": "Cancelada",
-      "completed": "Completada",
-      "failed": "Fallida",
-      "live": "En directo",
-      "queued": "En cola"
-    },
     "title": "Agentes en ejecución",
     "viewAll": "Ver todo"
   },
@@ -203,5 +195,33 @@
     "operatorTools": {
       "label": "Herramientas de operador"
     }
+  },
+  "performance": {
+    "accountPreview": "Cuentas · {count} de {total} con más visualizaciones",
+    "account": "Cuenta",
+    "accounts": "Cuentas",
+    "accountsError": "No se pudieron cargar los resultados de las cuentas.",
+    "comments": "Comentarios",
+    "connectAccount": "Conectar cuenta",
+    "coverage": "Resultados de todas las cuentas conectadas, hasta ayer (UTC).",
+    "days": "{count, plural, one {# día} other {# días}}",
+    "engagementRate": "Tasa de interacción",
+    "followers": "Seguidores",
+    "likes": "Me gusta",
+    "noAccountData": "Aún no hay resultados de cuentas.",
+    "noAccounts": "No hay cuentas conectadas",
+    "noAccountsDescription": "Conecta una cuenta para ver aquí sus visualizaciones, seguidores y publicaciones.",
+    "noPosts": "No hay publicaciones en este período.",
+    "post": "Publicación",
+    "posts": "Publicaciones",
+    "postsError": "No se pudieron cargar las publicaciones.",
+    "published": "Publicaciones realizadas",
+    "publishedContent": "Contenido publicado",
+    "seeAll": "Ver todo",
+    "totals": "Totales",
+    "unavailable": "No disponible",
+    "untitled": "Sin título",
+    "views": "Visualizaciones",
+    "viewsPerDay": "Visualizaciones por día"
   }
 }

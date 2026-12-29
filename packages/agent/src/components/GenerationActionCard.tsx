@@ -1,4 +1,5 @@
 import { useAgentGenerationReviewDock } from '@genfeedai/agent/components/AgentGenerationReviewDockContext';
+import { AgentThreadUpdateNotice } from '@genfeedai/agent/components/AgentThreadUpdateNotice';
 import type {
   AgentUiActionHandler,
   AgentUiActionOf,
@@ -90,8 +91,6 @@ export function GenerationActionCard({
     generationStartedAt,
     prompt,
     setPrompt,
-    isAutoMode,
-    modelKey,
     aspectRatio,
     duration,
     outputs,
@@ -101,19 +100,20 @@ export function GenerationActionCard({
     resultId,
     generationHarness,
     error,
-    prioritize,
-    setPrioritize,
     modelsLoading,
     modelsError,
     isAllowlistEmpty,
     isReviewBlocked,
     retryLoadModels,
     filteredModels,
-    autoModelLabel,
+    hasImageInput,
+    modelChoiceFailure,
+    modelSelection,
     availableAspectRatios,
     showDuration,
     durationOptions,
     estimatedCredits,
+    maximumCredits,
     isEstimateAvailable,
     isEstimatePending,
     estimateUnavailableReason,
@@ -123,6 +123,8 @@ export function GenerationActionCard({
     onRegenerateProp,
     handleRetryVoid,
     handleGenerateVoid,
+    handleMakeHd,
+    hdOffer,
     handleAcceptPilotVoid,
     handleRejectPilot,
     handleDecline,
@@ -239,11 +241,8 @@ export function GenerationActionCard({
     isAllowlistEmpty,
     onRetryLoadModels: retryLoadModels,
     filteredModels,
-    isAutoMode,
-    modelKey,
-    autoModelLabel,
-    prioritize,
-    onPrioritizeChange: setPrioritize,
+    hasImageInput,
+    modelSelection,
     onModelChange: handleModelChange,
     outputs,
     maxOutputs,
@@ -255,6 +254,7 @@ export function GenerationActionCard({
     duration,
     durationOptions,
     estimatedCredits,
+    maximumCredits,
     isEstimateAvailable,
     isEstimatePending,
     estimateUnavailableReason,
@@ -303,11 +303,16 @@ export function GenerationActionCard({
       value={videoReferenceMode}
     />
   ) : null;
-  const referenceNoticeLine = referenceNotice ? (
-    <InlineMessage size="xs" tone="warning">
-      {referenceNotice}
-    </InlineMessage>
-  ) : null;
+  const noticeLines = (
+    <>
+      <AgentThreadUpdateNotice failure={modelChoiceFailure} />
+      {referenceNotice ? (
+        <InlineMessage size="xs" tone="warning">
+          {referenceNotice}
+        </InlineMessage>
+      ) : null}
+    </>
+  );
   const referenceCanvas = (
     <GenerationActionCanvas
       assetType={
@@ -368,7 +373,7 @@ export function GenerationActionCard({
           variant="docked"
         />
         {referenceRoleControl}
-        {referenceNoticeLine}
+        {noticeLines}
         <div>
           <Button
             ariaLabel={translate('referencesAria')}
@@ -462,6 +467,8 @@ export function GenerationActionCard({
               pilotDurationSeconds={pilotDurationSeconds}
               isPilotCeilingReached={isPilotCeilingReached}
               paidRejectedCount={paidRejectedCount}
+              hdOffer={hdOffer}
+              onMakeHd={handleMakeHd}
             />
           </div>
         ) : null
@@ -471,7 +478,7 @@ export function GenerationActionCard({
 
           {referenceRoleControl}
 
-          {referenceNoticeLine}
+          {noticeLines}
 
           {status === 'error' ? (
             <GenerationActionCardStatusPanel
@@ -523,6 +530,8 @@ export function GenerationActionCard({
               pilotDurationSeconds={pilotDurationSeconds}
               isPilotCeilingReached={isPilotCeilingReached}
               paidRejectedCount={paidRejectedCount}
+              hdOffer={hdOffer}
+              onMakeHd={handleMakeHd}
             />
           ) : null}
         </div>

@@ -9,11 +9,20 @@ export const discordBotSchema = {
 };
 
 /**
- * Telegram bot configuration (for notifications service)
+ * Telegram bot configuration (for the notifications service and the API's bot webhook)
  */
 export const telegramBotSchema = {
   TELEGRAM_BOT_TOKEN: Joi.string().optional().allow(''),
   TELEGRAM_BOT_USERNAME: Joi.string().optional().allow(''),
+  TELEGRAM_WEBHOOK_SECRET: Joi.string().optional().allow(''),
+};
+
+/**
+ * Apple push key for the mobile app (for notifications service): a JSON object
+ * with `teamId`, `keyId` and the key's PEM text as `privateKey`
+ */
+export const apnsSchema = {
+  APNS_CREDENTIALS: Joi.string().optional().allow(''),
 };
 
 /**

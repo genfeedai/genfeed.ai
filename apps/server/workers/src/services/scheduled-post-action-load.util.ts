@@ -4,6 +4,7 @@ import {
   flattenPostTreeIngredients,
   orderedPostIngredientLinks,
 } from '@api/collections/posts/services/post-ingredient-links.util';
+import { rearmChildrenFailedWithParent } from '@api/collections/posts/services/post-thread-children-rearm.util';
 import type { ScheduledPostWorkflowInput } from '@api/collections/posts/services/scheduled-post-workflow-definition';
 import { scopedWhere } from '@api/index';
 import { TargetExecutionState } from '@genfeedai/contracts';
@@ -21,11 +22,19 @@ import type { PrismaService } from '@libs/prisma/prisma.service';
  * persisted as TEXT) would fail channel validation and be published as the
  * wrong kind, so the category is corrected from the linked ingredients and
  * persisted before delivery reads it.
+ *
+ * Replies an earlier failed attempt failed along with this post are put back
+ * first, so the thread goes out whole however the post was scheduled again.
  */
 export async function loadScheduledActionPost(
   prisma: Pick<PrismaService, 'post'>,
   input: Pick<ScheduledPostWorkflowInput, 'organizationId' | 'postId'>,
 ): Promise<PostEntity | null> {
+  await rearmChildrenFailedWithParent(
+    prisma,
+    input.postId,
+    input.organizationId,
+  );
   const loaded = await prisma.post.findFirst({
     include: {
       children: {

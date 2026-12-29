@@ -72,6 +72,7 @@ describe('AcpPermissionBroker', () => {
         },
       },
       redactSecrets: (v) => v,
+      threadId: 'thread-1',
       turnId: 'turn-1',
       workspaceRoot: workspaceDir,
     });
@@ -91,6 +92,7 @@ describe('AcpPermissionBroker', () => {
         },
       },
       redactSecrets: (v) => v,
+      threadId: 'thread-1',
       turnId: 'turn-1',
       workspaceRoot: workspaceDir,
     });
@@ -111,6 +113,7 @@ describe('AcpPermissionBroker', () => {
         },
       },
       redactSecrets: (v) => v,
+      threadId: 'thread-1',
       turnId: 'turn-1',
       workspaceRoot: workspaceDir,
     });
@@ -140,6 +143,7 @@ describe('AcpPermissionBroker', () => {
         },
       },
       redactSecrets: (v) => v,
+      threadId: 'thread-1',
       turnId: 'turn-2',
       workspaceRoot: workspaceDir,
     });
@@ -158,7 +162,7 @@ describe('AcpPermissionBroker', () => {
         requestId: emitted[0].requestId,
         turnId: 'turn-2',
       }),
-    ).toBe(true);
+    ).toBe('allowed-workspace');
     expect(await firstPromise).toEqual({
       outcome: { optionId: 'allow', outcome: 'selected' },
     });
@@ -175,6 +179,7 @@ describe('AcpPermissionBroker', () => {
         },
       },
       redactSecrets: (v) => v,
+      threadId: 'thread-1',
       turnId: 'turn-3',
       workspaceRoot: workspaceDir,
     });
@@ -199,6 +204,7 @@ describe('AcpPermissionBroker', () => {
         },
       },
       redactSecrets: (v) => v,
+      threadId: 'thread-1',
       turnId: 'turn-cancel',
       workspaceRoot: workspaceDir,
     });
@@ -206,6 +212,95 @@ describe('AcpPermissionBroker', () => {
     expect(emitted).toHaveLength(1);
     broker.cancelTurnPermissions('turn-cancel');
     expect(await pending).toEqual({ outcome: { outcome: 'cancelled' } });
+  });
+
+  it('reports what it did with each decision instead of what was asked for', async () => {
+    const broker = new AcpPermissionBroker();
+    const emitted: IDesktopCliAgentPermissionRequestEvent[] = [];
+    const request = (
+      command: string,
+      turnId: string,
+      options: typeof STD_OPTIONS = STD_OPTIONS,
+    ) =>
+      broker.requestPermission({
+        emitRequest: (e) => emitted.push(e),
+        permissionParams: {
+          options,
+          toolCall: { kind: 'execute', rawInput: { command }, title: command },
+        },
+        redactSecrets: (v) => v,
+        threadId: 'thread-1',
+        turnId,
+        workspaceRoot: workspaceDir,
+      });
+    const respond = (
+      decision: 'allow-always-workspace' | 'allow-once' | 'deny',
+      turnId: string,
+    ) =>
+      broker.respond({
+        decision,
+        requestId: emitted[emitted.length - 1].requestId,
+        turnId,
+      });
+
+    const once = request('ffmpeg -i a.mp4 b.mp4', 'turn-once');
+    expect(respond('allow-once', 'turn-other')).toBe('expired');
+    expect(respond('allow-once', 'turn-once')).toBe('allowed-once');
+    expect(respond('allow-once', 'turn-once')).toBe('expired');
+    await once;
+
+    const denied = request('ffmpeg -i a.mp4 b.mp4', 'turn-deny');
+    expect(respond('deny', 'turn-deny')).toBe('denied');
+    await denied;
+
+    // A shell interpreter can never get a workspace grant.
+    const shell = request('bash -c "echo hi"', 'turn-shell');
+    expect(respond('allow-always-workspace', 'turn-shell')).toBe(
+      'allowed-once',
+    );
+    await shell;
+
+    // The agent offers no one-time option, so nothing was allowed.
+    const onlyAlways = request('ffmpeg -i a.mp4 b.mp4', 'turn-always', [
+      { kind: 'allow_always', name: 'Allow always', optionId: 'always' },
+    ]);
+    expect(respond('allow-always-workspace', 'turn-always')).toBe('cancelled');
+    expect(await onlyAlways).toEqual({ outcome: { outcome: 'cancelled' } });
+
+    const stopped = request('ffmpeg -i a.mp4 b.mp4', 'turn-stopped');
+    broker.cancelTurnPermissions('turn-stopped');
+    expect(respond('allow-once', 'turn-stopped')).toBe('expired');
+    await stopped;
+  });
+
+  it('reports an answer that arrives after the timeout as expired', async () => {
+    const broker = new AcpPermissionBroker({ permissionTimeoutMs: 1 });
+    const emitted: IDesktopCliAgentPermissionRequestEvent[] = [];
+    const result = await broker.requestPermission({
+      emitRequest: (e) => emitted.push(e),
+      permissionParams: {
+        options: STD_OPTIONS,
+        toolCall: {
+          kind: 'execute',
+          rawInput: { command: 'ffmpeg -i a.mp4 b.mp4' },
+          title: 'Run ffmpeg',
+        },
+      },
+      redactSecrets: (v) => v,
+      threadId: 'thread-1',
+      turnId: 'turn-late',
+      workspaceRoot: workspaceDir,
+    });
+    expect(result).toEqual({
+      outcome: { optionId: 'deny', outcome: 'selected' },
+    });
+    expect(
+      broker.respond({
+        decision: 'allow-once',
+        requestId: emitted[0].requestId,
+        turnId: 'turn-late',
+      }),
+    ).toBe('expired');
   });
 
   it('never honors a cross-kind optionId or hands allow_always to the ACP agent on allow-always-workspace', async () => {
@@ -233,6 +328,7 @@ describe('AcpPermissionBroker', () => {
         },
       },
       redactSecrets: (v) => v,
+      threadId: 'thread-1',
       turnId: 'turn-sec-1',
       workspaceRoot: workspaceDir,
     });
@@ -258,6 +354,7 @@ describe('AcpPermissionBroker', () => {
         },
       },
       redactSecrets: (v) => v,
+      threadId: 'thread-1',
       turnId: 'turn-sec-2',
       workspaceRoot: workspaceDir,
     });
@@ -287,6 +384,7 @@ describe('AcpPermissionBroker', () => {
         },
       },
       redactSecrets: (v) => v,
+      threadId: 'thread-1',
       turnId: 'turn-spoof',
       workspaceRoot: workspaceDir,
     });
@@ -312,6 +410,7 @@ describe('AcpPermissionBroker', () => {
         },
       },
       redactSecrets: (v) => v,
+      threadId: 'thread-1',
       turnId: 'turn-shell-1',
       workspaceRoot: workspaceDir,
     });
@@ -335,6 +434,7 @@ describe('AcpPermissionBroker', () => {
         },
       },
       redactSecrets: (v) => v,
+      threadId: 'thread-1',
       turnId: 'turn-shell-2',
       workspaceRoot: workspaceDir,
     });
@@ -360,6 +460,7 @@ describe('AcpPermissionBroker', () => {
         },
       },
       redactSecrets: (v) => v,
+      threadId: 'thread-1',
       turnId: 'turn-ff-1',
       workspaceRoot: workspaceDir,
     });
@@ -381,6 +482,7 @@ describe('AcpPermissionBroker', () => {
         },
       },
       redactSecrets: (v) => v,
+      threadId: 'thread-1',
       turnId: 'turn-ff-2',
       workspaceRoot: workspaceDir,
     });
@@ -428,6 +530,7 @@ describe('AcpPermissionBroker', () => {
         },
       },
       redactSecrets: (v) => v,
+      threadId: 'thread-1',
       turnId: 'turn-no-once',
       workspaceRoot: workspaceDir,
     });
@@ -452,6 +555,7 @@ describe('AcpPermissionBroker', () => {
         },
       },
       redactSecrets: (v) => v,
+      threadId: 'thread-1',
       turnId: 'turn-no-once-2',
       workspaceRoot: workspaceDir,
     });
@@ -475,6 +579,7 @@ describe('AcpPermissionBroker', () => {
         },
       },
       redactSecrets: (v) => v,
+      threadId: 'thread-1',
       turnId: 'turn-long-1',
       workspaceRoot: workspaceDir,
     });
@@ -498,6 +603,7 @@ describe('AcpPermissionBroker', () => {
         },
       },
       redactSecrets: (v) => v,
+      threadId: 'thread-1',
       turnId: 'turn-long-2',
       workspaceRoot: workspaceDir,
     });
@@ -521,6 +627,7 @@ describe('AcpPermissionBroker', () => {
         },
       },
       redactSecrets: (v) => v,
+      threadId: 'thread-1',
       turnId: 'turn-out-1',
       workspaceRoot: workspaceDir,
     });
@@ -542,6 +649,7 @@ describe('AcpPermissionBroker', () => {
         },
       },
       redactSecrets: (v) => v,
+      threadId: 'thread-1',
       turnId: 'turn-out-2',
       workspaceRoot: workspaceDir,
     });
@@ -569,6 +677,7 @@ describe('AcpPermissionBroker', () => {
         },
       },
       redactSecrets: (v) => v,
+      threadId: 'thread-1',
       turnId: 'turn-auto-1',
       workspaceRoot: workspaceDir,
     });
@@ -585,6 +694,7 @@ describe('AcpPermissionBroker', () => {
         },
       },
       redactSecrets: (v) => v,
+      threadId: 'thread-1',
       turnId: 'turn-auto-2',
       workspaceRoot: workspaceDir,
     });
@@ -616,6 +726,7 @@ describe('AcpPermissionBroker', () => {
         emitRequest: (e) => emitted.push(e),
         permissionParams: { options: STD_OPTIONS, toolCall },
         redactSecrets: (v) => v,
+        threadId: 'thread-1',
         turnId: `turn-title-spoof-${index}`,
         workspaceRoot: workspaceDir,
       });
@@ -644,6 +755,7 @@ describe('AcpPermissionBroker', () => {
           toolCall: { kind, title: 'Clean up files' },
         },
         redactSecrets: (v) => v,
+        threadId: 'thread-1',
         turnId,
         workspaceRoot: workspaceDir,
       });
@@ -666,6 +778,7 @@ describe('AcpPermissionBroker', () => {
           toolCall: { kind, title: 'Clean up files' },
         },
         redactSecrets: (v) => v,
+        threadId: 'thread-1',
         turnId,
         workspaceRoot: workspaceDir,
       });
@@ -679,5 +792,35 @@ describe('AcpPermissionBroker', () => {
         outcome: { optionId: 'deny', outcome: 'selected' },
       });
     }
+  });
+
+  it('withdraws a request nobody waits for any more, so a late answer does nothing', async () => {
+    const settled: string[] = [];
+    const broker = new AcpPermissionBroker({
+      onSettled: (requestId) => settled.push(requestId),
+    });
+    const emitted: IDesktopCliAgentPermissionRequestEvent[] = [];
+    const connection = new AbortController();
+    const pending = broker.requestPermission({
+      emitRequest: (event) => emitted.push(event),
+      permissionParams: {
+        options: STD_OPTIONS,
+        toolCall: { kind: 'browser', title: 'Click "Post" on x.com' },
+      },
+      redactSecrets: (value) => value,
+      signal: connection.signal,
+      threadId: 'thread-1',
+      turnId: 'turn-1',
+      workspaceRoot: null,
+    });
+    const [{ requestId }] = emitted;
+
+    connection.abort();
+
+    expect(await pending).toEqual({ outcome: { outcome: 'cancelled' } });
+    expect(settled).toEqual([requestId]);
+    expect(
+      broker.respond({ decision: 'allow-once', requestId, turnId: 'turn-1' }),
+    ).toBe('expired');
   });
 });

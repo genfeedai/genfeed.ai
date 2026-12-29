@@ -1,8 +1,15 @@
 import type { AgentExternalRuntimeKey } from '../constants/agent-external-runtime.constant';
+import type { ModelChoices } from '../constants/generation-choices.constant';
 import type { AgentType } from '../enums/agent-strategy.enum';
 import type { IAgentThreadExternalRuntime } from '../interfaces/ai/agent-external-turn.interface';
 import type { AgentUiAction } from '../interfaces/ai/agent-ui-action.interface';
 import type { CreativeAppAgentContext } from '../interfaces/studio/creative-app-context.interface';
+import type { IDesktopBrowserBridge } from './browser';
+
+export * from './browser';
+
+/** Permission kind of an action in the Desktop browser; asked every time. */
+export const DESKTOP_BROWSER_PERMISSION_KIND = 'browser';
 
 export const DESKTOP_HTTP_HEADERS = {
   minimumVersion: 'x-genfeed-desktop-minimum-version',
@@ -56,6 +63,9 @@ export function parseDesktopThreadLink(rawUrl: string): string | null {
 }
 
 export const DESKTOP_IPC_CHANNELS = {
+  agentRemoteControlChanged: 'desktop:agentRemoteControl:changed',
+  agentRemoteControlGetState: 'desktop:agentRemoteControl:getState',
+  agentRemoteControlSetOn: 'desktop:agentRemoteControl:setOn',
   agentRuntimeCancelTurn: 'desktop:agentRuntime:cancelTurn',
   agentRuntimeChooseWorkspaceFolder:
     'desktop:agentRuntime:chooseWorkspaceFolder',
@@ -81,6 +91,16 @@ export const DESKTOP_IPC_CHANNELS = {
   authLogout: 'desktop:auth:logout',
   authProgress: 'desktop:auth:progress',
   bootstrapChanged: 'desktop:bootstrap:changed',
+  browserClearLogins: 'desktop:browser:clearLogins',
+  browserGetState: 'desktop:browser:getState',
+  browserGoBack: 'desktop:browser:goBack',
+  browserGoForward: 'desktop:browser:goForward',
+  browserImportLogins: 'desktop:browser:importLogins',
+  browserListImportSources: 'desktop:browser:listImportSources',
+  browserNavigate: 'desktop:browser:navigate',
+  browserReload: 'desktop:browser:reload',
+  browserSetBounds: 'desktop:browser:setBounds',
+  browserStateChanged: 'desktop:browser:stateChanged',
   cloudGenerateContent: 'desktop:cloud:generateContent',
   cloudGenerateHooks: 'desktop:cloud:generateHooks',
   cloudGetAnalytics: 'desktop:cloud:getAnalytics',
@@ -176,6 +196,11 @@ export interface IDesktopNotificationOptions {
 export type IDesktopSignInProgress =
   | { status: 'signing-in' }
   | { status: 'failed'; message: string };
+
+/** Whether the member's other clients may send messages to this computer. */
+export interface IDesktopRemoteControlState {
+  isOn: boolean;
+}
 
 export interface IDesktopLoginItemSettings {
   openAtLogin: boolean;
@@ -672,12 +697,19 @@ export interface IDesktopCliAgentTurnRequest {
    * empty, the CLI picks its own model.
    */
   model?: string | null;
+  /** What a conversation created by this turn makes each type with. */
+  modelChoices?: ModelChoices;
   /** The visible page, so "this project" means the one open. Optional. */
   pageContext?: IDesktopCliAgentPageContext;
   prompt: string;
   runtimeKey: AgentExternalRuntimeKey;
   /** Optional dedicated content specialist role steering this local turn. */
   specialistRole?: ContentSpecialistRole | null;
+  /**
+   * The thread that asked for this turn. A thread created for the turn goes in
+   * the same organization, wherever the member has switched to since.
+   */
+  parentThreadId?: string | null;
   /** Existing Genfeed thread; omitted to create one for this runtime. */
   threadId?: string | null;
   /** Renderer-generated id used to correlate streamed events. */
@@ -804,6 +836,18 @@ export interface IDesktopCliAgentPermissionResponse {
   requestId: string;
   turnId: string;
 }
+
+/**
+ * What Desktop did with a permission answer. `cancelled`: the agent offered no
+ * one-time option, so nothing was allowed. `expired`: the request was already
+ * answered, timed out, or its turn ended.
+ */
+export type DesktopCliAgentPermissionOutcome =
+  | 'allowed-once'
+  | 'allowed-workspace'
+  | 'cancelled'
+  | 'denied'
+  | 'expired';
 
 export interface IDesktopCliAgentCompletedEvent {
   /** False when the turn ran but could not be saved to the Genfeed thread. */
@@ -1037,6 +1081,15 @@ export interface IDesktopEditingToolsReadiness {
 }
 
 export interface IGenfeedDesktopBridge {
+  /** Missing in Desktop builds that cannot be sent to from other clients. */
+  agentRemoteControl?: {
+    getState: () => Promise<IDesktopRemoteControlState>;
+    onStateChanged: (
+      callback: (state: IDesktopRemoteControlState) => void,
+    ) => () => void;
+    /** Turning it on asks at this computer first. */
+    setOn: (isOn: boolean) => Promise<IDesktopRemoteControlState>;
+  };
   agentRuntime: {
     cancelTurn: (turnId: string) => Promise<void>;
     /**
@@ -1053,9 +1106,13 @@ export interface IGenfeedDesktopBridge {
     onEvent: (
       callback: (event: IDesktopCliAgentTurnEvent) => void,
     ) => () => void;
+    /**
+     * Rejects when the answer could not be delivered. Installed Desktop builds
+     * update separately from the web app, and older ones resolve `undefined`.
+     */
     respondPermission?: (
       response: IDesktopCliAgentPermissionResponse,
-    ) => Promise<void>;
+    ) => Promise<DesktopCliAgentPermissionOutcome | undefined>;
     /**
      * Shows a file a workspace turn made in the file manager. Refused for
      * anything outside a folder the user has approved.
@@ -1116,6 +1173,8 @@ export interface IGenfeedDesktopBridge {
       callback: (progress: IDesktopSignInProgress) => void,
     ) => () => void;
   };
+  /** Missing in Desktop builds without a browser. */
+  browser?: IDesktopBrowserBridge;
   cloud: {
     generateContent: (
       params: IDesktopGenerationOptions,

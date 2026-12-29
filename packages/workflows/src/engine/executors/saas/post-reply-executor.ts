@@ -30,7 +30,8 @@ export interface PostReplyConfig {
   mediaUrl?: string;
   /**
    * Post the reply as soon as the node runs. Off queues it as an Inbox draft
-   * for a member to review. Absent means on.
+   * for a member to review. Absent means on. YouTube replies always wait as a
+   * draft.
    */
   isAutoSendEnabled?: boolean;
 }
@@ -74,11 +75,8 @@ export type ReplyPublisher = (params: {
   postId: string;
   text: string;
   workflowRunId: string;
-  /** The workflow and the exact version that runs, for the member consent check. */
-  workflowId: string;
-  workflowVersionId: string;
   mediaUrl?: string;
-  /** False queues the reply as an Inbox draft instead of posting it. */
+  /** False queues the reply as an Inbox draft, as YouTube always does. */
   isAutoSendEnabled: boolean;
 }) => Promise<{
   replyId: string;
@@ -173,9 +171,7 @@ export class PostReplyExecutor extends BaseExecutor {
       postId,
       text,
       userId: context.userId,
-      workflowId: context.workflowId,
       workflowRunId: context.runId,
-      workflowVersionId: context.workflowVersionId,
     });
     const status = result.status ?? 'sent';
 

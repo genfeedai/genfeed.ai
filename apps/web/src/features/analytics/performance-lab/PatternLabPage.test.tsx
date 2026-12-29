@@ -149,4 +149,18 @@ describe('PatternLabPage', () => {
       '61 rows / 5 pages',
     );
   });
+
+  it('counts a single pattern in the singular', () => {
+    usePatternContextMock.mockReturnValue({
+      error: null,
+      isLoading: false,
+      patterns: patterns.slice(0, 1),
+      pageTotals: { totalDocs: 1, totalPages: 1 },
+    });
+    render(<PatternLabPage />);
+
+    expect(screen.getByTestId('auto-pagination')).toHaveTextContent(
+      /\bpattern\b/,
+    );
+  });
 });

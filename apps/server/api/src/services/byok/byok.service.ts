@@ -7,6 +7,7 @@ import type { ResolvedByokCredential } from '@api/services/byok/byok-credential-
 import { BYOK_PROVIDER_LABELS } from '@api/services/byok/byok-provider-labels.constant';
 import { assertTierIncludesByok } from '@api/services/byok/byok-tier-entitlement.util';
 import { CacheService } from '@api/services/cache/cache.service';
+import { CRUN_NANO_BANANA_PRO } from '@api/services/integrations/crun/contracts/crun-manifest';
 import { parseCrunEstimate } from '@api/services/integrations/crun/crun-response.schema';
 import { BflDirectClient } from '@api/services/integrations/direct-media/bfl/bfl-direct.client';
 import { GoogleDirectClient } from '@api/services/integrations/direct-media/google/google-direct.client';
@@ -463,36 +464,42 @@ export class ByokService {
 
       const byokKeys = settings ? this.getByokKeys(settings) : {};
 
-      return Object.values(ByokProvider).map((provider) => {
-        const entry = byokKeys[provider];
-        const config = BYOK_PROVIDER_LABELS[provider];
+      return Object.values(ByokProvider)
+        .map((provider) => {
+          const entry = byokKeys[provider];
+          const config = BYOK_PROVIDER_LABELS[provider];
 
-        let maskedKey: string | null = null;
-        if (entry?.apiKey) {
-          const decrypted = EncryptionUtil.decrypt(entry.apiKey);
-          maskedKey = this.maskKey(decrypted);
-        }
+          let maskedKey: string | null = null;
+          if (entry?.apiKey) {
+            const decrypted = EncryptionUtil.decrypt(entry.apiKey);
+            maskedKey = this.maskKey(decrypted);
+          }
 
-        return {
-          authMode: entry?.authMode,
-          description: config.description,
-          docsUrl: config.docsUrl,
-          hasKey: !!maskedKey,
-          isEnabled: entry?.isEnabled ?? false,
-          label: config.label,
-          lastUsedAt: entry?.lastUsedAt
-            ? new Date(entry.lastUsedAt).toISOString()
-            : null,
-          lastValidatedAt: entry?.lastValidatedAt
-            ? new Date(entry.lastValidatedAt).toISOString()
-            : undefined,
-          maskedKey,
-          provider,
-          requiresSecret: config.requiresSecret,
-          supportsOAuth: config.supportsOAuth,
-          totalRequests: entry?.totalRequests ?? 0,
-        };
-      });
+          return {
+            authMode: entry?.authMode,
+            description: config.description,
+            docsUrl: config.docsUrl,
+            hasKey: !!maskedKey,
+            isEnabled: entry?.isEnabled ?? false,
+            label: config.label,
+            lastUsedAt: entry?.lastUsedAt
+              ? new Date(entry.lastUsedAt).toISOString()
+              : null,
+            lastValidatedAt: entry?.lastValidatedAt
+              ? new Date(entry.lastValidatedAt).toISOString()
+              : undefined,
+            maskedKey,
+            provider,
+            requiresSecret: config.requiresSecret,
+            supportsOAuth: config.supportsOAuth,
+            totalRequests: entry?.totalRequests ?? 0,
+          };
+        })
+        .sort((left, right) =>
+          left.label.localeCompare(right.label, undefined, {
+            sensitivity: 'base',
+          }),
+        );
     } catch (error: unknown) {
       this.logger.error('Failed to get BYOK status', { error, orgId });
       throw error;
@@ -791,7 +798,7 @@ export class ByokService {
         this.httpService.post<unknown>(
           'https://api.crun.ai/api/v1/client/job/estimate-credits',
           {
-            model: 'google/nano-banana-pro',
+            model: CRUN_NANO_BANANA_PRO.endpoint,
             input: {
               prompt: 'Credential verification',
               resolution: '1K',

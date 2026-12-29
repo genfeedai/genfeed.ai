@@ -123,4 +123,37 @@ describe('MasonryImageActionsBar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Move to Trash' }));
     expect(handleDelete).toHaveBeenCalledTimes(1);
   });
+
+  it('offers Restore for a failed image that is already in Trash', () => {
+    const handleRestore = vi.fn();
+    const trashed = {
+      ...image,
+      isDeleted: true,
+      status: IngredientStatus.FAILED,
+    } as IImage;
+
+    render(
+      <MasonryImageActionsBar
+        actionStates={{} as MasonryActionStates}
+        handleDownload={vi.fn()}
+        handleQuickActionsMouseEnter={vi.fn()}
+        handleQuickActionsMouseLeave={vi.fn()}
+        handlers={
+          { handleRestore } as unknown as Parameters<
+            typeof MasonryImageActionsBar
+          >[0]['handlers']
+        }
+        image={trashed}
+        isActionsEnabled
+        isUnavailable
+        showActions
+      />,
+    );
+
+    expect(
+      screen.queryByRole('button', { name: 'Move to Trash' }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
+    expect(handleRestore).toHaveBeenCalledWith(trashed);
+  });
 });

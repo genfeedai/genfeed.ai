@@ -106,6 +106,25 @@ export class ReviewablePostsService {
     return post;
   }
 
+  /**
+   * The post already created under this key, deleted ones included: a deleted
+   * post still holds its key, so no other post can be created with it.
+   */
+  async findByIdempotencyKey(
+    organizationId: string,
+    brandId: string,
+    idempotencyKey: string,
+  ): Promise<PostDocument | null> {
+    const post = await this.prisma.post.findFirst({
+      where: scopedWhere(organizationId, {
+        brandId,
+        isDeleted: undefined,
+        targetIdempotencyKey: idempotencyKey,
+      }),
+    });
+    return post as PostDocument | null;
+  }
+
   async requireOwnedPost(
     postId: string,
     organizationId: string,

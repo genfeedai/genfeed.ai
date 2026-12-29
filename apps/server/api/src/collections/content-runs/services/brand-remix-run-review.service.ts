@@ -1,3 +1,4 @@
+import { omitUndefinedDeep } from '@api/collections/content-runs/services/brand-remix-action-output.util';
 import {
   BRAND_REMIX_DOWNSTREAM_ACTION_IDS,
   BRAND_REMIX_DOWNSTREAM_WORKFLOW_IDS,
@@ -97,11 +98,16 @@ export class BrandRemixRunReviewService implements OnModuleInit {
     this.systemWorkflowRunner.registerAction(
       BRAND_REMIX_DOWNSTREAM_ACTION_IDS.REVIEW_PREPARE,
       ({ input }) =>
-        this.prepareReview(input.request as ReviewHandoffActionInput),
+        this.prepareReview(input.request as ReviewHandoffActionInput).then(
+          omitUndefinedDeep,
+        ),
     );
     this.systemWorkflowRunner.registerAction(
       BRAND_REMIX_DOWNSTREAM_ACTION_IDS.REVIEW_CLAIM,
-      ({ input }) => this.claimReviewAction(this.unwrapState(input.state)),
+      ({ input }) =>
+        this.claimReviewAction(this.unwrapState(input.state)).then(
+          omitUndefinedDeep,
+        ),
     );
     this.systemWorkflowRunner.registerAction(
       BRAND_REMIX_DOWNSTREAM_ACTION_IDS.REVIEW_CREATE_HANDOFF,
@@ -109,19 +115,26 @@ export class BrandRemixRunReviewService implements OnModuleInit {
         this.createReviewHandoffAction(
           input.state as ReviewClaimedState,
           provenance,
-        ),
+        ).then(omitUndefinedDeep),
     );
     this.systemWorkflowRunner.registerAction(
       BRAND_REMIX_DOWNSTREAM_ACTION_IDS.REVIEW_RECORD_LINEAGE,
-      ({ input }) => this.recordReviewLineage(this.unwrapState(input.state)),
+      ({ input }) =>
+        this.recordReviewLineage(this.unwrapState(input.state)).then(
+          omitUndefinedDeep,
+        ),
     );
     this.systemWorkflowRunner.registerAction(
       BRAND_REMIX_DOWNSTREAM_ACTION_IDS.REVIEW_COMPLETE,
-      ({ input }) => this.completeReview(this.unwrapState(input.state)),
+      ({ input }) =>
+        this.completeReview(this.unwrapState(input.state)).then(
+          omitUndefinedDeep,
+        ),
     );
     this.systemWorkflowRunner.registerAction(
       BRAND_REMIX_DOWNSTREAM_ACTION_IDS.REVIEW_PROJECT,
-      ({ input }) => this.projectReview(this.unwrapState(input.state)),
+      ({ input }) =>
+        omitUndefinedDeep(this.projectReview(this.unwrapState(input.state))),
     );
     this.systemWorkflowRunner.registerWorkflow(
       buildBrandRemixReviewWorkflowDefinition(),

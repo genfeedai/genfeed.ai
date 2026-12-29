@@ -3,10 +3,16 @@ import {
   isAgentStrategyDue,
 } from '@api/collections/agent-strategies/services/agent-strategy-due.util';
 import { recoverStalledAgentTransfers } from '@api/collections/agent-transfers/services/agent-transfer-settlement.util';
+import { WorkflowDelayRecoveryService } from '@api/collections/workflows/services/workflow-delay-recovery.service';
 import { PLATFORM_WORKFLOW_SCHEDULE_SOURCE } from '@api/collections/workflows/system-workflow-definition';
 import type { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
+import {
+  resolveScheduledRunActors,
+  type ScheduledRunActor,
+} from '@api/collections/workflows/utils/scheduled-run-actor.util';
 import { SYSTEM_WORKFLOW_RUNNER } from '@api/collections/workflows/workflows.tokens';
 import { OrganizationModuleAccessService } from '@api/common/organization-modules/organization-module-access.service';
+import { AgentEventWaitService } from '@api/services/agent-event-run/agent-event-wait.service';
 import { TaskOrchestratorService } from '@api/services/task-orchestration/task-orchestrator.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
@@ -18,6 +24,10 @@ import { WorkflowExecutionStatus as PrismaWorkflowExecutionStatus } from '@genfe
 import { LoggerService } from '@libs/logger/logger.service';
 import { Inject, Injectable } from '@nestjs/common';
 import { PendingWorkflowExecutionReconcileService } from '@workers/scheduling/pending-workflow-execution-reconcile.service';
+import {
+  readSweepPages,
+  SWEEP_PAGE_SIZE,
+} from '@workers/scheduling/read-sweep-pages.util';
 import { sweepExpiryMs } from '@workers/scheduling/sweep-expiry.util';
 import { WorkflowContinuationReconcileService } from '@workers/scheduling/workflow-continuation-reconcile.service';
 
@@ -60,6 +70,36 @@ const PUBLISHED_POST_GATED_TEMPLATE_IDS: ReadonlySet<string> = new Set([
   'analytics-sync',
   'content-loop-autopilot',
 ]);
+
+/**
+ * Measurement the platform always runs itself. An installed copy, even a
+ * paused or deleted one, never replaces it (#14875).
+ */
+const PLATFORM_OWNED_TEMPLATE_IDS: ReadonlySet<string> = new Set([
+  'analytics-sync',
+  'content-loop-autopilot',
+]);
+
+/**
+ * Jobs that only measure and learn, so an active owner or admin may run them
+ * while the recorded owner is not an active member, as in a workspace prepared
+ * for a customer (#14652). `proactive-agent-strategies` can spend credits and
+ * publish, so it only ever runs as the recorded owner.
+ */
+const STAND_IN_TEMPLATE_IDS: ReadonlySet<string> = new Set([
+  'content-learning.reconcile',
+  'content-learning.retention',
+  'analytics-collect',
+  'analytics-sync',
+  'content-loop-autopilot',
+]);
+
+const ownersOf = (
+  organizations: ReadonlyArray<{ id: string; userId: string }>,
+): Map<string, ScheduledRunActor> =>
+  new Map(
+    organizations.map(({ id, userId }) => [id, { metadata: {}, userId }]),
+  );
 
 const ORGANIZATION_ACTIVITY_WINDOW_MS = 48 * 60 * 60 * 1000;
 
@@ -113,6 +153,8 @@ export class PlatformWorkflowSchedulesService {
     private readonly pendingExecutions: PendingWorkflowExecutionReconcileService,
     private readonly taskOrchestrator: TaskOrchestratorService,
     private readonly moduleAccess: OrganizationModuleAccessService,
+    private readonly agentEventWaits: AgentEventWaitService,
+    private readonly delayRecovery: WorkflowDelayRecoveryService,
   ) {}
 
   async reconcileContinuations(): Promise<void> {
@@ -121,6 +163,14 @@ export class PlatformWorkflowSchedulesService {
 
   async reconcilePendingExecutions(): Promise<void> {
     await this.pendingExecutions.reconcile();
+  }
+
+  async wakeWaitingAgentEvents(): Promise<void> {
+    await this.agentEventWaits.wakeWaitingEvents();
+  }
+
+  async recoverDelayedRuns(): Promise<void> {
+    await this.delayRecovery.recoverOverdueDelays();
   }
 
   async recoverWorkspaceTaskRollups(): Promise<void> {
@@ -219,12 +269,15 @@ export class PlatformWorkflowSchedulesService {
         }
         return true;
       });
-      const installedOrganizationIds =
-        await this.findInstalledWorkflowOrganizationIds(
-          eligibleOrganizations.map((organization) => organization.id),
-          templateId,
-          canonicalId,
-        );
+      const installedOrganizationIds = PLATFORM_OWNED_TEMPLATE_IDS.has(
+        templateId,
+      )
+        ? new Set<string>()
+        : await this.findInstalledWorkflowOrganizationIds(
+            eligibleOrganizations.map((organization) => organization.id),
+            templateId,
+            canonicalId,
+          );
       const dispatchCandidates = eligibleOrganizations.filter(
         (organization) => !installedOrganizationIds.has(organization.id),
       );
@@ -234,8 +287,15 @@ export class PlatformWorkflowSchedulesService {
           canonicalId,
           inFlightSince,
         );
-      for (const organization of dispatchCandidates) {
-        if (inFlightOrganizationIds.has(organization.id)) continue;
+      const toDispatch = dispatchCandidates.filter(
+        (organization) => !inFlightOrganizationIds.has(organization.id),
+      );
+      const actors = STAND_IN_TEMPLATE_IDS.has(templateId)
+        ? await resolveScheduledRunActors(this.prisma, toDispatch)
+        : ownersOf(toDispatch);
+      for (const organization of toDispatch) {
+        const actor = actors.get(organization.id);
+        if (!actor) continue;
         try {
           await this.runner.enqueueWorkflow(
             {
@@ -243,7 +303,8 @@ export class PlatformWorkflowSchedulesService {
               canonicalId,
               idempotencyKey: `platform:${templateId}:${organization.id}:${slot}`,
               organizationId: organization.id,
-              userId: organization.userId,
+              metadata: actor.metadata,
+              userId: actor.userId,
               source: PLATFORM_WORKFLOW_SCHEDULE_SOURCE,
               trigger: WorkflowExecutionTrigger.SCHEDULED,
             },
@@ -325,6 +386,12 @@ export class PlatformWorkflowSchedulesService {
   }
 
   /**
+   * The three lookups below `groupBy` the page's organization IDs, which runs
+   * in the database and returns one row per organization. `findMany` with
+   * `distinct` loads every matching row first.
+   */
+
+  /**
    * Organizations (within this sweep page) with at least one published,
    * non-deleted post that has an external id, so the platform can be asked
    * about it. With `dueBy`, only a post whose next collection is due by then
@@ -336,7 +403,8 @@ export class PlatformWorkflowSchedulesService {
     dueBy: Date | null,
   ): Promise<Set<string>> {
     if (organizationIds.length === 0) return new Set();
-    const posts = await this.prisma.post.findMany({
+    const posts = await this.prisma.post.groupBy({
+      by: ['organizationId'],
       where: {
         organizationId: { in: organizationIds },
         isDeleted: false,
@@ -344,8 +412,6 @@ export class PlatformWorkflowSchedulesService {
         targetExecutionState: TargetExecutionState.PUBLISHED,
         analyticsNextCollectAt: dueBy ? { lte: dueBy } : undefined,
       },
-      distinct: ['organizationId'],
-      select: { organizationId: true },
     });
     return new Set(posts.map((post) => post.organizationId));
   }
@@ -353,53 +419,81 @@ export class PlatformWorkflowSchedulesService {
   /**
    * Organizations (within this sweep page) that have at least one active,
    * non-deleted strategy due now or eligible for pending transport recovery.
-   * Both strategy and execution reads cover the whole organization page;
-   * cadence and manual-reactivation eligibility are evaluated in memory.
+   * Strategies are read in keyset pages, since one organization page can own
+   * any number of them; cadence and manual-reactivation eligibility are
+   * evaluated in memory.
    */
   private async findOrganizationIdsWithDueStrategy(
     organizationIds: string[],
   ): Promise<Set<string>> {
-    if (organizationIds.length === 0) return new Set();
-    const now = new Date();
-    const strategies = await this.prisma.agentStrategy.findMany({
-      where: {
-        organizationId: { in: organizationIds },
-        isActive: true,
-        isDeleted: false,
-      },
-      select: { id: true, organizationId: true, config: true },
-    });
     const due = new Set<string>();
-    const recoveryCandidates: typeof strategies = [];
-    for (const strategy of strategies) {
-      if (due.has(strategy.organizationId)) continue;
-      const config =
-        strategy.config !== null && typeof strategy.config === 'object'
-          ? (strategy.config as AgentStrategyDueConfig)
-          : {};
-      if (isAgentStrategyDue(config, now)) {
-        due.add(strategy.organizationId);
-      } else if (isAgentStrategyDue({ ...config, nextRunAt: undefined }, now)) {
-        recoveryCandidates.push(strategy);
+    if (organizationIds.length === 0) return due;
+    const now = new Date();
+    const strategyPages = readSweepPages(
+      (after) =>
+        this.prisma.agentStrategy.findMany({
+          where: {
+            organizationId: { in: organizationIds },
+            isActive: true,
+            isDeleted: false,
+            id: after ? { gt: after } : undefined,
+          },
+          orderBy: { id: 'asc' },
+          select: { id: true, organizationId: true, config: true },
+          take: SWEEP_PAGE_SIZE,
+        }),
+      (strategy) => strategy.id,
+    );
+    for await (const strategies of strategyPages) {
+      const recoveryCandidates: typeof strategies = [];
+      for (const strategy of strategies) {
+        if (due.has(strategy.organizationId)) continue;
+        const config =
+          strategy.config !== null && typeof strategy.config === 'object'
+            ? (strategy.config as AgentStrategyDueConfig)
+            : {};
+        if (isAgentStrategyDue(config, now)) {
+          due.add(strategy.organizationId);
+        } else if (
+          isAgentStrategyDue({ ...config, nextRunAt: undefined }, now)
+        ) {
+          recoveryCandidates.push(strategy);
+        }
       }
+      const recovered = await this.findOrganizationIdsWithPendingRun(
+        recoveryCandidates.filter(
+          (strategy) => !due.has(strategy.organizationId),
+        ),
+      );
+      for (const organizationId of recovered) due.add(organizationId);
     }
-    if (recoveryCandidates.length === 0) return due;
-    const pending = await this.prisma.workflowExecution.findMany({
+    return due;
+  }
+
+  /** Organizations whose given strategies still have accepted pending work. */
+  private async findOrganizationIdsWithPendingRun(
+    strategies: ReadonlyArray<{ id: string; organizationId: string }>,
+  ): Promise<Set<string>> {
+    if (strategies.length === 0) return new Set();
+    const pending = await this.prisma.workflowExecution.groupBy({
+      by: ['organizationId'],
       where: {
-        organizationId: { in: organizationIds },
+        organizationId: {
+          in: [
+            ...new Set(strategies.map((strategy) => strategy.organizationId)),
+          ],
+        },
         isDeleted: false,
         status: PrismaWorkflowExecutionStatus.PENDING,
         idempotencyKey: { startsWith: 'proactive:' },
         source: 'proactive',
-        OR: recoveryCandidates.map((strategy) => ({
+        OR: strategies.map((strategy) => ({
           organizationId: strategy.organizationId,
           strategyId: strategy.id,
         })),
       },
-      select: { organizationId: true },
     });
-    for (const execution of pending) due.add(execution.organizationId);
-    return due;
+    return new Set(pending.map((execution) => execution.organizationId));
   }
 
   /**
@@ -416,7 +510,8 @@ export class PlatformWorkflowSchedulesService {
     if (organizationIds.length === 0) return new Set();
     // Paused and soft-deleted installations remain explicit tenant controls.
     // tenant-scope-ignore: D1 treats deleted installations as tenant opt-out controls; the organization filter remains mandatory
-    const installed = await this.prisma.workflow.findMany({
+    const installed = await this.prisma.workflow.groupBy({
+      by: ['organizationId'],
       where: {
         organizationId: { in: organizationIds },
         OR: [
@@ -426,9 +521,6 @@ export class PlatformWorkflowSchedulesService {
           },
         ],
       },
-      distinct: ['organizationId'],
-      select: { organizationId: true },
-      take: organizationIds.length,
     });
     return new Set(installed.map((workflow) => workflow.organizationId));
   }
@@ -444,7 +536,8 @@ export class PlatformWorkflowSchedulesService {
     inFlightSince: Date,
   ): Promise<Set<string>> {
     if (organizationIds.length === 0) return new Set();
-    const inFlight = await this.prisma.workflowExecution.findMany({
+    const inFlight = await this.prisma.workflowExecution.groupBy({
+      by: ['organizationId'],
       where: {
         isDeleted: false,
         organizationId: { in: organizationIds },
@@ -457,9 +550,6 @@ export class PlatformWorkflowSchedulesService {
         },
         createdAt: { gte: inFlightSince },
       },
-      distinct: ['organizationId'],
-      select: { organizationId: true },
-      take: organizationIds.length,
     });
     return new Set(inFlight.map((execution) => execution.organizationId));
   }

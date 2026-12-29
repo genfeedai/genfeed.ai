@@ -41,7 +41,18 @@ vi.mock('@hooks/navigation/use-org-url', () => ({
 }));
 
 vi.mock('@ui/layout/container/Container', () => ({
-  default: ({ children }: { children: ReactNode }) => <main>{children}</main>,
+  default: ({
+    children,
+    label,
+  }: {
+    children?: ReactNode;
+    label?: ReactNode;
+  }) => (
+    <main>
+      <h1>{label}</h1>
+      {children}
+    </main>
+  ),
 }));
 
 function runFor(runId: string, angle: string) {
@@ -72,8 +83,27 @@ describe('ContentRunDetailPage', () => {
 
     expect(screen.getByText('Loading content run…')).toBeInTheDocument();
     expect(
-      await screen.findByRole('heading', { name: 'Angle for run-1' }),
+      screen.getByRole('heading', { level: 1, name: 'Content run' }),
     ).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Angle for run-1' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('run-1')).not.toBeInTheDocument();
+  });
+
+  it('shows words, not raw values, for a run with no status or skill', async () => {
+    mocks.findOne.mockResolvedValue({
+      brief: { angle: 'Bare run' },
+      id: 'run-1',
+      source: 'content_engine',
+    });
+    render();
+
+    await screen.findByRole('heading', { level: 1, name: 'Bare run' });
+    expect(screen.getAllByText('Pending')[0]).toBeInTheDocument();
+    expect(screen.getByText('Content Engine')).toBeInTheDocument();
+    expect(screen.queryByText('unknown')).not.toBeInTheDocument();
+    expect(screen.queryByText('content-run')).not.toBeInTheDocument();
   });
 
   it('paints the cached run at once when coming back', async () => {
@@ -112,6 +142,9 @@ describe('ContentRunDetailPage', () => {
 
     expect(
       await screen.findByText('Content run could not be loaded.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Content run' }),
     ).toBeInTheDocument();
   });
 

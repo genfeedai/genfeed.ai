@@ -1,10 +1,18 @@
 import type { ActivityDocument } from '@api/collections/activities/schemas/activity.schema';
 import { ActivitiesService } from '@api/collections/activities/services/activities.service';
 import {
-  ActivityKey,
-  ActivitySource,
-  CreditTransactionCategory,
-} from '@genfeedai/contracts';
+  at,
+  charge,
+  chargeRow,
+  generationRow,
+  paidFor,
+  type Row,
+  table,
+  video,
+} from '@api/collections/activities/utils/activity-feed.fixture';
+import { standaloneRows } from '@api/collections/activities/utils/folded-rows.util';
+import { foldActivities } from '@api/services/activity-recording/activity-folding';
+import { ActivityKey, ActivitySource } from '@genfeedai/contracts';
 import {
   MEDIA_GENERATION_GROUP_WORKLOAD_TYPE,
   MEDIA_GENERATION_WORKLOAD_TYPE,
@@ -12,160 +20,41 @@ import {
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 
-type Row = Record<string, unknown>;
-
-const AT = new Date('2026-12-16T10:00:00Z');
-const at = (minutes: number) => new Date(AT.getTime() + minutes * 60_000);
-
-const isObject = (value: unknown): value is Row =>
-  typeof value === 'object' && value !== null && !(value instanceof Date);
-
-/** JSONB containment, as Postgres' `@>` does it. */
-function contains(actual: unknown, wanted: unknown): boolean {
-  if (Array.isArray(wanted))
-    return (
-      Array.isArray(actual) &&
-      wanted.every((item) => actual.some((other) => contains(other, item)))
-    );
-  if (isObject(wanted))
-    return (
-      isObject(actual) &&
-      Object.entries(wanted).every(([key, value]) =>
-        contains(actual[key], value),
-      )
-    );
-  return actual === wanted;
-}
-
-function matchesField(actual: unknown, filter: unknown): boolean {
-  if (!isObject(filter)) return (actual ?? null) === filter;
-  if (Array.isArray(filter.path)) {
-    const value = filter.path.reduce<unknown>(
-      (node, key) => (isObject(node) ? node[key] : undefined),
-      actual,
-    );
-    return 'equals' in filter
-      ? value === filter.equals
-      : contains(value, filter.array_contains);
-  }
-  const operators: Record<string, (bound: never) => boolean> = {
-    gt: (bound) => (actual as number) > bound,
-    gte: (bound) => (actual as number) >= bound,
-    in: (values: unknown[]) => values.includes(actual),
-    lte: (bound) => (actual as number) <= bound,
-  };
-  if (Object.keys(filter).every((key) => key in operators))
-    return Object.entries(filter).every(([key, bound]) =>
-      operators[key]?.(bound as never),
-    );
-  return isObject(actual) && matches(actual, filter);
-}
-
-function matches(row: Row, where: Row): boolean {
-  return Object.entries(where).every(([key, filter]) => {
-    if (key === 'AND')
-      return (filter as Row[]).every((part) => matches(row, part));
-    if (key === 'OR')
-      return (filter as Row[]).some((part) => matches(row, part));
-    return matchesField(row[key], filter);
-  });
-}
-
-const table = (rows: Row[]) => ({
-  findMany: async ({ where }: { where: Row }) =>
-    rows.filter((row) => matches(row, where)),
-});
-
-const video = (id: string, extra: Row = {}) => ({
-  brandId: 'brand-1',
-  category: 'VIDEO',
-  createdAt: AT,
-  id,
-  isDeleted: false,
-  organizationId: 'org-1',
-  sourceActionId: null,
-  status: 'GENERATED',
-  updatedAt: at(1),
-  ...extra,
-});
-
-const charge = (id: string, amount: number, extra: Row = {}) => ({
-  amount,
-  brandId: 'brand-1',
-  category: CreditTransactionCategory.DEDUCT,
-  createdAt: at(1),
-  id,
-  isDeleted: false,
-  metadata: {},
-  organizationId: 'org-1',
-  referenceId: null,
-  referenceType: null,
-  reservation: null,
-  source: ActivitySource.VIDEO_GENERATION,
-  ...extra,
-});
-
-function activity(id: string, key: string, entity: Row, extra: Row = {}) {
-  return {
-    brandId: 'brand-1',
-    createdAt: at(2),
-    data: {},
-    id,
-    isDeleted: false,
-    isRead: false,
-    key,
-    organizationId: 'org-1',
-    updatedAt: at(2),
-    value: null,
-    ...entity,
-    ...extra,
-  } as unknown as ActivityDocument;
-}
-
-const generationRow = (
-  asset: Row,
-  extra: Row = {},
-  key: string = ActivityKey.VIDEO_COMPLETED,
-) =>
-  activity(
-    `generation-${asset.id}`,
-    key,
-    { entityId: asset.id, entityModel: 'Ingredient', ingredient: asset },
-    extra,
-  );
-
-const chargeRow = (id: string, extra: Row = {}) =>
-  activity(
-    `charge-${id}`,
-    ActivityKey.CREDITS_REMOVE,
-    { entityId: id, entityModel: 'CreditTransaction' },
-    extra,
-  );
-
-const paidFor = (assetId: string) => ({ metadata: { assetId } });
-
 interface Feed {
   assets: Row[];
   charges: Row[];
-  /** Every stored activity; the page is all of them unless given. */
+  /** Every stored activity, in the order they were recorded. */
   stored: ActivityDocument[];
-  listWhere?: Row;
-  page?: ActivityDocument[];
+  /** The rows one page holds; all the list shows unless given. */
+  pageIds?: string[];
 }
 
-async function fold({ assets, charges, listWhere, page, stored }: Feed) {
+/** Records the activities, then reads the feed as the list endpoint does. */
+async function fold({ assets, charges, pageIds, stored }: Feed) {
+  // A stored row has no hydrated media.
+  const rows = stored.map((row) => ({ ...row, ingredient: undefined }) as Row);
+  const activities = table(rows);
   const prisma = asPrismaService({
-    // A stored row has no hydrated media.
-    activity: table(
-      stored.map((row) => ({ ...row, ingredient: undefined }) as Row),
-    ),
+    $executeRaw: async () => 0,
+    activity: activities,
     creditTransaction: table(charges),
     ingredient: table(assets),
   });
+  for (const row of stored) await foldActivities(prisma, [row]);
+
+  const listed = await activities.findMany({
+    where: { AND: [standaloneRows({ isDeleted: false })], isDeleted: false },
+  });
+  const page = listed
+    .filter(({ id }) => !pageIds || pageIds.includes(String(id)))
+    .map((row) => ({
+      ...row,
+      ingredient: stored.find(({ id }) => id === row.id)?.ingredient,
+    }));
   return await new ActivitiesService(
     prisma,
     createMockLogger(),
-  ).foldGenerationCharges(page ?? stored, listWhere);
+  ).foldGenerationCharges(page as unknown as ActivityDocument[]);
 }
 
 const ids = (rows: ActivityDocument[]) => rows.map(({ id }) => id);
@@ -283,7 +172,7 @@ describe('ActivitiesService.foldGenerationCharges', () => {
     const rows = await fold({
       assets: [asset],
       charges: [charge('tx', 78, paidFor('video-1'))],
-      page: [generation],
+      pageIds: ['generation-video-1'],
       stored: [chargeRow('tx'), generation],
     });
 
@@ -291,15 +180,19 @@ describe('ActivitiesService.foldGenerationCharges', () => {
     expect(rows[0]?.foldedActivityIds).toEqual(['charge-tx']);
   });
 
-  it('drops a charge whose generation row is on another page', async () => {
-    const rows = await fold({
+  it('folds the same way whichever row is recorded first', async () => {
+    const feed = {
       assets: [asset],
       charges: [charge('tx', 78, paidFor('video-1'))],
-      page: [chargeRow('tx')],
-      stored: [chargeRow('tx'), generation],
-    });
+    };
 
-    expect(rows).toEqual([]);
+    for (const stored of [
+      [chargeRow('tx'), generation],
+      [generation, chargeRow('tx')],
+    ])
+      expect(ids(await fold({ ...feed, stored }))).toEqual([
+        'generation-video-1',
+      ]);
   });
 
   it.each([
@@ -322,43 +215,45 @@ describe('ActivitiesService.foldGenerationCharges', () => {
     },
   );
 
-  it('keeps a charge the list has no generation row for', async () => {
-    const feed = {
+  it('keeps a charge with no generation row', async () => {
+    const rows = await fold({
       assets: [asset],
       charges: [charge('tx', 78, paidFor('video-1'))],
-      page: [chargeRow('tx')],
-    };
+      stored: [chargeRow('tx')],
+    });
 
-    expect(ids(await fold({ ...feed, stored: [chargeRow('tx')] }))).toEqual([
-      'charge-tx',
-    ]);
-    expect(
-      ids(
-        await fold({
-          ...feed,
-          listWhere: { key: ActivityKey.CREDITS_REMOVE },
-          stored: [chargeRow('tx'), generation],
-        }),
-      ),
-    ).toEqual(['charge-tx']);
+    expect(ids(rows)).toEqual(['charge-tx']);
   });
 
-  it.each(['PROCESSING', 'FAILED'])(
-    'keeps the charge of a %s generation',
-    async (status) => {
-      const unfinished = video('video-1', { status });
-      const rows = await fold({
-        assets: [unfinished],
-        charges: [charge('tx', 78, paidFor('video-1'))],
-        stored: [
-          chargeRow('tx'),
-          generationRow(unfinished, {}, ActivityKey.VIDEO_PROCESSING),
-        ],
-      });
+  it('shows the credits of a generation still processing', async () => {
+    const unfinished = video('video-1', { status: 'PROCESSING' });
+    const rows = await fold({
+      assets: [unfinished],
+      charges: [charge('tx', 78, paidFor('video-1'))],
+      stored: [
+        chargeRow('tx'),
+        generationRow(unfinished, {}, ActivityKey.VIDEO_PROCESSING),
+      ],
+    });
 
-      expect(ids(rows)).toEqual(['charge-tx', 'generation-video-1']);
-    },
-  );
+    expect(ids(rows)).toEqual(['generation-video-1']);
+    expect(creditsOf(rows[0])).toBe(78);
+  });
+
+  it('keeps the charge of a failed generation, whose row shows no cost', async () => {
+    const failed = video('video-1', { status: 'FAILED' });
+    const rows = await fold({
+      assets: [failed],
+      charges: [charge('tx', 78, paidFor('video-1'))],
+      stored: [
+        chargeRow('tx'),
+        generationRow(failed, {}, ActivityKey.VIDEO_FAILED),
+      ],
+    });
+
+    expect(ids(rows)).toEqual(['charge-tx', 'generation-video-1']);
+    expect(creditsOf(rows[1])).toBeUndefined();
+  });
 
   it('keeps charges without one output', async () => {
     const second = video('video-2');
@@ -417,7 +312,7 @@ describe('ActivitiesService.foldGenerationCharges', () => {
     const rows = await fold({
       assets: [foreignAsset],
       charges: [charge('tx', 78, paidFor('video-1'))],
-      page: [chargeRow('tx')],
+      pageIds: ['charge-tx'],
       stored: [
         chargeRow('tx'),
         generationRow(foreignAsset, { organizationId: 'org-2' }),

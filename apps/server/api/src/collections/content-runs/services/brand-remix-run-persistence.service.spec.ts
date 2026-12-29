@@ -1,7 +1,16 @@
 import { isDeepStrictEqual } from 'node:util';
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { BrandRemixRunPersistenceService } from '@api/collections/content-runs/services/brand-remix-run-persistence.service';
 import { ContentRunStatus } from '@genfeedai/contracts';
-import { brandRemixRunConfigSchema } from '@genfeedai/contracts/api-types/contracts/brand-remix-run.contract';
+import {
+  BrandRemixOrganicPlatform,
+  brandRemixRunConfigSchema,
+} from '@genfeedai/contracts/api-types/contracts/brand-remix-run.contract';
+import { Prisma } from '@genfeedai/prisma';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { ConflictException } from '@nestjs/common';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -58,9 +67,12 @@ function readPath(value: unknown, path: string[]): unknown {
 }
 
 // Emulates the Prisma JSON filters this service uses: `equals` on the whole
-// column or at a `path`, and case-insensitive `string_contains`.
+// column or at a `path` (`AnyNull` matches a missing value), and case-insensitive `string_contains`.
 function matchesJson(value: unknown, filter: Where): boolean {
   const target = filter.path ? readPath(value, filter.path as string[]) : value;
+  if (filter.equals === Prisma.AnyNull) {
+    return target === null || target === undefined;
+  }
   if ('equals' in filter) {
     return isDeepStrictEqual(target, filter.equals);
   }
@@ -84,6 +96,12 @@ function matchesWhere(row: RunRow, where: Where): boolean {
   return Object.entries(where).every(([key, value]) => {
     if (key === 'AND') {
       return (value as Where[]).every((branch) => matchesWhere(row, branch));
+    }
+    if (key === 'OR') {
+      return (value as Where[]).some((branch) => matchesWhere(row, branch));
+    }
+    if (key === 'NOT') {
+      return !matchesWhere(row, value as Where);
     }
     if (key === 'config') {
       return matchesJson(row.config, value as Where);
@@ -377,5 +395,130 @@ describe('BrandRemixRunPersistenceService', () => {
       }),
     ).resolves.toBeNull();
     expect(runs[0]?.config).toMatchObject({ revision: 2 });
+  });
+
+  describe('YouTube runs', () => {
+    const youtubeSource = {
+      ...config,
+      sourceSnapshot: {
+        ...config.sourceSnapshot,
+        platform: BrandRemixOrganicPlatform.YOUTUBE,
+      },
+    };
+    const youtubeTarget = {
+      ...config,
+      draft: {
+        ...config.draft,
+        target: {
+          kind: 'organic' as const,
+          platform: BrandRemixOrganicPlatform.YOUTUBE,
+        },
+      },
+    };
+    const selector = {
+      kind: 'source_post' as const,
+      sourcePostId: 'source-post-1',
+    };
+    const refused = { response: { code: 'youtube_app_only' }, status: 403 };
+
+    beforeEach(() => {
+      runs = [
+        run('run-source', { config: json(youtubeSource) }),
+        run('run-target', { config: json(youtubeTarget) }),
+        run('run-instagram', {
+          createdAt: new Date('2026-08-01T10:00:00.000Z'),
+        }),
+      ];
+    });
+
+    it.each(OUTSIDE_CALLERS)(
+      'leaves them out of the list and refuses to open them for %s',
+      (_caller, origin) =>
+        runWithActionOrigin(origin, async () => {
+          const listed = await persistence.listRuns('org-1', 'brand-1', {
+            limit: 20,
+            page: 1,
+            search: 'hook',
+          });
+
+          expect(listed.map((row) => row.id)).toEqual(['run-instagram']);
+          await expect(
+            persistence.requireRun('org-1', 'run-source'),
+          ).rejects.toMatchObject(refused);
+          await expect(
+            persistence.requireRun('org-1', 'run-target'),
+          ).rejects.toMatchObject(refused);
+        }),
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'stores nothing when %s aims a remix at YouTube',
+      (_caller, origin) =>
+        runWithActionOrigin(origin, async () => {
+          const before = structuredClone(runs);
+          const swap = {
+            nextConfig: { ...youtubeTarget, revision: 2 },
+            organizationId: 'org-1',
+            runId: 'run-instagram',
+            status: ContentRunStatus.PENDING,
+          };
+
+          await expect(
+            persistence.compareAndSwapExactConfig({
+              ...swap,
+              expectedConfig: config,
+            }),
+          ).rejects.toMatchObject(refused);
+          await expect(
+            persistence.compareAndSwapConfig({
+              ...swap,
+              expectedPhase: 'prefilled',
+              expectedRevision: 1,
+            }),
+          ).rejects.toMatchObject(refused);
+          await expect(
+            persistence.createOrReusePrefilledRun({
+              brandId: 'brand-1',
+              config: youtubeTarget,
+              isReusable: false,
+              organizationId: 'org-1',
+              selector,
+            }),
+          ).rejects.toMatchObject(refused);
+          expect(runs).toEqual(before);
+        }),
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'does not hand %s a prefilled run a member aimed at YouTube',
+      (_caller, origin) =>
+        runWithActionOrigin(origin, async () => {
+          const reusable = await persistence.findReusablePrefilledRun(
+            'org-1',
+            'brand-1',
+            selector,
+          );
+
+          expect(reusable?.id).toBe('run-instagram');
+        }),
+    );
+
+    it.each(IN_APP_CALLERS)('keeps them for %s', (_caller, origin) =>
+      runWithActionOrigin(origin, async () => {
+        const listed = await persistence.listRuns('org-1', 'brand-1', {
+          limit: 20,
+          page: 1,
+        });
+
+        expect(listed.map((row) => row.id).sort()).toEqual([
+          'run-instagram',
+          'run-source',
+          'run-target',
+        ]);
+        await expect(
+          persistence.requireRun('org-1', 'run-source'),
+        ).resolves.toMatchObject({ id: 'run-source' });
+      }),
+    );
   });
 });

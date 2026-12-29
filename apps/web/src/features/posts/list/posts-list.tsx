@@ -67,6 +67,7 @@ export default function PostsList({
 
   const translate = useTranslations('pages.posts.list.collection');
   const translateRemoval = useTranslations('ui.postRemoval');
+  const translateTotal = useTranslations('ui.listTotals');
   const { setLeadingNode } = usePostsLayout();
   const {
     currentPage,
@@ -108,11 +109,9 @@ export default function PostsList({
     onSuggestScheduleWithAgent,
   });
 
-  // A post shows once: failed posts sit in Needs you, the rest in the list.
-  const attentionPosts = posts.filter((post) =>
-    needsPostAttention(post.status),
-  );
-  const listPosts = posts.filter((post) => !needsPostAttention(post.status));
+  // A post needing attention appears only in Needs you.
+  const attentionPosts = posts.filter(needsPostAttention);
+  const listPosts = posts.filter((post) => !needsPostAttention(post));
   const confirmPostRemoval = useConfirmPostRemoval();
   const {
     clearSelection,
@@ -307,7 +306,7 @@ export default function PostsList({
           <div className="mt-4">
             <Pagination
               totalItems={pagination.total}
-              totalLabel="posts"
+              totalLabel={translateTotal('posts', { count: pagination.total })}
               currentPage={currentPage}
               totalPages={pagination.totalPages}
               onPageChange={handlePageChange}

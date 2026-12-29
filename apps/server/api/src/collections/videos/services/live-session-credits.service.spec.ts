@@ -39,6 +39,10 @@ const directorPricing = {
   provider: 'fal',
   providerCostUsd: 0.08,
 };
+const unpricedModels: Array<[string, Row | null]> = [
+  ['is missing from the catalog', null],
+  ['has no rate', { pricingType: 'per-second', provider: 'fal' }],
+];
 const user = {
   brandId: 'brand-1',
   id: 'user-1',
@@ -62,7 +66,7 @@ describe('LiveSessionCreditsService', () => {
   let balance: number;
   let holds: Hold[];
   let sessions: Row[];
-  let modelPricing: Row;
+  let modelPricing: Row | null;
   let isSessionWriteDown: boolean;
   // Another workload holds credits between the balance check and the reservation.
   let racingHold: number;
@@ -184,6 +188,11 @@ describe('LiveSessionCreditsService', () => {
             status: 'RESERVED',
             workloadType: 'video',
           });
+        }
+        if (input.amount <= 0) {
+          throw new BusinessLogicException(
+            'Reservation amount must be positive',
+          );
         }
         if (available() < input.amount) {
           throw new BusinessLogicException(
@@ -321,6 +330,20 @@ describe('LiveSessionCreditsService', () => {
       expect(sessions).toEqual([]);
     });
 
+    it.each(unpricedModels)(
+      'refuses to open on a model that %s',
+      async (_case, pricing) => {
+        modelPricing = pricing;
+
+        await expect(open()).rejects.toMatchObject({
+          response: { code: 'PRICING_UNAVAILABLE', modelKey: DIRECTOR },
+          status: HttpStatus.SERVICE_UNAVAILABLE,
+        });
+        expect(holds).toEqual([]);
+        expect(sessions).toEqual([]);
+      },
+    );
+
     it('releases the hold when the session row cannot be written', async () => {
       isSessionWriteDown = true;
 
@@ -396,6 +419,28 @@ describe('LiveSessionCreditsService', () => {
         status: LiveSessionStatus.TERMINATED,
       });
     });
+
+    it.each(unpricedModels)(
+      'charges the elapsed share of the hold when the model now %s',
+      async (_case, pricing) => {
+        seedOpenSession('session-1');
+        modelPricing = pricing;
+
+        const session = await service.terminateSession({
+          ...owner,
+          now: at(10),
+        });
+
+        expect(session).toMatchObject({
+          settledCredits: 270,
+          status: LiveSessionStatus.TERMINATED,
+        });
+        expect(holdOf('reservation-session-1')).toMatchObject({
+          settledAmount: 270,
+          status: 'SETTLED',
+        });
+      },
+    );
 
     it('rethrows a settlement failure that leaves the hold chargeable', async () => {
       seedOpenSession('session-1', { amount: 399 });

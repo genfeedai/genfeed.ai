@@ -5,7 +5,7 @@ import { competitors } from '@data/competitors.data';
 import { EDITORIAL_OG_ARTWORKS } from '@data/editorial-og.data';
 import { getIntegrationBySlug } from '@data/integrations.data';
 
-import { metadata } from '@helpers/media/metadata/metadata.helper';
+import { getSocialCardUrl } from '@helpers/media/metadata/metadata.helper';
 
 const TRAILING_SLASH_PATTERN = /\/$/;
 
@@ -118,6 +118,6 @@ export function getMarketingOgImage(path: string, alt: string) {
     alt,
     ...MARKETING_OG_SIZE,
     type: 'image/png',
-    url: id === 'default' ? metadata.cards.default : `${metadata.url}/og/${id}`,
+    url: getSocialCardUrl(id === 'default' ? undefined : id),
   };
 }

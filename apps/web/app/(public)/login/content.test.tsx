@@ -2,6 +2,12 @@ import '@testing-library/jest-dom/vitest';
 import MagicLinkLoginPage from '@app/(public)/login/magic-link/page';
 import AppLoginPage from '@app/(public)/login/page';
 import PasswordLoginPage from '@app/(public)/login/password/page';
+import { readConversationComposerDraft } from '@genfeedai/agent/stores/conversation-composer-draft.store';
+import {
+  getSignedOutMessageContinuation,
+  keepSignedOutMessage,
+  moveSignedOutMessageToDraft,
+} from '@genfeedai/agent/stores/signed-out-message.store';
 import {
   act,
   fireEvent,
@@ -204,7 +210,7 @@ describe('LoginPage', () => {
         available,
       );
       expect(
-        screen.getByRole('link', { name: 'Email / Password' }),
+        screen.getByRole('link', { name: 'Email & password' }),
       ).toBeVisible();
       expect(screen.getByRole('link', { name: 'Magic Link' })).toBeVisible();
       expect(authClientMocks.social).not.toHaveBeenCalled();
@@ -223,7 +229,7 @@ describe('LoginPage', () => {
     expect(screen.getByRole('button', { name: 'Google' })).toBeVisible();
     expect(screen.queryByRole('link', { name: 'Magic Link' })).toBeNull();
     expect(
-      screen.getByRole('link', { name: 'Email / Password' }),
+      screen.getByRole('link', { name: 'Email & password' }),
     ).toBeVisible();
   });
 
@@ -236,7 +242,7 @@ describe('LoginPage', () => {
 
     expect(screen.queryByRole('button', { name: 'Google' })).toBeNull();
     expect(
-      screen.getByRole('link', { name: 'Email / Password' }),
+      screen.getByRole('link', { name: 'Email & password' }),
     ).toHaveAttribute('href', '/login/password');
   });
 
@@ -262,7 +268,7 @@ describe('LoginPage', () => {
     );
     expect(
       screen.getByRole('link', {
-        name: 'Email / Password',
+        name: 'Email & password',
       }),
     ).toHaveAttribute('href', '/login/password');
     expect(desktopRuntimeMocks.getDesktopBridge).not.toHaveBeenCalled();
@@ -272,7 +278,7 @@ describe('LoginPage', () => {
     render(<LoginBetterAuth isActionsDisabled mode="chooser" />);
 
     expect(screen.getByRole('button', { name: 'Google' })).toBeDisabled();
-    for (const name of ['Magic Link', 'Email / Password', 'Sign up']) {
+    for (const name of ['Magic Link', 'Email & password', 'Sign up']) {
       const link = screen.getByRole('link', { name });
       expect(link).toHaveAttribute('aria-disabled', 'true');
       expect(link).toHaveAttribute('tabindex', '-1');
@@ -600,6 +606,68 @@ describe('LoginPage', () => {
     ).toBeVisible();
   });
 
+  it.each([
+    ['the web', undefined],
+    ['the desktop app', '1'],
+  ])(
+    'keeps a signed-out message only for the visitor who typed it on %s',
+    (_surface, desktopShell) => {
+      vi.stubEnv('NEXT_PUBLIC_DESKTOP_SHELL', desktopShell);
+      window.sessionStorage.clear();
+      const id = keepSignedOutMessage('Make a reel') ?? '';
+      const query = new URLSearchParams({
+        callbackUrl: getSignedOutMessageContinuation(id),
+      });
+      window.history.replaceState({}, '', '/login');
+      const otherTab = render(<LoginPage />);
+      moveSignedOutMessageToDraft('acme:new:0');
+      expect(readConversationComposerDraft('acme:new:0').plainText).toBe('');
+      otherTab.unmount();
+
+      window.history.replaceState({}, '', `/login?${query}`);
+      render(<LoginPage />);
+      moveSignedOutMessageToDraft('acme:new:0');
+      expect(readConversationComposerDraft('acme:new:0').plainText).toBe(
+        'Make a reel',
+      );
+    },
+  );
+
+  it.each(['chooser', 'magic-link', 'password'] as const)(
+    'returns to the pending permission after %s sign-in',
+    async (mode) => {
+      const callbackUrl =
+        '/acme/studio/agent/thread-1?permissionRequest=perm_1';
+      window.history.replaceState(
+        {},
+        '',
+        `/login?${new URLSearchParams({ callbackUrl })}`,
+      );
+      render(<LoginBetterAuth mode={mode} />);
+      if (mode !== 'chooser')
+        fireEvent.change(getEmailInput(), {
+          target: { value: 'member@example.com' },
+        });
+      if (mode === 'password')
+        fireEvent.change(screen.getByLabelText(/^Password/), {
+          target: { value: 'password for test' },
+        });
+      const method = {
+        chooser: { name: 'Google', signIn: authClientMocks.social },
+        'magic-link': { name: 'Send link', signIn: authClientMocks.magicLink },
+        password: { name: 'Sign in', signIn: authClientMocks.email },
+      }[mode];
+      fireEvent.click(screen.getByRole('button', { name: method.name }));
+      await waitFor(() =>
+        expect(method.signIn).toHaveBeenCalledWith(
+          expect.objectContaining({
+            callbackURL: absoluteCallback(callbackUrl),
+          }),
+        ),
+      );
+    },
+  );
+
   it('preserves callbackUrl across chooser links', () => {
     window.history.replaceState(
       {},
@@ -615,7 +683,7 @@ describe('LoginPage', () => {
     );
     expect(
       screen.getByRole('link', {
-        name: 'Email / Password',
+        name: 'Email & password',
       }),
     ).toHaveAttribute(
       'href',

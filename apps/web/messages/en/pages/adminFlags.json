@@ -5,6 +5,22 @@
       "label": "Agent",
       "description": "The full-page agent conversation, its threads, runs and memories."
     },
+    "x_mentions": {
+      "label": "X mentions",
+      "description": "Start an agent thread by mentioning Genfeed on X. X bills each mention, and mentions stop for the month at the spending limit."
+    },
+    "weekly_usage_limit": {
+      "label": "Weekly usage limit",
+      "description": "Give plan usage one week at a time, a quarter of the month each week. Applies from each customer's next payment or plan change."
+    },
+    "agent_signup": {
+      "label": "Agent signup",
+      "description": "Let an agent open a Genfeed workspace for its person and write drafts in it. The person pays and signs in later."
+    },
+    "model_training": {
+      "label": "Model training",
+      "description": "Start new model trainings. Off keeps trained models and lets trainings already running finish."
+    },
     "studio": {
       "label": "Studio",
       "description": "Generate (Playground), where a prompt becomes an image or video. Each other app has its own switch."
@@ -35,7 +51,7 @@
     },
     "library": {
       "label": "Library",
-      "description": "The Library module in the app rail. Asset storage stays available to every other module."
+      "description": "The Library module in the sidebar. Asset storage stays available to every other module."
     },
     "library_canvas": {
       "label": "Library canvas",

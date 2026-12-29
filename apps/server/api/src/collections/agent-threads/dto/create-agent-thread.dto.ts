@@ -1,3 +1,8 @@
+import {
+  IsModelChoices,
+  MODEL_CHOICES_API_SCHEMA,
+} from '@api/helpers/validation/model-choices.validator';
+import type { ModelChoices } from '@genfeedai/contracts/constants';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsOptional, IsString, MaxLength } from 'class-validator';
 
@@ -6,6 +11,15 @@ export class CreateAgentThreadDto {
   @IsOptional()
   @IsString()
   readonly brandId?: string | null;
+
+  @ApiPropertyOptional({
+    ...MODEL_CHOICES_API_SCHEMA,
+    description:
+      'What this conversation makes each type with, picked before it existed. A type left out is on Auto.',
+  })
+  @IsOptional()
+  @IsModelChoices()
+  readonly modelChoices?: ModelChoices;
 
   @ApiPropertyOptional({
     description:

@@ -14,6 +14,7 @@ import type {
 import { restoreReferenceMentionOrder } from '@genfeedai/helpers/content/reference-mention.util';
 import type { BrandKnowledgeSelection } from '@genfeedai/props/content/knowledge-library.props';
 import type { AttachmentItem } from '@genfeedai/props/ui/attachments.props';
+import { useTranslations } from 'next-intl';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import { useCallback, useMemo } from 'react';
 import type { useStudioAttachedAssets } from '@/features/studio/playground/hooks/useStudioAttachedAssets';
@@ -94,6 +95,7 @@ export function useStudioDraftSync({
   settingsByType,
   type,
 }: UseStudioDraftSyncParams) {
+  const untitledLabel = useTranslations('ui.assetLabel')('untitled');
   const draftSettingsByType = useMemo(() => {
     const copy = { ...settingsByType };
     for (const key of Object.keys(copy) as StudioPlaygroundType[]) {
@@ -179,12 +181,17 @@ export function useStudioDraftSync({
 
       const references = draft.references.flatMap((reference) => {
         const asset = assetsById.get(reference.id);
-        return (asset && toContentReference(asset, reference.role)) ?? [];
+        return (
+          (asset && toContentReference(asset, reference.role, untitledLabel)) ??
+          []
+        );
       });
       const restoredRoles = new Map<string, StudioPlaygroundReferenceRole>();
       const restoredUploads = draft.attachments.flatMap((reference) => {
         const asset = assetsById.get(reference.id);
-        const attachment = asset ? toRestoredAttachment(asset) : null;
+        const attachment = asset
+          ? toRestoredAttachment(asset, untitledLabel)
+          : null;
         if (!attachment) {
           return [];
         }
@@ -262,6 +269,7 @@ export function useStudioDraftSync({
       setContentReferences,
       setBrandKnowledgeSelection,
       referenceOrderRef,
+      untitledLabel,
     ],
   );
 

@@ -112,7 +112,7 @@ export class TurboRunWorkflowService implements OnModuleInit {
 
   private async process(
     request: TurboRunWorkflowInput,
-  ): Promise<Record<string, unknown>> {
+  ): Promise<{ ownedElsewhere: boolean }> {
     const streamOptions =
       request.threadId && request.userId
         ? this.streams.buildProcessOptions({
@@ -123,7 +123,7 @@ export class TurboRunWorkflowService implements OnModuleInit {
           })
         : undefined;
     try {
-      const summary = await runWithActionOrigin(
+      await runWithActionOrigin(
         request.actionContext ?? { origin: ActionOrigin.AGENT },
         () =>
           this.turboRuns.processTurboRun(
@@ -132,7 +132,7 @@ export class TurboRunWorkflowService implements OnModuleInit {
             streamOptions,
           ),
       );
-      return { ...summary, ownedElsewhere: false };
+      return { ownedElsewhere: false };
     } catch (error: unknown) {
       if (error instanceof TurboRunAlreadyOwnedException) {
         this.logger.warn(`${this.logContext} run already owned`, {

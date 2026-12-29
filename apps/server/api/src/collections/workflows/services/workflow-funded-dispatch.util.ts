@@ -1,6 +1,6 @@
 import type { ExecutionContext } from '@genfeedai/workflows/engine';
 
-interface FundedSubmission {
+export interface FundedSubmission {
   bind(ingredientId: string): Promise<void>;
   /** A definitive rejection: the output hold goes back. */
   reject(ingredientId: string): Promise<void>;

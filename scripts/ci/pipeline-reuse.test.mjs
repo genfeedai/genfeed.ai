@@ -182,6 +182,84 @@ test('frontend measurements and comments use the same affected consumers', () =>
   assert.match(links, /docs:[\s\S]*?'\*\*\/\*\.mdx'/);
 });
 
+test('bundle reports open a comment only when a route moved', async (t) => {
+  const bundle = read('.github/workflows/_bundle-size.yml');
+  const source = bundle
+    .split('          script: |\n')
+    .at(-1)
+    .split('\n')
+    .map((line) => line.slice(12))
+    .join('\n');
+  const temp = mkdtempSync(path.join(os.tmpdir(), 'bundle-comment-'));
+  t.after(() => rmSync(temp, { recursive: true, force: true }));
+
+  const render = (headBytes) => {
+    const manifest = (bytes) => ({
+      app: 'app',
+      generatedAt: '',
+      routes: [{ chunkCount: 1, firstLoadGzipBytes: bytes, route: '/' }],
+      sharedGzipBytes: 1024,
+    });
+    const file = (name) => path.join(temp, name);
+    writeFileSync(file('base.json'), JSON.stringify(manifest(10_000)));
+    writeFileSync(file('head.json'), JSON.stringify(manifest(headBytes)));
+    const result = spawnSync(
+      'bun',
+      [
+        'run',
+        'scripts/compare-bundle-manifests.ts',
+        ...['--base', file('base.json')],
+        ...['--head', file('head.json')],
+        ...['--out', file('report.md')],
+      ],
+      { cwd: root, encoding: 'utf8' },
+    );
+    assert.equal(result.status, 0, result.stderr);
+    return readFileSync(file('report.md'), 'utf8');
+  };
+
+  const run = async (report, comments) => {
+    const calls = [];
+    const AsyncFunction = (async () => {}).constructor;
+    await new AsyncFunction(
+      'require',
+      'process',
+      'github',
+      'context',
+      'core',
+      source,
+    )(
+      () => ({ readFileSync: () => report }),
+      { env: { BUNDLE_APP: 'app' } },
+      {
+        paginate: async () => comments,
+        rest: {
+          issues: {
+            createComment: async ({ body }) => calls.push(['create', body]),
+            updateComment: async ({ body }) => calls.push(['update', body]),
+          },
+        },
+      },
+      { issue: { number: 1 }, repo: { owner: 'o', repo: 'r' } },
+      { info: () => {} },
+    );
+    return calls;
+  };
+
+  const marker = '<!-- bundle-size:app -->';
+  const earlier = [{ body: `${marker}\nold`, id: 7 }];
+  const unchanged = render(10_100);
+  const moved = render(20_000);
+  assert.deepEqual(await run(unchanged, []), []);
+  assert.deepEqual(await run(unchanged, earlier), [
+    ['update', `${marker}\n${unchanged}`],
+  ]);
+  assert.deepEqual(await run(moved, []), [['create', `${marker}\n${moved}`]]);
+  assert.deepEqual(await run(moved, earlier), [
+    ['update', `${marker}\n${moved}`],
+  ]);
+});
+
 test('future delivery workflows default to validation and fail on missing artifacts', () => {
   const browser = read('.github/workflows/browser-extension-submit.yml');
   assert.match(browser, /submit:[\s\S]*?type: boolean\n {8}default: false/);
@@ -194,26 +272,6 @@ test('future delivery workflows default to validation and fail on missing artifa
     /run: bunx turbo run build --force --filter=@genfeedai\/extension/,
   );
   assert.match(browser, /if-no-files-found: error/);
-  const mobile = read('.github/workflows/mobile-build.yml');
-  assert.match(mobile, /build:[\s\S]*?type: boolean\n {8}default: false/);
-  assert.match(mobile, /if: github.event_name == 'push' \|\| inputs.build/);
-  assert.match(mobile, /uses: \.\/\.github\/actions\/setup-bun-env/);
-  assert.match(mobile, /EXPO_PROJECT_ID: \$\{\{ vars.EXPO_PROJECT_ID \}\}/);
-  assert.match(mobile, /--profile "\$BUILD_PROFILE"/);
-  assert.match(
-    mobile,
-    /BUILD_PROFILE: \$\{\{ github.event.inputs.profile \|\| 'production' \}\}/,
-  );
-  const eas = JSON.parse(read('apps/mobile/eas.json'));
-  assert.equal(eas._status, undefined);
-  assert.deepEqual(eas.submit, {
-    production: { ios: { ascAppId: '6848722952' } },
-  });
-  assert.equal(eas.cli.appVersionSource, 'remote');
-  assert.equal(eas.build.production.ios.autoIncrement, true);
-  assert.doesNotMatch(mobile, /--auto-submit|eas (?:build:)?submit/);
-  assert.equal(eas.build.production.android.applicationId, undefined);
-  assert.equal(eas.build.production.ios.bundleIdentifier, undefined);
 });
 
 test('builder normalizes one configured image identity before every registry use', (t) => {
@@ -601,9 +659,6 @@ test('mobile delivery validates the real Expo config without rewriting it', () =
       env: {
         ...process.env,
         GITHUB_REF: 'refs/heads/master',
-        REMOTE_BUILD: 'true',
-        EXPO_TOKEN: 'fixture',
-        EXPO_PROJECT_ID: '12345678-1234-4123-8123-123456789abc',
       },
     },
   );
@@ -611,21 +666,54 @@ test('mobile delivery validates the real Expo config without rewriting it', () =
   assert.equal(read('apps/mobile/app.config.js'), before);
 });
 
-test('TestFlight is an explicit master dispatch with a separate production environment', () => {
+test('TestFlight uploads only on an explicit master dispatch, after every check', () => {
   const workflow = parseYaml(read('.github/workflows/mobile-testflight.yml'));
   assert.deepEqual(Object.keys(workflow.on), ['workflow_dispatch']);
   assert.equal(workflow.on.workflow_dispatch.inputs.publish.default, false);
+  assert.equal(workflow.concurrency['cancel-in-progress'], false);
   assert.deepEqual(Object.keys(workflow.jobs), ['release']);
   const job = workflow.jobs.release;
   assert.equal(
     job.if,
-    "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && github.run_attempt == '1' && inputs.publish",
+    "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && github.run_attempt == '1'",
   );
   assert.equal(job.environment, 'mobile-production');
-  const commands = job.steps.map((step) => step.run).join('\n');
-  assert.match(
-    commands,
-    /mobile-production\.mjs[\s\S]+eas build --platform ios --profile production[\s\S]+mobile-production\.mjs[\s\S]+eas submit --platform ios --profile production --id "\$build_id"/,
+  assert.equal(
+    workflow.on.workflow_dispatch.inputs.internal_testers.default,
+    1,
   );
-  assert.doesNotMatch(commands, /--latest|--auto-submit/);
+  const audience = job.steps.find((step) =>
+    step.run?.includes('testflight-audience.mjs'),
+  );
+  assert.equal(audience.if, 'inputs.publish');
+  assert.equal(audience['continue-on-error'], undefined);
+
+  const commands = job.steps.map((step) => step.run ?? '').join('\n');
+  const order = [
+    'testflight-audience.mjs',
+    'mobile-production.mjs',
+    'apps/mobile test',
+    'xcodebuild archive',
+    'verify-ios-app.sh',
+    `if [ "$PUBLISH" = 'true' ]`,
+    '-string upload',
+  ].map((command) => commands.indexOf(command));
+  assert.ok(!order.includes(-1), 'every safeguard is present');
+  assert.deepEqual(
+    order,
+    order.toSorted((a, b) => a - b),
+    'nothing is uploaded before the checks, the tests and the signed app pass',
+  );
+  assert.match(
+    job.steps.at(-1).run,
+    /rm -f .*AuthKey/,
+    'the Apple key is removed',
+  );
+  assert.equal(job.steps.at(-1).if, 'always()');
+});
+
+test('TestFlight builds can never reach external testers or the App Store', () => {
+  const options = read('apps/mobile/testflight-export.plist');
+  assert.match(options, /<key>testFlightInternalTestingOnly<\/key>\s*<true\/>/);
+  assert.match(options, /<key>destination<\/key>\s*<string>export<\/string>/);
 });

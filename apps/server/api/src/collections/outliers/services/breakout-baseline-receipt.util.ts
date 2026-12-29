@@ -22,6 +22,7 @@ import {
   Prisma,
   toPrismaJson,
 } from '@genfeedai/prisma';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
 
 const MAX_CANDIDATE_ROWS = 2000;
 const MAX_PRIOR_PUBLICATIONS = 50;
@@ -222,7 +223,8 @@ export async function readBreakoutBaselineReceipt(
     return { status: 'invalid_observation' };
   const lower = input.options.windowAgeMs - input.options.toleranceMs;
   const upper = input.options.windowAgeMs + input.options.toleranceMs;
-  const rows = await tx.$queryRaw<PostExposureObservation[]>(Prisma.sql`
+  const rows = await runHandledRawSql('checked-records', () =>
+    tx.$queryRaw<PostExposureObservation[]>(Prisma.sql`
     SELECT o.* FROM "post_exposure_observations" o
     WHERE o."organizationId" = ${input.organizationId} AND o."brandId" = ${input.brandId}
       AND o."credentialId" = ${input.credentialId} AND o."platform" = ${input.platform}
@@ -234,7 +236,8 @@ export async function readBreakoutBaselineReceipt(
     ORDER BY o."publishedAt" DESC, o."id" ASC
     LIMIT ${MAX_CANDIDATE_ROWS + 1}
     FOR SHARE
-  `);
+  `),
+  );
   if (rows.some((row) => !inScope(row, input)))
     return { status: 'invalid_observation' };
   const priorPostIds = [

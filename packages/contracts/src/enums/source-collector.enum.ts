@@ -44,6 +44,14 @@ export enum SocialSourceType {
   SEARCH = 'search',
 }
 
+/** What a collected item is. Values match the Prisma enum. */
+export enum SourcePostKind {
+  POST = 'POST',
+  REPLY = 'REPLY',
+  QUOTE = 'QUOTE',
+  THREAD_SEGMENT = 'THREAD_SEGMENT',
+}
+
 export enum SocialSourceHistoryImportStatus {
   SCHEDULED = 'scheduled',
   RUNNING = 'running',

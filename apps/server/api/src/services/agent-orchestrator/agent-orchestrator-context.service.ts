@@ -47,6 +47,7 @@ import {
 } from '@api/services/agent-orchestrator/utils/agent-untrusted-content.util';
 import { ThreadContextCompressorService } from '@api/services/agent-threading/services/thread-context-compressor.service';
 import type { OpenRouterMessage } from '@api/services/integrations/openrouter/dto/openrouter.dto';
+import { ConversationModelChoiceService } from '@api/services/router/conversation-model-choice.service';
 import { SkillRuntimeService } from '@api/services/skill-runtime/skill-runtime.service';
 import {
   AgentMessageRole,
@@ -104,6 +105,7 @@ export class AgentOrchestratorContextService {
     private readonly organizationSettingsService: OrganizationSettingsService,
     private readonly agentStrategiesService: AgentStrategiesService,
     private readonly agentModelAccess: AgentModelAccessService,
+    private readonly conversationModelChoice: ConversationModelChoiceService,
     @Optional()
     private readonly agentMessageBusService?: AgentMessageBusService,
     @Optional()
@@ -257,8 +259,9 @@ export class AgentOrchestratorContextService {
     });
     // Model precedence, first match wins:
     //   1. strategy.model — the agent strategy's explicit pin
-    //   2. organization agentPolicy.thinkingModelOverride (org-level override)
-    //   3. Admin → Automation → Models text default (empty key → getDefaultModelKey)
+    //   2. the conversation model picked in this thread
+    //   3. organization agentPolicy.thinkingModelOverride (org-level override)
+    //   4. Admin → Automation → Models text default (empty key → getDefaultModelKey)
     // Agent-type defaultModel is a seed fallback inside the registry, not a
     // pin that can hide the operator-owned catalog default.
     // A retired key has no successor: resolveModelKey and
@@ -268,9 +271,15 @@ export class AgentOrchestratorContextService {
     // override (its model removed from the catalog after it was saved) falls
     // back to the platform default with a warning instead of dispatching a chat
     // turn on an unknown key.
-    const model = strategyModel
+    const pinnedModel =
+      strategyModel ||
+      (await this.conversationModelChoice.find('conversation', {
+        organizationId: context.organizationId,
+        threadId: request.threadId,
+      }));
+    const model = pinnedModel
       ? await this.agentChatModelRegistry.resolveModelKey(
-          strategyModel,
+          pinnedModel,
           undefined,
           context.organizationId,
         )

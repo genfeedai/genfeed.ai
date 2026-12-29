@@ -1,5 +1,5 @@
 import type { AgentAutonomyMode } from '../..';
-import type { AppLocale } from '../../constants';
+import type { AppLocale } from '../../constants/locale.constant';
 import type { OrganizationModuleOverrides } from '../../constants/organization-modules.constant';
 import type { PublishingQuotaTier } from '../../constants/publishing-quota.constant';
 import type { ReleaseItemId } from '../../constants/release-items.constant';
@@ -50,7 +50,6 @@ export interface IWebhookDeliveryStatus {
 
 export interface IOrganizationSetting extends IBaseEntity {
   isFirstLogin?: boolean;
-  isWhitelabelEnabled: boolean;
   isVoiceControlEnabled: boolean;
 
   isNotificationsDiscordEnabled: boolean;
@@ -69,7 +68,9 @@ export interface IOrganizationSetting extends IBaseEntity {
 
   isWebhookEnabled: boolean;
   webhookEndpoint?: string;
+  /** Accepted on update; responses carry `hasWebhookSecret` instead. */
   webhookSecret?: string;
+  readonly hasWebhookSecret?: boolean;
   webhookEventTypes?: string[];
   webhookDeliveryStatus?: IWebhookDeliveryStatus | null;
 
@@ -119,7 +120,8 @@ export interface IOrganizationSetting extends IBaseEntity {
   defaultVoiceModel?: string | null;
 
   isByokEnabled?: boolean;
-  byokOpenrouterApiKey?: string;
+  readonly hasByokKeys?: boolean;
+  readonly hasByokOpenrouterApiKey?: boolean;
   byokKeys?: Record<
     string,
     {
@@ -174,6 +176,7 @@ export interface IOrganizationSetting extends IBaseEntity {
    * setting can only relax this, never override it.
    */
   isMcpApprovalRequired?: boolean;
+  isMarketplaceMemberPurchaseEnabled?: boolean;
   /** Read-only server runtime hint for presentation; admission always rechecks. */
   readonly hasOrganizationBilling?: boolean;
   /** Read-only fresh paid eligibility; null means the grant could not be verified. */

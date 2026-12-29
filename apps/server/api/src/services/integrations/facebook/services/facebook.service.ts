@@ -1,5 +1,5 @@
 import type { ConditionalCredentialWriter } from '@api/collections/credentials/credentials.port';
-import { disconnectBrandAccountUnlessRefreshedByPeer } from '@api/collections/credentials/utils/credential-refresh-disconnect.util';
+import { refreshWithPolicy } from '@api/collections/credentials/utils/credential-refresh-policy.util';
 import { UPLOAD_HTTP_TIMEOUT_MS } from '@api/constants/http-timeout.constant';
 import {
   SERVER_TOKENS,
@@ -15,6 +15,7 @@ import {
   failedFacebookAnalytics,
   parseFacebookAnalytics,
 } from '@api/services/integrations/facebook/utils/facebook-analytics.util';
+import { isInstagramAuthorizationError } from '@api/services/integrations/instagram/utils/instagram-error.util';
 import type { ProviderVerificationPage } from '@api/services/integrations/publishers/interfaces/publish-verification.interface';
 import { isUnconfiguredSecret } from '@genfeedai/config';
 import { CredentialPlatform, OAuthGrantType } from '@genfeedai/contracts';
@@ -88,6 +89,33 @@ export class FacebookService {
       { pageId },
     );
     return page.accessToken;
+  }
+
+  /**
+   * The Page token of the account a post was published from. Unlike other
+   * reads there is no fallback to the brand's oldest account: a change to a
+   * live post must go through the account that owns it.
+   */
+  private async getPublishedPostPageToken(
+    organizationId: string,
+    brandId: string,
+    credentialId: string,
+  ): Promise<string> {
+    const credential = await this.credentialsService.resolveBrandAccount({
+      brandId,
+      credentialId: this.requireString(credentialId, 'Facebook credential ID'),
+      organizationId,
+      platform: CredentialPlatform.FACEBOOK,
+    });
+    if (!credential) {
+      throw new Error('Facebook credential not found');
+    }
+    return this.getPageAccessToken(
+      EncryptionUtil.decrypt(
+        this.requireString(credential.accessToken, 'Facebook access token'),
+      ),
+      this.requireString(credential.externalId, 'Facebook page ID'),
+    );
   }
 
   public generateAuthUrl(state: string): string {
@@ -224,73 +252,65 @@ export class FacebookService {
       throw new Error('Facebook credential not found');
     }
 
-    try {
-      // Facebook uses long-lived tokens that last ~60 days
-      // Exchange short-lived token for long-lived token if needed
-      if (credentials.accessToken) {
-        // Decrypt the access token before use
-        const decryptedAccessToken = EncryptionUtil.decrypt(
-          credentials.accessToken,
-        );
+    return refreshWithPolicy({
+      brandId,
+      credential: credentials,
+      isRefused: isInstagramAuthorizationError,
+      organizationId,
+      platform: CredentialPlatform.FACEBOOK,
+      refresh: async () => {
+        // Facebook uses long-lived tokens that last ~60 days
+        // Exchange short-lived token for long-lived token if needed
+        if (credentials.accessToken) {
+          // Decrypt the access token before use
+          const decryptedAccessToken = EncryptionUtil.decrypt(
+            credentials.accessToken,
+          );
 
-        const response = await firstValueFrom(
-          this.httpService.get(
-            `${this.graphUrl}/${this.apiVersion}/oauth/access_token`,
-            {
-              params: {
-                client_id: this.configService.get('FACEBOOK_APP_ID'),
-                client_secret: this.configService.get('FACEBOOK_APP_SECRET'),
-                fb_exchange_token: decryptedAccessToken,
-                grant_type: OAuthGrantType.FB_EXCHANGE_TOKEN,
+          const response = await firstValueFrom(
+            this.httpService.get(
+              `${this.graphUrl}/${this.apiVersion}/oauth/access_token`,
+              {
+                params: {
+                  client_id: this.configService.get('FACEBOOK_APP_ID'),
+                  client_secret: this.configService.get('FACEBOOK_APP_SECRET'),
+                  fb_exchange_token: decryptedAccessToken,
+                  grant_type: OAuthGrantType.FB_EXCHANGE_TOKEN,
+                },
               },
-            },
-          ),
-        );
+            ),
+          );
 
-        const { access_token, expires_in } = response.data;
+          const { access_token, expires_in } = response.data;
 
-        const responseScope = readOAuthTokenScopeField(response.data);
-        let grantedScopes = responseScope;
-        if (responseScope === undefined || responseScope === null) {
-          try {
-            grantedScopes = await this.getGrantedPermissions(access_token);
-          } catch (permissionError: unknown) {
-            this.loggerService.warn(
-              'Facebook permission capture failed after token refresh',
-              permissionError,
-            );
+          const responseScope = readOAuthTokenScopeField(response.data);
+          let grantedScopes = responseScope;
+          if (responseScope === undefined || responseScope === null) {
+            try {
+              grantedScopes = await this.getGrantedPermissions(access_token);
+            } catch (permissionError: unknown) {
+              this.loggerService.warn(
+                'Facebook permission capture failed after token refresh',
+                permissionError,
+              );
+            }
           }
+
+          return await this.credentialsService.patch(credentials.id, {
+            accessToken: access_token,
+            accessTokenExpiry: expires_in
+              ? new Date(Date.now() + expires_in * 1000)
+              : undefined,
+            isConnected: true,
+            isDeleted: false,
+            ...buildGrantedScopesCredentialPatch(grantedScopes),
+          });
         }
 
-        return await this.credentialsService.patch(credentials.id, {
-          accessToken: access_token,
-          accessTokenExpiry: expires_in
-            ? new Date(Date.now() + expires_in * 1000)
-            : undefined,
-          isConnected: true,
-          isDeleted: false,
-          ...buildGrantedScopesCredentialPatch(grantedScopes),
-        });
-      }
-
-      return credentials;
-    } catch (error: unknown) {
-      this.loggerService.error('Refresh token failed', error);
-      // Mark credential as disconnected if refresh fails, unless a peer stored
-      // a fresh token in the meantime.
-      const { refreshed } = await disconnectBrandAccountUnlessRefreshedByPeer({
-        brandId,
-        credentialId: credentials.id,
-        organizationId,
-        platform: CredentialPlatform.FACEBOOK,
-        store: this.credentialsService,
-        usedAccessToken: credentials.accessToken,
-      });
-      if (refreshed) {
-        return refreshed;
-      }
-      throw error;
-    }
+        return credentials;
+      },
+      store: this.credentialsService,
+    });
   }
 
   /**
@@ -410,41 +430,6 @@ export class FacebookService {
     );
   }
 
-  public async createTextPost(
-    pageId: string,
-    pageAccessToken: string,
-    message: string,
-    link?: string,
-  ): Promise<string> {
-    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-
-    try {
-      const params: Record<string, string> = {
-        access_token: pageAccessToken,
-        message,
-      };
-
-      if (link) {
-        params.link = link;
-      }
-
-      const response = await firstValueFrom(
-        this.httpService.post(
-          `${this.graphUrl}/${this.apiVersion}/${pageId}/feed`,
-          null,
-          { params },
-        ),
-      );
-
-      this.loggerService.log(`${url} succeeded`, response.data);
-
-      return response.data.id;
-    } catch (error: unknown) {
-      this.loggerService.error(`${url} failed`, error);
-      throw error;
-    }
-  }
-
   public async uploadImage(
     pageId: string,
     pageAccessToken: string,
@@ -509,47 +494,6 @@ export class FacebookService {
       this.loggerService.log(`${url} succeeded`, response.data);
 
       return this.requireString(response.data?.id, 'Facebook video ID');
-    } catch (error: unknown) {
-      this.loggerService.error(`${url} failed`, error);
-      throw error;
-    }
-  }
-
-  public async schedulePost(
-    pageId: string,
-    pageAccessToken: string,
-    message: string,
-    scheduledPublishTime: number,
-    mediaUrl?: string,
-    mediaType?: 'image' | 'video',
-  ): Promise<string> {
-    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-
-    try {
-      const params: Record<string, string | number | boolean> = {
-        access_token: pageAccessToken,
-        message,
-        published: false,
-        scheduled_publish_time: scheduledPublishTime,
-      };
-
-      let endpoint = `${this.graphUrl}/${this.apiVersion}/${pageId}/feed`;
-
-      if (mediaUrl && mediaType === 'image') {
-        endpoint = `${this.graphUrl}/${this.apiVersion}/${pageId}/photos`;
-        params.url = mediaUrl;
-      } else if (mediaUrl && mediaType === 'video') {
-        endpoint = `${this.graphUrl}/${this.apiVersion}/${pageId}/videos`;
-        params.file_url = mediaUrl;
-      }
-
-      const response = await firstValueFrom(
-        this.httpService.post(endpoint, null, { params }),
-      );
-
-      this.loggerService.log(`${url} succeeded`, response.data);
-
-      return response.data.id;
     } catch (error: unknown) {
       this.loggerService.error(`${url} failed`, error);
       throw error;
@@ -660,27 +604,72 @@ export class FacebookService {
     }
   }
 
-  public async deletePost(
+  /**
+   * Changes the text of a published Page post. Meta accepts it only for posts
+   * this app published. Resolves only when Facebook confirmed the change.
+   */
+  public async updatePostMessage(
+    organizationId: string,
+    brandId: string,
     postId: string,
-    accessToken: string,
-  ): Promise<boolean> {
+    message: string,
+    credentialId: string,
+  ): Promise<void> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     try {
-      await firstValueFrom(
-        this.httpService.delete(
-          `${this.graphUrl}/${this.apiVersion}/${postId}`,
-          {
-            params: {
-              access_token: accessToken,
-            },
-          },
+      const pageAccessToken = await this.getPublishedPostPageToken(
+        organizationId,
+        brandId,
+        credentialId,
+      );
+      const response = await firstValueFrom(
+        this.httpService.post<{ success?: boolean }>(
+          `${this.graphUrl}/${this.apiVersion}/${encodeURIComponent(postId)}`,
+          { message },
+          { params: { access_token: pageAccessToken } },
         ),
       );
+      if (response.data?.success !== true) {
+        throw new Error('Facebook did not confirm the edit');
+      }
 
-      this.loggerService.log(`${url} succeeded`);
+      this.loggerService.log(`${url} succeeded`, { postId });
+    } catch (error: unknown) {
+      this.loggerService.error(`${url} failed`, error);
+      throw error;
+    }
+  }
 
-      return true;
+  /**
+   * Deletes a published Page post, photo or video on Facebook. Resolves only
+   * when Facebook confirmed the delete.
+   */
+  public async deletePost(
+    organizationId: string,
+    brandId: string,
+    postId: string,
+    credentialId: string,
+  ): Promise<void> {
+    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
+
+    try {
+      const pageAccessToken = await this.getPublishedPostPageToken(
+        organizationId,
+        brandId,
+        credentialId,
+      );
+      const response = await firstValueFrom(
+        this.httpService.delete<{ success?: boolean }>(
+          `${this.graphUrl}/${this.apiVersion}/${encodeURIComponent(postId)}`,
+          { params: { access_token: pageAccessToken } },
+        ),
+      );
+      if (response.data?.success !== true) {
+        throw new Error('Facebook did not confirm the delete');
+      }
+
+      this.loggerService.log(`${url} succeeded`, { postId });
     } catch (error: unknown) {
       this.loggerService.error(`${url} failed`, error);
       throw error;

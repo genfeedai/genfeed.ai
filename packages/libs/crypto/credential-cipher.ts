@@ -11,27 +11,56 @@ const IV_BYTES = 16;
 const IV_HEX_LENGTH = IV_BYTES * 2;
 const AUTH_TAG_HEX_LENGTH = 32; // 16-byte GCM tag
 
-/**
- * Matches the canonical on-disk ciphertext envelope:
- * `ivHex:ciphertextHex:authTagHex` with a 16-byte IV, even-length ciphertext,
- * and a 16-byte GCM auth tag. The strict lengths make a plaintext token a
- * near-impossible false positive, so a match can safely be treated as
- * "already encrypted".
- */
-export const CIPHERTEXT_PATTERN = new RegExp(
-  `^[0-9a-f]{${IV_HEX_LENGTH}}:(?:[0-9a-f]{2})+:[0-9a-f]{${AUTH_TAG_HEX_LENGTH}}$`,
-  'i',
-);
+const NON_HEX_PATTERN = /[^0-9a-f]/i;
 
 /**
- * Matches the legacy AES-256-CBC envelope (`ivHex:ciphertextHex`, no auth tag)
- * written by the retired `CryptoService`. Only integration bot tokens were
- * ever stored in this format; it is read-only — new writes always use GCM.
+ * True when `value` is whole hex-encoded bytes. Searching for one wrong
+ * character keeps the stack flat: a repeated group over a multi-megabyte value
+ * can overflow it.
  */
-const LEGACY_CBC_PATTERN = new RegExp(
-  `^[0-9a-f]{${IV_HEX_LENGTH}}:(?:[0-9a-f]{2})+$`,
-  'i',
-);
+function isHexBytes(value: string): boolean {
+  return (
+    value.length > 0 && value.length % 2 === 0 && !NON_HEX_PATTERN.test(value)
+  );
+}
+
+/**
+ * The parts of the canonical on-disk ciphertext envelope,
+ * `ivHex:ciphertextHex:authTagHex` with a 16-byte IV, even-length ciphertext
+ * and a 16-byte GCM auth tag, or `null` for any other value. The strict
+ * lengths make a plaintext token a near-impossible false positive, so a match
+ * can safely be treated as "already encrypted".
+ */
+function parseGcmEnvelope(
+  value: string,
+): [ivHex: string, encryptedHex: string, authTagHex: string] | null {
+  const [ivHex, encryptedHex, authTagHex, ...rest] = value.split(':', 4);
+  return rest.length === 0 &&
+    ivHex?.length === IV_HEX_LENGTH &&
+    authTagHex?.length === AUTH_TAG_HEX_LENGTH &&
+    encryptedHex !== undefined &&
+    [ivHex, encryptedHex, authTagHex].every(isHexBytes)
+    ? [ivHex, encryptedHex, authTagHex]
+    : null;
+}
+
+/**
+ * The parts of the legacy AES-256-CBC envelope (`ivHex:ciphertextHex`, no auth
+ * tag) written by the retired `CryptoService`, or `null`. Only integration bot
+ * tokens were ever stored in this format; it is read-only — new writes always
+ * use GCM.
+ */
+function parseLegacyCbcEnvelope(
+  value: string,
+): [ivHex: string, encryptedHex: string] | null {
+  const [ivHex, encryptedHex, ...rest] = value.split(':', 3);
+  return rest.length === 0 &&
+    ivHex?.length === IV_HEX_LENGTH &&
+    encryptedHex !== undefined &&
+    [ivHex, encryptedHex].every(isHexBytes)
+    ? [ivHex, encryptedHex]
+    : null;
+}
 
 /** Derive the 32-byte AES key from the shared secret (sha256, historical). */
 export function deriveEncryptionKey(secret: string): Buffer {
@@ -57,7 +86,7 @@ export function resolveTokenEncryptionKey(): string {
 
 /** True when `value` is in the canonical GCM ciphertext envelope. */
 export function isEncryptedValue(value: string): boolean {
-  return CIPHERTEXT_PATTERN.test(value);
+  return parseGcmEnvelope(value) !== null;
 }
 
 /**
@@ -95,8 +124,9 @@ export function decryptWithKey(key: Buffer, value: string): string {
     return value;
   }
 
-  if (CIPHERTEXT_PATTERN.test(value)) {
-    const [ivHex, encryptedHex, authTagHex] = value.split(':');
+  const gcmEnvelope = parseGcmEnvelope(value);
+  if (gcmEnvelope) {
+    const [ivHex, encryptedHex, authTagHex] = gcmEnvelope;
     const decipher = createDecipheriv(
       GCM_ALGORITHM,
       key,
@@ -110,9 +140,10 @@ export function decryptWithKey(key: Buffer, value: string): string {
     return decrypted.toString('utf8');
   }
 
-  if (LEGACY_CBC_PATTERN.test(value)) {
+  const legacyEnvelope = parseLegacyCbcEnvelope(value);
+  if (legacyEnvelope) {
     try {
-      const [ivHex, encryptedHex] = value.split(':');
+      const [ivHex, encryptedHex] = legacyEnvelope;
       const decipher = createDecipheriv(
         LEGACY_CBC_ALGORITHM,
         key,

@@ -1,5 +1,6 @@
 import { AgentThreadsController } from '@api/collections/agent-threads/controllers/agent-threads.controller';
 import { BulkUpdateAgentThreadsDto } from '@api/collections/agent-threads/dto/bulk-update-agent-threads.dto';
+import { CreateAgentThreadDto } from '@api/collections/agent-threads/dto/create-agent-thread.dto';
 import { UpdateAgentThreadDto } from '@api/collections/agent-threads/dto/update-agent-thread.dto';
 import { ValidationPipe } from '@api/helpers/pipes/validation.pipe';
 import { type ArgumentMetadata, BadRequestException } from '@nestjs/common';
@@ -44,8 +45,48 @@ describe('agent thread update bodies', () => {
     expect(body).not.toHaveProperty('kind');
   });
 
+  it('creates a conversation with valid picks only', async () => {
+    const modelChoices = { image: { choiceId: 'hd', modelKey: '' } };
+
+    await expect(
+      run(CreateAgentThreadDto, { modelChoices }),
+    ).resolves.toMatchObject({ modelChoices });
+    await expect(
+      run(CreateAgentThreadDto, {
+        modelChoices: { image: { choiceId: 'deep', modelKey: '' } },
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('accepts what a conversation makes each type with', async () => {
+    const modelChoices = {
+      conversation: { choiceId: 'deep', modelKey: '' },
+      image: { choiceId: '', modelKey: 'openai/gpt-image-3' },
+    };
+
+    await expect(
+      run(UpdateAgentThreadDto, { modelChoices }),
+    ).resolves.toMatchObject({ modelChoices });
+    await expect(
+      run(UpdateAgentThreadDto, { modelChoices: {} }),
+    ).resolves.toMatchObject({ modelChoices: {} });
+  });
+
   it.each([
     ['a status that is not a thread status', { status: 'deleted' }],
+    [
+      'a choice its type does not offer',
+      { modelChoices: { video: { choiceId: 'portrait', modelKey: '' } } },
+    ],
+    [
+      'a choice together with an exact model',
+      { modelChoices: { image: { choiceId: 'hd', modelKey: 'a/b' } } },
+    ],
+    [
+      'a pick for an unknown type',
+      { modelChoices: { music: { choiceId: 'hd', modelKey: '' } } },
+    ],
+    ['model choices that are not a map', { modelChoices: ['hd'] }],
     ['a pinned flag that is not a boolean', { isPinned: 'yes' }],
     ['a memory id that is not an entity id', { memoryEntryIds: ['x'] }],
     [

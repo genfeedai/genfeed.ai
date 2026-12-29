@@ -1,27 +1,42 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
 import type { BrandMemoryService } from '@api/collections/brand-memory/services/brand-memory.service';
 import type { ContentPlanItemsService } from '@api/collections/content-plan-items/services/content-plan-items.service';
 import type { ContentPlansService } from '@api/collections/content-plans/services/content-plans.service';
 import type { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import type { HarnessProfilesService } from '@api/collections/harness-profiles/services/harness-profiles.service';
-import { AUTOMATION_WORKFLOW_IDS } from '@api/collections/workflows/services/automation-workflow-definitions';
-import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
+import {
+  MEMBER,
+  ORG,
+} from '@api/collections/post-groups/services/post-groups.world.testing';
 import {
   BusinessLogicException,
   InsufficientCreditsException,
 } from '@api/exceptions/business-logic.exception';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import {
+  BRAND,
+  caller,
+  createContentEngineWorld,
+  OTHER_BRAND,
+  REQUEST,
+  writing,
+} from '@api/services/content-engine/content-engine.world.testing';
 import type { ContentPlannerService } from '@api/services/content-engine/content-planner.service';
 import type { ExpertCorpusService } from '@api/services/expert-path/services/expert-corpus.service';
 import { ExpertFirstSystemService } from '@api/services/expert-path/services/expert-first-system.service';
 import { formatHarnessBrief } from '@api/services/harness/harness-brief.util';
 import type { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
 import { ContentPlanItemStatus } from '@genfeedai/contracts';
+import type { IContentPlanProvenance } from '@genfeedai/contracts/interfaces';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException } from '@nestjs/common';
 import type { ModuleRef } from '@nestjs/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.unmock('@genfeedai/prisma');
 
 const BRIEF = {
   evaluationCriteria: [],
@@ -67,7 +82,6 @@ describe('ExpertFirstSystemService', () => {
   let expertCorpusService: { summarize: ReturnType<typeof vi.fn> };
   let harnessGenerationService: { resolveTextBrief: ReturnType<typeof vi.fn> };
   let harnessProfilesService: { getActiveForBrand: ReturnType<typeof vi.fn> };
-  let systemWorkflowRunner: { runWorkflow: ReturnType<typeof vi.fn> };
   let moduleRef: ModuleRef;
   let logger: LoggerService;
 
@@ -126,14 +140,7 @@ describe('ExpertFirstSystemService', () => {
         thesis: { bigDomino: ['Process beats talent'] },
       }),
     };
-    systemWorkflowRunner = { runWorkflow: vi.fn().mockResolvedValue({}) };
-    moduleRef = {
-      get: vi.fn((token: unknown) =>
-        token === SystemWorkflowRunnerService
-          ? systemWorkflowRunner
-          : undefined,
-      ),
-    } as unknown as ModuleRef;
+    moduleRef = {} as unknown as ModuleRef;
     logger = createMockLogger();
 
     service = new ExpertFirstSystemService(
@@ -175,6 +182,20 @@ describe('ExpertFirstSystemService', () => {
       expect(readiness.missing).toEqual([]);
       expect(readiness.creditCost).toBe(10);
     });
+
+    it.each(OUTSIDE_CALLERS)(
+      'leaves a connected YouTube channel out for %s',
+      async (_, caller) => {
+        credentialDelegate.findMany.mockResolvedValue([
+          { platform: 'YOUTUBE' },
+          { platform: 'TWITTER' },
+        ]);
+        const readiness = await runWithActionOrigin(caller, () =>
+          service.getReadiness('org-1', 'brand-1'),
+        );
+        expect(readiness.platforms).toEqual(['twitter']);
+      },
+    );
 
     it('uses connected credential platforms and marks isUsingInterviewPlatforms false', async () => {
       credentialDelegate.findMany.mockResolvedValue([
@@ -452,157 +473,129 @@ describe('ExpertFirstSystemService', () => {
   });
 
   describe('applyItemAction', () => {
-    const baseParams = {
-      action: 'approve' as const,
-      brandId: 'brand-1',
-      itemId: 'item-1',
-      organizationId: 'org-1',
-      planId: 'plan-1',
-      userId: 'user-1',
-    };
-
-    function mockPlan(provenanceSource: string | undefined) {
-      contentPlansService.getByIdOrFail.mockResolvedValue({
-        id: 'plan-1',
-        provenance: provenanceSource ? { source: provenanceSource } : {},
+    /** A saved plan of the Expert Path with two waiting items. */
+    async function openPlan(source = 'expert-first-system') {
+      const world = createContentEngineWorld();
+      world.providers.plan = [writing('cash flow'), writing('hiring')];
+      await world.controller.generatePlan(REQUEST, caller(), BRAND, {
+        periodEnd: '2026-07-13T00:00:00.000Z',
+        periodStart: '2026-07-06T00:00:00.000Z',
       });
-    }
-
-    it('rejects plans that were not generated by the Expert Path first system', async () => {
-      mockPlan('some-other-source');
-
-      await expect(service.applyItemAction(baseParams)).rejects.toBeInstanceOf(
-        BadRequestException,
+      const planId = String(world.rows('contentPlan').at(-1)?.id);
+      await world.plans.recordProvenance(ORG, planId, {
+        source,
+      } as IContentPlanProvenance);
+      const [item] = await world.items.listByPlan(ORG, planId);
+      const reviews = new ExpertFirstSystemService(
+        world.prisma,
+        brandMemoryService as unknown as BrandMemoryService,
+        world.items,
+        world.planner,
+        world.plans,
+        creditsUtilsService as unknown as CreditsUtilsService,
+        expertCorpusService as unknown as ExpertCorpusService,
+        harnessGenerationService as unknown as HarnessGenerationService,
+        harnessProfilesService as unknown as HarnessProfilesService,
+        logger,
+        { get: () => world.runner } as unknown as ModuleRef,
       );
-    });
-
-    it('rejects items that belong to a different plan', async () => {
-      mockPlan('expert-first-system');
-      contentPlanItemsService.getByIdOrFail.mockResolvedValue({
-        id: 'item-1',
-        planId: 'plan-other',
-        status: ContentPlanItemStatus.PENDING,
-      });
-
-      await expect(service.applyItemAction(baseParams)).rejects.toBeInstanceOf(
-        NotFoundException,
-      );
-    });
-
-    it('rejects items that are not pending', async () => {
-      mockPlan('expert-first-system');
-      contentPlanItemsService.getByIdOrFail.mockResolvedValue({
-        id: 'item-1',
-        planId: 'plan-1',
-        status: ContentPlanItemStatus.EXECUTING,
-      });
-
-      await expect(service.applyItemAction(baseParams)).rejects.toBeInstanceOf(
-        BadRequestException,
-      );
-    });
-
-    it('rejects an edit action without topic or prompt changes', async () => {
-      mockPlan('expert-first-system');
-      contentPlanItemsService.getByIdOrFail.mockResolvedValue({
-        id: 'item-1',
-        planId: 'plan-1',
-        status: ContentPlanItemStatus.PENDING,
-      });
-
-      await expect(
-        service.applyItemAction({ ...baseParams, action: 'edit' }),
-      ).rejects.toBeInstanceOf(BadRequestException);
-      expect(contentPlanItemsService.updateContent).not.toHaveBeenCalled();
-    });
-
-    it('edit calls updateContent with the provided topic/prompt', async () => {
-      mockPlan('expert-first-system');
-      contentPlanItemsService.getByIdOrFail.mockResolvedValue({
-        id: 'item-1',
-        planId: 'plan-1',
-        status: ContentPlanItemStatus.PENDING,
-      });
-      contentPlanItemsService.updateContent.mockResolvedValue({
-        id: 'item-1',
-        prompt: 'New prompt',
-        topic: 'New topic',
-      });
-
-      const result = await service.applyItemAction({
-        ...baseParams,
-        action: 'edit',
-        prompt: 'New prompt',
-        topic: 'New topic',
-      });
-
-      expect(contentPlanItemsService.updateContent).toHaveBeenCalledWith(
-        'org-1',
-        'item-1',
-        { prompt: 'New prompt', topic: 'New topic' },
-      );
-      expect(result.item.topic).toBe('New topic');
-      expect(systemWorkflowRunner.runWorkflow).not.toHaveBeenCalled();
-    });
-
-    it('reject sets the item status to SKIPPED', async () => {
-      mockPlan('expert-first-system');
-      contentPlanItemsService.getByIdOrFail.mockResolvedValue({
-        id: 'item-1',
-        planId: 'plan-1',
-        status: ContentPlanItemStatus.PENDING,
-      });
-      contentPlanItemsService.updateStatus.mockResolvedValue({
-        id: 'item-1',
-        status: ContentPlanItemStatus.SKIPPED,
-      });
-
-      const result = await service.applyItemAction({
-        ...baseParams,
-        action: 'reject',
-      });
-
-      expect(contentPlanItemsService.updateStatus).toHaveBeenCalledWith(
-        'org-1',
-        'item-1',
-        ContentPlanItemStatus.SKIPPED,
-      );
-      expect(result.item.status).toBe(ContentPlanItemStatus.SKIPPED);
-    });
-
-    it('approve runs the CONTENT_ENGINE_ITEM system workflow via the lazily-resolved runner', async () => {
-      mockPlan('expert-first-system');
-      contentPlanItemsService.getByIdOrFail
-        .mockResolvedValueOnce({
-          id: 'item-1',
-          planId: 'plan-1',
-          status: ContentPlanItemStatus.PENDING,
-        })
-        .mockResolvedValueOnce({
-          id: 'item-1',
-          planId: 'plan-1',
-          status: ContentPlanItemStatus.EXECUTING,
+      const review = (
+        params: Partial<Parameters<typeof reviews.applyItemAction>[0]>,
+      ) =>
+        reviews.applyItemAction({
+          action: 'approve',
+          brandId: BRAND,
+          itemId: String(item.id),
+          organizationId: ORG,
+          planId,
+          userId: MEMBER,
+          ...params,
         });
+      const statuses = async () =>
+        (await world.items.listByPlan(ORG, planId)).map(({ status }) => status);
+      return { item, planId, review, statuses, world };
+    }
+    const { COMPLETED, PENDING, SKIPPED } = ContentPlanItemStatus;
 
-      const result = await service.applyItemAction(baseParams);
+    it('writes the post of an approved item and leaves the rest waiting', async () => {
+      const { item, planId, review, statuses, world } = await openPlan();
 
-      expect(moduleRef.get).toHaveBeenCalledWith(SystemWorkflowRunnerService, {
-        strict: false,
+      expect((await review({})).item).toMatchObject({
+        id: item.id,
+        status: COMPLETED,
       });
-      expect(systemWorkflowRunner.runWorkflow).toHaveBeenCalledWith(
-        expect.objectContaining({
-          actionType: AUTOMATION_WORKFLOW_IDS.CONTENT_ENGINE_ITEM,
-          canonicalId: AUTOMATION_WORKFLOW_IDS.CONTENT_ENGINE_ITEM,
-          inputValues: expect.objectContaining({
-            brandId: 'brand-1',
-            item: { id: 'item-1' },
-            userId: 'user-1',
-          }),
-          organizationId: 'org-1',
-        }),
+
+      expect(await statuses()).toEqual([COMPLETED, PENDING]);
+      expect(world.rows('post')).toMatchObject([
+        { description: 'Post about cash flow' },
+      ]);
+      expect((await world.plans.getByIdOrFail(ORG, planId)).executedCount).toBe(
+        1,
       );
-      expect(result.item.status).toBe(ContentPlanItemStatus.EXECUTING);
     });
+
+    it('saves an edit without running the item', async () => {
+      const { review, statuses, world } = await openPlan();
+
+      expect(
+        (
+          await review({
+            action: 'edit',
+            prompt: 'New prompt',
+            topic: 'New topic',
+          })
+        ).item,
+      ).toMatchObject({ prompt: 'New prompt', topic: 'New topic' });
+
+      expect(await statuses()).toEqual([PENDING, PENDING]);
+      expect(world.written).toEqual([]);
+    });
+
+    it('skips a rejected item', async () => {
+      const { review, statuses, world } = await openPlan();
+
+      await review({ action: 'reject' });
+
+      expect(await statuses()).toEqual([SKIPPED, PENDING]);
+      expect(world.written).toEqual([]);
+      await expect(review({})).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('needs a topic or a prompt to edit', async () => {
+      const { review } = await openPlan();
+
+      await expect(review({ action: 'edit' })).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+    });
+
+    it('refuses plans the Expert Path did not make', async () => {
+      const { review, statuses } = await openPlan('some-other-source');
+
+      await expect(review({})).rejects.toBeInstanceOf(BadRequestException);
+      expect(await statuses()).toEqual([PENDING, PENDING]);
+    });
+
+    it.each(['another plan', 'another brand'])(
+      'does not find an item of %s',
+      async (what) => {
+        const { review, world } = await openPlan();
+        const foreign =
+          what === 'another brand'
+            ? { brandId: OTHER_BRAND }
+            : {
+                itemId: String(
+                  world.seed('contentPlanItem', {
+                    organizationId: ORG,
+                    planId: 'plan-other',
+                  }).id,
+                ),
+              };
+
+        await expect(review(foreign)).rejects.toBeInstanceOf(NotFoundException);
+        expect(world.written).toEqual([]);
+      },
+    );
   });
 
   describe('getCurrentPlan', () => {

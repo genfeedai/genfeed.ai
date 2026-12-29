@@ -11,7 +11,12 @@
   "perHour": "Per hour",
   "perDay": "Per day",
   "gapS": "Gap (s)",
-  "rosterSummary": "{count, plural, one {# open conversation {scope}{platform} will be enrolled.} other {# open conversations {scope}{platform} will be enrolled.}}",
+  "rosterSummary": "{count, plural, one {# eligible {platform} conversation {scope}.} other {# eligible {platform} conversations {scope}.}}",
+  "cappedRoster": "{count} of {total} eligible {platform} conversations {scope}. Only the {count} most recently active conversations will be enrolled.",
+  "checking": "Checking eligible conversations…",
+  "confirmTitle": "Create “{name}”?",
+  "deliveryNote": "Nothing is sent until you start the drip. Permissions, messaging windows and provider restrictions can still prevent delivery.",
+  "audienceChanged": "The audience changed. No draft was created. Review the updated audience and confirm again.",
   "createDrip": "Create drip",
   "replyDrips": "Reply drips",
   "noReplyDripsYetSync": "No reply drips yet. Sync messages so open conversations are available to enroll, then create one above.",
@@ -25,5 +30,19 @@
   "scopeOrganization": "across this organization",
   "scopeBrand": "on this brand",
   "publicReply": "Public reply",
-  "directMessage": "Direct message"
+  "directMessage": "Direct message",
+  "status": {
+    "cancelled": "Cancelled",
+    "completed": "Completed",
+    "draft": "Draft",
+    "failed": "Failed",
+    "paused": "Paused",
+    "running": "Running"
+  },
+  "transition": {
+    "cancel": "Cancel",
+    "pause": "Pause",
+    "resume": "Resume",
+    "start": "Start"
+  }
 }

@@ -6,21 +6,19 @@ import {
 } from '@workers/crons/higgsfield-model-watcher/cron.higgsfield-model-watcher.service';
 import type { HiggsfieldCatalogSnapshot } from '@workers/crons/higgsfield-model-watcher/higgsfield-docs-catalog.client';
 import type { HiggsfieldCatalogEntry } from '@workers/crons/higgsfield-model-watcher/higgsfield-docs-catalog.util';
+import type {
+  HiggsfieldEstimateSyncResult,
+  IHiggsfieldEstimateTarget,
+  IHiggsfieldRegistryRow,
+} from '@workers/interfaces/model-discovery.interface';
+import { HiggsfieldEstimateCredentialsError } from '@workers/services/higgsfield-estimate.client';
 import { describe, expect, it, vi } from 'vitest';
-
-interface RegistryRow {
-  endpoint: string;
-  id: string;
-  isActive: boolean;
-  key: string;
-  lifecycle: string | null;
-  providerSyncFailureCode: string | null;
-}
 
 function catalogEntry(endpoint: string): HiggsfieldCatalogEntry {
   return {
     category: ModelCategory.VIDEO,
     endpoint,
+    inputSchema: null,
     label: `Label ${endpoint}`,
     sourceUrl: `https://docs.higgsfield.ai/docs/models/${endpoint}.md`,
   };
@@ -41,7 +39,9 @@ function fullCatalog(
   };
 }
 
-function registryRow(overrides: Partial<RegistryRow>): RegistryRow {
+function registryRow(
+  overrides: Partial<IHiggsfieldRegistryRow>,
+): IHiggsfieldRegistryRow {
   return {
     endpoint: 'higgsfield-ai/dop/standard',
     id: 'row-dop',
@@ -49,18 +49,23 @@ function registryRow(overrides: Partial<RegistryRow>): RegistryRow {
     key: 'higgsfield-ai/dop/standard',
     lifecycle: ModelLifecycle.AVAILABLE,
     providerSyncFailureCode: null,
+    reviewedProviderContractVersion: null,
     ...overrides,
   };
 }
 
 function createWatcher(options: {
   catalog: HiggsfieldCatalogSnapshot | Error;
-  rows: RegistryRow[];
+  rows: IHiggsfieldRegistryRow[];
+  sync?: (
+    target: IHiggsfieldEstimateTarget,
+  ) => Promise<HiggsfieldEstimateSyncResult>;
 }) {
   const updateMany = vi.fn().mockResolvedValue({ count: 1 });
   const dispatch = vi.fn().mockResolvedValue(undefined);
   const createDraftModel = vi.fn(
     async (input: { endpoint: string; provider: string }) => ({
+      id: `draft-${input.endpoint}`,
       key: input.endpoint,
     }),
   );
@@ -81,6 +86,10 @@ function createWatcher(options: {
         if (options.catalog instanceof Error) throw options.catalog;
         return options.catalog;
       },
+    } as never,
+    {
+      isAvailable: () => options.sync !== undefined,
+      sync: options.sync,
     } as never,
   );
   return { createDraftModel, dispatch, service, updateMany };
@@ -236,5 +245,99 @@ describe('CronHiggsfieldModelWatcherService', () => {
     await service.discoverModels();
 
     expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it('prices new drafts and listed rows that never had an approved price', async () => {
+    const sync = vi.fn(
+      async (
+        target: IHiggsfieldEstimateTarget,
+      ): Promise<HiggsfieldEstimateSyncResult> =>
+        target.endpoint === 'new/priced'
+          ? { billingUnit: 'second', providerCostUsd: 0.0316, status: 'priced' }
+          : { reason: 'estimate_rises_with:bitrate', status: 'unpriced' },
+    );
+    const fillerRow = (
+      index: number,
+      overrides: Partial<IHiggsfieldRegistryRow>,
+    ) =>
+      registryRow({
+        endpoint: `filler/model-${index}`,
+        id: `row-${index}`,
+        key: `filler/model-${index}`,
+        ...overrides,
+      });
+    const { service } = createWatcher({
+      catalog: fullCatalog(['new/priced', 'new/unpriced']),
+      rows: Array.from(
+        { length: HIGGSFIELD_MIN_PLAUSIBLE_CATALOG_SIZE },
+        (_, index) =>
+          fillerRow(index, {
+            isActive: index !== 0 && index !== 1,
+            reviewedProviderContractVersion: index === 1 ? 'approved' : null,
+          }),
+      ),
+      sync,
+    });
+
+    const summary = await service.discoverModels();
+
+    // Rows that are on, or already have an approved price, are left alone.
+    expect(sync.mock.calls.map(([target]) => target.modelId)).toEqual([
+      'row-0',
+      'draft-new/priced',
+      'draft-new/unpriced',
+    ]);
+    expect(summary.providerContractsSynchronized).toBe(1);
+    expect(summary.report.newDrafts).toEqual([
+      expect.objectContaining({
+        billingUnit: 'second',
+        modelKey: 'new/priced',
+        providerCostUsd: 0.0316,
+        unpricedReason: null,
+      }),
+      expect.objectContaining({
+        modelKey: 'new/unpriced',
+        providerCostUsd: null,
+        unpricedReason: 'estimate_rises_with:bitrate',
+      }),
+    ]);
+  });
+
+  it('reports a refused key once and stops asking', async () => {
+    const sync = vi.fn(async () => {
+      throw new HiggsfieldEstimateCredentialsError();
+    });
+    const { service } = createWatcher({
+      catalog: fullCatalog([]),
+      rows: [],
+      sync,
+    });
+
+    const summary = await service.discoverModels();
+
+    expect(sync.mock.calls.length).toBeLessThan(
+      HIGGSFIELD_MIN_PLAUSIBLE_CATALOG_SIZE,
+    );
+    expect(summary.report.unreadable.map(({ code }) => code)).toEqual([
+      'estimate_key_refused',
+    ]);
+  });
+
+  it('keeps pricing the other models when one fails', async () => {
+    const { service } = createWatcher({
+      catalog: fullCatalog([]),
+      rows: [],
+      sync: async (target) => {
+        if (target.endpoint === 'filler/model-0') throw new Error('database');
+        return { billingUnit: 'output', providerCostUsd: 1, status: 'priced' };
+      },
+    });
+
+    const summary = await service.discoverModels();
+
+    expect(summary.errors).toBe(1);
+    expect(summary.providerContractsSynchronized).toBe(
+      HIGGSFIELD_MIN_PLAUSIBLE_CATALOG_SIZE - 1,
+    );
   });
 });

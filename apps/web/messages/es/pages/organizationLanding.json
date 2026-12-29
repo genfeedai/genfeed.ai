@@ -3,7 +3,6 @@
   "platformCount": "{count, plural, one {# plataforma} other {# plataformas}}",
   "redirecting": "Abriendo tu espacio de trabajo",
   "title": "Proyectos",
-  "noBrandAccess": "No hay marcas asignadas. Pide acceso a un administrador de la organización.",
   "brandUnavailable": "Marca no disponible.",
   "workspaceSetupTitle": "La configuración del espacio de trabajo requiere atención",
   "workspaceSetupDescription": "Genfeed aún no pudo determinar una organización activa. Reintenta la inicialización del espacio de trabajo.",

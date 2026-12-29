@@ -25,6 +25,12 @@ export const PLATFORM_WORKFLOW_SCHEDULE_SOURCE =
  */
 export const PROACTIVE_AGENT_TURN_SOURCE = 'proactive';
 
+/** The source of the turns `AgentRuntimeService` starts: campaign and event runs. */
+export const AGENT_RUNTIME_TURN_SOURCE = 'AgentRuntimeService.startTurn';
+
+/** The source of the turns a budgeted agent run starts for its helpers. */
+export const HELPER_AGENT_TURN_SOURCE = 'AgentSpawnService.spawnSubAgent';
+
 type SystemWorkflowGraphMetadata = {
   canonicalId: string;
   changeSummary?: string;
@@ -62,7 +68,14 @@ export type RunSystemWorkflowInput = {
   postIds?: string[];
   source: string;
   trigger?: WorkflowExecutionTrigger;
+  /** Without it the run is the organization owner's, active or not. */
   userId?: string;
+  /**
+   * Without `userId`, pick the person when the run starts and let an active
+   * owner or admin stand in for an inactive owner. Only for work that cannot
+   * spend credits, publish or message somebody: see `resolveScheduledRunActors`.
+   */
+  canStandInForOwner?: boolean;
   apiKeyId?: string;
   actorScopes?: string[];
   runtimeContext?: unknown;

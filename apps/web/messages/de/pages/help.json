@@ -9,7 +9,7 @@
   },
   "workspaceTasks": {
     "title": "Aufgaben",
-    "body": "Jede Arbeitseinheit in diesem Workspace. Wechseln Sie zwischen Liste und Board, filtern Sie nach Status und öffnen Sie eine Aufgabe, um sie in der Seitenleiste zu bearbeiten."
+    "body": "Jede Arbeitseinheit in diesem Workspace. Wechseln Sie zwischen Liste und Board, filtern Sie nach Status und öffnen Sie eine Aufgabe, um sie zu bearbeiten."
   },
   "workspaceActivity": {
     "title": "Aktivität",
@@ -29,11 +29,7 @@
   },
   "automationRuns": {
     "title": "Läufe",
-    "body": "Jede Workflow-Ausführung mit Status, Dauer und Credits. Öffnen Sie einen Lauf, um jeden Knoten und seine Ausgabe zu prüfen."
-  },
-  "automationScheduled": {
-    "title": "Geplant",
-    "body": "Alles, was nach Zeitplan läuft: Workflows mit Rhythmus und deine Agenten. Sieh jeden nächsten Lauf, starte einen sofort, pausiere oder setze ihn fort oder bearbeite seinen Zeitplan."
+    "body": "Was gelaufen ist und was ansteht, in einem Kalender. Öffne einen vergangenen Lauf, um ihn zu prüfen, oder einen anstehenden, um seinen Zeitplan zu ändern. Laufverlauf und Zeitpläne listen alles auf, mit sofort starten, pausieren und bearbeiten."
   },
   "automationAgents": {
     "title": "Agenten",
@@ -119,10 +115,6 @@
     "title": "Papierkorb",
     "body": "Gelöschte Assets bleiben hier, bis sie endgültig entfernt werden. Stellen Sie wieder her, was Sie noch brauchen."
   },
-  "settingsModules": {
-    "title": "Module",
-    "body": "Das Ausblenden eines Moduls entfernt dessen App für alle in Ihrer Organisation. Arbeit über die API und MCP läuft weiter, und bestehende Projekte bleiben lesbar und exportierbar."
-  },
   "studioPlayground": {
     "title": "Playground",
     "body": "Erstellen Sie Bilder, Video, Audio und Text aus einem Prompt. Ergebnisse landen in der Bibliothek und können direkt in einen Beitrag übernommen werden."
@@ -165,7 +157,7 @@
   },
   "discoveryTrends": {
     "title": "Trends",
-    "body": "Themen, virale Videos, Hashtags und Sounds, die plattformübergreifend an Fahrt gewinnen, mit dem Zustand jeder Trendquelle."
+    "body": "Vergleiche die ersten Worte von Bildunterschriften und Beiträge, die mehr Aufrufe als üblich erzielen. Themen, Videos, Hashtags, Sounds und den Quellenstatus findest du unter Filter → Quelle → Öffentliche Trends."
   },
   "discoveryNews": {
     "title": "News",
@@ -175,7 +167,6 @@
     "title": "Anzeigenrecherche",
     "body": "Anzeigen von Wettbewerbern und Kategorien, zur Inspiration gesammelt. Filtern Sie nach Plattform und Format."
   },
-  "title": "Hilfe und Lernen",
   "external": "Öffnet sich in einem neuen Tab",
   "unavailable": "Ziel nicht verfügbar",
   "unavailableGuidance": "Nutzen Sie die Schritte und Antworten auf dieser Seite oder fragen Sie den Administrator Ihres Workspaces nach einer verfügbaren Ressource.",

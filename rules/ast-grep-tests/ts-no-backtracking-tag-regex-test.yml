@@ -1,0 +1,16 @@
+id: ts-no-backtracking-tag-regex
+valid:
+  - const tags = /<[^<>]*>/g;
+  - const figure = /<figure\b[^<>]*>/gi;
+  - const name = /(?<name>[^>]*)/;
+  - const after = /(?<=[^>]+)x/;
+  - const quoted = /^>\s?[^>]*/gm;
+  - const href = /href="([^"]*)"/g;
+  - const stripped = stripHtmlTags(html, ' ');
+invalid:
+  - const tags = /<[^>]*>/g;
+  - const oneOrMore = /<[^>]+>/g;
+  - const figure = /<figure\b[^>]*>/gi;
+  - const inline = /<\/?[a-zA-Z][^>\n]*>/g;
+  - const spaced = /<\/?[a-z]+(?:\s[^>]*)?\/?>/gi;
+  - const bracketed = /^<([^>]+)>$/;

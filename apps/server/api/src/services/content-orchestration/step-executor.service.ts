@@ -1,3 +1,4 @@
+import { waitForReplicatePrediction } from '@api/collections/images/services/providers/replicate-prediction-waiter.util';
 import { CreateMusicDto } from '@api/collections/musics/dto/create-music.dto';
 import { MusicGenerationService } from '@api/collections/musics/services/music-generation.service';
 import type { MusicGenerationProvider } from '@api/collections/musics/services/music-generation.types';
@@ -6,43 +7,44 @@ import { ByokService } from '@api/services/byok/byok.service';
 import type {
   ImageToVideoStep,
   PipelineStep,
+  StepExecutionContext,
   StepResult,
   TextToImageStep,
   TextToMusicStep,
   TextToSpeechStep,
 } from '@api/services/content-orchestration/pipeline.interfaces';
+import { PipelineChargeService } from '@api/services/content-orchestration/pipeline-charge.service';
 import { ElevenLabsService } from '@api/services/integrations/elevenlabs/services/elevenlabs.service';
+import { ElevenLabsConnectionService } from '@api/services/integrations/elevenlabs/services/elevenlabs-connection.service';
 import { FalService } from '@api/services/integrations/fal/services/fal.service';
 import { HiggsFieldService } from '@api/services/integrations/higgsfield/higgsfield.service';
 import { ManagedInferenceRuntimeService } from '@api/services/integrations/managed-inference-runtime/managed-inference-runtime.service';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
+import { runFalWithReplicateBackup } from '@api/services/media-generation/replicate-backup';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
 import { authorizeProviderMediaInput } from '@api/services/media-urls/provider-media-input.util';
+import { buildFlux2KleinInput } from '@api/services/prompt-builder/builders/replicate/flux-2-klein.builder';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
 import {
+  ActivitySource,
   ByokProvider,
   ImageTaskModel,
   ModelCategory,
+  ModelProvider,
   MusicTaskModel,
   VideoTaskModel,
 } from '@genfeedai/contracts';
-import type { GenerationBriefReference } from '@genfeedai/contracts/api-types/contracts/generation-brief.contract';
-import { MODEL_KEYS } from '@genfeedai/contracts/constants';
+import {
+  FAL_MINIMAX_LIVE_ENDPOINT,
+  MODEL_KEYS,
+  resolveAgentGenerationDimensions,
+} from '@genfeedai/contracts/constants';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, Optional } from '@nestjs/common';
 import { SentryTraced } from '@sentry/nestjs';
-
-export interface StepExecutionContext {
-  organizationId: string;
-  /** Caller the step runs for; scopes the late media authorization. */
-  userId?: string;
-  /** Brand whose saved defaults apply to steps without an explicit model. */
-  brandId?: string;
-  previousResult?: StepResult;
-  globalPrompt?: string;
-  runReferences?: readonly GenerationBriefReference[];
-}
 
 /** Music providers whose calls can run on the organization's own key. */
 const MUSIC_BYOK_PROVIDERS: Partial<
@@ -52,6 +54,8 @@ const MUSIC_BYOK_PROVIDERS: Partial<
   replicate: ByokProvider.REPLICATE,
 };
 
+const IMAGE_STEP_MODEL = MODEL_KEYS.FAL_FLUX_DEV;
+const VIDEO_STEP_MODEL = FAL_MINIMAX_LIVE_ENDPOINT;
 const DEFAULT_MUSIC_STEP_DURATION_SECONDS = 10;
 
 interface ReplicatePredictionOutput {
@@ -63,16 +67,19 @@ interface ReplicatePredictionOutput {
 @Injectable()
 export class StepExecutorService {
   constructor(
+    private readonly generationKinds: GenerationKindAccessService,
     private readonly logger: LoggerService,
     private readonly byokService: ByokService,
     private readonly falService: FalService,
     private readonly higgsFieldService: HiggsFieldService,
     private readonly elevenLabsService: ElevenLabsService,
+    private readonly elevenLabsConnection: ElevenLabsConnectionService,
     private readonly managedInferenceRuntimeService: ManagedInferenceRuntimeService,
     private readonly musicGenerationService: MusicGenerationService,
     private readonly musicProviderRegistry: MusicGenerationProviderRegistryService,
     private readonly replicateService: ReplicateService,
     private readonly configService: ConfigService,
+    private readonly pipelineChargeService: PipelineChargeService,
     @Optional() private readonly mediaIssuer?: AuthorizedMediaUrlService,
   ) {}
 
@@ -132,15 +139,74 @@ export class StepExecutorService {
     step: TextToImageStep,
     context: StepExecutionContext,
   ): Promise<StepResult> {
+    await this.generationKinds.assertGenerationKindAllowed(
+      context.organizationId,
+      'image',
+    );
     const prompt = step.prompt ?? context.globalPrompt ?? '';
 
     switch (step.model) {
+      case ImageTaskModel.FLUX_2_KLEIN: {
+        const input = buildFlux2KleinInput(prompt, [], step.aspectRatio);
+        const model = MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B;
+        const key = await this.byokService.resolveApiKey(
+          context.organizationId,
+          ByokProvider.REPLICATE,
+        );
+        return this.pipelineChargeService.chargeModel(
+          context,
+          {
+            description: 'Image generation',
+            model,
+            provider: ModelProvider.REPLICATE,
+            providerInput: input,
+            source: ActivitySource.IMAGE_GENERATION,
+            usesOwnKey: Boolean(key?.apiKey),
+          },
+          async () => {
+            const predictionId = await this.replicateService.runModel(
+              model,
+              input,
+              key?.apiKey,
+              undefined,
+              undefined,
+              false,
+            );
+            const [url] = await waitForReplicatePrediction(
+              this.replicateService,
+              { apiKeyOverride: key?.apiKey, predictionId, timeoutMs: 180_000 },
+            );
+            if (!url) throw new Error('Replicate returned no image.');
+            return { contentType: 'image/jpeg', url };
+          },
+        );
+      }
       case ImageTaskModel.FAL: {
-        const result = await this.falService.generateImage('fal-ai/flux/dev', {
-          image_size: step.aspectRatio ?? '1024x1024',
-          prompt,
-        });
-        return { contentType: 'image/png', url: result.url };
+        const { height, width } = resolveAgentGenerationDimensions(
+          step.aspectRatio,
+        );
+        const url = await this.pipelineChargeService.chargeModel(
+          context,
+          {
+            description: 'Image generation',
+            model: IMAGE_STEP_MODEL,
+            provider: ModelProvider.FAL,
+            size: { height, width },
+            source: ActivitySource.IMAGE_GENERATION,
+            usesOwnKey: false,
+          },
+          () =>
+            runFalWithReplicateBackup(
+              { logger: this.logger, replicate: this.replicateService },
+              {
+                endpoint: IMAGE_STEP_MODEL,
+                input: { image_size: { height, width }, prompt },
+              },
+              (endpoint, input) =>
+                this.falService.generateImage(endpoint, input),
+            ),
+        );
+        return { contentType: 'image/png', url };
       }
 
       default:
@@ -156,6 +222,10 @@ export class StepExecutorService {
     step: ImageToVideoStep,
     context: StepExecutionContext,
   ): Promise<StepResult> {
+    await this.generationKinds.assertGenerationKindAllowed(
+      context.organizationId,
+      'video',
+    );
     const sourceUrl = step.imageUrl ?? context.previousResult?.url;
     const prompt = step.prompt ?? context.globalPrompt ?? '';
 
@@ -170,28 +240,58 @@ export class StepExecutorService {
       case VideoTaskModel.HIGGSFIELD: {
         // DoP sizes the clip from the source image, so the step's
         // `aspectRatio` / `duration` have no input to map onto.
-        const result = await this.higgsFieldService.generateImageToVideo({
-          imageUrl,
-          modelKey: MODEL_KEYS.HIGGSFIELD_DOP_TURBO,
-          organizationId: context.organizationId,
-          prompt,
-        });
-        const { videoUrl } =
-          await this.higgsFieldService.waitForVideoCompletion(
-            result.requestId,
-            {
-              organizationId: context.organizationId,
-            },
-          );
+        const { organizationId } = context;
+        const ownKey = await this.byokService.resolveApiKey(
+          organizationId,
+          ByokProvider.HIGGSFIELD,
+        );
+        const { videoUrl } = await this.pipelineChargeService.chargeModel(
+          context,
+          {
+            description: 'Video generation',
+            model: MODEL_KEYS.HIGGSFIELD_DOP_TURBO,
+            provider: ModelProvider.HIGGSFIELD,
+            source: ActivitySource.VIDEO_GENERATION,
+            usesOwnKey: Boolean(ownKey?.apiKey),
+          },
+          async () => {
+            const { requestId } =
+              await this.higgsFieldService.generateImageToVideo({
+                imageUrl,
+                modelKey: MODEL_KEYS.HIGGSFIELD_DOP_TURBO,
+                organizationId,
+                prompt,
+              });
+            return this.higgsFieldService.waitForVideoCompletion(requestId, {
+              organizationId,
+            });
+          },
+        );
         return { contentType: 'video/mp4', url: videoUrl };
       }
 
       case VideoTaskModel.FAL: {
-        const result = await this.falService.generateVideo(
-          'fal-ai/minimax/video-01-live',
-          { image_url: imageUrl, prompt },
+        const url = await this.pipelineChargeService.chargeModel(
+          context,
+          {
+            description: 'Video generation',
+            model: VIDEO_STEP_MODEL,
+            provider: ModelProvider.FAL,
+            source: ActivitySource.VIDEO_GENERATION,
+            usesOwnKey: false,
+          },
+          () =>
+            runFalWithReplicateBackup(
+              { logger: this.logger, replicate: this.replicateService },
+              {
+                endpoint: VIDEO_STEP_MODEL,
+                input: { image_url: imageUrl, prompt },
+              },
+              (endpoint, input) =>
+                this.falService.generateVideo(endpoint, input),
+            ),
         );
-        return { contentType: 'video/mp4', url: result.url };
+        return { contentType: 'video/mp4', url };
       }
 
       case VideoTaskModel.COMFYUI: {
@@ -227,10 +327,15 @@ export class StepExecutorService {
 
     switch (step.model) {
       case MusicTaskModel.ELEVENLABS: {
+        const { apiKey } = await this.elevenLabsConnection.resolve(
+          context.organizationId,
+        );
         const { audioBase64 } = await this.elevenLabsService.textToSpeech(
           step.voiceId,
           text,
           context.organizationId,
+          undefined,
+          apiKey,
         );
         return {
           contentType: 'audio/mpeg',
@@ -261,6 +366,10 @@ export class StepExecutorService {
     if (!prompt) {
       throw new Error('Text-to-music step requires prompt');
     }
+    await this.generationKinds.assertGenerationKindAllowed(
+      context.organizationId,
+      'music',
+    );
 
     const { model, modelDocument } =
       await this.musicGenerationService.resolveMusicModel({
@@ -277,31 +386,47 @@ export class StepExecutorService {
       context.organizationId,
     );
     const duration = step.duration ?? DEFAULT_MUSIC_STEP_DURATION_SECONDS;
-    const result = await this.musicProviderRegistry.generate({
-      apiKeyOverride,
-      createMusicDto: Object.assign(new CreateMusicDto(), {
+    return this.pipelineChargeService.chargeMusic(
+      context,
+      {
         duration,
-        text: prompt,
-      }),
-      duration,
-      model,
-      modelCategory: ModelCategory.MUSIC,
-      modelEndpoint: String(modelDocument.endpoint),
-      modelProvider: modelDocument.provider,
-      outputs: 1,
-      prompt,
-      seed: -1,
-    });
+        model,
+        provider: modelDocument.provider,
+        usesOwnKey: Boolean(apiKeyOverride),
+      },
+      async (quote) => {
+        const result = await this.musicProviderRegistry.generate({
+          organizationId: context.organizationId,
+          quote,
+          apiKeyOverride,
+          createMusicDto: Object.assign(new CreateMusicDto(), {
+            duration,
+            text: prompt,
+          }),
+          duration,
+          model,
+          modelCategory: ModelCategory.MUSIC,
+          modelEndpoint: String(modelDocument.endpoint),
+          modelProvider: modelDocument.provider,
+          outputs: 1,
+          prompt,
+          seed: -1,
+        });
 
-    if (result.outputUrl) {
-      return { contentType: 'audio/mpeg', url: result.outputUrl };
-    }
-    if (provider !== 'replicate') {
-      throw new Error(
-        `Music model ${model} returned no output URL from ${provider ?? 'an unknown provider'}`,
-      );
-    }
-    return this.pollReplicateMusicPrediction(result.externalId, apiKeyOverride);
+        if (result.outputUrl) {
+          return { contentType: 'audio/mpeg', url: result.outputUrl };
+        }
+        if ((result.provider ?? provider) !== 'replicate') {
+          throw new Error(
+            `Music model ${model} returned no output URL from ${provider ?? 'an unknown provider'}`,
+          );
+        }
+        return this.pollReplicateMusicPrediction(
+          result.externalId,
+          apiKeyOverride,
+        );
+      },
+    );
   }
 
   private async resolveMusicApiKey(
@@ -353,7 +478,7 @@ export class StepExecutorService {
         throw new Error(`ComfyUI job ${jobId} failed`);
       }
 
-      await new Promise((resolve) => setTimeout(resolve, pollInterval));
+      await sleep(pollInterval);
     }
 
     throw new Error(`ComfyUI job ${jobId} timed out`);
@@ -393,7 +518,7 @@ export class StepExecutorService {
         );
       }
 
-      await new Promise((resolve) => setTimeout(resolve, pollInterval));
+      await sleep(pollInterval);
     }
 
     throw new Error(`Replicate music prediction ${predictionId} timed out`);

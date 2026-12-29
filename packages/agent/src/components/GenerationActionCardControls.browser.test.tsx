@@ -1,9 +1,5 @@
 import { GenerationActionCardControls } from '@genfeedai/agent/components/GenerationActionCardControls';
-import {
-  ModelCategory,
-  ModelProvider,
-  RouterPriority,
-} from '@genfeedai/contracts';
+import { ModelCategory, ModelProvider } from '@genfeedai/contracts';
 import type { IModel } from '@genfeedai/contracts/interfaces';
 import { OptionSelect } from '@ui/primitives/option-select';
 import { RectangleHorizontal } from 'lucide-react';
@@ -11,12 +7,20 @@ import { NextIntlClientProvider } from 'next-intl';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import messages from '../../../../apps/web/messages/en/agent.json';
+import uiMessages from '../../../../apps/web/messages/en/ui.json';
 import '../../tests/fixtures/generation-controls.browser.css';
 
 vi.mock('@genfeedai/helpers', async () => {
   const { cn } = await import('@genfeedai/helpers/formatting/cn/cn.util');
   return { cn };
 });
+
+vi.mock(
+  '@genfeedai/contexts/user/use-is-choosing-models/use-is-choosing-models',
+  () => ({
+    useIsChoosingModels: () => true,
+  }),
+);
 
 vi.mock('@ui/dropdowns/model-selector/useModelFavorites', () => ({
   useModelFavorites: () => ({
@@ -48,23 +52,25 @@ function renderControls(
   overrides: Partial<Parameters<typeof GenerationActionCardControls>[0]> = {},
 ) {
   return render(
-    <NextIntlClientProvider locale="en" messages={{ agent: messages }}>
+    <NextIntlClientProvider
+      locale="en"
+      messages={{ agent: messages, ui: uiMessages }}
+    >
       <div data-testid="column" style={{ width }}>
         <GenerationActionCardControls
           aspectRatio="16:9"
-          autoModelLabel="Auto"
           availableAspectRatios={['16:9', '1:1', '9:16']}
           duration={5}
           durationOptions={[]}
           estimatedCredits={14}
           filteredModels={[MODEL]}
-          isAutoMode={false}
+          hasImageInput={false}
           isDisabled={false}
           isEstimateAvailable
           isImage
           isPromptEmpty={false}
           maxOutputs={4}
-          modelKey={MODEL.key}
+          modelSelection={{ choiceId: '', modelKey: MODEL.key }}
           modelsError={null}
           modelsLoading={false}
           onAspectRatioChange={vi.fn()}
@@ -73,12 +79,10 @@ function renderControls(
           onGenerate={vi.fn()}
           onModelChange={vi.fn()}
           onOutputsChange={vi.fn()}
-          onPrioritizeChange={vi.fn()}
           onPromptChange={vi.fn()}
           onResolutionChange={vi.fn()}
           onRetryLoadModels={vi.fn()}
           outputs={1}
-          prioritize={RouterPriority.BALANCED}
           prompt="A tangerine microphone on deep navy"
           resolutionOptions={[]}
           showDecline
@@ -151,6 +155,26 @@ it('keeps the controls on one row when the review has room', async () => {
   expect(rowsOf(buttons)).toHaveLength(1);
 });
 
+it('wraps a metered quote and keeps Generate visible at 360px', async () => {
+  await renderControls(360, { estimatedCredits: 174, maximumCredits: 174 });
+  const column = document.querySelector(
+    '[data-testid="column"]',
+  ) as HTMLElement;
+  const submit = column.querySelector(
+    '[aria-label="Generate image"]',
+  ) as HTMLElement;
+  const bounds = column.getBoundingClientRect();
+  const buttons = [...column.querySelectorAll('button')];
+  expect(rowsOf(buttons.slice(-2))).toHaveLength(1);
+  expect(submit.getBoundingClientRect().right).toBeLessThanOrEqual(
+    bounds.right + 1,
+  );
+  expect(column.scrollWidth).toBeLessThanOrEqual(column.clientWidth + 1);
+  expect(column.textContent).toContain(
+    'Up to 174 credits. Unused credits are returned.',
+  );
+  await page_screenshot('generation-metered-360');
+});
 it('moves the price and buttons down together at 360px, never leaving a control alone', async () => {
   await renderControls(360);
   const row = document.querySelector('[data-testid="generation-controls-row"]');
@@ -175,5 +199,10 @@ it('moves the price and buttons down together at 360px, never leaving a control 
 
 async function page_screenshot(name: string): Promise<void> {
   const { page } = await import('vitest/browser');
-  await page.screenshot({ path: `../../dist/vitest/screenshots/${name}.png` });
+  await page.screenshot({
+    ...(name === 'generation-metered-360'
+      ? { element: page.getByTestId('column') }
+      : {}),
+    path: `../../dist/vitest/screenshots/${name}.png`,
+  });
 }

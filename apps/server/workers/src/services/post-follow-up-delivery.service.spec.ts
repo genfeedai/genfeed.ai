@@ -13,6 +13,7 @@ import {
 import { isProviderDraftDelivered } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import { X_QUOTE_REFUSED_CODE } from '@genfeedai/contracts/api-types/contracts/x-quote-post.contract';
 import { PublishError } from '@genfeedai/contracts/interfaces';
+import { ForbiddenException } from '@nestjs/common';
 import { PostFollowUpDeliveryService } from '@workers/services/post-follow-up-delivery.service';
 
 type FollowUpRow = Record<string, unknown> & { id: string };
@@ -81,6 +82,7 @@ function setup(options: {
   publisher?: Record<string, unknown> | null;
   source?: Record<string, unknown> | null;
   pendingCount?: number;
+  approverBrands?: string[];
 }) {
   const rows = new Map<string, FollowUpRow>();
   const followUp = options.followUp ?? createFollowUp();
@@ -207,6 +209,16 @@ function setup(options: {
     chargePublished: vi.fn().mockResolvedValue(undefined),
     checkCanPublish: vi.fn().mockResolvedValue(null),
   };
+  const brandAccess = {
+    assertDistribution: vi.fn(
+      async (actor: { userId: string }, brandId: string) => {
+        const brands = options.approverBrands ?? ['brand-1', 'brand-2'];
+        if (actor.userId !== 'user-1' || !brands.includes(brandId)) {
+          throw new ForbiddenException('Brand access denied');
+        }
+      },
+    ),
+  };
   const service = new PostFollowUpDeliveryService(
     { error: vi.fn(), log: vi.fn(), warn: vi.fn() } as never,
     prisma as never,
@@ -223,6 +235,7 @@ function setup(options: {
     {
       resolve: vi.fn().mockResolvedValue(options.entitlement ?? null),
     } as never,
+    brandAccess as never,
   );
   return { followUp, publishFollowUp, rows, service, updateMany, xBilling };
 }
@@ -313,6 +326,18 @@ describe('PostFollowUpDeliveryService', () => {
     await service.deliverDueFollowUps();
     expect(followUp.status).toBe(PostFollowUpStatus.PUBLISHED);
     expect(rows.get('pending-0')?.status).toBe(PostFollowUpStatus.SCHEDULED);
+  });
+
+  it('holds a follow-up whose approver no longer has the destination brand', async () => {
+    const { followUp, publishFollowUp, service } = setup({
+      approverBrands: ['brand-2'],
+    });
+
+    await service.deliverDueFollowUps();
+
+    expect(publishFollowUp).not.toHaveBeenCalled();
+    expect(followUp.status).toBe(PostFollowUpStatus.HELD);
+    expect(followUp.heldReason).toContain('destination brand');
   });
 
   it('waits while the source has not published', async () => {

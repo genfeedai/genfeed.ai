@@ -1,4 +1,9 @@
 import {
+  assertPlatformAvailable,
+  hiddenYoutubeWhere,
+  isYoutubeHiddenFrom,
+} from '@api/action-origin/youtube-app-only.policy';
+import {
   analyticsAccountPeriodSeriesSql,
   analyticsAccountTopPostsSql,
   analyticsPostPeriodSql,
@@ -20,7 +25,7 @@ import {
   isFleetEvaluationMetric,
   periodMetricGain,
 } from '@genfeedai/contracts/analytics';
-import { getConnectorsLandingPath } from '@genfeedai/contracts/constants';
+import { getSettingsLandingPath } from '@genfeedai/contracts/constants';
 import type {
   IAccountAnalytics,
   IAccountAnalyticsDetail,
@@ -31,6 +36,8 @@ import type {
   ITopContent,
 } from '@genfeedai/contracts/interfaces';
 import { Prisma, toPrismaJson } from '@genfeedai/prisma';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
+import { brandLimitSql } from '@libs/prisma/brand-limit.sql';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
@@ -127,6 +134,16 @@ export class AccountAnalyticsService {
     const start = (page - 1) * limit;
     return {
       accounts: accounts.slice(start, start + limit),
+      audienceTotal: accounts.reduce<number | null>((total, account) => {
+        const value =
+          account.metrics.find(
+            (item) => item.metric === AnalyticsMetric.FOLLOWERS,
+          )?.lifetime ??
+          account.metrics.find(
+            (item) => item.metric === AnalyticsMetric.SUBSCRIBERS,
+          )?.lifetime;
+        return value == null ? total : (total ?? 0) + value;
+      }, null),
       limit,
       page,
       total: accounts.length,
@@ -160,6 +177,7 @@ export class AccountAnalyticsService {
     credentialId: string,
     query: AccountAnalyticsQueryDto,
   ): Promise<IAccountAnalyticsDetail | null> {
+    await this.assertCredentialAvailable(organizationId, credentialId);
     const accounts = await this.loadAccounts(organizationId, {
       ...query,
       search: undefined,
@@ -256,10 +274,26 @@ export class AccountAnalyticsService {
     return this.readPolicy(next, brandId) ?? next;
   }
 
+  /** Refuses an outside caller the analytics of a YouTube account by id. */
+  private async assertCredentialAvailable(
+    organizationId: string,
+    credentialId: string,
+  ): Promise<void> {
+    if (!isYoutubeHiddenFrom()) {
+      return;
+    }
+    const credential = await this.prisma.credential.findFirst({
+      select: { platform: true },
+      where: scopedWhere(organizationId, { id: credentialId }),
+    });
+    assertPlatformAvailable(credential?.platform);
+  }
+
   private loadCredentials(
     organizationId: string,
     query: AccountAnalyticsQueryDto,
   ) {
+    assertPlatformAvailable(query.platform);
     if (query.platform && !toPrismaCredentialPlatform(query.platform)) {
       return Promise.resolve([]);
     }
@@ -281,7 +315,7 @@ export class AccountAnalyticsService {
         ...(query.brandId ? { brandId: query.brandId } : {}),
         ...(query.platform
           ? { platform: toPrismaCredentialPlatform(query.platform) }
-          : {}),
+          : hiddenYoutubeWhere('YOUTUBE')),
         ...(query.status !== 'all' && query.status !== 'disconnected'
           ? { isConnected: true }
           : {}),
@@ -473,7 +507,7 @@ export class AccountAnalyticsService {
       firstTrackedAt: credential.createdAt.toISOString(),
       isConnected: credential.isConnected,
       label: credential.label,
-      manageHref: getConnectorsLandingPath('socials'),
+      manageHref: getSettingsLandingPath('brand/accounts'),
       platform,
     };
   }
@@ -553,7 +587,8 @@ export class AccountAnalyticsService {
       return [];
     }
 
-    return this.prisma.$queryRaw<PeriodRow[]>(Prisma.sql`
+    return runHandledRawSql('brand-filtered', () =>
+      this.prisma.$queryRaw<PeriodRow[]>(Prisma.sql`
       ${analyticsPostPeriodSql({
         startDate,
         endDate,
@@ -574,7 +609,8 @@ export class AccountAnalyticsService {
       WHERE p."organizationId" = ${organizationId} AND p."isDeleted" = false
         AND p."credentialId" IN (${Prisma.join(credentialIds)})
       GROUP BY p."credentialId"
-    `);
+    `),
+    );
   }
 
   private async loadSnapshots(
@@ -587,7 +623,9 @@ export class AccountAnalyticsService {
       return [];
     }
 
-    return this.prisma.$queryRaw<SnapshotRow[]>`
+    return runHandledRawSql(
+      'brand-filtered',
+      () => this.prisma.$queryRaw<SnapshotRow[]>`
       SELECT DISTINCT ON ("credentialId")
         "credentialId",
         "date",
@@ -596,10 +634,12 @@ export class AccountAnalyticsService {
       FROM "account_analytics_snapshots"
       WHERE "organizationId" = ${organizationId}
         AND "isDeleted" = false
+        ${brandLimitSql('"brandId"')}
         AND "credentialId" IN (${Prisma.join(credentialIds)})
         AND "date" ${side === 'start' ? Prisma.sql`< ${boundary}` : Prisma.sql`<= ${boundary}`}
       ORDER BY "credentialId", "date" DESC
-    `;
+    `,
+    );
   }
 
   private async loadSeries(
@@ -608,13 +648,15 @@ export class AccountAnalyticsService {
     startDate: Date,
     endDate: Date,
   ): Promise<IAccountAnalyticsSeriesPoint[]> {
-    const rows = await this.prisma.$queryRaw<SeriesRow[]>(
-      analyticsAccountPeriodSeriesSql({
-        credentialId,
-        endDate,
-        organizationId,
-        startDate,
-      }),
+    const rows = await runHandledRawSql('brand-filtered', () =>
+      this.prisma.$queryRaw<SeriesRow[]>(
+        analyticsAccountPeriodSeriesSql({
+          credentialId,
+          endDate,
+          organizationId,
+          startDate,
+        }),
+      ),
     );
 
     return rows.map((row) => {
@@ -652,14 +694,16 @@ export class AccountAnalyticsService {
     startDate: Date,
     endDate: Date,
   ): Promise<ITopContent[]> {
-    const rows = await this.prisma.$queryRaw<TopPostRow[]>(
-      analyticsAccountTopPostsSql({
-        credentialId,
-        endDate,
-        limit: 10,
-        organizationId,
-        startDate,
-      }),
+    const rows = await runHandledRawSql('brand-filtered', () =>
+      this.prisma.$queryRaw<TopPostRow[]>(
+        analyticsAccountTopPostsSql({
+          credentialId,
+          endDate,
+          limit: 10,
+          organizationId,
+          startDate,
+        }),
+      ),
     );
 
     return rows.map((row) => ({
@@ -739,6 +783,8 @@ export class AccountAnalyticsService {
         ...(brandId ? { brandId } : {}),
         credentialId: null,
         publishedAt: { not: null },
+        // A post with no platform yet is not YouTube, so it stays counted.
+        OR: [{ platform: null }, hiddenYoutubeWhere('youtube')],
       }),
     });
   }

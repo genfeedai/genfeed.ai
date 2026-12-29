@@ -2,6 +2,8 @@ import {
   authorizedEvidenceFromWarmupSignals,
   completedItemIdsFromEvents,
   hasPartialSocialWarmupScopes,
+  isEnrollmentUniqueViolation,
+  isSignalUniqueViolation,
   mapTikTokSource,
   mapTikTokStatus,
   resolveSocialWarmupAccountAge,
@@ -10,6 +12,7 @@ import {
   socialWarmupEventRecordFromStorage,
   socialWarmupSignalRecordFromStorage,
 } from '@api/collections/social-warmup-enrollments/services/social-warmup-enrollment.helpers';
+import { uniqueViolation } from '@api/shared/testing/unique-violation.fixture';
 import {
   SocialWarmupEnrollmentState,
   SocialWarmupEventAction,
@@ -299,6 +302,49 @@ describe('social-warmup-enrollment helpers', () => {
     ).toBe(false);
   });
 
+  it('does not ask for a LinkedIn reconnect over scopes the login never requests', () => {
+    const limited = (missing: string[]) => ({
+      scope: { granted: [], missing, required: missing },
+      status: 'permission_limited',
+    });
+    const memberSnapshot = {
+      evidence: [
+        { status: 'available' },
+        limited(['r_organization_social']),
+        limited(['w_organization_social']),
+        limited(['r_member_social']),
+      ],
+      grantedScopes: ['email', 'openid', 'profile', 'w_member_social'],
+      state: 'partial',
+    };
+
+    expect(
+      hasPartialSocialWarmupScopes({ linkedinAuthorized: memberSnapshot }),
+    ).toBe(false);
+
+    // LinkedIn refusing a requested scope still needs a reconnect.
+    expect(
+      hasPartialSocialWarmupScopes({
+        linkedinAuthorized: {
+          ...memberSnapshot,
+          evidence: [...memberSnapshot.evidence, limited(['w_member_social'])],
+        },
+      }),
+    ).toBe(true);
+  });
+
+  it('does not report a provider failure as missing permissions', () => {
+    expect(
+      hasPartialSocialWarmupScopes({
+        twitterAuthorized: {
+          evidence: [{ reason: 'provider_error', status: 'unavailable' }],
+          grantedScopes: ['users.read', 'tweet.read'],
+          state: 'partial',
+        },
+      }),
+    ).toBe(false);
+  });
+
   it('maps TikTok snapshot labels and strips secret evidence keys', () => {
     expect(mapTikTokStatus('stale')).toBe(SocialWarmupSignalStatus.STALE);
     expect(mapTikTokSource('genfeed_observed')).toBe(
@@ -311,5 +357,21 @@ describe('social-warmup-enrollment helpers', () => {
         refreshToken: 'also-secret',
       }),
     ).toEqual({ createTime: 1_754_000_000 });
+  });
+});
+
+describe('lost races for a unique index', () => {
+  const enrollment = uniqueViolation(
+    'social_warmup_enrollments_org_credential_alive_key',
+  );
+  const signal = uniqueViolation(
+    'social_warmup_signals_enrollment_key_alive_key',
+  );
+
+  it('tells a second enrollment from a repeated signal', () => {
+    expect(isEnrollmentUniqueViolation(enrollment)).toBe(true);
+    expect(isSignalUniqueViolation(enrollment)).toBe(false);
+    expect(isSignalUniqueViolation(signal)).toBe(true);
+    expect(isEnrollmentUniqueViolation(signal)).toBe(false);
   });
 });

@@ -1,10 +1,9 @@
 import { inflateRawSync, inflateSync } from 'node:zlib';
+import { loadMarkup } from '@api/shared/utils/load-markup/load-markup.util';
 import { KnowledgeBaseCategory } from '@genfeedai/contracts';
 import { safeFetch } from '@libs/security/destination-guard';
-import * as cheerio from 'cheerio';
 
 const WHITESPACE_RUNS_PATTERN = /\s+/g;
-const WHITESPACE_BEFORE_NEWLINE_PATTERN = /\s+\n/g;
 const ESCAPED_NEWLINES_PATTERN = /\\n/g;
 const ESCAPED_CARRIAGE_RETURNS_PATTERN = /\\r/g;
 const ESCAPED_TABS_PATTERN = /\\t/g;
@@ -12,12 +11,11 @@ const ESCAPED_OPEN_PARENS_PATTERN = /\\\(/g;
 const ESCAPED_CLOSE_PARENS_PATTERN = /\\\)/g;
 const ESCAPED_BACKSLASHES_PATTERN = /\\\\/g;
 const ESCAPED_OCTALS_PATTERN = /\\(\d{1,3})/g;
-const PDF_TJ_OPERATORS_PATTERN = /\((?:\\.|[^\\)])*\)\s*Tj/g;
-const LEADING_OPEN_PAREN_PATTERN = /^[(]/;
-const TRAILING_TJ_OPERATOR_PATTERN = /\)\s*Tj$/;
-const PDF_TJ_ARRAYS_PATTERN = /\[([\s\S]*?)\]\s*TJ/g;
-const PDF_STRING_LITERALS_PATTERN = /\((?:\\.|[^\\)])*\)/g;
-const PDF_STREAMS_PATTERN = /stream\r?\n([\s\S]*?)endstream/g;
+const PDF_TJ_SUFFIX_PATTERN = /\s*Tj/y;
+const PDF_TJ_ARRAY_END_PATTERN = /\]\s*TJ/g;
+const PDF_STREAM_OPENING_PATTERN = /stream\r?\n/g;
+const PDF_STREAM_END = 'endstream';
+const PDF_LINE_TERMINATOR_PATTERN = /[\n\r\u2028\u2029]/;
 
 export const KNOWLEDGE_SOURCE_MAX_BYTES = 2_000_000;
 
@@ -96,7 +94,7 @@ function isIngestibleKnowledgeSourceCategory(
 }
 
 export function extractHtmlText(html: string): string {
-  const $ = cheerio.load(html);
+  const $ = loadMarkup(html);
   $(
     'script, style, noscript, iframe, svg, nav, header, footer, aside',
   ).remove();
@@ -116,8 +114,16 @@ export function extractHtmlText(html: string): string {
     .trim();
 }
 
+/** A line break absorbs the whitespace in front of it. */
+function trimBeforeNewlines(text: string): string {
+  return text.replace(WHITESPACE_RUNS_PATTERN, (run) => {
+    const lastNewline = run.lastIndexOf('\n');
+    return lastNewline > 0 ? run.slice(lastNewline) : run;
+  });
+}
+
 export function extractRssText(xml: string): string {
-  const $ = cheerio.load(xml, { xml: true });
+  const $ = loadMarkup(xml, { xml: true });
   const isFeed = $('rss, feed, channel').length > 0;
   if (!isFeed) {
     throw new Error('Source is not a valid RSS or Atom feed');
@@ -143,15 +149,87 @@ export function extractRssText(xml: string): string {
       .trim();
     return [identity, title, summary].filter(Boolean).join(' ');
   });
-  const snapshot = [feedTitle, ...entries]
-    .filter(Boolean)
-    .join('\n')
-    .replace(WHITESPACE_BEFORE_NEWLINE_PATTERN, '\n')
-    .trim();
+  const snapshot = trimBeforeNewlines(
+    [feedTitle, ...entries].filter(Boolean).join('\n'),
+  ).trim();
   if (!snapshot && items.length === 0) {
     return feedTitle || 'empty-feed';
   }
   return snapshot;
+}
+
+/**
+ * The three PDF scans below walk the text once, so a `(`, `[` or `stream` that
+ * never closes costs no more than any other character.
+ */
+
+/** Offset of the `)` that closes the literal opened at `open`, or why not. */
+function findLiteralEnd(
+  payload: string,
+  open: number,
+): { end: number } | { failedAt: number } {
+  let index = open + 1;
+  while (index < payload.length) {
+    const character = payload[index];
+    if (character === ')') return { end: index };
+    if (character !== '\\') {
+      index += 1;
+      continue;
+    }
+    const escaped = payload[index + 1];
+    if (escaped === undefined || PDF_LINE_TERMINATOR_PATTERN.test(escaped)) {
+      return { failedAt: index };
+    }
+    index += 2;
+  }
+  return { failedAt: payload.length };
+}
+
+/** Bodies of `(…)` string literals, optionally only those followed by `suffix`. */
+function* findPdfLiterals(payload: string, suffix?: RegExp): Generator<string> {
+  let open = payload.indexOf('(');
+  while (open !== -1) {
+    const literal = findLiteralEnd(payload, open);
+    // Every `(` inside a literal that cannot close fails at the same place.
+    if ('failedAt' in literal) {
+      open = payload.indexOf('(', literal.failedAt);
+      continue;
+    }
+    let next = literal.end + 1;
+    let matches = true;
+    if (suffix) {
+      suffix.lastIndex = next;
+      matches = suffix.test(payload);
+      if (matches) next = suffix.lastIndex;
+    }
+    if (matches) yield payload.slice(open + 1, literal.end);
+    open = payload.indexOf('(', next);
+  }
+}
+
+/** Bodies of `[…] TJ` arrays. */
+function* findPdfTextArrays(payload: string): Generator<string> {
+  let open = payload.indexOf('[');
+  while (open !== -1) {
+    PDF_TJ_ARRAY_END_PATTERN.lastIndex = open + 1;
+    const end = PDF_TJ_ARRAY_END_PATTERN.exec(payload);
+    if (!end) return;
+    const next = PDF_TJ_ARRAY_END_PATTERN.lastIndex;
+    yield payload.slice(open + 1, end.index);
+    open = payload.indexOf('[', next);
+  }
+}
+
+/** Bytes between each `stream` line and its `endstream`. */
+function* findPdfStreams(raw: string): Generator<string> {
+  const openings = new RegExp(PDF_STREAM_OPENING_PATTERN);
+  while (openings.exec(raw)) {
+    const start = openings.lastIndex;
+    const end = raw.indexOf(PDF_STREAM_END, start);
+    if (end === -1) return;
+    openings.lastIndex = end + PDF_STREAM_END.length;
+    yield raw.slice(start, end);
+  }
 }
 
 function decodePdfLiteral(literal: string): string {
@@ -168,24 +246,20 @@ function decodePdfLiteral(literal: string): string {
 }
 
 function collectPdfLiterals(payload: string, parts: string[]): void {
-  for (const match of payload.matchAll(PDF_TJ_OPERATORS_PATTERN)) {
-    const literal = match[0]
-      .replace(LEADING_OPEN_PAREN_PATTERN, '')
-      .replace(TRAILING_TJ_OPERATOR_PATTERN, '');
+  const collect = (literal: string): void => {
     const decoded = decodePdfLiteral(literal).trim();
     if (decoded) {
       parts.push(decoded);
     }
+  };
+
+  for (const literal of findPdfLiterals(payload, PDF_TJ_SUFFIX_PATTERN)) {
+    collect(literal);
   }
 
-  for (const match of payload.matchAll(PDF_TJ_ARRAYS_PATTERN)) {
-    const block = match[1] ?? '';
-    for (const inner of block.matchAll(PDF_STRING_LITERALS_PATTERN)) {
-      const literal = inner[0].slice(1, -1);
-      const decoded = decodePdfLiteral(literal).trim();
-      if (decoded) {
-        parts.push(decoded);
-      }
+  for (const block of findPdfTextArrays(payload)) {
+    for (const literal of findPdfLiterals(block)) {
+      collect(literal);
     }
   }
 }
@@ -248,12 +322,12 @@ export function extractPdfText(buffer: Buffer): string {
   countNewParts();
 
   let inflatedBytes = 0;
-  for (const match of raw.matchAll(PDF_STREAMS_PATTERN)) {
+  for (const stream of findPdfStreams(raw)) {
     if (inflatedBytes >= PDF_MAX_DOCUMENT_INFLATED_BYTES) {
       break;
     }
 
-    const payload = Buffer.from(match[1] ?? '', 'latin1');
+    const payload = Buffer.from(stream, 'latin1');
     const inflated = inflatePdfStream(
       payload,
       PDF_MAX_DOCUMENT_INFLATED_BYTES - inflatedBytes,

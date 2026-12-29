@@ -1,12 +1,10 @@
 import { ConfigService } from '@files/config/config.service';
 import { FilesCaptionsService } from '@files/services/files/captions/files-captions.service';
-import { FileRuntimeSettingsService } from '@files/services/runtime-settings/file-runtime-settings.service';
 import type {
   SlideText,
   Word,
 } from '@files/shared/interfaces/caption.interface';
 import { LoggerService } from '@libs/logger/logger.service';
-import { HttpService } from '@nestjs/axios';
 import { Test, TestingModule } from '@nestjs/testing';
 import type { Mock } from 'vitest';
 
@@ -25,6 +23,20 @@ vi.mock('node:child_process', () => childProcessMock);
 
 import { execFile, spawn } from 'node:child_process';
 import * as fs from 'node:fs';
+
+/** Stands in for an ffmpeg that writes more than a stderr pipe holds. */
+async function mockChattyFfmpegProcess() {
+  const childProcess =
+    await vi.importActual<typeof import('node:child_process')>(
+      'node:child_process',
+    );
+  (spawn as Mock).mockImplementation(() =>
+    childProcess.spawn(process.execPath, [
+      '-e',
+      "process.stderr.write('x'.repeat(4_000_000))",
+    ]),
+  );
+}
 
 function mockSuccessfulFfmpegProcess() {
   (spawn as Mock).mockReturnValue({
@@ -55,6 +67,7 @@ describe('FilesCaptionsService', () => {
       (
         _cmd: string,
         _args: string[],
+        _options: unknown,
         callback: (error: Error | null, result: unknown) => void,
       ) => {
         callback(null, {
@@ -68,19 +81,11 @@ describe('FilesCaptionsService', () => {
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
-        {
-          provide: FileRuntimeSettingsService,
-          useValue: { get: async () => ({ imageCompressionQuality: 50 }) },
-        },
         FilesCaptionsService,
         { provide: ConfigService, useValue: { get: vi.fn() } },
         {
           provide: LoggerService,
           useValue: { error: vi.fn(), log: vi.fn() },
-        },
-        {
-          provide: HttpService,
-          useValue: { get: vi.fn(), post: vi.fn() },
         },
       ],
     }).compile();
@@ -214,6 +219,19 @@ describe('FilesCaptionsService', () => {
         '-protocol_whitelist',
         'file',
       ]);
+    });
+
+    it('finishes when ffmpeg writes a long log', async () => {
+      await mockChattyFfmpegProcess();
+
+      await expect(
+        service.addCaptionsToVideo(
+          'videos',
+          'ingredient-1',
+          'source.mp4',
+          '1\n00:00:00,000 --> 00:00:01,000\nHello',
+        ),
+      ).resolves.toContain('captions.mp4');
     });
 
     it('propagates ffmpeg failures', async () => {

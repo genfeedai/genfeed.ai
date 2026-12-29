@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import AgentAuthClaimFallback from './claim-fallback';
-import AgentAuthClaimContent from './content';
+import ClaimSwitch from './claim-switch';
 
 export const metadata: Metadata = {
   robots: { index: false },
@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 export default function AgentAuthClaimPage() {
   return (
     <Suspense fallback={<AgentAuthClaimFallback />}>
-      <AgentAuthClaimContent />
+      <ClaimSwitch />
     </Suspense>
   );
 }

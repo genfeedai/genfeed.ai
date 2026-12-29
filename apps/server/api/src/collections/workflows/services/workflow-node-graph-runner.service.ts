@@ -1,7 +1,9 @@
 import { WorkflowGenerationBillingService } from '@api/collections/credits/services/workflow-generation-billing.service';
+import { runUnderStoredBrandLimit } from '@api/collections/workflow-executions/services/run-brand-limit.util';
 import { runWithWorkflowAccounting } from '@api/collections/workflow-executions/services/workflow-accounting.context';
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
 import { runWithWorkflowGenerationDispatch } from '@api/collections/workflow-executions/services/workflow-generation-dispatch.context';
+import type { WorkflowDelayResumeService } from '@api/collections/workflows/services/workflow-delay-resume.service';
 import { WorkflowEngineAdapterService } from '@api/collections/workflows/services/workflow-engine-adapter.service';
 import { WorkflowExecutionGraphService } from '@api/collections/workflows/services/workflow-execution-graph.service';
 import { WorkflowExecutionProgressService } from '@api/collections/workflows/services/workflow-execution-progress.service';
@@ -22,7 +24,11 @@ import {
   rehydrateSuspendedGraphNodes,
   resolveFailedGraphNode,
 } from '@api/collections/workflows/utils/workflow-graph-run-result.util';
-import { prepopulateInitialWorkflowLockedNodes } from '@api/collections/workflows/utils/workflow-initial-node-state.util';
+import {
+  prepopulateInitialWorkflowLockedNodes,
+  recordSkippedVariations,
+  seedCachedNodeOutputs,
+} from '@api/collections/workflows/utils/workflow-initial-node-state.util';
 import {
   type GraphSchedulerStep,
   scheduleGraphNodes,
@@ -36,14 +42,16 @@ import {
   reopenRetryableFailedNodes,
   restorePersistedGraphBranches,
 } from '@api/collections/workflows/utils/workflow-node-retry-eligibility.util';
+import { findParkedRunResult } from '@api/collections/workflows/utils/workflow-parked-run.util';
+import {
+  isWaitingNodeResult,
+  suspendWaitingNode,
+} from '@api/collections/workflows/utils/workflow-waiting-node.util';
 import { WorkflowFundingAdmissionClosedException } from '@api/exceptions/business-logic.exception';
 import { workflowGenerationOperationId } from '@api/helpers/utils/credits/workflow-generation-evidence.util';
 import { readHttpExceptionDetail } from '@api/helpers/utils/error-response/http-exception-detail.util';
 import { getActionDefinition } from '@genfeedai/actions';
-import {
-  WORKFLOW_NODE_RESULT_SKIPPED,
-  WorkflowExecutionStatus,
-} from '@genfeedai/contracts';
+import { WorkflowExecutionStatus } from '@genfeedai/contracts';
 import type {
   ExecutableNode,
   ExecutableWorkflow,
@@ -51,7 +59,6 @@ import type {
   NodeExecutionResult,
 } from '@genfeedai/workflows/engine';
 import {
-  createSkippedNodeResult,
   getExecutableNodeOperationId,
   planPartialExecution,
 } from '@genfeedai/workflows/engine';
@@ -64,6 +71,8 @@ type GraphRunOptions = {
   respectLocks?: boolean;
   selectedNodeIds?: string[];
   startedAt: Date;
+  /** The step this pass resumes the run for, when it stopped to wait. */
+  wokenNodeId?: string;
   workflowLabel: string;
 };
 
@@ -94,6 +103,7 @@ const MAX_PARALLEL_GRAPH_NODES = 4;
 type ClaimedGraphNode = {
   claim: ReturnType<typeof claimNodeOnce>;
   durableLease?: WorkflowNodeClaimLease;
+  isClaimSettled?: boolean;
 };
 
 export class WorkflowNodeGraphRunnerService {
@@ -115,12 +125,14 @@ export class WorkflowNodeGraphRunnerService {
     private readonly nodeClaimService?: WorkflowNodeClaimService,
     private readonly nodeContinuationService?: WorkflowNodeContinuationService,
     private readonly generationBilling?: WorkflowGenerationBillingService,
+    delayResumes?: WorkflowDelayResumeService,
   ) {
     this.runtimeService = new WorkflowNodeGraphRuntimeService(
       this.engineAdapter,
       this.graphService,
       this.progressService,
       this.executionsService,
+      delayResumes,
     );
   }
 
@@ -133,15 +145,22 @@ export class WorkflowNodeGraphRunnerService {
   ): Promise<ExecutionRunResult> {
     const ownedClaimKeys = new Set<string>();
     try {
-      return await this.executeNodeGraphInternal(
-        workflow,
-        triggerEvent,
-        executionId,
-        options,
-        ownedClaimKeys,
+      return await runUnderStoredBrandLimit(
+        this.executionsService,
+        { executionId, organizationId: workflow.organizationId },
+        () =>
+          this.executeNodeGraphInternal(
+            workflow,
+            triggerEvent,
+            executionId,
+            options,
+            ownedClaimKeys,
+          ),
       );
     } finally {
-      this.releaseOwnedClaims(ownedClaimKeys);
+      for (const key of ownedClaimKeys) {
+        this.nodeClaims.delete(key);
+      }
     }
   }
 
@@ -164,6 +183,14 @@ export class WorkflowNodeGraphRunnerService {
       return initialized.result;
     }
     const state = initialized.state;
+    const parked = await findParkedRunResult(state, this.executionsService);
+    if (parked) {
+      if (parked.pendingDelay) {
+        await this.runtimeService.queueDelayResume(parked.pendingDelay, true);
+      }
+      await this.runWokenNode(state);
+      return parked.result;
+    }
     const pending = [...state.executionOrder];
     let earlyReturnResult: ExecutionRunResult | undefined;
     for (;;) {
@@ -240,6 +267,15 @@ export class WorkflowNodeGraphRunnerService {
     return finalizeGraphRunResult(state);
   }
 
+  /** A delay or gate elsewhere holds the rest of the run, not the woken step. */
+  @Traced()
+  private async runWokenNode(state: GraphExecutionState): Promise<void> {
+    const nodeId = state.options.wokenNodeId;
+    if (nodeId && this.areNodeDependenciesReady(state, nodeId)) {
+      await this.executeGraphNode(state, nodeId);
+    }
+  }
+
   @Traced()
   private async initializeGraphExecution(input: {
     executionId: string;
@@ -275,21 +311,7 @@ export class WorkflowNodeGraphRunnerService {
       triggerEvent,
       workflow,
     };
-    for (const [nodeId, output] of Object.entries(
-      options.nodeOutputCache ?? {},
-    )) {
-      state.completedNodes.add(nodeId);
-      state.nodeCache.set(nodeId, output);
-      state.nodeResults.set(nodeId, {
-        completedAt: state.startedAt,
-        creditsUsed: 0,
-        nodeId,
-        output,
-        retryCount: 0,
-        startedAt: state.startedAt,
-        status: 'completed',
-      });
-    }
+    seedCachedNodeOutputs(state, options.nodeOutputCache);
     state.totalCreditsUsed +=
       await this.runtimeService.hydrateCompletedNodesFromExecution(
         executionId,
@@ -297,11 +319,12 @@ export class WorkflowNodeGraphRunnerService {
         state.nodeResults,
         state.completedNodes,
       );
-    await this.recordSkippedVariations(skippedNodes, state);
+    await recordSkippedVariations(this.progressService, skippedNodes, state);
     await reopenRetryableFailedNodes({
       completedNodes: state.completedNodes,
       edges: state.workflow.edges,
       executionId,
+      isResumedByPerson: triggerEvent.type === 'resume',
       nodeContinuationService: this.nodeContinuationService,
       nodeResults: state.nodeResults,
       nodes: state.workflow.nodes,
@@ -353,28 +376,6 @@ export class WorkflowNodeGraphRunnerService {
       state.executionOrder = partialPlan.executionOrder;
     }
     return { kind: 'ready', state };
-  }
-
-  @Traced()
-  private async recordSkippedVariations(
-    skippedNodes: ExecutableNode[],
-    state: GraphExecutionState,
-  ): Promise<void> {
-    for (const node of skippedNodes) {
-      const result = createSkippedNodeResult(node.id, state.startedAt);
-      state.nodeResults.set(node.id, result);
-      await this.progressService.trackNodeResult(
-        state.executionId,
-        node.id,
-        getExecutableNodeOperationId(node),
-        {
-          completedAt: result.completedAt,
-          creditsUsed: result.creditsUsed,
-          startedAt: result.startedAt,
-          status: WORKFLOW_NODE_RESULT_SKIPPED,
-        },
-      );
-    }
   }
 
   @Traced()
@@ -568,6 +569,20 @@ export class WorkflowNodeGraphRunnerService {
         `Node ${node.id} is already running (durable claim busy)`,
       );
     }
+    if (node.type === 'delay' && durable.status === 'completed') {
+      // An earlier pass settled the claim and stopped before it recorded the
+      // pause: the run still has to wait.
+      const settledAt = new Date();
+      return this.applyCompletedNode(state, node, {
+        completedAt: settledAt,
+        creditsUsed: 0,
+        nodeId: node.id,
+        output: durable.output,
+        retryCount: 0,
+        startedAt: settledAt,
+        status: 'completed',
+      });
+    }
     this.applyClaimedNodeResult(state, node.id, durable);
     return { kind: 'continue' };
   }
@@ -659,6 +674,14 @@ export class WorkflowNodeGraphRunnerService {
               (signal) => executeNode(signal),
             )
           : await executeNode();
+      if (isWaitingNodeResult(node, initialResult)) {
+        await suspendWaitingNode(state, node, initialResult, {
+          lease: claimed.durableLease,
+          nodeClaims: this.nodeClaimService,
+          progress: this.progressService,
+        });
+        return { kind: 'suspended' };
+      }
       const settled = await this.settleNodeContinuation(
         state,
         node,
@@ -682,6 +705,9 @@ export class WorkflowNodeGraphRunnerService {
         ? this.applyCompletedNode(state, node, settled.nodeResult)
         : this.applyFailedNode(state, node, settled.nodeResult);
     } catch (error) {
+      // The claim already holds the node's outcome; failing it again would
+      // replace this error with a lost lease.
+      if (claimed.isClaimSettled) throw error;
       await this.failClaimedNode(state, node, claimed, error);
       return { kind: 'continue' };
     }
@@ -799,6 +825,7 @@ export class WorkflowNodeGraphRunnerService {
         output: nodeResult.output,
         status: nodeResult.status === 'failed' ? 'failed' : 'completed',
       });
+      claimed.isClaimSettled = true;
     }
     if (inlineContinuationId && this.nodeContinuationService) {
       await this.nodeContinuationService.markSettlementFinished({
@@ -837,20 +864,10 @@ export class WorkflowNodeGraphRunnerService {
     }
     if (node.type === 'delay') {
       const paused = await this.runtimeService.handleDelayNode({
-        completedNodes: state.completedNodes,
-        executionId: state.executionId,
-        executionOrder: state.executionOrder,
+        ...state,
         node,
-        nodeCache: state.nodeCache,
         nodeId: node.id,
         nodeResult,
-        nodeResults: state.nodeResults,
-        options: state.options,
-        skippedNodes: state.skippedNodes,
-        startedAt: state.startedAt,
-        totalCreditsUsed: state.totalCreditsUsed,
-        triggerEvent: state.triggerEvent,
-        workflow: state.workflow,
       });
       if (paused) return { kind: 'return', result: paused };
     }
@@ -979,11 +996,5 @@ export class WorkflowNodeGraphRunnerService {
     state.executionError = message;
     state.executionStatus = 'failed';
     return { kind: 'break' };
-  }
-
-  private releaseOwnedClaims(ownedClaimKeys: Set<string>): void {
-    for (const key of ownedClaimKeys) {
-      this.nodeClaims.delete(key);
-    }
   }
 }

@@ -3,11 +3,13 @@ import { AgentMessagesService } from '@api/collections/agent-messages/services/a
 import { AddAgentThreadMessageDto } from '@api/collections/agent-threads/dto/add-agent-thread-message.dto';
 import { AppendExternalAgentTurnDto } from '@api/collections/agent-threads/dto/append-external-agent-turn.dto';
 import { AgentLocalTurnCardsService } from '@api/collections/agent-threads/services/agent-local-turn-cards.service';
+import { AgentLocalTurnLiveService } from '@api/collections/agent-threads/services/agent-local-turn-live.service';
 import { AgentThreadAccessService } from '@api/collections/agent-threads/services/agent-thread-access.service';
 import { AgentThreadMentionsService } from '@api/collections/agent-threads/services/agent-thread-mentions.service';
 import { AgentThreadsService } from '@api/collections/agent-threads/services/agent-threads.service';
+import { AgentTurnClaimsService } from '@api/collections/agent-threads/services/agent-turn-claims.service';
 import { buildAgentThreadActor } from '@api/collections/agent-threads/utils/agent-thread-actor.util';
-import { withAgentThreadExternalRuntime } from '@api/collections/agent-threads/utils/agent-thread-external-runtime.util';
+import { withAgentThreadConfigFields } from '@api/collections/agent-threads/utils/agent-thread-config-fields.util';
 import {
   resolveAgentThreadDatabaseUserId,
   resolveAgentThreadOrganizationId,
@@ -16,7 +18,9 @@ import { TeammateMentionsService } from '@api/collections/mentions/services/team
 import { UsersService } from '@api/collections/users/services/users.service';
 import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
+import { DesktopKeyActsIn } from '@api/helpers/guards/api-key/desktop-key-organization.decorator';
 import { API_KEY_CONTENT_GENERATION_SCOPES } from '@api/helpers/utils/auth/api-key-route-scope-sets.util';
 import { ErrorResponse } from '@api/helpers/utils/error-response/error-response.util';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
@@ -31,6 +35,7 @@ import {
   AgentThreadSerializer,
   ThreadMessageSerializer,
 } from '@genfeedai/serializers';
+import { readRecordOrNull } from '@genfeedai/utils/data/extract.util';
 import { LoggerService } from '@libs/logger/logger.service';
 import {
   BadRequestException,
@@ -44,6 +49,7 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 
 /** Writes to a thread: a message from the user, or a turn run on their own CLI. */
+@WithoutBrandLimit('own-conversation')
 @ApiTags('Agent Threads')
 @FeatureFlag('agent')
 @Controller('agent/threads/:threadId')
@@ -57,6 +63,8 @@ export class AgentThreadTurnsController {
     private readonly usersService: UsersService,
     private readonly loggerService: LoggerService,
     private readonly localTurnCards: AgentLocalTurnCardsService,
+    private readonly claims: AgentTurnClaimsService,
+    private readonly localTurnLive: AgentLocalTurnLiveService,
   ) {}
 
   @Post('messages')
@@ -135,6 +143,7 @@ export class AgentThreadTurnsController {
   }
 
   @Post('external-turns')
+  @DesktopKeyActsIn('thread')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   @RateLimit({ limit: 30, scope: 'user', windowMs: 60_000 })
   @ApiOperation({
@@ -156,21 +165,47 @@ export class AgentThreadTurnsController {
       const keptCards = body.turnId
         ? await this.localTurnCards.list(threadId, body.turnId)
         : [];
-      const { thread } = await this.agentThreadsService.appendExternalTurn(
-        threadId,
-        organizationId,
-        userId,
-        body,
-        keptCards,
-      );
+      const hold =
+        body.turnId && body.fence
+          ? {
+              fence: body.fence,
+              organizationId,
+              threadId,
+              turnId: body.turnId,
+            }
+          : null;
+      const { assistantMessage, thread } =
+        await this.agentThreadsService.appendExternalTurn(
+          threadId,
+          organizationId,
+          userId,
+          body,
+          keptCards,
+          ...(hold
+            ? [
+                (data: Parameters<AgentTurnClaimsService['finishLocal']>[1]) =>
+                  this.claims.finishLocal(hold, data),
+              ]
+            : []),
+        );
       if (body.turnId && keptCards.length > 0) {
         await this.localTurnCards.clear(threadId, body.turnId);
+      }
+      if (hold) {
+        await this.localTurnLive.finish(
+          { threadId, turnId: hold.turnId, userId },
+          body,
+          {
+            content: String(assistantMessage.content ?? ''),
+            metadata: readRecordOrNull(assistantMessage.metadata) ?? {},
+          },
+        );
       }
 
       return serializeSingle(
         req,
         AgentThreadSerializer,
-        withAgentThreadExternalRuntime(thread),
+        withAgentThreadConfigFields(thread),
       );
     } catch (error: unknown) {
       return ErrorResponse.handle(

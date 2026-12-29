@@ -19,8 +19,9 @@ import type { Request } from 'express';
 
 /**
  * Instagram Direct message webhook. Register in the Meta app dashboard
- * (Instagram > Webhooks): callback `{API_ORIGIN}/v1/webhooks/instagram`,
- * verify token = INSTAGRAM_WEBHOOK_VERIFY_TOKEN, field `messages`.
+ * (Instagram > API setup with Unified login > Configure webhooks): callback
+ * `{API_ORIGIN}/v1/webhooks/instagram`, verify token =
+ * INSTAGRAM_WEBHOOK_VERIFY_TOKEN, field `messages`.
  * `main.ts` mounts `express.raw` on this path so the signature is checked
  * against the exact bytes Meta signed.
  */

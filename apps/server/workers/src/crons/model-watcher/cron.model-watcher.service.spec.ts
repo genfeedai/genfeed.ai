@@ -828,6 +828,59 @@ describe('CronModelWatcherService', () => {
       ]);
     });
 
+    it('reads a page again when Replicate does not answer in time', async () => {
+      Reflect.set(service, 'listPageDelayMs', 0);
+      globalThis.fetch = vi
+        .fn()
+        .mockRejectedValueOnce(
+          new DOMException('This operation was aborted', 'AbortError'),
+        )
+        .mockResolvedValue({
+          json: () =>
+            Promise.resolve({
+              next: null,
+              results: [
+                {
+                  description: 'Official model',
+                  is_official: true,
+                  latest_version: { id: 'v1', openapi_schema: {} },
+                  name: 'slow-model',
+                  owner: 'google',
+                  url: 'https://replicate.com/google/slow-model',
+                },
+              ],
+            }),
+          ok: true,
+        } as Response);
+
+      const result = await service.discoverNewModels();
+
+      expect(result.errors).toBe(0);
+      expect(result.report.unreadable).toEqual([]);
+      expect(modelDiscoveryService.createDraftModel).toHaveBeenCalledTimes(1);
+      expect(loggerService.error).not.toHaveBeenCalled();
+    });
+
+    it('reports the list as incomplete when a page never answers', async () => {
+      Reflect.set(service, 'listPageDelayMs', 0);
+      globalThis.fetch = vi
+        .fn()
+        .mockRejectedValue(
+          new DOMException('This operation was aborted', 'AbortError'),
+        );
+
+      const result = await service.discoverNewModels();
+
+      expect(globalThis.fetch).toHaveBeenCalledTimes(3);
+      expect(result.errors).toBe(1);
+      expect(result.report.unreadable).toEqual([
+        expect.objectContaining({
+          code: 'replicate_listing_incomplete',
+          reason: expect.stringContaining('page 1 timed out'),
+        }),
+      ]);
+    });
+
     it('reports an error when the list repeats a cursor', async () => {
       Reflect.set(service, 'listPageDelayMs', 0);
       globalThis.fetch = vi.fn().mockImplementation(() =>

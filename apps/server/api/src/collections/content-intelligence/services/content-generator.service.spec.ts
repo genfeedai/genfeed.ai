@@ -508,6 +508,8 @@ describe('ContentGeneratorService', () => {
     for (const result of results) {
       expect(result.content).toBeTruthy();
       expect(result.patternUsed).toBe(MOCK_PATTERN.extractedFormula);
+      // No model wrote it, so a caller that charges for writing must not.
+      expect(result.isTemplate).toBe(true);
     }
   });
 

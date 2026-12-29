@@ -4,7 +4,8 @@
       "details": "Détails",
       "activity": "Activité",
       "records": "Enregistrements"
-    }
+    },
+    "untitledOutput": "Ressource sans titre"
   },
   "status": {
     "backlog": "Backlog",
@@ -116,7 +117,6 @@
     },
     "statusLabel": "Statut",
     "priorityLabel": "Priorité",
-    "backToTasks": "Retour aux tâches",
     "fallbackTitle": "Tâche"
   }
 }

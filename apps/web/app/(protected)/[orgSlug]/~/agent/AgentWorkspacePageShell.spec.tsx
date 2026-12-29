@@ -1,6 +1,6 @@
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { TasksService } from '@services/management/tasks.service';
-import { act, render } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import type { ReactElement, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AgentWorkspacePageShell } from './AgentWorkspacePageShell';
@@ -20,6 +20,12 @@ const collaboration = {
   handoff: {},
   viewOnlyNotice: null as string | null,
 };
+const noAssignedBrand = vi.hoisted(() => ({ value: false }));
+vi.mock(
+  '@/hooks/navigation/use-has-no-assigned-brand/use-has-no-assigned-brand',
+  () => ({ useHasNoAssignedBrand: () => noAssignedBrand.value }),
+);
+
 vi.mock('@/components/workspace-shell/use-agent-thread-collaboration', () => ({
   useAgentThreadCollaboration: () => collaboration,
 }));
@@ -49,6 +55,7 @@ const pushMock = vi.fn();
 const replaceMock = vi.fn();
 
 vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(),
   usePathname: () => '/',
   useRouter: () => ({
     push: pushMock,
@@ -109,6 +116,7 @@ describe('AgentWorkspacePageShell', () => {
     agentChatState.activeThreadId = null;
     agentChatState.threads = [];
     composerShellBrandId = undefined;
+    noAssignedBrand.value = false;
     collaboration.viewOnlyNotice = null;
     pushMock.mockClear();
     replaceMock.mockClear();
@@ -121,6 +129,19 @@ describe('AgentWorkspacePageShell', () => {
     vi.mocked(TasksService.getInstance).mockReturnValue({
       createChildTasks: createFollowUpTasksMock,
     } as unknown as ReturnType<typeof TasksService.getInstance>);
+  });
+
+  it('says whom to ask in place of the start screen without a brand', () => {
+    noAssignedBrand.value = true;
+    render(<AgentWorkspacePageShell showStartScreen />);
+    const { renderStartScreen } = agentFullPageSpy.mock.calls[0][0] as {
+      renderStartScreen: (actions: { send: () => void }) => ReactElement;
+    };
+
+    render(renderStartScreen({ send: vi.fn() }));
+
+    expect(screen.getByText('title')).toBeInTheDocument();
+    expect(screen.getByText('description')).toBeInTheDocument();
   });
 
   it('renders the shared shell container', () => {
@@ -191,7 +212,9 @@ describe('AgentWorkspacePageShell', () => {
     };
     props.onNavigateToBilling();
 
-    expect(pushMock).toHaveBeenCalledWith('/test-org/~/settings/credits');
+    expect(pushMock).toHaveBeenCalledWith(
+      expect.stringContaining('settings=organization%2Fcredits'),
+    );
   });
 
   it('creates workspace follow-up tasks through the shared workspace service', async () => {

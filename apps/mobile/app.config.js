@@ -32,9 +32,6 @@ export default {
       // Public environment variables (accessible in app)
       apiUrl: process.env.EXPO_PUBLIC_API_URL || 'https://api.genfeed.ai',
       debug: process.env.EXPO_PUBLIC_DEBUG === 'true',
-      eas: {
-        projectId: process.env.EXPO_PROJECT_ID || '',
-      },
       enableAnalytics: process.env.EXPO_PUBLIC_ENABLE_ANALYTICS === 'true',
       enableErrorTracking:
         process.env.EXPO_PUBLIC_ENABLE_ERROR_TRACKING === 'true',

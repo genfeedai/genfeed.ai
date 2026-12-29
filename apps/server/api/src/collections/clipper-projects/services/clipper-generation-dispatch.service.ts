@@ -1,7 +1,7 @@
 import { ClipperProjectsService } from '@api/collections/clipper-projects/clipper-projects.service';
 import type { GenerateClipsDto } from '@api/collections/clipper-projects/dto/generate-clips.dto';
 import type { ClipperProjectDocument } from '@api/collections/clipper-projects/schemas/clipper-project.schema';
-import { isTranscriptSegment } from '@api/collections/clipper-projects/services/clip-srt.util';
+import { readTranscriptSegments } from '@api/collections/clipper-projects/services/clip-srt.util';
 import {
   type ClipperGenerationResult as ClipperGenerationJobResult,
   ClipperGenerationService,
@@ -168,9 +168,7 @@ export class ClipperGenerationDispatchService {
       runReferences,
       sourceVideoS3Key: project.sourceVideoS3Key,
       sourceVideoUrl: project.sourceVideoUrl,
-      transcriptSegments: Array.isArray(project.transcriptSegments)
-        ? project.transcriptSegments.filter(isTranscriptSegment)
-        : [],
+      transcriptSegments: readTranscriptSegments(project.transcriptSegments),
       transcriptText: project.transcriptText,
       userId,
       voiceId: identity?.voiceId,
@@ -373,9 +371,9 @@ export class ClipperGenerationDispatchService {
           runReferences: input.runReferences,
           sourceVideoS3Key: project.sourceVideoS3Key,
           sourceVideoUrl: project.sourceVideoUrl,
-          transcriptSegments: Array.isArray(project.transcriptSegments)
-            ? project.transcriptSegments.filter(isTranscriptSegment)
-            : [],
+          transcriptSegments: readTranscriptSegments(
+            project.transcriptSegments,
+          ),
           transcriptText: project.transcriptText,
           userId: input.userId,
           voiceId: identity?.voiceId,

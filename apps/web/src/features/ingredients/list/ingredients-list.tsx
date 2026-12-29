@@ -132,6 +132,7 @@ export default function IngredientsList({
     handleMerge,
     handleClearSelection,
     handleBulkDelete,
+    handleBulkRestore,
     openIngredientModal,
     openLightboxForIngredient,
     closeLightbox,
@@ -309,6 +310,9 @@ export default function IngredientsList({
       isMerging={isMerging}
       onClearSelection={handleClearSelection}
       onBulkDelete={handleBulkDelete}
+      onBulkRestore={
+        query?.isDeleted ? () => void handleBulkRestore() : undefined
+      }
       onDownload={handleBulkDownload}
       moveAction={
         scope !== PageScope.SUPERADMIN ? (
@@ -352,7 +356,7 @@ export default function IngredientsList({
       {isRecoveryView ? null : selectionChrome}
 
       {isUsingCache && (
-        <Alert variant="warning">
+        <Alert className="mb-4" variant="warning">
           <AlertTitle>Live ingredients are unavailable.</AlertTitle>
           <AlertDescription>
             Showing cached ingredients
@@ -416,7 +420,8 @@ export default function IngredientsList({
                 query?.shelf === LibraryShelf.UNSORTED ||
                 query?.shelf === LibraryShelf.NEEDS_REVIEW
               }
-              isOriginBadgeHidden={isImportedOnlyView}
+              isImportedOnly={isImportedOnlyView}
+              isTrash={Boolean(query?.isDeleted)}
               type={type}
               activeTypeLabel={activeTypeLabel}
               scope={scope}

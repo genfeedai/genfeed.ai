@@ -6,10 +6,17 @@ import { buildAgentDetailFacts } from './agent-detail-facts.helper';
 const LABELS = {
   autonomy: 'Autonomy',
   brand: 'Brand',
-  creditsToday: 'Credits today',
+  dailyLimit: 'Daily limit used',
   lastRun: 'Last run',
   nextRun: 'Next run',
+  status: 'Status',
   type: 'Type',
+};
+
+const VALUES = {
+  autonomy: 'Supervised',
+  status: 'Active',
+  type: 'General',
 };
 
 function buildStrategy(overrides: Partial<AgentStrategy> = {}): AgentStrategy {
@@ -27,12 +34,7 @@ function buildStrategy(overrides: Partial<AgentStrategy> = {}): AgentStrategy {
 
 describe('buildAgentDetailFacts', () => {
   it('omits the brand, next run and last run when unknown', () => {
-    const facts = buildAgentDetailFacts(
-      buildStrategy(),
-      'General',
-      'Supervised',
-      LABELS,
-    );
+    const facts = buildAgentDetailFacts(buildStrategy(), VALUES, LABELS);
     const byId = new Map(facts.map((fact) => [fact.id, fact.value]));
 
     expect(byId.get('brand')).toBeUndefined();
@@ -41,24 +43,24 @@ describe('buildAgentDetailFacts', () => {
   });
 
   it('includes the caller-provided type and autonomy labels', () => {
-    const facts = buildAgentDetailFacts(
-      buildStrategy(),
-      'General',
-      'Supervised',
-      LABELS,
-    );
+    const facts = buildAgentDetailFacts(buildStrategy(), VALUES, LABELS);
     const byId = new Map(facts.map((fact) => [fact.id, fact.value]));
 
     expect(byId.get('type')).toBe('General');
     expect(byId.get('autonomy')).toBe('Supervised');
-    expect(byId.get('creditsToday')).toBe('3 / 20');
+    expect(byId.get('dailyLimit')).toBe('15%');
+  });
+
+  it('puts the status first', () => {
+    const [first] = buildAgentDetailFacts(buildStrategy(), VALUES, LABELS);
+
+    expect(first).toEqual({ id: 'status', label: 'Status', value: 'Active' });
   });
 
   it('reads the brand label once known', () => {
     const facts = buildAgentDetailFacts(
       buildStrategy({ brand: { id: 'brand-1', label: 'Acme', slug: 'acme' } }),
-      'General',
-      'Supervised',
+      VALUES,
       LABELS,
     );
     const byId = new Map(facts.map((fact) => [fact.id, fact.value]));
@@ -69,8 +71,7 @@ describe('buildAgentDetailFacts', () => {
   it('renders a formatted next-run date once scheduled', () => {
     const facts = buildAgentDetailFacts(
       buildStrategy({ nextRunAt: new Date().toISOString() }),
-      'General',
-      'Supervised',
+      VALUES,
       LABELS,
     );
     const nextRun = facts.find((fact) => fact.id === 'nextRun')?.value;

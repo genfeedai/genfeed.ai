@@ -18,6 +18,7 @@ import {
   nullableSchema,
   STRING_SCHEMA,
 } from './schema-builders';
+import { ITERATIVE_SEO_REFINE_OUTPUT_SCHEMA } from './seo-refine-action-contract';
 import { STORY_ACTION_CONTRACTS } from './story-action-contracts';
 
 type InputField =
@@ -326,7 +327,7 @@ function inputFieldSchema(field: InputField): ActionJsonSchema {
         ...BOOLEAN_SCHEMA,
         default: true,
         description:
-          'Post the reply as soon as a comment matches. Turn off to queue it as an Inbox draft for review.',
+          'Post the reply as soon as a comment matches. Turn off to queue it as an Inbox draft for review. YouTube replies always wait in the Inbox for approval.',
         title: 'Auto-send',
       };
     case 'isEndCardEnabled':
@@ -584,7 +585,7 @@ const WORKFLOW_NODE_CONTRACTS: Readonly<Record<string, ActionContractSchemas>> =
       outputSchema: objectOutput(
         {
           avgEngagementRate: NUMBER_SCHEMA,
-          bestPlatform: nullableSchema(STRING_SCHEMA),
+          bestPlatform: STRING_SCHEMA,
           bestPostingTimes: arraySchema(
             closedObjectSchema(
               {
@@ -602,10 +603,9 @@ const WORKFLOW_NODE_CONTRACTS: Readonly<Record<string, ActionContractSchemas>> =
           weekOverWeekDirection: enumSchema(['up', 'down', 'stable']),
           worstTopics: arraySchema(STRING_SCHEMA),
         },
-        // `releaseEvidence` is emitted only when the run analyzed a release.
+        // `releaseEvidence` needs a release, `bestPlatform` engagement data.
         [
           'avgEngagementRate',
-          'bestPlatform',
           'bestPostingTimes',
           'topHooks',
           'topTopics',
@@ -789,13 +789,7 @@ const WORKFLOW_NODE_CONTRACTS: Readonly<Record<string, ActionContractSchemas>> =
         'targetScore',
         'title',
       ]),
-      outputSchema: objectOutput({
-        converged: BOOLEAN_SCHEMA,
-        iterations: INTEGER_SCHEMA,
-        score: NUMBER_SCHEMA,
-        text: STRING_SCHEMA,
-        title: nullableSchema(STRING_SCHEMA),
-      }),
+      outputSchema: ITERATIVE_SEO_REFINE_OUTPUT_SCHEMA,
     },
     lensEffects: {
       inputSchema: inputSchema(['video']),
@@ -1049,10 +1043,6 @@ const WORKFLOW_NODE_CONTRACTS: Readonly<Record<string, ActionContractSchemas>> =
       ]),
       outputSchema: objectOutput({ media: MEDIA_VALUE_SCHEMA }),
     },
-    'process-trim': {
-      inputSchema: inputSchema(['endTime', 'startTime', 'video']),
-      outputSchema: objectOutput({ video: MEDIA_VALUE_SCHEMA }),
-    },
     promptConstructor: {
       inputSchema: promptConstructorInputSchema(),
       // Text mode emits the bare prompt string; JSON mode emits
@@ -1239,6 +1229,7 @@ const WORKFLOW_NODE_CONTRACTS: Readonly<Record<string, ActionContractSchemas>> =
         audio: objectOutput({
           id: STRING_SCHEMA,
           audioUrl: STRING_SCHEMA,
+          duration: NUMBER_SCHEMA,
           status: STRING_SCHEMA,
         }),
         reviewRequired: { const: true, type: 'boolean' },
@@ -1335,9 +1326,17 @@ const WORKFLOW_NODE_CONTRACTS: Readonly<Record<string, ActionContractSchemas>> =
             subject: STRING_SCHEMA,
             to: STRING_SCHEMA,
           }),
-          objectOutput({
-            skipped: { const: true, type: 'boolean' },
-          }),
+          // `reason` feeds `sendEmail`; the rest explain a filtered digest.
+          objectOutput(
+            {
+              minViralScore: NUMBER_SCHEMA,
+              platforms: arraySchema(STRING_SCHEMA),
+              reason: STRING_SCHEMA,
+              skipped: { const: true, type: 'boolean' },
+              sourceTopicCount: INTEGER_SCHEMA,
+            },
+            ['reason', 'skipped'],
+          ),
         ],
       },
     },

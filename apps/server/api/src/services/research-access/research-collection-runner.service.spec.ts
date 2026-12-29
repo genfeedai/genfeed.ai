@@ -137,6 +137,31 @@ describe('ResearchCollectionRunner', () => {
     expect(http.post).not.toHaveBeenCalled();
   });
 
+  it('distinguishes a refused actor start from admission and polling errors', async () => {
+    jobs.claim.mockResolvedValue({
+      ...job,
+      isRecovered: false,
+      startAttemptedAt: null,
+      status: RESEARCH_COLLECTION_JOB_STATUS.REQUESTED,
+      upstreamRunId: null,
+    });
+    baseService.resolveCollectionToken.mockResolvedValue({
+      source: 'hosted',
+      token: 'token',
+    });
+    const error = { response: { status: 403 } };
+    http.post.mockReturnValue(throwError(() => error));
+    await expect(
+      runner.run('org-1', job.actorId, { query: 'acme' }),
+    ).rejects.toBeDefined();
+    expect(baseService.recordCollectionFailure).toHaveBeenCalledWith(
+      'hosted',
+      expect.any(String),
+      error,
+      'submission',
+    );
+  });
+
   it('keeps the recorded attempt when a delayed list shows the run after the lease', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-09-24T12:16:00.000Z'));
@@ -939,6 +964,44 @@ describe('ResearchCollectionRunner', () => {
       expect(http.get).toHaveBeenCalledTimes(1);
     },
   );
+
+  it('reads the run again after a status check fails with a 502', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    jobs.claim.mockResolvedValue({ ...job, isRecovered: true });
+    baseService.resolveCollectionToken.mockResolvedValue({
+      source: 'hosted',
+      token: 'token',
+    });
+    http.get
+      .mockReturnValueOnce(
+        throwError(() => ({
+          isAxiosError: true,
+          message: 'Request failed with status code 502',
+          response: { data: '<html></html>', status: 502 },
+        })),
+      )
+      .mockReturnValueOnce(
+        of({
+          data: {
+            data: {
+              defaultDatasetId: 'dataset-1',
+              id: 'run-1',
+              status: 'SUCCEEDED',
+              usageTotalUsd: 0.02,
+            },
+          },
+        }),
+      )
+      .mockReturnValueOnce(of({ data: [{ id: 'ad-1' }] }));
+
+    const settled = runner
+      .run('org-1', job.actorId, { query: 'acme' })
+      .catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(5000);
+    vi.useRealTimers();
+
+    expect(await settled).toEqual([{ id: 'ad-1' }]);
+  });
 
   it('a recorded polling timeout keeps the identity recoverable', async () => {
     vi.useFakeTimers();

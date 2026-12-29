@@ -1,5 +1,6 @@
 import { Readable } from 'node:stream';
 import { MissingProviderKeyException } from '@api/helpers/exceptions/missing-provider-key/missing-provider-key.exception';
+import { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
 import type {
   OpenRouterChatCompletionParams,
   OpenRouterChatCompletionResponse,
@@ -15,6 +16,7 @@ import { OpenRouterService } from './openrouter.service';
 
 describe('OpenRouterService', () => {
   let service: OpenRouterService;
+  const outage = new Set<string>();
   let configService: Mocked<ConfigService>;
   let loggerService: Mocked<LoggerService>;
   let httpService: Mocked<HttpService>;
@@ -42,6 +44,7 @@ describe('OpenRouterService', () => {
       get: vi.fn().mockReturnValue('test-api-key'),
     } as unknown as Mocked<ConfigService>;
 
+    outage.clear();
     loggerService = {
       debug: vi.fn(),
       error: vi.fn(),
@@ -61,6 +64,13 @@ describe('OpenRouterService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         OpenRouterService,
+        {
+          provide: ProviderCreditReporter,
+          useValue: {
+            refused: (provider: string) => outage.add(provider),
+            recovered: (provider: string) => outage.delete(provider),
+          },
+        },
         { provide: ConfigService, useValue: configService },
         { provide: LoggerService, useValue: loggerService },
         { provide: HttpService, useValue: httpService },
@@ -74,9 +84,78 @@ describe('OpenRouterService', () => {
     vi.clearAllMocks();
   });
 
+  it('only a platform refusal opens an outage and only a platform success closes it', async () => {
+    const failure = { response: { status: 402 } };
+    httpService.post.mockReturnValue(throwError(() => failure));
+    await expect(
+      service.chatCompletion(defaultParams, 'customer'),
+    ).rejects.toBe(failure);
+    expect(outage.size).toBe(0);
+    await expect(service.chatCompletion(defaultParams)).rejects.toBe(failure);
+    expect(outage.has('openrouter')).toBe(true);
+    httpService.post.mockReturnValue(of(axiosResponse(mockResponse)));
+    await service.chatCompletion(defaultParams, 'customer');
+    expect(outage.has('openrouter')).toBe(true);
+    await service.chatCompletion(defaultParams);
+    expect(outage.size).toBe(0);
+  });
+
+  it.each([
+    'Workspace monthly budget of $5.00 exceeded. $5.05 of $5.00 used.',
+    'Key limit exceeded (monthly limit).',
+  ])('reports a used-up spending limit on our own key: %s', async (message) => {
+    const failure = {
+      response: { data: { error: { code: 403, message } }, status: 403 },
+    };
+    httpService.post.mockReturnValue(throwError(() => failure));
+
+    await expect(
+      service.chatCompletion(defaultParams, 'customer'),
+    ).rejects.toBe(failure);
+    expect(outage.size).toBe(0);
+    expect(loggerService.error).not.toHaveBeenCalled();
+
+    await expect(service.chatCompletion(defaultParams)).rejects.toBe(failure);
+    expect(outage.has('openrouter')).toBe(true);
+    expect(loggerService.error).toHaveBeenCalledWith(
+      expect.stringContaining('chatCompletion failed'),
+      expect.objectContaining({ status: 403 }),
+    );
+  });
+
+  it('keeps any other 403 a handled answer', async () => {
+    const failure = {
+      response: {
+        data: { error: { code: 403, message: 'Model requires moderation.' } },
+        status: 403,
+      },
+    };
+    httpService.post.mockReturnValue(throwError(() => failure));
+
+    await expect(service.chatCompletion(defaultParams)).rejects.toBe(failure);
+    expect(outage.size).toBe(0);
+    expect(loggerService.error).not.toHaveBeenCalled();
+  });
+
   it('should be defined', () => {
     expect(service).toBeDefined();
   });
+
+  it.each(['chatCompletion', 'streamChatCompletionAggregated'] as const)(
+    'passes Stop only to HTTP for %s',
+    async (method) => {
+      const { signal } = new AbortController();
+      httpService.post.mockReturnValue(
+        throwError(() => new Error('test transport')),
+      );
+      await expect(
+        service[method]({ ...defaultParams, signal }),
+      ).rejects.toThrow('test transport');
+      const [, body, options] = httpService.post.mock.calls[0];
+      expect(options?.signal).toBe(signal);
+      expect(body).not.toHaveProperty('signal');
+    },
+  );
 
   describe('mediaCompletion', () => {
     it('sends actual media with enforced retention and schema policy and preserves provider usage', async () => {
@@ -111,6 +190,7 @@ describe('OpenRouterService', () => {
         prompt: 'brief',
         media,
         maxOutputTokens: 200,
+        maxPrice: { completion: 2, prompt: 1 },
         format: { name: 'quality', strict: true, schema: { type: 'object' } },
       });
       expect(response.usage.total_tokens).toBe(60);
@@ -128,7 +208,9 @@ describe('OpenRouterService', () => {
             data_collection: 'deny',
             zdr: true,
             require_parameters: true,
+            max_price: { completion: 2, prompt: 1 },
           },
+          max_output_tokens: 200,
           text: {
             format: {
               type: 'json_schema',
@@ -901,6 +983,28 @@ describe('OpenRouterService', () => {
   });
 
   describe('streamChatCompletionAggregated', () => {
+    it('keeps a refusal observed after stream acceptance', async () => {
+      httpService.post.mockReturnValue(
+        of(
+          axiosResponse(
+            Readable.from([
+              'data: {"choices":[{"delta":{"content":"Hello"}}]}\n\n',
+              'data: [DONE]\n\n',
+            ]),
+          ),
+        ),
+      );
+      await service.streamChatCompletionAggregated(
+        defaultParams,
+        undefined,
+        async () => {
+          outage.add('openrouter');
+        },
+      );
+      expect(outage.has('openrouter')).toBe(true);
+      outage.clear();
+    });
+
     it('emits text deltas and aggregates content, id and usage', async () => {
       const fakeStream = Readable.from([
         'data: {"id":"gen-9","choices":[{"delta":{"content":"Hello"}}]}\n\n',

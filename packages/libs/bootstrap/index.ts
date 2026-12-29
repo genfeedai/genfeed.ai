@@ -2,11 +2,7 @@ export type {
   BootstrapOptions,
   ServiceShellOptions,
 } from './env-loader';
-export {
-  bootstrap,
-  setupGracefulShutdown,
-  setupServiceShell,
-} from './env-loader';
+export { bootstrap, setupServiceShell } from './env-loader';
 export type {
   DrainableApplication,
   DrainHttpApplicationOptions,
@@ -15,6 +11,7 @@ export type {
 } from './graceful-drain';
 export {
   drainHttpApplication,
+  HTTP_DRAIN_TIMEOUT_MS,
   registerGracefulDrain,
 } from './graceful-drain';
 export {

@@ -474,11 +474,12 @@ test.describe('Discovery prefilled remix handoff', () => {
       /\/publishing\/approvals\/review-batch-1$/,
     );
     await reviewLink.click();
+    await authenticatedPage.getByRole('button', { name: 'Details' }).click();
     await expect(
       authenticatedPage.getByText('Brand Remix Review Handoff'),
     ).toBeVisible();
     await authenticatedPage
-      .getByRole('button', { name: 'Approve and open draft' })
+      .getByRole('button', { exact: true, name: 'Approve' })
       .click();
     await expect.poll(() => approved).toBe(true);
 
@@ -573,7 +574,7 @@ test.describe('Discovery prefilled remix handoff', () => {
       },
     });
     await expect(
-      authenticatedPage.getByText(/Paid\s*·\s*Meta\s*·\s*Image\s*·\s*1:1/),
+      authenticatedPage.getByText('Paid Meta Image 1:1', { exact: true }),
     ).toBeVisible();
   });
 
@@ -1105,11 +1106,12 @@ test.describe('Discovery prefilled remix handoff', () => {
     await expect(panel).toBeVisible();
     await panel.getByRole('button', { name: 'Send 1 to Review' }).click();
     await panel.getByRole('link', { name: 'Open Review' }).click();
+    await authenticatedPage.getByRole('button', { name: 'Details' }).click();
     await expect(
       authenticatedPage.getByText('Brand Remix Review Handoff'),
     ).toBeVisible();
     await authenticatedPage
-      .getByRole('button', { name: 'Approve and open draft' })
+      .getByRole('button', { exact: true, name: 'Approve' })
       .click();
     await expect.poll(() => approved).toBe(true);
 

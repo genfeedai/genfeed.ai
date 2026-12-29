@@ -1,4 +1,5 @@
 import { ContentIntelligenceModule } from '@api/collections/content-intelligence/content-intelligence.module';
+import { CreditsModule } from '@api/collections/credits/credits.module';
 import { ModelsModule } from '@api/collections/models/models.module';
 import { SkillsModule } from '@api/collections/skills/skills.module';
 import { TrendsModule } from '@api/collections/trends/trends.module';
@@ -17,6 +18,7 @@ import { ImageGenerationHandler } from '@api/services/skill-executor/handlers/im
 import { TrendDiscoveryHandler } from '@api/services/skill-executor/handlers/trend-discovery.handler';
 import { TrendRemixHandler } from '@api/services/skill-executor/handlers/trend-remix.handler';
 import { SkillBrandBriefService } from '@api/services/skill-executor/skill-brand-brief.service';
+import { SkillChargeService } from '@api/services/skill-executor/skill-charge.service';
 import { SkillWorkflowService } from '@api/services/skill-executor/skill-executor.service';
 import { TextTaskModelModule } from '@api/services/text-task-model/text-task-model.module';
 import { Module } from '@nestjs/common';
@@ -29,6 +31,7 @@ import { Module } from '@nestjs/common';
     ByokModule,
     ContentHarnessModule,
     ContentIntelligenceModule,
+    CreditsModule,
     ManagedInferenceModule,
     SkillsModule,
     FalModule,
@@ -45,6 +48,7 @@ import { Module } from '@nestjs/common';
     ImageGenerationHandler,
     TrendDiscoveryHandler,
     SkillBrandBriefService,
+    SkillChargeService,
     TrendRemixHandler,
     SkillWorkflowService,
   ],

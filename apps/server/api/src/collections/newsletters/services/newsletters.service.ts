@@ -589,7 +589,17 @@ export class NewslettersService
 
       const raw = completion.choices?.[0]?.message?.content ?? '[]';
       const parsed = parseJsonArray<TopicProposal>(raw);
-      return parsed.slice(0, count);
+      // The model writes free JSON; only the declared proposal fields pass on.
+      const topics = parsed.flatMap((item) =>
+        typeof item?.title === 'string' &&
+        typeof item.angle === 'string' &&
+        typeof item.reason === 'string'
+          ? [{ angle: item.angle, reason: item.reason, title: item.title }]
+          : [],
+      );
+      return topics.length > 0
+        ? topics.slice(0, count)
+        : this.buildFallbackTopics(count, recent);
     } catch {
       return this.buildFallbackTopics(count, recent);
     }

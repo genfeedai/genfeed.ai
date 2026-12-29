@@ -16,6 +16,7 @@ import {
   readRuntimeBrief,
   runtimeRecord,
 } from '@api-test/fixtures/proactive-agent-runtime.fixture';
+import { startMiddayClock } from '@api-test/helpers/midday-clock';
 import {
   AgentPublishDecision,
   TargetExecutionState,
@@ -274,7 +275,18 @@ describe('proactive organization to strategy run and attributed draft integratio
         Array.isArray(query) &&
         String(query[0]).includes('pg_try_advisory_xact_lock')
           ? [{ acquired: true }]
-          : [],
+          : Array.isArray(query)
+            ? []
+            : // The ledger totals of the one run this test dispatches.
+              [
+                {
+                  daySpent: 0.27,
+                  monthSpent: 0.27,
+                  reserved: 0,
+                  strategyId: 'strategy',
+                  weekSpent: 0.27,
+                },
+              ],
       ),
       $transaction: vi.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
         fn(prisma),
@@ -288,8 +300,8 @@ describe('proactive organization to strategy run and attributed draft integratio
       },
       workflow: {
         // The sweep batches the installed-template lookup into one
-        // findMany per organization page (#12272).
-        findMany: vi.fn(async () =>
+        // groupBy per organization page (#14217).
+        groupBy: vi.fn(async () =>
           installed ? [{ organizationId: 'org' }] : [],
         ),
       },
@@ -323,7 +335,15 @@ describe('proactive organization to strategy run and attributed draft integratio
         }),
       },
       workflowExecution: {
-        findMany: vi.fn(async () => []),
+        // Which of the runs that charged today belong to the strategy.
+        findMany: vi.fn(async ({ where }: { where: Row }) =>
+          where.AND
+            ? [...executions.values()].filter(
+                (row) => row.strategyId === 'strategy',
+              )
+            : [],
+        ),
+        groupBy: vi.fn(async () => []),
         findFirst: vi.fn(async ({ where }: { where: Row }) => {
           const resultFilter = where.result as
             | { path?: string[]; equals?: unknown }
@@ -379,8 +399,8 @@ describe('proactive organization to strategy run and attributed draft integratio
       },
       creditTransaction: {
         findMany: vi.fn(async () => [
-          { amount: -0.3, category: 'deduct' },
-          { amount: 0.03, category: 'refund' },
+          { amount: -0.3, category: 'deduct', id: 'debit' },
+          { amount: 0.03, category: 'refund', id: 'refund' },
         ]),
       },
       post: { count: vi.fn(async () => 0) },
@@ -421,6 +441,7 @@ describe('proactive organization to strategy run and attributed draft integratio
         recordInTransaction: vi.fn().mockResolvedValue(null),
       } as never,
       strategies,
+      {} as never,
     );
     const jobs: Row[] = [];
     const runner = {
@@ -437,6 +458,7 @@ describe('proactive organization to strategy run and attributed draft integratio
         const id = `turn-${executions.size + 1}`;
         executions.set(id, {
           id,
+          strategyId: input.metadata?.strategyId,
           organizationId: input.organizationId,
           isDeleted: false,
           userId: input.userId,
@@ -478,7 +500,6 @@ describe('proactive organization to strategy run and attributed draft integratio
       {
         getOrganizationCreditsBalance: vi.fn().mockResolvedValue(1000),
       } as never,
-      { findOneSelect: vi.fn().mockResolvedValue({}) } as never,
       {} as never,
       {
         acquireLock: vi.fn().mockResolvedValue(true),
@@ -487,6 +508,14 @@ describe('proactive organization to strategy run and attributed draft integratio
       logger as never,
       { get: () => undefined },
       new AgentAutopilotScheduleService(prisma as never, {} as never),
+      { distributionBrandIds: async () => undefined } as never,
+      {
+        readRemainingCredits: async () => 10,
+        startWithinLimits: async (request: {
+          requestedCredits?: number;
+          start: (creditBudget: number | undefined) => Promise<unknown>;
+        }) => request.start(request.requestedCredits),
+      } as never,
     );
     const schedules = new PlatformWorkflowSchedulesService(
       prisma as never,
@@ -496,6 +525,8 @@ describe('proactive organization to strategy run and attributed draft integratio
       { reconcile: vi.fn() } as never,
       { recoverStalledRollups: vi.fn() } as never,
       { canStartWork: vi.fn() } as never,
+      { wakeWaitingEvents: vi.fn() } as never,
+      { recoverOverdueDelays: vi.fn() } as never,
     );
     // The task groups are not exercised here; only the proactive-agent
     // strategy task (owned by workflowSchedules) runs.
@@ -627,6 +658,7 @@ describe('proactive organization to strategy run and attributed draft integratio
 describe('isolated PostgreSQL/Redis proactive runtime', () => {
   let fixture: ProactiveAgentRuntimeFixture;
   beforeEach(async () => {
+    startMiddayClock();
     fixture = new ProactiveAgentRuntimeFixture();
     await fixture.initialize();
     vi.stubGlobal(

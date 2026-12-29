@@ -5,6 +5,7 @@ import { EMPTY_STATES } from '@genfeedai/contracts/constants';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import type {
   FilterMenuFacet,
+  FilterMenuOption,
   FilterMenuProps,
 } from '@genfeedai/props/ui/forms/filter-menu.props';
 import { Badge } from '@ui/primitives/badge';
@@ -85,6 +86,21 @@ function getMenuItems(root: HTMLElement | null): HTMLElement[] {
         (item) => item.getAttribute('aria-disabled') !== 'true',
       )
     : [];
+}
+
+/** The label comes first, so typing its first letters still finds the option. */
+function FilterMenuOptionLabel({ option }: { option: FilterMenuOption }) {
+  return (
+    <>
+      {option.label}
+      {option.iconLabel ? (
+        <>
+          {' '}
+          <span className="sr-only">{option.iconLabel}</span>
+        </>
+      ) : null}
+    </>
+  );
 }
 
 function FilterMenuFacetItem({
@@ -222,7 +238,7 @@ function FilterMenuFacetItem({
                   value={option.value}
                 >
                   {option.icon}
-                  {option.label}
+                  <FilterMenuOptionLabel option={option} />
                 </DropdownMenuRadioItem>
               ))}
             </DropdownMenuRadioGroup>
@@ -253,7 +269,7 @@ function FilterMenuFacetItem({
                   onSelect={(event) => event.preventDefault()}
                 >
                   {option.icon}
-                  {option.label}
+                  <FilterMenuOptionLabel option={option} />
                 </DropdownMenuCheckboxItem>
               );
             })
@@ -289,6 +305,7 @@ function FilterMenuView({
   facets,
   getActiveCountLabel,
   isAttached = false,
+  isIconOnly = false,
   label,
   noResultsLabel,
   onClear,
@@ -309,6 +326,7 @@ function FilterMenuView({
           className={cn(
             'h-8 shrink-0 gap-1.5 px-2.5 text-xs',
             isAttached && 'h-auto px-2 py-1',
+            isIconOnly && 'px-2 text-muted-foreground',
             activeCount > 0 && 'text-foreground',
             className,
           )}
@@ -317,7 +335,7 @@ function FilterMenuView({
           variant={ButtonVariant.GHOST}
           withWrapper={false}
         >
-          {label}
+          {isIconOnly ? <span className="sr-only">{label}</span> : label}
           {activeCount > 0 ? (
             <>
               <Badge

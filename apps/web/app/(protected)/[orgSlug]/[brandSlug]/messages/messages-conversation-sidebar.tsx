@@ -1,27 +1,28 @@
-import { AgentOAuthConnectMenu } from '@genfeedai/agent/components/AgentOAuthConnectMenu';
 import {
   ButtonSize,
   ButtonVariant,
+  CardEmptySize,
   Platform,
   SocialConversationType,
 } from '@genfeedai/contracts';
-import type { SocialPlatform } from '@genfeedai/contracts/interfaces';
 import { formatElapsedTime } from '@genfeedai/helpers/formatting/date/date.helper';
 import type { SocialConversationModel } from '@genfeedai/models/social/social-conversation.model';
-import {
-  ConversationSidebarSearch,
-  ConversationSidebarSection,
-  conversationSidebarRowClassName,
-} from '@genfeedai/ui';
 import { cn } from '@helpers/formatting/cn/cn.util';
+import SearchField from '@ui/content/search-field/SearchField';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
+import {
+  ThreadListRow,
+  ThreadListSection,
+} from '@ui/lists/thread-list/ThreadList';
 import LazyLoadingFallback from '@ui/loading/fallback/LazyLoadingFallback';
 import PaginationStepper from '@ui/navigation/pagination/PaginationStepper';
 import { Avatar } from '@ui/primitives/avatar';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import { EmptyState } from '@ui/primitives/empty-state';
 import { InlineMessage } from '@ui/primitives/inline-message';
-import { Toggle } from '@ui/primitives/toggle';
+import { SegmentedControl } from '@ui/primitives/segmented-control';
+import { StatusDot } from '@ui/primitives/status-dot';
 import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
 import {
@@ -31,7 +32,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { memo, useMemo } from 'react';
+import { memo, useCallback, useMemo } from 'react';
 import type {
   MessagesBrandFilterOption,
   MessagesConversationSidebarProps,
@@ -40,17 +41,22 @@ import type {
   PaginationState,
 } from '@/props/messages/messages-conversation-sidebar.props';
 import MessagesFilterMenu from './messages-filter-menu';
+import {
+  isMessagesStatusTab,
+  MESSAGES_STATUS_TABS,
+} from './messages-page.helpers';
 
 export type { MessagesInboxView, MessagesSurface };
 
 export function getParticipantLabel(
   conversation: SocialConversationModel,
+  unknownSenderLabel: string,
 ): string {
   return (
     conversation.participantName ||
     conversation.participantHandle ||
     conversation.participantExternalId ||
-    'Unknown sender'
+    unknownSenderLabel
   );
 }
 
@@ -101,74 +107,49 @@ const ConversationRow = memo(function ConversationRow({
   );
   const needsReview =
     conversation.needsReview || conversation.status === 'needs_review';
-  const participantLabel = getParticipantLabel(conversation);
+  const participantLabel = getParticipantLabel(
+    conversation,
+    translate('conversation.unknownSender'),
+  );
   const isReadOnly = conversation.platform === Platform.TIKTOK;
 
   return (
-    <Button
-      aria-pressed={isSelected}
-      ariaLabel={`Open social conversation with ${getParticipantLabel(conversation)}`}
+    <ThreadListRow
+      ariaLabel={translate('conversation.openAria', {
+        name: participantLabel,
+      })}
+      badge={
+        conversation.unreadCount > 0 ? (
+          <Badge className="tabular-nums" variant="info">
+            {conversation.unreadCount}
+          </Badge>
+        ) : null
+      }
+      isCurrent={isSelected}
       isDisabled={isDisabled}
-      variant={ButtonVariant.UNSTYLED}
-      withWrapper={false}
-      className={cn(
-        conversationSidebarRowClassName({ isSelected }),
-        'flex min-h-[4.5rem] items-start gap-2.5 px-2.5 py-2 text-left',
-      )}
-      onBlur={() => onPrefetch(null)}
-      onClick={() => onSelect(conversation.id)}
-      onFocus={() => onPrefetch(conversation.id)}
-      onPointerEnter={() => onPrefetch(conversation.id)}
-      onPointerLeave={() => onPrefetch(null)}
-    >
-      <Avatar
-        alt={`${participantLabel} profile picture`}
-        badge={
-          <PlatformBadge
-            platform={conversation.platform}
-            showLabel={false}
-            variant="solid"
-          />
-        }
-        className="mt-0.5"
-        name={participantLabel}
-        size="md"
-        src={conversation.participantAvatarUrl}
-      />
-      <span className="min-w-0 flex-1">
-        <span className="flex min-w-0 items-center gap-1.5">
-          <span
-            aria-hidden="true"
-            className={cn(
-              'size-1.5 shrink-0 rounded-full',
-              needsReview
-                ? 'bg-warning'
-                : conversation.unreadCount > 0
-                  ? 'bg-info'
-                  : 'bg-foreground/10',
-            )}
-          />
-          <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground/90">
-            {participantLabel}
-          </span>
-          {relativeTime ? (
-            <span className="shrink-0 text-2xs tabular-nums text-muted-foreground">
-              {relativeTime}
-            </span>
-          ) : null}
-        </span>
-        <span className="mt-0.5 flex min-w-0 items-center gap-2">
-          <span className="min-w-0 flex-1 truncate text-2xs text-muted-foreground">
-            {conversation.latestMessageText || 'No message preview available'}
-          </span>
-          {conversation.unreadCount > 0 ? (
-            <Badge className="shrink-0 tabular-nums" variant="info">
-              {conversation.unreadCount}
-            </Badge>
-          ) : null}
-        </span>
+      leading={
+        <Avatar
+          alt={translate('conversation.avatarAlt', { name: participantLabel })}
+          badge={
+            <PlatformBadge
+              platform={conversation.platform}
+              showLabel={false}
+              variant="solid"
+            />
+          }
+          name={participantLabel}
+          size="md"
+          src={conversation.participantAvatarUrl}
+        />
+      }
+      marker={
+        needsReview || conversation.unreadCount > 0 ? (
+          <StatusDot size="xs" tone={needsReview ? 'warning' : 'info'} />
+        ) : null
+      }
+      meta={
         <MetaLine
-          className="mt-1 flex min-w-0 items-center gap-1.5 font-medium"
+          className="flex min-w-0 items-center gap-1.5 font-medium"
           items={[
             <Text
               key="type"
@@ -177,8 +158,8 @@ const ConversationRow = memo(function ConversationRow({
               className="shrink-0"
             >
               {conversation.conversationType === SocialConversationType.DM
-                ? 'DM'
-                : 'Comment'}
+                ? translate('actions.dm')
+                : translate('conversation.comment')}
             </Text>,
             brandLabel ? (
               <span className="min-w-0 truncate" key="brand">
@@ -211,8 +192,19 @@ const ConversationRow = memo(function ConversationRow({
           ]}
           size="2xs"
         />
-      </span>
-    </Button>
+      }
+      onIntentChange={(hasIntent) =>
+        onPrefetch(hasIntent ? conversation.id : null)
+      }
+      onSelect={() => onSelect(conversation.id)}
+      pictureSize="lg"
+      status={null}
+      subtitle={
+        conversation.latestMessageText || translate('conversation.noPreview')
+      }
+      time={relativeTime}
+      title={participantLabel}
+    />
   );
 });
 
@@ -224,7 +216,6 @@ export function MessagesConversationSidebar({
   brandFilter,
   brandOptions,
   busyAction,
-  connectedPlatforms,
   conversations,
   conversationType,
   credentialId,
@@ -238,11 +229,11 @@ export function MessagesConversationSidebar({
   onAutomationStateChange,
   onBrandFilterChange,
   onClearFilters,
+  onClose,
   onConversationTypeChange,
   onCredentialIdChange,
   onMarkAllRead,
   onNextPage,
-  onOAuthConnect,
   onOpenSyncHealth,
   onPlatformChange,
   onPrefetch,
@@ -255,6 +246,7 @@ export function MessagesConversationSidebar({
   platform,
   search,
   selectedId,
+  unreadCount,
   view,
   writeBlockedReason,
 }: MessagesConversationSidebarProps) {
@@ -268,17 +260,29 @@ export function MessagesConversationSidebar({
     [brandOptions],
   );
   const isBusy = Boolean(busyAction);
+  // Stable, so the memoized rows do not all render again with the page.
+  const handleSelect = useCallback(
+    (conversationId: string) => {
+      onSelect(conversationId);
+      onClose?.();
+    },
+    [onClose, onSelect],
+  );
+  const handleOpenSyncHealth = () => {
+    onOpenSyncHealth?.();
+    onClose?.();
+  };
   const renderRow = (conversation: SocialConversationModel) => (
     <ConversationRow
+      key={conversation.id}
       brandLabel={
         conversation.brandId ? brandLabels.get(conversation.brandId) : undefined
       }
       conversation={conversation}
       isDisabled={isBusy}
       isSelected={conversation.id === selectedId}
-      key={conversation.id}
       onPrefetch={onPrefetch}
-      onSelect={onSelect}
+      onSelect={handleSelect}
     />
   );
   // A reload keeps the rows on screen; the skeleton is only for a list that
@@ -288,10 +292,10 @@ export function MessagesConversationSidebar({
   const isDmSurface = conversationType === SocialConversationType.DM;
   const syncLabel =
     conversationType === 'all'
-      ? 'Sync inbox'
+      ? translate('sidebar.sync.inbox')
       : isDmSurface
-        ? 'Sync direct messages'
-        : 'Sync comments';
+        ? translate('sidebar.sync.dms')
+        : translate('sidebar.sync.comments');
   const syncAction =
     hasSyncableAccounts && conversations.length > 0 ? (
       <Button
@@ -313,29 +317,35 @@ export function MessagesConversationSidebar({
   const hasUnreadConversations = conversations.some(
     (conversation) => conversation.unreadCount > 0,
   );
-  const quickPlatforms: readonly SocialPlatform[] = connectedPlatforms ?? [];
+  // Nothing unread, to review, resolved or archived is normal in an inbox that
+  // has conversations, so those views never claim that it has none.
+  const emptyStatusView = view === 'inbox' || view === 'all' ? null : view;
   const emptyStateTitle = !hasConnectedAccounts
-    ? 'Connect your social accounts'
-    : conversationType === 'all'
-      ? 'No conversations yet'
-      : isDmSurface
-        ? 'No direct messages yet'
-        : 'No comments yet';
+    ? translate('sidebar.empty.connectTitle')
+    : emptyStatusView
+      ? translate(`sidebar.empty.views.${emptyStatusView}.title`)
+      : conversationType === 'all'
+        ? translate('sidebar.empty.inboxTitle')
+        : isDmSurface
+          ? translate('sidebar.empty.dmsTitle')
+          : translate('sidebar.empty.commentsTitle');
   // DMs are polled rather than pushed, so an empty DM surface is the expected
   // state until the first sync — say so instead of implying something is wrong.
   const emptyStateBody =
     writeBlockedReason ??
     (!hasConnectedAccounts
-      ? 'Bring comments and direct messages from every connected channel into one place.'
-      : !hasSyncableAccounts
-        ? 'Your connected accounts do not support syncing this conversation type. Conversations will appear here when available.'
-        : conversationType === 'all'
-          ? 'Your accounts are connected. Sync now to collect the latest comments and direct messages.'
-          : isDmSurface
-            ? 'Direct messages are pulled in by sync. Sync now to fill this conversation list.'
-            : brandFilter === 'all'
-              ? 'Sync your connected accounts to pull comments into this inbox.'
-              : 'No comments for this brand yet. Sync or switch brands.');
+      ? translate('sidebar.empty.connectBody')
+      : emptyStatusView
+        ? translate(`sidebar.empty.views.${emptyStatusView}.body`)
+        : !hasSyncableAccounts
+          ? translate('sidebar.empty.unsupportedBody')
+          : conversationType === 'all'
+            ? translate('sidebar.empty.inboxBody')
+            : isDmSurface
+              ? translate('sidebar.empty.dmsBody')
+              : brandFilter === 'all'
+                ? translate('sidebar.empty.commentsBody')
+                : translate('sidebar.empty.brandCommentsBody'));
   const singleSectionLabel =
     view === 'resolved'
       ? translate('sidebar.views.resolved')
@@ -376,9 +386,9 @@ export function MessagesConversationSidebar({
         <div className="flex items-center gap-1.5">
           <Text variant="eyebrow">{translate('title')}</Text>
           {pagination.total > 0 ? (
-            <span className="text-2xs tabular-nums text-muted-foreground">
+            <Text className="tabular-nums" color="muted" size="2xs">
               {pagination.total}
-            </span>
+            </Text>
           ) : null}
         </div>
         <div className="flex items-center gap-1">
@@ -406,7 +416,7 @@ export function MessagesConversationSidebar({
                   : translate('sidebar.syncStatusAria')
               }
               icon={<AlertTriangle className="size-3.5" />}
-              onClick={onOpenSyncHealth}
+              onClick={handleOpenSyncHealth}
               size={ButtonSize.MICRO}
               tooltip={
                 hasSyncIssue
@@ -422,73 +432,38 @@ export function MessagesConversationSidebar({
           {syncAction}
         </div>
       </div>
-      <ConversationSidebarSearch
-        action={filterAction}
-        ariaLabel={translate('sidebar.searchAria')}
-        placeholder={translate('sidebar.searchPlaceholder')}
-        value={search}
-        onChange={onSearchChange}
-      />
-      {quickPlatforms.length > 0 ? (
-        <div
-          className="flex items-center justify-between gap-1.5 border-b border-border px-3 pb-2"
-          data-testid="messages-platform-filter-bar"
+      <div className="flex flex-col gap-2 px-2 pb-2">
+        <SearchField
+          ariaLabel={translate('sidebar.searchAria')}
+          className="w-full"
+          onChange={(event) => onSearchChange(event.target.value)}
+          placeholder={translate('sidebar.searchPlaceholder')}
+          value={search}
         >
-          <div className="flex min-w-0 items-center gap-1 overflow-x-auto scrollbar-none">
-            <Toggle
-              onPressedChange={() => onPlatformChange('all')}
-              pressed={platform === 'all'}
-              size="sm"
-              variant="outline"
-            >
-              {translate('sidebar.platforms.all')}
-            </Toggle>
-            {quickPlatforms.map((connectedPlatform) => {
-              const isActive = platform === connectedPlatform;
-              return (
-                <Toggle
-                  aria-label={translate(
-                    `sidebar.platforms.${connectedPlatform}`,
-                  )}
-                  key={connectedPlatform}
-                  onPressedChange={(pressed) =>
-                    onPlatformChange(pressed ? connectedPlatform : 'all')
-                  }
-                  pressed={isActive}
-                  size="sm"
-                  title={translate(`sidebar.platforms.${connectedPlatform}`)}
-                  variant="outline"
-                >
-                  <PlatformBadge
-                    platform={connectedPlatform}
-                    showLabel={false}
-                    variant="solid"
-                  />
-                </Toggle>
-              );
-            })}
-          </div>
-          <Toggle
-            className="shrink-0 gap-1.5"
-            onPressedChange={(pressed) =>
-              onViewChange(pressed ? 'unread' : 'inbox')
-            }
-            pressed={view === 'unread'}
-            size="sm"
-            variant="outline"
-          >
-            <span
-              aria-hidden="true"
-              className="size-1.5 rounded-full bg-info"
-            />
-            {translate('sidebar.views.unread')}
-          </Toggle>
-        </div>
-      ) : null}
+          {filterAction}
+        </SearchField>
+        {/* ui-guard-allow:view-tabs -- the product owner approved status tabs for this header */}
+        <SegmentedControl
+          ariaLabel={translate('sidebar.status')}
+          isFullWidth
+          onValueChange={onViewChange}
+          options={MESSAGES_STATUS_TABS.map((tab) => ({
+            badge:
+              tab === 'unread' && unreadCount > 0 ? (
+                <Text className="tabular-nums" color="muted" size="2xs">
+                  {unreadCount}
+                </Text>
+              ) : undefined,
+            label: translate(`sidebar.views.${tab}`),
+            value: tab,
+          }))}
+          value={isMessagesStatusTab(view) ? view : undefined}
+        />
+      </div>
       <div
         aria-busy={isLoading}
         className={cn(
-          'min-h-0 flex-1 overflow-y-auto pb-3 scrollbar-thin transition-opacity',
+          'scroll-fade-y min-h-0 flex-1 overflow-y-auto px-1.5 scrollbar-thin transition-opacity',
           isLoading && conversations.length > 0 && 'opacity-60',
         )}
       >
@@ -497,26 +472,13 @@ export function MessagesConversationSidebar({
             <LazyLoadingFallback variant="minimal" />
           </div>
         ) : conversations.length === 0 ? (
-          <div
-            className="flex flex-col items-center justify-center gap-3 px-5 py-10 text-center"
-            data-testid="messages-sidebar-empty"
-          >
-            <MessageSquare
-              aria-hidden="true"
-              className="size-8 text-foreground/20"
-            />
-            <div className="space-y-1">
-              <p className="text-sm font-medium text-foreground/60">
-                {emptyStateTitle}
-              </p>
-              <p className="text-xs leading-5 text-muted-foreground">
-                {emptyStateBody}
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-              {hasSyncableAccounts ? (
+          <EmptyState
+            actions={
+              hasSyncableAccounts ? (
                 <Button
                   ariaLabel={syncLabel}
+                  className="mt-2"
+                  icon={<RefreshCw className="size-3.5" />}
                   isDisabled={
                     Boolean(writeBlockedReason) ||
                     (Boolean(busyAction) && busyAction !== 'sync')
@@ -527,58 +489,44 @@ export function MessagesConversationSidebar({
                   variant={ButtonVariant.DEFAULT}
                   withWrapper={false}
                 >
-                  <RefreshCw aria-hidden="true" className="size-3.5" />
                   {translate('sidebar.syncNow')}
                 </Button>
-              ) : !hasConnectedAccounts && onOAuthConnect ? (
-                <AgentOAuthConnectMenu
-                  hideIcon
-                  onOAuthConnect={onOAuthConnect}
-                  triggerLabel="Connect accounts"
-                  triggerSize={ButtonSize.SM}
-                  triggerVariant={ButtonVariant.DEFAULT}
-                />
-              ) : null}
-              {!hasConnectedAccounts && !onOAuthConnect ? (
-                <InlineMessage
-                  className="leading-4"
-                  role="none"
-                  size="xs"
-                  tone="warning"
-                >
-                  {translate('sidebar.chooseBrandToConnect')}
-                </InlineMessage>
-              ) : null}
-            </div>
-          </div>
+              ) : undefined
+            }
+            description={emptyStateBody}
+            icon={MessageSquare}
+            size={CardEmptySize.SM}
+            title={emptyStateTitle}
+          />
         ) : singleSectionLabel ? (
-          <ConversationSidebarSection
-            count={conversations.length}
-            label={singleSectionLabel}
+          <ThreadListSection
+            itemCount={conversations.length}
+            key={view}
+            title={singleSectionLabel}
           >
             {conversations.map(renderRow)}
-          </ConversationSidebarSection>
+          </ThreadListSection>
         ) : (
           <div className="flex flex-col gap-2">
             {groups.needsYou.length > 0 ? (
-              <ConversationSidebarSection
-                count={groups.needsYou.length}
-                label={translate('sidebar.needsYou')}
+              <ThreadListSection
+                itemCount={groups.needsYou.length}
+                title={translate('sidebar.needsYou')}
               >
                 {groups.needsYou.map(renderRow)}
-              </ConversationSidebarSection>
+              </ThreadListSection>
             ) : null}
             {groups.inbox.length > 0 ? (
-              <ConversationSidebarSection
-                count={groups.inbox.length}
-                label={
+              <ThreadListSection
+                itemCount={groups.inbox.length}
+                title={
                   view === 'all'
                     ? translate('sidebar.other')
                     : translate('sidebar.views.inbox')
                 }
               >
                 {groups.inbox.map(renderRow)}
-              </ConversationSidebarSection>
+              </ThreadListSection>
             ) : null}
           </div>
         )}

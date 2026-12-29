@@ -6,6 +6,11 @@ import { EvaluationFiltersDto } from '@api/collections/evaluations/dto/evaluatio
 import { RecordEvaluationReviewDto } from '@api/collections/evaluations/dto/record-evaluation-review.dto';
 import type { EvaluationDocument } from '@api/collections/evaluations/schemas/evaluation.schema';
 import {
+  type EvaluationIdFilter,
+  keepEvaluationsInBrandLimit,
+  paginateEvaluationsInBrandLimit,
+} from '@api/collections/evaluations/services/evaluation-brand-limit.query';
+import {
   holdEvaluationCredits,
   refundEvaluationCredits,
   settleEvaluationCredits,
@@ -19,6 +24,7 @@ import {
   PREVIOUS_EVALUATION_ORDER_BY,
   selectArticleJudgeContent,
 } from '@api/collections/evaluations/services/evaluation-judge-input';
+import { invalidateEvaluatedContentReads } from '@api/collections/evaluations/services/evaluation-read-cache';
 import {
   type EvaluationAiResult,
   type EvaluationData,
@@ -49,6 +55,7 @@ import {
   BaseService,
   type PopulateInput,
 } from '@api/shared/services/base/base.service';
+import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-result';
 import {
   EvaluationType,
   IngredientCategory,
@@ -62,6 +69,7 @@ import type { Prisma } from '@genfeedai/prisma';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { resolveIngredientMediaUrl } from '@libs/media/media-url.util';
+import { getBrandLimit } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import {
   BadRequestException,
@@ -107,38 +115,12 @@ export class EvaluationsService extends BaseService<EvaluationDocument> {
       | null
       | undefined,
   ): Promise<void> {
-    if (!evaluation?.contentId || !this.evaluationReadCache) return;
-    let tags: string[];
-    switch (evaluation.contentType) {
-      case IngredientCategory.IMAGE:
-        tags = ['images', 'ingredients'];
-        break;
-      case IngredientCategory.VIDEO:
-        tags = ['videos', 'ingredients'];
-        break;
-      case 'post':
-        tags = ['posts'];
-        break;
-      case 'article':
-        tags = ['articles'];
-        break;
-      default:
-        return;
-    }
-    try {
-      await this.evaluationReadCache.invalidateByTags(tags);
-    } catch (error: unknown) {
-      this.logger.error(
-        'Failed to invalidate persisted evaluation content reads',
-        {
-          error,
-          evaluationId: evaluation.id,
-          contentId: evaluation.contentId,
-          contentType: evaluation.contentType,
-          organizationId: evaluation.organizationId,
-        },
-      );
-    }
+    if (!evaluation || !this.evaluationReadCache) return;
+    await invalidateEvaluatedContentReads(
+      this.evaluationReadCache,
+      this.logger,
+      evaluation,
+    );
   }
 
   override async patch(
@@ -149,6 +131,44 @@ export class EvaluationsService extends BaseService<EvaluationDocument> {
     const evaluation = await super.patch(id, updateDto, populate);
     await this.invalidateEvaluationReadCaches(evaluation);
     return evaluation;
+  }
+
+  /** A brand-limited caller gets no evaluation of another brand's content. */
+  override async findOne(
+    ...args: Parameters<BaseService<EvaluationDocument>['findOne']>
+  ): Promise<EvaluationDocument | null> {
+    const evaluation = await super.findOne(...args);
+    if (!evaluation) return null;
+    const [visible] = await keepEvaluationsInBrandLimit(
+      this.prisma,
+      [evaluation],
+      {
+        ids: [evaluation.id],
+        organizationId: evaluation.organizationId,
+      },
+    );
+    return visible ?? null;
+  }
+
+  override async findAll(
+    ...args: Parameters<BaseService<EvaluationDocument>['findAll']>
+  ): Promise<AggregatePaginateResult<EvaluationDocument>> {
+    const [input, options] = args;
+    if (!getBrandLimit()) return super.findAll(...args);
+
+    const { where } = input as { where: EvaluationIdFilter };
+    return paginateEvaluationsInBrandLimit(
+      this.prisma,
+      where,
+      options,
+      async (ids) => {
+        const { docs } = await super.findAll(
+          { ...(input as object), where: { ...where, id: { in: ids } } },
+          { ...options, page: 1 },
+        );
+        return docs;
+      },
+    );
   }
 
   private resolveMediaUrl(ingredient: {
@@ -580,7 +600,7 @@ export class EvaluationsService extends BaseService<EvaluationDocument> {
 
     this.evaluatePostAsync(
       evaluation.id,
-      post as unknown as PostEvaluationContent,
+      post as unknown as PostEvaluationContent & { brandId: string },
       organizationId,
       userId,
       byok,
@@ -602,7 +622,7 @@ export class EvaluationsService extends BaseService<EvaluationDocument> {
 
   private async evaluatePostAsync(
     evaluationId: string,
-    post: PostEvaluationContent,
+    post: PostEvaluationContent & { brandId: string },
     organizationId: string,
     userId: string,
     byok?: TextByokDispatch,
@@ -685,6 +705,7 @@ export class EvaluationsService extends BaseService<EvaluationDocument> {
       await this.websocketService.emit(
         WebSocketPaths.evaluation(evaluationId),
         { result: updatedEvaluation, status: Status.COMPLETED },
+        { brandId: post.brandId, organizationId, startedBy: userId },
       );
 
       this.logger.log(
@@ -741,6 +762,7 @@ export class EvaluationsService extends BaseService<EvaluationDocument> {
           error: (error as Error)?.message ?? 'Evaluation failed',
           status: Status.FAILED,
         },
+        { brandId: post.brandId, organizationId, startedBy: userId },
       );
     }
   }
@@ -779,10 +801,18 @@ export class EvaluationsService extends BaseService<EvaluationDocument> {
       );
     }
 
-    const evaluation = await this.prisma.evaluation.findFirst({
+    const found = await this.prisma.evaluation.findFirst({
       where: scopedWhere(organizationId, { id: evaluationId }),
-      select: { data: true },
+      select: { data: true, id: true },
     });
+    const [evaluation] = await keepEvaluationsInBrandLimit(
+      this.prisma,
+      found ? [found] : [],
+      {
+        ids: [evaluationId],
+        organizationId,
+      },
+    );
 
     if (!evaluation) {
       throw new NotFoundException(`Evaluation ${evaluationId} not found`);
@@ -824,11 +854,15 @@ export class EvaluationsService extends BaseService<EvaluationDocument> {
       );
     }
 
-    const evaluations = await this.prisma.evaluation.findMany({
-      where: scopedWhere(organizationId, { id: { in: evaluationIds } }),
-      orderBy: { updatedAt: 'desc' },
-      take: evaluationIds.length,
-    });
+    const evaluations = await keepEvaluationsInBrandLimit(
+      this.prisma,
+      await this.prisma.evaluation.findMany({
+        where: scopedWhere(organizationId, { id: { in: evaluationIds } }),
+        orderBy: { updatedAt: 'desc' },
+        take: evaluationIds.length,
+      }),
+      { ids: evaluationIds, organizationId },
+    );
 
     const foundIds = new Set(evaluations.map((evaluation) => evaluation.id));
     const missingIds = evaluationIds.filter(
@@ -925,28 +959,28 @@ export class EvaluationsService extends BaseService<EvaluationDocument> {
   ): Promise<IEvaluationTrend[]> {
     this.logger.log('Getting evaluation trends', this.constructorName);
 
-    const where: Record<string, unknown> = scopedWhere(organizationId, {});
-
-    if (filters.contentType) {
-      where.contentType = filters.contentType;
-    }
-
-    if (filters.startDate || filters.endDate) {
-      const dateFilter: Record<string, unknown> = {};
-      if (filters.startDate) dateFilter.gte = new Date(filters.startDate);
-      if (filters.endDate) dateFilter.lte = new Date(filters.endDate);
-      where.updatedAt = dateFilter;
-    }
+    const { contentType } = filters;
+    const updatedFrom = filters.startDate
+      ? new Date(filters.startDate)
+      : undefined;
+    const updatedTo = filters.endDate ? new Date(filters.endDate) : undefined;
 
     const evaluations = await this.prisma.evaluation.findMany({
-      where: where as Prisma.EvaluationWhereInput,
-      select: { updatedAt: true, data: true },
+      where: scopedWhere(organizationId, {
+        ...(contentType ? { contentType } : {}),
+        ...(updatedFrom || updatedTo
+          ? { updatedAt: { gte: updatedFrom, lte: updatedTo } }
+          : {}),
+      }),
+      select: { data: true, id: true, updatedAt: true },
       orderBy: { updatedAt: 'asc' },
     });
-
-    return evaluationResultProjection.buildEvaluationTrends(
+    const visible = await keepEvaluationsInBrandLimit(
+      this.prisma,
       evaluations,
-      filters,
+      { contentType, organizationId, updatedFrom, updatedTo },
     );
+
+    return evaluationResultProjection.buildEvaluationTrends(visible, filters);
   }
 }

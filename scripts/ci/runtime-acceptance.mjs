@@ -548,7 +548,7 @@ export async function verifyBaselineSources(repo) {
 export const AGENT_PRODUCTION_FILES = [
   {
     path: 'apps/server/api/test/integration/proactive-agent-production-turn.integration.spec.ts',
-    sha256: 'bceb9cdecfce6190617220c57dfecd3d350ed593d40958f6f2f769b258376f79',
+    sha256: 'b6ed539f41d9d324c920359f5712b19bb5c4dd670a6f1a6fb51f544d53b03cd2',
   },
   {
     path: 'apps/server/api/test/integration/proactive-agent-production-turn.fixture.ts',
@@ -577,7 +577,7 @@ export const LEARNING_SOURCE_CONTRACT = Object.freeze({
     {
       path: 'apps/server/api/test/integration/content-learning/content-learning-runtime.fixture.ts',
       sha256:
-        '273da989e29dce37b1c54bcdb8fbd1b3fc7296660d5d3bce18616e5a51842b66',
+        '6c4883f6fe2226d340e467a9509bbe1f3422fb76a2700a2d9d80831a8a38aa76',
     },
     {
       path: 'apps/server/api/test/integration/content-learning/content-learning-runtime.integration.spec.ts',
@@ -603,6 +603,11 @@ export const LEARNING_SOURCE_CONTRACT = Object.freeze({
       path: 'apps/server/api/test/helpers/controller-owned-migration-database.ts',
       sha256:
         '0f69ff1cb157b97265f44dc5ee73c1d8fe45574ac03b979d90e2defe7ec24aa8',
+    },
+    {
+      path: 'apps/server/api/test/helpers/wait-for-blocked-session.ts',
+      sha256:
+        '12bce47cfb64f35e7d3cb5404ea24b1802a9df55a61788bf9d0501afcf7002fa',
     },
   ],
   suites: [
@@ -700,7 +705,7 @@ export function requireLearningSourceContract(
   );
   requireThat(
     Array.isArray(contract.sourceInputs) &&
-      contract.sourceInputs.length === 6 &&
+      contract.sourceInputs.length === 7 &&
       contract.sourceInputs.every(
         (entry, index) =>
           entry.path === LEARNING_SOURCE_CONTRACT.sourceInputs[index].path &&
@@ -1243,9 +1248,10 @@ export const REQUIRED = {
 };
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 export class AcceptanceError extends Error {
-  constructor(code) {
+  constructor(code, detail) {
     super(code);
     this.code = code;
+    this.detail = detail;
   }
 }
 function requireThat(condition, code) {
@@ -2724,7 +2730,19 @@ export async function verifyVisualRuntimeProbe(capture, cwd, env, imageId) {
     'VISUAL_RUNTIME_PREREQUISITE',
   );
 }
-async function captureCommand(executable, args, cwd, env, timeoutMs = 15000) {
+/** A failure names the command, never its arguments: those can hold values. */
+export async function captureCommand(
+  executable,
+  args,
+  cwd,
+  env,
+  timeoutMs = 15000,
+) {
+  const failure = (reason) =>
+    new AcceptanceError(
+      'PREPARATION_FAILED',
+      `${path.basename(executable)} ${reason}`,
+    );
   const child = spawn(executable, args, {
     cwd,
     env,
@@ -2734,7 +2752,9 @@ async function captureCommand(executable, args, cwd, env, timeoutMs = 15000) {
   activeGroups.add(child.pid);
   let output = '';
   let size = 0;
+  let timedOut = false;
   const timer = setTimeout(() => {
+    timedOut = true;
     try {
       process.kill(-child.pid, 'SIGKILL');
     } catch {}
@@ -2750,14 +2770,13 @@ async function captureCommand(executable, args, cwd, env, timeoutMs = 15000) {
       }
     });
     child.stderr.resume();
-    child.once('error', () =>
-      reject(new AcceptanceError('PREPARATION_FAILED')),
-    );
-    child.once('close', (code) => {
+    child.once('error', () => reject(failure('did not start')));
+    child.once('close', (code, signal) => {
       activeGroups.delete(child.pid);
       clearTimeout(timer);
-      if (code !== 0 || size > 16384)
-        reject(new AcceptanceError('PREPARATION_FAILED'));
+      if (timedOut) reject(failure(`timed out after ${timeoutMs}ms`));
+      else if (size > 16384) reject(failure('printed more than 16384 bytes'));
+      else if (code !== 0) reject(failure(`exited with ${code ?? signal}`));
       else resolve(output.trim());
     });
   });
@@ -2963,6 +2982,29 @@ export function postgresClientInvocation(containerId, psqlArgs, credentials) {
     ],
     env: { PGPASSWORD: credentials.password },
   };
+}
+/**
+ * Asks over TCP. While the image initialises, a temporary server answers on
+ * the Unix socket only, then stops: a socket check passes too early.
+ */
+export async function waitForPostgres(exec, attempts = 60, delayMs = 1000) {
+  for (let index = 0; index < attempts; index++) {
+    try {
+      await exec([
+        'pg_isready',
+        '-h',
+        '127.0.0.1',
+        '-U',
+        'genfeed',
+        '-d',
+        'test',
+      ]);
+      return;
+    } catch {
+      requireThat(index < attempts - 1, 'SERVICE_NOT_READY');
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+  }
 }
 async function persistIdentity(identity) {
   await atomicJson(path.join(identity.state, 'identity.json'), identity);
@@ -3811,6 +3853,9 @@ export async function stopVisualGroups(pids, { term, kill, deadline }) {
       process.kill(-pid, 0);
       return true;
     } catch (error) {
+      // macOS can report EPERM while the last group member exits.
+      // Keep the group pending until ESRCH proves absence or the budget expires.
+      if (error.code === 'EPERM') return true;
       if (error.code === 'ESRCH') return false;
       throw new AcceptanceError('TERMINATION_UNCONFIRMED');
     }
@@ -5465,28 +5510,14 @@ export async function execution(identity, env) {
         identity.resources[kind] = id;
         await persistIdentity(identity);
       }
-      for (let index = 0; index < 60; index++) {
-        try {
-          await capture(
-            'docker',
-            [
-              'exec',
-              identity.resources.postgres,
-              'pg_isready',
-              '-U',
-              'genfeed',
-              '-d',
-              'test',
-            ],
-            identity.repo,
-            privateEnv,
-          );
-          break;
-        } catch {
-          requireThat(index < 59, 'SERVICE_NOT_READY');
-          await new Promise((resolve) => setTimeout(resolve, 1000));
-        }
-      }
+      await waitForPostgres((args) =>
+        capture(
+          'docker',
+          ['exec', identity.resources.postgres, ...args],
+          identity.repo,
+          privateEnv,
+        ),
+      );
     } else if (identity.group !== 'visual-isolation') {
       identity.resources.postgres = serviceId(
         env.RUNTIME_ACCEPTANCE_POSTGRES_ID,
@@ -6518,6 +6549,8 @@ export async function execution(identity, env) {
         requireThat(library.cleanupConfirmed, 'VISUAL_CLEANUP_UNCONFIRMED');
       });
   } catch (error) {
+    if (error.detail)
+      process.stderr.write(`runtime-acceptance preparation: ${error.detail}\n`);
     failures.push({
       stage: 'preparation',
       code: error.code ?? 'PREPARATION_FAILED',

@@ -96,6 +96,8 @@ export interface OpenRouterMediaCompletionParams {
   prompt: string;
   media: OpenRouterNativeMediaInput;
   maxOutputTokens: number;
+  /** USD per million tokens. OpenRouter refuses the call above it. */
+  maxPrice?: OpenRouterProviderPreferences['max_price'];
   format: OpenRouterJsonSchemaSpec;
 }
 
@@ -116,6 +118,8 @@ export interface OpenRouterReasoningPreferences {
 }
 
 export interface OpenRouterChatCompletionParams {
+  /** Transport only. Never sent in the provider request body. */
+  signal?: AbortSignal;
   model: string;
   messages: OpenRouterMessage[];
   temperature?: number;

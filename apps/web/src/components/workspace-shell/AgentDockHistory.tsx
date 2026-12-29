@@ -14,7 +14,7 @@ export default function AgentDockHistory({
   const translate = useTranslations('common.agentDock');
   return (
     <div
-      className="flex min-h-0 flex-1 flex-col overflow-y-auto p-3"
+      className="scroll-fade-y flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pt-3"
       data-testid="agent-dock-history"
     >
       {isThreadListLoading ? (
@@ -31,7 +31,7 @@ export default function AgentDockHistory({
             <li key={thread.id}>
               <Button
                 aria-current={thread.id === activeThreadId ? 'true' : undefined}
-                className="h-auto min-h-10 w-full justify-start py-3 text-left aria-[current=true]:bg-hover"
+                className="h-auto min-h-10 w-full justify-start py-3 text-left"
                 data-testid={`agent-dock-thread-${thread.id}`}
                 onClick={() => onSelectThread?.(thread.id)}
                 size={ButtonSize.SM}

@@ -91,8 +91,8 @@ describe('video continuation execution preparation', () => {
     }
     return object;
   };
-  const run = () =>
-    service.enqueue(user, 'source', {
+  const run = (caller: AuthenticatedUser = user) =>
+    service.enqueue(caller, 'source', {
       duration: 8,
       model: 'google/veo-3.1',
       prompt: 'Continue forward',
@@ -304,6 +304,17 @@ describe('video continuation execution preparation', () => {
       expect(executions).toEqual([]);
     },
   );
+
+  it('keeps a key limited to some brands on videos of those brands', async () => {
+    await expect(
+      run({ ...user, allowedBrandIds: ['other'] }),
+    ).rejects.toThrow();
+    expect(executions).toEqual([]);
+
+    await expect(
+      run({ ...user, allowedBrandIds: ['brand'] }),
+    ).resolves.toMatchObject({ executionId: 'execution' });
+  });
 
   it('refuses bytes that change during probing without creating a frame or execution', async () => {
     onProbe = () => {

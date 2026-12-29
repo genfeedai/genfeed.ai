@@ -19,6 +19,11 @@ import {
 const HEYGEN_SPEECH_PATH = '/v3/models/audio/tts';
 export const HEYGEN_SPEECH_URL = `${HEYGEN_API_ORIGIN}${HEYGEN_SPEECH_PATH}`;
 
+/** Says a recording again in another instant voice, words and timing kept. */
+export const HEYGEN_VOICE_CHANGE_URL = `${HEYGEN_API_ORIGIN}/v3/models/audio/sts`;
+/** HeyGen: "Conversion can take 150 seconds", and to wait at least 160. */
+export const HEYGEN_VOICE_CHANGE_TIMEOUT_MS = 180_000;
+
 /**
  * The only model id we send. The pricing page also lists a `heygen-voice-1-turbo`
  * id that the API reference never mentions, so it is not offered.
@@ -76,12 +81,16 @@ export function buildHeyGenSpeechBody(
     (!Number.isFinite(boost) || boost < 0 || boost > 1)
   )
     throw new Error('HeyGen Voice expressiveness must be between 0 and 1.');
+  const { speed } = input;
+  if (speed !== undefined && !(speed >= 0.75 && speed <= 1.25))
+    throw new Error('HeyGen Voice speed must be between 0.75 and 1.25.');
   return {
     model: HEYGEN_SPEECH_MODEL_ID,
     text: input.text,
     voice_id: voiceId,
     ...(language ? { language } : {}),
     ...(boost === undefined ? {} : { expressiveness_boost: boost }),
+    ...(speed === undefined ? {} : { speed }),
   };
 }
 

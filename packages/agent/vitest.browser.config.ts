@@ -15,7 +15,10 @@ const CLIENT_SERIALIZERS_MOCK = path.resolve(
 export default defineConfig({
   plugins: [tailwindcss()],
   define: { 'process.env': JSON.stringify({ NODE_ENV: 'test' }) },
-  optimizeDeps: { include: ['next/link'] },
+  // A package Vite first meets mid-run reloads the page and fails the test.
+  optimizeDeps: {
+    include: ['next/dynamic', 'next/link'],
+  },
   resolve: {
     alias: [
       {
@@ -156,6 +159,10 @@ export default defineConfig({
       {
         find: /^@genfeedai\/serializers$/,
         replacement: path.resolve(__dirname, '../serializers/src/index.ts'),
+      },
+      {
+        find: /^@genfeedai\/serializers\/(.*)$/,
+        replacement: path.resolve(__dirname, '../serializers/src/$1'),
       },
       {
         find: /^@serializers\/(.*)$/,

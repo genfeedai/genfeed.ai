@@ -4,9 +4,15 @@ import { brandAvailabilityWhere } from '@api/collections/personas/utils/persona-
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { ValidationException } from '@api/exceptions/validation.exception';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { uniqueViolation } from '@api/shared/testing/unique-violation.fixture';
 import { PersonaAvailabilityMode } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
 import { LoggerService } from '@libs/logger/logger.service';
+import {
+  getBrandLimit,
+  getFullBrandLimit,
+  runWithBrandLimit,
+} from '@libs/prisma/brand-limit.context';
 import { ForbiddenException } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 
@@ -38,6 +44,7 @@ describe('PersonasService', () => {
       findMany: ReturnType<typeof vi.fn>;
     };
     libraryElement: { findMany: ReturnType<typeof vi.fn> };
+    libraryElementReference: { findMany: ReturnType<typeof vi.fn> };
     member: { findFirst: ReturnType<typeof vi.fn> };
     persona: {
       create: ReturnType<typeof vi.fn>;
@@ -69,6 +76,7 @@ describe('PersonasService', () => {
         findMany: vi.fn().mockResolvedValue([]),
       },
       libraryElement: { findMany: vi.fn().mockResolvedValue([]) },
+      libraryElementReference: { findMany: vi.fn().mockResolvedValue([]) },
       member: { findFirst: vi.fn() },
       persona: {
         create: vi.fn(),
@@ -113,13 +121,9 @@ describe('PersonasService', () => {
   });
 
   it('maps a unique-handle Prisma conflict to a validation error', async () => {
-    prisma.persona.create.mockRejectedValue({
-      code: 'P2002',
-      meta: {
-        constraint: 'personas_org_brand_handle_live_key',
-        target: ['handle'],
-      },
-    });
+    prisma.persona.create.mockRejectedValue(
+      uniqueViolation('personas_org_brand_handle_live_key'),
+    );
 
     await expect(
       service.create({
@@ -233,6 +237,7 @@ describe('PersonasService', () => {
         organizationId: 'org-1',
       }),
     ).resolves.toEqual({
+      characters: [{ handle: 'anna', ingredientIds: ['character-1'] }],
       resolvedIngredientIds: ['character-1'],
       unresolvedHandles: [],
     });
@@ -253,6 +258,7 @@ describe('PersonasService', () => {
       {
         avatarIngredientId: 'bob-1',
         handle: 'bob',
+        id: 'persona-bob',
         references: [
           {
             ingredient: { isDeleted: false },
@@ -269,6 +275,7 @@ describe('PersonasService', () => {
       {
         avatarIngredientId: 'anna-1',
         handle: 'anna',
+        id: 'persona-anna',
         references: [
           {
             ingredient: { isDeleted: false },
@@ -290,6 +297,7 @@ describe('PersonasService', () => {
       {
         avatarIngredientId: 'legacy',
         handle: 'cleo',
+        id: 'persona-cleo',
         references: [],
       },
     ]);
@@ -298,6 +306,7 @@ describe('PersonasService', () => {
         persona: {
           avatarIngredientId: 'dan-1',
           handle: 'dan',
+          id: 'persona-dan',
           references: [
             {
               ingredient: { isDeleted: false },
@@ -321,6 +330,12 @@ describe('PersonasService', () => {
         organizationId: 'org-1',
       }),
     ).resolves.toEqual({
+      characters: [
+        { handle: 'anna', ingredientIds: ['anna-1', 'shared'] },
+        { handle: 'bob', ingredientIds: ['bob-1', 'bob-2'] },
+        { handle: 'dan', ingredientIds: ['dan-1', 'shared'] },
+        { handle: 'cleo', ingredientIds: ['legacy'] },
+      ],
       resolvedIngredientIds: [
         'anna-1',
         'shared',
@@ -355,6 +370,7 @@ describe('PersonasService', () => {
         organizationId: 'org-1',
       }),
     ).resolves.toEqual({
+      characters: [],
       resolvedIngredientIds: [],
       unresolvedHandles: ['anna'],
     });
@@ -372,6 +388,7 @@ describe('PersonasService', () => {
         organizationId: 'org-1',
       }),
     ).resolves.toEqual({
+      characters: [],
       resolvedIngredientIds: [],
       unresolvedHandles: ['blank', 'ghost'],
     });
@@ -595,6 +612,39 @@ describe('PersonasService', () => {
         }),
       );
       expect(update).not.toHaveBeenCalled();
+    });
+
+    it('checks a renamed character against the sharing saved just before the lock', async () => {
+      const character = {
+        availabilityMode: PersonaAvailabilityMode.OWNING_BRAND,
+        availableBrandIds: [] as string[],
+        brandId: 'brand-a',
+        organizationId: orgId,
+      };
+      prisma.persona.findFirst.mockImplementation(async () => ({
+        ...character,
+      }));
+      prisma.$queryRaw.mockImplementation(async () => {
+        character.availabilityMode = PersonaAvailabilityMode.ALL_BRANDS;
+        return [];
+      });
+      prisma.persona.findMany.mockResolvedValue([
+        {
+          availabilityMode: PersonaAvailabilityMode.OWNING_BRAND,
+          availableBrandIds: [],
+          brandId: 'brand-b',
+          label: 'Ben',
+        },
+      ]);
+      prisma.brand.findMany.mockResolvedValue([
+        { id: 'brand-a', label: 'Personal' },
+        { id: 'brand-b', label: 'Podcast' },
+      ]);
+
+      await expect(
+        service.patch('persona-1', { handle: 'Ben', organizationId: orgId }),
+      ).rejects.toThrow(ValidationException);
+      expect(prisma.persona.update).not.toHaveBeenCalled();
     });
 
     it('refuses a handle change that carries no organization', async () => {
@@ -981,6 +1031,65 @@ describe('PersonasService', () => {
       expect(shared).toHaveLength(1);
     });
 
+    describe('for a member with some brands', () => {
+      const asMember = <T>(work: () => Promise<T>) =>
+        runWithBrandLimit(['brand-b'], work, orgId);
+      /** A query run under the limit finds nothing of brand A. */
+      const unlessLimited = (row: Record<string, unknown>) => async () =>
+        getBrandLimit() ? [] : [row];
+      const hidden = {
+        availabilityMode: PersonaAvailabilityMode.ALL_BRANDS,
+        availableBrandIds: [],
+        avatarIngredientId: 'img-1',
+        brandId: 'brand-a',
+        id: 'persona-1',
+        ingredients: [],
+        label: 'Anna',
+      };
+
+      it('says a handle is taken without naming the brand or the holder', async () => {
+        prisma.persona.findMany.mockImplementation(unlessLimited(hidden));
+        prisma.brand.findMany.mockImplementation(
+          unlessLimited({ id: 'brand-b', label: 'Podcast' }),
+        );
+
+        const failure = await asMember(() =>
+          service.assertNoHandleCollision({
+            availability: {
+              availabilityMode: PersonaAvailabilityMode.OWNING_BRAND,
+              availableBrandIds: [],
+            },
+            handle: 'anna',
+            organizationId: orgId,
+            owningBrandId: 'brand-b',
+          }),
+        ).catch((error: unknown) => error);
+
+        expect((failure as ValidationException).getResponse()).toMatchObject({
+          detail: 'The handle @anna is already taken',
+        });
+      });
+
+      it('lets the request use the pictures the check allowed', async () => {
+        prisma.persona.findMany.mockImplementation(unlessLimited(hidden));
+        prisma.libraryElementReference.findMany.mockResolvedValue([
+          { ingredientId: 'img-2' },
+        ]);
+
+        const admitted = await asMember(async () => {
+          await service.resolveCharacterReferences({
+            brandId: 'brand-b',
+            ingredientIds: ['img-1', 'img-2', 'img-3'],
+            organizationId: orgId,
+            path: 'image',
+          });
+          return getFullBrandLimit()?.admittedImageIds;
+        });
+
+        expect(admitted).toEqual(new Set(['img-1', 'img-2']));
+      });
+    });
+
     describe('resolveCharacterReferences', () => {
       const avatarRow = (overrides: Record<string, unknown>) => ({
         availabilityMode: PersonaAvailabilityMode.OWNING_BRAND,
@@ -1007,6 +1116,29 @@ describe('PersonasService', () => {
           organizationId: orgId,
           path: 'video',
         });
+
+      it('admits a picture of a Library element without linking a character', async () => {
+        prisma.libraryElementReference.findMany.mockResolvedValue([
+          { ingredientId: 'img-2' },
+        ]);
+
+        const admission = await admit(['img-2', 'img-3']);
+
+        expect(admission.availableAvatarIds).toEqual(new Set(['img-2']));
+        expect(admission.personaId).toBeNull();
+      });
+
+      it('admits no picture of an element for a key limited to some brands', async () => {
+        prisma.libraryElementReference.findMany.mockResolvedValue([
+          { ingredientId: 'img-2' },
+        ]);
+
+        const admission = await runWithBrandLimit(['brand-a', 'brand-b'], () =>
+          admit(['img-2']),
+        );
+
+        expect(admission.availableAvatarIds).toEqual(new Set());
+      });
 
       it('returns no character for ordinary references with one indexed query', async () => {
         prisma.persona.findMany.mockResolvedValue([]);
@@ -1152,6 +1284,7 @@ describe('PersonasService', () => {
             organizationId: orgId,
           }),
         ).resolves.toEqual({
+          characters: [],
           resolvedIngredientIds: [],
           unresolvedHandles: ['anna'],
         });
@@ -1307,7 +1440,13 @@ describe('PersonasService', () => {
       it('resolves a granted handle to its reference image', async () => {
         prisma.persona.findMany.mockResolvedValue([]);
         grantReads.findHandleGrants.mockResolvedValue([
-          { persona: { avatarIngredientId: 'avatar-g', handle: 'Anna' } },
+          {
+            persona: {
+              avatarIngredientId: 'avatar-g',
+              handle: 'Anna',
+              id: 'persona-g',
+            },
+          },
         ]);
 
         await expect(
@@ -1317,6 +1456,7 @@ describe('PersonasService', () => {
             organizationId: orgId,
           }),
         ).resolves.toEqual({
+          characters: [{ handle: 'anna', ingredientIds: ['avatar-g'] }],
           resolvedIngredientIds: ['avatar-g'],
           unresolvedHandles: [],
         });
@@ -1389,13 +1529,19 @@ describe('PersonasService', () => {
 
       it('rejects a handle that collides with a library element in the same brand', async () => {
         prisma.persona.findMany.mockResolvedValue([]);
-        prisma.libraryElement.findMany.mockResolvedValue([
-          {
-            availabilityMode: PersonaAvailabilityMode.OWNING_BRAND,
-            availableBrandIds: [],
-            brandId: 'brand-b',
-          },
-        ]);
+        const element = {
+          availabilityMode: PersonaAvailabilityMode.OWNING_BRAND,
+          availableBrandIds: [],
+          brandId: 'brand-b',
+          label: 'Paris loft',
+        };
+        prisma.libraryElement.findMany.mockImplementation(
+          async ({ select }: { select: Record<string, boolean> }) => [
+            Object.fromEntries(
+              Object.entries(element).filter(([column]) => select[column]),
+            ),
+          ],
+        );
         prisma.brand.findMany.mockResolvedValue([
           { id: 'brand-b', label: 'Podcast' },
         ]);
@@ -1414,9 +1560,11 @@ describe('PersonasService', () => {
           .catch((error: unknown) => error);
 
         expect(failure).toBeInstanceOf(ValidationException);
-        expect(
-          JSON.stringify((failure as ValidationException).getResponse()),
-        ).toContain('already exists in Podcast');
+        expect((failure as ValidationException).getResponse()).toMatchObject({
+          detail: expect.stringContaining(
+            'already exists in Podcast: "Paris loft"',
+          ),
+        });
       });
 
       it('lets an element keep its own handle when it is excluded', async () => {
@@ -1455,14 +1603,15 @@ describe('PersonasService', () => {
           {
             availabilityMode: PersonaAvailabilityMode.ALL_BRANDS,
             availableBrandIds: [],
+            persona: { label: 'Anna from the agency' },
           },
         ]);
         prisma.brand.findMany.mockResolvedValue([
           { id: 'brand-b', label: 'Podcast' },
         ]);
 
-        await expect(
-          service.assertNoHandleCollision({
+        const failure = await service
+          .assertNoHandleCollision({
             availability: {
               availabilityMode: PersonaAvailabilityMode.OWNING_BRAND,
               availableBrandIds: [],
@@ -1471,8 +1620,13 @@ describe('PersonasService', () => {
             handle: 'anna',
             organizationId: orgId,
             owningBrandId: 'brand-b',
-          }),
-        ).rejects.toBeInstanceOf(ValidationException);
+          })
+          .catch((error: unknown) => error);
+
+        expect(failure).toBeInstanceOf(ValidationException);
+        expect((failure as ValidationException).getResponse()).toMatchObject({
+          detail: expect.stringContaining('"Anna from the agency"'),
+        });
       });
     });
 
@@ -1507,6 +1661,7 @@ describe('PersonasService', () => {
       });
 
       expect(mentions[0]).toMatchObject({
+        availabilityMode: PersonaAvailabilityMode.ALL_BRANDS,
         availableBrandCount: 3,
         // No reference rows yet: the avatar is the only reference.
         avatarIngredientId: 'img-1',
@@ -1592,6 +1747,9 @@ describe('PersonasService', () => {
 
     it('summarizes brand counts for shared characters', async () => {
       prisma.brand.count.mockResolvedValue(4);
+      prisma.brand.findMany.mockResolvedValue([
+        { id: ownedPersona.brandId, label: 'Podcast' },
+      ]);
 
       const docs = await service.withAvailabilitySummary(
         [
@@ -1619,8 +1777,36 @@ describe('PersonasService', () => {
         [true, 2],
         [false, 1],
       ]);
-      expect(docs[1]?.owningBrandName).toBe('Personal');
+      expect(docs.map((doc) => doc.owningBrandName)).toEqual([
+        'Podcast',
+        'Personal',
+        'Podcast',
+      ]);
       expect(prisma.brand.count).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it('applies the list search to granted characters too', async () => {
+    const grants = ['Ben', 'Anna'].map((label) => ({
+      availabilityMode: PersonaAvailabilityMode.ALL_BRANDS,
+      availableBrandIds: [],
+      ownerOrganization: { label: 'Studio' },
+      persona: { id: label, label },
+    }));
+    grantReads.listForBrand.mockImplementation(
+      async ({ search }: { search?: string }) =>
+        grants.filter(({ persona }) => !search || persona.label === search),
+    );
+
+    const page = await service.findAll(
+      {
+        grantedSearch: 'Ben',
+        grantedToBrandId: 'brand-a',
+        where: { organizationId: testId('org') },
+      },
+      { page: 1, pagination: false },
+    );
+
+    expect(page.docs.map((doc) => doc.label)).toEqual(['Ben']);
   });
 });

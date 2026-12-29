@@ -32,11 +32,6 @@ const IMAGE_JOB_CONFIGS: Partial<Record<JobType, JobConfig>> = {
     defaultPriority: JOB_PRIORITY.NORMAL,
     delay: 2000,
   },
-  [JOB_TYPES.RESIZE_IMAGE]: {
-    attempts: 3,
-    defaultPriority: JOB_PRIORITY.NORMAL,
-    delay: 2000,
-  },
 };
 
 @Injectable()
@@ -64,9 +59,5 @@ export class ImageQueueService extends BaseQueueService<ImageJobData> {
 
   async addPortraitBlurJob(data: ImageJobData): Promise<Job<ImageJobData>> {
     return this.addJob(JOB_TYPES.PORTRAIT_BLUR, data, 'portrait blur');
-  }
-
-  async addResizeImageJob(data: ImageJobData): Promise<Job<ImageJobData>> {
-    return this.addJob(JOB_TYPES.RESIZE_IMAGE, data, 'resize image');
   }
 }

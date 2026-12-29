@@ -5,10 +5,12 @@
  * weighted on X, graphemes on Bluesky, code points elsewhere), so validation,
  * the preview and the publisher agree.
  *
- * `maxLength` is the standard length a channel counts against. A channel whose
- * limit depends on the connected account (X long posts need Premium) also
- * declares `extendedMaxLength`. A caption between the two is a warning and the
- * provider decides; only a caption past the ceiling is an error.
+ * `maxLength` is the standard length of a channel. A channel whose limit
+ * depends on the connected account (X long posts need Premium) also declares
+ * `extendedMaxLength`: a stand-alone post may run up to it and has no length
+ * target, while a thread post or reply keeps `maxLength`. Only a caption past
+ * the ceiling is an error. A warning is given only when the account is known
+ * to have no long posts; the provider has the last word.
  */
 import type { ChannelValidationIssue } from './channel-setting-validation.contract';
 import { measurePlatformText } from './platform-text-length.contract';
@@ -47,25 +49,42 @@ interface CaptionRuleChannel {
 /** The slice of a target's settings the caption rules read. */
 interface CaptionRuleInput {
   caption?: string | null;
+  /** What the channel says about the connected account; unset when unknown. */
+  hasLongPosts?: boolean;
 }
+
+/** X caption lengths: replies and thread posts keep `maxLength`. */
+export const X_CAPTION_LIMITS = {
+  extendedMaxLength: 25_000,
+  maxLength: 280,
+  required: true,
+};
 
 /** The longest caption a channel accepts: its extended ceiling, else its limit. */
 export function getCaptionCeiling(caption: CaptionLimits): number {
   return caption.extendedMaxLength ?? caption.maxLength;
 }
 
+/** True when a stand-alone post may run past the standard length (X). */
+export function hasOpenCaptionLength(caption: CaptionLimits): boolean {
+  return getCaptionCeiling(caption) > caption.maxLength;
+}
+
 /**
- * The length rule a model prompt gives for a caption, as a clause to follow
- * "must". A channel with an extended ceiling names the standard length and
- * allows a longer post only when the brief or the brand voice asks for one, so
- * the ceiling never becomes the target.
+ * How long a stand-alone post should be on such a channel. No number: the
+ * ceiling must never become the target, and neither must the standard length.
+ */
+export const OPEN_POST_LENGTH =
+  'whatever length the idea needs (a long post is fine when it earns it; never pad)';
+
+/**
+ * The length rule a model prompt gives for a stand-alone caption, as a clause
+ * to follow "must".
  */
 export function describeCaptionLengthRule(caption: CaptionLimits): string {
-  const ceiling = getCaptionCeiling(caption);
-  if (ceiling <= caption.maxLength) {
-    return `stay within ${caption.maxLength} characters`;
-  }
-  return `stay within ${caption.maxLength} characters unless the brief or the brand voice asks for a longer post (never more than ${ceiling} characters)`;
+  return hasOpenCaptionLength(caption)
+    ? `run to ${OPEN_POST_LENGTH}, following any length the brief or the brand voice asks for`
+    : `stay within ${caption.maxLength} characters`;
 }
 
 export function validateCaption(
@@ -106,13 +125,13 @@ export function collectCaptionWarnings(
   const caption = input.caption ?? '';
   const { extendedMaxLength, maxHashtags, maxLength } = capability.caption;
 
-  if (extendedMaxLength !== undefined) {
+  if (input.hasLongPosts === false && extendedMaxLength !== undefined) {
     const captionLength = measurePlatformText(caption, capability.platform);
     if (captionLength > maxLength && captionLength <= extendedMaxLength) {
       warnings.push({
         code: 'channel_target.caption_over_standard_length',
         field: 'caption',
-        message: `${capability.label} caption is ${captionLength} characters. Posts over ${maxLength} need an account with long posts enabled, otherwise ${capability.label} refuses them.`,
+        message: `This ${capability.label} account does not have long posts, so ${capability.label} will probably refuse this post of ${captionLength} characters.`,
         severity: 'warning',
       });
     }

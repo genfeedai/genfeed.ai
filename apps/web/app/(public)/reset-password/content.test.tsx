@@ -74,7 +74,7 @@ describe('ResetPasswordContent', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        'This password reset link is missing a token. Request a new link to continue.',
+        'This password reset link is incomplete. Request a new link to continue.',
       ),
     ).toBeVisible();
     expect(

@@ -11,6 +11,8 @@ import type {
 } from '@genfeedai/contracts/desktop';
 import type { IAgentExternalTurnInput } from '@genfeedai/contracts/interfaces/ai/agent-external-turn.interface';
 import { LocalControlPlaneServer } from '@genfeedai/local-server';
+import type { AcpPermissionBroker } from './acp/acp-permission-broker';
+import type { LocalAgentProviderAdapter } from './acp/local-agent-provider.adapter';
 import { DESKTOP_CLI_AGENT_RUNTIMES } from './cli-agent-runtime.constants';
 import {
   classifyDesktopCliAgentFailure,
@@ -18,6 +20,9 @@ import {
   DesktopCliAgentRuntimeService,
   parseDesktopCliAgentTurnRequest,
 } from './cli-agent-runtime.service';
+import { DesktopCloudResponseError } from './cloud.service';
+
+const HELD = { isHeld: true, isStopRequested: false };
 
 const TOKEN = 'gf_live_desktop_secret_key';
 
@@ -107,6 +112,7 @@ describe('DesktopCliAgentRuntimeService', () => {
     new DesktopCliAgentRuntimeService({
       localControlPlane,
       cloud,
+      getDevice: async () => ({ deviceName: 'Mac', installKey: 'install-1' }),
       getMcpEndpoint: () => 'https://mcp.genfeed.ai/mcp',
       getSessionToken: () => session,
       killProcessTree: (target) => {
@@ -152,7 +158,12 @@ describe('DesktopCliAgentRuntimeService', () => {
       },
       created: [],
       getAgentThread: async (threadId) => thread({ id: threadId }),
+      getAgentThreadMessages: async () => [],
       getLocalTurnCards: async () => [],
+      releaseLocalTurn: async () => undefined,
+      renewLocalTurn: async () => HELD,
+      sendLocalTurnBatch: async () => HELD,
+      startLocalTurn: async () => ({ deviceId: 'device-1', fence: 1 }),
     };
   });
 
@@ -189,6 +200,89 @@ describe('DesktopCliAgentRuntimeService', () => {
     await new Promise((resolve) => setImmediate(resolve));
     expect(appended).toEqual([]);
     expect(events.some((item) => item.event.type === 'completed')).toBe(false);
+  });
+
+  it('never starts a capability probe when disposed during adapter detection', async () => {
+    const adapter = Promise.withResolvers<LocalAgentProviderAdapter>();
+    const detecting = Promise.withResolvers<void>();
+    const service = createService({
+      resolveAdapter: () => {
+        detecting.resolve();
+        return adapter.promise;
+      },
+    });
+    const discovery = service.listCapabilities('local/opencode-cli');
+    const outcome = discovery.then(
+      () => 'listed',
+      (error: Error) => error.message,
+    );
+    await detecting.promise;
+
+    service.dispose();
+    adapter.resolve({ transport: 'acp' } as LocalAgentProviderAdapter);
+
+    expect(await outcome).toBe('Session changed.');
+    expect(spawnCalls).toEqual([]);
+  });
+
+  it('stops the running probe and starts no further one when disposed', async () => {
+    for (const command of ['opencode', 'claude', 'codex'] as const) {
+      const probes: Array<{ child: FakeChild; command: string }> = [];
+      const service = createService({
+        spawnProcess: (spawnedCommand) => {
+          const probe = new FakeChild();
+          probes.push({ child: probe, command: spawnedCommand });
+          if (spawnedCommand !== command) {
+            probe.close(1);
+          }
+          return probe as unknown as ChildProcess;
+        },
+      });
+      const outcome = service.listCapabilities().then(
+        () => 'listed',
+        (error: Error) => error.message,
+      );
+      await waitFor(() => probes.at(-1)?.command === command);
+      const startedBeforeDispose = probes.length;
+
+      service.dispose();
+
+      expect(await outcome).toBe('Session changed.');
+      expect(probes.at(-1)?.child.killedWith).toEqual(['tree']);
+      expect(probes).toHaveLength(startedBeforeDispose);
+    }
+  });
+
+  it('discovers capabilities again after a dispose', async () => {
+    const probes: FakeChild[] = [];
+    const service = createService({
+      spawnProcess: () => {
+        const probe = new FakeChild();
+        probes.push(probe);
+        return probe as unknown as ChildProcess;
+      },
+    });
+    const stopped = service
+      .listCapabilities('local/codex-cli')
+      .catch(() => null);
+    await waitFor(() => probes.length === 1);
+    service.dispose();
+
+    const listed = service.listCapabilities('local/codex-cli');
+    await waitFor(() => probes.length === 2);
+    probes[1]?.emitLines([
+      {
+        models: [
+          { display_name: 'Astra', slug: 'gpt-6.3-astra', visibility: 'list' },
+        ],
+      },
+    ]);
+    probes[1]?.close(0);
+
+    expect((await listed)[0]?.models).toEqual([
+      { id: 'gpt-6.3-astra', label: 'Astra' },
+    ]);
+    expect(await stopped).toBeNull();
   });
 
   it('runs a Claude turn, streams events, and saves it to the Genfeed thread', async () => {
@@ -245,7 +339,13 @@ describe('DesktopCliAgentRuntimeService', () => {
       {
         type: 'user',
         message: {
-          content: [{ type: 'tool_result', tool_use_id: 't1', content: 'ok' }],
+          content: [
+            {
+              type: 'tool_result',
+              tool_use_id: 't1',
+              content: `read /Users/ada/notes.md with ${TOKEN}`,
+            },
+          ],
         },
       },
       {
@@ -269,7 +369,7 @@ describe('DesktopCliAgentRuntimeService', () => {
       localControlPlane
         .getEphemeralOutput('turn-12345678')
         .map((chunk) => chunk.text),
-    ).toContain('ok');
+    ).toContain('read /Users/ada/notes.md with [redacted]');
     expect(child.stdinText).toBe('Write a launch post');
     expect(events.every((item) => item.turnId === 'turn-12345678')).toBe(true);
     expect(events.map((item) => item.event.type)).toEqual([
@@ -295,7 +395,7 @@ describe('DesktopCliAgentRuntimeService', () => {
             {
               argsSummary: '{"brandId":"brand-1"}',
               name: 'get_brand_context',
-              resultSummary: 'ok',
+              resultSummary: 'read ~/notes.md with [redacted]',
               status: 'completed',
             },
           ],
@@ -830,6 +930,16 @@ describe('DesktopCliAgentRuntimeService', () => {
       },
       (event) => events.push(event),
     );
+    child.emitLines([
+      {
+        message: { content: [{ text: 'First half', type: 'text' }] },
+        session_id: 'sess-1',
+        type: 'assistant',
+      },
+    ]);
+    await waitFor(() =>
+      events.some(({ event }) => event.type === 'text-delta'),
+    );
 
     service.cancelTurn('turn-cancel12');
 
@@ -840,6 +950,468 @@ describe('DesktopCliAgentRuntimeService', () => {
       message: 'Stopped.',
       type: 'error',
     });
+    await waitFor(() => appended.length === 1);
+    expect(appended[0]).toMatchObject({
+      input: {
+        assistantMessage: 'First half',
+        outcome: 'stopped',
+        turnId: 'turn-cancel12',
+        userMessage: 'Long task',
+      },
+      threadId: 'thread-1',
+    });
+  });
+
+  describe('the hold on the thread (#14336)', () => {
+    let releases: number[];
+
+    beforeEach(() => {
+      releases = [];
+      cloud.startLocalTurn = async () => ({ deviceId: 'device-1', fence: 7 });
+      cloud.releaseLocalTurn = async (_threadId, _turnId, fence) => {
+        releases.push(fence);
+      };
+    });
+
+    const startTurn = (service: DesktopCliAgentRuntimeService) =>
+      service.startTurn(
+        {
+          prompt: 'Draft',
+          runtimeKey: 'local/claude-cli',
+          threadId: 'thread-1',
+          turnId: 'turn-hold1',
+        },
+        (event) => events.push(event),
+      );
+    const reply = () => {
+      child.emitLines([
+        { result: 'Done', session_id: 'sess-2', type: 'result' },
+      ]);
+      child.close(0);
+    };
+
+    const refuseOtherComputer = () => {
+      const asked: Array<boolean | undefined> = [];
+      cloud.startLocalTurn = async (_threadId, { isContinuedHere }) => {
+        asked.push(isContinuedHere);
+        if (isContinuedHere) return { deviceId: 'device-1', fence: 8 };
+        throw new DesktopCloudResponseError(
+          409,
+          'Conflict',
+          'agent_thread_on_other_computer',
+        );
+      };
+      return asked;
+    };
+
+    it('moves a thread here from another computer once the member agrees', async () => {
+      const asked = refuseOtherComputer();
+      await startTurn(createService({ confirmContinueHere: async () => true }));
+
+      expect(asked).toEqual([undefined, true]);
+      expect(spawnCalls).toHaveLength(1);
+      reply();
+      await waitForTerminalEvent();
+      expect(appended[0]?.input.fence).toBe(8);
+    });
+
+    it('leaves a thread on the other computer when the member declines', async () => {
+      const asked = refuseOtherComputer();
+
+      await expect(
+        startTurn(createService({ confirmContinueHere: async () => false })),
+      ).rejects.toThrow('stays on the other computer');
+      expect(asked).toEqual([undefined]);
+      expect(spawnCalls).toEqual([]);
+    });
+
+    it('starts a new session with the saved messages after a cloud reply', async () => {
+      const runtime = {
+        deviceId: 'device-1',
+        runtimeKey: 'local/claude-cli',
+        sessionId: 'sess-1',
+        updatedAt: '2026-12-23T10:00:00.000Z',
+      } as const;
+      cloud.getAgentThread = async () => thread({ externalRuntime: runtime });
+      const local = {
+        content: 'Local reply',
+        role: 'assistant',
+        sessionId: 'sess-1',
+      } as const;
+      cloud.getAgentThreadMessages = async () => [
+        local,
+        { content: 'Cloud reply', role: 'assistant', sessionId: null },
+      ];
+      await startTurn(createService());
+
+      expect(spawnCalls[0]?.args).not.toContain('--resume');
+      expect(child.stdinText).toContain('Local reply');
+      expect(child.stdinText).toContain('Cloud reply');
+      expect(child.stdinText.endsWith('\n\nDraft')).toBe(true);
+      expect(spawnCalls[0]?.args.join(' ')).not.toContain('Cloud reply');
+      reply();
+      await waitForTerminalEvent();
+      expect(appended[0]?.input.userMessage).toBe('Draft');
+    });
+
+    it('resumes its session while nothing was said since', async () => {
+      cloud.getAgentThread = async () =>
+        thread({
+          externalRuntime: {
+            deviceId: 'device-1',
+            runtimeKey: 'local/claude-cli',
+            sessionId: 'sess-1',
+            updatedAt: '2026-12-23T10:00:00.000Z',
+          },
+        });
+      cloud.getAgentThreadMessages = async () => [
+        { content: 'Local reply', role: 'assistant', sessionId: 'sess-1' },
+      ];
+      await startTurn(createService());
+
+      expect(spawnCalls[0]?.args).toContain('--resume');
+      expect(child.stdinText).toBe('Draft');
+      reply();
+      await waitForTerminalEvent();
+    });
+
+    it('starts nothing when another place runs the thread', async () => {
+      cloud.startLocalTurn = async () => {
+        throw new DesktopCloudResponseError(409, 'Conflict');
+      };
+
+      await expect(startTurn(createService())).rejects.toThrow(
+        'running somewhere else',
+      );
+      expect(spawnCalls).toEqual([]);
+    });
+
+    it('never spawns when access ends during launch preparation', async () => {
+      cloud.renewLocalTurn = async () => {
+        throw new DesktopCloudResponseError(403, 'Denied');
+      };
+      cloud.getAgentThreadMessages = async () => {
+        await Bun.sleep(40);
+        return [];
+      };
+      const service = createService({ holdRenewMs: 5 });
+      try {
+        await startTurn(service);
+        expect(spawnCalls).toEqual([]);
+        expect(turnError()?.code).toBe('cancelled');
+      } finally {
+        service.dispose();
+      }
+    });
+
+    it('stops a running child on a denied live batch', async () => {
+      cloud.sendLocalTurnBatch = async () => {
+        throw new DesktopCloudResponseError(403, 'Denied');
+      };
+      const service = createService();
+      try {
+        await startTurn(service);
+        await waitForTerminalEvent();
+        expect(child.killedWith).toEqual(['tree']);
+        await Bun.sleep(20);
+        expect(appended).toEqual([]);
+      } finally {
+        service.dispose();
+      }
+    });
+
+    const askPermission = async (service: DesktopCliAgentRuntimeService) => {
+      const broker = Reflect.get(
+        service,
+        'permissionBroker',
+      ) as AcpPermissionBroker;
+      await startTurn(service);
+      let requestId = '';
+      const pending = broker.requestPermission({
+        emitRequest: (event) => {
+          requestId = event.requestId;
+        },
+        permissionParams: {
+          options: [{ kind: 'allow_once', name: 'Allow', optionId: 'allow' }],
+          toolCall: { kind: 'execute', title: 'Run tests', toolCallId: 'tool' },
+        },
+        redactSecrets: (text) => text,
+        threadId: 'thread-1',
+        turnId: 'turn-hold1',
+        workspaceRoot: null,
+      });
+      return { pending, requestId };
+    };
+
+    it('cancels the pending permission when its live access check fails', async () => {
+      const service = createService();
+      const { pending, requestId } = await askPermission(service);
+      cloud.renewLocalTurn = async () => {
+        throw new DesktopCloudResponseError(403, 'Denied');
+      };
+      try {
+        expect(
+          await service.respondPermission({
+            decision: 'allow-once',
+            requestId,
+            turnId: 'turn-hold1',
+          }),
+        ).toBe('expired');
+        expect(await pending).toEqual({ outcome: { outcome: 'cancelled' } });
+        expect(child.killedWith).toEqual(['tree']);
+      } finally {
+        service.dispose();
+      }
+    });
+
+    it('keeps a permission pending through a transient error until a fresh renewal succeeds', async () => {
+      const service = createService({ holdRenewMs: 50 });
+      const { pending, requestId } = await askPermission(service);
+      let offline = true;
+      cloud.renewLocalTurn = async () => {
+        if (offline) {
+          offline = false;
+          throw new TypeError('Connection interrupted');
+        }
+        return HELD;
+      };
+      try {
+        expect(
+          await service.respondPermission({
+            decision: 'allow-once',
+            requestId,
+            turnId: 'turn-hold1',
+          }),
+        ).toBe('allowed-once');
+        expect(await pending).toEqual({
+          outcome: { outcome: 'selected', optionId: 'allow' },
+        });
+      } finally {
+        service.dispose();
+      }
+    });
+
+    it('ends the renderer turn when access is lost while the final live batch drains', async () => {
+      const batch = Promise.withResolvers<typeof HELD>();
+      let sending = false;
+      cloud.sendLocalTurnBatch = async () => {
+        sending = true;
+        return batch.promise;
+      };
+      const service = createService();
+      try {
+        await startTurn(service);
+        await waitFor(() => sending);
+        reply();
+        await waitFor(() => !service.hasActiveTurns());
+        batch.reject(new DesktopCloudResponseError(403, 'Denied'));
+        await waitForTerminalEvent();
+        expect(turnError()?.code).toBe('cancelled');
+        expect(appended).toEqual([]);
+      } finally {
+        service.dispose();
+      }
+    });
+
+    it('saves the reply under its hold', async () => {
+      await startTurn(createService());
+      reply();
+
+      await waitForTerminalEvent();
+      expect(appended[0]?.input.fence).toBe(7);
+      expect(releases).toEqual([]);
+    });
+
+    it('stops the turn when the thread was moved away', async () => {
+      cloud.renewLocalTurn = async () => ({
+        isHeld: false,
+        isStopRequested: false,
+      });
+      await startTurn(createService({ holdRenewMs: 5 }));
+
+      await waitForTerminalEvent();
+      expect(turnError()?.code).toBe('cancelled');
+      expect(child.killedWith).toEqual(['tree']);
+    });
+
+    it('stops the turn, and saves it under its hold, when Stop is pressed elsewhere', async () => {
+      cloud.renewLocalTurn = async () => ({
+        isHeld: true,
+        isStopRequested: true,
+      });
+      await startTurn(createService({ holdRenewMs: 5 }));
+
+      await waitForTerminalEvent();
+      expect(turnError()?.code).toBe('cancelled');
+      await waitFor(() => appended.length === 1);
+      expect(appended[0]?.input).toMatchObject({
+        fence: 7,
+        outcome: 'stopped',
+      });
+    });
+
+    it('shows the turn on other clients while it runs', async () => {
+      const batches: IAgentLocalTurnLiveBatch[] = [];
+      cloud.sendLocalTurnBatch = async (_threadId, _turnId, batch) => {
+        batches.push(batch);
+        return HELD;
+      };
+      await startTurn(createService());
+      await waitFor(() => batches.length === 1);
+      child.emitLines([
+        {
+          message: { content: [{ text: 'First half ', type: 'text' }] },
+          session_id: 'sess-1',
+          type: 'assistant',
+        },
+      ]);
+      await waitFor(() => batches.length === 2);
+
+      expect(batches).toEqual([
+        {
+          events: [],
+          fence: 7,
+          sequence: 1,
+          start: { runtimeKey: 'local/claude-cli', userMessage: 'Draft' },
+        },
+        {
+          events: [{ text: 'First half ', type: 'text' }],
+          fence: 7,
+          sequence: 2,
+        },
+      ]);
+      reply();
+      await waitForTerminalEvent();
+    });
+
+    it('finishes and saves the turn when the live view cannot be sent', async () => {
+      cloud.sendLocalTurnBatch = async () => {
+        throw new TypeError('fetch failed');
+      };
+      await startTurn(createService());
+      reply();
+
+      await waitForTerminalEvent();
+      expect(turnError()).toBeUndefined();
+      expect(appended).toHaveLength(1);
+    });
+
+    it('keeps running when a renewal does not get through', async () => {
+      let renewals = 0;
+      cloud.renewLocalTurn = async () => {
+        renewals += 1;
+        throw new TypeError('fetch failed');
+      };
+      await startTurn(createService({ holdRenewMs: 5 }));
+      await waitFor(() => renewals > 2);
+
+      expect(child.killedWith).toEqual([]);
+      reply();
+      await waitForTerminalEvent();
+      expect(appended).toHaveLength(1);
+    });
+
+    it('gives the thread back when the CLI cannot be launched', async () => {
+      const service = createService({
+        spawnProcess: () => {
+          throw new Error('spawn failed');
+        },
+      });
+      await startTurn(service).catch(() => undefined);
+
+      await waitFor(() => releases.length === 1);
+      expect(releases).toEqual([7]);
+    });
+
+    it('gives the thread back when the turn could not be saved', async () => {
+      cloud.appendExternalAgentTurn = async () => {
+        throw new Error('Desktop cloud request failed: 500');
+      };
+      await startTurn(createService());
+      reply();
+
+      await waitFor(() => releases.length === 1);
+    });
+
+    it("resumes this computer's session, never another one's", async () => {
+      const session = (deviceId: string) => async () =>
+        thread({
+          externalRuntime: {
+            deviceId,
+            runtimeKey: 'local/claude-cli',
+            sessionId: 'sess-1',
+            updatedAt: '2026-12-01T00:00:00.000Z',
+          },
+        });
+      cloud.getAgentThread = session('device-1');
+      await startTurn(createService());
+      reply();
+      await waitForTerminalEvent();
+      expect(spawnCalls[0]?.args).toContain('sess-1');
+
+      child = new FakeChild();
+      events = [];
+      cloud.getAgentThread = session('device-2');
+      await startTurn(createService());
+      expect(spawnCalls[1]?.args.join(' ')).not.toMatch(/sess-[12]/);
+      expect(spawnCalls[1]?.args.join(' ')).toContain('Context handoff');
+      reply();
+      await waitForTerminalEvent();
+    });
+  });
+
+  it('saves a failed turn without the failure text', async () => {
+    const service = createService();
+    await service.startTurn(
+      {
+        prompt: 'Read it',
+        runtimeKey: 'local/claude-cli',
+        threadId: 'thread-1',
+        turnId: 'turn-failed12',
+      },
+      (event) => events.push(event),
+    );
+    child.emitLines([
+      {
+        is_error: true,
+        result: 'ENOENT /Users/someone/private/brief.md',
+        subtype: 'error_during_execution',
+        type: 'result',
+      },
+    ]);
+    child.close(1);
+
+    await waitFor(() => appended.length === 1);
+    expect(appended[0]?.input).toMatchObject({
+      outcome: 'failed',
+      userMessage: 'Read it',
+    });
+    expect(JSON.stringify(appended)).not.toContain('/Users/someone');
+  });
+
+  it('saves nothing for a turn the CLI could not start', async () => {
+    const service = createService();
+    await service.startTurn(
+      {
+        prompt: 'Hello',
+        runtimeKey: 'local/claude-cli',
+        threadId: 'thread-1',
+        turnId: 'turn-signedout',
+      },
+      (event) => events.push(event),
+    );
+    child.emitLines([
+      {
+        is_error: true,
+        result: 'Invalid API key · Please run /login',
+        type: 'result',
+      },
+    ]);
+    child.close(1);
+
+    await waitForTerminalEvent();
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(turnError()?.code).toBe('not-authenticated');
     expect(appended).toEqual([]);
   });
 
@@ -945,6 +1517,112 @@ describe('DesktopCliAgentRuntimeService', () => {
     const completed = events.at(-1)?.event;
     expect(completed).toMatchObject({ isPersisted: false, type: 'completed' });
     expect(JSON.stringify(completed)).not.toContain(TOKEN);
+  });
+
+  it('tells the caller when a permission answer was not applied', async () => {
+    const service = createService();
+
+    expect(
+      await service.respondPermission({
+        decision: 'allow-once',
+        requestId: 'perm_gone',
+        turnId: 'turn-gone',
+      }),
+    ).toBe('expired');
+    for (const malformed of [
+      undefined,
+      { decision: 'allow-once', requestId: 'perm_gone' },
+      { decision: 'yes', requestId: 'perm_gone', turnId: 'turn-gone' },
+    ]) {
+      await expect(service.respondPermission(malformed)).rejects.toThrow(
+        'Invalid permission response.',
+      );
+    }
+  });
+
+  it.each([
+    [
+      'the thread cannot be found',
+      new DesktopCloudResponseError(404, 'Not Found'),
+      'Genfeed could not find this conversation.',
+      '404 Not Found',
+    ],
+    [
+      'the sign-in ended',
+      new DesktopCloudResponseError(401, 'Unauthorized'),
+      'Sign out, sign in again',
+      '401 Unauthorized',
+    ],
+    [
+      'there is no connection',
+      new TypeError('fetch failed'),
+      'Check your internet connection',
+      'fetch failed',
+    ],
+  ])(
+    'logs a turn that never started and says why when %s',
+    async (_name, failure, shown, logged) => {
+      cloud.getAgentThread = async () => {
+        throw failure;
+      };
+      await expect(
+        createService().startTurn(
+          {
+            prompt: 'who are you?',
+            runtimeKey: 'local/antigravity-cli',
+            threadId: 'thread-elsewhere',
+            turnId: 'turn-elsewhere',
+          },
+          (event) => events.push(event),
+        ),
+      ).rejects.toThrow(shown);
+
+      expect(spawnCalls).toEqual([]);
+      expect(logs).toHaveLength(1);
+      expect(logs[0]).toStartWith(
+        'cli agent turn not started runtime=local/antigravity-cli thread=thread-elsewhere turn=turn-elsewhere:',
+      );
+      expect(logs[0]).toContain(logged);
+      expect(logs[0]).not.toContain('who are you?');
+    },
+  );
+
+  it('keeps credentials out of the line for a turn that never started', async () => {
+    cloud.getAgentThread = async () => {
+      throw new Error(`refused ${TOKEN}\nAuthorization: Bearer ${TOKEN}`);
+    };
+    await expect(
+      createService().startTurn(
+        {
+          prompt: 'Hi',
+          runtimeKey: 'local/claude-cli',
+          threadId: 'thread-1',
+          turnId: 'turn-secret-1',
+        },
+        (event) => events.push(event),
+      ),
+    ).rejects.toThrow();
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toContain('[redacted]');
+    expect(logs[0]).not.toContain(TOKEN);
+    expect(logs[0]).not.toContain('\n');
+  });
+
+  it('creates the thread of a delegated turn in the organization of its parent', async () => {
+    cloud.getAgentThread = async (threadId) =>
+      thread({ id: threadId, organizationId: 'org-of-parent' });
+    await createService().startTurn(
+      {
+        parentThreadId: 'thread-lead',
+        prompt: 'Draft a hook',
+        runtimeKey: 'local/claude-cli',
+        turnId: 'turn-delegated',
+      },
+      (event) => events.push(event),
+    );
+    expect(cloud.created).toMatchObject([{ organizationId: 'org-of-parent' }]);
+    child.close(0);
+    await waitForTerminalEvent();
   });
 
   it('requires a Genfeed desktop session', async () => {
@@ -1143,6 +1821,17 @@ describe('DesktopCliAgentRuntimeService', () => {
       expect(cloud.created).toHaveLength(0);
     });
 
+    it('creates the conversation with the picks sent with the first turn', async () => {
+      const modelChoices = { image: { choiceId: 'hd', modelKey: '' } } as const;
+      await setup().startTurn(
+        turn({ modelChoices, threadId: null }),
+        () => undefined,
+      );
+
+      expect(cloud.created).toHaveLength(1);
+      expect(cloud.created[0]).toMatchObject({ modelChoices });
+    });
+
     it('does not start without a way to confirm the folder', async () => {
       await expect(
         setup({ confirmWorkspaceFolder: undefined }).startTurn(
@@ -1235,6 +1924,19 @@ describe('parseDesktopCliAgentTurnRequest', () => {
       threadId: null,
       turnId: 'turn-12345678',
     });
+  });
+
+  it('keeps valid picks and rejects unknown ones', () => {
+    const modelChoices = { image: { choiceId: 'hd', modelKey: '' } };
+    expect(
+      parseDesktopCliAgentTurnRequest({ ...valid, modelChoices }),
+    ).toMatchObject({ modelChoices });
+    expect(() =>
+      parseDesktopCliAgentTurnRequest({
+        ...valid,
+        modelChoices: { image: { choiceId: 'deep', modelKey: '' } },
+      }),
+    ).toThrow('Invalid model choices.');
   });
 
   it('keeps a valid model and rejects one that could pass as a flag', () => {
@@ -1409,8 +2111,14 @@ describe('DesktopCliAgentRuntimeService with LocalControlPlaneServer', () => {
           appendExternalAgentTurn: async () => thread(),
           createAgentThread: async () => thread(),
           getAgentThread: async () => thread(),
+          getAgentThreadMessages: async () => [],
           getLocalTurnCards: async () => [],
+          releaseLocalTurn: async () => undefined,
+          renewLocalTurn: async () => HELD,
+          sendLocalTurnBatch: async () => HELD,
+          startLocalTurn: async () => ({ deviceId: 'device-1', fence: 1 }),
         },
+        getDevice: async () => ({ deviceName: 'Mac', installKey: 'install-1' }),
         getMcpEndpoint: () => 'https://mcp.genfeed.ai/mcp',
         getSessionToken: () => TOKEN,
         localControlPlane,
@@ -1566,8 +2274,14 @@ describe('DesktopCliAgentRuntimeService with LocalControlPlaneServer', () => {
           appendExternalAgentTurn: async () => thread(),
           createAgentThread: async () => thread(),
           getAgentThread: async () => thread(),
+          getAgentThreadMessages: async () => [],
           getLocalTurnCards: async () => [],
+          releaseLocalTurn: async () => undefined,
+          renewLocalTurn: async () => HELD,
+          sendLocalTurnBatch: async () => HELD,
+          startLocalTurn: async () => ({ deviceId: 'device-1', fence: 1 }),
         },
+        getDevice: async () => ({ deviceName: 'Mac', installKey: 'install-1' }),
         getMcpEndpoint: () => 'https://mcp.genfeed.ai/mcp',
         getSessionToken: () => TOKEN,
         localControlPlane,
@@ -1674,8 +2388,14 @@ describe('DesktopCliAgentRuntimeService with LocalControlPlaneServer', () => {
           appendExternalAgentTurn: async () => staleCloudThread,
           createAgentThread: async () => staleCloudThread,
           getAgentThread: async () => staleCloudThread,
+          getAgentThreadMessages: async () => [],
           getLocalTurnCards: async () => [],
+          releaseLocalTurn: async () => undefined,
+          renewLocalTurn: async () => HELD,
+          sendLocalTurnBatch: async () => HELD,
+          startLocalTurn: async () => ({ deviceId: 'device-1', fence: 1 }),
         },
+        getDevice: async () => ({ deviceName: 'Mac', installKey: 'install-1' }),
         getMcpEndpoint: () => 'https://mcp.genfeed.ai/mcp',
         getSessionToken: () => TOKEN,
         localControlPlane,

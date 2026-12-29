@@ -1,5 +1,8 @@
 import { createHash } from 'node:crypto';
+import { IS_YOUTUBE_OUTLIERS_PAUSED } from '@genfeedai/contracts';
+import { buildConnectOnboardingPrompt } from '@genfeedai/helpers/integrations/connect-genfeed.helper';
 import { describe, expect, it } from 'vitest';
+import { GENFEED_PUBLIC_MCP_URL } from './agent-clients.data';
 import {
   AUTH_MARKDOWN,
   buildAgentSkillsIndex,
@@ -62,9 +65,11 @@ describe('agent readiness metadata', () => {
     expect(HOMEPAGE_AGENT_MARKDOWN).toContain(
       'https://genfeed.ai/tools/youtube-long-form',
     );
-    expect(HOMEPAGE_AGENT_MARKDOWN).toContain(
-      'https://genfeed.ai/tools/youtube-outliers',
-    );
+    expect(
+      HOMEPAGE_AGENT_MARKDOWN.includes(
+        'https://genfeed.ai/tools/youtube-outliers',
+      ),
+    ).toBe(!IS_YOUTUBE_OUTLIERS_PAUSED);
     expect(HOMEPAGE_AGENT_MARKDOWN).toContain('https://genfeed.ai/vs/buffer');
     expect(HOMEPAGE_AGENT_MARKDOWN.match(/## Free tools/g)).toHaveLength(1);
     expect(HOMEPAGE_AGENT_MARKDOWN.match(/## Comparisons/g)).toHaveLength(1);
@@ -81,5 +86,20 @@ describe('agent readiness metadata', () => {
     expect(AUTH_MARKDOWN).toContain('/v1/agent/auth/claim/complete');
     expect(AUTH_MARKDOWN).toContain('/v1/agent/auth/revoke');
     expect(AUTH_MARKDOWN).toContain('credential');
+  });
+
+  it('documents the section the homepage prompt sends agents to, and when it is closed', () => {
+    const section = AUTH_MARKDOWN.split(
+      '## Start before the user signs up\n',
+    )[1]?.split('\n## ')[0];
+
+    expect(buildConnectOnboardingPrompt(GENFEED_PUBLIC_MCP_URL)).toContain(
+      '"Start before the user signs up"',
+    );
+    expect(section).toContain('anonymous_not_enabled');
+    expect(section).toContain('"type": "anonymous"');
+    expect(section).toContain('/v1/agent/auth/payment');
+    expect(section).toContain('claim_url');
+    expect(section).not.toMatch(/credits|weekly/i);
   });
 });

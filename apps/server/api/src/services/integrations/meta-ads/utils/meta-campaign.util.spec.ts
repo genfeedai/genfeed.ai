@@ -1,7 +1,10 @@
 import {
   declaredSpecialAdCategories,
   hasSameSpecialAdCategories,
+  readMetaCampaign,
 } from '@api/services/integrations/meta-ads/utils/meta-campaign.util';
+import { normalizeMetaInsights } from '@api/services/integrations/meta-ads/utils/meta-insights.util';
+import { actionContractFor } from '@api/shared/testing/action-contract.fixture';
 import { BadRequestException } from '@nestjs/common';
 
 describe('declaredSpecialAdCategories', () => {
@@ -45,5 +48,32 @@ describe('hasSameSpecialAdCategories', () => {
     expect(
       hasSameSpecialAdCategories(['HOUSING'], ['HOUSING', 'EMPLOYMENT']),
     ).toBe(false);
+  });
+});
+
+describe('ads.meta.performance.fetch contract', () => {
+  it('accepts a campaign and insight rows with every optional field absent', () => {
+    const rows = [
+      {
+        accountId: 'act_1',
+        brandId: 'brand-1',
+        campaign: readMetaCampaign(
+          {
+            id: 'campaign-1',
+            name: 'Launch',
+            objective: 'OUTCOME_TRAFFIC',
+            status: 'ACTIVE',
+          },
+          100,
+        ),
+        credentialId: 'credential-1',
+        insights: [normalizeMetaInsights({ impressions: '10' })],
+      },
+    ];
+
+    actionContractFor('ads.meta.performance.fetch').validateOutput({
+      provider: 'meta',
+      rows,
+    });
   });
 });

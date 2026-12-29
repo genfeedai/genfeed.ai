@@ -41,8 +41,9 @@ vi.mock('@/hooks/pages/use-brand-detail/use-brand-detail', () => ({
   }),
 }));
 
-vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
-  useConnectorsModalHref: () => (section: string) => `?connectors=${section}`,
+vi.mock('@genfeedai/hooks/navigation/use-settings-href', () => ({
+  useSettingsModalHref: () => (pageId: string) =>
+    `?settings=${encodeURIComponent(pageId)}`,
 }));
 
 vi.mock('@hooks/navigation/use-org-url', () => ({
@@ -166,7 +167,6 @@ function connectedInstagram(): BrandDetailSocialConnection {
 
 // Every app is on offer, so no entry point is hidden.
 vi.mock('@/components/shell/use-available-rail-apps', () => ({
-  useHasAppsBeyondDashboard: () => true,
   useIsAppAvailable: () => true,
   useIsHrefAvailable: () => (href: string) =>
     !mocks.hiddenAppPaths.some((path) => href.includes(path)),
@@ -202,6 +202,15 @@ describe('PlatformHomePage', () => {
     mocks.connectPlatform.mockReset();
   });
 
+  it('keeps the page title when the brand is missing', () => {
+    mocks.brand = null;
+    render(<PlatformHomePage platform={Platform.INSTAGRAM} />);
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Instagram home' }),
+    ).toBeInTheDocument();
+  });
+
   it('shows the unconnected empty state with a Connect action', () => {
     render(<PlatformHomePage platform={Platform.INSTAGRAM} />);
 
@@ -214,7 +223,16 @@ describe('PlatformHomePage', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: 'Open Social settings' }),
-    ).toHaveAttribute('href', '?connectors=socials');
+    ).toHaveAttribute('href', '?settings=brand%2Faccounts');
+  });
+
+  it('keeps both ways to connect together in the empty state', () => {
+    render(<PlatformHomePage platform={Platform.INSTAGRAM} />);
+
+    const connect = screen.getByRole('button', { name: 'Connect Instagram' });
+    const manage = screen.getByRole('link', { name: 'Open Social settings' });
+
+    expect(connect.parentElement).toBe(manage.parentElement);
   });
 
   it('composes existing destination links when the platform is connected', () => {
@@ -238,7 +256,7 @@ describe('PlatformHomePage', () => {
     );
     expect(
       screen.getByRole('link', { name: 'Open Connection' }),
-    ).toHaveAttribute('href', '?connectors=socials');
+    ).toHaveAttribute('href', '?settings=brand%2Faccounts');
     expect(
       screen.getByRole('link', { name: 'Open Top posts' }),
     ).toHaveAttribute(
@@ -336,5 +354,14 @@ describe('PlatformHomePage', () => {
     expect(
       screen.queryByRole('link', { name: 'Open Replies' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('says the brand is missing in the shared empty state', () => {
+    mocks.brand = null;
+    render(<PlatformHomePage platform={Platform.INSTAGRAM} />);
+
+    expect(
+      screen.getByRole('heading', { name: 'Brand not found.' }),
+    ).toBeInTheDocument();
   });
 });

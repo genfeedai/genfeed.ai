@@ -1,7 +1,7 @@
+import { readReleaseOutcome } from '@api/collections/posts/services/post-schedule-refusal.util';
 import { BrandedGenerationBlockedException } from '@api/helpers/exceptions/branded-generation-blocked/branded-generation-blocked.exception';
 import { PersistedVideoGenerationException } from '@api/helpers/exceptions/persisted-video-generation/persisted-video-generation.exception';
 import type { ResearchScanLimitMeta } from '@api/helpers/exceptions/research-scan-limit/research-scan-limit.exception';
-import { redactEmailTrackingUrl } from '@api/helpers/utils/email-tracking-url.util';
 import {
   isOAuthErrorPath,
   isOAuthRegistrationPath,
@@ -10,8 +10,13 @@ import {
 } from '@api/oauth/filters/oauth-exception.filter';
 import { getDeploymentFromReader } from '@genfeedai/config';
 import type { WorkflowMissingInput } from '@genfeedai/contracts/interfaces';
+import { redactSensitiveString } from '@genfeedai/helpers/security/redact-sensitive-value.helper';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
+import {
+  findCausedProviderBalanceFailure,
+  providerBalanceFingerprint,
+} from '@libs/logger/sentry-error-reporter';
 import { recordWideEventError } from '@libs/logger/wide-event/wide-event.context';
 import {
   ArgumentsHost,
@@ -51,6 +56,19 @@ export class AllExceptionFilter implements ExceptionFilter {
         const value: unknown = this.configService.get(key);
         return typeof value === 'string' ? value : undefined;
       }) === 'cloud';
+  }
+
+  /** An empty provider account is one issue, not one per route it broke. */
+  protected captureServerError(exception: unknown): void {
+    const balance = findCausedProviderBalanceFailure(exception);
+    if (!balance) {
+      Sentry.captureException(exception);
+      return;
+    }
+    Sentry.captureException(exception, {
+      fingerprint: providerBalanceFingerprint(balance),
+      tags: { provider: balance.provider, providerBalance: balance.failure },
+    });
   }
 
   public catch(exception: unknown, host: ArgumentsHost) {
@@ -115,20 +133,23 @@ export class AllExceptionFilter implements ExceptionFilter {
     // expected client/bot traffic (404 probes, bad input) and must not page
     // Sentry — see HttpExceptionFilter for the HttpException equivalent.
     if (this.SENTRY_ENVIRONMENT !== 'development' && status >= 500) {
-      Sentry.captureException(exception);
+      this.captureServerError(exception);
     }
 
+    const outcome = readReleaseOutcome(exception);
     this.writeJsonApiError(res, {
+      refusedTargets: this.scheduleRefusals(exception),
+      approvedTargetIds: outcome?.approved.map((target) => target.id),
       brandedGenerationReceiptId:
         exception instanceof BrandedGenerationBlockedException
           ? exception.brandedGenerationReceiptId
           : undefined,
-      detail,
+      detail: outcome?.message ?? detail,
       persistedVideoIngredientIds:
         exception instanceof PersistedVideoGenerationException
           ? exception.persistedVideoIngredientIds
           : undefined,
-      pointer: redactEmailTrackingUrl(req.originalUrl),
+      pointer: redactSensitiveString(req.originalUrl),
       status,
       title,
     });
@@ -159,6 +180,20 @@ export class AllExceptionFilter implements ExceptionFilter {
     return true;
   }
 
+  protected scheduleRefusals(exception: unknown) {
+    if (
+      !(exception instanceof Error) ||
+      !('refusedTargets' in exception) ||
+      !Array.isArray(exception.refusedTargets)
+    )
+      return undefined;
+    return exception.refusedTargets.flatMap((item) =>
+      typeof item?.targetId === 'string' && typeof item.reason === 'string'
+        ? [{ targetId: item.targetId as string, reason: item.reason as string }]
+        : [],
+    );
+  }
+
   protected writeJsonApiError(
     res: ExpressResponse,
     error: {
@@ -168,12 +203,16 @@ export class AllExceptionFilter implements ExceptionFilter {
        * string so every JSON:API error keeps a `code` member (#5080).
        */
       code?: string;
+      refusedTargets?: { targetId: string; reason: string }[];
+      approvedTargetIds?: string[];
       brandedGenerationReceiptId?: string;
       /** Where a refused scan stands: when the next one opens. */
       scanLimit?: ResearchScanLimitMeta;
       /** Every required input a workflow run was started without. */
       missingInputs?: readonly WorkflowMissingInput[];
       persistedVideoIngredientIds?: readonly string[];
+      /** The page where the refused organization pays. */
+      upgradeUrl?: string;
       detail: string;
       pointer: string;
       source?: Record<string, unknown>;
@@ -187,9 +226,17 @@ export class AllExceptionFilter implements ExceptionFilter {
         ...(error.persistedVideoIngredientIds ||
         error.brandedGenerationReceiptId ||
         error.missingInputs ||
-        error.scanLimit
+        error.refusedTargets?.length ||
+        error.scanLimit ||
+        error.upgradeUrl
           ? {
               meta: {
+                ...(error.approvedTargetIds?.length
+                  ? { approvedTargetIds: error.approvedTargetIds }
+                  : {}),
+                ...(error.refusedTargets?.length
+                  ? { refusedTargets: error.refusedTargets }
+                  : {}),
                 ...(error.scanLimit ? error.scanLimit : {}),
                 ...(error.persistedVideoIngredientIds
                   ? {
@@ -204,6 +251,7 @@ export class AllExceptionFilter implements ExceptionFilter {
                         error.brandedGenerationReceiptId,
                     }
                   : {}),
+                ...(error.upgradeUrl ? { upgradeUrl: error.upgradeUrl } : {}),
                 ...(error.missingInputs
                   ? { missingInputs: [...error.missingInputs] }
                   : {}),

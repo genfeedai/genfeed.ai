@@ -158,6 +158,8 @@ function disableAuth(reason: 'unloaded' | 'signed out' | 'missing user') {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  // The date range is part of the query key, so a new day would refetch.
+  vi.setSystemTime(new Date('2026-10-18T12:00:00Z'));
   fixture.apiEndpoint = 'https://api-a.example.test/v1';
   fixture.factoryTokens.length = 0;
   fixture.identity = {
@@ -250,7 +252,6 @@ describe('useAdminStats', () => {
   });
 
   it('preserves POSTS/limit5 and the seven-day date request', async () => {
-    vi.setSystemTime(new Date('2026-10-18T12:00:00Z'));
     const { result } = renderHook(useAdminStats, createHarness());
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(fixture.leaderboard).toHaveBeenCalledWith(

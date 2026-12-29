@@ -48,6 +48,7 @@ jobs:
       app_tests: ${{ steps.plan.outputs.app_tests }}
       api_tests: ${{ steps.plan.outputs.api_tests }}
       mcp_auth_runtime: ${{ steps.plan.outputs.mcp_auth_runtime }}
+      server_suites: ${{ steps.plan.outputs.server_suites }}
       app_matrix: ${{ steps.plan.outputs.app_matrix }}
       api_matrix: ${{ steps.plan.outputs.api_matrix }}
       force_full: ${{ steps.plan.outputs.force_full }}
@@ -187,7 +188,10 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           RUN_HEAVY: ${{ steps.tier.outputs.heavy }}
-        run: node scripts/ci/pr-test-plan.mjs --event "$EVENT_NAME" --base "$CI_BASE_SHA" --run-heavy "$RUN_HEAVY"
+          # The Full Suite and PR Heavy CI call this workflow; the server suites
+          # are not theirs to run here (the Full Suite runs e2e.yml itself).
+          CALLED_SUITE: ${{ inputs.run_heavy_tests == true }}
+        run: node scripts/ci/pr-test-plan.mjs --event "$EVENT_NAME" --base "$CI_BASE_SHA" --run-heavy "$RUN_HEAVY" --called-suite "$CALLED_SUITE"
       - name: Upload pull-request test plan
         if: github.event_name == 'pull_request' && steps.plan.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -662,9 +666,16 @@ jobs:
         run: bun run --cwd packages/contracts build
       - name: Build mcp-kit for executable imports
         run: bun run --cwd packages/mcp-kit build
-      # The repository contracts run in the Source Contracts job.
+      # PRs move the script suites and filesystem readers onto two legs of
+      # the existing contract matrix. Keep migration safety on the full diff.
       - name: Run executable contracts
+        if: github.event_name != 'pull_request'
         run: bun run test:executable-contracts:static
+      - name: Run static tooling contracts
+        if: github.event_name == 'pull_request'
+        run: |
+          bun run test:executable-contracts:static:tooling
+          node scripts/ci/check-migration-safety.mjs
       # A fix PR's changed unit tests must fail with each changed source file
       # put back on its own, or no test covers that part of the fix. Replays
       # the weak regression tests the instruction ablation found
@@ -685,10 +696,17 @@ jobs:
   # The repository contracts (architecture guards, ratchets, UI and design
   # checks, import cycles) are CPU bound and were the longest step of Static
   # Checks. They read the checked-out tree and nothing from Plan, so they run
-  # beside it on their own runner. The gate reads this job directly, so a red
-  # contract still fails the verdict.
+  # beside it. The verdict checks the matrix result and verifies that each
+  # required PR group completed its repository contracts step.
   source-contracts:
-    name: Source Contracts
+    # Keep full-suite recovery's existing job name and one unfiltered suite.
+    # PRs run independent scans on different machines. Each scan still runs
+    # serially within its group and a failure never cancels another group.
+    name: ${{ matrix.group == 'all' && 'Source Contracts' || format('Source Contracts ({0})', matrix.group) }}
+    strategy:
+      fail-fast: false
+      matrix:
+        group: ${{ fromJSON(github.event_name == 'pull_request' && '["cycles","architecture","remaining","scripts","readers"]' || '["all"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
@@ -733,6 +751,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Preserve the Static Checks checkout and merge base for moved suites.
+          fetch-depth: ${{ (matrix.group == 'scripts' || matrix.group == 'readers') && '0' || '1' }}
+      - name: Resolve static contract diff base
+        if: matrix.group == 'scripts' || matrix.group == 'readers'
+        run: |
+          base="$(git rev-parse HEAD^1)"
+          echo "CI_BASE_SHA=${base}" >> "${GITHUB_ENV}"
       - name: Setup Bun environment
         uses: ./.github/actions/setup-bun-env
         with:
@@ -743,7 +768,23 @@ jobs:
       - name: Build mcp-kit for executable imports
         run: bun run --cwd packages/mcp-kit build
       - name: Run repository contracts
+        if: matrix.group == 'all'
         run: bun run test:repository-contracts
+      - name: Run repository contracts (cycles)
+        if: matrix.group == 'cycles'
+        run: bun run test:repository-contracts -t 'cycles / '
+      - name: Run repository contracts (architecture)
+        if: matrix.group == 'architecture'
+        run: bun run test:repository-contracts -t 'architecture / '
+      - name: Run repository contracts (remaining)
+        if: matrix.group == 'remaining'
+        run: bun run test:repository-contracts -t 'remaining / '
+      - name: Run repository contracts (scripts)
+        if: matrix.group == 'scripts'
+        run: bun run test:executable-contracts:static:scripts
+      - name: Run repository contracts (readers)
+        if: matrix.group == 'readers'
+        run: bun run test:executable-contracts:static:readers
 
   # Typechecks spec/test files against each workspace's compiler options; the
   # pass condition is zero errors. The Plan job decides the scope (see "Select
@@ -1059,6 +1100,9 @@ jobs:
     env:
       KNOWLEDGE_TEST_DATABASE_URL: postgresql://genfeed:genfeed_local@localhost:5432/test
       WORKFLOW_BILLING_TEST_DATABASE_URL: postgresql://genfeed:genfeed_local@localhost:5432/test
+      # The analytics *.postgres.spec.ts suites build temp tables, so the bare
+      # service database is enough. Without this they self-skip.
+      ENTITY_LEADERBOARD_TEST_DATABASE_URL: postgresql://genfeed:genfeed_local@localhost:5432/test
       CRUN_TEST_REDIS_URL: redis://localhost:6379
       # Separate, fully-migrated databases on the same Postgres service
       # (#5217 / #5191): these run `prisma migrate deploy` for real, so the
@@ -1168,7 +1212,7 @@ jobs:
     timeout-minutes: 15
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     services:
-      postgres:
+      postgres: &test-postgres
         image: pgvector/pgvector:pg17
         env:
           POSTGRES_DB: test
@@ -1181,7 +1225,7 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
-      redis:
+      redis: &test-redis
         image: redis:7
         ports:
           - 6379:6379
@@ -1428,6 +1472,121 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # The two e2e.yml suites that broke master after green pull requests (#14555,
+  # #14587). They run here on every pull request and merge group that can break
+  # them, and the verdict requires them. e2e.yml runs the same actions, with the
+  # same services and env, after the merge, nightly and for a release. The
+  # suites that call this workflow skip both jobs: they would run them twice.
+  # The Full Suite is never a pull request event, and `labeled` is PR Heavy CI:
+  # ci.yml does not start on it.
+  api-e2e-full:
+    name: API E2E Full
+    runs-on: ubuntu-latest
+    # The start step reads the Plan job's artifact, which needs `actions: read`.
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    timeout-minutes: 30
+    if: >-
+      ${{ github.event_name == 'merge_group'
+      || (github.event_name == 'pull_request' && github.event.action != 'labeled'
+      && !github.event.pull_request.draft) }}
+    services:
+      postgres: *test-postgres
+      redis: *test-redis
+    env:
+      RUNTIME_ACCEPTANCE_PARTITION_MODE: shared
+      NODE_ENV: test
+      PORT: "3000"
+      DATABASE_URL: postgresql://genfeed:genfeed_local@localhost:5432/test
+      REDIS_URL: redis://localhost:6379
+      REPLICATE_API_TOKEN: test-mock-key
+      STRIPE_SECRET_KEY: test-mock-key
+      BETTER_AUTH_SECRET: test-better-auth-secret
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          filter: blob:none
+      - name: Start test job
+        id: start
+        uses: ./.github/actions/start-test-leg
+        with:
+          kind: server-suites
+          run-heavy: ${{ inputs.run_heavy_tests }}
+      - name: Build packages
+        if: steps.start.outputs.run == 'true'
+        run: bunx turbo run build --filter="./packages/*"
+      - name: Run API E2E full tier and check its partition
+        if: steps.start.outputs.run == 'true'
+        uses: ./.github/actions/run-api-e2e-full
+
+  agent-production-acceptance:
+    name: Proactive Production Turn Acceptance
+    runs-on: ubuntu-latest
+    # The start step reads the Plan job's artifact, which needs `actions: read`.
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    # Twenty minutes for the acceptance, as in e2e.yml, plus the wait for the plan.
+    timeout-minutes: 30
+    if: >-
+      ${{ github.event_name == 'merge_group'
+      || (github.event_name == 'pull_request' && github.event.action != 'labeled'
+      && !github.event.pull_request.draft) }}
+    services:
+      postgres: *test-postgres
+      redis: *test-redis
+    env:
+      TURBO_TOKEN: ''
+      RUNTIME_ACCEPTANCE_POSTGRES_USER: genfeed
+      RUNTIME_ACCEPTANCE_POSTGRES_PASSWORD: genfeed_local
+      ACCEPTANCE_REPO: ${{ github.workspace }}
+      CANDIDATE_SHA: ${{ github.sha }}
+      CONTROL_SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          filter: blob:none
+      - name: Start test job
+        id: start
+        uses: ./.github/actions/start-test-leg
+        with:
+          kind: server-suites
+          run-heavy: ${{ inputs.run_heavy_tests }}
+      # The acceptance deadline starts here, not with the job: the install and the
+      # wait for the plan are over. Node supplies the time because the preflight
+      # right after compares it with Node's clock: the runner's `date +%3N` printed
+      # a time half a second ahead, and the preflight refuses a future start.
+      - name: Anchor acceptance deadline
+        if: steps.start.outputs.run == 'true'
+        run: |
+          {
+            echo "RUNTIME_ACCEPTANCE_JOB_STARTED_MS=$(node -p 'Date.now()')"
+            echo "ACCEPTANCE_STATE=$RUNNER_TEMP/agent-production"
+          } >> "$GITHUB_ENV"
+      - name: Validate acceptance prerequisites
+        if: steps.start.outputs.run == 'true'
+        run: node scripts/ci/runtime-acceptance.mjs preflight --repo "$ACCEPTANCE_REPO" --state "$ACCEPTANCE_STATE" --candidate-sha "$CANDIDATE_SHA" --control-sha "$CONTROL_SHA" --group agent-production
+      - name: Run proactive production turn acceptance
+        id: acceptance
+        if: steps.start.outputs.run == 'true'
+        uses: ./.github/actions/run-agent-production-acceptance
+        with:
+          postgres-id: ${{ job.services.postgres.id }}
+          redis-id: ${{ job.services.redis.id }}
+      # e2e.yml checks this receipt in its API E2E Full Gate.
+      - name: Require the passed receipt
+        if: steps.start.outputs.run == 'true'
+        env:
+          RECEIPT: ${{ steps.acceptance.outputs.result }}
+        run: test "$RECEIPT" = passed
+
   tests-gate:
     name: Validation Verdict
     runs-on: ubuntu-latest
@@ -1442,6 +1601,8 @@ jobs:
       - test-api
       - cloud-tenant-guard
       - mcp-auth-runtime
+      - api-e2e-full
+      - agent-production-acceptance
       - build
     if: >-
       ${{ always()
@@ -1511,6 +1672,9 @@ jobs:
           CLOUD_TENANT_GUARD_RESULT: ${{ needs.cloud-tenant-guard.result }}
           PLAN_MCP_AUTH_RUNTIME: ${{ needs.plan.outputs.mcp_auth_runtime }}
           MCP_AUTH_RUNTIME_RESULT: ${{ needs.mcp-auth-runtime.result }}
+          PLAN_SERVER_SUITES: ${{ needs.plan.outputs.server_suites }}
+          API_E2E_FULL_RESULT: ${{ needs.api-e2e-full.result }}
+          AGENT_PRODUCTION_ACCEPTANCE_RESULT: ${{ needs.agent-production-acceptance.result }}
           BUILD_RESULT: ${{ needs.build.result }}
         shell: bash
         run: node scripts/ci/tests-gate.mjs | tee -a "$GITHUB_STEP_SUMMARY"

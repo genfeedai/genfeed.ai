@@ -15,6 +15,11 @@ function setup({
 }: SavedRows = {}) {
   const prisma = {
     brand: { findFirst: vi.fn().mockResolvedValue(brand) },
+    model: {
+      findMany: vi.fn(async ({ where }: { where: { key: { in: string[] } } }) =>
+        where.key.in.filter((key) => key === 'x/ocr').map((key) => ({ key })),
+      ),
+    },
     organizationSetting: { findFirst: vi.fn().mockResolvedValue(organization) },
   };
   const registry = {
@@ -85,6 +90,37 @@ describe('TextTaskModelService', () => {
       await expect(service.resolve(task, scope)).resolves.toBe(expected);
     },
   );
+
+  it('runs the model behind a saved result, for the brand, organization and member', async () => {
+    const draft = { defaultCopywritingModel: 'choice:draft' };
+    const finished = { defaultCopywritingModel: 'choice:finished' };
+
+    await expect(
+      setup({ brand: draft, organization: finished }).service.resolve(
+        'copywriting',
+        scope,
+      ),
+    ).resolves.toBe(LLM_DEFAULTS.productTextFallback);
+    await expect(
+      setup({ organization: draft }).service.resolve('copywriting', scope),
+    ).resolves.toBe(LLM_DEFAULTS.productTextFallback);
+    await expect(
+      setup({ organization: finished, personal: draft }).service.resolve(
+        'copywriting',
+        { ...scope, userId: 'user-1' },
+      ),
+    ).resolves.toBe(LLM_DEFAULTS.productTextFallback);
+  });
+
+  it('passes over a saved result that no longer exists', async () => {
+    const { service } = setup({
+      brand: { defaultCopywritingModel: 'choice:gone' },
+      organization,
+    });
+    await expect(service.resolve('copywriting', scope)).resolves.toBe(
+      'x/org-copy',
+    );
+  });
 
   it('lets the brand platform override win for copywriting only', async () => {
     const { service } = setup({ brand, organization });
@@ -165,5 +201,32 @@ describe('TextTaskModelService', () => {
         }),
       ).resolves.toBe('x/picked');
     });
+  });
+
+  it.each([
+    ['copywriting', 'defaultCopywritingModel', LLM_DEFAULTS.contentWriting],
+    ['rewriting', 'defaultRewritingModel', LLM_DEFAULTS.productTextFallback],
+  ] as const)(
+    'runs %s on the system default when every saved default reads images',
+    async (task, field, systemDefault) => {
+      const { service } = setup({
+        brand: { [field]: 'x/ocr' },
+        organization: { [field]: 'x/ocr' },
+        personal: { [field]: 'x/ocr' },
+      });
+      await expect(
+        service.resolve(task, { ...scope, userId: 'user-1' }),
+      ).resolves.toBe(systemDefault);
+    },
+  );
+
+  it('passes over a saved image reader for the next default', async () => {
+    const { service } = setup({
+      brand: { defaultCopywritingModel: 'x/ocr' },
+      organization,
+    });
+    await expect(service.resolve('copywriting', scope)).resolves.toBe(
+      'x/org-copy',
+    );
   });
 });

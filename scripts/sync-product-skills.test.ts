@@ -11,7 +11,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   assertSafePath,
   compileSkill,
@@ -87,8 +87,13 @@ afterEach(() => {
     rmSync(root, { recursive: true, force: true });
 });
 describe('pinned catalog import', () => {
+  let f: ReturnType<typeof fixture>;
+
+  beforeEach(() => {
+    f = fixture();
+  });
+
   it('is deterministic, offline and source-verifiable', () => {
-    const f = fixture();
     f.write();
     const before = inventory(join(f.app, 'skills'));
     f.write();
@@ -98,7 +103,6 @@ describe('pinned catalog import', () => {
     expect(inventory(join(f.app, 'skills'))).toEqual(before);
   });
   it('leaves the local tooling of motion-video out of the pinned package', () => {
-    const f = fixture();
     const source = join(f.source, sourcePath('motion-video'));
     mkdirSync(join(source, 'scripts'), { recursive: true });
     mkdirSync(join(source, 'templates', 'src'), { recursive: true });
@@ -115,7 +119,6 @@ describe('pinned catalog import', () => {
     syncProductSkills(f.app, { sourceDir: f.source, checkSource: true });
   });
   it('still rejects code outside the local tooling folders', () => {
-    const f = fixture();
     const source = join(f.source, sourcePath('motion-video'));
     writeFileSync(join(source, 'extra.ts'), 'export {};');
     const sha = f.commit();
@@ -130,7 +133,6 @@ describe('pinned catalog import', () => {
   it.each(['changed', 'deleted', 'added', 'compiler', 'index', 'readme'])(
     'rejects %s drift without writing',
     (mode) => {
-      const f = fixture();
       f.write();
       const dir = join(f.app, 'skills');
       const skill = join(dir, sourcePath(UPSTREAM_SLUGS[0]), 'SKILL.md');
@@ -156,7 +158,6 @@ describe('pinned catalog import', () => {
     },
   );
   it('rejects dirty and wrong-pin sources before mutation', () => {
-    const f = fixture();
     expect(() =>
       syncProductSkills(f.app, {
         sourceDir: f.source,
@@ -171,7 +172,6 @@ describe('pinned catalog import', () => {
     expect(f.write).toThrow('clean');
   });
   it('allows a deliberate new-pin instruction update after the initial locked import', () => {
-    const f = fixture();
     f.write();
     writeFileSync(
       join(f.source, sourcePath(UPSTREAM_SLUGS[0]), 'SKILL.md'),
@@ -189,7 +189,6 @@ describe('pinned catalog import', () => {
   });
 
   it('rejects wrong origin and instruction changes', () => {
-    const f = fixture();
     f.git('remote', 'set-url', 'origin', 'https://example.invalid/source');
     expect(f.write).toThrow('repository');
     f.git('remote', 'set-url', 'origin', 'https://github.com/genfeedai/skills');
@@ -211,7 +210,6 @@ describe('pinned catalog import', () => {
   it.each(['symlink', 'executable', 'dotfile', 'invalid-json', 'invalid-utf8'])(
     'rejects %s packages before writes',
     (mode) => {
-      const f = fixture();
       const path = join(
         f.source,
         sourcePath(UPSTREAM_SLUGS[0]),
@@ -246,7 +244,6 @@ describe('pinned catalog import', () => {
   it.each(['null-metadata', 'missing-frontmatter', 'missing-description'])(
     'preflights %s before destination writes',
     (mode) => {
-      const f = fixture();
       f.write();
       const directory = join(f.source, sourcePath(UPSTREAM_SLUGS[0]));
       if (mode === 'null-metadata')
@@ -272,7 +269,6 @@ describe('pinned catalog import', () => {
   );
 
   it('rejects destination symlinks and traversal', () => {
-    const f = fixture();
     symlinkSync(f.source, join(f.app, 'skills', 'redirect'));
     expect(f.write).toThrow('symlink');
     for (const path of [
@@ -284,7 +280,6 @@ describe('pinned catalog import', () => {
       expect(() => assertSafePath(path)).toThrow();
   });
   it('records character caps and nested exclusions while preserving legacy assembly', () => {
-    const f = fixture();
     const dir = join(f.app, 'skills', sourcePath(UPSTREAM_SLUGS[0]));
     mkdirSync(join(dir, 'references', 'nested'));
     writeFileSync(join(dir, 'references', 'nested', 'other.md'), 'nested');
@@ -306,11 +301,9 @@ describe('pinned catalog import', () => {
     );
   });
   it('rejects a missing lock', () => {
-    const f = fixture();
     expect(() => validateCatalogLock(join(f.app, 'skills'))).toThrow();
   });
   it('rejects hand-authored free skills that are neither pinned nor app procedures', () => {
-    const f = fixture();
     f.write();
     const unowned = join(f.app, 'skills', 'app', 'unowned-content-skill');
     mkdirSync(unowned, { recursive: true });
@@ -326,7 +319,6 @@ describe('pinned catalog import', () => {
     expect(inventory(join(f.app, 'skills'))).toEqual(before);
   });
   it('rejects an application procedure that is also published upstream before mutation', () => {
-    const f = fixture();
     f.write();
     mkdirSync(join(f.source, 'alpha', 'workflow-creator'));
     writeFileSync(
@@ -345,7 +337,6 @@ describe('pinned catalog import', () => {
     expect(inventory(join(f.app, 'skills'))).toEqual(before);
   });
   it('rejects a lock whose recorded source inventory lists an application procedure', () => {
-    const f = fixture();
     f.write();
     const path = join(f.app, 'skills', 'catalog.lock.json');
     const lock = JSON.parse(readFileSync(path, 'utf8'));
@@ -359,7 +350,6 @@ describe('pinned catalog import', () => {
     );
   });
   it('rejects a recorded source inventory that differs from the pinned source', () => {
-    const f = fixture();
     mkdirSync(join(f.source, 'beta', 'public-only-skill'));
     writeFileSync(
       join(f.source, 'beta', 'public-only-skill', 'SKILL.md'),
@@ -380,7 +370,6 @@ describe('pinned catalog import', () => {
     ).toThrow('Source skill inventory mismatch');
   });
   it('records the module path of every pinned skill', () => {
-    const f = fixture();
     f.write();
     const lock = validateCatalogLock(join(f.app, 'skills'));
     for (const slug of UPSTREAM_SLUGS)
@@ -390,7 +379,6 @@ describe('pinned catalog import', () => {
     expect(lock.sourceSkillPaths).toContain(sourcePath(UPSTREAM_SLUGS[0]));
   });
   it('ignores skill folders outside the declared modules', () => {
-    const f = fixture();
     mkdirSync(join(f.source, 'plugins', 'copy'), { recursive: true });
     writeFileSync(
       join(f.source, 'plugins', 'copy', 'SKILL.md'),
@@ -405,7 +393,6 @@ describe('pinned catalog import', () => {
     ).toBe(false);
   });
   it('rejects one slug published in two modules before mutation', () => {
-    const f = fixture();
     f.write();
     const slug = UPSTREAM_SLUGS[0];
     const other = MODULES.find((name) => name !== moduleOf(slug)) as string;
@@ -426,7 +413,6 @@ describe('pinned catalog import', () => {
     expect(inventory(join(f.app, 'skills'))).toEqual(before);
   });
   it('moves a skill to another module on a new pin', () => {
-    const f = fixture();
     f.write();
     const slug = UPSTREAM_SLUGS[0];
     const from = sourcePath(slug);
@@ -447,7 +433,6 @@ describe('pinned catalog import', () => {
     syncProductSkills(f.app, { sourceDir: f.source, checkSource: true });
   });
   it('rejects a skill folder that sits outside a module or in the wrong one', () => {
-    const f = fixture();
     f.write();
     const slug = UPSTREAM_SLUGS[0];
     const skills = join(f.app, 'skills');
@@ -465,7 +450,6 @@ describe('pinned catalog import', () => {
     expect(() => syncProductSkills(f.app, {})).toThrow('Wrong catalog module');
   });
   it('rejects a source without a module list', () => {
-    const f = fixture();
     f.git('rm', '-q', '-f', 'scripts/modules.json');
     const sha = f.commit();
     expect(() =>

@@ -1,3 +1,5 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
 import { AuthBootstrapService } from '@api/auth/services/auth-bootstrap.service';
 import type { AccessBootstrapCachePayload } from '@api/common/services/access-bootstrap-cache.service';
 import {
@@ -5,7 +7,8 @@ import {
   SubscriptionStatus,
   SubscriptionTier,
 } from '@genfeedai/contracts';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { runWithBrandLimit } from '@libs/prisma/brand-limit.context';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const {
   mockGetIsSuperAdmin,
@@ -76,6 +79,7 @@ vi.mock('@serializers/helpers/plain-json.helper', () => ({
   toPlainJson: (value: unknown) => value,
 }));
 
+/** Self-hosted. `auth-bootstrap.brand-access.spec.ts` covers the hosted brand scope. */
 describe('AuthBootstrapService', () => {
   const accessBootstrapCacheService = {
     get: vi.fn(),
@@ -111,8 +115,11 @@ describe('AuthBootstrapService', () => {
 
   let service: AuthBootstrapService;
 
+  afterEach(() => vi.unstubAllEnvs());
+
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.stubEnv('GENFEED_CLOUD', '');
 
     service = new AuthBootstrapService(
       accessBootstrapCacheService as never,
@@ -275,6 +282,23 @@ describe('AuthBootstrapService', () => {
 
     expect(result).toEqual(cached);
     expect(usersService.findOne).not.toHaveBeenCalled();
+    expect(accessBootstrapCacheService.set).not.toHaveBeenCalled();
+  });
+
+  it('shares no cached bootstrap with a brand-limited execution', async () => {
+    accessBootstrapCacheService.get.mockResolvedValue({
+      currentUser: { id: 'somebody-else' },
+    });
+
+    const result = await runWithBrandLimit(['brand_1'], () =>
+      service.getBootstrap({
+        context: { organizationId: 'org_1', userId: 'user_1' },
+        user: { id: 'authProvider_1', brandId: 'brand_1' },
+      } as never),
+    );
+
+    expect(result.currentUser).not.toEqual({ id: 'somebody-else' });
+    expect(accessBootstrapCacheService.get).not.toHaveBeenCalled();
     expect(accessBootstrapCacheService.set).not.toHaveBeenCalled();
   });
 
@@ -536,8 +560,11 @@ describe('AuthBootstrapService', () => {
       hasEverHadCredits: true,
       subscriptionTier: SubscriptionTier.SCALE,
       toObject: () => ({
+        byokKeys: { openrouter: { apiKey: 'encrypted-provider-key' } },
+        byokOpenrouterApiKey: 'encrypted-openrouter-key',
         enabledModelIds: ['model_1'],
         organization: organizationId,
+        webhookSecret: 'signing-secret',
       }),
     });
     creditsUtilsService.getOrganizationCreditsBalance.mockResolvedValue(125);
@@ -625,6 +652,13 @@ describe('AuthBootstrapService', () => {
       streak: {
         currentStreak: 7,
       },
+    });
+    expect(result.settings).toStrictEqual({
+      enabledModelIds: ['model_1'],
+      hasByokKeys: true,
+      hasByokOpenrouterApiKey: true,
+      hasWebhookSecret: true,
+      organization: organizationId,
     });
     expect(usersService.findOne).toHaveBeenCalledWith(
       {
@@ -942,5 +976,18 @@ describe('AuthBootstrapService', () => {
     expect(result1).toEqual(result2);
     expect(turboRunService.getReviewInboxSummary).toHaveBeenCalledTimes(1);
     expect(accessBootstrapCacheService.get).toHaveBeenCalledTimes(1);
+
+    // The app's overview may hold YouTube data, so an outside caller gets its own.
+    turboRunService.getReviewInboxSummary.mockResolvedValue({
+      ...result1.reviewInbox,
+      pendingCount: result1.reviewInbox.pendingCount + 7,
+    });
+    const [[, outsideCaller]] = OUTSIDE_CALLERS;
+    const outside = await runWithActionOrigin(outsideCaller, () =>
+      service.getOverviewBootstrap(request),
+    );
+    expect(outside.reviewInbox.pendingCount).toBe(
+      result1.reviewInbox.pendingCount + 7,
+    );
   });
 });

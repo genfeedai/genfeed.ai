@@ -1,11 +1,11 @@
 import { inflateRawSync } from 'node:zlib';
 import { extractPdfText } from '@api/collections/contexts/utils/extract-source-text.util';
+import { stripHtmlTags } from '@genfeedai/contracts/constants';
 
 const XML_ENTITIES_PATTERN = /&(#x[0-9a-f]+|#\d+|[a-z]+);/gi;
 const DOCX_TABS_PATTERN = /<w:tab\/>/g;
 const DOCX_LINE_BREAKS_PATTERN = /<w:(br|cr)\/>/g;
 const DOCX_PARAGRAPH_ENDS_PATTERN = /<\/w:p>/g;
-const HTML_TAGS_PATTERN = /<[^>]+>/g;
 const HORIZONTAL_WHITESPACE_RUNS_PATTERN = /[ \t]+/g;
 const FILE_EXTENSION_PATTERN = /\.([a-z0-9]+)$/i;
 const CRLF_PATTERN = /\r\n/g;
@@ -145,11 +145,12 @@ function decodeXmlEntities(text: string): string {
 export function extractDocxText(buffer: Buffer): string {
   const xml = readZipEntry(buffer, DOCX_DOCUMENT_PATH).toString('utf8');
   const text = decodeXmlEntities(
-    xml
-      .replace(DOCX_TABS_PATTERN, '\t')
-      .replace(DOCX_LINE_BREAKS_PATTERN, '\n')
-      .replace(DOCX_PARAGRAPH_ENDS_PATTERN, '\n')
-      .replace(HTML_TAGS_PATTERN, ''),
+    stripHtmlTags(
+      xml
+        .replace(DOCX_TABS_PATTERN, '\t')
+        .replace(DOCX_LINE_BREAKS_PATTERN, '\n')
+        .replace(DOCX_PARAGRAPH_ENDS_PATTERN, '\n'),
+    ),
   )
     .split('\n')
     .map((line) => line.replace(HORIZONTAL_WHITESPACE_RUNS_PATTERN, ' ').trim())

@@ -1,3 +1,7 @@
+import {
+  isYoutubeHiddenFromWebhooks,
+  isYoutubePlatform,
+} from '@api/action-origin/youtube-app-only.policy';
 import { PUBLISHED_AND_LIVE_WHERE } from '@api/collections/posts/services/post-provider-draft.filter';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { customLabels } from '@api/helpers/utils/pagination.util';
@@ -154,9 +158,8 @@ export class PublishEventWebhookService {
    * organization, or it can never join `signup_completed` /
    * `onboarding_completed` into the same funnel. Skips the capture — never
    * invents an identity — when the post carries no `userId`. Fires once per
-   * organization, gated on a `prisma.post.count` "first ever" check — the
-   * same best-effort idempotency style `markOnboardingCompleteFromInvoice`
-   * uses for its once-per-user flag. Never throws.
+   * organization, gated on a `prisma.post.count` "first ever" check.
+   * Never throws.
    */
   private captureFirstSuccessfulPublishBestEffort(
     input: PublishOutcomeInput,
@@ -230,6 +233,18 @@ export class PublishEventWebhookService {
       const occurredAtIso = occurredAt.toISOString();
       const releaseId = readReleaseId(input.post, targetId);
       const target = this.buildTarget(input, targetId, status, occurredAtIso);
+      if (isWebhookHiddenTarget(target)) {
+        // The YouTube target sends no event of its own; the release event
+        // still reports the other networks once every target is done.
+        await this.emitReleaseOutcomeIfTerminal({
+          currentTarget: target,
+          occurredAtIso,
+          organizationId,
+          post: input.post,
+          releaseId,
+        });
+        return;
+      }
       const targetEvent =
         status === TargetExecutionState.PUBLISHED
           ? 'target.published'
@@ -296,8 +311,15 @@ export class PublishEventWebhookService {
       return;
     }
 
+    const targets = targetResolution.targets.filter(
+      (target) => !isWebhookHiddenTarget(target),
+    );
+    if (targets.length === 0) {
+      return;
+    }
+
     const projection = deriveReleaseStatusProjectionFromTargets(
-      targetResolution.targets.map((target) => target.status),
+      targets.map((target) => target.status),
     );
     for (const diagnostic of projection.diagnostics) {
       this.logger.warn(
@@ -332,11 +354,11 @@ export class PublishEventWebhookService {
       release: this.buildRelease(
         input.releaseId,
         releaseStatus,
-        targetResolution.targets,
+        targets,
         input.post,
       ),
       schemaVersion: PUBLISH_WEBHOOK_SCHEMA_VERSION,
-      targets: targetResolution.targets,
+      targets,
       timestamp: input.occurredAtIso,
     });
 
@@ -535,6 +557,11 @@ export class PublishEventWebhookService {
       logLabel: `${this.constructorName} publish`,
     });
   }
+}
+
+/** A YouTube target stays out of every webhook while YouTube is app-only. */
+function isWebhookHiddenTarget(target: PublishWebhookTarget): boolean {
+  return isYoutubePlatform(target.platform) && isYoutubeHiddenFromWebhooks();
 }
 
 function mapPostToTerminalTargetState(

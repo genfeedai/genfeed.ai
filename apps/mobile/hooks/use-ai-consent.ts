@@ -10,7 +10,7 @@ export function useAIConsent() {
     }
     Alert.alert(
       'Share with AI providers?',
-      'Genfeed sends your prompt and relevant context, such as conversation history, website content or brand details, to third-party AI providers for this task. Image generation may use fal. Avoid sensitive information. Allow sharing for requests on this screen while it stays loaded?',
+      'Genfeed sends your prompt and the context it needs, such as conversation history, website content or brand details, to third-party AI providers like OpenRouter, Anthropic, OpenAI and fal. Avoid sensitive information.\n\nIf you allow this, Genfeed asks again the next time this screen loads.',
       [
         { text: 'Cancel', style: 'cancel' },
         {

@@ -13,6 +13,7 @@ import {
   IngredientCategory,
 } from '@genfeedai/contracts';
 import { createLibraryAssetRoute } from '@genfeedai/contracts/constants';
+import { getJsonApiErrorMessage } from '@genfeedai/services/core/json-api-error-message';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { Button } from '@ui/primitives/button';
 import LoadingOverlay from '@ui/primitives/loading-overlay';
@@ -89,7 +90,7 @@ export function IngredientAlternativesCard({
         setStatus('done');
       } catch (err: unknown) {
         if (controller.signal.aborted) return;
-        setError(err instanceof Error ? err.message : 'Generation failed');
+        setError(getJsonApiErrorMessage(err, 'Generation failed'));
         setStatus('error');
       } finally {
         if (abortRef.current === controller) {

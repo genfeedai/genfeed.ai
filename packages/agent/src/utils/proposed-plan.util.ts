@@ -19,6 +19,12 @@ export function getProposedPlanSteps(
   });
 }
 
+/** The card actions that decide a plan: approve it or send it back. */
+export const PLAN_REVIEW_ACTIONS: ReadonlySet<string> = new Set([
+  'approve_plan',
+  'revise_plan',
+]);
+
 /** Whether the plan waits on a review; a plan with no status still does. */
 export function isProposedPlanAwaitingApproval(
   plan: AgentProposedPlan | null | undefined,

@@ -6,7 +6,7 @@ import MediaLightbox from '@ui/layouts/lightbox/MediaLightbox';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { StatusDot } from '@ui/primitives/status-dot';
-import { ImageIcon, Sparkles, Trash2 } from 'lucide-react';
+import { ImageIcon, ImagePlus, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import type { PostCardFooterProps } from '@/features/posts/components/card-footer/PostCardFooter.props';
@@ -74,7 +74,6 @@ export default function PostCardFooter({
               }
               variant={ButtonVariant.GHOST}
               size={ButtonSize.SM}
-              textTransform="none"
               onClick={onSelectMedia}
               isDisabled={isSavingMedia}
               icon={<ImageIcon className="size-4" />}
@@ -84,10 +83,9 @@ export default function PostCardFooter({
           {onGenerateIllustration && (
             <Button
               label={translate('generateIllustration')}
-              icon={<Sparkles className="size-4" />}
+              icon={<ImagePlus className="size-4" />}
               variant={ButtonVariant.GHOST}
               size={ButtonSize.SM}
-              textTransform="none"
               onClick={onGenerateIllustration}
             />
           )}
@@ -127,7 +125,6 @@ export default function PostCardFooter({
                 label={translate('save')}
                 variant={ButtonVariant.SECONDARY}
                 size={ButtonSize.SM}
-                textTransform="none"
                 isLoading={isSaving}
                 onClick={onSave}
               />

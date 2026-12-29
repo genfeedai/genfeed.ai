@@ -1,11 +1,14 @@
 import { BrandsModule } from '@api/collections/brands/brands.module';
+import { CreditsModule } from '@api/collections/credits/credits.module';
 import { IngredientsModule } from '@api/collections/ingredients/ingredients.module';
 import { MetadataModule } from '@api/collections/metadata/metadata.module';
+import { ModelsModule } from '@api/collections/models/models.module';
 import { MusicsModule } from '@api/collections/musics/musics.module';
 import { PersonasModule } from '@api/collections/personas/personas.module';
 import { WorkflowsCoreModule } from '@api/collections/workflows/workflows-core.module';
 import { ByokModule } from '@api/services/byok/byok.module';
 import { ContentOrchestrationService } from '@api/services/content-orchestration/content-orchestration.service';
+import { PipelineChargeService } from '@api/services/content-orchestration/pipeline-charge.service';
 import { StepExecutorService } from '@api/services/content-orchestration/step-executor.service';
 import { FilesClientModule } from '@api/services/files-microservice/client/files-client.module';
 import { ElevenLabsModule } from '@api/services/integrations/elevenlabs/elevenlabs.module';
@@ -27,6 +30,7 @@ import { Module } from '@nestjs/common';
     LoggerModule,
     ByokModule,
     BrandsModule,
+    CreditsModule,
     ElevenLabsModule,
     FalModule,
     ManagedInferenceRuntimeModule,
@@ -36,12 +40,17 @@ import { Module } from '@nestjs/common';
     PersonasModule,
     IngredientsModule,
     MetadataModule,
+    ModelsModule,
     MusicsModule,
     FilesClientModule,
     MediaUrlsModule,
     SharedModule,
     WorkflowsCoreModule,
   ],
-  providers: [ContentOrchestrationService, StepExecutorService],
+  providers: [
+    ContentOrchestrationService,
+    PipelineChargeService,
+    StepExecutorService,
+  ],
 })
 export class ContentOrchestrationModule {}

@@ -125,17 +125,7 @@ export default function MenuShared({
           </Link>
         </div>
       )}
-      {sectionLabel ? (
-        <CollapsibleGroup
-          label={sectionLabel}
-          isDrillDown={false}
-          storageKey={`__${sectionLabel.toLowerCase()}__`}
-        >
-          <MenuSharedGroupedItems groups={groupedItems} {...sharedGroupProps} />
-        </CollapsibleGroup>
-      ) : (
-        <MenuSharedGroupedItems groups={groupedItems} {...sharedGroupProps} />
-      )}
+      <MenuSharedGroupedItems groups={groupedItems} {...sharedGroupProps} />
     </>
   );
 
@@ -164,7 +154,7 @@ export default function MenuShared({
             data-testid="sidebar-header-shell"
             className={cn(
               'flex h-12 flex-shrink-0 items-center gap-1.5 px-3',
-              // Desktop collapse and the brand switcher live in the topbar, so
+              // Desktop collapse and the scope switcher live in the topbar, so
               // an empty header must not leave a gap above the menu.
               !headerSlot && 'md:hidden',
             )}
@@ -186,6 +176,14 @@ export default function MenuShared({
               <div className="px-3 pt-2">{topSlotContent}</div>
             ) : null}
 
+            {sectionLabel && !(nestedGroup && nestedGroupId) ? (
+              <div className="shrink-0 px-3">
+                <CollapsibleGroup label={sectionLabel} isDrillDown={false}>
+                  {null}
+                </CollapsibleGroup>
+              </div>
+            ) : null}
+
             {/* Primary actions */}
             {showPrimaryItems ? (
               <MenuSharedPrimaryAction
@@ -199,17 +197,6 @@ export default function MenuShared({
 
             {bodyContent ? (
               <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-                {sectionLabel ? (
-                  <div className="shrink-0 px-3">
-                    <CollapsibleGroup
-                      label={sectionLabel}
-                      isDrillDown={false}
-                      storageKey={`__${sectionLabel.toLowerCase()}__`}
-                    >
-                      {null}
-                    </CollapsibleGroup>
-                  </div>
-                ) : null}
                 <div className="min-h-0 flex-1 overflow-hidden">
                   {bodyContent}
                 </div>
@@ -255,7 +242,7 @@ export default function MenuShared({
                     className={cn(
                       renderAfterNavigation
                         ? 'shrink-0 px-3 pb-2'
-                        : 'flex-1 overflow-y-auto overflow-x-hidden scrollbar-thin px-3 pb-2',
+                        : 'scroll-fade-y flex-1 overflow-y-auto overflow-x-hidden scrollbar-thin px-3',
                     )}
                   >
                     {navigationContent}

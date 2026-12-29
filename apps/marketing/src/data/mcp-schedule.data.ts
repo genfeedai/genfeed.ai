@@ -8,7 +8,7 @@ export const MCP_SCHEDULE_TITLE =
   'Schedule Social Posts with MCP and AI Agents';
 export const MCP_SCHEDULE_H1 = 'Schedule social posts with MCP';
 export const MCP_SCHEDULE_DESCRIPTION =
-  'Let your AI agent draft, generate media for and schedule posts to LinkedIn, X, Instagram, TikTok, YouTube and Facebook over MCP. Drafts wait for your review.';
+  'Let your AI agent draft, generate media for and schedule posts to LinkedIn, X, Instagram, TikTok and Facebook over MCP. Drafts wait for your review.';
 
 export interface McpScheduleStep {
   detail: string;
@@ -53,7 +53,7 @@ export const MCP_SCHEDULE_PROMPTS: readonly string[] = [
   'Write three LinkedIn posts about our launch, add a chart image to each, and schedule them for Tuesday, Wednesday and Thursday at 9am.',
   'Turn this week’s changelog into one X post and one Instagram carousel. Hold both as drafts.',
   'Show me which of my last 20 posts performed best, then draft a follow-up and schedule it for tomorrow morning.',
-  'Make a 20-second vertical video for TikTok and YouTube Shorts from this brief and queue it for Friday.',
+  'Make a 20-second vertical video for TikTok and Instagram Reels from this brief and queue it for Friday.',
 ];
 
 export const MCP_SCHEDULE_LIMITS: readonly string[] = [
@@ -71,12 +71,12 @@ export const MCP_SCHEDULE_FAQ = [
   },
   {
     answer:
-      'By default, drafts wait in Genfeed for your review. To schedule or publish, the agent has to confirm with you first, in your chat. Genfeed cannot check that it asked, except on YouTube and newsletters, which always need your approval in Genfeed. To require that on every channel, turn on “A person must approve every post” for the brand, or connect with a draft-only API key.',
+      'By default, drafts wait in Genfeed for your review. To schedule or publish, the agent has to confirm with you first, in your chat. Genfeed cannot check that it asked, except on newsletters, which always need your approval in Genfeed. To require that on every channel, turn on “A person must approve every post” for the brand, or connect with a draft-only API key.',
     question: 'Can an agent post without my approval?',
   },
   {
     answer:
-      'LinkedIn, Instagram, YouTube, X, TikTok and Facebook, each with its own page that states the limits for that channel.',
+      'LinkedIn, Instagram, X, TikTok and Facebook, each with its own page that states the limits for that channel. YouTube is available only in the Genfeed app.',
     question: 'Which channels can my agent schedule to?',
   },
   {

@@ -5,11 +5,15 @@ import {
   OUTLIER_LIBRARY_LISTED_PLATFORMS,
   OUTLIER_NICHES,
   OUTLIER_POST_TYPES,
+  OUTLIER_POSTED_BY,
+  OUTLIER_VIDEO_FORMATS,
   type OutlierAccountSize,
   type OutlierLibraryListedPlatform,
   type OutlierLibraryTier,
   type OutlierNiche,
+  type OutlierPostedBy,
   type OutlierPostType,
+  type OutlierVideoFormat,
 } from '@genfeedai/contracts/interfaces';
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
@@ -83,6 +87,20 @@ export class OutlierLibraryQueryDto extends OutlierPaginationDto {
 
   @ApiProperty({
     description:
+      'Comma separated video formats; a post matches when its video was watched and has any of them.',
+    enum: OUTLIER_VIDEO_FORMATS,
+    isArray: true,
+    required: false,
+  })
+  @IsOptional()
+  @Transform(toList)
+  @IsArray()
+  @ArrayMaxSize(OUTLIER_VIDEO_FORMATS.length)
+  @IsIn(OUTLIER_VIDEO_FORMATS, { each: true })
+  videoFormat?: OutlierVideoFormat[];
+
+  @ApiProperty({
+    description:
       'Comma separated account size bands by followers; a post matches any of them.',
     enum: OUTLIER_ACCOUNT_SIZES,
     isArray: true,
@@ -94,6 +112,16 @@ export class OutlierLibraryQueryDto extends OutlierPaginationDto {
   @ArrayMaxSize(OUTLIER_ACCOUNT_SIZES.length)
   @IsIn(OUTLIER_ACCOUNT_SIZES, { each: true })
   accountSize?: OutlierAccountSize[];
+
+  @ApiProperty({
+    description:
+      'Only accounts known to be a creator, or only accounts known to be a brand.',
+    enum: OUTLIER_POSTED_BY,
+    required: false,
+  })
+  @IsOptional()
+  @IsIn(OUTLIER_POSTED_BY)
+  postedBy?: OutlierPostedBy;
 }
 
 /** Creator handles to look up, as `handles=a,b,c`. */

@@ -38,7 +38,7 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { BadRequestException, Injectable } from '@nestjs/common';
-import StripeConstructor from 'stripe';
+import type StripeConstructor from 'stripe';
 import {
   isStripePriceId,
   OPTIONAL_TIER_PRICE_KEYS,
@@ -72,10 +72,13 @@ export type StripeSubscription = Awaited<
 export type StripeInvoice = Awaited<
   ReturnType<StripeClient['invoices']['retrieve']>
 >;
-export type StripeCharge = Awaited<
+// Charges and disputes also arrive in webhooks, lists and expansions, which
+// carry no API response metadata.
+type StripeObject<T> = Omit<Awaited<T>, 'lastResponse'>;
+export type StripeCharge = StripeObject<
   ReturnType<StripeClient['charges']['retrieve']>
 >;
-export type StripeDispute = Awaited<
+export type StripeDispute = StripeObject<
   ReturnType<StripeClient['disputes']['retrieve']>
 >;
 type StripeWebhookEvent = Awaited<
@@ -100,26 +103,28 @@ function resolveStripeApiVersion(
 @Injectable()
 export class StripeService {
   private readonly constructorName: string = String(this.constructor.name);
-  // Eager initialization - create client in constructor to avoid race conditions
-  // NestJS creates singleton services, so this runs once at startup
-  public readonly stripe: StripeClient;
+  private readonly isSelfHosted: boolean = isSelfHostedDeployment();
+  private client: StripeClient | undefined;
   private readonly validatedSubscriptionPrices = new Set<string>();
 
   constructor(
     private readonly configService: ConfigService,
     private readonly loggerService: LoggerService,
-  ) {
-    if (isSelfHostedDeployment()) {
-      // Noop — Stripe is not available in self-hosted mode
-      this.stripe = null as unknown as StripeClient;
-      return;
-    }
+  ) {}
 
-    // Eager initialization - create Stripe client in constructor
-    this.stripe = createStripeClient(
+  /**
+   * One client per service, built on first use. Self-hosted deployments have no
+   * Stripe and get null.
+   */
+  get stripe(): StripeClient {
+    if (this.isSelfHosted) {
+      return null as unknown as StripeClient;
+    }
+    this.client ??= createStripeClient(
       this.configService.get('STRIPE_SECRET_KEY') ?? '',
       resolveStripeApiVersion(this.configService.get('STRIPE_API_VERSION')),
     );
+    return this.client;
   }
 
   async onApplicationBootstrap(): Promise<void> {
@@ -298,7 +303,7 @@ export class StripeService {
 
   public async createOrganizationCustomer(
     organizationName: string,
-    billingEmail: string,
+    billingEmail: string | undefined,
     organizationId: string,
     userId: string,
     replacesStripeCustomerId?: string | null,
@@ -340,7 +345,7 @@ export class StripeService {
 
   public async createBillingAccountCustomer(
     accountName: string,
-    billingEmail: string,
+    billingEmail: string | undefined,
     billingAccountId: string,
     organizationId: string,
     userId: string,
@@ -553,7 +558,7 @@ export class StripeService {
         allowed_payment_method_types: ['card'],
         success_url:
           successUrl ||
-          `${this.configService.get('GENFEEDAI_APP_URL')}${APP_ROUTES.SETTINGS.CREDITS}?credits=success&session_id={CHECKOUT_SESSION_ID}`,
+          `${this.configService.get('GENFEEDAI_APP_URL')}${APP_ROUTES.SETTINGS.CREDITS}&credits=success&session_id={CHECKOUT_SESSION_ID}`,
         tax_id_collection: {
           enabled: true,
         },
@@ -752,8 +757,9 @@ export class StripeService {
     origin: string,
     quantity: number = 1000,
     redirectUrls?: { success: string; cancel: string },
-    billingContext?: { organizationId: string },
+    billingContext?: { canManageBilling?: boolean; organizationId: string },
     offer?: CheckoutOffer,
+    expiresAt?: Date,
   ): Promise<StripeCheckoutSession> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
@@ -768,22 +774,26 @@ export class StripeService {
         );
       }
 
+      const canManageBilling = billingContext?.canManageBilling ?? false;
       const checkoutDefaults: StripeCheckoutSessionCreateParams = {
         automatic_tax: {
           enabled: true,
         },
         customer: customerId,
+        // Paying is not managing: without a billing role the saved cards, the
+        // name and the tax IDs on the account stay as they are. The address is
+        // taken from the payment, automatic tax needs it.
         customer_update: {
           address: 'auto',
-          name: 'auto',
+          name: canManageBilling ? 'auto' : 'never',
         },
         allowed_payment_method_types: ['card'],
         saved_payment_method_options: {
-          payment_method_remove: 'enabled',
+          payment_method_remove: canManageBilling ? 'enabled' : 'disabled',
           payment_method_save: 'enabled',
         },
         tax_id_collection: {
-          enabled: true,
+          enabled: canManageBilling,
         },
       };
       let sessionConfig: StripeCheckoutSessionCreateParams;
@@ -842,6 +852,10 @@ export class StripeService {
           },
           mode: 'payment',
         };
+      }
+
+      if (expiresAt) {
+        sessionConfig.expires_at = Math.floor(expiresAt.getTime() / 1000);
       }
 
       if (billingContext) {

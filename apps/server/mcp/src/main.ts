@@ -1,7 +1,8 @@
 import {
   bootstrap,
   configureLoadBalancerKeepAlive,
-  setupGracefulShutdown,
+  HTTP_DRAIN_TIMEOUT_MS,
+  registerGracefulDrain,
   setupServiceShell,
 } from '@libs/bootstrap';
 import '@mcp/instrument';
@@ -86,6 +87,13 @@ async function main(): Promise<void> {
 
   const port = configService.get('PORT');
 
+  registerGracefulDrain({
+    app,
+    httpDrainTimeoutMs: HTTP_DRAIN_TIMEOUT_MS,
+    httpServer: app.getHttpServer(),
+    logger,
+    serviceName: 'mcp',
+  });
   setupServiceShell(app, { wideEventSink: logger });
 
   app.enableCors({
@@ -108,7 +116,7 @@ async function main(): Promise<void> {
   registerWellKnownRoutes(expressApp);
 
   expressApp.post(
-    ['/mcp', '/mcp/claude', '/mcp/admin'],
+    ['/mcp', '/mcp/claude', '/mcp/chatgpt', '/mcp/admin'],
     express.json({ limit: '1mb' }),
     mcpAccessModeMiddleware,
     mcpAuthMiddleware,
@@ -129,12 +137,12 @@ async function main(): Promise<void> {
   // A browser that follows a link to the endpoint gets the page that explains
   // the connection; an MCP client falls through to its 401 challenge.
   expressApp.get(
-    ['/mcp', '/mcp/claude'],
+    ['/mcp', '/mcp/claude', '/mcp/chatgpt'],
     createBrowserRedirectMiddleware(getPublicWebsiteUrl),
   );
 
   expressApp.get(
-    ['/mcp', '/mcp/claude', '/mcp/admin'],
+    ['/mcp', '/mcp/claude', '/mcp/chatgpt', '/mcp/admin'],
     mcpAccessModeMiddleware,
     mcpAuthMiddleware,
     (req: Request, res: Response) => {
@@ -148,7 +156,7 @@ async function main(): Promise<void> {
   );
 
   expressApp.delete(
-    ['/mcp', '/mcp/claude', '/mcp/admin'],
+    ['/mcp', '/mcp/claude', '/mcp/chatgpt', '/mcp/admin'],
     mcpAccessModeMiddleware,
     mcpAuthMiddleware,
     (req: Request, res: Response) => {
@@ -249,4 +257,3 @@ void main().catch((error: unknown) => {
   }
   process.exit(1);
 });
-setupGracefulShutdown();

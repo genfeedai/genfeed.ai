@@ -16,6 +16,8 @@ export interface AgentGenerationQuoteRequest {
   brandId?: string;
   category: 'image' | 'image-edit' | 'music' | 'video';
   duration?: number;
+  /** The request starts from an image, which Auto picks a model for; the quote is not priced on it. */
+  hasImageInput?: boolean;
   /** Video audio toggle; admission prices it as the `audio` selector. */
   isAudioEnabled?: boolean;
   /** Executed pixel height; pair with `width` to quote exact dimensions. */
@@ -29,7 +31,11 @@ export interface AgentGenerationQuoteRequest {
   /** Source URLs already selected by the caller; quoting never fetches them. */
   referenceUrls?: string[];
   editSize?: ImageEditSize;
+  /** The clip has an end frame, so Auto picks a model that takes one. */
+  requiresEndFrame?: boolean;
   resolution?: string;
+  /** Words spoken in the clip, so Auto picks a model with sound. */
+  speech?: string;
   /** Executed pixel width; pair with `height` to quote exact dimensions. */
   width?: number;
 }
@@ -42,6 +48,11 @@ export interface AgentGenerationQuoteInput extends AgentGenerationQuoteRequest {
    * scheduled and shared quotes, which follow the brand.
    */
   userId?: string;
+  /**
+   * The conversation the request belongs to. What was picked there applies
+   * when the request names no model.
+   */
+  threadId?: string;
   /** Authorized compiled edit input, supplied only by server-side consent preparation. */
   preparedVideo?: {
     providerInput: Record<string, unknown>;
@@ -70,6 +81,8 @@ export enum AgentGenerationQuoteUnavailableReason {
 }
 
 export interface AgentGenerationQuote {
+  estimatedCredits?: number;
+  maximumCredits?: number;
   /** `null` when unavailable; generation requires an available finite quote. */
   credits: number | null;
   isAvailable: boolean;

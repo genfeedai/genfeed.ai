@@ -4,6 +4,12 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import AppIntlProvider from '@app-i18n/AppIntlProvider';
+import { readConversationComposerDraft } from '@genfeedai/agent/stores/conversation-composer-draft.store';
+import {
+  getSignedOutMessageContinuation,
+  keepSignedOutMessage,
+  moveSignedOutMessageToDraft,
+} from '@genfeedai/agent/stores/signed-out-message.store';
 import {
   fireEvent,
   render as renderView,
@@ -19,6 +25,7 @@ import {
   it,
   vi,
 } from 'vitest';
+import { useConsentSlotStore } from '@/components/consent/consent-slot.store';
 
 function render(children: ReactNode) {
   return renderView(<AppIntlProvider locale="en">{children}</AppIntlProvider>);
@@ -43,7 +50,7 @@ const protectedAuthGateMock = vi.fn(
     ),
 );
 
-vi.mock('@contexts/user/brand-context/brand-context', () => ({
+vi.mock('@contexts/user/brand-context/brand-provider', () => ({
   BrandProvider: ({ children }: { children: React.ReactNode }) => (
     <div data-testid="brand-provider">{children}</div>
   ),
@@ -184,6 +191,20 @@ describe('app/(onboarding)/layout.tsx', () => {
     expect(screen.getByTestId('child')).toHaveTextContent('hello');
   });
 
+  it("keeps a new account's claim to the message they typed signed out", () => {
+    const link = getSignedOutMessageContinuation(
+      keepSignedOutMessage('Make a reel') ?? '',
+    );
+    window.history.replaceState({}, '', `/onboarding?${link.split('?')[1]}`);
+    render(<OnboardingSetupLayout>hello</OnboardingSetupLayout>);
+    window.history.replaceState({}, '', '/onboarding/brand');
+    moveSignedOutMessageToDraft('acme:new:0');
+
+    expect(readConversationComposerDraft('acme:new:0').plainText).toBe(
+      'Make a reel',
+    );
+  });
+
   it('shows the impersonation banner with its Exit on onboarding routes', () => {
     sessionState.data = {
       session: { impersonatedBy: 'operator-1' },
@@ -201,6 +222,20 @@ describe('app/(onboarding)/layout.tsx', () => {
     );
     expect(screen.getByRole('button', { name: 'Exit' })).toBeInTheDocument();
     expect(screen.getByTestId('child')).toBeInTheDocument();
+  });
+
+  it('keeps a place for the privacy choice above the page that scrolls', () => {
+    render(
+      <OnboardingSetupLayout>
+        <span data-testid="child">hello</span>
+      </OnboardingSetupLayout>,
+    );
+
+    const { slot } = useConsentSlotStore.getState();
+    expect(slot).toBeInTheDocument();
+    expect(slot?.nextElementSibling).toContainElement(
+      screen.getByTestId('child'),
+    );
   });
 
   it('shows no impersonation banner for a normal session', () => {

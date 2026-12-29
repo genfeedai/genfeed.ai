@@ -232,7 +232,7 @@
     "backToCurrent": "Zurück zum aktuellen Schritt",
     "interviewTitle": "Interview: {brand}",
     "thisBrand": "diese Marke",
-    "newInterviewCost": "Neues Interview: {credits} Credits. Fortsetzen ist kostenlos.",
+    "newInterviewCost": "Ein neues Interview zählt zu Ihrem Kontingent. Fortsetzen ist kostenlos.",
     "brandContextUpdated": "Der Markenkontext ist aktualisiert. Vollständigkeit: {score} %."
   },
   "manualKit": {

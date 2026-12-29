@@ -1,6 +1,7 @@
 import about from './pages/about.json';
 import accountHistoryImport from './pages/accountHistoryImport.json';
 import activities from './pages/activities.json';
+import adMultiplier from './pages/adMultiplier.json';
 import adminAgents from './pages/adminAgents.json';
 import adminBots from './pages/adminBots.json';
 import adminContent from './pages/adminContent.json';
@@ -29,9 +30,10 @@ import adsResearch from './pages/adsResearch.json';
 import agentCampaigns from './pages/agentCampaigns.json';
 import agentFailures from './pages/agentFailures.json';
 import analytics from './pages/analytics.json';
+import appCatalog from './pages/appCatalog.json';
 import articles from './pages/articles.json';
+import automation from './pages/automation.json';
 import autopilot from './pages/autopilot.json';
-import botAccountLinks from './pages/botAccountLinks.json';
 import brandAgentContext from './pages/brandAgentContext.json';
 import brandAgentProfile from './pages/brandAgentProfile.json';
 import brandAgentSettings from './pages/brandAgentSettings.json';
@@ -54,6 +56,7 @@ import creatorSubscription from './pages/creatorSubscription.json';
 import creatorTip from './pages/creatorTip.json';
 import credentialPostingTimes from './pages/credentialPostingTimes.json';
 import desktopSettings from './pages/desktopSettings.json';
+import discoveryTrends from './pages/discoveryTrends.json';
 import generationReceipts from './pages/generationReceipts.json';
 import help from './pages/help.json';
 import identityDefaults from './pages/identityDefaults.json';
@@ -62,6 +65,7 @@ import library from './pages/library.json';
 import livestreamBots from './pages/livestreamBots.json';
 import models from './pages/models.json';
 import notificationChannels from './pages/notificationChannels.json';
+import oauth from './pages/oauth.json';
 import onboarding from './pages/onboarding.json';
 import organizationLanding from './pages/organizationLanding.json';
 import organizationRouting from './pages/organizationRouting.json';
@@ -75,6 +79,7 @@ import productEmailPreferences from './pages/productEmailPreferences.json';
 import publishing from './pages/publishing.json';
 import remixBrief from './pages/remixBrief.json';
 import replyDrip from './pages/replyDrip.json';
+import settings from './pages/settings.json';
 import socialIntelligence from './pages/socialIntelligence.json';
 import socialWarmup from './pages/socialWarmup.json';
 import studioClipper from './pages/studioClipper.json';
@@ -96,6 +101,7 @@ const pages = {
   about,
   accountHistoryImport,
   activities,
+  adMultiplier,
   adminAgents,
   adminBots,
   adminContent,
@@ -123,9 +129,10 @@ const pages = {
   adsResearch,
   agentFailures,
   analytics,
+  appCatalog,
   articles,
+  automation,
   autopilot,
-  botAccountLinks,
   brandAgentContext,
   brandAgentProfile,
   brandAgentSettings,
@@ -152,6 +159,8 @@ const pages = {
   identityDefaults,
   library,
   models,
+  discoveryTrends,
+  oauth,
   onboarding,
   organizationLanding,
   organizationRouting,
@@ -165,6 +174,7 @@ const pages = {
   publishing,
   remixBrief,
   replyDrip,
+  settings,
   socialIntelligence,
   socialWarmup,
   studioClipper,

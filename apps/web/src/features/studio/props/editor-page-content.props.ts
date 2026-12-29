@@ -4,7 +4,13 @@ import type {
   EditorSaveStatus,
 } from '@/props/studio/editor-save.props';
 
-export interface EditorPageContentProps {
+/** Where the editor goes next. Its own page navigates; a panel stays put. */
+export interface EditorNavigationHandlers {
+  onLeave?: () => void;
+  onOpenProject?: (projectId: string) => void;
+}
+
+export interface EditorPageContentProps extends EditorNavigationHandlers {
   projectId: string;
 }
 

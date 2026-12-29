@@ -1,6 +1,9 @@
+import type { ModelChoices } from '@genfeedai/contracts/constants';
+
 export interface AgentThreadMetadataBody {
   isPinned?: boolean;
   memoryEntryIds?: string[];
+  modelChoices?: ModelChoices;
   requestedModel?: string;
   runtimeKey?: string;
   systemPrompt?: string;
@@ -20,6 +23,7 @@ export function pickAgentThreadMetadata(
   if (body.memoryEntryIds !== undefined) {
     picked.memoryEntryIds = body.memoryEntryIds;
   }
+  if (body.modelChoices !== undefined) picked.modelChoices = body.modelChoices;
   if (body.requestedModel !== undefined) {
     picked.requestedModel = body.requestedModel;
   }

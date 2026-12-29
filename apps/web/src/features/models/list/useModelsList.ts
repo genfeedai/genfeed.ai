@@ -9,6 +9,7 @@ import {
 import {
   EMPTY_PAGE_TOTALS,
   ITEMS_PER_PAGE,
+  MODEL_CATEGORY_PARAM,
   SYSTEM_PINNED_MODEL_KEYS,
 } from '@genfeedai/contracts/constants';
 import type {
@@ -47,6 +48,7 @@ import {
 const EMPTY_MODELS: IModel[] = [];
 
 export function useModelsList({
+  customerOrganizationId,
   type,
   category,
   scope = PageScope.ORGANIZATION,
@@ -55,7 +57,8 @@ export function useModelsList({
   isModelPinned,
   usage,
 }: ModelsListProps) {
-  const { organizationId } = useBrand();
+  const { organizationId: ownOrganizationId } = useBrand();
+  const organizationId = customerOrganizationId ?? ownOrganizationId;
   const translate = useTranslations('pages.models');
   const notificationsService = useMemo(
     () => NotificationsService.getInstance(),
@@ -166,6 +169,19 @@ export function useModelsList({
   const lifecycleFilter = isAdminScope ? adminFilters.lifecycles.join(',') : '';
   const systemUseFilter = isAdminScope ? adminFilters.systemUse.join(',') : '';
 
+  // A customer's catalog: what it can turn on, its own models included.
+  const customerQuery = useMemo(
+    () =>
+      customerOrganizationId
+        ? {
+            includeDisabled: true,
+            includeRetired: false,
+            organizationId: customerOrganizationId,
+          }
+        : null,
+    [customerOrganizationId],
+  );
+
   // Fetch all system models with pagination
   const modelsQueryKey = [
     'studio-models',
@@ -178,6 +194,7 @@ export function useModelsList({
     systemUseFilter,
     currentPage,
     isAdminScope,
+    customerOrganizationId,
     adminOrg,
     adminBrand,
     normalizedSearchTerm,
@@ -194,6 +211,7 @@ export function useModelsList({
     queryFn: async ({ signal }) => {
       const service = await getModelsService();
       const query: Record<string, unknown> = {
+        ...customerQuery,
         limit: ITEMS_PER_PAGE,
         page: currentPage,
         sort: `${sortKey}: ${sortDirection === 'asc' ? 1 : -1}`,
@@ -262,6 +280,7 @@ export function useModelsList({
   } = useQuery<IModel[]>({
     queryFn: async () => {
       const query: Record<string, unknown> = {
+        ...customerQuery,
         sort: 'label: 1',
       };
       if (!isAdminScope) {
@@ -274,7 +293,12 @@ export function useModelsList({
       const allModels: IModel[] = await service.findAllPages(query);
       return allModels.map((m) => new Model(m));
     },
-    queryKey: ['studio-models-catalog-overview', isAdminScope, adminOrg],
+    queryKey: [
+      'studio-models-catalog-overview',
+      isAdminScope,
+      customerOrganizationId,
+      adminOrg,
+    ],
   });
 
   // use-effect-audit: ignore reports a failed load to the logger or a notification
@@ -441,18 +465,19 @@ export function useModelsList({
   const handleCategorySelect = useCallback(
     (key: ModelCategoryGroupKey | 'all') => {
       const params = new URLSearchParams(searchParamsString);
+      const categoryParam = isAdminScope ? 'type' : MODEL_CATEGORY_PARAM;
       params.delete('page');
       if (key === 'all') {
-        params.delete('type');
+        params.delete(categoryParam);
       } else {
-        params.set('type', key);
+        params.set(categoryParam, key);
       }
       const queryString = params.toString();
       replace(queryString ? `${pathname}?${queryString}` : pathname, {
         scroll: false,
       });
     },
-    [pathname, replace, searchParamsString],
+    [isAdminScope, pathname, replace, searchParamsString],
   );
 
   const handleSearchChange = useCallback(

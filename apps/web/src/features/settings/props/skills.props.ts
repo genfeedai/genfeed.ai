@@ -171,6 +171,8 @@ export type SkillSearchProps = {
 
 export type SkillsTableProps = {
   enabledSlugs: string[];
+  /** A search or filter is on, so an empty table means nothing matches it. */
+  isFiltered: boolean;
   isLoading: boolean;
   pendingSlugs: ReadonlySet<string>;
   onSkillSelect: (id: string) => void;

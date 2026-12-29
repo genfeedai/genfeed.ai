@@ -66,7 +66,7 @@ describe('agent semantic theme contract', () => {
   });
 
   it.each([
-    'components/AgentChatMessage.tsx',
+    'components/AgentChatMessageView.tsx',
     'components/AnalyticsSnapshotCard.tsx',
   ])('uses the shared Card for the semantic card surface in %s', (path) => {
     const source = readFileSync(join(SOURCE_ROOT, path), 'utf8');

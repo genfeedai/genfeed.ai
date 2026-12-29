@@ -6,12 +6,15 @@ import type {
   IBindCreditReservationOutputInput,
   ICreditReservation,
   ICreditsUtilsService,
+  ICreditUsage,
   ICreditWalletSnapshot,
   ICycleRemainingMetrics,
   IDeductCreditsOptions,
   IOrganizationCreditsWithExpiration,
+  IPlanUsagePeriod,
   IReleaseCreditReservationInput,
   IReserveCreditsInput,
+  IResetCreditsOptions,
   ISettleCreditReservationInput,
 } from '@genfeedai/contracts/interfaces/billing';
 import { Traced } from '@libs/tracing/traced';
@@ -70,7 +73,7 @@ export class OssCreditsUtilsService implements ICreditsUtilsService {
     _newCreditAmount: number,
     _source: string,
     _description: string,
-    _options?: IAddCreditsOptions,
+    _options?: IResetCreditsOptions,
   ): Promise<void> {
     return undefined;
   }
@@ -94,6 +97,13 @@ export class OssCreditsUtilsService implements ICreditsUtilsService {
       cycleUsed: 0,
       remainingPercent: 100,
     };
+  }
+
+  async getCreditUsage(
+    _organizationId: string,
+    _planPeriod: IPlanUsagePeriod | null,
+  ): Promise<ICreditUsage> {
+    return { extraUsageUsd: Number.POSITIVE_INFINITY, included: null };
   }
 
   async getWalletSnapshot(
@@ -139,6 +149,11 @@ export class OssCreditsUtilsService implements ICreditsUtilsService {
     input: ISettleCreditReservationInput,
   ): Promise<ICreditWalletSnapshot> {
     return this.getWalletSnapshot(input.organizationId);
+  }
+
+  // Unlimited wallets never place a hold or publish a balance change.
+  async releaseAgentRoundHolds(): Promise<undefined> {
+    return undefined;
   }
 
   async releaseReservation(

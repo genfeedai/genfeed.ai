@@ -101,7 +101,7 @@ async function withMcpServer(
     } as never),
   );
   app.post('/mcp', (req: McpRequest, res) => {
-    req.routeAccessMode = 'standard';
+    req.routeEndpoint = 'standard';
     service.handlePost(req, res).catch(() => res.status(500).end());
   });
   const server = http.createServer(app);

@@ -114,4 +114,45 @@ test.describe('Admin page header', () => {
       (titleBox?.y ?? 0) + (titleBox?.height ?? 0) - 1,
     );
   });
+
+  test("a long table's column header stays right under the page header while scrolling", async ({
+    adminPage,
+  }) => {
+    await adminPage.setViewportSize({ height: 900, width: 1440 });
+    await adminPage.route('**/v1/font-families**', (route) =>
+      route.fulfill({
+        body: JSON.stringify({
+          data: Array.from({ length: 40 }, (_, index) => ({
+            attributes: { key: `font-${index}`, label: `Font ${index}` },
+            id: `font-${index}`,
+            type: 'font-families',
+          })),
+          meta: { page: 1, pageSize: 40, totalCount: 40 },
+        }),
+        contentType: 'application/json',
+        status: 200,
+      }),
+    );
+    await assertRouteRenders(adminPage, APP_ROUTES.ADMIN.CONTENT.FONT_FAMILIES);
+
+    const columnHeader = adminPage.locator('main table thead');
+    await expect(columnHeader).toBeVisible();
+    const startTop = (await columnHeader.boundingBox())?.y ?? 0;
+
+    await adminPage.mouse.move(900, 600);
+    await adminPage.mouse.wheel(0, 600);
+
+    const header = adminPage.getByTestId('page-header');
+    await expect
+      .poll(async () => {
+        const headerBox = await header.boundingBox();
+        const columnHeaderBox = await columnHeader.boundingBox();
+        if (!headerBox || !columnHeaderBox || columnHeaderBox.y >= startTop) {
+          return null;
+        }
+
+        return Math.round(columnHeaderBox.y - headerBox.y - headerBox.height);
+      })
+      .toBe(0);
+  });
 });

@@ -8,6 +8,7 @@ import type {
   McpApprovalCreateOptions,
   McpApprovalDecision,
   McpApprovalResource,
+  McpPublishApproval,
 } from '@mcp/shared/interfaces/approval.interface';
 import { McpGenerationTimeoutError } from '@mcp/tools/mcp-tool-error';
 import type { BaseApiClient } from './base-api-client';
@@ -25,8 +26,6 @@ export class AgentClient {
     context?: Record<string, unknown>,
     timeoutMs?: number,
   ): Promise<AgentToolResult> {
-    this.base.logger.debug(`Proxying agent tool ${name}`);
-
     return this.base.request(
       `executing agent tool ${name}`,
       async (http) => {
@@ -57,6 +56,29 @@ export class AgentClient {
         }
         return this.base.failWithDetail(`Failed to execute ${name}`)(error);
       },
+    );
+  }
+
+  /** Whether the call would publish, now or on a schedule (needs Approve). */
+  readPublishApproval(
+    name: string,
+    parameters: Record<string, unknown>,
+  ): Promise<McpPublishApproval> {
+    return this.base.request(
+      `checking whether ${name} publishes`,
+      async (http) => {
+        const response = await http.post(
+          `/agent-tools/${encodeURIComponent(name)}/publish-approval`,
+          { parameters },
+        );
+        const result = response.data as McpPublishApproval | undefined;
+        // An answer that says nothing must not let the call run.
+        if (typeof result?.requiresApproval !== 'boolean') {
+          throw new Error(`Could not check whether ${name} publishes`);
+        }
+        return result;
+      },
+      this.base.failWithDetail(`Failed to check whether ${name} publishes`),
     );
   }
 
@@ -120,6 +142,9 @@ export class AgentClient {
         return {
           ...approval,
           generationQuote: {
+            ...(typeof pricing.maximumCredits === 'number'
+              ? { maximumCredits: pricing.maximumCredits }
+              : {}),
             ...(typeof pricing.pricingSummary === 'string'
               ? { pricingSummary: pricing.pricingSummary }
               : {}),

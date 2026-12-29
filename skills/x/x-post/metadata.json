@@ -1,6 +1,6 @@
 {
   "name": "x-post",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Write a single X (Twitter) post, quote post or reply: hooks, the 280-character edit, algorithm signals and a checklist.",
   "author": "genfeedai",
   "license": "MIT",

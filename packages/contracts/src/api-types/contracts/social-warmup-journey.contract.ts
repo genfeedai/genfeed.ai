@@ -223,7 +223,9 @@ function isWarmupSignalUnavailable(
   );
   return (
     signal?.status === SocialWarmupSignalStatus.PERMISSION_LIMITED ||
-    signal?.status === SocialWarmupSignalStatus.REVOKED
+    signal?.status === SocialWarmupSignalStatus.REVOKED ||
+    signal?.status === SocialWarmupSignalStatus.STALE ||
+    signal?.status === SocialWarmupSignalStatus.UNAVAILABLE
   );
 }
 

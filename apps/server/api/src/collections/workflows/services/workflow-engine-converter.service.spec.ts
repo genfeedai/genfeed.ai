@@ -25,6 +25,21 @@ describe('WorkflowEngineConverterService event isolation', () => {
     ).toBe(true);
   });
 
+  it('keeps the clip-chain step prices only for a run with a clip-chain hold', () => {
+    const convert = (metadata: Record<string, unknown>) =>
+      converter.convertToExecutableWorkflow({
+        id: 'clip-chain',
+        metadata,
+        organizationId: 'tenant-org',
+        userId: 'tenant-user',
+      }).creditCosts;
+
+    expect(
+      convert({ credits: { reservationId: 'hold-1', reservedCredits: 40 } }),
+    ).toEqual({ videoFrameExtract: 2, videoQa: 1, videoStitch: 1 });
+    expect(convert({})).toBeUndefined();
+  });
+
   it('disables shared workflow channels for a global hidden mirror', () => {
     expect(
       converter.convertToExecutableWorkflow({

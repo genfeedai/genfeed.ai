@@ -1,6 +1,8 @@
+import { CredentialRefreshRejectedException } from '@api/collections/credentials/credential-refresh-rejected.exception';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { disconnectBrandAccountUnlessRefreshedByPeer } from '@api/collections/credentials/utils/credential-refresh-disconnect.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import { isGoogleRefreshTokenRejectedError } from '@api/services/integrations/google-ads/services/google-ads-refresh-error.util';
 import type {
   GoogleSearchConsoleSearchAnalyticsResponse,
   GoogleSearchConsoleSitesResponse,
@@ -204,6 +206,10 @@ export class GoogleSearchConsoleService {
       });
     } catch (error: unknown) {
       this.loggerService.error(`${caller} failed`, error);
+      // A network failure, a 5xx or a rate limit leaves the grant intact.
+      if (!isGoogleRefreshTokenRejectedError(error)) {
+        throw error;
+      }
       const { refreshed } = await disconnectBrandAccountUnlessRefreshedByPeer({
         brandId,
         credentialId: credential.id,
@@ -216,7 +222,7 @@ export class GoogleSearchConsoleService {
       if (refreshed) {
         return refreshed;
       }
-      throw error;
+      throw new CredentialRefreshRejectedException('Reconnect Search Console.');
     }
   }
 

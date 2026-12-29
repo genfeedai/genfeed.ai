@@ -80,6 +80,16 @@ describe('PersonalDefaultModelService', () => {
     },
   );
 
+  it('hands back a saved result for the caller to turn into a model', async () => {
+    const { registration, service } = setup({ defaultImageModel: 'choice:hd' });
+    registration.validateModelForOrg.mockRejectedValue(
+      new BadRequestException(),
+    );
+    await expect(service.find('defaultImageModel', member)).resolves.toBe(
+      'choice:hd',
+    );
+  });
+
   it.each([
     Object.create(RetiredModelException.prototype),
     new Error('database is down'),

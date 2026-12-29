@@ -141,5 +141,3 @@ export function ListRowFrame({
     </div>
   );
 }
-
-export default ListRow;

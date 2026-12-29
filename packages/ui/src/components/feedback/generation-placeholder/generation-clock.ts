@@ -5,8 +5,8 @@ let tick = 0;
 let timer: ReturnType<typeof setInterval> | undefined;
 
 /**
- * One shared clock for every placeholder on the page: a single interval while
- * any is mounted, none otherwise. Its snapshot is a tick count, so a component
+ * One shared clock for every placeholder and run timer on the page: a single
+ * interval while any is mounted, none otherwise. Its snapshot is a tick count, so a component
  * re-renders on each tick and reads the time during render.
  */
 export function subscribeGenerationClock(listener: () => void): () => void {

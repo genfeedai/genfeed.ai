@@ -1,6 +1,6 @@
 {
   "actions": {
-    "exportCsv": "Exporter les crédits",
+    "exportCsv": "Exporter",
     "refresh": "Actualiser"
   },
   "errors": {
@@ -14,9 +14,6 @@
     "lastDays": "{days} derniers jours"
   },
   "metrics": {
-    "creditsUsed": {
-      "label": "Crédits utilisés"
-    },
     "generations": {
       "label": "Générations"
     },
@@ -25,13 +22,11 @@
     }
   },
   "notifications": {
-    "exported": "Rapport de crédits exporté"
+    "exported": "Rapport exporté"
   },
-  "title": "Utilisation",
-  "tabs": {
+  "titles": {
     "overview": "Vue d’ensemble",
-    "generations": "Générations",
-    "workflows": "Workflows"
+    "generations": "Générations"
   },
   "notRecorded": "Non enregistré",
   "entryTypes": {
@@ -40,7 +35,7 @@
     "credit": "Débit de crédits"
   },
   "charts": {
-    "creditsUsed": "Consommation quotidienne de crédits (GEN)",
+    "usageShare": "Utilisation quotidienne (% de cette période)",
     "generationCount": "Générations par jour",
     "loading": "Chargement du graphique…"
   },
@@ -55,18 +50,35 @@
       "generations": "Générations",
       "model": "Modèle",
       "type": "Type",
-      "when": "Quand"
+      "when": "Quand",
+      "usageShare": "Part de l'utilisation"
     },
     "ledger": {
       "label": "Historique des générations",
-      "entries": "entrées",
       "creditNotice": "Les débits de crédits sont enregistrés séparément. « Non enregistré » signifie qu’une génération n’a aucun montant de crédits associé. Les exports contiennent jusqu’à 10 000 entrées."
     }
   },
-  "workflowAccounting": {
-    "execution": "Exécution",
-    "title": "Utilisation des workflows",
-    "empty": "Aucun workflow sur cette période",
-    "limit": "Les 100 derniers workflows de cette période. Ces totaux forment une vue distincte de l’utilisation ; ne les ajoutez pas aux totaux des générations."
+  "runs": {
+    "title": "Exécutions de workflows",
+    "empty": "Aucune exécution sur cette période",
+    "unavailableWorkflow": "Workflow indisponible",
+    "noBrand": "Aucune marque",
+    "creditsPending": "Pas encore définitif",
+    "creditsSoFar": "{amount} pour l’instant",
+    "headers": {
+      "workflow": "Workflow",
+      "startedBy": "Lancé par",
+      "status": "Statut",
+      "credits": "Crédits"
+    },
+    "startedBy": {
+      "agent": "Agent",
+      "api": "API",
+      "event": "Événement",
+      "member": "Membre de l’équipe",
+      "schedule": "Planification",
+      "system": "Genfeed"
+    },
+    "notice": "Les exécutions automatiques en arrière-plan qui n’ont rien coûté ne sont pas listées. « Pour l’instant » signifie que d’autres crédits peuvent encore être débités ou qu’une partie du relevé manque. « Non enregistré » signifie qu’aucun relevé de crédits n’existe pour l’exécution. L’export contient les 5 000 exécutions les plus récentes de la période."
   }
 }

@@ -17,9 +17,11 @@ import {
   DeferCreditsUntilModelResolution,
 } from '@api/helpers/decorators/credits/credits.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { ApiKeyRoleGrant } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
+import { UnclaimedAgentAccess } from '@api/helpers/guards/api-key/unclaimed-agent-access.decorator';
 import { CreditsGuard } from '@api/helpers/guards/credits/credits.guard';
 import {
   ModelsGuard,
@@ -27,6 +29,7 @@ import {
 } from '@api/helpers/guards/models/models.guard';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
+import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import { isEntityId } from '@api/helpers/validation/entity-id.validator';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
@@ -35,6 +38,7 @@ import { MediaTaskModelService } from '@api/services/router/media-task-model.ser
 import { RateLimit } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import { PopulatePatterns } from '@api/shared/utils/populate/populate.util';
+import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
   ActivityKey,
   ActivitySource,
@@ -86,6 +90,8 @@ export class ImagesOperationsController {
 
   @Post()
   @RequiredScopes(ApiKeyScope.IMAGES_CREATE)
+  @ApiKeyRoleGrant(ApiKeyScope.IMAGES_CREATE)
+  @UnclaimedAgentAccess()
   @SetMetadata('roles', [
     'superadmin',
     MemberRole.OWNER,
@@ -183,10 +189,10 @@ export class ImagesOperationsController {
     }
 
     const sourceImage = await this.imagesService.findOne(
-      {
-        id: id,
-        organizationId: user.organizationId,
-      },
+      scopedWhere(user.organizationId, {
+        id,
+        ...brandRestrictionWhere(user),
+      }),
       [PopulatePatterns.metadataFull],
     );
 

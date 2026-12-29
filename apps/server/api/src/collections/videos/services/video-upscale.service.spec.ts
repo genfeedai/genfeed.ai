@@ -1,4 +1,6 @@
 import { GenerationBillingService } from '@api/collections/credits/services/generation-billing.service';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 
 vi.mock('@api/helpers/utils/response/response.util', () => ({
   returnBadRequest: vi.fn((response) => {
@@ -61,7 +63,10 @@ import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builde
 import { RouterService } from '@api/services/router/router.service';
 import { FailedGenerationService } from '@api/shared/services/failed-generation/failed-generation.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
+import { brandLimitedLookup } from '@api-test/fixtures/brand-limited-lookup.fixture';
 import {
+  ActivityKey,
+  ActivitySource,
   IngredientCategory,
   IngredientStatus,
   TransformationCategory,
@@ -160,6 +165,10 @@ describe('VideoUpscaleService', () => {
     mockServices.configService.isAuthorizedMediaDeliveryEnabled = false;
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        {
+          provide: GenerationKindAccessService,
+          useValue: generationKindsWithOff(),
+        },
         VideoUpscaleService,
         {
           provide: GenerationBillingService,
@@ -410,6 +419,30 @@ describe('VideoUpscaleService', () => {
     ]);
   });
 
+  it('keeps a key limited to some brands on videos of those brands', async () => {
+    mockServices.videosService.findOne.mockImplementation(
+      brandLimitedLookup(mockVideo),
+    );
+    mockServices.sharedService.createMediaDocuments.mockClear();
+    const upscale = (allowedBrandIds: string[]) =>
+      service.upscaleVideo(
+        mockReq,
+        { ...mockUser, allowedBrandIds },
+        videoId,
+        {},
+      );
+
+    await expect(upscale([testId('brand', 2)])).rejects.toBeDefined();
+    expect(
+      mockServices.sharedService.createMediaDocuments,
+    ).not.toHaveBeenCalled();
+
+    await upscale([videoBrandId]);
+    expect(
+      mockServices.sharedService.createMediaDocuments,
+    ).toHaveBeenCalledOnce();
+  });
+
   it('should throw when video does not exist for upscale', async () => {
     mockServices.videosService.findOne.mockResolvedValue(null);
     const dto: VideoEditDto = {};
@@ -523,6 +556,13 @@ describe('VideoUpscaleService', () => {
         `/videos/${ingredientId}`,
         mockUser.id,
         `user:${mockUser.id}`,
+        {
+          key: ActivityKey.VIDEO_UPSCALE_FAILED,
+          organizationId: mockUser.organizationId,
+          source: ActivitySource.VIDEO_UPSCALE,
+          userId: mockUser.userId ?? mockUser.id,
+          value: JSON.stringify({ ingredientId }),
+        },
       ],
     ]);
     expect(mockServices.loggerService.error.mock.calls).toHaveLength(1);

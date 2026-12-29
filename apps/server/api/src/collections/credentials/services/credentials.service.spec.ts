@@ -1,3 +1,10 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
+
 // Real, schema-derived getModelMeta/PRISMA_MODEL_METADATA.Credential via the
 // light @genfeedai/prisma/testing subpath — no heavy PrismaClient/runtime
 // import required for BaseService's getModelMeta('credential') call.
@@ -204,17 +211,74 @@ describe('CredentialsService', () => {
 
   describe('tenant-scoped lookups', () => {
     it('scopes handle reads to active credentials in the caller organization', async () => {
-      await service.findByHandle('@acme', orgId);
+      await service.findConnectedByHandle('@acme', orgId);
 
-      expect(prisma.credential.findFirst).toHaveBeenCalledWith({
+      expect(prisma.credential.findMany).toHaveBeenCalledWith({
         where: {
-          externalHandle: { contains: 'acme', mode: 'insensitive' },
           isConnected: true,
           isDeleted: false,
+          OR: ['acme', '@acme'].map((equals) => ({
+            externalHandle: { equals, mode: 'insensitive' },
+          })),
           organizationId: orgId,
         },
       });
     });
+  });
+
+  describe('YouTube stays in the Genfeed app', () => {
+    const youtubeRow = { id: 'credential-1', platform: 'YOUTUBE' };
+
+    it.each(OUTSIDE_CALLERS)(
+      'refuses a YouTube channel named by id for %s',
+      async (_name, origin) => {
+        prisma.credential.findFirst.mockResolvedValue(youtubeRow);
+
+        await runWithActionOrigin(origin, async () => {
+          await expect(
+            service.findOne({ id: 'credential-1' }),
+          ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+          await expect(
+            service.findOneSelect({ id: 'credential-1' }, { id: true }),
+          ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+        });
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'still reads a channel of another platform for %s',
+      async (_name, origin) => {
+        prisma.credential.findFirst.mockResolvedValue({
+          id: 'credential-2',
+          platform: 'TWITTER',
+        });
+
+        await runWithActionOrigin(origin, async () => {
+          await expect(
+            service.findOne({ id: 'credential-2' }),
+          ).resolves.toMatchObject({ id: 'credential-2' });
+          await expect(
+            service.findOneSelect({ id: 'credential-2' }, { id: true }),
+          ).resolves.toMatchObject({ id: 'credential-2' });
+        });
+      },
+    );
+
+    it.each(IN_APP_CALLERS)(
+      'still reads a YouTube channel for %s',
+      async (_name, origin) => {
+        prisma.credential.findFirst.mockResolvedValue(youtubeRow);
+
+        await runWithActionOrigin(origin, async () => {
+          await expect(
+            service.findOne({ id: 'credential-1' }),
+          ).resolves.toMatchObject({ id: 'credential-1' });
+          await expect(
+            service.findOneSelect({ id: 'credential-1' }, { id: true }),
+          ).resolves.toMatchObject({ id: 'credential-1' });
+        });
+      },
+    );
   });
 
   describe('provider callback purge', () => {
@@ -732,6 +796,7 @@ describe('CredentialsService', () => {
         where: {
           brandId,
           externalId: null,
+          externalName: null,
           isConnected: false,
           isDeleted: false,
           organizationId: orgId,
@@ -1355,6 +1420,50 @@ describe('CredentialsService', () => {
       expect(data.externalId).toBe('account-1');
     });
 
+    it.each([null, 'person-1'])(
+      'keeps a login without an account bound to none (stored externalId=%s)',
+      async (externalId) => {
+        const row = { ...pendingCredential, externalId, isDeleted: false };
+        useStoredRows([row]);
+
+        await service.connectWithoutAccount(
+          row.id,
+          orgId,
+          { id: 'person-1', name: 'Person' },
+          { accessToken: 'incoming-token' },
+        );
+
+        expect(row).toMatchObject({
+          externalId: null,
+          externalName: 'Person',
+          isConnected: true,
+        });
+        expect(crypto.decrypt(row.accessToken as string)).toBe(
+          'incoming-token',
+        );
+      },
+    );
+
+    it.each([{ externalId: 'held-account' }, { organizationId: 'other-org' }])(
+      'never clears the account of another connection (%o)',
+      async (stored) => {
+        const row = { ...pendingCredential, isDeleted: false, ...stored };
+        useStoredRows([row]);
+        const before = { ...row };
+
+        await expect(
+          service.connectWithoutAccount(
+            row.id,
+            orgId,
+            { id: 'person-1', name: 'Person' },
+            { accessToken: 'incoming-token' },
+          ),
+        ).rejects.toThrow();
+
+        expect(row).toEqual(before);
+      },
+    );
+
     it('rejects a connection the provider never identified', async () => {
       loadPendingCredential();
 
@@ -1942,6 +2051,26 @@ describe('CredentialsService', () => {
   });
 
   describe('credential tags', () => {
+    it.each(OUTSIDE_CALLERS)(
+      'refuses to tag a YouTube channel for %s',
+      async (_name, origin) => {
+        prisma.credential.findFirst.mockResolvedValueOnce({
+          brandId,
+          id: 'credential-1',
+          platform: 'YOUTUBE',
+        });
+
+        await expect(
+          runWithActionOrigin(origin, () =>
+            service.createAndAttachTag('credential-1', orgId, 'user-1', {
+              label: 'Creator',
+            } as never),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+        expect(prisma.tag.create).not.toHaveBeenCalled();
+      },
+    );
+
     it('creates and attaches a tenant-scoped tag atomically', async () => {
       prisma.credential.findFirst.mockResolvedValueOnce({
         brandId,
@@ -1954,7 +2083,7 @@ describe('CredentialsService', () => {
 
       expect(prisma.$transaction).toHaveBeenCalledOnce();
       expect(prisma.credential.findFirst).toHaveBeenCalledWith({
-        select: { brandId: true, id: true },
+        select: { brandId: true, id: true, platform: true },
         where: {
           id: 'credential-1',
           isDeleted: false,

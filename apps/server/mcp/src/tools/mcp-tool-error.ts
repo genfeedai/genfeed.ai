@@ -1,18 +1,21 @@
 import {
   describeAvatarVideoPricing,
-  isMcpRelocationTool,
-  isMcpRemovalTool,
   McpToolInputError,
 } from '@genfeedai/actions';
+import {
+  YOUTUBE_APP_ONLY_ERROR_CODE,
+  YOUTUBE_APP_ONLY_MESSAGE,
+} from '@genfeedai/contracts';
 import { PUBLISHING_PAYMENT_REQUIRED_CODE } from '@genfeedai/contracts/api-types/contracts/publishing-payment.contract';
 import { X_POSTING_INSUFFICIENT_CREDITS_CODE } from '@genfeedai/contracts/api-types/contracts/x-posting-billing.contract';
 import {
   APP_ROUTES,
   createBrandAppRoute,
   createOrganizationAppRoute,
+  createOrganizationPlansRoute,
   createPublishingApprovalsRoute,
   createPublishingBatchRoute,
-  getConnectorsLandingPath,
+  getSettingsLandingPath,
 } from '@genfeedai/contracts/constants';
 import {
   buildReviewInboxItemId,
@@ -27,6 +30,14 @@ import type {
   McpScheduleReview,
   McpScheduleReviewResult,
 } from '@mcp/shared/interfaces/approval.interface';
+import {
+  CONFIRM_THEN_REPEAT,
+  changeToConfirm,
+} from '@mcp/tools/confirmation-text';
+import {
+  type McpToolFieldError,
+  readFieldErrors,
+} from '@mcp/tools/mcp-tool-field-errors.util';
 import { HttpException } from '@nestjs/common';
 import { ZodError } from 'zod';
 import {
@@ -68,11 +79,6 @@ export const MCP_TOOL_ERROR_CODES = [
 
 type McpToolErrorCode = (typeof MCP_TOOL_ERROR_CODES)[number];
 
-interface McpToolFieldError {
-  field: string;
-  message: string;
-}
-
 interface McpToolBrandOption {
   id: string;
   label: string;
@@ -96,7 +102,8 @@ export interface McpToolError {
   nextStepUrl?: string;
   errors?: McpToolFieldError[];
   estimatedCredits?: number;
-  /** The price range, when a pending approval's cost has no estimate. */
+  maximumCredits?: number;
+  /** Server wording for a usage ceiling or a variable price. */
   pricingSummary?: string;
   approvalId?: string;
   toolName?: string;
@@ -128,6 +135,7 @@ export type McpPolicyPreview =
 
 export interface McpApprovalCostEstimate {
   estimatedCredits: number | null;
+  maximumCredits?: number;
   pricingSummary?: string;
 }
 
@@ -143,6 +151,8 @@ export interface McpToolFailureSignals {
   retryAfterSeconds?: number;
   status?: number;
   title?: string;
+  /** The page where the refused organization pays, as the API names it. */
+  upgradeUrl?: string;
   validationErrors?: McpToolFieldError[];
 }
 
@@ -198,7 +208,7 @@ function nextStepUrl(code: McpToolErrorCode): string | undefined {
     case 'plan_required':
       return appUrl(APP_ROUTES.SETTINGS.SUBSCRIPTION);
     case 'unauthorized':
-      return appUrl(getConnectorsLandingPath('agents'));
+      return appUrl(getSettingsLandingPath('organization/agent-connections'));
     default:
       return undefined;
   }
@@ -240,6 +250,9 @@ function compactToolError(error: McpToolError): McpToolError {
       : {}),
     ...(error.estimatedCredits !== undefined
       ? { estimatedCredits: error.estimatedCredits }
+      : {}),
+    ...(error.maximumCredits !== undefined
+      ? { maximumCredits: error.maximumCredits }
       : {}),
     ...(error.pricingSummary ? { pricingSummary: error.pricingSummary } : {}),
   };
@@ -295,6 +308,8 @@ export function mcpJsonRpcError(
 
 function approvalCostNote(estimate?: McpApprovalCostEstimate): string {
   if (!estimate) return '';
+  if (estimate.maximumCredits !== undefined && estimate.pricingSummary)
+    return ` ${estimate.pricingSummary}`;
   if (estimate.estimatedCredits !== null) {
     return ` Estimated cost: ${estimate.estimatedCredits} credits.${estimate.pricingSummary ? ` ${estimate.pricingSummary}` : ''}`;
   }
@@ -320,6 +335,16 @@ export function generateApprovalCostEstimate(
       estimatedCredits,
       pricingSummary: quote?.pricingSummary ?? describeAvatarVideoPricing(),
     };
+  if (
+    estimatedCredits !== null &&
+    quote?.maximumCredits !== undefined &&
+    quote.pricingSummary
+  )
+    return {
+      estimatedCredits,
+      maximumCredits: quote.maximumCredits,
+      pricingSummary: quote.pricingSummary,
+    };
   return {
     estimatedCredits,
     pricingSummary:
@@ -339,31 +364,12 @@ export function confirmationRequiredToolResult(
   invalidReleases?: IScheduledReleaseBatchItemError[],
   policy?: McpPolicyPreview,
 ): McpToolErrorResult {
-  if (toolName === 'edit_published_post') {
+  const change = changeToConfirm(toolName);
+  if (change) {
     return mcpToolErrorResult({
       code: 'confirmation_required',
       toolName,
-      message:
-        'Nothing was changed. Show the person the post, the exact new text or title, and whether this edits the live copy on the social network or only updates Genfeed’s stored copy (localOnly), then ask them to confirm in this conversation. ' +
-        'Only after they agree, repeat this same call with confirmed set to true. Never set confirmed on your own.',
-    });
-  }
-  if (isMcpRemovalTool(toolName)) {
-    return mcpToolErrorResult({
-      code: 'confirmation_required',
-      toolName,
-      message:
-        'Nothing was deleted. Tell the person exactly what will be deleted (the post and its channel and state, and the media) and whether it is also deleted on the social network (deleteOnPlatform) or stays live there, then ask them to confirm in this conversation. ' +
-        'Only after they agree, repeat this same call with confirmed set to true. Never set confirmed on your own.',
-    });
-  }
-  if (isMcpRelocationTool(toolName)) {
-    return mcpToolErrorResult({
-      code: 'confirmation_required',
-      toolName,
-      message:
-        'Nothing was moved. Tell the person exactly which assets move and to which brand and organization, that a folder or tag the target brand cannot see is let go, and that an asset a post uses stays where it is, then ask them to confirm in this conversation. ' +
-        'Only after they agree, repeat this same call with confirmed set to true. Never set confirmed on your own.',
+      message: `${change} ${CONFIRM_THEN_REPEAT}`,
     });
   }
   const left = invalidReleases?.length
@@ -381,7 +387,7 @@ export function confirmationRequiredToolResult(
       : {}),
     message:
       'Nothing was published or changed. Show the person exactly what will go out (text, media, channels, account, time) and ask them to confirm in this conversation. ' +
-      'Only after they agree, repeat this same call with confirmed set to true. Never set confirmed on your own.' +
+      CONFIRM_THEN_REPEAT +
       left +
       policyMessage(policy),
   });
@@ -474,6 +480,9 @@ export function approvalPendingToolResult(
     ...(estimate?.estimatedCredits !== null &&
     estimate?.estimatedCredits !== undefined
       ? { estimatedCredits: estimate.estimatedCredits }
+      : {}),
+    ...(estimate?.maximumCredits !== undefined
+      ? { maximumCredits: estimate.maximumCredits }
       : {}),
     ...(estimate?.pricingSummary
       ? { pricingSummary: estimate.pricingSummary }
@@ -605,42 +614,6 @@ function approvalsUrl(approval: McpApprovalResource, path: string): string {
   );
 }
 
-function constraintMessage(constraints: unknown): string | undefined {
-  if (!isRecord(constraints)) return undefined;
-  const messages = Object.values(constraints).filter(
-    (value): value is string => typeof value === 'string' && value.length > 0,
-  );
-  return messages.length > 0 ? messages.join('; ') : undefined;
-}
-
-function readFieldErrors(value: unknown): McpToolFieldError[] {
-  if (!Array.isArray(value)) return [];
-  const errors: McpToolFieldError[] = [];
-  for (const item of value) {
-    if (!isRecord(item)) continue;
-    if (typeof item.field === 'string' && typeof item.message === 'string') {
-      errors.push({ field: item.field, message: item.message });
-      continue;
-    }
-    const message = constraintMessage(item.constraints);
-    if (typeof item.property === 'string' && message) {
-      errors.push({ field: item.property, message });
-      continue;
-    }
-    const pointer = isRecord(item.source) ? item.source.pointer : undefined;
-    if (
-      item.title === 'Validation failed' &&
-      typeof pointer === 'string' &&
-      pointer.startsWith('/') &&
-      pointer.length > 1 &&
-      typeof item.detail === 'string'
-    ) {
-      errors.push({ field: pointer.slice(1), message: item.detail });
-    }
-  }
-  return errors;
-}
-
 function headerValue(headers: unknown, name: string): string | undefined {
   if (!isRecord(headers)) return undefined;
   if (typeof headers.get === 'function') {
@@ -694,10 +667,13 @@ function readBodySignals(body: unknown): Partial<McpToolFailureSignals> {
     ),
     ...readFieldErrors(body.errors),
   ];
+  const meta = [body.meta, first?.meta].find(isRecord);
   return {
     domainCode: domainCode ?? memberCode,
     message: message ?? memberDetail,
     title: title ?? memberTitle,
+    upgradeUrl:
+      typeof meta?.upgradeUrl === 'string' ? meta.upgradeUrl : undefined,
     validationErrors: directErrors.length > 0 ? directErrors : memberErrors,
   };
 }
@@ -788,6 +764,16 @@ export function classifyMcpToolFailure(
   const validationErrors = signals.validationErrors ?? [];
   const status = signals.status;
 
+  // YouTube is available only in the Genfeed app: the call is refused for
+  // good, never queued for an approval, and the person is sent to the app.
+  if (domainCode === YOUTUBE_APP_ONLY_ERROR_CODE) {
+    return compactToolError({
+      code: 'unavailable_in_connector',
+      message: YOUTUBE_APP_ONLY_MESSAGE,
+      nextStepUrl: appUrl('/'),
+    });
+  }
+
   if (domainCode === 'brand_policy_check_unavailable') {
     return compactToolError({
       code: 'policy_check_unavailable',
@@ -845,7 +831,7 @@ export function classifyMcpToolFailure(
       message:
         message ||
         'Publishing and scheduling start with your first payment. Pay $5 to start: it buys $10 of credits.',
-      nextStepUrl: appUrl(APP_ROUTES.ONBOARDING.PLANS),
+      nextStepUrl: signals.upgradeUrl,
     });
   }
 
@@ -972,16 +958,17 @@ export function isInsufficientCreditsFailure(error: unknown): boolean {
 }
 
 /**
- * The refusal a generating tool gives an organization that never paid: nothing
- * runs without credits, and the first payment ($5 buys $10) is what starts the
- * first posts, so the agent hands the user the payment link.
+ * The refusal a generating tool gives an organization that never paid: the
+ * first payment starts the first posts, so the agent hands over its link.
  */
-export function firstPaymentRequiredToolResult(): McpToolErrorResult {
+export function firstPaymentRequiredToolResult(
+  organizationSlug: string,
+): McpToolErrorResult {
   return mcpToolErrorResult({
     code: 'insufficient_credits',
     message:
       'This needs credits, and this organization has not made its first payment yet. Pay $5 (it buys $10 of credits), then ask again: your first X, Instagram and LinkedIn posts are written with those credits.',
-    nextStepUrl: appUrl(APP_ROUTES.ONBOARDING.PLANS),
+    nextStepUrl: appUrl(createOrganizationPlansRoute(organizationSlug)),
   });
 }
 

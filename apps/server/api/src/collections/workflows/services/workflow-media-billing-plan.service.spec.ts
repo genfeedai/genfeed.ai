@@ -1,5 +1,6 @@
 import { ModelCreditQuoteService } from '@api/collections/models/services/model-credit-quote.service';
 import type { ModelsService } from '@api/collections/models/services/models.service';
+import { mapProviderOfferInput } from '@api/collections/models/utils/provider-offer-input.util';
 import type { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
 import {
   type WorkflowMediaAllocationInput,
@@ -9,6 +10,7 @@ import {
 import { WorkflowMediaCredentialRouteService } from '@api/collections/workflows/services/workflow-media-credential-route.service';
 import { WorkflowMediaProviderPlanService } from '@api/collections/workflows/services/workflow-media-provider-plan.service';
 import { billableProfile } from '@api/helpers/utils/credits/model-billable-quote.fixture';
+import type { ModelCreditQuoteInput } from '@api/helpers/utils/credits/model-credit-quote.util';
 import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
 import { workflowFundingFixture } from '@api/helpers/utils/credits/workflow-generation-funding.fixture';
 import type { ByokService } from '@api/services/byok/byok.service';
@@ -187,16 +189,22 @@ function fixture(byok = false) {
       },
     ],
   });
+  const findOffer = vi.fn();
   const service = new WorkflowMediaBillingPlanService(
     preparation,
     route,
-    asPrismaService({ model: { findFirst } }),
+    asPrismaService({
+      model: { findFirst },
+      modelProviderOffer: { findFirst: findOffer },
+      providerRoutingSetting: { findUnique: async () => null },
+    }),
     quoteService,
   );
   return {
     service,
     preparation,
     findFirst,
+    findOffer,
     lookupApiKeyWithIdentity,
     quoteSnapshotByKey,
     findBillablePricingProfile,
@@ -207,6 +215,27 @@ function fixture(byok = false) {
 }
 
 describe('server-owned single-operation workflow media billing compiler', () => {
+  it('stops a video step with a stale 2K size before a credit quote or a customer key is used', async () => {
+    const f = fixture();
+    const node = createExecutableActionNode({
+      actionId: 'videoGen',
+      id: args.node.id,
+      parameters: {
+        brandId: 'brand-1',
+        model: 'bytedance/seedance-2.5',
+        resolution: '2K',
+        duration: 8,
+        prompt: 'Waves on a beach',
+        generate_audio: true,
+      },
+    });
+    await expect(
+      f.service.prepareAllocation({ ...args, inputs: new Map(), node }),
+    ).rejects.toThrow(/2K.*480p.*720p/);
+    expect(f.quoteSnapshotByKey).not.toHaveBeenCalled();
+    expect(f.lookupApiKeyWithIdentity).not.toHaveBeenCalled();
+  });
+
   it('quotes the actual shared compiled input and validates with the frozen profile after the current tariff changes', async () => {
     const f = fixture();
     const planned = await f.service.prepareAllocation(args);
@@ -242,6 +271,77 @@ describe('server-owned single-operation workflow media billing compiler', () => 
     expect(f.findFirst).not.toHaveBeenCalled();
     expect(f.findBillablePricingProfile).not.toHaveBeenCalled();
     expect(f.lookupApiKeyWithIdentity).not.toHaveBeenCalled();
+  });
+  it('funds and dispatches a video whose cheapest offer is another supplier', async () => {
+    const f = fixture();
+    const model = MODEL_KEYS.REPLICATE_ALIBABA_HAPPYWAN;
+    const { profile, row } = reviewedModel(model);
+    const target = {
+      endpoint: 'test/fal-video',
+      executionModelKey: 'test/fal-video',
+      offerId: 'offer-fal',
+      provider: 'fal',
+      schemaFamily: null,
+    };
+    // The other supplier names the clip length `seconds`.
+    const providerInputSchema = {
+      additionalProperties: { type: 'string' },
+      properties: {
+        aspect_ratio: {},
+        generate_audio: {},
+        prompt: {},
+        resolution: {},
+        seconds: {},
+      },
+      type: 'object',
+    };
+    f.findFirst.mockResolvedValue(row);
+    f.findOffer.mockResolvedValue({
+      executionModel: {
+        endpoint: target.endpoint,
+        provider: 'fal',
+        providerInputSchema,
+        reviewedProviderContractVersion: 'v1',
+      },
+      model: { pinnedProvider: null },
+    });
+    f.findBillablePricingProfile.mockImplementation((async (
+      _key: string,
+      _organizationId: string,
+      input: ModelCreditQuoteInput,
+    ) => ({
+      ...profile,
+      preparedProviderInput: mapProviderOfferInput(
+        providerInputSchema,
+        input,
+        target,
+      ),
+      provider: 'fal',
+      routedDispatch: target,
+    })) as never);
+    const node = createExecutableActionNode({
+      actionId: 'videoGen',
+      id: args.node.id,
+      parameters: {
+        aspectRatio: '9:16',
+        brandId: 'brand-1',
+        duration: 5,
+        model,
+        prompt: 'Waves on a beach',
+        resolution: '720p',
+      },
+    });
+
+    const planned = await f.service.prepareAllocation({ ...args, node });
+    const validated = await f.service.validateDispatch(
+      dispatchInput(planned.allocation, { ...args, node }),
+    );
+
+    expect(planned.allocation.quote?.provider).toBe('fal');
+    expect(validated.quote).toMatchObject({
+      credits: planned.allocation.quote?.credits,
+      routedDispatch: target,
+    });
   });
   it('accepts the unwrapped node the engine hands to its executor', async () => {
     const f = fixture();

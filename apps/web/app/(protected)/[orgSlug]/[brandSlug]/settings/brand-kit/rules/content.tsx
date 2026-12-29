@@ -2,36 +2,41 @@
 
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
-import type {
-  ICreateHarnessProfilePayload,
-  IHarnessProfile,
-} from '@genfeedai/contracts/interfaces';
+import type { IHarnessProfile } from '@genfeedai/contracts/interfaces';
+import { useSettingsHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { HarnessProfilesService } from '@genfeedai/services/ai/harness-profiles.service';
 import { logger } from '@genfeedai/services/core/logger.service';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
-import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { useQueryClient } from '@tanstack/react-query';
-import Card from '@ui/card/Card';
 import Container from '@ui/layout/container/Container';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import Loading from '@ui/loading/default/Loading';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import { EmptyState } from '@ui/primitives/empty-state';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import type { SavedProfileRef } from '@/features/settings/props/content-rules.props';
+import { UnsavedChanges } from '@/features/settings/components/UnsavedChanges';
+import type {
+  ContentRulesDraft,
+  HarnessRuleRowsChange,
+  SavedProfileRef,
+} from '@/features/settings/props/content-rules.props';
 import { useBrandDetail } from '@/hooks/pages/use-brand-detail/use-brand-detail';
-import ContentRulesDeliveryTab from './content-rules-delivery-tab';
-import ContentRulesExamplesTab from './content-rules-examples-tab';
-import ContentRulesIdentityTab from './content-rules-identity-tab';
+import ContentRulesDeliverySection from './content-rules-delivery-section';
+import ContentRulesExamplesSection from './content-rules-examples-section';
+import ContentRulesIdentitySection from './content-rules-identity-section';
 import ContentRulesPositioningScorecard from './content-rules-positioning-scorecard';
-import ContentRulesStructureTab from './content-rules-structure-tab';
-import ContentRulesThesisTab from './content-rules-thesis-tab';
+import {
+  toContentRulesDraft,
+  toHarnessProfilePayload,
+} from './content-rules-rows.helpers';
+import ContentRulesStructureSection from './content-rules-structure-section';
+import ContentRulesThesisSection from './content-rules-thesis-section';
 
-const DEFAULT_PLATFORMS = ['x', 'linkedin', 'instagram', 'tiktok'];
 const DEFAULT_SHORT_FORM = [
   'Hook',
   'One idea per line',
@@ -50,16 +55,6 @@ const DEFAULT_LINE_RULES = [
   'No throat clearing',
   'Make transitions obvious',
 ];
-
-const CONTENT_RULES_TABS = [
-  'identity',
-  'structure',
-  'delivery',
-  'thesis',
-  'examples',
-] as const;
-
-type ContentRulesTabId = (typeof CONTENT_RULES_TABS)[number];
 
 function splitLines(value: string): string[] {
   return value.split('\n').flatMap((line) => {
@@ -106,16 +101,16 @@ function createDraft(
   brandId: string,
   label: string,
   existing?: IHarnessProfile | null,
-): ICreateHarnessProfilePayload {
+): ContentRulesDraft {
   if (existing) {
-    return {
+    return toContentRulesDraft({
       ...existing,
       brandId,
       label: existing.label,
-    };
+    });
   }
 
-  return {
+  return toContentRulesDraft({
     audience: ['devs', 'AI builders'],
     brandId,
     examples: {
@@ -129,7 +124,6 @@ function createDraft(
     handles: {},
     isDefault: true,
     label: `${label} Content rules`,
-    platforms: DEFAULT_PLATFORMS,
     profileType: 'harness',
     scope: 'brand',
     status: 'active',
@@ -154,14 +148,14 @@ function createDraft(
       tone: 'direct',
       vocabulary: [],
     },
-  };
+  });
 }
 
 export default function BrandContentRulesPage() {
   const translate = useTranslations('pages.brandHarnessSettings');
   const receiptTranslate = useTranslations('pages.generationReceipts');
   const { brand, brandId, hasBrandId, isLoading } = useBrandDetail();
-  const { href } = useOrgUrl();
+  const href = useSettingsHref();
   const getHarnessProfilesService = useAuthedService((token: string) =>
     HarnessProfilesService.getInstance(token),
   );
@@ -197,8 +191,7 @@ export default function BrandContentRulesPage() {
   );
 
   const brandLabel = brand?.label;
-  const [activeTab, setActiveTab] = useState<ContentRulesTabId>('identity');
-  const [draft, setDraft] = useState<ICreateHarnessProfilePayload>(() =>
+  const [draft, setDraft] = useState<ContentRulesDraft>(() =>
     createDraft(brandId, brandLabel ?? 'Brand', editedProfile),
   );
   const [hasEdits, setHasEdits] = useState(false);
@@ -280,6 +273,14 @@ export default function BrandContentRulesPage() {
     [],
   );
 
+  const updateRuleRows = useCallback<HarnessRuleRowsChange>((field, rows) => {
+    setHasEdits(true);
+    setDraft((current) => ({
+      ...current,
+      ruleRows: { ...current.ruleRows, [field]: rows },
+    }));
+  }, []);
+
   const handleSave = useCallback(async () => {
     if (!brandId) {
       return;
@@ -289,13 +290,12 @@ export default function BrandContentRulesPage() {
     try {
       const service = await getHarnessProfilesService();
       const payload = {
-        ...draft,
+        ...toHarnessProfilePayload(draft),
         brandId,
         isDefault: draft.isDefault ?? true,
         label: draft.label || `${brand?.label ?? 'Brand'} Harness`,
         profileType: 'harness' as const,
-        // Brand settings harness is always brand-scoped (channel/founder profiles later).
-        scope: 'brand' as const,
+        scope: draft.scope ?? 'brand',
         status: draft.status ?? 'active',
       };
       const saved: IHarnessProfile = editedProfile?.id
@@ -358,28 +358,16 @@ export default function BrandContentRulesPage() {
 
   if (!brand) {
     return (
-      <Card>
-        <p className="text-sm text-muted-foreground">
-          {translate('brandMissing')}
-        </p>
-      </Card>
+      <Container fullWidth label={translate('title')}>
+        <EmptyState surface="card" title={translate('brandMissing')} />
+      </Container>
     );
   }
-
-  const tabs = CONTENT_RULES_TABS.map((id) => ({
-    id,
-    label: translate(`tabs.${id}`),
-  }));
 
   return (
     <Container
       fullWidth
       label={translate('title')}
-      headerTabs={{
-        activeTab,
-        onTabChange: (tab) => setActiveTab(tab as ContentRulesTabId),
-        tabs,
-      }}
       right={
         <SubbarControls
           secondaryActions={
@@ -418,55 +406,43 @@ export default function BrandContentRulesPage() {
       }
     >
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <Badge variant="outline">
-          {translate('badges.scopePrefix', {
-            scope: draft.scope ?? 'brand',
-          })}
-        </Badge>
+        <UnsavedChanges isDirty={hasEdits} />
         <Badge variant={draft.status === 'active' ? 'success' : 'warning'}>
           {draft.status ?? 'active'}
         </Badge>
       </div>
 
-      {draft.positioning ? (
-        <ContentRulesPositioningScorecard
-          interviewHref={href(APP_ROUTES.SETTINGS.BRAND_KIT_SETUP)}
-          positioning={draft.positioning}
-        />
-      ) : null}
-
-      {activeTab === 'identity' ? (
-        <ContentRulesIdentityTab
+      <div className="flex flex-col gap-10">
+        {draft.positioning ? (
+          <ContentRulesPositioningScorecard
+            interviewHref={href(APP_ROUTES.SETTINGS.BRAND_KIT_SETUP)}
+            positioning={draft.positioning}
+          />
+        ) : null}
+        <ContentRulesIdentitySection
           draft={draft}
           onDraftChange={updateDraft}
           splitLines={splitLines}
         />
-      ) : null}
-
-      {activeTab === 'structure' ? (
-        <ContentRulesStructureTab draft={draft} onListChange={updateList} />
-      ) : null}
-
-      {activeTab === 'delivery' ? (
-        <ContentRulesDeliveryTab
+        <ContentRulesStructureSection
+          draft={draft}
+          onListChange={updateList}
+          onRuleRowsChange={updateRuleRows}
+        />
+        <ContentRulesDeliverySection
+          bannedPhraseRows={draft.ruleRows.bannedPhrases}
+          onRuleRowsChange={updateRuleRows}
           onVoiceChange={updateVoice}
           splitLines={splitLines}
           voice={draft.voice}
         />
-      ) : null}
-
-      {activeTab === 'thesis' ? (
-        <ContentRulesThesisTab draft={draft} onListChange={updateList} />
-      ) : null}
-
-      {activeTab === 'examples' ? (
-        <ContentRulesExamplesTab
+        <ContentRulesThesisSection draft={draft} onListChange={updateList} />
+        <ContentRulesExamplesSection
           draft={draft}
-          onDraftChange={updateDraft}
           onListChange={updateList}
-          splitLines={splitLines}
+          onRuleRowsChange={updateRuleRows}
         />
-      ) : null}
+      </div>
     </Container>
   );
 }

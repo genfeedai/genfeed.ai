@@ -190,7 +190,7 @@ describe('PlatformTimeSeriesChart', () => {
       const { container } = render(
         <PlatformTimeSeriesChart data={mockData} isLoading />,
       );
-      expect(container.querySelector('.animate-pulse')).toBeInTheDocument();
+      expect(container.querySelector('[aria-busy="true"]')).toBeInTheDocument();
     });
 
     it('disables platform buttons when loading', () => {

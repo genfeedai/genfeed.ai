@@ -83,7 +83,9 @@ describe('workspace shell trusted registry', () => {
 
   it.each([
     ['/acme/~/automation', 'Automation', 'Overview'],
-    ['/acme/moonrise/discovery/feed', 'Discovery', 'Feed'],
+    ['/acme/moonrise/discovery/feed', 'Discovery', 'For you'],
+    ['/acme/moonrise/analytics/links', 'Analytics', 'Short links'],
+    ['/acme/~/analytics/links', 'Analytics', 'Short links'],
     ['/acme/moonrise/discovery/ads', 'Discovery', 'Ads'],
     ['/acme/moonrise/discovery/news', 'Discovery', 'News'],
     ['/acme/moonrise/platforms/instagram', 'Platforms', 'Instagram'],
@@ -98,7 +100,6 @@ describe('workspace shell trusted registry', () => {
     ['/acme/moonrise/clipper', 'Clipper', 'Projects'],
     ['/acme/moonrise/storyboard', 'Storyboard', 'Runs'],
     ['/acme/moonrise/editor', 'Editor', 'Projects'],
-    ['/acme/moonrise/editor/project-1', 'Editor', 'Project'],
     ['/acme/~/editor', 'Editor', 'Projects'],
     ['/acme/~/apps', 'Apps', 'Apps'],
     ['/acme/moonrise/discovery/trends', 'Discovery', 'Trends'],
@@ -220,9 +221,15 @@ describe('workspace shell trusted registry', () => {
     ],
     [
       '/acme/moonrise/discovery/trends/trend-1',
-      'Trend Detail',
+      'Trend',
       'Trends',
-      '/discovery/trends',
+      '/discovery/trends?source=trends',
+    ],
+    [
+      '/acme/moonrise/discovery/news/feeds',
+      'RSS feeds',
+      'News',
+      '/discovery/news',
     ],
     ['/acme/moonrise/storyboard/run-1', 'Run', 'Runs', '/storyboard'],
     [
@@ -237,6 +244,14 @@ describe('workspace shell trusted registry', () => {
       'Accounts',
       '/analytics/accounts',
     ],
+    [
+      '/acme/moonrise/workspace/tasks/GEN-1',
+      'Task',
+      'Tasks',
+      '/workspace/tasks',
+    ],
+    ['/acme/~/workspace/tasks/GEN-1', 'Task', 'Tasks', '/workspace/tasks'],
+    ['/acme/moonrise/editor/project-1', 'Project', 'Projects', '/editor'],
     ['/acme/moonrise/turbo/project-1', 'Project', 'Projects', '/turbo'],
     ['/acme/moonrise/clipper/project-1', 'Project', 'Projects', '/clipper'],
     ['/acme/moonrise/motion/project-1', 'Project', 'Projects', '/motion'],
@@ -301,12 +316,12 @@ describe('workspace shell trusted registry', () => {
     });
   });
 
-  it('keeps the content desk breadcrumb nested under Posts for /acme/moonrise/publishing/posts/post-1', () => {
+  it('keeps the post breadcrumb nested under Posts for /acme/moonrise/publishing/posts/post-1', () => {
     expect(
       resolveWorkspaceShellRoute('/acme/moonrise/publishing/posts/post-1')
         ?.breadcrumb,
     ).toEqual({
-      leafLabel: 'Content',
+      leafLabel: 'Post',
       parentHref: '/publishing/posts',
       parentLabel: 'Posts',
       rootHref: '/publishing/overview',
@@ -316,16 +331,11 @@ describe('workspace shell trusted registry', () => {
 
   it.each([
     ['/:orgSlug/:brandSlug/library/assets', 'canvas'],
-    ['/:orgSlug/:brandSlug/settings/skills', 'canvas'],
-    ['/:orgSlug/:brandSlug/settings/knowledge', 'canvas'],
-    ['/:orgSlug/:brandSlug/settings/agent/receipts', 'canvas'],
     ['/:orgSlug/:brandSlug/library/imported', 'canvas'],
     ['/:orgSlug/:brandSlug/library/references', 'canvas'],
     ['/:orgSlug/:brandSlug/turbo', 'canvas'],
     ['/:orgSlug/:brandSlug/clipper', 'canvas'],
-    ['/:orgSlug/:brandSlug/settings/publishing', 'canvas'],
     ['/:orgSlug/:brandSlug/platforms/:platform', 'canvas'],
-    ['/:orgSlug/~/settings/subscription', 'canvas'],
     ['/admin/customers/users', 'canvas'],
   ] as const)('classifies %s as %s', (pattern, mode) => {
     expect(
@@ -355,15 +365,15 @@ describe('workspace shell trusted registry', () => {
     });
   });
 
-  it('registers Brand Knowledge under brand settings, not the asset library', () => {
-    expect(
-      resolveWorkspaceShellRoute('/acme/moonrise/settings/knowledge'),
-    ).toMatchObject({
-      surfaceKey: 'brand-settings',
-    });
-    expect(
-      resolveWorkspaceShellRoute('/acme/moonrise/library/knowledge'),
-    ).toBeNull();
+  it('registers no Settings pages: they open in the Settings window', () => {
+    for (const pathname of [
+      '/settings/personal',
+      '/acme/~/settings/general',
+      '/acme/moonrise/settings/knowledge',
+      '/acme/moonrise/library/knowledge',
+    ]) {
+      expect(resolveWorkspaceShellRoute(pathname)).toBeNull();
+    }
   });
 
   it('keeps current surfaces and removes deprecated aliases', () => {
@@ -460,11 +470,6 @@ describe('workspace shell trusted registry', () => {
       '/acme/moonrise/publishing/posts',
       '/acme/~/publishing/posts',
       '/acme/moonrise/automation/runs/run-1',
-      '/acme/moonrise/settings/publishing',
-      '/acme/moonrise/settings/usage',
-      '/acme/moonrise/settings/profile',
-      '/acme/~/settings/usage',
-      '/acme/~/settings/subscription',
       '/admin/overview',
       '/admin/overview/activities',
     ]) {

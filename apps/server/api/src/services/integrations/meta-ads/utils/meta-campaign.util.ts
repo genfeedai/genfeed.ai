@@ -75,16 +75,21 @@ export type MetaGraphCampaign = {
   start_time?: string;
   stop_time?: string;
 };
+/** An absent field is left out: `undefined` is not a JSON value. */
 export function readMetaCampaign(campaign: MetaGraphCampaign, offset: number) {
+  const dailyBudget = readMetaBudget(campaign.daily_budget, offset);
+  const lifetimeBudget = readMetaBudget(campaign.lifetime_budget, offset);
   return {
-    dailyBudget: readMetaBudget(campaign.daily_budget, offset),
+    ...(dailyBudget === undefined ? {} : { dailyBudget }),
     id: campaign.id,
-    lifetimeBudget: readMetaBudget(campaign.lifetime_budget, offset),
+    ...(lifetimeBudget === undefined ? {} : { lifetimeBudget }),
     name: campaign.name,
     objective: campaign.objective,
-    specialAdCategories: campaign.special_ad_categories,
-    startTime: campaign.start_time,
+    ...(campaign.special_ad_categories
+      ? { specialAdCategories: campaign.special_ad_categories }
+      : {}),
+    ...(campaign.start_time ? { startTime: campaign.start_time } : {}),
     status: campaign.status,
-    stopTime: campaign.stop_time,
+    ...(campaign.stop_time ? { stopTime: campaign.stop_time } : {}),
   };
 }

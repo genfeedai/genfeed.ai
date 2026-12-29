@@ -8,9 +8,13 @@ import { ByokService } from '@api/services/byok/byok.service';
 import { resolveModelByokProvider } from '@api/services/byok/byok-provider-map.util';
 import { MediaVendorCostLedgerService } from '@api/services/media-vendor-cost/media-vendor-cost-ledger.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import type { IMediaGenerationCostContext } from '@genfeedai/contracts/interfaces';
+import type {
+  IMediaGenerationCostContext,
+  ModelBillableQuoteSnapshot,
+} from '@genfeedai/contracts/interfaces';
 import {
   computeMediaVendorCostMicros,
+  quoteModelBillablePricing,
   resolveProviderCostUnits,
 } from '@genfeedai/pricing';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -89,15 +93,21 @@ export class MediaGenerationCostService {
           metadata: { select: { externalProvider: true } },
         },
       });
-      if (
+      const quote = await this.readHeldQuote(
+        context.organizationId,
+        ingredient,
+      );
+      if (quote?.routedDispatch) {
         await this.recordRoutedGenerationCost(
           context,
           context.organizationId,
           context.modelKey,
-          ingredient,
-        )
-      )
+          quote,
+          quote.routedDispatch,
+          ingredient?.metadata?.externalProvider,
+        );
         return;
+      }
       let model = await this.modelsService.findOne({
         key: baseModelKey(context.modelKey),
       });
@@ -124,6 +134,7 @@ export class MediaGenerationCostService {
         context.organizationId,
         context.modelKey,
         model,
+        quote,
       );
     } catch (error: unknown) {
       this.logger.error(
@@ -133,21 +144,15 @@ export class MediaGenerationCostService {
     }
   }
 
-  /**
-   * Records a generation that was routed through a frozen provider quote.
-   * Returns false when the ingredient carries no routed-dispatch receipt, so
-   * the caller falls back to model-based pricing.
-   */
-  private async recordRoutedGenerationCost(
-    context: IMediaGenerationCostContext,
+  /** The quote frozen on the hold that paid for this output, if it has one. */
+  private async readHeldQuote(
     organizationId: string,
-    modelKey: string,
     ingredient: CostIngredient,
-  ): Promise<boolean> {
+  ): Promise<ModelBillableQuoteSnapshot | null> {
     const receipt = generationQuoteGroupReceiptSchema.safeParse(
       ingredient?.generationBilling,
     );
-    if (!receipt.success) return false;
+    if (!receipt.success) return null;
     const hold = await this.prisma.creditReservation.findFirst({
       where: {
         id: receipt.data.reservationId,
@@ -159,11 +164,18 @@ export class MediaGenerationCostService {
     const metadata = generationQuoteGroupMetadataSchema.safeParse(
       hold?.metadata,
     );
-    if (!metadata.success || !metadata.data.modelQuote.routedDispatch)
-      return false;
-    const quote = metadata.data.modelQuote;
-    const route = metadata.data.modelQuote.routedDispatch;
-    const actualProvider = ingredient?.metadata?.externalProvider;
+    return metadata.success ? metadata.data.modelQuote : null;
+  }
+
+  /** Records a generation that was routed through a frozen provider quote. */
+  private async recordRoutedGenerationCost(
+    context: IMediaGenerationCostContext,
+    organizationId: string,
+    modelKey: string,
+    quote: ModelBillableQuoteSnapshot,
+    route: NonNullable<ModelBillableQuoteSnapshot['routedDispatch']>,
+    actualProvider: string | null | undefined,
+  ): Promise<void> {
     const cost =
       actualProvider === route.provider
         ? quote.providerCostUsd
@@ -197,7 +209,45 @@ export class MediaGenerationCostService {
         quotedProviderCostUsd: cost,
       },
     });
-    return true;
+  }
+
+  /**
+   * One output's provider cost at the price its hold froze: the variant that
+   * ran, at the size and length it returned. A measured value the rate sheet
+   * cannot price (a list price per clip length) keeps the quoted cost. Null
+   * when the quote carries no provider price or belongs to another model.
+   */
+  private resolveFrozenOutputCostUsd(
+    quote: ModelBillableQuoteSnapshot | null,
+    model: CostModel,
+    context: IMediaGenerationCostContext,
+  ): number | null {
+    if (
+      !quote?.providerCostUsd ||
+      quote.modelKey !== model.key ||
+      quote.provider !== model.provider
+    )
+      return null;
+    const { duration, height, width } = quote.quantities;
+    const realized = quoteModelBillablePricing(
+      quote.pricingProfile,
+      {
+        ...quote.quantities,
+        duration: duration && (context.durationSeconds || duration),
+        height: height && (context.height || height),
+        modelKey: quote.modelKey,
+        provider: quote.provider,
+        width: width && (context.width || width),
+      },
+      quote.marginMultiplier,
+      quote.quotedAt,
+      { kind: 'frozen' },
+    );
+    const cost =
+      realized.status === 'priced'
+        ? realized.snapshot.providerCostUsd
+        : quote.providerCostUsd;
+    return cost === null ? null : cost / (quote.quantities.outputs ?? 1);
   }
 
   /** Swaps in the execution model of the provider that actually ran. */
@@ -232,6 +282,7 @@ export class MediaGenerationCostService {
     organizationId: string,
     modelKey: string,
     model: CostModel,
+    quote: ModelBillableQuoteSnapshot | null,
   ): Promise<void> {
     const byokProvider = resolveModelByokProvider(modelKey, model.provider);
     const isByok = byokProvider
@@ -251,9 +302,14 @@ export class MediaGenerationCostService {
       model.defaultDuration,
       unitOptions,
     );
+    const frozenCostUsd = isByok
+      ? null
+      : this.resolveFrozenOutputCostUsd(quote, model, context);
     const vendorCostMicros = isByok
       ? 0
-      : computeMediaVendorCostMicros(model, unitOptions);
+      : frozenCostUsd !== null
+        ? Math.round(frozenCostUsd * 1_000_000)
+        : computeMediaVendorCostMicros(model, unitOptions);
 
     await this.ledgerService.record({
       realizedDurationSeconds: context.durationSeconds,
@@ -261,12 +317,13 @@ export class MediaGenerationCostService {
       realizedHeight: context.height,
       costEvidence: isByok
         ? 'byok'
-        : typeof model.providerCostUsd === 'number' &&
-            model.providerCostUsd > 0 &&
-            (model.pricingType !== 'per-second' ||
-              (context.durationSeconds ?? 0) > 0) &&
-            (model.pricingType !== 'per-megapixel' ||
-              ((context.width ?? 0) > 0 && (context.height ?? 0) > 0))
+        : frozenCostUsd !== null ||
+            (typeof model.providerCostUsd === 'number' &&
+              model.providerCostUsd > 0 &&
+              (model.pricingType !== 'per-second' ||
+                (context.durationSeconds ?? 0) > 0) &&
+              (model.pricingType !== 'per-megapixel' ||
+                ((context.width ?? 0) > 0 && (context.height ?? 0) > 0)))
           ? 'calculated'
           : 'unknown',
       brandId: context.brandId ?? null,
@@ -279,6 +336,15 @@ export class MediaGenerationCostService {
       provider: byokProvider ?? model.provider ?? 'unknown',
       units,
       vendorCostMicros,
+      ...(quote && frozenCostUsd !== null
+        ? {
+            pricingSnapshot: {
+              customerQuotedCredits: quote.credits,
+              quotedProviderCostUsd: quote.providerCostUsd,
+              rateVersion: quote.rateVersion,
+            },
+          }
+        : {}),
     });
   }
 }

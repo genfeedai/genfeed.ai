@@ -1,6 +1,7 @@
 import { EVENT_PAGES } from '@genfeedai/contracts/constants';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  addEventLooks,
   EventApiError,
   fetchEventConfig,
   filmCheckout,
@@ -85,6 +86,17 @@ describe('Christmas events API client', () => {
     expect(path).toMatch(/\/films\/gift\?session_id=session%2B1$/);
     expect(options.cache).toBe('no-store');
     expect(options.credentials).not.toBe('include');
+  });
+
+  it('sends the sign-in cookie when a further pack is bought', async () => {
+    const fetchMock = respond(200, { url: 'https://checkout.example/s' });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await addEventLooks('order-token', ['christmas-card'], 3, 'en');
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toMatch(/\/orders\/order-token\/looks$/);
+    expect(init.credentials).toBe('include');
   });
 
   it('tells a missing order from a failure by status', async () => {

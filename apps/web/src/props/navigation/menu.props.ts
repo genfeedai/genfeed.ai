@@ -88,6 +88,8 @@ export interface MenuItemProps {
   badgeCount?: number;
   badgeKind?: 'count' | 'dot';
   badgeLabel?: string;
+  /** Spoken in place of the label while the destination is locked. */
+  lockedLabel?: string;
   /**
    * Neutral trailing count (Library shelf sizes). Distinct from `badgeCount`,
    * which renders an error badge and means "this needs your attention".
@@ -104,4 +106,12 @@ export interface MenuItemProps {
   chevronIcon?: ReactNode;
   variant?: 'default' | 'icon';
   isCollapsed?: boolean;
+  /** Test id of the row's link or button. */
+  testId?: string;
+  /** A small button over the row's end, shown on hover and keyboard focus. */
+  trailingAction?: {
+    icon: IconComponent;
+    label: string;
+    onClick: () => void;
+  };
 }

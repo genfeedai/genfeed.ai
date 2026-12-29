@@ -1,9 +1,5 @@
 import { WinnerPromotionWorkflowService } from '@api/collections/content-performance/services/winner-promotion-workflow.service';
 import { AdAutomationWorkflowService } from '@api/collections/workflows/services/ad-automation-workflow.service';
-import {
-  AD_BULK_UPLOAD_ACTION_IDS,
-  AdBulkUploadWorkflowService,
-} from '@api/collections/workflows/services/ad-bulk-upload-workflow.service';
 import { AgentAutopilotWorkflowService } from '@api/collections/workflows/services/agent-autopilot-workflow.service';
 import { AnalyticsSyncWorkflowService } from '@api/collections/workflows/services/analytics-sync-workflow.service';
 import { AUTOMATION_ACTION_IDS } from '@api/collections/workflows/services/automation-action-ids';
@@ -47,8 +43,6 @@ export class WorkflowAutomationExecutorRegistrarService {
     @Optional()
     private readonly paidCreativeResearchWorkflowService?: PaidCreativeResearchWorkflowService,
     @Optional()
-    private readonly adBulkUploadWorkflowService?: AdBulkUploadWorkflowService,
-    @Optional()
     private readonly agentReportDelivery?: WorkflowNotificationDeliveryService,
     @Optional()
     private readonly contentLearningWorkflowService?: ContentLearningWorkflowService,
@@ -58,7 +52,6 @@ export class WorkflowAutomationExecutorRegistrarService {
     this.registerContentLearningExecutors(engine);
     this.registerAgentReportExecutors(engine);
     this.registerAdAutomationExecutors(engine);
-    this.registerAdBulkUploadExecutors(engine);
     this.registerAgentAutopilotExecutors(engine);
     this.registerAnalyticsSyncExecutors(engine);
     this.registerContentProductionExecutors(engine);
@@ -126,22 +119,6 @@ export class WorkflowAutomationExecutorRegistrarService {
         service.normalizeMeta.bind(service),
       ],
       [
-        AD_AUTOMATION_ACTION_IDS.OPTIMIZATION_ANALYZE,
-        service.analyzeOptimization.bind(service),
-      ],
-      [
-        AD_AUTOMATION_ACTION_IDS.OPTIMIZATION_FINALIZE,
-        service.finalizeOptimization.bind(service),
-      ],
-      [
-        AD_AUTOMATION_ACTION_IDS.OPTIMIZATION_LOAD_CONFIG,
-        service.loadOptimizationConfig.bind(service),
-      ],
-      [
-        AD_AUTOMATION_ACTION_IDS.OPTIMIZATION_PERSIST,
-        service.persistOptimizationRecommendations.bind(service),
-      ],
-      [
         AD_AUTOMATION_ACTION_IDS.PERSIST_PERFORMANCE,
         service.persistPerformance.bind(service),
       ],
@@ -160,60 +137,6 @@ export class WorkflowAutomationExecutorRegistrarService {
         execute(context.organizationId, actionInputs(node.config, inputs)),
       );
     }
-  }
-
-  private registerAdBulkUploadExecutors(engine: WorkflowEngine): void {
-    const service = this.adBulkUploadWorkflowService;
-    if (!service) {
-      return;
-    }
-    engine.registerExecutor(
-      AD_BULK_UPLOAD_ACTION_IDS.CLAIM,
-      (node, inputs, context) =>
-        service.claim(
-          context.organizationId,
-          actionInputs(node.config, inputs),
-        ),
-    );
-    engine.registerExecutor(
-      AD_BULK_UPLOAD_ACTION_IDS.BUILD_MEDIA_ITEMS,
-      async (node, inputs) =>
-        service.buildMediaItems(actionInputs(node.config, inputs)),
-    );
-    engine.registerExecutor(
-      AD_BULK_UPLOAD_ACTION_IDS.UPLOAD_MEDIA,
-      (node, inputs, context) =>
-        service.uploadMedia(
-          context.organizationId,
-          actionInputs(node.config, inputs),
-        ),
-    );
-    engine.registerExecutor(
-      AD_BULK_UPLOAD_ACTION_IDS.BUILD_PERMUTATIONS,
-      async (node, inputs) =>
-        service.buildPermutations(actionInputs(node.config, inputs)),
-    );
-    engine.registerExecutor(
-      AD_BULK_UPLOAD_ACTION_IDS.CREATE_AD,
-      (node, inputs, context) =>
-        service.createAd(
-          context.organizationId,
-          actionInputs(node.config, inputs),
-        ),
-    );
-    engine.registerExecutor(
-      AD_BULK_UPLOAD_ACTION_IDS.FINALIZE,
-      (node, inputs, context) =>
-        service.finalize(
-          context.organizationId,
-          actionInputs(node.config, inputs),
-        ),
-    );
-    engine.registerExecutor(
-      AD_BULK_UPLOAD_ACTION_IDS.FAIL,
-      (node, inputs, context) =>
-        service.fail(context.organizationId, actionInputs(node.config, inputs)),
-    );
   }
 
   private registerAgentAutopilotExecutors(engine: WorkflowEngine): void {
@@ -538,8 +461,11 @@ export class WorkflowAutomationExecutorRegistrarService {
     );
     engine.registerExecutor(
       AUTOMATION_ACTION_IDS.SOCIAL_PROCESS,
-      (node, inputs) =>
-        service.processSocialTriggerWorkflow(actionInputs(node.config, inputs)),
+      (node, inputs, context) =>
+        service.processSocialTriggerWorkflow(
+          context.organizationId,
+          actionInputs(node.config, inputs),
+        ),
     );
     engine.registerExecutor(
       AUTOMATION_ACTION_IDS.SOCIAL_FINALIZE,
@@ -583,8 +509,11 @@ export class WorkflowAutomationExecutorRegistrarService {
     );
     engine.registerExecutor(
       AUTOMATION_ACTION_IDS.TRENDS_READ_VIDEOS,
-      (node, inputs) =>
-        service.readTrendSummaryVideos(actionInputs(node.config, inputs)),
+      (node, inputs, context) =>
+        service.readTrendSummaryVideos(
+          context.organizationId,
+          actionInputs(node.config, inputs),
+        ),
     );
     engine.registerExecutor(
       AUTOMATION_ACTION_IDS.TRENDS_READ_HASHTAGS,
@@ -596,32 +525,36 @@ export class WorkflowAutomationExecutorRegistrarService {
     );
     engine.registerExecutor(
       AUTOMATION_ACTION_IDS.TRENDS_RENDER,
-      (node, inputs) =>
+      (node, inputs, context) =>
         service.renderTrendSummaryNotifications(
+          context,
           actionInputs(node.config, inputs),
         ),
     );
     engine.registerExecutor(
       AUTOMATION_ACTION_IDS.TRENDS_DELIVER_TELEGRAM,
-      (node, inputs) =>
+      (node, inputs, context) =>
         service.deliverTrendSummaryChannel(
           'telegram',
+          context,
           actionInputs(node.config, inputs),
         ),
     );
     engine.registerExecutor(
       AUTOMATION_ACTION_IDS.TRENDS_DELIVER_EMAIL,
-      (node, inputs) =>
+      (node, inputs, context) =>
         service.deliverTrendSummaryChannel(
           'email',
+          context,
           actionInputs(node.config, inputs),
         ),
     );
     engine.registerExecutor(
       AUTOMATION_ACTION_IDS.TRENDS_DELIVER_IN_APP,
-      (node, inputs) =>
+      (node, inputs, context) =>
         service.deliverTrendSummaryChannel(
           'inApp',
+          context,
           actionInputs(node.config, inputs),
         ),
     );
@@ -661,13 +594,19 @@ export class WorkflowAutomationExecutorRegistrarService {
     );
     engine.registerExecutor(
       AUTOMATION_ACTION_IDS.LIVESTREAM_SESSION_SYNC_RESTREAM,
-      (node, inputs) =>
-        service.syncActiveSessionRestream(actionInputs(node.config, inputs)),
+      (node, inputs, context) =>
+        service.syncActiveSessionRestream(
+          context.organizationId,
+          actionInputs(node.config, inputs),
+        ),
     );
     engine.registerExecutor(
       AUTOMATION_ACTION_IDS.LIVESTREAM_SESSION_DISCOVER_TARGETS,
-      async (node, inputs) =>
-        service.discoverActiveSessionTargets(actionInputs(node.config, inputs)),
+      (node, inputs, context) =>
+        service.discoverActiveSessionTargets(
+          context.organizationId,
+          actionInputs(node.config, inputs),
+        ),
     );
     engine.registerExecutor(
       AUTOMATION_ACTION_IDS.LIVESTREAM_TARGET_DELIVER,
@@ -708,8 +647,11 @@ export class WorkflowAutomationExecutorRegistrarService {
     );
     engine.registerExecutor(
       AUTOMATION_ACTION_IDS.RESTREAM_SYNC,
-      (node, inputs) =>
-        service.syncRestreamChat(actionInputs(node.config, inputs)),
+      (node, inputs, context) =>
+        service.syncRestreamChat(
+          context.organizationId,
+          actionInputs(node.config, inputs),
+        ),
     );
     engine.registerExecutor(
       AUTOMATION_ACTION_IDS.RESTREAM_FINALIZE,

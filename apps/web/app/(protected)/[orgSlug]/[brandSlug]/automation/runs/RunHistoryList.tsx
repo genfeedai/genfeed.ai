@@ -8,21 +8,19 @@ import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import type { TableColumn } from '@props/ui/display/table.props';
 import AppTable from '@ui/display/table/Table';
 import AutoPagination from '@ui/navigation/pagination/auto-pagination/AutoPagination';
-import { Badge } from '@ui/primitives/badge';
 import { InlineMessage } from '@ui/primitives/inline-message';
-import { SimpleTooltip } from '@ui/primitives/tooltip';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo } from 'react';
 import type { RunHistoryListProps } from '@/features/automation/props/run-history-list.props';
 import {
   formatExecutionDuration,
   formatExecutionRelativeTime,
-  getExecutionCredits,
   getExecutionDurationMs,
-  getExecutionStatusLabel,
 } from '@/features/automation/utils/workflow-execution.helpers';
 import { failureMessageKey } from '@/features/home/workflow-run-presentation';
 import RunInspector from '@/features/workflows/components/run-inspector/RunInspector';
+import RunStatusBadge from '@/features/workflows/components/run-inspector/RunStatusBadge';
+import { getPendingApproval } from '@/features/workflows/utils/workflow-run';
 
 function isFailedRun(execution: IWorkflowExecution): boolean {
   return execution.status === WorkflowExecutionStatus.FAILED;
@@ -33,12 +31,13 @@ export default function RunHistoryList({
   pageTotals,
   isLoading,
   isPaginated = false,
+  label,
   onClearFilter,
   onSortChange,
   sortDirection,
   sortKey,
 }: RunHistoryListProps) {
-  const translate = useTranslations('common.automation.workflowExecutions');
+  const translate = useTranslations('pages.automation.workflowExecutions');
   const translateCommon = useTranslations('common');
   const { href } = useOrgUrl();
   const getRunLabel = useCallback(
@@ -50,7 +49,7 @@ export default function RunHistoryList({
   const columns = useMemo<TableColumn<IWorkflowExecution>[]>(
     () => [
       {
-        className: 'w-full max-w-0',
+        className: 'w-full min-w-48 max-w-0',
         header: translate('columnRun'),
         key: 'label',
         render: (execution) => (
@@ -72,35 +71,16 @@ export default function RunHistoryList({
         ),
       },
       {
-        className: 'w-32',
+        className: 'w-44',
         header: translate('columnStatus'),
         key: 'status',
         sortable: true,
         render: (execution) => (
-          <Badge
-            status={execution.status.toLowerCase()}
-            className="w-28 justify-center"
-          >
-            {getExecutionStatusLabel(execution.status, translate)}
-          </Badge>
+          <RunStatusBadge
+            isAwaitingApproval={getPendingApproval(execution) !== null}
+            status={execution.status}
+          />
         ),
-      },
-      {
-        className: 'w-24 text-right',
-        header: translate('columnCredits'),
-        key: 'credits',
-        render: (execution) => {
-          const credits = getExecutionCredits(execution);
-          if (credits.value <= 0) return '—';
-          const formatted = credits.value.toLocaleString('en-US');
-          return credits.isEstimate ? (
-            <SimpleTooltip label={translate('creditsEstimated')}>
-              <span>~{formatted}</span>
-            </SimpleTooltip>
-          ) : (
-            formatted
-          );
-        },
       },
       {
         className: 'w-24 text-right',
@@ -138,13 +118,14 @@ export default function RunHistoryList({
         })}
         isLoading={isLoading && executions.length === 0}
         items={executions}
-        label={translate('recentRuns')}
+        label={label}
         onSortChange={onSortChange}
         sortDirection={sortDirection}
         sortKey={sortKey}
         rowSidebar={{
           getId: (execution) => execution.id,
           getTitle: getRunLabel,
+          hasOwnTitle: true,
           kind: 'run',
           render: (execution) => (
             <RunInspector label={getRunLabel(execution)} runId={execution.id} />

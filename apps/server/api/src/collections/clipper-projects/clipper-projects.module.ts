@@ -10,6 +10,7 @@ import { ClipperHandoffWorkflowService } from '@api/collections/clipper-projects
 import { ClipperProjectClientSourceService } from '@api/collections/clipper-projects/services/clipper-project-client-source.service';
 import { ClipperProjectLibrarySourceService } from '@api/collections/clipper-projects/services/clipper-project-library-source.service';
 import { PublicYoutubeClipperClaimService } from '@api/collections/clipper-projects/services/public-youtube-clipper-claim.service';
+import { PublicYoutubeClipperLibraryService } from '@api/collections/clipper-projects/services/public-youtube-clipper-library.service';
 import { ClipperResultsModule } from '@api/collections/clipper-results/clipper-results.module';
 import { CreditsModule } from '@api/collections/credits/credits.module';
 import { EditorProjectsModule } from '@api/collections/editor-projects/editor-projects.module';
@@ -48,6 +49,7 @@ import { Module } from '@nestjs/common';
     ClipperProjectLibrarySourceService,
     ClipperHandoffWorkflowService,
     PublicYoutubeClipperClaimService,
+    PublicYoutubeClipperLibraryService,
   ],
 })
 export class ClipperProjectsModule {}

@@ -2,6 +2,11 @@ import {
   AgentChatInput,
   type ExtractedMention,
 } from '@genfeedai/agent/components/AgentChatInput';
+import {
+  AgentChatComposerFrame,
+  AgentChatStartLayout,
+} from '@genfeedai/agent/components/AgentChatStartLayout';
+import { ComposerDrawer } from '@genfeedai/agent/components/ComposerDrawer';
 import { ComposerFollowUpQueue } from '@genfeedai/agent/components/ComposerFollowUpQueue';
 import type { ConversationComposerSendOptions } from '@genfeedai/agent/models/conversation-composer.model';
 import type { AgentApiService } from '@genfeedai/agent/services/agent-api.service';
@@ -13,24 +18,26 @@ import type {
   DragHandlers,
   DragState,
 } from '@genfeedai/props/ui/attachments.props';
-import { cn } from '@helpers/formatting/cn/cn.util';
-import PromptBarContainer from '@ui/layout/prompt-bar-container/PromptBarContainer';
 import PromptEmptyState from '@ui/layout/prompt-empty-state/PromptEmptyState';
 import type { ReactElement, ReactNode } from 'react';
 
 type AgentChatEmptyStateProps = {
   addFiles: (files: File[]) => void;
-  apiService: AgentApiService;
+  /** Leave out where nobody is signed in: the composer then reads nothing. */
+  apiService?: AgentApiService;
   /** Knowledge selection sent with every turn from the composer. */
   knowledgeSelection?: KnowledgeSelection;
   /** Host-provided Knowledge picker rendered inside the composer. */
   knowledgeSection?: ReactNode;
+  /** The control for what this conversation makes things with. */
+  modelChoices?: ReactNode;
   chatAttachments: AttachmentItem[];
   clearAllAttachments: () => void;
   dragHandlers: DragHandlers;
   dragState: DragState;
   emptyStateTitle: string;
-  emptyStateDescription: string;
+  /** Shown where there is no start screen. */
+  emptyStateDescription?: string;
   followUps?: readonly ComposerFollowUp[];
   getCompletedAttachments: () => ChatAttachment[];
   isAttachmentUploading: boolean;
@@ -42,6 +49,8 @@ type AgentChatEmptyStateProps = {
   isWideLayout: boolean;
   /** Compact rail layout for the workspace agent dock. */
   variant?: 'default' | 'dock';
+  /** Signed out: what needs an account calls this instead. */
+  onAccountNeeded?: () => void;
   onMoveFollowUp?: (fromIndex: number, toIndex: number) => void;
   onPromoteQueuedFollowUp?: () => void;
   onRemoveFollowUp?: (id: string) => void;
@@ -52,11 +61,12 @@ type AgentChatEmptyStateProps = {
     attachments?: ChatAttachment[],
     options?: ConversationComposerSendOptions,
   ) => boolean | undefined | Promise<boolean | undefined>;
+  onPromptTextChange?: (text: string) => void;
   onSendFollowUpNow?: (id: string) => void;
   isInterruptingFollowUps?: boolean;
   onStop: () => void;
   placeholder?: string;
-  promptBarSuggestions: ReactNode;
+  promptBarSuggestions?: ReactNode;
   /** A host's start screen: the prompt is centred under the title with it below. */
   startScreen?: ReactNode;
   removeAttachment: (id: string) => void;
@@ -66,6 +76,7 @@ type AgentChatEmptyStateProps = {
 export function AgentChatEmptyState({
   knowledgeSelection,
   knowledgeSection,
+  modelChoices,
   addFiles,
   apiService,
   chatAttachments,
@@ -73,7 +84,7 @@ export function AgentChatEmptyState({
   dragHandlers,
   dragState,
   emptyStateTitle,
-  emptyStateDescription,
+  emptyStateDescription = '',
   followUps = [],
   getCompletedAttachments,
   isAttachmentUploading,
@@ -84,8 +95,10 @@ export function AgentChatEmptyState({
   isRunActive,
   isWideLayout,
   variant = 'default',
+  onAccountNeeded,
   onMoveFollowUp,
   onPromoteQueuedFollowUp,
+  onPromptTextChange,
   onSend,
   onSendFollowUpNow,
   onStop,
@@ -118,14 +131,16 @@ export function AgentChatEmptyState({
     composerBanner || followUpQueue ? (
       <>
         {composerBanner}
-        {followUpQueue}
+        {followUpQueue ? (
+          <ComposerDrawer>{followUpQueue}</ComposerDrawer>
+        ) : null}
       </>
     ) : null;
 
   if (isDock) {
     return (
       <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-6">
+        <div className="scroll-fade-y flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-6">
           <div className="flex flex-col gap-5">
             <div className="w-full text-left">
               <h2 className="text-lg font-semibold tracking-tight text-foreground">
@@ -146,18 +161,16 @@ export function AgentChatEmptyState({
   }
 
   const composer = isComposerVisible ? (
-    <PromptBarContainer
-      className={cn('mx-auto w-full max-w-2xl', isWideLayout && 'md:max-w-3xl')}
-      layoutMode="inflow"
-      maxWidth="full"
+    <AgentChatComposerFrame
+      isWide={isWideLayout}
       topContent={composerTopContent}
-      zIndex={60}
     >
       <AgentChatInput
         addFiles={addFiles}
         apiService={apiService}
         knowledgeSelection={knowledgeSelection}
         knowledgeSection={knowledgeSection}
+        modelChoices={modelChoices}
         attachments={chatAttachments}
         clearAllAttachments={clearAllAttachments}
         disabled={isReadOnly}
@@ -167,6 +180,8 @@ export function AgentChatEmptyState({
         dragState={dragState}
         getCompletedAttachments={getCompletedAttachments}
         isUploading={isAttachmentUploading}
+        onAccountNeeded={onAccountNeeded}
+        onPromptTextChange={onPromptTextChange}
         onSend={onSend}
         onStop={onStop}
         placeholder={placeholder}
@@ -175,20 +190,14 @@ export function AgentChatEmptyState({
         willQueueFollowUp={isBusy}
         creditsAvailable={creditsAvailable}
       />
-    </PromptBarContainer>
+    </AgentChatComposerFrame>
   ) : null;
 
   if (startScreen) {
     return (
-      <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto">
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 py-10">
-          <h1 className="px-4 text-center text-3xl font-semibold tracking-tight text-foreground md:px-6">
-            {emptyStateTitle}
-          </h1>
-          {composer ? <div className="px-4 md:px-6">{composer}</div> : null}
-          {startScreen}
-        </div>
-      </div>
+      <AgentChatStartLayout composer={composer} title={emptyStateTitle}>
+        {startScreen}
+      </AgentChatStartLayout>
     );
   }
 
@@ -196,6 +205,9 @@ export function AgentChatEmptyState({
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
       <PromptEmptyState
         description={emptyStateDescription}
+        // The composer below takes its own height, so the cards must scroll
+        // above it instead of running underneath.
+        isInFlow={Boolean(composer)}
         isWide={isWideLayout}
         title={emptyStateTitle}
       >

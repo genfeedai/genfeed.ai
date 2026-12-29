@@ -1,3 +1,4 @@
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import type { RetryConfig } from '../types';
 import { DEFAULT_RETRY_CONFIG } from '../types';
 import { isTypedRetryableError } from './execution-error';
@@ -9,10 +10,6 @@ export function calculateRetryDelay(
   const delay = config.baseDelayMs * config.backoffMultiplier ** attemptNumber;
   const jitter = delay * 0.1 * Math.random();
   return Math.min(delay + jitter, config.maxDelayMs);
-}
-
-export function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 export function isRetryableError(error: unknown): boolean {

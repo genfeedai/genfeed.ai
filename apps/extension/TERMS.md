@@ -1,7 +1,7 @@
 # Genfeed Chrome Extension - Terms of Service
 
-**Last Updated:** January 27, 2025  
-**Effective Date:** January 27, 2025
+**Last Updated:** December 20, 2026  
+**Effective Date:** December 20, 2026
 
 ## Agreement to Terms
 
@@ -97,7 +97,7 @@ You agree NOT to:
 ### Refunds
 
 - Credits are non-refundable once purchased
-- Unused credits do not expire
+- Usage included in a subscription resets at each renewal and does not carry over. Credits you buy separately are valid for 12 months from purchase.
 - If you experience technical issues, contact support@genfeed.ai for assistance
 
 ## Intellectual Property
@@ -217,4 +217,4 @@ BY USING THE GENFEED CHROME EXTENSION, YOU ACKNOWLEDGE THAT YOU HAVE READ, UNDER
 
 ---
 
-**Last Updated:** January 27, 2025
+**Last Updated:** December 20, 2026

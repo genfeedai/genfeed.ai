@@ -6,10 +6,12 @@ import { VideoGenerationExecutionService } from '@api/collections/videos/service
 import type { StoredMediaFinalizationObserver } from '@api/endpoints/webhooks/webhooks.service';
 import { billableProfile } from '@api/helpers/utils/credits/model-billable-quote.fixture';
 import { VideoGenerationPollSchedulerService } from '@api/queues/video-provider-poll/video-generation-poll-scheduler.service';
+import { HEYGEN_SCHEMA_FIXTURES } from '@api/seeds/fixtures/heygen-rate-schemas';
 import {
   BeatApiConfirmedFailureError,
   BeatApiSubmissionUncertainError,
 } from '@api/services/integrations/beatapi/beatapi.service';
+import { FalOutOfCreditError } from '@api/services/integrations/fal/errors/fal-out-of-credit.error';
 import { FalRequestFailedError } from '@api/services/integrations/fal/errors/fal-request-failed.error';
 import { FliqSubmissionRejectedError } from '@api/services/integrations/fliq/fliq.service';
 import { HeyGenSubmissionRejectedError } from '@api/services/integrations/heygen/errors/heygen-submission-rejected.error';
@@ -20,6 +22,7 @@ import {
   ReplicateProviderError,
   toReplicateProviderError,
 } from '@api/services/integrations/replicate/errors/replicate-provider.error';
+import kling45Input from '@api/services/prompt-builder/builders/replicate/fixtures/kling-v4.5-preview.input.json';
 import { AgentFailureReason, IngredientCategory } from '@genfeedai/contracts';
 import type { IFileMetadata } from '@genfeedai/contracts/interfaces';
 import { quoteModelBillablePricing } from '@genfeedai/pricing';
@@ -238,7 +241,305 @@ describe('VideoGenerationExecutionService', () => {
       );
     },
   );
-  it('retries once with the frozen fallback and completes the same admitted output', async () => {
+
+  it.each([
+    ['fal/google/gemini-omni-flash', 'google/gemini-omni-flash/v1.2'],
+    ['fal/bytedance/seedance-2.6/text-to-video', 'bytedance/seedance-2.6'],
+  ])(
+    'keeps %s frame requests on the prepared fal image endpoint',
+    async (key, version) => {
+      const state = createHarness();
+      const endpoint = `${version}/text-to-video`;
+      state.metadataService.prisma.modelProviderOffer.findFirst.mockResolvedValue(
+        {
+          model: { pinnedProvider: null },
+          executionModel: {
+            provider: 'fal',
+            endpoint,
+            reviewedProviderContractVersion: 'v1',
+          },
+        },
+      );
+      const preparedFalDispatch = {
+        endpoint: `${version}/image-to-video`,
+        input: {
+          image_url: 'https://example.org/still.jpg',
+          prompt: 'Waves',
+          resolution: '720p',
+          duration: 10,
+        },
+      };
+      const modelQuote = {
+        credits: 123,
+        quantities: { duration: 10 },
+        rateVersion: 'v1',
+        routedDispatch: {
+          offerId: 'omni',
+          executionModelKey: key,
+          provider: 'fal',
+          endpoint,
+        },
+      };
+      const context = buildContext({
+        model: key,
+        preparedFalDispatch,
+        request: { creditsConfig: { modelQuote } } as never,
+      });
+      state.providerDispatchService.dispatch.mockImplementation(
+        async (params) => {
+          await params.onProviderSubmissionStarted();
+          return {
+            completion: 'polling',
+            externalId: 'accepted',
+            provider: 'fal',
+          };
+        },
+      );
+      await state.service.execute(context);
+      expect(
+        state.providerDispatchService.dispatch.mock.calls[0][0]
+          .preparedFalDispatch,
+      ).toEqual(preparedFalDispatch);
+    },
+  );
+  it.each(['heygen', 'fal'])(
+    'preserves the first frame and spoken prompt on a %s refusal for HeyGen Video 1',
+    async (primary) => {
+      const state = createHarness();
+      const key = 'fal/heygen/heygen-video/text-to-video';
+      const direct = 'heygen/heygen-video-1';
+      const fal = {
+        offerId: 'fal',
+        provider: 'fal',
+        endpoint: key.slice(4),
+        executionModelKey: key,
+        rateVersion: 'v1',
+      };
+      const heygen = {
+        offerId: 'heygen',
+        provider: 'heygen',
+        endpoint: direct,
+        executionModelKey: direct,
+        rateVersion: 'v1',
+      };
+      const [first, second] = primary === 'fal' ? [fal, heygen] : [heygen, fal];
+      state.metadataService.prisma.modelProviderOffer.findFirst.mockImplementation(
+        async ({ where }) => ({
+          model: { pinnedProvider: null },
+          executionModel: {
+            provider: where.id,
+            endpoint: where.id === 'fal' ? fal.endpoint : direct,
+            reviewedProviderContractVersion: 'v1',
+            providerInputSchema:
+              HEYGEN_SCHEMA_FIXTURES[direct].openapi.components.schemas.Input,
+          },
+        }),
+      );
+      const common = {
+        prompt: 'She says "Hello".',
+        duration: 10,
+        resolution: '1080p',
+        prompt_enhancement: 'disabled',
+      };
+      const frame = 'https://example.org/still.jpg';
+      const preparedFalDispatch = {
+        endpoint: 'heygen/heygen-video/image-to-video',
+        input: { ...common, image_url: frame },
+      };
+      const modelQuote = {
+        credits: 90,
+        quantities: { duration: 10 },
+        rateVersion: 'v1',
+        routedDispatch: { ...first, fallback: second },
+      };
+      const context = buildContext({
+        model: key,
+        preparedFalDispatch,
+        request: { creditsConfig: { modelQuote } } as never,
+      });
+      const requests: Record<string, unknown>[] = [];
+      state.providerDispatchService.dispatch.mockImplementation(
+        async (params) => {
+          await params.onProviderSubmissionStarted();
+          requests.push(params);
+          if (params.modelProvider === primary)
+            throw primary === 'heygen'
+              ? new HeyGenSubmissionRejectedError()
+              : new FalOutOfCreditError({ isCustomerKey: false });
+          return {
+            completion: 'polling',
+            externalId: 'accepted',
+            provider: second.provider,
+          };
+        },
+      );
+      await state.service.execute(context);
+      expect(requests.map((r) => r.modelProvider)).toEqual([
+        primary,
+        second.provider,
+      ]);
+      expect(
+        requests.find((r) => r.modelProvider === 'fal')?.preparedFalDispatch,
+      ).toEqual(preparedFalDispatch);
+      expect(
+        requests.find((r) => r.modelProvider === 'heygen')?.promptParams,
+      ).toEqual({ ...common, image: frame });
+      expect(context.modelProvider).toBe(second.provider);
+    },
+  );
+  it.each(['replicate', 'fal'])(
+    'preserves both Kling frames and sound on a %s refusal',
+    async (primary) => {
+      const state = createHarness();
+      const fal = {
+        offerId: 'fal',
+        executionModelKey: 'fal/kling/v4.5-preview/text-to-video',
+        endpoint: 'kling/v4.5-preview/text-to-video',
+        provider: 'fal',
+        rateVersion: 'v1',
+      };
+      const replicate = {
+        offerId: 'replicate',
+        executionModelKey: 'kwaivgi/kling-v4.5-preview',
+        endpoint: 'kwaivgi/kling-v4.5-preview',
+        provider: 'replicate',
+        rateVersion: 'v1',
+      };
+      const [first, second] =
+        primary === 'replicate' ? [replicate, fal] : [fal, replicate];
+      state.metadataService.prisma.modelProviderOffer.findFirst.mockImplementation(
+        async ({ where }) => ({
+          model: { pinnedProvider: null },
+          executionModel: {
+            provider: where.id,
+            endpoint: where.id === 'fal' ? fal.endpoint : replicate.endpoint,
+            reviewedProviderContractVersion: 'v1',
+            providerInputSchema: kling45Input,
+          },
+        }),
+      );
+      const common = {
+        duration: 10,
+        resolution: '1080p',
+        prompt: 'Waves. Sound: gulls',
+      };
+      const native = {
+        ...common,
+        start_image_url: 'https://example.org/a.png',
+        end_image_url: 'https://example.org/b.png',
+        enable_safety_checker: true,
+      };
+      const image = {
+        endpoint: 'kling/v4.5-preview/image-to-video',
+        input: native,
+      };
+      const quote = {
+        credits: 296,
+        quantities: { duration: 10, selectors: { resolution: '1080p' } },
+        rateVersion: 'v1',
+        routedDispatch: { ...first, fallback: second },
+      };
+      const context = buildContext({
+        model: fal.executionModelKey,
+        preparedFalDispatch: image,
+        request: { creditsConfig: { modelQuote: quote } } as never,
+      });
+      const requests: Record<string, unknown>[] = [];
+      state.providerDispatchService.dispatch.mockImplementation(
+        async (params) => {
+          await params.onProviderSubmissionStarted();
+          requests.push(params);
+          if (params.modelProvider === primary)
+            throw primary === 'replicate'
+              ? toReplicateProviderError({ response: { status: 402 } })
+              : new FalOutOfCreditError({ isCustomerKey: false });
+          return {
+            completion: 'polling',
+            externalId: 'accepted',
+            provider: second.provider,
+          };
+        },
+      );
+      await state.service.execute(context);
+      expect(requests.map((request) => request.modelProvider)).toEqual([
+        first.provider,
+        second.provider,
+      ]);
+      expect(
+        requests.find((request) => request.modelProvider === 'fal')
+          ?.preparedFalDispatch,
+      ).toEqual(image);
+      expect(
+        requests.find((request) => request.modelProvider === 'replicate')
+          ?.promptParams,
+      ).toEqual({
+        ...common,
+        start_image: native.start_image_url,
+        end_image: native.end_image_url,
+      });
+      expect(context.modelProvider).toBe(second.provider);
+      expect(quote.credits).toBe(296);
+    },
+  );
+  it('never sends a refused own-key video to the fallback on the platform account', async () => {
+    const state = createHarness();
+    const offer = (provider: string) => ({
+      endpoint: `${provider}/model`,
+      executionModelKey: `${provider}/model`,
+      offerId: provider,
+      provider,
+      rateVersion: 'v1',
+      schemaFamily: null,
+    });
+    state.metadataService.prisma.modelProviderOffer.findFirst.mockImplementation(
+      async ({ where }) => ({
+        executionModel: {
+          endpoint: `${where.id}/model`,
+          provider: where.id,
+          providerInputSchema: {
+            properties: { prompt: { type: 'string' } },
+            type: 'object',
+          },
+          reviewedProviderContractVersion: 'v1',
+        },
+        model: { pinnedProvider: null },
+      }),
+    );
+    const sent: unknown[] = [];
+    state.providerDispatchService.dispatch.mockImplementation(
+      async (params) => {
+        await params.onProviderSubmissionStarted();
+        sent.push([params.modelProvider, params.apiKeyOverride]);
+        throw toReplicateProviderError({ response: { status: 402 } });
+      },
+    );
+
+    await expect(
+      state.service.execute(
+        buildContext({
+          model: 'replicate/model',
+          request: {
+            creditsConfig: {
+              byokApiKeyOverride: 'org-replicate-key',
+              isByokBypass: true,
+              modelQuote: {
+                quantities: {},
+                rateVersion: 'v1',
+                routedDispatch: {
+                  ...offer('replicate'),
+                  fallback: offer('fal'),
+                },
+              },
+              provider: 'replicate',
+            },
+          } as never,
+        }),
+      ),
+    ).rejects.toBeInstanceOf(HttpException);
+    expect(sent).toEqual([['replicate', 'org-replicate-key']]);
+  });
+
+  it('retries an exhausted Replicate throttle with the frozen fallback and completes the same admitted output', async () => {
     const state = createHarness();
     const priced = quoteModelBillablePricing(
       billableProfile({ key: 'replicate/model' }),
@@ -288,7 +589,9 @@ describe('VideoGenerationExecutionService', () => {
       }),
     );
     state.providerDispatchService.dispatch
-      .mockRejectedValueOnce(new Error('provider timeout'))
+      .mockRejectedValueOnce(
+        toReplicateProviderError({ response: { status: 429 } }),
+      )
       .mockResolvedValueOnce({
         completion: 'remote-output',
         externalId: 'https://cdn.example.com/result.mp4',
@@ -1498,6 +1801,28 @@ describe('VideoGenerationExecutionService', () => {
     });
 
     it.each([
+      [new FalOutOfCreditError({ isCustomerKey: false }), true],
+      [new Error('socket hang up after submission'), undefined],
+    ])(
+      'confirms the failure only when fal refused the job (%s)',
+      async (error, isConfirmed) => {
+        const state = createHarness();
+        state.providerDispatchService.dispatch.mockImplementation(
+          async (params) => {
+            params.onProviderSubmissionStarted();
+            throw error;
+          },
+        );
+        const context = buildContext({
+          pendingIngredientIds: ['ingredient-1'],
+        });
+
+        await expect(state.service.execute(context)).rejects.toBe(error);
+        expect(context.isFailureConfirmed).toBe(isConfirmed);
+      },
+    );
+
+    it.each([
       [429, 'Provider throttled', HttpStatus.SERVICE_UNAVAILABLE],
       [422, 'Provider rejected the request', HttpStatus.BAD_GATEWAY],
     ])(
@@ -1792,7 +2117,7 @@ describe('VideoGenerationExecutionService', () => {
       expect(state.generationBilling.releaseOutput).not.toHaveBeenCalled();
     });
 
-    it('retains funding when a routed primary submission is unresolved and the fallback returns a definite 402 rejection', async () => {
+    it('retains funding without submitting a fallback after a dropped connection', async () => {
       const state = createHarness();
       const priced = quoteModelBillablePricing(
         billableProfile({ key: 'replicate/model' }),
@@ -1842,19 +2167,11 @@ describe('VideoGenerationExecutionService', () => {
         }),
       );
 
-      let attempt = 0;
+      const dropped = new Error('primary connection reset after submit');
       state.providerDispatchService.dispatch.mockImplementation(
         async (params) => {
-          attempt += 1;
-          params.onProviderSubmissionStarted();
-          if (attempt === 1) {
-            throw new Error('primary connection reset after submit');
-          }
-          throw new ReplicateProviderError(
-            AgentFailureReason.INSUFFICIENT_CREDITS,
-            'provider out of credit',
-            { statusCode: 402, isRetryable: false },
-          );
+          await params.onProviderSubmissionStarted();
+          throw dropped;
         },
       );
 
@@ -1871,11 +2188,9 @@ describe('VideoGenerationExecutionService', () => {
         } as never,
       });
 
-      await expect(state.service.execute(context)).rejects.toBeInstanceOf(
-        HttpException,
-      );
+      await expect(state.service.execute(context)).rejects.toBe(dropped);
 
-      expect(state.providerDispatchService.dispatch).toHaveBeenCalledTimes(2);
+      expect(state.providerDispatchService.dispatch).toHaveBeenCalledTimes(1);
       expect(state.videosService.patchAll).not.toHaveBeenCalled();
       expect(state.generationBilling.releaseOutput).not.toHaveBeenCalled();
     });

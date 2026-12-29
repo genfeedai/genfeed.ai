@@ -112,7 +112,11 @@ describe('ResendService', () => {
           from: `"${fromName}" <no-reply@send.genfeed.ai>`,
           subject: 'One Two',
         })),
-        { batchValidation: 'permissive', idempotencyKey: 'batch-1' },
+        {
+          batchValidation: 'permissive',
+          idempotencyKey: 'batch-1',
+          signal: expect.any(AbortSignal),
+        },
       ],
     ]);
   });
@@ -165,6 +169,23 @@ describe('ResendService', () => {
     );
   });
 
+  it('forwards inline JPEG content and its CID without forwarding a remote path', async () => {
+    mockSend.mockResolvedValue({ data: { id: 'id' }, error: null });
+    const poster = {
+      content: 'YWJj',
+      contentType: 'image/jpeg' as const,
+      contentId: 'film-poster',
+      filename: 'poster.jpg',
+    };
+    await service.sendEmail({
+      to: 'test@example.com',
+      subject: 'Ready',
+      html: '<img src="cid:film-poster">',
+      attachments: [Object.assign({ path: 'https://example.invalid' }, poster)],
+    });
+    expect(mockSend.mock.calls.at(-1)?.[0].attachments).toEqual([poster]);
+  });
+
   it('reports whether Resend is configured', () => {
     configMock.isResendEnabled.mockReturnValue(true);
     expect(service.isConfigured()).toBe(true);
@@ -215,7 +236,7 @@ describe('ResendService', () => {
         subject: 'Subject',
         to: 'test@example.com',
       }),
-      undefined,
+      { signal: expect.any(AbortSignal) },
     );
     expect(loggerMock.log).not.toHaveBeenCalledWith(
       expect.stringContaining('skipped'),
@@ -248,7 +269,7 @@ describe('ResendService', () => {
         html: '<p>First\nSecond</p>',
         text: 'First\nSecond',
       }),
-      { idempotencyKey: 'notice-1' },
+      { idempotencyKey: 'notice-1', signal: expect.any(AbortSignal) },
     );
   });
 
@@ -278,7 +299,10 @@ describe('ResendService', () => {
         subject: 'Subject',
         to: 'test@example.com',
       }),
-      { idempotencyKey: 'crm/contacted/lead_1' },
+      {
+        idempotencyKey: 'crm/contacted/lead_1',
+        signal: expect.any(AbortSignal),
+      },
     );
   });
 
@@ -298,7 +322,7 @@ describe('ResendService', () => {
 
     expect(mockSend).toHaveBeenCalledWith(
       expect.objectContaining({ from: 'Genfeed <no-reply@send.genfeed.ai>' }),
-      undefined,
+      { signal: expect.any(AbortSignal) },
     );
   });
 

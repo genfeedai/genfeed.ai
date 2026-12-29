@@ -9,7 +9,7 @@ export default function WorkflowScheduleSwitch({
   workflow,
   onToggleSchedule,
 }: WorkflowScheduleSwitchProps) {
-  const translate = useTranslations('common.automation.workflows.library');
+  const translate = useTranslations('pages.automation.workflows.library');
 
   if (!workflow.schedule) {
     return null;

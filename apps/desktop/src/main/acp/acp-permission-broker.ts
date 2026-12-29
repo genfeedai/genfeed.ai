@@ -3,10 +3,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { isRecord } from '@genfeedai/contracts/constants/type-guards.constant';
 import type {
+  DesktopCliAgentPermissionOutcome,
   IDesktopCliAgentPermissionOption,
   IDesktopCliAgentPermissionRequestEvent,
   IDesktopCliAgentPermissionResponse,
 } from '@genfeedai/contracts/desktop';
+import { DESKTOP_BROWSER_PERMISSION_KIND } from '@genfeedai/contracts/desktop';
 import type {
   AcpPermissionOption,
   AcpRequestPermissionParams,
@@ -270,7 +272,10 @@ function extractCommandPreview(
   toolCall: AcpRequestPermissionParams['toolCall'],
 ): string | undefined {
   const full = extractRawCommandText(toolCall);
-  return full ? full.slice(0, 300) : undefined;
+  // The text about to be sent is what the user approves, so it is shown whole.
+  return toolCall?.kind === DESKTOP_BROWSER_PERMISSION_KIND
+    ? full
+    : full?.slice(0, 300);
 }
 
 function extractWorkspaceAllowKey(
@@ -321,7 +326,25 @@ function extractWorkspaceAllowKey(
   return `${canonicalRoot}::${normalizedKind}::${binaryName}`;
 }
 
+/** A request waiting for an answer, with its text as the agent gave it. */
+export interface AcpPermissionPrompt {
+  /** False when the agent offers no way to allow just this one call. */
+  canAllowOnce: boolean;
+  command: string | null;
+  kind: string;
+  redactSecrets: (value: string) => string;
+  requestId: string;
+  threadId: string;
+  title: string;
+  turnId: string;
+  workspaceRoot: string | null;
+}
+
 export interface AcpPermissionBrokerOptions {
+  /** Called before the request is shown at this computer. */
+  onOpened?: (prompt: AcpPermissionPrompt) => void;
+  /** Called once for each opened request: answered, timed out or cancelled. */
+  onSettled?: (requestId: string) => void;
   permissionTimeoutMs?: number;
 }
 
@@ -338,7 +361,7 @@ export class AcpPermissionBroker {
   private readonly workspaceAllowlist = new Set<string>();
   private readonly permissionTimeoutMs: number;
 
-  constructor(options: AcpPermissionBrokerOptions = {}) {
+  constructor(private readonly options: AcpPermissionBrokerOptions = {}) {
     this.permissionTimeoutMs =
       options.permissionTimeoutMs ?? DEFAULT_PERMISSION_TIMEOUT_MS;
   }
@@ -347,6 +370,11 @@ export class AcpPermissionBroker {
     emitRequest: (event: IDesktopCliAgentPermissionRequestEvent) => void;
     permissionParams: AcpRequestPermissionParams;
     redactSecrets: (value: string) => string;
+    /** Withdraws the request when it fires. */
+    signal?: AbortSignal;
+    threadId: string;
+    /** How long this one request waits, when not the usual time. */
+    timeoutMs?: number;
     turnId: string;
     workspaceRoot: string | null;
   }): Promise<AcpRequestPermissionResult> {
@@ -354,9 +382,13 @@ export class AcpPermissionBroker {
       emitRequest,
       permissionParams,
       redactSecrets,
+      signal,
+      threadId,
+      timeoutMs = this.permissionTimeoutMs,
       turnId,
       workspaceRoot,
     } = params;
+    if (signal?.aborted) return { outcome: { outcome: 'cancelled' } };
     const options = Array.isArray(permissionParams.options)
       ? permissionParams.options
       : [];
@@ -400,13 +432,17 @@ export class AcpPermissionBroker {
 
     return new Promise<AcpRequestPermissionResult>((resolve) => {
       const timer =
-        this.permissionTimeoutMs > 0
+        timeoutMs > 0
           ? setTimeout(() => {
               this.pending.delete(requestId);
+              this.options.onSettled?.(requestId);
               resolve(selectReject(options));
-            }, this.permissionTimeoutMs)
+            }, timeoutMs)
           : null;
       timer?.unref();
+      signal?.addEventListener('abort', () => this.cancel(requestId), {
+        once: true,
+      });
 
       this.pending.set(requestId, {
         options,
@@ -416,6 +452,19 @@ export class AcpPermissionBroker {
         workspaceAllowKey,
       });
 
+      const title = toolCall?.title?.trim() || 'Local tool permission';
+      this.options.onOpened?.({
+        canAllowOnce: selectAllow(options).outcome.outcome === 'selected',
+        command: extractRawCommandText(toolCall) ?? null,
+        kind: normalizedKind || 'other',
+        redactSecrets,
+        requestId,
+        threadId,
+        title,
+        turnId,
+        workspaceRoot,
+      });
+
       emitRequest({
         ...(commandPreview
           ? { commandPreview: redactSecrets(commandPreview) }
@@ -423,67 +472,68 @@ export class AcpPermissionBroker {
         kind: normalizedKind || 'other',
         options: uiOptions,
         requestId,
-        title: redactSecrets(
-          toolCall?.title?.trim() || 'Local tool permission',
-        ),
+        title: redactSecrets(title),
         type: 'permission-request',
       });
     });
   }
 
-  respond(response: IDesktopCliAgentPermissionResponse): boolean {
+  respond(
+    response: IDesktopCliAgentPermissionResponse,
+  ): DesktopCliAgentPermissionOutcome {
     const entry = this.pending.get(response.requestId);
     if (!entry || entry.turnId !== response.turnId) {
-      return false;
+      return 'expired';
     }
 
     this.pending.delete(response.requestId);
     if (entry.timer) {
       clearTimeout(entry.timer);
     }
+    this.options.onSettled?.(response.requestId);
 
     if (response.decision === 'deny') {
       entry.resolve(selectReject(entry.options, response.optionId));
-      return true;
+      return 'denied';
     }
 
     // Keep Desktop's workspace broker as the policy authority: never hand the
     // child agent a global `allow_always` option, and only store a workspace
     // grant when the current request actually selected an eligible allow option.
     const result = selectAllow(entry.options, response.optionId);
+    entry.resolve(result);
+    if (result.outcome.outcome !== 'selected') {
+      return 'cancelled';
+    }
     if (
       response.decision === 'allow-always-workspace' &&
-      entry.workspaceAllowKey &&
-      result.outcome.outcome === 'selected'
+      entry.workspaceAllowKey
     ) {
       this.workspaceAllowlist.add(entry.workspaceAllowKey);
+      return 'allowed-workspace';
     }
-
-    entry.resolve(result);
-    return true;
+    return 'allowed-once';
   }
 
   cancelTurnPermissions(turnId: string): void {
     for (const [requestId, entry] of this.pending.entries()) {
-      if (entry.turnId !== turnId) {
-        continue;
-      }
-      this.pending.delete(requestId);
-      if (entry.timer) {
-        clearTimeout(entry.timer);
-      }
-      entry.resolve({ outcome: { outcome: 'cancelled' } });
+      if (entry.turnId === turnId) this.cancel(requestId);
     }
   }
 
-  disposeAll(): void {
-    for (const [requestId, entry] of this.pending.entries()) {
-      this.pending.delete(requestId);
-      if (entry.timer) {
-        clearTimeout(entry.timer);
-      }
-      entry.resolve({ outcome: { outcome: 'cancelled' } });
+  private cancel(requestId: string): void {
+    const entry = this.pending.get(requestId);
+    if (!entry) return;
+    this.pending.delete(requestId);
+    if (entry.timer) {
+      clearTimeout(entry.timer);
     }
+    this.options.onSettled?.(requestId);
+    entry.resolve({ outcome: { outcome: 'cancelled' } });
+  }
+
+  disposeAll(): void {
+    for (const requestId of this.pending.keys()) this.cancel(requestId);
     this.workspaceAllowlist.clear();
   }
 }

@@ -1,4 +1,3 @@
-import Route from '@app/(protected)/[orgSlug]/~/settings/(organization)/subscription/subscription-route-content';
 import { Subscription } from '@genfeedai/client/models/billing/subscription.model';
 import { SubscriptionStatus, SubscriptionTier } from '@genfeedai/contracts';
 import type { IDesktopRuntimeContext } from '@genfeedai/contracts/desktop';
@@ -36,9 +35,17 @@ vi.mock('@/hooks/data/subscription/use-subscription/use-subscription', () => ({
   useSubscription: () => useSubscriptionMock(),
 }));
 
+const accessStateMock = vi.hoisted(() => ({
+  value: { lowCreditThreshold: 590 } as { lowCreditThreshold: number } | null,
+}));
+vi.mock(
+  '@genfeedai/contexts/providers/access-state/access-state.provider',
+  () => ({ useAccessState: () => ({ accessState: accessStateMock.value }) }),
+);
+
 const useBillingAccountMock = vi.fn();
 vi.mock(
-  '@/features/settings/hooks/use-billing-account/use-billing-account',
+  '@genfeedai/hooks/data/use-billing-account/use-billing-account',
   () => ({
     useBillingAccount: () => useBillingAccountMock(),
   }),
@@ -500,7 +507,7 @@ describe('SettingsSubscriptionPage', () => {
     expect(screen.queryByText('Active')).not.toBeInTheDocument();
   });
 
-  it('renders the full billing account snapshot, including the wallet and funded organizations', () => {
+  it('renders the full billing account snapshot, with each funded organization as a share and no wallet total', () => {
     useBillingAccountMock.mockReturnValue({
       account: {
         callerRole: 'VIEWER',
@@ -527,10 +534,11 @@ describe('SettingsSubscriptionPage', () => {
 
     render(<SettingsSubscriptionPage />);
 
-    expect(screen.getByText('Available')).toBeInTheDocument();
-    expect(screen.getByText('100')).toBeInTheDocument();
+    expect(screen.queryByText('Available')).not.toBeInTheDocument();
+    expect(screen.queryByText('100')).not.toBeInTheDocument();
     expect(screen.getByText('Funded organizations')).toBeInTheDocument();
     expect(screen.getByText('Acme')).toBeInTheDocument();
+    expect(screen.getByText(/100%/)).toBeInTheDocument();
   });
 
   it('renders the reduced own-organization view without wallet or other orgs, and without crashing', () => {
@@ -566,7 +574,7 @@ describe('SettingsSubscriptionPage', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('Linked')).toBeInTheDocument();
     expect(screen.getByText("This organization's usage")).toBeInTheDocument();
-    expect(screen.getByText('7')).toBeInTheDocument();
+    expect(screen.queryByText('7')).not.toBeInTheDocument();
     expect(screen.queryByText('Available')).not.toBeInTheDocument();
     expect(screen.queryByText('Funded organizations')).not.toBeInTheDocument();
   });
@@ -601,14 +609,17 @@ describe('SettingsSubscriptionPage', () => {
         cycleTotal: 2004,
         cycleUsed: 1434.8,
         planLimit: 0,
+        remainingPercent: 28.4,
         total: 569.2,
       },
     });
 
     render(<SettingsSubscriptionPage />);
 
-    expect(screen.getByText('1,435')).toBeInTheDocument();
-    expect(screen.queryByText('9,000')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('progressbar', { name: '29% left' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/1,435|9,000/)).not.toBeInTheDocument();
   });
 
   it('shows no usage figure, not the all-time one, when the credits request fails', () => {
@@ -647,7 +658,7 @@ describe('SettingsSubscriptionPage', () => {
     expect(screen.queryByText('9,000')).not.toBeInTheDocument();
   });
 
-  it('uses the credits breakdown only for the current organization in the funded list', () => {
+  it('splits the funded list into shares measured the same way for every organization', () => {
     useBillingAccountMock.mockReturnValue({
       account: {
         callerRole: 'VIEWER',
@@ -684,8 +695,9 @@ describe('SettingsSubscriptionPage', () => {
 
     render(<SettingsSubscriptionPage />);
 
-    expect(screen.getByText(/1,435\s+used/)).toBeInTheDocument();
-    expect(screen.getByText(/77\s+used/)).toBeInTheDocument();
+    expect(screen.getByText(/99%/)).toBeInTheDocument();
+    expect(screen.getByText(/\b1%/)).toBeInTheDocument();
+    expect(screen.queryByText(/9,000|1,435|77/)).not.toBeInTheDocument();
   });
 
   describe('Subscription runtime boundary', () => {
@@ -767,21 +779,18 @@ describe('SettingsSubscriptionPage', () => {
         },
       ],
     ] satisfies [string, string, string, string, DesktopRuntimeSnapshot][])(
-      'preserves the admitted route for %s',
-      async (_name, cloud, desktop, license, snapshot) => {
+      'shows the plan for %s',
+      (_name, cloud, desktop, license, snapshot) => {
         vi.stubEnv('GENFEED_CLOUD', cloud);
         vi.stubEnv('NEXT_PUBLIC_GENFEED_CLOUD', cloud);
         vi.stubEnv('NEXT_PUBLIC_DESKTOP_SHELL', desktop);
         vi.stubEnv('NEXT_PUBLIC_GENFEED_LICENSE_KEY', license);
         runtime.mockReturnValue(snapshot);
-        const element = await Route({
-          params: Promise.resolve({ orgSlug: 'acme' }),
-        });
         if (snapshot.status !== 'web')
           vi.stubGlobal('__GENFEED_RUNTIME_CONFIG__', {
             clientSurface: 'desktop',
           });
-        render(element);
+        render(<SettingsSubscriptionPage />);
         expect(
           screen.getByRole('button', { name: 'Open Billing Portal' }),
         ).toBeVisible();
@@ -794,13 +803,13 @@ describe('SettingsSubscriptionPage', () => {
       ['unavailable', { status: 'unavailable', context: null }],
     ] satisfies [string, DesktopRuntimeSnapshot][])(
       'renders a neutral unavailable state for %s even with a cosmetic license hint',
-      async (_name, snapshot) => {
+      (_name, snapshot) => {
         vi.stubEnv('NEXT_PUBLIC_GENFEED_LICENSE_KEY', 'cosmetic-test-only');
         runtime.mockReturnValue(snapshot);
-        render(await Route({ params: Promise.resolve({ orgSlug: 'acme' }) }));
+        render(<SettingsSubscriptionPage />);
         expect(
-          screen.getByRole('heading', { name: 'Subscription' }),
-        ).toHaveClass('sr-only');
+          screen.queryByRole('heading', { level: 1 }),
+        ).not.toBeInTheDocument();
         expect(screen.getByText('Subscription unavailable')).toBeVisible();
         expect(
           screen.getByText(
@@ -813,22 +822,6 @@ describe('SettingsSubscriptionPage', () => {
           screen.queryByRole('button', { name: 'Get Scale' }),
         ).not.toBeInTheDocument();
         expect(screen.queryByText('Billing account')).not.toBeInTheDocument();
-        expect(useSubscriptionMock).not.toHaveBeenCalled();
-        expect(useBillingAccountMock).not.toHaveBeenCalled();
-      },
-    );
-    it.each(['community web', 'unlicensed bundled desktop'])(
-      'keeps the server redirect for %s before any billing hook',
-      async (name) => {
-        vi.stubEnv('GENFEED_CLOUD', 'false');
-        vi.stubEnv('NEXT_PUBLIC_GENFEED_CLOUD', 'false');
-        vi.stubEnv(
-          'NEXT_PUBLIC_DESKTOP_SHELL',
-          name === 'unlicensed bundled desktop' ? 'true' : 'false',
-        );
-        await expect(
-          Route({ params: Promise.resolve({ orgSlug: 'acme' }) }),
-        ).rejects.toThrow('redirect:/acme/~/settings/credits');
         expect(useSubscriptionMock).not.toHaveBeenCalled();
         expect(useBillingAccountMock).not.toHaveBeenCalled();
       },

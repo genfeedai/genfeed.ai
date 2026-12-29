@@ -1,14 +1,13 @@
 import { ByokProvider } from '@genfeedai/contracts';
 
 /**
- * Provider chrome only — no model catalogs. Model lists go stale and must not
- * live in this map; the UI shows name + logo + connection status.
+ * Provider display metadata. Keep descriptions capability-focused — never list
+ * individual model versions here because model catalogs change frequently.
  */
 export const BYOK_PROVIDER_LABELS: Record<
   ByokProvider,
   {
     label: string;
-    /** Kept empty on purpose — do not list models here. */
     description: string;
     docsUrl: string;
     requiresSecret?: boolean;
@@ -16,110 +15,110 @@ export const BYOK_PROVIDER_LABELS: Record<
   }
 > = {
   [ByokProvider.ANTHROPIC]: {
-    description: '',
+    description: 'Text and reasoning language models',
     docsUrl: 'https://console.anthropic.com/settings/keys',
     label: 'Anthropic',
   },
   [ByokProvider.OPENAI]: {
-    description: '',
+    description: 'Language, image, audio, and video models',
     docsUrl: 'https://platform.openai.com/api-keys',
     label: 'OpenAI',
     supportsOAuth: true,
   },
   [ByokProvider.OPENROUTER]: {
-    description: '',
+    description: 'Unified API gateway for language models',
     docsUrl: 'https://openrouter.ai/keys',
     label: 'OpenRouter',
   },
   [ByokProvider.ELEVENLABS]: {
-    description: '',
+    description: 'Voice generation and cloning',
     docsUrl: 'https://elevenlabs.io/app/settings/api-keys',
     label: 'ElevenLabs',
   },
   [ByokProvider.REPLICATE]: {
-    description: '',
+    description: 'Hosted open-source image, video, and audio models',
     docsUrl: 'https://replicate.com/account/api-tokens',
     label: 'Replicate',
   },
   [ByokProvider.CRUN]: {
-    description: '',
+    description: 'Image and video generation',
     docsUrl: 'https://crun.ai/user-api-key',
     label: 'Crun',
   },
   [ByokProvider.FAL]: {
-    description: '',
+    description: 'Hosted image, video, and audio models',
     docsUrl: 'https://fal.ai/dashboard/keys',
     label: 'fal.ai',
   },
   [ByokProvider.ARGIL]: {
-    description: '',
+    description: 'AI avatar video generation',
     docsUrl: 'https://app.argil.ai',
     label: 'Argil',
   },
   [ByokProvider.HEYGEN]: {
-    description: '',
+    description: 'Avatar video and voice generation',
     docsUrl: 'https://app.heygen.com/settings',
     label: 'HeyGen',
   },
   [ByokProvider.HEDRA]: {
-    description: '',
+    description: 'Talking avatar and character video generation',
     docsUrl: 'https://www.hedra.com/settings',
     label: 'Hedra',
   },
   [ByokProvider.KLINGAI]: {
-    description: '',
+    description: 'Video and image generation',
     docsUrl: 'https://klingai.com',
     label: 'Kling AI',
     requiresSecret: true,
   },
   [ByokProvider.LEONARDOAI]: {
-    description: '',
+    description: 'Image and asset generation',
     docsUrl: 'https://app.leonardo.ai/api-access',
     label: 'Leonardo.AI',
   },
   [ByokProvider.HIGGSFIELD]: {
-    description: '',
+    description: 'Cinematic video and image generation',
     docsUrl: 'https://docs.higgsfield.ai',
     label: 'Higgsfield',
     requiresSecret: true,
   },
   [ByokProvider.APIFY]: {
-    description: '',
+    description: 'Social data scraping and ingestion',
     docsUrl: 'https://console.apify.com/account/integrations',
     label: 'Apify',
   },
   [ByokProvider.VEXQO]: {
-    description: '',
+    description: 'Meta Ad Library research and analytics',
     docsUrl: 'https://vexqo.dev/meta-ad-library-api/',
     label: 'Vexqo',
   },
   [ByokProvider.GOOGLE]: {
-    description: '',
+    description: 'Language, image, and video models',
     docsUrl: 'https://aistudio.google.com/apikey',
     label: 'Google Gemini API',
   },
   [ByokProvider.XAI]: {
-    description: '',
+    description: 'Language, image, and video models',
     docsUrl: 'https://console.x.ai',
     label: 'xAI',
   },
   [ByokProvider.BFL]: {
-    description: '',
+    description: 'Image generation and editing',
     docsUrl: 'https://api.bfl.ai',
     label: 'Black Forest Labs',
   },
   [ByokProvider.RUNWAY]: {
-    description: '',
+    description: 'Video generation and editing',
     docsUrl: 'https://dev.runwayml.com',
     label: 'Runway',
   },
   [ByokProvider.FLIQ]: {
-    description: '',
+    description: 'Image and video generation',
     docsUrl: 'https://letsfliq.com/docs',
     label: 'Fliq',
   },
   [ByokProvider.VOYAGER]: {
-    description: '',
+    description: 'Image and video generation',
     docsUrl: 'https://api.voyager.so/v1/openapi.json',
     label: 'Voyager',
   },

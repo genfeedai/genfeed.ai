@@ -15,7 +15,8 @@ import { UserEntity } from '@api/collections/users/entities/user.entity';
 import { UserSetupService } from '@api/collections/users/services/user-setup.service';
 import { UsersService } from '@api/collections/users/services/users.service';
 import { AccessBootstrapCacheService } from '@api/common/services/access-bootstrap-cache.service';
-import { resolveOrganizationCheckoutCredits } from '@api/endpoints/webhooks/stripe/handlers/starter-checkout-credits.util';
+import { recordAgentSignupPayment } from '@api/endpoints/webhooks/stripe/handlers/agent-signup-payment.util';
+import { grantOrganizationCheckoutCredits } from '@api/endpoints/webhooks/stripe/handlers/starter-checkout-credits.util';
 import { StripeAttributionTrackerService } from '@api/endpoints/webhooks/stripe/handlers/stripe-attribution-tracker.service';
 import { StripeWebhookSupportService } from '@api/endpoints/webhooks/stripe/handlers/stripe-webhook-support.service';
 import { getEmailLogMetadata } from '@api/endpoints/webhooks/stripe/stripe-webhook.util';
@@ -183,8 +184,7 @@ export class StripeCheckoutWebhookHandler {
       });
     }
 
-    // Mark onboarding complete for subscription users
-    await this.supportService.markOnboardingCompleteFromSession(session, url);
+    await this.supportService.refreshPayerCaches(session, url);
   }
 
   /** One-time payment (pay-as-you-go credits). */
@@ -208,30 +208,18 @@ export class StripeCheckoutWebhookHandler {
       session.id,
       'organization-payment',
       async () => {
-        const creditsToAdd = await resolveOrganizationCheckoutCredits(
-          {
-            logger: this.loggerService,
-            prisma: this.prisma,
-            support: this.supportService,
-          },
-          session,
-          subscription.organizationId,
-        );
+        const { credits: creditsToAdd, isGranted } =
+          await grantOrganizationCheckoutCredits(
+            {
+              logger: this.loggerService,
+              prisma: this.prisma,
+              support: this.supportService,
+            },
+            session,
+            subscription.organizationId,
+          );
 
-        // Add credits using new credit system
-        const didAddCredits = await this.supportService.addPurchasedCredits(
-          subscription.organizationId,
-          creditsToAdd,
-          ActivitySource.PAY_AS_YOU_GO,
-          `Credit pack purchase (${creditsToAdd} credits)`,
-          this.supportService.buildCheckoutSessionCreditReference(
-            'organization-payment',
-            session.id,
-            session.metadata?.userId,
-          ),
-        );
-
-        if (!didAddCredits) {
+        if (!isGranted) {
           this.loggerService.log(
             `${url} PAYG checkout credit grant already exists`,
             {
@@ -253,14 +241,9 @@ export class StripeCheckoutWebhookHandler {
         });
 
         if (dbUser) {
-          await this.supportService.markOnboardingComplete(dbUser);
           await this.supportService.invalidateUserCaches(dbUser.id.toString());
         } else {
-          // Fallback: mark onboarding complete even if subscription lookup fails
-          await this.supportService.markOnboardingCompleteFromSession(
-            session,
-            url,
-          );
+          await this.supportService.refreshPayerCaches(session, url);
         }
 
         await this.supportService.recordCreditsActivity({
@@ -289,6 +272,11 @@ export class StripeCheckoutWebhookHandler {
         sessionId: session.id,
       });
     }
+
+    await recordAgentSignupPayment(session, subscription.organizationId, {
+      apiKeys: this.apiKeysService,
+      prisma: this.prisma,
+    });
 
     const amountTax = session.total_details?.amount_tax ?? 0;
     const amountDiscount = session.total_details?.amount_discount ?? 0;

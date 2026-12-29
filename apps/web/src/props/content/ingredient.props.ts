@@ -28,6 +28,7 @@ export interface IngredientTimeGroupHeadingProps {
 export interface IngredientsMediaGridProps extends IngredientMediaTileOptions {
   /** Shown when `items` is empty. Omit when the caller renders its own empty state. */
   emptyLabel?: string;
+  emptyDescription?: string;
   /** Optional call to action rendered in the empty state. */
   emptyActions?: ReactNode;
   items: IIngredient[];
@@ -140,6 +141,8 @@ export interface IngredientOriginBadgeProps {
 }
 
 export interface IngredientLineageStripProps {
+  /** How far this strip is from the asset on screen; 0 is the asset itself. */
+  chainDepth?: number;
   ingredientId: string;
   direction: IngredientLineageDirection;
   className?: string;
@@ -368,6 +371,8 @@ export interface SelectionActionsBarProps {
   count: number;
   isMerging?: boolean;
   onBulkDelete: () => void;
+  /** Set inside Trash, where it takes the place of the delete action. */
+  onBulkRestore?: () => void;
   onClear: () => void;
   onDownload?: () => void;
   onMerge?: () => void;

@@ -123,6 +123,7 @@ export function buildRunActivityEntries(
   executions: IWorkflowExecution[],
   posts: IPost[],
   translate: ActivityTranslate,
+  getStatusLabel: (execution: IWorkflowExecution) => string,
   getThreadHref: (threadId: string) => string,
   getExecutionHref: (executionId: string) => string,
 ): AgentActivityEntry[] {
@@ -130,7 +131,6 @@ export function buildRunActivityEntries(
     description: joinDescription(
       translate('activityRunGenerated', {
         count: run.contentGenerated,
-        credits: run.creditsUsed,
       }),
       describeRunPosts(run.executionId, posts, translate),
     ),
@@ -154,7 +154,9 @@ export function buildRunActivityEntries(
       href: getExecutionHref(execution.id),
       id: `execution-${execution.id}`,
       timestamp: execution.startedAt ?? execution.createdAt,
-      title: translate('activityExecution', { status: execution.status }),
+      title: translate('activityExecution', {
+        status: getStatusLabel(execution),
+      }),
       type: 'run',
     }),
   );

@@ -10,6 +10,7 @@ import type {
   OpenRouterChatCompletionParams,
   OpenRouterToolCallResponse,
 } from '@api/services/integrations/openrouter/dto/openrouter.dto';
+import { testConversationModelChoice } from '@api/services/router/conversation-model-choice.fixture';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import { RouterPriority } from '@genfeedai/contracts';
 import { describe, expect, it, vi } from 'vitest';
@@ -95,6 +96,7 @@ async function runTurn(
     none,
     none,
     none,
+    testConversationModelChoice(),
   );
   const logger = { error: vi.fn(), warn: vi.fn() };
   const registry = {
@@ -161,6 +163,7 @@ async function runTurn(
       } as never,
       routing as never,
       codedMotion,
+      { findOneSelect: async () => ({ status: 'RUNNING' }) } as never,
     ).executeSynchronousChatLoop({
       context: CONTEXT,
       generationPriority: RouterPriority.QUALITY,

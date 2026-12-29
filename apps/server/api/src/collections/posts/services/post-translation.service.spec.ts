@@ -5,7 +5,7 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
 import { Platform, TargetExecutionState } from '@genfeedai/contracts';
 import { LoggerService } from '@libs/logger/logger.service';
-import { ServiceUnavailableException } from '@nestjs/common';
+import { ConflictException, ServiceUnavailableException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 
 interface TranslatedPost {
@@ -183,7 +183,7 @@ describe('PostTranslationService', () => {
   });
 
   it('keeps a translation over the channel limit and flags it', async () => {
-    const long = 'é'.repeat(400);
+    const long = 'é'.repeat(25_001);
     openRouterService.chatCompletion.mockResolvedValue(
       completion([
         { description: long, id: 'post_1', label: 'Titre', thumbnailText: '' },
@@ -234,6 +234,16 @@ describe('PostTranslationService', () => {
 
     expect(saved.map((draft) => draft.language)).toEqual(['fr']);
     expect(result).toMatchObject({ creditCost: 1, failedLanguages: ['de'] });
+  });
+
+  it('gives the reason when a content agent has no post left', async () => {
+    postsService.create.mockRejectedValue(
+      new ConflictException('This agent has made its post for today.'),
+    );
+
+    await expect(
+      service.translate({ ...params, languages: ['fr', 'ja'] }),
+    ).rejects.toThrow('This agent has made its post for today.');
   });
 
   it('removes the drafts of a thread that could not be completed', async () => {

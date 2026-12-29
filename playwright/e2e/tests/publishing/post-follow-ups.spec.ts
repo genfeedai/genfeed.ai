@@ -75,13 +75,13 @@ test('release drawer approves only the reviewed follow-up and can cancel it', as
   const panel = calendar.postModal.getByTestId('release-post-follow-ups');
   await expect(panel.getByText('Another look at the launch')).toBeVisible();
   await expect(
-    panel.getByText('Account that posts it · @studio · twitter'),
+    panel.getByText('Account that posts it @studio twitter', { exact: true }),
   ).toBeVisible();
   await expect(
     panel.getByText('Due 30 minutes after this post goes live'),
   ).toBeVisible();
   await expect(
-    panel.getByText('If the time is missed · Hold it for me'),
+    panel.getByText('If the time is missed Hold it for me', { exact: true }),
   ).toBeVisible();
   await expect(panel.getByText('Not confirmed for this account')).toBeVisible();
   expect(writes).toEqual([]);

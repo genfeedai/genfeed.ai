@@ -1,4 +1,6 @@
+import type { AgentRunPublishing } from '@api/services/agent-orchestrator/interfaces/agent-publish-approval.interface';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
+import { WORKFLOW_FINGERPRINT_PARAMETER } from '@api/services/agent-orchestrator/tools/agent-workflow-fingerprint-argument.util';
 import { estimateToolCreditCost, getToolByName } from '@genfeedai/actions';
 import type {
   AgentGenerationQuote,
@@ -6,6 +8,7 @@ import type {
   AgentMutationApprovalPostPreview,
   AgentUiAction,
 } from '@genfeedai/contracts/interfaces';
+import { postPlatformLabel } from '@genfeedai/helpers/content/public-post.helper';
 import { describeCreditPricing } from '@genfeedai/mcp-kit';
 import {
   readNonBlankString,
@@ -24,7 +27,10 @@ function describeValue(value: unknown): string {
   if (value && typeof value === 'object') {
     return (
       Object.entries(value)
-        .filter(([key]) => !PRIVATE_FIELD.test(key))
+        .filter(
+          ([key]) =>
+            !PRIVATE_FIELD.test(key) && key !== WORKFLOW_FINGERPRINT_PARAMETER,
+        )
         .map(([key, item]) => `${humanize(key)}: ${describeValue(item)}`)
         .join('; ') || 'None'
     );
@@ -103,12 +109,33 @@ export function humanize(value: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+const PLATFORM_LIST = new Intl.ListFormat('en', { type: 'conjunction' });
+
+/** Says which workflow will run and where it publishes, when that is known. */
+function describePublishingRun(run: AgentRunPublishing): string {
+  const platforms = run.areDestinationsKnown
+    ? [
+        ...new Set(
+          run.destinations.map(
+            ({ platform }) => postPlatformLabel(platform) ?? humanize(platform),
+          ),
+        ),
+      ]
+    : [];
+  return `Runs the workflow "${run.workflowName}", which ${
+    platforms.length > 0
+      ? `publishes to ${PLATFORM_LIST.format(platforms)}`
+      : 'publishes or sends outside your workspace'
+  }.`;
+}
+
 export function buildMutationApprovalCard(
   approvalId: string,
   toolName: string,
   parameters: Record<string, unknown>,
   context: ToolExecutionContext,
   generationQuote?: (AgentGenerationQuote & { pricingSummary?: string }) | null,
+  publishingRun?: AgentRunPublishing,
 ): AgentUiAction {
   const sourceActionId = `mutation-approval:${approvalId}`;
   const summary = humanize(toolName);
@@ -131,7 +158,10 @@ export function buildMutationApprovalCard(
   const estimateSentence =
     typeof estimatedCredits === 'number'
       ? [
-          `Estimated cost: ${estimatedCredits} credits.`,
+          generationQuote?.maximumCredits !== undefined &&
+          generationQuote.pricingSummary
+            ? undefined
+            : `Estimated cost: ${estimatedCredits} credits.`,
           generationQuote?.pricingSummary,
         ]
           .filter(Boolean)
@@ -141,10 +171,22 @@ export function buildMutationApprovalCard(
         : definition?.creditPricing && definition.creditPricing.mode !== 'fixed'
           ? describeCreditPricing(definition.creditPricing)
           : undefined;
+  const publishNotice = publishingRun?.isPublishing
+    ? describePublishingRun(publishingRun)
+    : undefined;
   const description =
-    estimateSentence && !baseDescription.includes(estimateSentence)
-      ? `${baseDescription} ${estimateSentence}`
-      : baseDescription;
+    publishNotice ??
+    [
+      baseDescription,
+      estimateSentence && !baseDescription.includes(estimateSentence)
+        ? estimateSentence
+        : undefined,
+      !publishingRun && WORKFLOW_FINGERPRINT_PARAMETER in parameters
+        ? 'This schedule can publish or send outside your workspace.'
+        : undefined,
+    ]
+      .filter(Boolean)
+      .join(' ');
   const postPreviews =
     toolName === 'create_post' ? buildPostPreviews(parameters) : [];
   return {
@@ -158,7 +200,10 @@ export function buildMutationApprovalCard(
       sourceActionId,
       summary,
       items: Object.entries(parameters)
-        .filter(([key]) => !PRIVATE_FIELD.test(key))
+        .filter(
+          ([key]) =>
+            !PRIVATE_FIELD.test(key) && key !== WORKFLOW_FINGERPRINT_PARAMETER,
+        )
         .filter(
           ([key]) =>
             postPreviews.length === 0 || !POST_PREVIEW_PARAMETERS.has(key),
@@ -171,7 +216,12 @@ export function buildMutationApprovalCard(
       scopeVersion: context.validatedScope?.contextVersion,
       brandId: context.validatedScope?.brandId ?? null,
       expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
-      ...(typeof estimatedCredits === 'number' ? { estimatedCredits } : {}),
+      // A run is priced by its steps, so a zero tool price would mislead.
+      ...(typeof estimatedCredits === 'number' &&
+      !(publishNotice && estimatedCredits === 0)
+        ? { estimatedCredits }
+        : {}),
+      ...(publishNotice ? { publishNotice } : {}),
       ...(postPreviews.length > 0 ? { postPreviews } : {}),
     } satisfies AgentMutationApprovalData,
     ctas: [

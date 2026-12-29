@@ -6,14 +6,15 @@ export interface CreditCycleWindow {
 }
 
 /**
- * The date `months` before `date`, with the day clamped to the target month's
- * last day: a period ending March 31 starts February 28, not March 3.
+ * The date `months` after `date` (before it when negative), with the day
+ * clamped to the target month's last day: a month before March 31 is
+ * February 28, not March 3.
  */
-function subtractMonths(date: Date, months: number): Date {
+export function addUtcMonths(date: Date, months: number): Date {
   const result = new Date(date);
   const day = result.getUTCDate();
   result.setUTCDate(1);
-  result.setUTCMonth(result.getUTCMonth() - months);
+  result.setUTCMonth(result.getUTCMonth() + months);
   const lastDay = new Date(
     Date.UTC(result.getUTCFullYear(), result.getUTCMonth() + 1, 0),
   ).getUTCDate();
@@ -47,11 +48,11 @@ export function getSubscriptionCycleWindow(
   }
 
   if (subscriptionPlan === SubscriptionPlan.MONTHLY) {
-    return { cycleEndAt, cycleStartAt: subtractMonths(cycleEndAt, 1) };
+    return { cycleEndAt, cycleStartAt: addUtcMonths(cycleEndAt, -1) };
   }
 
   if (subscriptionPlan === SubscriptionPlan.YEARLY) {
-    return { cycleEndAt, cycleStartAt: subtractMonths(cycleEndAt, 12) };
+    return { cycleEndAt, cycleStartAt: addUtcMonths(cycleEndAt, -12) };
   }
 
   return null;

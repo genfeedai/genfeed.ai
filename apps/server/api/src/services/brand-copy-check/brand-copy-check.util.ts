@@ -2,11 +2,11 @@ import { findArticleProcessNote } from '@api/collections/articles/utils/article-
 import { isValidPostLength } from '@api/collections/posts/services/post-generation-text.util';
 import { CredentialPlatform } from '@genfeedai/contracts';
 import { getChannelHashtagLimit } from '@genfeedai/contracts/api-types/contracts/channel-hashtags.contract';
-import { getPlatformPreviewLimit } from '@genfeedai/contracts/constants';
 import type {
   BrandPolicyRule,
   IBrandPolicyViolation,
 } from '@genfeedai/contracts/interfaces';
+import { getPlatformTextLimit } from '@genfeedai/helpers/content/platform-text-length.helper';
 
 /** Changes whenever a rule is added to or removed from the check. */
 export const BRAND_COPY_CHECK_VERSION = 'copy-check-1';
@@ -80,8 +80,7 @@ function checkChannelLimits(
   if (!platform || input.contentType !== 'post') return [];
   const violations: BrandCopyViolation[] = [];
 
-  const limit = getPlatformPreviewLimit(platform);
-  const maxCharacters = limit?.captionMaxLength;
+  const maxCharacters = getPlatformTextLimit(platform);
   if (maxCharacters !== undefined) {
     checked.add('channel_length');
     const usesWeightedCharacters = platform === CredentialPlatform.TWITTER;

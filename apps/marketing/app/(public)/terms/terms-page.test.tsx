@@ -41,7 +41,27 @@ describe('TermsPage opening section', () => {
 
     expect(
       screen.getByText(
-        /within 48 hours of delivery, or by 27 December if that is later/,
+        /Christmas films have a different window instead of the 14 days: write within 48 hours of delivery, or by 27 December if that is later/,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('gives every other personal film the 14 days its page promises', () => {
+    render(<TermsPage />);
+
+    expect(
+      screen.getByText(
+        /Personal films are the exception: write to support@genfeed\.ai within 14 days of delivery/,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('says plan usage resets at renewal and bought credits last 12 months', () => {
+    render(<TermsPage />);
+
+    expect(
+      screen.getByText(
+        /Usage included in a subscription resets at each renewal and does not carry over\..*Credits you buy separately are non-refundable but valid for 12 months/,
       ),
     ).toBeInTheDocument();
   });

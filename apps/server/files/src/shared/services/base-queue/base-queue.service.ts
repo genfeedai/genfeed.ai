@@ -104,45 +104,6 @@ export abstract class BaseQueueService<T extends BaseJobDataWithPriority> {
   }
 
   /**
-   * Add a job with custom delay
-   *
-   * @param jobType - The job type constant
-   * @param data - Job data
-   * @param delayMs - Delay in milliseconds before job runs
-   * @param logLabel - Label for logging
-   * @param logExtra - Optional extra info for logging
-   * @returns The created job
-   */
-  protected async addJobWithDelay(
-    jobType: JobType,
-    data: T,
-    delayMs: number,
-    logLabel: string,
-    logExtra?: string,
-  ): Promise<Job<T>> {
-    const config = this.jobConfigs[jobType] || DEFAULT_JOB_CONFIG;
-    type QueueAdd = Queue<T>['add'];
-
-    const job = await this.queue.add(
-      jobType as Parameters<QueueAdd>[0],
-      data as Parameters<QueueAdd>[1],
-      {
-        attempts: config.attempts,
-        backoff: { delay: config.delay, type: 'exponential' },
-        delay: delayMs,
-        jobId: randomUUID(),
-        priority: data.priority || config.defaultPriority,
-      } as Parameters<QueueAdd>[2],
-    );
-
-    const ingredientId = (data as Record<string, unknown>).ingredientId;
-    const extra = logExtra || `ingredient ${ingredientId}`;
-    this.logger.log(`Added ${logLabel} job ${job.id} for ${extra}`);
-
-    return job as Job<T>;
-  }
-
-  /**
    * Get a job by ID
    */
   async getJob(jobId: string): Promise<Job<T> | undefined> {

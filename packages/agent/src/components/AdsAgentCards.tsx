@@ -1,3 +1,4 @@
+import { useWorkflowCanvasHref } from '@genfeedai/agent/hooks/use-workflow-canvas-href';
 import type { AgentUiActionOf } from '@genfeedai/agent/models/agent-chat.model';
 import {
   CardGap,
@@ -22,6 +23,7 @@ interface AgentCardProps<TType extends AdsCardType = AdsCardType> {
 }
 
 function CardCtas({ action }: AgentCardProps): ReactElement | null {
+  const toCanvasHref = useWorkflowCanvasHref();
   if (!action.ctas || action.ctas.length === 0) {
     return null;
   }
@@ -32,7 +34,7 @@ function CardCtas({ action }: AgentCardProps): ReactElement | null {
         cta.href ? (
           <Link
             key={`${action.id}-cta-${cta.label}`}
-            href={cta.href}
+            href={toCanvasHref(cta.href)}
             className="inline-flex items-center gap-1.5 border border-border px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-accent"
           >
             {cta.label}

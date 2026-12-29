@@ -249,10 +249,7 @@ test('reviews a long-form script and opens the rendered edit in the Editor', asy
     page.getByText('1 of 1 parts ready', { exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByText(
-      'The whole video still costs about 4 credits. Each step asks before it charges.',
-      { exact: true },
-    ),
+    page.getByText('Each step asks before it charges.', { exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Render presenter' }),

@@ -2,6 +2,7 @@ import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.
 import { UpdateDailyVideoPlanDto } from '@api/collections/agent-strategies/dto/update-daily-video-plan.dto';
 import type { AgentStrategyDocument } from '@api/collections/agent-strategies/schemas/agent-strategy.schema';
 import { AgentStrategiesService } from '@api/collections/agent-strategies/services/agent-strategies.service';
+import { resolveAgentPostLimits } from '@api/collections/agent-strategies/services/agent-strategy-cadence.util';
 import { verifyBrandAccess } from '@api/collections/brands/controllers/brand-access.helpers';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
@@ -24,12 +25,20 @@ import type { Request } from 'express';
 
 function toSummary(agent: AgentStrategyDocument) {
   return {
+    autoPublishEnabled: agent.publishPolicy?.autoPublishEnabled === true,
     dailyCreditBudget: agent.dailyCreditBudget,
     id: agent.id,
     isActive: agent.isActive,
     label: agent.label,
+    platforms: agent.platforms ?? [],
+    postsPerDay: resolveAgentPostLimits(agent)?.perDay ?? null,
+    postsPerWeek: agent.postsPerWeek ?? null,
+    publishingCeilingPerWeek: agent.publishingCeilingPerWeek ?? null,
+    readyDraftReserve: agent.readyDraftReserve ?? null,
+    runFrequency: agent.runFrequency ?? null,
     videoPreset: agent.videoPreset ?? null,
     videosPerDay: agent.videosPerDay ?? 0,
+    weeklyCreditBudget: agent.weeklyCreditBudget,
   };
 }
 

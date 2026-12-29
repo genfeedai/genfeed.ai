@@ -107,6 +107,18 @@ describe('buildStudioGenerationQuoteRequest', () => {
     ).toEqual({ category: 'music', outputs: 1 });
   });
 
+  it('quotes the submitted draft resolution of a registry-only video', () => {
+    expect(
+      buildStudioGenerationQuoteRequest({
+        duration: 10,
+        isAudioEnabled: true,
+        modelKey: 'kwaivgi/kling-v4.5-preview',
+        resolution: '480p',
+        type: 'video',
+      }),
+    ).toMatchObject({ resolution: '480p', duration: 10, isAudioEnabled: true });
+  });
+
   it('quotes a video as one clip at the submitted resolution', () => {
     const request = buildStudioGenerationQuoteRequest({
       duration: 8,

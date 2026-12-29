@@ -1,10 +1,12 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import {
+  CharacterReferenceBrandDto,
   CharacterReferencesDto,
   CharacterReferenceUsageDto,
 } from '@api/collections/personas/dto/character-references.dto';
 import { PersonaReferencesService } from '@api/collections/personas/services/persona-references.service';
 import type { PersonaReferenceScope } from '@api/collections/personas/services/persona-references.types';
+import { toPersonaReferenceScope } from '@api/collections/personas/utils/persona-reference-scope.util';
 import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
@@ -13,7 +15,6 @@ import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
 import { API_KEY_BRAND_EDIT_SCOPES } from '@api/helpers/utils/auth/api-key-route-scope-sets.util';
-import { getIsSuperAdmin } from '@api/helpers/utils/auth/auth.util';
 import { EntityIdUtil } from '@api/helpers/utils/entity-id/entity-id.util';
 import type {
   CharacterReferenceItem,
@@ -29,6 +30,7 @@ import {
   Param,
   Post,
   Put,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -85,7 +87,7 @@ export class PersonaReferencesController {
   ): Promise<{ data: CharacterReferenceItem[] }> {
     return {
       data: await this.referencesService.add({
-        ...this.scope(request, user, id),
+        ...this.scope(request, user, id, body.brandId),
         ingredientIds: body.ingredientIds,
       }),
     };
@@ -101,7 +103,7 @@ export class PersonaReferencesController {
   ): Promise<{ data: CharacterReferenceItem[] }> {
     return {
       data: await this.referencesService.reorder({
-        ...this.scope(request, user, id),
+        ...this.scope(request, user, id, body.brandId),
         ingredientIds: body.ingredientIds,
       }),
     };
@@ -114,10 +116,11 @@ export class PersonaReferencesController {
     @CurrentUser() user: User,
     @Param('id') id: string,
     @Param('ingredientId') ingredientId: string,
+    @Query() query: CharacterReferenceBrandDto,
   ): Promise<{ data: CharacterReferenceItem[] }> {
     return {
       data: await this.referencesService.remove({
-        ...this.scope(request, user, id),
+        ...this.scope(request, user, id, query.brandId),
         ingredientId: EntityIdUtil.validate(ingredientId, 'ingredientId'),
       }),
     };
@@ -127,15 +130,10 @@ export class PersonaReferencesController {
     request: Request,
     user: User,
     id: string,
+    brandId?: string,
   ): PersonaReferenceScope {
     return {
-      actor: {
-        apiKeyContext: user,
-        isSuperAdmin: getIsSuperAdmin(user, request),
-        userId: user.userId ?? user.id,
-      },
-      brandId: user.brandId,
-      organizationId: user.organizationId,
+      ...toPersonaReferenceScope(request, user, brandId),
       personaId: EntityIdUtil.validate(id, 'personaId'),
     };
   }

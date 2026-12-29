@@ -1,3 +1,9 @@
+import {
+  assertPlatformAvailable,
+  hiddenYoutubeSql,
+  hiddenYoutubeWhere,
+  isYoutubeHiddenFrom,
+} from '@api/action-origin/youtube-app-only.policy';
 import type {
   AnalyticsAggregateResult,
   AnalyticsDateRow,
@@ -31,6 +37,8 @@ import {
   Prisma,
   CredentialPlatform as PrismaCredentialPlatform,
 } from '@genfeedai/prisma';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
+import { brandLimitSql } from '@libs/prisma/brand-limit.sql';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
@@ -68,7 +76,10 @@ export class AnalyticsAggregationService {
   }
 
   private buildBrandSqlPredicate(brandId?: string): Prisma.Sql {
-    return brandId ? Prisma.sql`AND "brandId" = ${brandId}` : Prisma.empty;
+    const named = brandId
+      ? Prisma.sql`AND "brandId" = ${brandId}`
+      : Prisma.empty;
+    return Prisma.sql`${named} ${brandLimitSql('"brandId"')}`;
   }
 
   private buildPostAnalyticsWhere(options: {
@@ -82,7 +93,9 @@ export class AnalyticsAggregationService {
       ...(options.brandId ? { brandId: options.brandId } : {}),
       date: { gte: options.startDate, lte: options.endDate },
       organizationId: options.organizationId,
-      ...(options.platform ? { platform: options.platform } : {}),
+      ...(options.platform
+        ? { platform: options.platform }
+        : hiddenYoutubeWhere(PrismaCredentialPlatform.YOUTUBE)),
     };
   }
 
@@ -120,38 +133,43 @@ export class AnalyticsAggregationService {
 
     const [currentRow, previousRow, platformRows, postCount, totalBrands] =
       await Promise.all([
-        this.prisma.$queryRaw<
-          Array<{
-            total_comments: number;
-            total_likes: number;
-            total_posts: number;
-            total_saves: number;
-            total_shares: number;
-            total_views: number;
-          }>
-        >(
-          analyticsPeriodTotalsSql({
-            brandFilter,
-            endDate: parsedEndDate,
-            orgFilter,
-            startDate: parsedStartDate,
-          }),
+        runHandledRawSql('brand-filtered', () =>
+          this.prisma.$queryRaw<
+            Array<{
+              rate_exposures: number;
+              total_comments: number;
+              total_likes: number;
+              total_posts: number;
+              total_saves: number;
+              total_shares: number;
+              total_views: number;
+            }>
+          >(
+            analyticsPeriodTotalsSql({
+              brandFilter,
+              endDate: parsedEndDate,
+              orgFilter,
+              startDate: parsedStartDate,
+            }),
+          ),
         ),
-        this.prisma.$queryRaw<
-          Array<{
-            total_comments: number;
-            total_likes: number;
-            total_saves: number;
-            total_shares: number;
-            total_views: number;
-          }>
-        >(
-          analyticsPeriodTotalsSql({
-            brandFilter,
-            endDate: previousEndDate,
-            orgFilter,
-            startDate: previousStartDate,
-          }),
+        runHandledRawSql('brand-filtered', () =>
+          this.prisma.$queryRaw<
+            Array<{
+              total_comments: number;
+              total_likes: number;
+              total_saves: number;
+              total_shares: number;
+              total_views: number;
+            }>
+          >(
+            analyticsPeriodTotalsSql({
+              brandFilter,
+              endDate: previousEndDate,
+              orgFilter,
+              startDate: previousStartDate,
+            }),
+          ),
         ),
         this.prisma.postAnalytics.groupBy({
           _sum: { totalViews: true },
@@ -170,6 +188,10 @@ export class AnalyticsAggregationService {
         }),
         this.postsService.count(organizationId, {
           ...(brandId ? { brandId } : {}),
+          // A post with no platform yet is not YouTube, so it stays counted.
+          ...(isYoutubeHiddenFrom()
+            ? { OR: [{ platform: null }, hiddenYoutubeWhere('youtube')] }
+            : {}),
         }),
         // Authoritative brand count for the organization — org-scoped and
         // soft-delete-aware so the "Total Brands" metric matches the brand switcher.
@@ -181,6 +203,7 @@ export class AnalyticsAggregationService {
     const current = currentRow[0];
     const previous = previousRow[0];
     const currentViews = Number(current?.total_views ?? 0);
+    const currentRateExposures = Number(current?.rate_exposures ?? 0);
     const currentEngagement =
       Number(current?.total_likes ?? 0) +
       Number(current?.total_comments ?? 0) +
@@ -189,7 +212,9 @@ export class AnalyticsAggregationService {
     const currentAggregate = {
       _avg: {
         engagementRate:
-          currentViews > 0 ? (currentEngagement / currentViews) * 100 : 0,
+          currentRateExposures > 0
+            ? (currentEngagement / currentRateExposures) * 100
+            : 0,
       },
       _count: { _all: Number(current?.total_posts ?? 0) },
       _sum: {
@@ -319,8 +344,9 @@ export class AnalyticsAggregationService {
       endDateInput,
     );
 
-    const rows = await this.prisma.$queryRaw<PlatformComparisonRow[]>(
-      Prisma.sql`
+    const rows = await runHandledRawSql('brand-filtered', () =>
+      this.prisma.$queryRaw<PlatformComparisonRow[]>(
+        Prisma.sql`
         SELECT
           "platform"::text AS platform,
           SUM("totalViews") AS views,
@@ -335,10 +361,12 @@ export class AnalyticsAggregationService {
           AND "date" >= ${startDate}
           AND "date" <= ${endDate}
           ${this.buildBrandSqlPredicate(brandId)}
+          ${hiddenYoutubeSql('"platform"')}
         GROUP BY "platform"
         ORDER BY views DESC
         LIMIT 20
       `,
+      ),
     );
 
     return postAnalyticsProjection.buildPlatformComparison(rows);
@@ -369,8 +397,9 @@ export class AnalyticsAggregationService {
       metric === AnalyticsMetric.ENGAGEMENT
         ? Prisma.sql`(MAX("totalLikes") + MAX("totalComments") + MAX("totalShares") + MAX("totalSaves")) DESC, "postId" ASC`
         : Prisma.sql`MAX("totalViews") DESC, "postId" ASC`;
-    const rows = await this.prisma.$queryRaw<TopContentAnalyticsRow[]>(
-      Prisma.sql`
+    const rows = await runHandledRawSql('brand-filtered', () =>
+      this.prisma.$queryRaw<TopContentAnalyticsRow[]>(
+        Prisma.sql`
         SELECT
           "postId" AS post_id,
           "platform"::text AS platform,
@@ -385,10 +414,12 @@ export class AnalyticsAggregationService {
           AND "date" >= ${startDate}
           AND "date" <= ${endDate}
           ${this.buildBrandSqlPredicate(brandId)}
+          ${hiddenYoutubeSql('"platform"')}
         GROUP BY "postId", "platform"
         ORDER BY ${orderBy}
         LIMIT ${safeLimit}
       `,
+      ),
     );
 
     const topScored = postAnalyticsProjection.scoreTopContent(
@@ -535,6 +566,7 @@ export class AnalyticsAggregationService {
     } = DateRangeUtil.parseDateRange(startDate, endDate);
 
     const normalizedPlatform = this.parseAnalyticsPlatform(platform);
+    assertPlatformAvailable(normalizedPlatform);
 
     const where = this.buildPostAnalyticsWhere({
       brandId,
@@ -575,8 +607,9 @@ export class AnalyticsAggregationService {
           },
           where: scopedWhere(organizationId, prevWhere),
         }),
-        this.prisma.$queryRaw<DistinctPostCountRow[]>(
-          Prisma.sql`
+        runHandledRawSql('brand-filtered', () =>
+          this.prisma.$queryRaw<DistinctPostCountRow[]>(
+            Prisma.sql`
           SELECT COUNT(DISTINCT "postId") AS post_count
           FROM "post_analytics"
           WHERE "isDeleted" = false AND "organizationId" = ${organizationId}
@@ -585,6 +618,7 @@ export class AnalyticsAggregationService {
             AND "date" <= ${parsedEndDate}
             ${this.buildBrandSqlPredicate(brandId)}
         `,
+          ),
         ),
       ]);
 

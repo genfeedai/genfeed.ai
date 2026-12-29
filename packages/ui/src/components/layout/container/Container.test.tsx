@@ -183,12 +183,40 @@ describe('Container', () => {
     expect(pinned.className).toContain('sticky');
     expect(pinned).toContainElement(screen.getByTestId('section-topbar'));
     expect(pinned).toContainElement(screen.getByText('3 selected'));
-    expect(
-      screen
-        .getByTestId('container')
-        .style.getPropertyValue('--pinned-topbar-height'),
-    ).toBe(`${pinned.offsetHeight}px`);
   });
+
+  it.each([
+    { barHeight: 48, published: '48px' },
+    // The page header above owns the offset when this bar has nothing in it.
+    { barHeight: 0, published: '' },
+  ])(
+    'publishes "$published" for a $barHeight px pinned bar',
+    ({ barHeight, published }) => {
+      const offsetHeight = vi
+        .spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+        .mockReturnValue(barHeight);
+
+      try {
+        render(
+          <Container
+            isTopbarPinned
+            label="Library"
+            leading={<span>Search</span>}
+          >
+            content
+          </Container>,
+        );
+
+        expect(
+          screen
+            .getByTestId('container')
+            .style.getPropertyValue('--pinned-topbar-height'),
+        ).toBe(published);
+      } finally {
+        offsetHeight.mockRestore();
+      }
+    },
+  );
 
   it('places Refresh before the filters in the right cluster', () => {
     navigationState.hasCanonicalBreadcrumb = true;
@@ -206,7 +234,6 @@ describe('Container', () => {
 
     const actions = screen.getByTestId('section-topbar-actions');
     const refresh = screen.getByRole('button', { name: 'Refresh' });
-    const headerActions = screen.getByTestId('container-header-actions');
     expect(
       refresh.compareDocumentPosition(
         screen.getByRole('button', { name: 'Filter' }),
@@ -217,10 +244,9 @@ describe('Container', () => {
     expect(screen.getByTestId('section-topbar-icon-actions')).toContainElement(
       refresh,
     );
-    expect(headerActions).toContainElement(
+    expect(actions).toContainElement(
       screen.getByRole('button', { name: 'Filter' }),
     );
-    expect(headerActions.className).not.toMatch(/\bflex-1\b/);
   });
 
   it('pins breadcrumb-only actions to the right via SectionTopbar module chrome', () => {

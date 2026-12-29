@@ -1,4 +1,6 @@
 import { AgentCampaignExecutionService } from '@api/collections/agent-campaigns/services/agent-campaign-execution.service';
+import { AgentCreditLimitError } from '@api/collections/agent-strategies/services/agent-strategy-spend-limits.util';
+import { AGENT_RUNTIME_TURN_SOURCE } from '@api/collections/workflows/system-workflow-definition';
 import { AgentRuntimeService } from '@api/services/agent-runtime/agent-runtime.service';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -33,6 +35,14 @@ describe('campaign → runtime → thread snapshot smoke', () => {
     appendEvent: vi.fn(),
   };
   const producerInstall = { installOnOptIn: vi.fn() };
+  const spend = {
+    startWithinLimits: vi.fn(
+      async (request: {
+        requestedCredits?: number;
+        start: (creditBudget: number | undefined) => Promise<unknown>;
+      }) => request.start(request.requestedCredits),
+    ),
+  };
 
   let executionService: AgentCampaignExecutionService;
   let runtimeService: AgentRuntimeService;
@@ -43,6 +53,8 @@ describe('campaign → runtime → thread snapshot smoke', () => {
       logger as never,
       agentThreadsService as never,
       workflowRunner as never,
+      spend as never,
+      prisma as never,
       agentThreadEngineService as never,
     );
     executionService = new AgentCampaignExecutionService(
@@ -131,10 +143,11 @@ describe('campaign → runtime → thread snapshot smoke', () => {
         },
         metadata: expect.objectContaining({
           campaignId,
-          source: 'campaign',
+          strategyId,
           threadId: 'thread-1',
         }),
         organizationId,
+        source: AGENT_RUNTIME_TURN_SOURCE,
         userId,
       }),
       { dispatchClass: SystemWorkflowDispatchClass.INTERACTIVE },
@@ -150,6 +163,50 @@ describe('campaign → runtime → thread snapshot smoke', () => {
         type: 'thread.turn_requested',
       }),
     );
+  });
+
+  it('execute leaves the campaign active and says why when an agent has no credits left', async () => {
+    agentCampaignsService.findOneById.mockResolvedValue({
+      agents: ['strategy-1'],
+      id: 'campaign-1',
+      label: 'Spring Push',
+      organizationId: 'org-1',
+      status: 'draft',
+      userId: 'user-1',
+    });
+    agentCampaignsService.patch.mockResolvedValue({
+      agents: ['strategy-1'],
+      id: 'campaign-1',
+      organizationId: 'org-1',
+      status: 'active',
+    });
+    agentStrategiesService.findOneById.mockResolvedValue({
+      agentType: 'general',
+      id: 'strategy-1',
+      isActive: true,
+      label: 'Engagement specialist',
+    });
+    spend.startWithinLimits.mockRejectedValueOnce(
+      new AgentCreditLimitError('strategy-1', {
+        isHeldByActiveRuns: false,
+        kind: 'monthly',
+      }),
+    );
+
+    const updated = await executionService.execute(
+      'campaign-1',
+      'org-1',
+      'user-1',
+    );
+
+    expect(updated.status).toBe('active');
+    expect(workflowRunner.enqueueWorkflow).not.toHaveBeenCalled();
+    expect(logger.error).not.toHaveBeenCalled();
+    expect(agentCampaignsService.patch).toHaveBeenLastCalledWith('campaign-1', {
+      lastOrchestrationSummary:
+        "Skipped 1 agent(s) with no credits left. strategy-1: The agent's monthly credit limit is used up. It resumes next month.",
+      organizationId: 'org-1',
+    });
   });
 
   it('execute hands the authenticated starter to the strategies it activates and never to ones already active', async () => {

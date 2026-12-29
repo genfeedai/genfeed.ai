@@ -172,5 +172,3 @@ export function TrendingHashtags({
     </div>
   );
 }
-
-export default TrendingHashtags;

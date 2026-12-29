@@ -9,22 +9,6 @@
       "reason": "missing-organization-id"
     },
     {
-      "delegate": "activity",
-      "file": "apps/server/api/src/collections/activities/services/activities.service.ts",
-      "fingerprint": "2a45ea55294aefe841d7",
-      "method": "findMany",
-      "model": "Activity",
-      "reason": "missing-organization-id"
-    },
-    {
-      "delegate": "activity",
-      "file": "apps/server/api/src/collections/activities/services/activities.service.ts",
-      "fingerprint": "a12e072d00132dc0d063",
-      "method": "updateMany",
-      "model": "Activity",
-      "reason": "missing-organization-id"
-    },
-    {
       "delegate": "adPerformance",
       "file": "apps/server/api/src/collections/ad-performance/services/ad-performance.service.ts",
       "fingerprint": "3ae7bcc9ea0a8a0daf66",
@@ -209,14 +193,6 @@
       "reason": "missing-organization-id"
     },
     {
-      "delegate": "evaluation",
-      "file": "apps/server/api/src/collections/evaluations/services/evaluations.service.ts",
-      "fingerprint": "6ff96105c9c3416e236f",
-      "method": "findMany",
-      "model": "Evaluation",
-      "reason": "unresolved-where"
-    },
-    {
       "delegate": "ingredient",
       "file": "apps/server/api/src/collections/ingredients/services/ingredients.service.ts",
       "fingerprint": "e563cd1dd57772e60c3b",
@@ -230,22 +206,6 @@
       "fingerprint": "ff04d6aa2aaf837b3ac9",
       "method": "findMany",
       "model": "Ingredient",
-      "reason": "unresolved-where"
-    },
-    {
-      "delegate": "listeningTopic",
-      "file": "apps/server/api/src/collections/listening-topics/services/listening-topics.service.ts",
-      "fingerprint": "969151256679eddf1bf4",
-      "method": "update",
-      "model": "ListeningTopic",
-      "reason": "unresolved-where"
-    },
-    {
-      "delegate": "listeningTopic",
-      "file": "apps/server/api/src/collections/listening-topics/services/listening-topics.service.ts",
-      "fingerprint": "9ae7e8e4ee8eccedc164",
-      "method": "update",
-      "model": "ListeningTopic",
       "reason": "unresolved-where"
     },
     {
@@ -390,14 +350,6 @@
       "fingerprint": "96e8152616e268e26645",
       "method": "updateMany",
       "model": "Trend",
-      "reason": "missing-organization-id"
-    },
-    {
-      "delegate": "workflowExecution",
-      "file": "apps/server/api/src/collections/workflow-executions/services/workflow-executions.service.ts",
-      "fingerprint": "aa5d5f3d7486bfedd6a2",
-      "method": "findMany",
-      "model": "WorkflowExecution",
       "reason": "missing-organization-id"
     },
     {

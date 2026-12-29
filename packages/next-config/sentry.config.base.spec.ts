@@ -49,6 +49,15 @@ describe('initSentry', () => {
     );
   });
 
+  it("runs the app's own check before an error is sent", () => {
+    const beforeSend = vi.fn(() => null);
+    initSentry({ beforeSend });
+
+    expect(
+      sentry.init.mock.calls[0]?.[0]?.beforeSend?.({ type: undefined }, {}),
+    ).toBeNull();
+  });
+
   it.each([true, false])(
     'scrubs OAuth secrets from streamed spans (segment=%s)',
     (isSegment) => {

@@ -48,10 +48,18 @@ export async function enhanceCreatedPrompt(
       enhanced: result,
       status: PromptStatus.GENERATED,
     });
-    await deps.websocketService.emit(WebSocketPaths.prompt(input.promptId), {
-      result,
-      status: Status.COMPLETED,
-    });
+    await deps.websocketService.emit(
+      WebSocketPaths.prompt(input.promptId),
+      {
+        result,
+        status: Status.COMPLETED,
+      },
+      {
+        brandId: input.brandId,
+        organizationId: input.organizationId,
+        startedBy: input.userId,
+      },
+    );
   } catch (error: unknown) {
     deps.loggerService.error(`${input.url} failed`, error);
     try {
@@ -80,9 +88,17 @@ export async function enhanceCreatedPrompt(
     await deps.promptsService.patch(input.promptId, {
       status: PromptStatus.FAILED,
     });
-    await deps.websocketService.emit(WebSocketPaths.prompt(input.promptId), {
-      error: (error as Error)?.message || 'An error occurred',
-      status: Status.FAILED,
-    });
+    await deps.websocketService.emit(
+      WebSocketPaths.prompt(input.promptId),
+      {
+        error: (error as Error)?.message || 'An error occurred',
+        status: Status.FAILED,
+      },
+      {
+        brandId: input.brandId,
+        organizationId: input.organizationId,
+        startedBy: input.userId,
+      },
+    );
   }
 }

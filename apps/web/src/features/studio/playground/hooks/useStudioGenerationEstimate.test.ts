@@ -72,6 +72,23 @@ describe('useStudioGenerationEstimate', () => {
   });
   afterEach(() => vi.useRealTimers());
 
+  it('carries the maximum into Studio only for a current successful quote', async () => {
+    mockEstimate.mockResolvedValue({
+      ...quoted(6),
+      estimatedCredits: 6,
+      maximumCredits: 6,
+    });
+    const { result } = renderHook(() =>
+      useStudioGenerationEstimate(nanoBanana),
+    );
+    await settle();
+    expect(result.current).toEqual({
+      status: 'estimated',
+      credits: 6,
+      maximumCredits: 6,
+    });
+  });
+
   it('#6197: shows the server admission quote for a model the browser cannot price', async () => {
     // Nano Banana 2 Lite is priced from configured provider USD the public
     // catalog omits; the server charged 12 GEN while Studio showed nothing.
@@ -101,6 +118,7 @@ describe('useStudioGenerationEstimate', () => {
       credits: null,
       isAvailable: false,
       modelKey: null,
+      unavailableDetail: 'Upload reference picture 2 again or remove it.',
       unavailableReason:
         AgentGenerationQuoteUnavailableReason.PRICING_UNRESOLVED,
     });
@@ -113,6 +131,7 @@ describe('useStudioGenerationEstimate', () => {
     expect(result.current).toEqual({
       credits: null,
       status: 'unavailable',
+      unavailableDetail: 'Upload reference picture 2 again or remove it.',
       unavailableReason:
         AgentGenerationQuoteUnavailableReason.PRICING_UNRESOLVED,
     });

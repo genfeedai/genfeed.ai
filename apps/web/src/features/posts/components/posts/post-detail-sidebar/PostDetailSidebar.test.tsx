@@ -547,7 +547,7 @@ describe('PostDetailSidebar', () => {
         channelOptions={
           [
             {
-              externalHandle: 'vitaeai',
+              externalHandle: 'northwindai',
               id: 'cred-li',
               platform: CredentialPlatform.LINKEDIN,
             },
@@ -565,7 +565,7 @@ describe('PostDetailSidebar', () => {
     );
 
     await userEvent.click(
-      screen.getByRole('radio', { name: '@vitaeai, LinkedIn' }),
+      screen.getByRole('radio', { name: '@northwindai, LinkedIn' }),
     );
 
     expect(onSelectChannel).toHaveBeenCalledWith('cred-li');
@@ -812,6 +812,7 @@ describe('PostDetailSidebar', () => {
             platformEdit: {
               description: '<p>copy</p>',
               hasTitle: false,
+              isTextEditable: true,
               label: '',
               onSave: vi.fn().mockResolvedValue(true),
               platformLabel: 'X',
@@ -836,6 +837,34 @@ describe('PostDetailSidebar', () => {
               status: PostStatus.DRAFT,
               targetExecutionState: TargetExecutionState.PUBLISHED,
               url: 'https://dev.to/genfeed/an-article-temp-slug-1',
+            } as never
+          }
+          publishedPage={publishedPage}
+        />,
+      );
+
+      expect(screen.getByTestId('post-published-details')).toBeVisible();
+      expect(
+        screen.queryByRole('switch', {
+          name: 'Show on my public Genfeed profile',
+        }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('does not offer the public profile switch once the network lost the post', () => {
+      render(
+        <PostDetailSidebar
+          {...baseProps}
+          post={
+            {
+              category: PostCategory.IMAGE,
+              externalId: 'ig-1',
+              id: 'post-4',
+              ingredients: [],
+              platform: CredentialPlatform.INSTAGRAM,
+              removedFromPlatformAt: '2026-12-24T12:00:00.000Z',
+              status: PostStatus.PUBLIC,
+              targetExecutionState: TargetExecutionState.PUBLISHED,
             } as never
           }
           publishedPage={publishedPage}

@@ -15,7 +15,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { DialogInlineProvider } from '@ui/primitives/dialog';
+import { DialogWindow } from '@ui/primitives/dialog';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import SettingsApiKeysPage from './content';
 
@@ -180,17 +180,17 @@ function apiKeys() {
 
 function renderPage(
   client: QueryClient = createTestQueryClient(),
-  { inline = false }: { inline?: boolean } = {},
+  { inWindow = false }: { inWindow?: boolean } = {},
 ) {
   const Wrapper = queryClientWrapper(client);
   // A new element each time, or React skips the render and nothing re-reads
   // the mocked organization.
   const tree = () => (
     <Wrapper>
-      {inline ? (
-        <DialogInlineProvider>
+      {inWindow ? (
+        <DialogWindow backLabel="Back">
           <SettingsApiKeysPage />
-        </DialogInlineProvider>
+        </DialogWindow>
       ) : (
         <SettingsApiKeysPage />
       )}
@@ -491,9 +491,9 @@ describe('SettingsApiKeysPage', () => {
     });
   });
 
-  describe('inside the Connectors modal', () => {
+  describe('inside the Settings modal', () => {
     it('opens a key in place of the table, with its tail under the name and no description', async () => {
-      renderPage(createTestQueryClient(), { inline: true });
+      renderPage(createTestQueryClient(), { inWindow: true });
 
       const table = await screen.findByRole('table');
       expect(within(table).queryByText(/^Key$/)).not.toBeInTheDocument();
@@ -507,7 +507,7 @@ describe('SettingsApiKeysPage', () => {
     });
 
     it('shows Create key in place, never as a dialog over the modal', async () => {
-      renderPage(createTestQueryClient(), { inline: true });
+      renderPage(createTestQueryClient(), { inWindow: true });
 
       fireEvent.click(
         await screen.findByRole('button', { name: 'Create key' }),

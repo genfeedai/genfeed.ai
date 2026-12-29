@@ -21,6 +21,7 @@ import {
   ReviewDecision,
   toPrismaCredentialPlatform,
 } from '@genfeedai/contracts';
+import { evaluateAgentAutoPublishPolicy } from '@genfeedai/contracts/api-types/contracts/agent-auto-publish.contract';
 import {
   type AgentPublishMediaAssessment,
   type AgentPublishPolicyResult,
@@ -112,6 +113,60 @@ function boundedInteger(value: unknown, fallback: number, max: number): number {
     ? value
     : fallback;
 }
+/**
+ * The autonomy mode and brand toggle an unattended publish to one platform
+ * runs under, from the strategy (or persona) and brand settings.
+ */
+function readAutoPublishStance(input: {
+  brand: { agentConfig?: unknown } | null;
+  organizationAutonomyDefault: unknown;
+  persona: { config?: unknown } | null;
+  platform: string;
+  strategy: {
+    config?: unknown;
+    isActive: boolean;
+    policies?: unknown;
+  } | null;
+  strategyId: string | undefined;
+}) {
+  const { brand, persona, strategy } = input;
+  const config = policyObject(strategy?.config ?? persona?.config);
+  const policy = policyObject(policyObject(strategy?.policies).publishPolicy);
+  const state = policyObject(
+    policyObject(policy.platformStates)[input.platform],
+  );
+  const brandConfig = policyObject(brand?.agentConfig);
+  const globalEnabled = strategy
+    ? policy.autoPublishEnabled === true &&
+      config.isEnabled !== false &&
+      strategy.isActive
+    : Boolean(persona) &&
+      config.isEnabled !== false &&
+      config.autoPublishEnabled !== false;
+  // A strategy without its own mode follows the organization default, the
+  // same fallback agent execution uses.
+  const baseMode = normalizeAgentAutonomyMode(
+    config.autonomyMode ?? input.organizationAutonomyDefault,
+  );
+  const autonomyMode =
+    state.autoPublishEnabled === false
+      ? AgentAutonomyMode.SUPERVISED
+      : state.autoPublishEnabled === true && globalEnabled
+        ? AgentAutonomyMode.AUTO_PUBLISH
+        : baseMode;
+  const matchingStrategy = Boolean(strategy || (!input.strategyId && persona));
+  return {
+    autonomyMode,
+    brandAllowsAutoPublish:
+      matchingStrategy &&
+      globalEnabled &&
+      brandConfig.enabled !== false &&
+      policyObject(brandConfig.autoPublish).enabled === true &&
+      policyObject(brandConfig.autoPublish).isApprovalRequired !== true,
+    reviewTimeoutHours: boundedInteger(policy.reviewTimeoutHours, 24, 168),
+  };
+}
+
 @Traced()
 @Injectable()
 export class AutonomousPublishPolicyService {
@@ -245,43 +300,25 @@ export class AutonomousPublishPolicyService {
             }),
           })
         : null;
-    const config = policyObject(strategy?.config ?? persona?.config);
-    const policy = policyObject(policyObject(strategy?.policies).publishPolicy);
-    const state = policyObject(
-      policyObject(policy.platformStates)[input.platform],
-    );
-    const brandConfig = policyObject(brand?.agentConfig);
-    const globalEnabled = strategy
-      ? policy.autoPublishEnabled === true &&
-        config.isEnabled !== false &&
-        strategy.isActive
-      : Boolean(persona) &&
-        config.isEnabled !== false &&
-        config.autoPublishEnabled !== false;
-    // A strategy without its own mode follows the organization default, the
-    // same fallback agent execution uses.
-    const baseMode = normalizeAgentAutonomyMode(
-      config.autonomyMode ??
-        (strategy
-          ? await this.readOrganizationAutonomyDefault(input.organizationId, db)
-          : undefined),
-    );
-    const autonomyMode =
-      state.autoPublishEnabled === false
-        ? AgentAutonomyMode.SUPERVISED
-        : state.autoPublishEnabled === true && globalEnabled
-          ? AgentAutonomyMode.AUTO_PUBLISH
-          : baseMode;
-    const matchingStrategy = Boolean(strategy || (!strategyId && persona));
+    const { autonomyMode, brandAllowsAutoPublish, reviewTimeoutHours } =
+      readAutoPublishStance({
+        brand,
+        organizationAutonomyDefault:
+          strategy && policyObject(strategy.config).autonomyMode === undefined
+            ? await this.readOrganizationAutonomyDefault(
+                input.organizationId,
+                db,
+              )
+            : undefined,
+        persona,
+        platform: input.platform,
+        strategy,
+        strategyId,
+      });
     const mediaAssessment = await this.assessMedia(input);
     const decided = {
       autonomyMode,
-      brandAllowsAutoPublish:
-        matchingStrategy &&
-        globalEnabled &&
-        brandConfig.enabled !== false &&
-        policyObject(brandConfig.autoPublish).enabled === true &&
-        policyObject(brandConfig.autoPublish).isApprovalRequired !== true,
+      brandAllowsAutoPublish,
       channelAllowsAutoPublish: Boolean(
         input.channelAllowsAutoPublish !== false &&
           credential &&
@@ -336,10 +373,54 @@ export class AutonomousPublishPolicyService {
       );
     return {
       autonomyMode,
-      reviewTimeoutHours: boundedInteger(policy.reviewTimeoutHours, 24, 168),
+      reviewTimeoutHours,
       strategyId: strategy?.id,
       result,
     };
+  }
+
+  /**
+   * Whether an agent's own auto-publish setting covers posting to every one of
+   * these destinations: its mode, its brand's toggle and its blocked
+   * platforms. It decides only whether the agent asks before starting a run;
+   * each post is still evaluated by `resolveForTarget` when it is delivered.
+   */
+  async isAutoPublishPermitted(input: {
+    organizationId: string;
+    strategyId: string;
+    destinations: ReadonlyArray<{ brandId: string | null; platform: string }>;
+  }): Promise<boolean> {
+    if (input.destinations.length === 0) return false;
+    const strategy = await this.prisma.agentStrategy.findFirst({
+      where: scopedWhere(input.organizationId, { id: input.strategyId }),
+    });
+    const brandId = strategy?.brandId;
+    if (!brandId) return false;
+    const brand = await this.prisma.brand.findFirst({
+      select: { agentConfig: true },
+      where: scopedWhere(input.organizationId, { id: brandId }),
+    });
+    const organizationAutonomyDefault =
+      await this.readOrganizationAutonomyDefault(
+        input.organizationId,
+        this.prisma,
+      );
+    return input.destinations.every((destination) => {
+      if (destination.brandId !== brandId) return false;
+      const stance = readAutoPublishStance({
+        brand,
+        organizationAutonomyDefault,
+        persona: null,
+        platform: destination.platform,
+        strategy,
+        strategyId: input.strategyId,
+      });
+      return evaluateAgentAutoPublishPolicy({
+        autonomyMode: stance.autonomyMode,
+        brandAutoPublishEnabled: stance.brandAllowsAutoPublish,
+        channel: destination.platform,
+      }).isPermitted;
+    });
   }
 
   /**

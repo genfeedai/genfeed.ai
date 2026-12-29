@@ -3,6 +3,7 @@ import {
   PERSONA_REFERENCES_SELECT,
   personaReferencesAnyWhere,
 } from '@api/collections/personas/utils/persona-references.util';
+import { personaSearchWhere } from '@api/collections/personas/utils/persona-search.util';
 import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { PersonaStatus } from '@genfeedai/contracts';
@@ -13,12 +14,14 @@ import { Injectable } from '@nestjs/common';
 const GRANT_PERSONA_SELECT = {
   avatarIngredientId: true,
   config: true,
+  createdAt: true,
   description: true,
   handle: true,
   id: true,
   label: true,
   references: PERSONA_REFERENCES_SELECT,
   status: true,
+  updatedAt: true,
 } as const;
 
 /** The owner check reads these; they never reach the receiving organization. */
@@ -137,6 +140,7 @@ export class PersonaGrantReadService {
           select: {
             avatarIngredientId: true,
             handle: true,
+            id: true,
             references: PERSONA_REFERENCES_SELECT,
             ...OWNER_CHECK_PERSONA_SELECT,
           },
@@ -164,6 +168,7 @@ export class PersonaGrantReadService {
     brandId: string | null | undefined;
     organizationId: string;
     prefix?: string;
+    search?: string;
   }) {
     if (!params.brandId) {
       return [];
@@ -203,6 +208,7 @@ export class PersonaGrantReadService {
                   ],
                 }
               : {}),
+            ...(params.search ? personaSearchWhere(params.search) : {}),
           },
         },
         recipientOrganizationId: params.organizationId,

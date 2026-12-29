@@ -17,6 +17,7 @@ import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator
 import { parseOptionalBoolean } from '@api/helpers/dto/optional-boolean.transform';
 import { PageQueryDto } from '@api/helpers/dto/page-query.dto';
 import { PaginationQueryDto } from '@api/helpers/dto/pagination-query.dto';
+import { RunCreditsInterceptor } from '@api/helpers/interceptors/run-credits/run-credits.interceptor';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
 import { API_KEY_CONTENT_GENERATION_SCOPES } from '@api/helpers/utils/auth/api-key-route-scope-sets.util';
@@ -54,6 +55,7 @@ import {
   Query,
   Req,
   UnauthorizedException,
+  UseInterceptors,
 } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
@@ -61,6 +63,7 @@ import type { Request } from 'express';
 @ApiTags('Agent Strategies')
 @AutoSwagger()
 @OrganizationModule('automation')
+@UseInterceptors(RunCreditsInterceptor)
 @Controller('agent-strategies')
 export class AgentStrategiesController extends BaseCRUDController<
   AgentStrategyDocument,

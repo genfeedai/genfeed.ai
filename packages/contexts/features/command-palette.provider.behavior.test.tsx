@@ -65,6 +65,31 @@ describe('CommandPaletteProvider live registration', () => {
     expect(palette.state.isOpen).toBe(true);
   });
 
+  it.each([
+    ['its button', () => palette.open()],
+    ['a toggle', () => palette.toggle()],
+    [
+      'its shortcut',
+      () =>
+        window.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'k', metaKey: true }),
+        ),
+    ],
+  ])(
+    'stays closed for an owner that handles opening from %s',
+    (_name, open) => {
+      let openings = 0;
+      render(
+        <CommandPaletteProvider onOpen={() => openings++}>
+          <Consumer />
+        </CommandPaletteProvider>,
+      );
+      act(open);
+      expect(openings).toBe(1);
+      expect(palette.state.isOpen).toBe(false);
+    },
+  );
+
   it('reapplies the active query when settings commands arrive after search', () => {
     mountPalette();
     act(() => {

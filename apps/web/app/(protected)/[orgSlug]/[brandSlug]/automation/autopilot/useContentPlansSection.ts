@@ -14,7 +14,7 @@ import type { GeneratePlanFormState } from '@/features/automation/props/content-
 import { useContentPlans } from '@/hooks/data/content-plans/use-content-plans';
 
 export function useContentPlansSection() {
-  const translate = useTranslations('common.automation.contentPlans');
+  const translate = useTranslations('pages.automation.contentPlans');
   const scope = useCollectionScope();
   const { brandId } = scope;
   const isFetchReady = isCollectionFetchReady(scope) && Boolean(brandId);

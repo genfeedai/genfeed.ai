@@ -25,7 +25,6 @@ import type {
   IPreset,
   ISound,
   ITag,
-  ITraining,
 } from '@genfeedai/contracts/interfaces';
 import type {
   CrunGenerationQuoteResponse,
@@ -60,7 +59,6 @@ export interface PromptBarProps {
     ) => Promise<void>;
   };
   models?: IModel[];
-  trainings?: ITraining[];
   presets?: IPreset[];
   folders?: IFolder[];
   profiles?: Array<{ id: string; name: string; description?: string }>;
@@ -141,8 +139,6 @@ export interface PromptBarModelControlsProps {
   isAdvancedMode: boolean;
   hasModelButton: boolean;
   models: IModel[];
-  trainings: Array<{ id?: string | null }>;
-  trainingIds: Set<string>;
   watchedFormat: IngredientFormat;
   normalizedWatchedModels: string[];
   selectedModels: IModel[];
@@ -282,13 +278,11 @@ export interface UsePromptBarFormReturn {
 
 export interface UsePromptBarModelsOptions {
   models: IModel[];
-  trainings: ITraining[];
   normalizedWatchedModels: string[];
   watchedModel: string;
 }
 
 export interface UsePromptBarModelsReturn {
-  trainingIds: Set<string>;
   selectedModels: IModel[];
   hasAnyModel: (predicate: (modelKey: string) => boolean) => boolean;
   getUnionFromAllModels: <T extends number | string>(

@@ -139,6 +139,14 @@ describe('CapturedPostsList', () => {
     expect(findAllPageMock.mock.calls[0][1]).toBeInstanceOf(AbortSignal);
   });
 
+  it('counts a single post in the singular', async () => {
+    findAllPageMock.mockResolvedValue(page([capturedPost()]));
+
+    renderList();
+
+    expect(await screen.findByText('1 post')).toBeInTheDocument();
+  });
+
   it('shows observed and unavailable audiences without any release action', async () => {
     findAllPageMock.mockResolvedValue(
       page([

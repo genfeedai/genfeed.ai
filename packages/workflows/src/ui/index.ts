@@ -5,12 +5,10 @@ export {
   GroupOverlay,
   HelperLines,
   NodeSearch,
-  PauseEdge,
   ReferenceEdge,
   ShortcutHelpModal,
   WorkflowCanvas,
 } from './canvas';
-export { GlobalImageHistory } from './components/GlobalImageHistory';
 // Components
 export { SmallGraphViewportGuard } from './components/SmallGraphViewportGuard';
 export type { WorkflowEditorShellProps } from './components/WorkflowEditorShell';
@@ -56,6 +54,8 @@ export type {
   WorkflowUIConfig,
   WorkflowUIHttpClient,
   WorkflowUILogger,
+  WorkflowUIRunRequest,
+  WorkflowUIStepPriceProps,
 } from './provider';
 // Provider
 export { useWorkflowUIConfig, WorkflowUIProvider } from './provider';
@@ -91,7 +91,6 @@ export type {
   EditOperation,
 } from './stores/workflow/slices/types';
 export type {
-  ImageHistoryItem,
   WorkflowPersistenceService,
   WorkflowSaveInput,
   WorkflowSummary,

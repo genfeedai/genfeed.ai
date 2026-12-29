@@ -1,3 +1,6 @@
+import { createHash } from 'node:crypto';
+import { MCP_WORKFLOW_REVIEW_PROOF_HEADER } from '@genfeedai/contracts';
+import { testId } from '@helpers/testing/test-id.helper';
 import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { ClientService } from '@mcp/services/client.service';
@@ -14,6 +17,7 @@ import type { ServerContext } from '@modelcontextprotocol/server';
 import type { HttpService } from '@nestjs/axios';
 import { describe, expect, it, vi } from 'vitest';
 
+const WORKFLOW_ID = testId('workflow');
 const inspect = {
   name: 'check_job',
   arguments: { action: 'workflow_run', input: { runId: 'run-1' } },
@@ -29,7 +33,7 @@ function setup() {
   const logger = createMockLogger();
   const attrs = {
     organizationId: 'org',
-    workflowId: 'workflow',
+    workflowId: WORKFLOW_ID,
     status: 'RUNNING',
     metadata: {
       pendingApproval: { ...gate },
@@ -55,6 +59,7 @@ function setup() {
     ],
   };
   const writes: unknown[] = [];
+  const proofs: unknown[] = [];
   const library: Record<string, string> = {};
   let reads = 0;
   const http = {
@@ -79,8 +84,13 @@ function setup() {
         },
       };
     },
-    post: async (url: string, body: Record<string, unknown>) => {
+    post: async (
+      url: string,
+      body: Record<string, unknown>,
+      config?: { headers?: Record<string, string> },
+    ) => {
       writes.push({ url, body });
+      proofs.push(config?.headers?.[MCP_WORKFLOW_REVIEW_PROOF_HEADER]);
       attrs.status = body.approved ? 'COMPLETED' : 'FAILED';
       return {
         data: {
@@ -96,7 +106,10 @@ function setup() {
   const client = new ClientService(
     logger,
     { axiosRef: { create: () => http } } as unknown as HttpService,
-    asConfigService({ get: () => undefined }),
+    asConfigService({
+      get: (key: string) =>
+        key === 'GENFEEDAI_API_KEY' ? 'internal-service-key' : undefined,
+    }),
   );
   vi.spyOn(client, 'evaluateMcpToolResult').mockResolvedValue({
     outcome: 'allowed',
@@ -125,7 +138,7 @@ function setup() {
       cardProof: result._meta[CARD_APPROVAL_PROOF_META_KEY],
     };
   }
-  return { attrs, writes, library, card, read, registry, client };
+  return { attrs, writes, proofs, library, card, read, registry, client };
 }
 
 describe('workflow reviews in MCP', () => {
@@ -150,11 +163,15 @@ describe('workflow reviews in MCP', () => {
     vi.spyOn(client, 'executeAgentTool').mockResolvedValue({
       success: true,
       creditsUsed: 0,
-      data: { id: 'run-1', workflowId: 'workflow', status: 'RUNNING' },
+      data: { id: 'run-1', workflowId: WORKFLOW_ID, status: 'RUNNING' },
+    });
+    // This workflow publishes nothing, so it runs without an approval.
+    vi.spyOn(client, 'readPublishApproval').mockResolvedValue({
+      requiresApproval: false,
     });
     const result = await registry.handleToolCall({
       name: 'manage_workflow',
-      arguments: { action: 'execute', input: { workflowId: 'workflow' } },
+      arguments: { action: 'execute', input: { workflowId: WORKFLOW_ID } },
     });
     expect(result).toMatchObject({
       structuredContent: {
@@ -185,7 +202,7 @@ describe('workflow reviews in MCP', () => {
     });
     expect(writes).toEqual([
       {
-        url: '/workflows/workflow/executions/run-1/approve',
+        url: `/workflows/${WORKFLOW_ID}/executions/run-1/approve`,
         body: { nodeId: 'review', approved: true },
       },
     ]);
@@ -206,6 +223,24 @@ describe('workflow reviews in MCP', () => {
     });
     expect(writes).toEqual([]);
   });
+  it('says the run still waits and where to answer when the API refuses the answer', async () => {
+    const { registry, client, card, attrs } = setup();
+    vi.spyOn(client.workflows, 'submitWorkflowReview').mockRejectedValue(
+      new McpUpstreamError('Required roles', { status: 403 }),
+    );
+    const answer = await registry.handleToolCall({
+      name: 'answer_approval',
+      arguments: { ...(await card()), decision: 'approve' },
+    });
+    expect(answer).toMatchObject({
+      isError: true,
+      structuredContent: { code: 'approval_not_run' },
+    });
+    const text = JSON.stringify(answer.content);
+    expect(text).toMatch(/still waiting/);
+    expect(text).toContain('/automation/runs/run-1');
+    expect(attrs.status).toBe('RUNNING');
+  });
   it('does not present a stale answer as success when the API wins the race', async () => {
     const { registry, client, card } = setup();
     vi.spyOn(client.workflows, 'submitWorkflowReview').mockRejectedValue(
@@ -222,9 +257,9 @@ describe('workflow reviews in MCP', () => {
     });
   });
   it.each(['approve', 'decline'])(
-    'sends %s once for the exact run, node and thread',
+    'sends %s once for the exact run, node and thread, with its proof',
     async (decision) => {
-      const { card, registry, writes, attrs } = setup();
+      const { card, registry, writes, proofs, attrs } = setup();
       const call = {
         name: 'answer_approval',
         arguments: { ...(await card()), decision },
@@ -246,7 +281,7 @@ describe('workflow reviews in MCP', () => {
       });
       expect(writes).toEqual([
         {
-          url: '/workflows/workflow/executions/run-1/approve',
+          url: `/workflows/${WORKFLOW_ID}/executions/run-1/approve`,
           body: {
             nodeId: 'review',
             approved: decision === 'approve',
@@ -254,6 +289,14 @@ describe('workflow reviews in MCP', () => {
             expectedContextVersion: 3,
           },
         },
+      ]);
+      // Without this proof the API refuses the answer as the key's own.
+      expect(proofs).toEqual([
+        createHash('sha256')
+          .update(
+            `internal-service-key:workflow-review:["run-1","review",${decision === 'approve'}]`,
+          )
+          .digest('base64url'),
       ]);
     },
   );

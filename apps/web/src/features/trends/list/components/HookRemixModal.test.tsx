@@ -6,6 +6,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import type { ChangeEvent, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import common from '../../../../../messages/en/common.json';
+import discoveryTrends from '../../../../../messages/en/pages/discoveryTrends.json';
 import HookRemixModal from './HookRemixModal';
 
 const mocks = vi.hoisted(() => ({
@@ -126,7 +127,10 @@ describe('HookRemixModal', () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <NextIntlClientProvider locale="en" messages={{ common }}>
+        <NextIntlClientProvider
+          locale="en"
+          messages={{ common, pages: { discoveryTrends } }}
+        >
           <HookRemixModal isOpen={false} video={null} />
         </NextIntlClientProvider>
       </QueryClientProvider>,
@@ -146,7 +150,10 @@ describe('HookRemixModal', () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <NextIntlClientProvider locale="en" messages={{ common }}>
+        <NextIntlClientProvider
+          locale="en"
+          messages={{ common, pages: { discoveryTrends } }}
+        >
           <HookRemixModal isOpen video={trendVideo} />
         </NextIntlClientProvider>
       </QueryClientProvider>,
@@ -165,7 +172,10 @@ describe('HookRemixModal', () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <NextIntlClientProvider locale="en" messages={{ common }}>
+        <NextIntlClientProvider
+          locale="en"
+          messages={{ common, pages: { discoveryTrends } }}
+        >
           <HookRemixModal isOpen video={{ ...trendVideo, views: 1200 }} />
         </NextIntlClientProvider>
       </QueryClientProvider>,

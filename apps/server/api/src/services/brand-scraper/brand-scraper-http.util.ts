@@ -3,6 +3,7 @@ import type {
   WebsiteResponseState,
   WebsiteStylesheetByteBudget,
 } from '@api/services/brand-scraper/interfaces/brand-scraper.interfaces';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { safeFetch } from '@libs/security/destination-guard';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
@@ -272,7 +273,7 @@ export class BrandScraperHttp {
             },
           );
 
-          await new Promise((resolve) => setTimeout(resolve, backoffMs));
+          await sleep(backoffMs);
           continue;
         }
 

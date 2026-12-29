@@ -1,6 +1,7 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
 import { AgentConnectionRequestService } from '@api/services/agent-orchestrator/tools/agent-connection-request.service';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
-import { CredentialPlatform } from '@genfeedai/contracts';
+import { ActionOrigin, CredentialPlatform } from '@genfeedai/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 function createService() {
@@ -98,6 +99,28 @@ describe('AgentConnectionRequestService', () => {
     expect(result.success).toBe(false);
     expect(result.data?.state).toBe('failed');
     expect(credentialsService.beginOAuthForBrand).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      ActionOrigin.MCP,
+      'twitter, instagram, tiktok, linkedin, facebook, fanvue',
+    ],
+    [
+      ActionOrigin.AGENT,
+      'twitter, instagram, youtube, tiktok, linkedin, facebook, fanvue',
+    ],
+  ])('lists the platforms a %s caller can connect', async (origin, list) => {
+    const { service } = createService();
+
+    const result = await runWithActionOrigin({ origin }, () =>
+      service.start({ platform: 'myspace' }, ctx),
+    );
+
+    expect(result).toMatchObject({
+      error: `platform is required and must be one of ${list}.`,
+      success: false,
+    });
   });
 
   it('denies another tenant connection id', async () => {

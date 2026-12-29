@@ -1,20 +1,35 @@
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { WorkflowGenerationBillingService } from '@api/collections/credits/services/workflow-generation-billing.service';
 import { WorkflowExecutionGraphService } from '@api/collections/workflows/services/workflow-execution-graph.service';
+import { WorkflowLipSyncFundingService } from '@api/collections/workflows/services/workflow-lip-sync-funding.service';
 import { WorkflowMediaBillingPlanService } from '@api/collections/workflows/services/workflow-media-billing-plan.service';
+import {
+  fixedStepCredits,
+  isFixedPriceStep,
+} from '@api/collections/workflows/utils/workflow-fixed-price-step.util';
 import { assertWorkflowGenerationActorAdmission } from '@api/collections/workflows/utils/workflow-generation-actor-admission.util';
 import {
   captureWorkflowGenerationAdmissionSource,
   type WorkflowGenerationAdmissionCaptureInput,
 } from '@api/collections/workflows/utils/workflow-generation-admission-capture.util';
 import { parseWorkflowGenerationAdmissionSource } from '@api/collections/workflows/utils/workflow-generation-admission-source.util';
+import {
+  listLipSyncSteps,
+  resolveLipSyncEstimateBasis,
+} from '@api/collections/workflows/utils/workflow-lip-sync-estimate.util';
+import { resolveUpcomingGuide } from '@api/collections/workflows/utils/workflow-pending-guide.util';
 import type { WorkflowAdmissionAvailableSourceV1 } from '@api/collections/workflows/workflow-generation-admission.interface';
 import { isWorkflowInputNodeType } from '@api/collections/workflows/workflow-node-predicates';
 import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
 import { ValidationException } from '@api/exceptions/validation.exception';
 import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
+import { replicateUsageBounds } from '@api/helpers/utils/credits/replicate-usage.util';
 import { readHttpExceptionDetail } from '@api/helpers/utils/error-response/http-exception-detail.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import {
+  type GenerationKind,
+  GenerationKindAccessService,
+} from '@api/shared/services/generation-kind-access/generation-kind-access.service';
 import type { WorkflowGenerationNodeAllocation } from '@genfeedai/contracts/interfaces/billing';
 import {
   type ExecutableNode,
@@ -41,6 +56,39 @@ function mediaActionId(
   } catch {
     return null;
   }
+}
+
+/**
+ * What a step always generates. Reframe and upscale are missing because their
+ * kind depends on the source file; those steps check it when they run.
+ */
+const STEP_GENERATION_KINDS: ReadonlyMap<string, GenerationKind> = new Map([
+  ['aiAvatarVideo', 'video'],
+  ['imageGen', 'image'],
+  ['lipSync', 'video'],
+  ['localizeSpeech', 'video'],
+  ['motionControl', 'video'],
+  ['story.generate-song', 'music'],
+  ['videoGen', 'video'],
+]);
+
+/** The kinds of media the run's pending steps will ask a provider for. */
+function pendingGenerationKinds(
+  source: WorkflowAdmissionAvailableSourceV1,
+): GenerationKind[] {
+  const kinds = new Set<GenerationKind>();
+  for (const node of source.workflow.nodes) {
+    const actionId = node.config?.actionId;
+    const kind =
+      typeof actionId === 'string' && STEP_GENERATION_KINDS.get(actionId);
+    if (
+      kind &&
+      source.selectedNodeIds.includes(node.id) &&
+      !source.initiallyCompletedNodeIds.includes(node.id)
+    )
+      kinds.add(kind);
+  }
+  return [...kinds];
 }
 
 /**
@@ -102,11 +150,54 @@ function isMotionImagePending(
   );
 }
 
-function sumCredits(nodes: WorkflowGenerationNodeAllocation[]): number {
-  return nodes.reduce(
-    (credits, node) => credits + (node.quote?.credits ?? 0),
+// Fixed-price steps charge separately at execution. Include them in the preview
+// without creating a second media allocation or promising a cap before admission.
+function previewRun(
+  allocations: WorkflowGenerationNodeAllocation[],
+  source: WorkflowAdmissionAvailableSourceV1,
+  lipSyncEstimates: ReadonlyMap<string, number | null>,
+) {
+  const breakdown: {
+    credits: number | null;
+    estimatedCredits?: number;
+    nodeId: string;
+  }[] = allocations.map(({ billingMode, nodeId, quote }) => ({
+    nodeId,
+    credits: billingMode === 'byok' ? 0 : (quote?.credits ?? null),
+    ...(billingMode === 'credits' && replicateUsageBounds(quote)
+      ? { estimatedCredits: quote?.credits }
+      : {}),
+  }));
+  for (const node of source.workflow.nodes) {
+    const actionId = node.config?.actionId;
+    if (
+      typeof actionId === 'string' &&
+      isFixedPriceStep(actionId) &&
+      source.selectedNodeIds.includes(node.id) &&
+      !source.initiallyCompletedNodeIds.includes(node.id)
+    ) {
+      breakdown.push({ nodeId: node.id, credits: fixedStepCredits(actionId) });
+    }
+  }
+  // Lip-sync holds its own credits when it starts, at the real voice length.
+  for (const [nodeId, credits] of lipSyncEstimates) {
+    breakdown.push({
+      nodeId,
+      credits,
+      ...(credits ? { estimatedCredits: credits } : {}),
+    });
+  }
+  const totalCredits = breakdown.reduce(
+    (total, row) => total + (row.credits ?? 0),
     0,
   );
+  return {
+    breakdown,
+    totalCredits,
+    ...(breakdown.some((row) => row.estimatedCredits !== undefined)
+      ? { estimatedCredits: totalCredits }
+      : {}),
+  };
 }
 
 /** Compiles static Replicate image/video allocations from frozen admission source. */
@@ -116,17 +207,19 @@ export class WorkflowGenerationAdmissionPlanService {
   private readonly graph = new WorkflowExecutionGraphService();
 
   constructor(
+    private readonly generationKinds: GenerationKindAccessService,
     private readonly prisma: PrismaService,
     private readonly billingPlan: WorkflowMediaBillingPlanService,
     private readonly generationBilling: WorkflowGenerationBillingService,
     private readonly brandAccess: BrandAccessService,
+    private readonly lipSyncFunding: WorkflowLipSyncFundingService,
   ) {}
 
   /** Read-only preview; preparation has the same pricing path as funding. */
   async quoteVariations(input: WorkflowGenerationAdmissionCaptureInput) {
     const quote = (request: WorkflowGenerationAdmissionCaptureInput) =>
       this.quoteAllocations('variation-quote', request, true);
-    const [allocations, single] = await Promise.all([
+    const [all, single] = await Promise.all([
       quote(input),
       quote({
         ...input,
@@ -136,33 +229,18 @@ export class WorkflowGenerationAdmissionPlanService {
         },
       }),
     ]);
-    return {
-      totalCredits: sumCredits(allocations),
-      oneVariationCredits: sumCredits(single),
-      breakdown: allocations.map(({ nodeId, quote }) => ({
-        nodeId,
-        credits: quote?.credits ?? 0,
-      })),
-    };
+    return { ...all, oneVariationCredits: single.totalCredits };
   }
 
-  /** Read-only price of one run of any saved workflow version, with the funding pricing path. */
   async quoteRun(input: WorkflowGenerationAdmissionCaptureInput) {
-    const allocations = await this.quoteAllocations('run-quote', input, false);
-    return {
-      totalCredits: sumCredits(allocations),
-      breakdown: allocations.map(({ nodeId, quote }) => ({
-        nodeId,
-        credits: quote?.credits ?? 0,
-      })),
-    };
+    return this.quoteAllocations('run-quote', input, false);
   }
 
   private async quoteAllocations(
     quoteId: string,
     request: WorkflowGenerationAdmissionCaptureInput,
     requireVariations: boolean,
-  ): Promise<WorkflowGenerationNodeAllocation[]> {
+  ) {
     const source = await captureWorkflowGenerationAdmissionSource(
       this.prisma,
       request,
@@ -184,7 +262,43 @@ export class WorkflowGenerationAdmissionPlanService {
       source,
       this.prisma,
     );
-    return this.compileAllocations(quoteId, source);
+    return previewRun(
+      await this.compileAllocations(quoteId, source),
+      source,
+      await this.estimateLipSync(source),
+    );
+  }
+
+  private async estimateLipSync(
+    source: WorkflowAdmissionAvailableSourceV1,
+  ): Promise<Map<string, number | null>> {
+    const gatherInputs = this.inputReader(source);
+    const estimates = new Map<string, number | null>();
+    for (const node of listLipSyncSteps(source)) {
+      const basis = resolveLipSyncEstimateBasis(node, source, gatherInputs);
+      estimates.set(
+        node.id,
+        basis &&
+          (await this.lipSyncFunding.estimateCredits(
+            basis,
+            source.organizationId,
+          )),
+      );
+    }
+    return estimates;
+  }
+
+  /** What each step receives from the values that exist before the run. */
+  private inputReader(source: WorkflowAdmissionAvailableSourceV1) {
+    const cache = new Map(Object.entries(source.initialNodeOutputs));
+    const results = new Map(
+      source.initiallyCompletedNodeIds.map((nodeId) => [
+        nodeId,
+        { status: 'completed' as const },
+      ]),
+    );
+    return (target: ExecutableNode) =>
+      this.graph.gatherInputs(target, source.workflow.edges, cache, results);
   }
 
   async fundExecution(
@@ -217,7 +331,19 @@ export class WorkflowGenerationAdmissionPlanService {
       source,
       this.prisma,
     );
+    await this.generationKinds.assertGenerationKindAllowed(
+      source.organizationId,
+      ...pendingGenerationKinds(source),
+    );
     const allocations = await this.compileAllocations(executionId, source);
+    const lipSyncCredits = [
+      ...(await this.estimateLipSync(source)).values(),
+    ].reduce<number>((total, credits) => total + (credits ?? 0), 0);
+    await this.generationBilling.assertRunAffordable(
+      source.organizationId,
+      allocations,
+      lipSyncCredits,
+    );
     await this.generationBilling.prepareFunding({
       actorUserId: source.actorUserId,
       allocations,
@@ -247,19 +373,14 @@ export class WorkflowGenerationAdmissionPlanService {
       source.selectedNodeIds.includes(node.id),
     );
     const mediaNodes = selected.filter((node) => mediaActionId(node) !== null);
-    const cache = new Map(Object.entries(source.initialNodeOutputs));
-    const results = new Map(
-      source.initiallyCompletedNodeIds.map((nodeId) => [
-        nodeId,
-        { status: 'completed' as const },
-      ]),
-    );
+    const gatherInputs = this.inputReader(source);
     const allocations: WorkflowGenerationNodeAllocation[] = [];
     for (const node of mediaNodes) {
-      const inputs = withAdmissionPrompt(
+      const { inputs, pendingGuideSeconds } = resolveUpcomingGuide(
         node,
-        source.workflow.edges,
-        this.graph.gatherInputs(node, source.workflow.edges, cache, results),
+        source,
+        withAdmissionPrompt(node, source.workflow.edges, gatherInputs(node)),
+        gatherInputs,
       );
       try {
         const prepared = await this.billingPlan.prepareAllocation({
@@ -274,6 +395,7 @@ export class WorkflowGenerationAdmissionPlanService {
           executionId,
           inputs,
           isImagePending: isMotionImagePending(node, source, inputs),
+          pendingGuideSeconds,
           node,
         });
         allocations.push(prepared.allocation);

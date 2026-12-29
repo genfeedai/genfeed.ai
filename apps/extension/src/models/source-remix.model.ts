@@ -6,13 +6,6 @@ import type { ImportedSourceView } from '~models/imported-source.model';
 
 export type { BrandRemixRunView };
 
-/** A registered image model the user can pick before a quote. */
-export interface SourceRemixImageModel {
-  key: string;
-  label: string;
-  provider?: string;
-}
-
 export interface SourceRemixPanelProps {
   onClose: () => void;
   source: ImportedSourceView;
@@ -23,10 +16,7 @@ export type SourceRemixEdits = BrandRemixDraftEdits;
 
 export interface SourceRemixDraftViewProps {
   isBusy: boolean;
-  model: string;
-  models: SourceRemixImageModel[];
   onEdit: (edits: SourceRemixEdits) => void;
-  onModelChange: (model: string) => void;
   onQuote: () => void;
   run: BrandRemixRunView;
 }

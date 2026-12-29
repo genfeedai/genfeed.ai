@@ -24,8 +24,8 @@
   "stepsLabel": "Project steps",
   "ideasDescription": "Describe a topic, generate ideas, then turn them into content.",
   "workflowDescription": "Run a saved workflow for each image or video you add.",
-  "workflowDisabled": "Enable Automation in organization settings to use saved workflows. A paid subscription is required to run them.",
-  "manageModules": "Organization modules",
+  "workflowDisabled": "Enable Automation on the Apps page to use saved workflows. A paid subscription is required to run them.",
+  "manageModules": "Organization apps",
   "ideasDisabled": "Idea projects are not available right now.",
   "workflow": "Workflow",
   "chooseWorkflow": "Choose a workflow",
@@ -80,8 +80,7 @@
   "getQuote": "Review generation cost",
   "startWorkflow": "Start workflow project",
   "quote": "Generation quote",
-  "quoteTotal": "{credits} credits for {count} items. Only usable output is charged.",
-  "credits": "credits",
+  "quoteTotal": "{count} items. Only usable output is charged.",
   "byok": "(your provider key)",
   "quoteExpiry": "Quote expires {date}",
   "acceptQuote": "Accept quote and generate",
@@ -109,5 +108,7 @@
     "needsBrandApproval": "Approve the brand kit so your agent can write starters for this brand."
   },
   "search": "Search Turbo projects",
-  "emptySearch": "No Turbo projects match your search."
+  "emptySearch": "No Turbo projects match your search.",
+  "otherBrand": "This project belongs to another brand.",
+  "projectLoadFailed": "Could not load project."
 }

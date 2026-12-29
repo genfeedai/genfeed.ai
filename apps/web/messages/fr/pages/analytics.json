@@ -29,8 +29,7 @@
       "views": "Vues",
       "engagement": "Engagement",
       "score": "Score"
-    },
-    "totalLabel": "vidéos"
+    }
   },
   "metricDefinitions": {
     "comments": "Commentaires enregistrés sur l’ensemble des contenus publiés sélectionnés.",
@@ -224,7 +223,6 @@
     "window": "Fenêtre",
     "youtubeMultipleNote": "Ce multiple est calculé par Genfeed à partir du nombre de vues YouTube. Ce n’est pas une métrique fournie par YouTube.",
     "postsLabel": "Publications atypiques",
-    "postsTotalLabel": "publications",
     "loadError": "Impossible de charger les publications atypiques"
   },
   "accounts": {
@@ -311,7 +309,7 @@
   },
   "trends": {
     "page": {
-      "heading": "Tendances des réseaux sociaux",
+      "heading": "Tendances",
       "trendingTopics": "Sujets tendance",
       "trendingHashtags": "Hashtags tendance",
       "trendingSounds": "Sons tendance",
@@ -341,7 +339,6 @@
     "detail": {
       "loadingTitle": "Chargement de la tendance…",
       "notFound": "Tendance introuvable",
-      "error": "Erreur",
       "goBack": "Retour",
       "trendingTopic": "Sujet tendance",
       "trendMetrics": "Métriques de la tendance",
@@ -378,7 +375,9 @@
       "related": {
         "title": "Tendances multiplateformes",
         "description": "Tendances similaires sur d’autres plateformes"
-      }
+      },
+      "loadError": "Impossible de charger cette tendance.",
+      "retry": "Réessayer"
     },
     "corpusHealth": {
       "title": "État des sources",
@@ -459,7 +458,6 @@
       "capacityUnchecked": "Les crédits restants et les créneaux de publication n’ont pas été vérifiés pour une stratégie.",
       "capacityHeld": "La capacité est suspendue. {reason}",
       "remainingSlots": "Créneaux de publication restants : {value}",
-      "availableCredits": "Crédits disponibles de l’organisation : {value}",
       "snapshot": "Instantané indicatif du {capturedAt}. Cette lecture ne réserve aucun crédit ni créneau de publication.",
       "statusRead": "Statut lu : {readAt}",
       "states": {
@@ -509,9 +507,11 @@
         "policy_unreadable": "Le budget de l’agent ou la politique de publication n’a pas pu être vérifié."
       }
     },
-    "totalLabel": "réponses"
+    "retry": "Réessayer"
   },
   "winners": {
+    "rankingScope": "La recherche porte sur les 50 meilleurs résultats.",
+    "searchAllPosts": "Rechercher dans toutes les publications",
     "allPosts": "Toutes les publications",
     "columns": {
       "evidence": "Pourquoi elle a gagné",
@@ -719,7 +719,8 @@
     "totalEngagement": "Engagement total"
   },
   "insights": {
-    "analyticsInsightsUnavailable": "Analyses indisponibles"
+    "analyticsInsightsUnavailable": "Analyses indisponibles",
+    "retry": "Réessayer"
   },
   "surface": {
     "visibleAnalyticsQuery": "Requête d’analyses visible"

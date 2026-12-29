@@ -23,6 +23,31 @@ function build() {
 }
 
 describe('MCP approval server-prepared price', () => {
+  it('passes the server maximum and summary to approval prompts', async () => {
+    const { client, get } = build();
+    const pricingSummary = 'Up to 174 credits. Unused credits are returned.';
+    get.mockResolvedValue({
+      data: {
+        data: {
+          attributes: {
+            estimatedCredits: 174,
+            maximumCredits: 174,
+            pricingSummary,
+            modelKey: 'seedance',
+            quoteStatus: 'available',
+          },
+        },
+      },
+    });
+    expect(
+      (
+        await client.createApproval('generate', {
+          type: 'video',
+          maximumCredits: 999,
+        })
+      ).generationQuote,
+    ).toMatchObject({ maximumCredits: 174, pricingSummary });
+  });
   it.each([0, 2, 64])(
     'uses the persisted %i-credit quote rather than caller estimates',
     async (credits) => {

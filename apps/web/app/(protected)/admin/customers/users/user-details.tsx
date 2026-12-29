@@ -251,6 +251,7 @@ export default function UserDetails({
             onClick={() => {
               void ClipboardService.getInstance().copyToClipboard(user.id);
             }}
+            textTransform="none"
             tooltip={translate('copyId')}
             variant={ButtonVariant.UNSTYLED}
             withWrapper={false}
@@ -275,6 +276,11 @@ export default function UserDetails({
                 : translateStanding('banPermanent')}
             </DetailRow>
           </>
+        ) : null}
+        {user.deletionRequestedAt ? (
+          <DetailRow label={translateStanding('deletionRequested')}>
+            {formatUserDate(user.deletionRequestedAt)}
+          </DetailRow>
         ) : null}
         <DetailRow label={translateStanding('marketingEmail')}>
           {user.lifecycleEmailPreference?.marketingUnsubscribedAt

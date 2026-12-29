@@ -3,28 +3,34 @@
 import { CONTEXT_SIDEBAR_COMPACT_QUERY } from '@contexts/ui/context-sidebar-context';
 import { useSyncExternalStore } from 'react';
 
-function subscribe(onChange: () => void): () => void {
-  if (
-    typeof window === 'undefined' ||
-    typeof window.matchMedia !== 'function'
-  ) {
-    return () => undefined;
-  }
+/** Tailwind's `xl`, where `AgentOutputLayout` starts showing both panes. */
+const SINGLE_PANE_QUERY = '(max-width: 1279px)';
 
-  const query = window.matchMedia(CONTEXT_SIDEBAR_COMPACT_QUERY);
-  query.addEventListener('change', onChange);
-  return () => query.removeEventListener('change', onChange);
-}
-
-function getSnapshot(): boolean {
+function canMatchMedia(): boolean {
   return (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia(CONTEXT_SIDEBAR_COMPACT_QUERY).matches
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
   );
 }
 
-/** Below `md` (phones), where shell side panels render as drawers. */
-export function useIsCompactViewport(): boolean {
-  return useSyncExternalStore(subscribe, getSnapshot, () => false);
+function createViewportHook(mediaQuery: string): () => boolean {
+  const subscribe = (onChange: () => void): (() => void) => {
+    if (!canMatchMedia()) {
+      return () => undefined;
+    }
+    const query = window.matchMedia(mediaQuery);
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  };
+  const getSnapshot = (): boolean =>
+    canMatchMedia() && window.matchMedia(mediaQuery).matches;
+
+  return () => useSyncExternalStore(subscribe, getSnapshot, () => false);
 }
+
+/** Below `md` (phones), where shell side panels render as drawers. */
+export const useIsCompactViewport = createViewportHook(
+  CONTEXT_SIDEBAR_COMPACT_QUERY,
+);
+
+/** Below `xl`, where the conversation and its output take turns. */
+export const useIsSinglePaneViewport = createViewportHook(SINGLE_PANE_QUERY);

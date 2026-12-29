@@ -25,12 +25,16 @@ import { SystemModule } from '@api/endpoints/system/system.module';
 import { FeatureFlagGuard } from '@api/feature-flag/feature-flag.guard';
 import { FeatureFlagModule } from '@api/feature-flag/feature-flag.module';
 import { ApiKeyAuthGuard } from '@api/helpers/guards/api-key/api-key.guard';
+import { AssignedBrandsGuard } from '@api/helpers/guards/assigned-brands/assigned-brands.guard';
+import { AssignedBrandsModule } from '@api/helpers/guards/assigned-brands/assigned-brands.module';
 import { CombinedAuthGuard } from '@api/helpers/guards/combined-auth/combined-auth.guard';
 import { ReadOnlyRoleGuard } from '@api/helpers/guards/read-only-role/read-only-role.guard';
 import { ReadOnlyRoleModule } from '@api/helpers/guards/read-only-role/read-only-role.module';
 import { ActionOriginInterceptor } from '@api/helpers/interceptors/action-origin/action-origin.interceptor';
+import { BrandLimitInterceptor } from '@api/helpers/interceptors/brand-limit/brand-limit.interceptor';
 import { RequestPrincipalInterceptor } from '@api/helpers/interceptors/request-principal/request-principal.interceptor';
 import { TenantContextInterceptor } from '@api/helpers/interceptors/tenant-context/tenant-context.interceptor';
+import { VoiceSamplesInterceptor } from '@api/helpers/interceptors/voice-samples/voice-samples.interceptor';
 import { OAuthModule } from '@api/oauth/oauth.module';
 import { CacheModule } from '@api/services/cache/cache.module';
 import { MediaDeliveryResponseInterceptor } from '@api/services/media-urls/media-delivery-response.interceptor';
@@ -38,6 +42,7 @@ import { MediaUrlsModule } from '@api/services/media-urls/media-urls.module';
 import { MicroservicesService } from '@api/services/microservices/microservices.service';
 import { findSelfHostedConfigIssues } from '@api/services/selfhosted-readiness/selfhosted-config-issues.util';
 import { PrismaModule } from '@api/shared/modules/prisma/prisma.module';
+import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { RateLimitModule } from '@api/shared/modules/rate-limit/rate-limit.module';
 import { SharedModule } from '@api/shared/shared.module';
 import { isBetterAuthEnabled } from '@genfeedai/auth-client/server';
@@ -87,6 +92,7 @@ import { SentryModule } from '@sentry/nestjs/setup';
     FeatureFlagModule,
     OrganizationModuleAccessModule,
     ReadOnlyRoleModule,
+    AssignedBrandsModule,
     SystemModule,
     DocsModule,
     AgentAuthModule,
@@ -115,9 +121,16 @@ import { SentryModule } from '@sentry/nestjs/setup';
     { provide: APP_GUARD, useExisting: OrganizationModuleGuard },
     // Analytics and support members are read-only on write routes.
     { provide: APP_GUARD, useExisting: ReadOnlyRoleGuard },
+    // Members publish and see analytics only for their assigned brands.
+    { provide: APP_GUARD, useExisting: AssignedBrandsGuard },
     {
       provide: APP_INTERCEPTOR,
       useClass: LocalIdentityInterceptor,
+    },
+    // Before every interceptor that may cache or share a read.
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: BrandLimitInterceptor,
     },
     {
       provide: APP_INTERCEPTOR,
@@ -135,13 +148,18 @@ import { SentryModule } from '@sentry/nestjs/setup';
       provide: APP_INTERCEPTOR,
       useClass: TenantContextInterceptor,
     },
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: VoiceSamplesInterceptor,
+    },
     { provide: APP_INTERCEPTOR, useExisting: MediaDeliveryResponseInterceptor },
     {
-      inject: [MicroservicesService, ConfigService],
+      inject: [MicroservicesService, ConfigService, PrismaService],
       provide: HEALTH_CONTRIBUTOR,
       useFactory: (
         microservicesService: MicroservicesService,
         configService: ConfigService,
+        prismaService: PrismaService,
       ): HealthContributor => {
         // A self-hosted install can serve traffic while sign-in or generation
         // cannot work (#7886). Cloud keeps its own provisioning, so only
@@ -162,6 +180,13 @@ import { SentryModule } from '@sentry/nestjs/setup';
             : [];
 
         return {
+          checkDependencies: async () => {
+            const [, isRedisHealthy] = await Promise.all([
+              prismaService.$queryRaw`SELECT 1`,
+              microservicesService.checkRedisHealth(),
+            ]);
+            return isRedisHealthy;
+          },
           getHealthDetails: async () => ({
             ...(await microservicesService.getHealthDetails()),
             configurationIssues: getConfigurationIssues(),

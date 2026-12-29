@@ -13,7 +13,10 @@ import { Text } from '@ui/typography/text';
 import { Check } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
-import { useStartCheckout } from '@/hooks/data/subscription/use-start-checkout/use-start-checkout';
+import {
+  getCheckoutReturnUrl,
+  useStartCheckout,
+} from '@/hooks/data/subscription/use-start-checkout/use-start-checkout';
 import { useSubscription } from '@/hooks/data/subscription/use-subscription/use-subscription';
 import type { UpgradePlanProps } from '@/props/settings/upgrade-plan.props';
 
@@ -116,7 +119,7 @@ export default function UpgradePlan({ tiers }: UpgradePlanProps) {
       // Subscriptions bill one seat of a fixed price; quantity is for credit packs.
       quantity: null,
       stripePriceId,
-      successUrl: `${window.location.origin}${window.location.pathname}?plan=${tier}`,
+      successUrl: getCheckoutReturnUrl('plan', tier),
     });
 
   /**

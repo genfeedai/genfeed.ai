@@ -8,13 +8,22 @@
 
 import { BrandVisionModelCatalogService } from '@api/collections/platform-settings/services/brand-vision-model-catalog.service';
 import { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
+import { XMentionAccountsService } from '@api/collections/platform-settings/services/x-mention-accounts.service';
 import { ConfigModule } from '@libs/config/config.module';
 import { Module } from '@nestjs/common';
 
 @Module({
   controllers: [],
-  exports: [BrandVisionModelCatalogService, PlatformSettingsService],
+  exports: [
+    BrandVisionModelCatalogService,
+    PlatformSettingsService,
+    XMentionAccountsService,
+  ],
   imports: [ConfigModule],
-  providers: [BrandVisionModelCatalogService, PlatformSettingsService],
+  providers: [
+    BrandVisionModelCatalogService,
+    PlatformSettingsService,
+    XMentionAccountsService,
+  ],
 })
 export class PlatformSettingsModule {}

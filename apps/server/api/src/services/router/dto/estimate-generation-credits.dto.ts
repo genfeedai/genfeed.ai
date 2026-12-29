@@ -195,4 +195,28 @@ export class EstimateGenerationCreditsDto {
     required: false,
   })
   readonly isAudioEnabled?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  @ApiProperty({
+    description: 'The request starts from an image; Auto picks a model for it',
+    required: false,
+  })
+  readonly hasImageInput?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  @ApiProperty({
+    description: 'The video has an end frame; Auto picks a model that takes it',
+    required: false,
+  })
+  readonly requiresEndFrame?: boolean;
+
+  @IsString()
+  @IsOptional()
+  @ApiProperty({
+    description: 'Words spoken in the video; Auto picks a model with sound',
+    required: false,
+  })
+  readonly speech?: string;
 }

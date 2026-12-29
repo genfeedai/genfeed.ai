@@ -10,6 +10,7 @@ import '@testing-library/jest-dom/vitest';
 const mocks = vi.hoisted(() => ({
   clearBootRecord: vi.fn(),
   clearPersistedQueryCache: vi.fn().mockResolvedValue(undefined),
+  getDesktopBridge: vi.fn(),
   resetAnalytics: vi.fn(),
   signOut: vi.fn(),
 }));
@@ -18,6 +19,10 @@ vi.mock('@genfeedai/auth-client', () => ({
   getSession: vi.fn(),
   signIn: { email: vi.fn(), magicLink: vi.fn(), social: vi.fn() },
   signOut: mocks.signOut,
+}));
+
+vi.mock('@/lib/desktop/runtime', () => ({
+  getDesktopBridge: mocks.getDesktopBridge,
 }));
 
 vi.mock('@/lib/analytics', () => ({
@@ -64,7 +69,25 @@ function deferred<T>() {
 describe('LogoutPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.getDesktopBridge.mockReturnValue(null);
     mocks.signOut.mockResolvedValue({ data: { success: true }, error: null });
+  });
+
+  it('clears the Desktop login even when the web sign-out is offline', async () => {
+    let signedIn = true;
+    mocks.signOut.mockRejectedValue(new Error('offline'));
+    mocks.getDesktopBridge.mockReturnValue({
+      auth: {
+        logout: async () => {
+          signedIn = false;
+        },
+      },
+    });
+    render(<LogoutPage />);
+    await waitFor(() => expect(signedIn).toBe(false));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Sign in' })).toBeEnabled(),
+    );
   });
 
   it('shows the sign-in page at once and unlocks it when sign-out answers', async () => {

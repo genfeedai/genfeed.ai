@@ -10,4 +10,5 @@ export * from '@serializers/configs/admin/system-notification-overview.config';
 export * from '@serializers/configs/admin/user-signup-network.config';
 export * from '@serializers/configs/admin/waitlist-entry.config';
 export * from '@serializers/configs/admin/warmup-account.config';
+export * from '@serializers/configs/admin/x-mention-account-options.config';
 export * from './credit-hold-report.config';

@@ -88,35 +88,20 @@ vi.mock('@services/organization/users.service', () => ({
   },
 }));
 
-vi.mock('@ui/primitives/button', () => ({
-  Button: ({
-    children,
-    disabled,
-    label,
-    onClick,
-  }: {
-    children?: ReactNode;
-    disabled?: boolean;
-    label?: string;
-    onClick?: () => void;
-  }) => (
-    <button disabled={disabled} type="button" onClick={onClick}>
-      {label ?? children}
-    </button>
-  ),
-}));
-
 vi.mock('next/link', () => ({
   default: ({
     children,
+    className,
     href,
     onClick,
   }: {
     children: ReactNode;
+    className?: string;
     href: string;
     onClick?: (event: { preventDefault: () => void }) => void;
   }) => (
     <a
+      className={className}
       href={href}
       onClick={(event) => {
         onClick?.(event);
@@ -327,7 +312,9 @@ describe('ProvidersContent behavior', () => {
       );
     });
 
-    expect(pushMock).toHaveBeenCalledWith('/agent?connectors=api-keys');
+    expect(pushMock).toHaveBeenCalledWith(
+      '/agent?settings=organization%2Fapi-keys',
+    );
     expect(handleStepCompleteMock).toHaveBeenCalledWith('providers');
   });
 
@@ -382,6 +369,12 @@ describe('ProvidersContent behavior', () => {
     });
 
     expect(screen.getByText('Current')).toBeInTheDocument();
+    const apiKeysLink = screen.getByRole('link', {
+      name: 'Add my own API keys',
+    });
+    expect(apiKeysLink).not.toHaveClass('rounded-full');
+    // The button fills the row on a phone, so the badge sits above it.
+    expect(apiKeysLink.parentElement).toHaveClass('w-full');
   });
 
   it('flags a missing OpenRouter key and explains that provider keys are validated', async () => {
@@ -473,6 +466,10 @@ describe('ProvidersContent behavior', () => {
     expect(
       screen.getByRole('link', { name: 'Add my own API keys' }),
     ).toBeVisible();
+    // The intro and the action bar both name the plan own keys start at.
+    expect(
+      screen.getAllByText(/own provider keys with a Pro plan or higher/),
+    ).toHaveLength(2);
   });
 
   it('persists cloud mode and redirects to cloud signup with brand context', async () => {

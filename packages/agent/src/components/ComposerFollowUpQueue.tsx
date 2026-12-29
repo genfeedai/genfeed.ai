@@ -1,13 +1,7 @@
 'use client';
 
 import type { ComposerFollowUp } from '@genfeedai/agent/utils/composer-follow-up-queue.util';
-import {
-  ButtonSize,
-  ButtonVariant,
-  CardPadding,
-  CardVariant,
-} from '@genfeedai/contracts';
-import Card from '@ui/card/Card';
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { Button } from '@ui/primitives/button';
 import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
@@ -49,10 +43,9 @@ export function ComposerFollowUpQueue({
         : 'idle';
 
   return (
-    <Card
-      variant={CardVariant.BORDERED}
-      padding={CardPadding.SM}
-      className="mb-1.5"
+    // A section of the composer drawer, which draws the frame.
+    <div
+      className="px-2 py-1.5"
       aria-label={translate('count', { count: queue.length })}
       aria-live="polite"
       data-queue-state={queueState}
@@ -172,6 +165,6 @@ export function ComposerFollowUpQueue({
           })}
         </ol>
       ) : null}
-    </Card>
+    </div>
   );
 }

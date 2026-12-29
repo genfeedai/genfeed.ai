@@ -1,5 +1,7 @@
 import PublicShell from '@ui/shell/PublicShell';
 import LandingTopbar from '@web-components/shell/topbars/LandingTopbar';
+import type { MarketingLocale } from '@website-src/i18n/locale-codes';
+import { localizedPath } from '@website-src/i18n/locale-pages';
 import type { ReactNode } from 'react';
 
 export interface ChristmasPageShellProps {
@@ -11,7 +13,8 @@ export interface ChristmasPageShellProps {
    * inside the language layout, which already has the site's.
    */
   isStandalone: boolean;
-  logoHref?: string;
+  /** The language of the page, so the logo keeps the visitor in it. */
+  locale: MarketingLocale;
   /** The top bar action, or null during the questionnaire. */
   primaryAction: ReactNode;
 }
@@ -25,7 +28,7 @@ export default function ChristmasPageShell({
   children,
   filmEntry = false,
   isStandalone,
-  logoHref,
+  locale,
   primaryAction,
 }: ChristmasPageShellProps): React.ReactElement {
   const page = <div data-christmas-page>{children}</div>;
@@ -34,7 +37,7 @@ export default function ChristmasPageShell({
       hideActionWhileVisible="[data-landing-hero-cta]"
       keepMobileAction={filmEntry}
       isTransparentAtTop
-      logoHref={logoHref}
+      logoHref={localizedPath('/christmas', locale)}
       primaryAction={primaryAction}
     />
   );

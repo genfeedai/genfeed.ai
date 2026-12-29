@@ -13,7 +13,9 @@ import { BadRequestException } from '@nestjs/common';
 type Row = Record<string, unknown>;
 
 function matches(row: Row, where: Row): boolean {
-  return Object.entries(where).every(([key, value]) => row[key] === value);
+  return Object.entries(where).every(
+    ([key, value]) => value === undefined || row[key] === value,
+  );
 }
 
 describe('ReviewablePostsService', () => {
@@ -91,6 +93,31 @@ describe('ReviewablePostsService', () => {
     expect(posts).toEqual([
       expect.objectContaining({ campaignId: 'ccampaign0001' }),
     ]);
+  });
+
+  it('finds the post saved under a key, deleted or not, within its brand', async () => {
+    const key = 'content-plan-item:item-1';
+    await service.create({
+      ...baseInput,
+      idempotencyKey: key,
+      userId: 'user-1',
+    });
+
+    expect(
+      await service.findByIdempotencyKey('org-1', 'brand-1', key),
+    ).toMatchObject({ id: 'post-1' });
+
+    posts[0].isDeleted = true;
+    expect(
+      await service.findByIdempotencyKey('org-1', 'brand-1', key),
+    ).toMatchObject({ id: 'post-1', isDeleted: true });
+
+    expect(
+      await service.findByIdempotencyKey('org-2', 'brand-1', key),
+    ).toBeNull();
+    expect(
+      await service.findByIdempotencyKey('org-1', 'brand-2', key),
+    ).toBeNull();
   });
 
   it('persists generated content as an untargeted canonical Post', async () => {

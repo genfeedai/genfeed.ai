@@ -391,6 +391,13 @@ export class AgentOrchestratorRecurringTaskService {
           params.requestContent,
           defaultTimezone,
         );
+    if (activeDraft?.awaitingField) {
+      this.applyRecurringTaskAnswer(
+        draft,
+        activeDraft.awaitingField,
+        params.requestContent,
+      );
+    }
 
     return await this.processRecurringTaskDraft({
       context: params.context,
@@ -607,7 +614,12 @@ export class AgentOrchestratorRecurringTaskService {
   private readRecurringTaskResumeCursor(
     resumeCursor: Record<string, unknown> | undefined,
   ): RecurringTaskResumeCursor | null {
-    if (resumeCursor?.kind !== 'recurring_workflow_setup') {
+    // The cursor outlives its draft: once the workflow was created, the next
+    // message starts something new.
+    if (
+      resumeCursor?.kind !== 'recurring_workflow_setup' ||
+      resumeCursor.completedAt
+    ) {
       return null;
     }
 

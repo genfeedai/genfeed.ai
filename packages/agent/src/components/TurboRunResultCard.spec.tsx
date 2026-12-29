@@ -1,8 +1,16 @@
 import { AgentApiServiceProvider } from '@genfeedai/agent/components/AgentApiServiceContext';
 import { TurboRunResultCard } from '@genfeedai/agent/components/TurboRunResultCard';
 import type { AgentApiService } from '@genfeedai/agent/services/agent-api.service';
-import { TurboRunItemStatus, TurboRunStatus } from '@genfeedai/contracts';
-import type { ITurboRunSummary } from '@genfeedai/contracts/interfaces';
+import {
+  ReviewDecision,
+  ReviewRejectionReason,
+  TurboRunItemStatus,
+  TurboRunStatus,
+} from '@genfeedai/contracts';
+import type {
+  ITurboRunItem,
+  ITurboRunSummary,
+} from '@genfeedai/contracts/interfaces';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { metaLineText } from '@ui/typography/meta-line.testing';
 import { describe, expect, it, vi } from 'vitest';
@@ -46,7 +54,7 @@ describe('TurboRunResultCard', () => {
     expect(
       screen.getByText(
         metaLineText(
-          '20 requested · 12 ready · 1 failed · 5 credits · Instagram · X · LinkedIn',
+          '20 requested · 12 ready · 1 failed · Instagram · X · LinkedIn',
         ),
       ),
     ).toBeInTheDocument();
@@ -343,6 +351,163 @@ describe('TurboRunResultCard', () => {
       expect(
         await screen.findByRole('button', { name: /Rework requested|rework/i }),
       ).toBeDisabled();
+    });
+
+    describe('deciding on a draft', () => {
+      const draft: ITurboRunItem = {
+        caption: 'Decide on me',
+        createdAt: '2026-10-25T09:00:00Z',
+        format: 'post',
+        id: 'item-1',
+        platform: 'twitter',
+        scheduledDate: '2026-10-26T09:00:00Z',
+        status: TurboRunItemStatus.COMPLETED,
+        turboRunId: 'run-1',
+      };
+
+      function renderDraft(
+        decideTurboRunItem: AgentApiService['decideTurboRunItem'],
+        item: ITurboRunItem = draft,
+        isReadOnly = false,
+      ) {
+        const service = {
+          decideTurboRunItem,
+          getTurboRun: vi
+            .fn()
+            .mockResolvedValue(
+              run({ items: [item], status: TurboRunStatus.COMPLETED }),
+            ),
+        } as unknown as AgentApiService;
+        render(
+          <AgentApiServiceProvider service={service}>
+            <TurboRunResultCard
+              action={queuedCard}
+              onUiAction={
+                isReadOnly ? undefined : vi.fn().mockResolvedValue(true)
+              }
+            />
+          </AgentApiServiceProvider>,
+        );
+      }
+
+      it('approves the draft and says so', async () => {
+        const decide = vi.fn().mockResolvedValue(
+          run({
+            items: [{ ...draft, reviewDecision: ReviewDecision.APPROVED }],
+          }),
+        );
+        renderDraft(decide);
+
+        fireEvent.click(
+          await screen.findByRole('button', { name: 'Approve this X post' }),
+        );
+
+        expect(await screen.findByText('Approved')).toBeVisible();
+        expect(decide).toHaveBeenCalledWith('run-1', 'item-1', {
+          action: 'approve',
+        });
+        expect(
+          screen.queryByRole('button', { name: 'Refuse this X post' }),
+        ).not.toBeInTheDocument();
+      });
+
+      it('says that an approved draft without a date still needs one', async () => {
+        renderDraft(vi.fn(), {
+          ...draft,
+          reviewDecision: ReviewDecision.APPROVED,
+          scheduledDate: undefined,
+        });
+
+        expect(
+          await screen.findByText('Approved. It still needs a date.'),
+        ).toBeVisible();
+      });
+
+      it('refuses with one tap on a reason and keeps the draft in the thread', async () => {
+        const decide = vi.fn().mockResolvedValue(
+          run({
+            items: [
+              {
+                ...draft,
+                rejectionReason: ReviewRejectionReason.OFF_VOICE,
+                reviewDecision: ReviewDecision.REJECTED,
+                status: TurboRunItemStatus.SKIPPED,
+              },
+            ],
+          }),
+        );
+        renderDraft(decide);
+
+        fireEvent.click(
+          await screen.findByRole('button', { name: 'Refuse this X post' }),
+        );
+        expect(decide).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByRole('button', { name: 'Not my voice' }));
+
+        expect(await screen.findByText('Refused: Not my voice')).toBeVisible();
+        expect(screen.getByText('Decide on me')).toBeVisible();
+        expect(decide).toHaveBeenCalledWith('run-1', 'item-1', {
+          action: 'reject',
+          rejectionReason: 'off_voice',
+        });
+      });
+
+      it('sends what the reviewer wrote under something else', async () => {
+        const decide = vi.fn().mockResolvedValue(run({ items: [draft] }));
+        renderDraft(decide);
+
+        fireEvent.click(
+          await screen.findByRole('button', { name: 'Refuse this X post' }),
+        );
+        fireEvent.click(screen.getByRole('button', { name: 'Something else' }));
+        expect(screen.getByRole('button', { name: 'Refuse' })).toBeDisabled();
+        fireEvent.change(
+          screen.getByRole('textbox', { name: 'What is wrong with it?' }),
+          { target: { value: '  Too long  ' } },
+        );
+        fireEvent.click(screen.getByRole('button', { name: 'Refuse' }));
+
+        await waitFor(() =>
+          expect(decide).toHaveBeenCalledWith('run-1', 'item-1', {
+            action: 'reject',
+            feedback: 'Too long',
+            rejectionReason: 'other',
+          }),
+        );
+      });
+
+      it('still shows a refused draft when the thread is opened later', async () => {
+        renderDraft(vi.fn(), {
+          ...draft,
+          reviewDecision: ReviewDecision.REJECTED,
+          status: TurboRunItemStatus.SKIPPED,
+        });
+
+        expect(await screen.findByText('Decide on me')).toBeVisible();
+        expect(screen.getByText('Refused')).toBeVisible();
+      });
+
+      it('keeps the decision open when it could not be saved', async () => {
+        renderDraft(vi.fn().mockRejectedValue(new Error('offline')));
+
+        fireEvent.click(
+          await screen.findByRole('button', { name: 'Approve this X post' }),
+        );
+
+        expect(await screen.findByText('offline')).toBeVisible();
+        expect(
+          screen.getByRole('button', { name: 'Approve this X post' }),
+        ).toBeEnabled();
+      });
+
+      it('offers no decision in a read-only thread', async () => {
+        renderDraft(vi.fn(), draft, true);
+
+        expect(await screen.findByText('Decide on me')).toBeVisible();
+        expect(
+          screen.queryByRole('button', { name: 'Approve this X post' }),
+        ).not.toBeInTheDocument();
+      });
     });
 
     it('reports a failed run without ready posts', async () => {

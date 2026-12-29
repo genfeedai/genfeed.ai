@@ -66,8 +66,15 @@ function useSettings(tier: string, caps: Record<string, number> = {}) {
   };
 }
 
+const access = vi.hoisted(() => ({ canManage: true }));
+
+vi.mock('@/features/settings/access/use-can-manage-organization', () => ({
+  useCanManageOrganization: () => access.canManage,
+}));
+
 describe('OrganizationPublishingCapsCard', () => {
   beforeEach(() => {
+    access.canManage = true;
     vi.clearAllMocks();
     useSettings('plan');
     mocks.updateSettings
@@ -137,7 +144,7 @@ describe('OrganizationPublishingCapsCard', () => {
     ).toBeGreaterThan(0);
     expect(screen.getByRole('link', { name: 'Choose a plan' })).toHaveAttribute(
       'href',
-      '/acme/settings/subscription',
+      expect.stringContaining('settings=organization%2Fsubscription'),
     );
   });
 
@@ -181,5 +188,19 @@ describe('OrganizationPublishingCapsCard', () => {
       'aria-valuetext',
       '2',
     );
+  });
+
+  it('shows the caps but does not let a member who cannot save move them', () => {
+    access.canManage = false;
+    render(<OrganizationPublishingCapsCard />);
+
+    const x = screen.getByRole('slider', { name: 'X' });
+    expect(x).toHaveAttribute('data-disabled');
+    nudge(x);
+    expect(screen.getByText('15 / day')).toBeVisible();
+    expect(mocks.updateSettings).not.toHaveBeenCalled();
+    expect(
+      screen.getByText('Only owners and admins can change these settings.'),
+    ).toBeVisible();
   });
 });

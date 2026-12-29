@@ -113,7 +113,6 @@ export interface IAgentUntrustedContentAuditDocument {
  */
 export const WEB_FETCH_TOOLS: ReadonlySet<string> = new Set<string>([
   'capture_knowledge',
-  'create_clipper_project_from_youtube',
   'fetch_instagram_inspiration_detail',
   'fetch_instagram_inspiration',
   'fetch_x_posts',

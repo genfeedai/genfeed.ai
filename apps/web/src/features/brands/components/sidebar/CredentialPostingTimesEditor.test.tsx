@@ -82,8 +82,9 @@ describe('CredentialPostingTimesEditor', () => {
       screen.getByRole('button', { name: 'Remove 09:00' }),
     ).toHaveTextContent('Remove');
     expect(screen.getByLabelText('New posting time')).toBeInTheDocument();
-    expect(screen.getByText('Add a time')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Add' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Add a time' }),
+    ).toBeInTheDocument();
   });
 
   it('adds a posting time and persists it', async () => {
@@ -93,7 +94,7 @@ describe('CredentialPostingTimesEditor', () => {
     fireEvent.change(screen.getByLabelText('New posting time'), {
       target: { value: '13:00' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add a time' }));
 
     await waitFor(() => {
       expect(addPostingTime).toHaveBeenCalledWith('credential-1', {

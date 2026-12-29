@@ -50,6 +50,13 @@ async function chooseFilter(
   await user.click(await screen.findByRole('menuitemradio', { name: option }));
 }
 
+/** The empty state inside the conversation list, not the page's own. */
+async function findSidebarEmpty() {
+  return within(
+    await screen.findByRole('navigation', { name: 'Social conversations' }),
+  ).findByTestId('empty-state');
+}
+
 const mocks = vi.hoisted(() => ({
   agentDock: null as null | { isAvailable: boolean; open: () => void },
   agentThread: {
@@ -109,7 +116,7 @@ const mocks = vi.hoisted(() => ({
   syncXDms: vi.fn(),
   syncYoutube: vi.fn(),
   workspaceNavPanel: null as {
-    portalTargets: HTMLElement[];
+    portalTargets: { element: HTMLElement; onClose?: () => void }[];
     registerPortalTarget: ReturnType<typeof vi.fn>;
   } | null,
 }));
@@ -153,6 +160,7 @@ vi.mock('@genfeedai/contexts/user/brand-context/brand-context', () => ({
 }));
 
 vi.mock('@/components/shell/use-messages-unread-count', () => ({
+  useMessagesUnreadCount: () => 0,
   useRefreshInboxIndicators: () => mocks.refreshInboxIndicators,
 }));
 
@@ -593,9 +601,12 @@ describe('SocialMessagesPage', () => {
       fireEvent.click(sync);
       expect(mocks.syncYoutube).not.toHaveBeenCalled();
       expect(mocks.syncInstagram).not.toHaveBeenCalled();
-      expect(screen.getByTestId('messages-module-notice')).toHaveTextContent(
-        _notice,
-      );
+      const notice = screen.getByTestId('messages-module-notice');
+      expect(notice).toHaveTextContent(_notice);
+      // The notice fills its row, so a margin of its own would push it past
+      // the right edge of the page.
+      expect(notice.className).not.toMatch(/\bmx-/);
+      expect(notice.parentElement).toHaveClass('mx-4');
       expect(
         screen.queryByRole('textbox', {
           name: 'Social reply or direct message',
@@ -617,6 +628,16 @@ describe('SocialMessagesPage', () => {
         await screen.findByRole('button', { name: 'Mark all read' }),
       ).toBeDisabled();
       expect(mocks.markRead).not.toHaveBeenCalled();
+      // One badge and one reason, not the same words in every corner.
+      expect(screen.getAllByText('Read only')).toHaveLength(1);
+      expect(
+        screen.getAllByText(/You have view-only access to messages/),
+      ).toEqual([
+        within(screen.getByTestId('messages-read-only-notice')).getByText(
+          /so you can't reply/,
+        ),
+      ]);
+      expect(screen.queryByTestId('messages-module-notice')).toBeNull();
     },
   );
 
@@ -771,6 +792,18 @@ describe('SocialMessagesPage', () => {
     ).toHaveTextContent('');
     // The thread has no stray rule above the composer.
     expect(composer.closest('.border-t')).toBeNull();
+  });
+
+  it('fades the open thread at both ends, clear of the composer', async () => {
+    render(<SocialMessagesPage />);
+
+    const thread = (
+      await screen.findByText('Here is a drafted answer.')
+    ).closest('.overflow-y-auto');
+    expect(thread).toHaveClass('scroll-fade-y');
+    expect(thread).not.toContainElement(
+      screen.getByTestId('messages-reply-composer'),
+    );
   });
 
   it('keeps the shared prompt bar free of status banners and sends on Enter', async () => {
@@ -1390,7 +1423,7 @@ describe('SocialMessagesPage', () => {
 
     render(<SocialMessagesPage />);
 
-    const sidebarEmpty = await screen.findByTestId('messages-sidebar-empty');
+    const sidebarEmpty = await findSidebarEmpty();
     expect(
       within(sidebarEmpty).getByText('No conversations yet'),
     ).toBeInTheDocument();
@@ -1487,51 +1520,74 @@ describe('SocialMessagesPage', () => {
     expect(mocks.syncYoutube).not.toHaveBeenCalled();
   });
 
-  it('makes account connection the first empty state when no social account is connected', async () => {
-    mocks.brandContext.brands = [
-      {
-        credentials: [],
-        id: 'brand-1',
-        label: 'Demo Brand',
-        slug: 'demo',
-      },
-    ];
-    mocks.listPage.mockResolvedValue({
-      hasNext: false,
-      hasPrevious: false,
-      items: [],
-      page: 1,
-      pageSize: 50,
-      total: 0,
-      totalPages: 1,
-    });
+  it.each([
+    ['no social account is connected', []],
+    [
+      'the only login reads ads',
+      [
+        {
+          externalName: 'Person',
+          id: 'credential-ads',
+          isConnected: true,
+          platform: 'facebook',
+        },
+      ],
+    ],
+  ])(
+    'makes account connection the first empty state when %s',
+    async (_case, credentials) => {
+      mocks.brandContext.brands = [
+        {
+          credentials,
+          id: 'brand-1',
+          label: 'Demo Brand',
+          slug: 'demo',
+        },
+      ];
+      mocks.listPage.mockResolvedValue({
+        hasNext: false,
+        hasPrevious: false,
+        items: [],
+        page: 1,
+        pageSize: 50,
+        total: 0,
+        totalPages: 1,
+      });
 
-    render(<SocialMessagesPage />);
+      render(<SocialMessagesPage />);
 
-    const sidebarEmpty = await screen.findByTestId('messages-sidebar-empty');
-    expect(
-      within(sidebarEmpty).getByText('Connect your social accounts'),
-    ).toBeInTheDocument();
-    expect(
-      within(sidebarEmpty).getByRole('button', {
-        name: 'Connect a social channel',
-      }),
-    ).toBeInTheDocument();
-    expect(
-      within(sidebarEmpty).queryByRole('button', { name: 'Sync inbox' }),
-    ).not.toBeInTheDocument();
-    expect(
-      within(screen.getByTestId('messages-empty-state')).getByText(
-        'Connect accounts to start your inbox',
-      ),
-    ).toBeInTheDocument();
-  });
+      const sidebarEmpty = await findSidebarEmpty();
+      expect(
+        within(sidebarEmpty).getByText('Connect your social accounts'),
+      ).toBeInTheDocument();
+      expect(
+        within(sidebarEmpty).queryByText(/^Choose a brand in the conversation/),
+      ).not.toBeInTheDocument();
+      // One connect button, on the page: the list beside it only explains.
+      expect(
+        screen.getAllByRole('button', { name: 'Connect a social channel' }),
+      ).toHaveLength(1);
+      expect(
+        within(screen.getByTestId('messages-empty-state')).getByRole('button', {
+          name: 'Connect a social channel',
+        }),
+      ).toBeInTheDocument();
+      expect(
+        within(sidebarEmpty).queryByRole('button', { name: 'Sync inbox' }),
+      ).not.toBeInTheDocument();
+      expect(
+        within(screen.getByTestId('messages-empty-state')).getByText(
+          'Connect accounts to start your inbox',
+        ),
+      ).toBeInTheDocument();
+    },
+  );
 
   it('projects the conversation list into the Messages navigation column', async () => {
     const portalTarget = document.createElement('div');
     document.body.append(portalTarget);
     mocks.workspaceNavPanel = {
-      portalTargets: [portalTarget],
+      portalTargets: [{ element: portalTarget }],
       registerPortalTarget: vi.fn(),
     };
 
@@ -1562,6 +1618,42 @@ describe('SocialMessagesPage', () => {
     );
 
     portalTarget.remove();
+  });
+
+  it('closes the phone menu when a conversation is opened in it, not on a filter or search', async () => {
+    const drawerTarget = document.createElement('div');
+    document.body.append(drawerTarget);
+    const onClose = vi.fn();
+    mocks.workspaceNavPanel = {
+      portalTargets: [{ element: drawerTarget, onClose }],
+      registerPortalTarget: vi.fn(),
+    };
+
+    render(<SocialMessagesPage />);
+    const drawer = within(drawerTarget);
+    await drawer.findByRole('button', {
+      name: 'Open social conversation with Taylor',
+    });
+
+    fireEvent.change(
+      drawer.getByRole('textbox', { name: 'Search social conversations' }),
+      { target: { value: 'Tay' } },
+    );
+    fireEvent.click(drawer.getByRole('radio', { name: 'Unread' }));
+    expect(drawer.getByRole('radio', { name: 'Unread' })).toBeChecked();
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.click(
+      await drawer.findByRole('button', {
+        name: 'Open social conversation with Taylor',
+      }),
+    );
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(window.location.search).toContain(
+      'socialConversation=conversation-1',
+    );
+
+    drawerTarget.remove();
   });
 
   it('switches to the DM surface, queries DMs, and syncs direct messages', async () => {
@@ -1611,7 +1703,7 @@ describe('SocialMessagesPage', () => {
     );
 
     // DMs are polled, so an unsynced DM surface says so instead of reading as an error.
-    const sidebarEmpty = await screen.findByTestId('messages-sidebar-empty');
+    const sidebarEmpty = await findSidebarEmpty();
     expect(
       within(sidebarEmpty).getByText('No direct messages yet'),
     ).toBeInTheDocument();
@@ -1824,9 +1916,9 @@ describe('SocialMessagesPage', () => {
       }),
     ).toBeInTheDocument();
     expect(screen.getAllByText('Read only').length).toBeGreaterThan(0);
-    expect(
-      screen.getByText('TikTok conversations are read-only in Genfeed'),
-    ).toBeInTheDocument();
+    expect(screen.getByTestId('messages-read-only-notice').textContent).toBe(
+      'TikTok conversations are read-only in Genfeed',
+    );
     expect(
       screen.queryByPlaceholderText('Write a reply or DM'),
     ).not.toBeInTheDocument();

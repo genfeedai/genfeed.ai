@@ -1,4 +1,5 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
+import { runUnderActionContract } from '@api/collections/content-runs/services/brand-remix-action-contracts.test-util';
 import { BRAND_REMIX_DOWNSTREAM_ACTION_IDS } from '@api/collections/content-runs/services/brand-remix-downstream-workflow-definition';
 import { runBrandRemixGenerateWorkflow } from '@api/collections/content-runs/services/brand-remix-generate-workflow.test-util';
 import { assembleBrandRemixRunsGraph } from '@api/collections/content-runs/services/brand-remix-runs.factory';
@@ -236,7 +237,10 @@ describe('BrandRemixRunsService', () => {
     workflowActions.clear();
     systemWorkflowRunner.registerAction.mockImplementation(
       (id: string, action: CapturedWorkflowAction) => {
-        workflowActions.set(id, action);
+        // Every step is held to the contract the engine enforces.
+        workflowActions.set(id, async (request) =>
+          runUnderActionContract(id, request.input, () => action(request)),
+        );
       },
     );
     ingestSourceMedia = vi
@@ -894,7 +898,8 @@ describe('BrandRemixRunsService', () => {
       } catch (error) {
         expect(error).toBeInstanceOf(BadRequestException);
         expect((error as BadRequestException).getResponse()).toMatchObject({
-          detail: 'The selected voice must be a usable saved brand voice.',
+          detail:
+            'The selected voice must be a usable saved voice of this brand or shared with every brand.',
           title: 'Invalid remix voice',
         });
         expect(
@@ -941,7 +946,8 @@ describe('BrandRemixRunsService', () => {
         }),
       ).rejects.toMatchObject({
         response: {
-          detail: 'The selected voice must be a usable saved brand voice.',
+          detail:
+            'The selected voice must be a usable saved voice of this brand or shared with every brand.',
           title: 'Invalid remix voice',
         },
       });
@@ -972,7 +978,8 @@ describe('BrandRemixRunsService', () => {
       } catch (error) {
         expect(error).toBeInstanceOf(BadRequestException);
         expect((error as BadRequestException).getResponse()).toMatchObject({
-          detail: 'The selected voice must be a usable saved brand voice.',
+          detail:
+            'The selected voice must be a usable saved voice of this brand or shared with every brand.',
           title: 'Invalid remix voice',
         });
         expect(

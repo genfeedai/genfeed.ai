@@ -24,17 +24,18 @@ describe('MCP readable tool results', () => {
           profile: {
             isOnboardingCompleted: true,
             needsFirstPayment: true,
+            organizationSlug: 'acme',
             role: 'user',
           },
         },
-        { firstPaymentUrl: 'https://app.genfeed.ai/onboarding/plans' },
+        { appUrl: 'https://app.genfeed.ai' },
       ),
     ).toBe(
       [
         'Connected to Genfeed.',
         'Role: User',
         'Account setup: Complete',
-        'Pay $5 to start: it buys $10 of credits, and the first X, Instagram and LinkedIn posts are written with them (https://app.genfeed.ai/onboarding/plans).',
+        'Pay $5 to start: it buys $10 of credits, and the first X, Instagram and LinkedIn posts are written with them (https://app.genfeed.ai/onboarding/plans?organization=acme).',
       ].join('\n'),
     );
   });

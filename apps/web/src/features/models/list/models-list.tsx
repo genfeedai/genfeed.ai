@@ -23,6 +23,7 @@ import type { ModelCategoryGroupKey } from './components/models-catalog-overview
 import { useModelsList } from './useModelsList';
 
 export default function ModelsList({
+  customerOrganizationId,
   type,
   category,
   scope = PageScope.ORGANIZATION,
@@ -34,10 +35,12 @@ export default function ModelsList({
   rowActions,
   isModelPinned,
   beforeList,
+  dateRange,
   onRefresh,
   usage,
 }: ModelsListProps) {
   const translate = useTranslations('pages.models');
+  const translateTotal = useTranslations('ui.listTotals');
   const {
     isAdminScope,
     catalogOverviewCards,
@@ -64,6 +67,7 @@ export default function ModelsList({
     handleSearchChange,
     openConfirm,
   } = useModelsList({
+    customerOrganizationId,
     type,
     category,
     scope,
@@ -303,7 +307,13 @@ export default function ModelsList({
 
       {!isLoading && (
         <div className="mt-4">
-          <AutoPagination showTotal totalLabel="models" totals={pageTotals} />
+          <AutoPagination
+            showTotal
+            totalLabel={translateTotal('models', {
+              count: pageTotals.totalDocs,
+            })}
+            totals={pageTotals}
+          />
         </div>
       )}
     </>
@@ -314,6 +324,7 @@ export default function ModelsList({
     <AdminModelsToolbar
       category={category}
       overflow={renderOverflow?.(models)}
+      dateRange={dateRange}
       isRefreshing={isRefreshing}
       onRefresh={() => void handleRefresh()}
       onSearch={handleSearchChange}

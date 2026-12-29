@@ -1,42 +1,15 @@
 import type { SchemaFixture } from '@api/seeds/reviewed-provider-rates-seed.types';
+import {
+  HIGGSFIELD_IMAGE_OUTPUT,
+  HIGGSFIELD_VIDEO_OUTPUT,
+} from '@api/services/integrations/higgsfield/helpers/higgsfield-output-schema.util';
 import type { Prisma } from '@genfeedai/prisma';
 
 /**
  * Provider schemas for the Higgsfield rate-sheet entries. No scanner observes
- * a Higgsfield schema, so these mirror the wire shapes in
+ * these reviewed endpoints, so they mirror the wire shapes in
  * `higgsfield.interface.ts`.
  */
-const MEDIA_REF = {
-  type: 'object',
-  required: ['url'],
-  properties: { url: { type: 'string', format: 'uri' } },
-};
-
-/** Submit and status share one envelope; only the media field differs. */
-function higgsfieldOutput(
-  media: Prisma.InputJsonObject,
-): Prisma.InputJsonObject {
-  return {
-    type: 'object',
-    required: ['request_id', 'status'],
-    properties: {
-      request_id: { type: 'string' },
-      status: {
-        type: 'string',
-        enum: [
-          'queued',
-          'in_progress',
-          'completed',
-          'failed',
-          'nsfw',
-          'canceled',
-        ],
-      },
-      ...media,
-    },
-  };
-}
-
 function higgsfieldFixture(
   schemaFamily: string,
   input: Prisma.InputJsonObject,
@@ -66,7 +39,7 @@ export const HIGGSFIELD_SCHEMA_FIXTURES: Readonly<
         video_url: { type: 'string', format: 'uri' },
       },
     },
-    higgsfieldOutput({ video: MEDIA_REF }),
+    HIGGSFIELD_VIDEO_OUTPUT,
   ),
   'higgsfield-ai/soul/v2/standard': higgsfieldFixture(
     'higgsfield-soul-v2',
@@ -83,6 +56,6 @@ export const HIGGSFIELD_SCHEMA_FIXTURES: Readonly<
         seed: { type: 'integer' },
       },
     },
-    higgsfieldOutput({ images: { type: 'array', items: MEDIA_REF } }),
+    HIGGSFIELD_IMAGE_OUTPUT,
   ),
 };

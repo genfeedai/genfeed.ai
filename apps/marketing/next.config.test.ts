@@ -164,6 +164,23 @@ describe('website next.config', () => {
     expect(retired?.source).toMatch(/^\/:client\(.*claude-code.*\)\//);
   });
 
+  it('sends the removed YouTube agent pages to the MCP and agent pages', async () => {
+    const redirects = await config.redirects?.();
+
+    expect(redirects).toContainEqual({
+      destination: '/mcp',
+      permanent: true,
+      source: '/mcp/youtube',
+    });
+    const agentRule = redirects?.find((rule) =>
+      /^\/:client\(.*claude-code.*\)\/youtube$/.test(rule.source),
+    );
+    expect(agentRule).toMatchObject({
+      destination: '/:client',
+      permanent: true,
+    });
+  });
+
   it('retires the pre-handle article addresses without a redirect', async () => {
     const redirects = await config.redirects?.();
 

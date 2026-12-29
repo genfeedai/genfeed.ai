@@ -1,3 +1,4 @@
+import { AGENT_THREAD_EVENTS_HAS_MORE_HEADER } from '@genfeedai/contracts/constants/agent-thread-events.constant';
 import { type FetchOptions, ofetch } from 'ofetch';
 import { getApiKey, getApiUrl } from '@/config/store';
 import { ApiError, AuthError } from '@/utils/errors';
@@ -45,9 +46,9 @@ async function createClient() {
         const retryAfter = response.headers?.get('retry-after');
         const wait = retryAfter ? ` Retry in ${retryAfter}s.` : '';
         throw new ApiError(
-          `Rate limited: too many requests, or your plan has no API access.${wait}`,
+          `Rate limited: too many requests.${wait}`,
           response.status,
-          'Check your plan and API rate limit in Genfeed settings'
+          'Your plan sets the API rate limit. See it in Genfeed settings'
         );
       }
 
@@ -65,6 +66,22 @@ export async function get<T>(path: string, options: ApiRequestOptions = {}): Pro
     method: 'GET',
     ...(options.signal ? { signal: options.signal } : {}),
   });
+}
+
+/** Reads one page of a paged endpoint, and whether another page follows it. */
+export async function getPage<T>(
+  path: string,
+  options: ApiRequestOptions = {}
+): Promise<{ data: T; hasMore: boolean }> {
+  const client = await createClient();
+  const response = await client.raw<T>(path, {
+    method: 'GET',
+    ...(options.signal ? { signal: options.signal } : {}),
+  });
+  return {
+    data: response._data as T,
+    hasMore: response.headers.get(AGENT_THREAD_EVENTS_HAS_MORE_HEADER) === 'true',
+  };
 }
 
 export async function post<T>(

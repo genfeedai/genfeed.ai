@@ -4,7 +4,6 @@ import {
   CREATOR_API_RATE_LIMIT,
   FREE_API_RATE_LIMIT,
   FREE_SEAT_LIMIT,
-  getApiEntitlementForTier,
   getApiRateLimitForTier,
   getBrandLimitForTier,
   getChannelLimitForTier,
@@ -12,14 +11,12 @@ import {
   getPlanEntitlementForTier,
   getSeatLimitForTier,
   getUpgradeTierForLimit,
-  hasApiAccess,
   hasByokAccess,
   hasTrainingAccess,
   isByokBarredTier,
   PLAN_LIMIT_UNLIMITED,
   SCALE_API_RATE_LIMIT,
   SINGLE_ORGANIZATION_LIMIT,
-  TIER_API_ENTITLEMENTS,
   TIER_PLAN_ENTITLEMENTS,
 } from '../src/tier-entitlements';
 
@@ -27,15 +24,6 @@ describe('TIER_PLAN_ENTITLEMENTS', () => {
   it('covers every SubscriptionTier', () => {
     for (const tier of Object.values(SubscriptionTier)) {
       expect(TIER_PLAN_ENTITLEMENTS[tier]).toBeDefined();
-    }
-  });
-
-  it('projects the API-only view consistently', () => {
-    for (const tier of Object.values(SubscriptionTier)) {
-      expect(TIER_API_ENTITLEMENTS[tier]).toEqual({
-        apiAccess: TIER_PLAN_ENTITLEMENTS[tier].apiAccess,
-        apiRateLimit: TIER_PLAN_ENTITLEMENTS[tier].apiRateLimit,
-      });
     }
   });
 });
@@ -57,15 +45,11 @@ describe('getPlanEntitlementForTier', () => {
   });
 });
 
-describe('API entitlements', () => {
-  it('grants API access to free tiers, and to tiers it cannot resolve', () => {
-    expect(hasApiAccess(SubscriptionTier.FREE)).toBe(true);
-    expect(hasApiAccess(null)).toBe(true);
-  });
-
-  it('grants API access on every paid tier', () => {
-    expect(hasApiAccess(SubscriptionTier.SCALE)).toBe(true);
-    expect(hasApiAccess(SubscriptionTier.ENTERPRISE)).toBe(true);
+describe('API rate limits', () => {
+  it('lets every plan, and tiers it cannot resolve, use API keys', () => {
+    for (const tier of [...Object.values(SubscriptionTier), null, 'bogus']) {
+      expect(getApiRateLimitForTier(tier)).not.toBe(0);
+    }
   });
 
   it('returns per-tier rate limits', () => {
@@ -76,13 +60,6 @@ describe('API entitlements', () => {
       SCALE_API_RATE_LIMIT,
     );
     expect(getApiRateLimitForTier(SubscriptionTier.ENTERPRISE)).toBeNull();
-  });
-
-  it('projects only API fields through getApiEntitlementForTier', () => {
-    expect(getApiEntitlementForTier(SubscriptionTier.SCALE)).toEqual({
-      apiAccess: true,
-      apiRateLimit: SCALE_API_RATE_LIMIT,
-    });
   });
 });
 

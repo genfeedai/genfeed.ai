@@ -7,6 +7,7 @@ import {
   CardVariant,
 } from '@genfeedai/contracts';
 import type { ReviewInboxDecision } from '@genfeedai/contracts/interfaces';
+import { getJsonApiErrorMessage } from '@genfeedai/services/core/json-api-error-message';
 import Card from '@ui/card/Card';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
@@ -89,7 +90,7 @@ export function ReviewGateCard({
       } catch (err: unknown) {
         if (controller.signal.aborted) return;
         setPartialCount(landed.length);
-        setError(err instanceof Error ? err.message : translate('failed'));
+        setError(getJsonApiErrorMessage(err, translate('failed')));
       } finally {
         if (!controller.signal.aborted) {
           setResolvedIds((prev) => new Set([...prev, ...landed]));

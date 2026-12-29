@@ -80,7 +80,6 @@ const routes = [
   ['PATCH', 'content-runs/:id/remix'],
   ['POST', 'content-runs/:id/remix/generation/quote'],
   ['POST', 'content-runs/:id/remix/generation/execute'],
-  ['GET', 'models'],
   ['GET', 'brands/:id'],
   ['GET', 'organizations'],
   ['POST', 'posts'],

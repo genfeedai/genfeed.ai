@@ -175,6 +175,7 @@ export class IsolatedFakePublisher {
    */
   async persistRecordedAcceptedPublish(
     _post: PostEntity,
+    _source: ScheduledPostWorkflowInput['source'],
     _workflowExecutionId: string,
   ): Promise<PublishResult | null> {
     return null;
@@ -345,7 +346,7 @@ export async function createIsolatedPublishHarness(): Promise<IsolatedPublishHar
       {
         // The lane under test is the scheduler, not X billing: every post may go.
         provide: XPostingBillingGate,
-        useValue: { check: async () => null },
+        useValue: { check: async () => null, checkRelease: async () => null },
       },
       AgentArtifactReferenceService,
       CronPostsService,
@@ -431,8 +432,18 @@ export async function createIsolatedPublishHarness(): Promise<IsolatedPublishHar
         inject: [PrismaService],
       },
       {
+        provide: SERVER_TOKENS.activityRecorder,
+        useExisting: ActivityRecorderService,
+      },
+      {
         provide: ActivityRecorderService,
-        useValue: { record: vi.fn().mockResolvedValue(undefined) },
+        useValue: {
+          record: vi.fn().mockResolvedValue(undefined),
+          recordInTransaction: vi.fn().mockResolvedValue({
+            commit: { activities: [], inbox: [], pendingDeliveryIds: [] },
+          }),
+          afterCommit: vi.fn(),
+        },
       },
       {
         provide: ScheduledPostFailureService,

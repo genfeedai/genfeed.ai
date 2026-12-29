@@ -3,7 +3,6 @@ import { toolDataText } from '@mcp/ui/card-text';
 
 export const CLIPPER_PROJECTS_TOOL_NAMES = new Set([
   'analyze_clipper_project',
-  'create_clipper_project_from_youtube',
   'get_clipper_highlights',
   'get_clipper_project',
 ]);
@@ -11,10 +10,9 @@ export const CLIPPER_PROJECTS_TOOL_NAMES = new Set([
 /**
  * Clip-projects MCP handlers (issue #1245). Each entry is a thin proxy to the
  * live `clipper-projects` API via {@link ClientService}; org scoping and credit
- * checks are enforced API-side. Writes (analyze / create) are routed through
- * the approval gate in `tool-registry.service.ts`, so this handler only runs
- * for a create once a reviewer has approved it. `run_clipper` and
- * `get_clipper_projects` run in the API agent executor, shared with the agent.
+ * checks are enforced API-side. Analysis is free, so it runs without an
+ * approval. `run_clipper` and `get_clipper_projects` run in the API agent
+ * executor, shared with the agent.
  */
 export function handleClipperProjectsTool(
   client: ClientService,
@@ -29,11 +27,12 @@ export function handleClipperProjectsTool(
   > = {
     analyze_clipper_project: async (a) => {
       const result = await client.analyzeClipperProject({
+        assetId: requiredString(a, 'assetId'),
+        brandId: optionalString(a, 'brandId'),
         language: optionalString(a, 'language'),
         maxClips: optionalNumber(a, 'maxClips'),
         minViralityScore: optionalNumber(a, 'minViralityScore'),
         name: optionalString(a, 'name'),
-        youtubeUrl: requiredString(a, 'youtubeUrl'),
       });
 
       return textDataResult(
@@ -41,39 +40,6 @@ export function handleClipperProjectsTool(
         result,
         name,
       );
-    },
-    create_clipper_project_from_youtube: async (a) => {
-      const avatarId = optionalString(a, 'avatarId');
-      const avatarProvider = optionalString(a, 'avatarProvider') ?? 'heygen';
-      const brandId = optionalString(a, 'brandId');
-      const voiceId = optionalString(a, 'voiceId');
-      if (avatarProvider === 'genfeedai' && !brandId) {
-        throw new Error(
-          'brandId is required for a GenfeedAI managed clip factory',
-        );
-      }
-      if (
-        avatarProvider !== 'genfeedai' &&
-        !brandId &&
-        (!avatarId || !voiceId)
-      ) {
-        throw new Error(
-          'avatarId and voiceId, or a brandId with saved defaults, are required for HeyGen and Argil clip factories',
-        );
-      }
-      const result = await client.createClipperProjectFromYoutube({
-        avatarId,
-        avatarProvider,
-        brandId,
-        language: optionalString(a, 'language'),
-        maxClips: optionalNumber(a, 'maxClips'),
-        minViralityScore: optionalNumber(a, 'minViralityScore'),
-        name: optionalString(a, 'name'),
-        voiceId,
-        youtubeUrl: requiredString(a, 'youtubeUrl'),
-      });
-
-      return textDataResult('Started clip factory from YouTube', result, name);
     },
     get_clipper_highlights: async (a) => {
       const result = await client.getClipperHighlights(

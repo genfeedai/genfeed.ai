@@ -1,7 +1,6 @@
 import type { IUnitEconomicsReport } from '@genfeedai/contracts/interfaces';
 import type { AutoPaginationProps } from '@props/ui/navigation/pagination.props';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import '@testing-library/jest-dom/vitest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -79,6 +78,7 @@ const queryState = vi.hoisted(() => ({
   lastQueryKey: [] as unknown[],
   replace: vi.fn(),
   search: '',
+  total: 2,
 }));
 
 vi.mock('next/navigation', () => ({
@@ -134,7 +134,10 @@ vi.mock('@tanstack/react-query', () => ({
       queryState.lastQueryFn = queryFn;
       queryState.lastQueryKey = queryKey;
       return {
-        data: report,
+        data: {
+          ...report,
+          pagination: { ...report.pagination, total: queryState.total },
+        },
         error: null,
         isFetching: false,
         isLoading: false,
@@ -180,6 +183,7 @@ describe('unit economics report helpers', () => {
 describe('UnitEconomicsReport', () => {
   beforeEach(() => {
     queryState.search = '';
+    queryState.total = 2;
     queryState.replace.mockClear();
     queryState.getReport.mockReset();
   });
@@ -286,6 +290,16 @@ describe('UnitEconomicsReport', () => {
     expect(screen.getByLabelText('pagination')).toHaveAttribute(
       'data-total-label',
       'organizations',
+    );
+  });
+
+  it('counts one organization in the singular', () => {
+    queryState.total = 1;
+    render(<UnitEconomicsReport />);
+
+    expect(screen.getByLabelText('pagination')).toHaveAttribute(
+      'data-total-label',
+      'organization',
     );
   });
 

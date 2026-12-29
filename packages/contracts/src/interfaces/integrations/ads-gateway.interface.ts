@@ -84,6 +84,7 @@ export interface UnifiedEntityResults {
 
 export interface AdsEntityResultsParams extends AdsInsightsParams {
   level: 'campaign' | 'adset' | 'ad';
+  /** Ads without a parent are every ad of the account that delivered. */
   parentId?: string;
 }
 
@@ -91,6 +92,11 @@ export interface UnifiedInsights {
   platform: AdsPlatform;
   spend: number;
   impressions: number;
+  /**
+   * People who saw it, as Meta counts them. The same person can be in several
+   * rows, so never add this up. Absent when the platform sent none.
+   */
+  reach?: number;
   clicks: number;
   ctr: number;
   cpc: number;
@@ -120,9 +126,19 @@ export interface AdsUpdateResult<TEntity, TChanges> {
   record: TEntity | null;
 }
 
+/** The values the editor showed for the fields it changes. Null: none was set. */
+export interface AdsReviewedValues {
+  name?: string;
+  dailyBudget?: number | null;
+  lifetimeBudget?: number | null;
+  endTime?: string | null;
+}
+
 export interface UpdateAdInput {
   name?: string;
   status?: string;
+  /** With it, a field that changed since the review is a conflict, not a write. */
+  expected?: AdsReviewedValues;
 }
 
 export interface UpdateAdSetInput extends UpdateCampaignInput {
@@ -186,6 +202,14 @@ export interface IAdsAdapter {
     ctx: AdsAdapterContext,
     params: AdsEntityResultsParams,
   ): Promise<UnifiedEntityResults[]>;
+  /**
+   * Results of the whole ad account, one row per day. A day without delivery
+   * is absent. A platform that can't report by day leaves this out.
+   */
+  listDailyResults?(
+    ctx: AdsAdapterContext,
+    params: AdsInsightsParams,
+  ): Promise<UnifiedInsights[]>;
   getCampaignInsights(
     ctx: AdsAdapterContext,
     campaignId: string,
@@ -239,6 +263,8 @@ export interface IAdsAdapter {
     input: CreateAdSetInput,
   ): Promise<UnifiedAdSet>;
   listAds(ctx: AdsAdapterContext, adSetId?: string): Promise<UnifiedAd[]>;
+  /** Named ads with their creatives. An ad the platform no longer has is absent. */
+  listAdsByIds(ctx: AdsAdapterContext, adIds: string[]): Promise<UnifiedAd[]>;
   createAd(ctx: AdsAdapterContext, input: CreateAdInput): Promise<UnifiedAd>;
   getTopPerformers(
     ctx: AdsAdapterContext,

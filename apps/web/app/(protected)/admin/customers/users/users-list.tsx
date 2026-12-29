@@ -37,7 +37,12 @@ import UserStandingBadge from './user-standing-badge';
 
 const USER_SORT_KEYS = ['name', 'email', 'createdAt', 'lastActiveAt'];
 const ALL_STANDINGS = 'all';
-const STANDING_FILTERS = ['active', 'churned', 'banned'] as const;
+const STANDING_FILTERS = [
+  'active',
+  'churned',
+  'banned',
+  'deletionRequested',
+] as const;
 type StandingFilter = (typeof STANDING_FILTERS)[number];
 
 function readStandingFilter(value: string | null): StandingFilter | undefined {
@@ -48,6 +53,7 @@ export default function UsersList() {
   const queryClient = useQueryClient();
   const translate = useTranslations('pages.adminUsers');
   const translateStanding = useTranslations('pages.adminUsers.standing');
+  const translateTotal = useTranslations('ui.listTotals');
   const impersonateUser = useImpersonateUser();
   const searchParams = useSearchParams();
   const pathname = usePathname();
@@ -262,7 +268,7 @@ export default function UsersList() {
       <div className="mt-4">
         <AutoPagination
           showTotal
-          totalLabel={translate('totalLabel')}
+          totalLabel={translateTotal('users', { count: usersPage?.total ?? 0 })}
           totals={
             usersPage
               ? { totalDocs: usersPage.total, totalPages: usersPage.totalPages }

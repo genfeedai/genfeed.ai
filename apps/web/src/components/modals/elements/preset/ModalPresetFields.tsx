@@ -2,12 +2,13 @@
 
 import { ModelCategory } from '@genfeedai/contracts';
 import type { ModalPresetFieldsProps } from '@genfeedai/props/modals/modal.props';
-import { Checkbox } from '@ui/primitives/checkbox';
+import { FormCheckbox } from '@ui/primitives/checkbox.form';
 import FormControl from '@ui/primitives/field';
 import { FormRow } from '@ui/primitives/form';
-import { Input } from '@ui/primitives/input';
-import { SelectField } from '@ui/primitives/select';
-import { Textarea } from '@ui/primitives/textarea';
+import { FormInput } from '@ui/primitives/input.form';
+import { FormSelectField } from '@ui/primitives/select.form';
+import { FormTextarea } from '@ui/primitives/textarea.form';
+
 import { useTranslations } from 'next-intl';
 import TextareaLabelActions from '@/components/content/textarea-label-actions/TextareaLabelActions';
 
@@ -27,7 +28,7 @@ export default function ModalPresetFields({
   return (
     <>
       <FormControl label={t('label')}>
-        <Input
+        <FormInput
           type="text"
           name="label"
           control={control}
@@ -39,7 +40,7 @@ export default function ModalPresetFields({
       </FormControl>
 
       <FormControl label={t('key')} helpText={t('keyHelp')}>
-        <Input
+        <FormInput
           type="text"
           name="key"
           control={control}
@@ -51,7 +52,7 @@ export default function ModalPresetFields({
       </FormControl>
 
       <FormControl label={t('type')}>
-        <SelectField
+        <FormSelectField
           name="category"
           control={control}
           onChange={onChange}
@@ -67,7 +68,7 @@ export default function ModalPresetFields({
               {elementType}
             </option>
           ))}
-        </SelectField>
+        </FormSelectField>
       </FormControl>
 
       <FormControl
@@ -86,7 +87,7 @@ export default function ModalPresetFields({
           />
         }
       >
-        <Textarea
+        <FormTextarea
           name="description"
           control={control}
           onChange={onChange}
@@ -95,7 +96,7 @@ export default function ModalPresetFields({
         />
       </FormControl>
       <FormControl label={t('prompt')}>
-        <Textarea
+        <FormTextarea
           name="prompt"
           control={control}
           onChange={onChange}
@@ -126,7 +127,7 @@ export default function ModalPresetFields({
           ] as const
         ).map(([name, label, placeholder]) => (
           <FormControl key={name} label={label}>
-            <Input
+            <FormInput
               name={name}
               control={control}
               onChange={onChange}
@@ -136,7 +137,7 @@ export default function ModalPresetFields({
           </FormControl>
         ))}
         <FormControl label={t('duration')}>
-          <Input
+          <FormInput
             type="number"
             min={0.01}
             max={3600}
@@ -148,7 +149,7 @@ export default function ModalPresetFields({
           />
         </FormControl>
       </FormRow>
-      <Checkbox
+      <FormCheckbox
         name="isActive"
         label={t('active')}
         control={control}

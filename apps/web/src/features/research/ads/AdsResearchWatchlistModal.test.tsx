@@ -53,6 +53,17 @@ describe('AdsResearchWatchlistModal', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
+  it('aligns the title and description left beside the scan balance on phones', () => {
+    renderModal(scanStatus);
+    const descriptionId = screen
+      .getByRole('dialog')
+      .getAttribute('aria-describedby');
+    const header = document.getElementById(descriptionId ?? '')?.parentElement;
+
+    expect(header).toHaveClass('text-left');
+    expect(header).not.toHaveClass('text-center');
+  });
+
   it('closes from its one close button without a scan balance', () => {
     const { onOpenChange } = renderModal();
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));

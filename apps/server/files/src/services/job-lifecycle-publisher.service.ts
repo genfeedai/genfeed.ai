@@ -17,8 +17,6 @@ export class JobLifecyclePublisherService implements OnModuleInit {
 
   constructor(
     private readonly redisService: RedisService,
-    @InjectQueue(QUEUE_NAMES.TASK_PROCESSING)
-    private readonly taskQueue: Queue,
     @InjectQueue(QUEUE_NAMES.VIDEO_PROCESSING)
     private readonly videoQueue: Queue,
     @InjectQueue(QUEUE_NAMES.IMAGE_PROCESSING)
@@ -30,7 +28,6 @@ export class JobLifecyclePublisherService implements OnModuleInit {
   ) {}
 
   onModuleInit() {
-    this.setupQueueListeners(this.taskQueue, 'task');
     this.setupQueueListeners(this.videoQueue, 'video');
     this.setupQueueListeners(this.imageQueue, 'image');
     this.setupQueueListeners(this.fileQueue, 'file');

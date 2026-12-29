@@ -149,7 +149,7 @@ test.describe('Homepage: schedule and publish', () => {
       });
     }).toPass({ timeout: 15_000 });
 
-    await scene.getByRole('button', { name: 'Schedule' }).click();
+    await scene.getByRole('button', { exact: true, name: 'Schedule' }).click();
     await expect(scene).toHaveAttribute('data-phase', 'published');
     await expect(
       scene.locator('[data-testid="home-publish-channel"][data-live="true"]'),

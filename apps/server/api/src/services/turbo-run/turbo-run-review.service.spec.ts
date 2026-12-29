@@ -1,9 +1,15 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { TurboRunReviewService } from '@api/services/turbo-run/turbo-run-review.service';
 import { toPrismaTurboRunStatus } from '@api/services/turbo-run/turbo-run-status-prisma.mapper';
 import {
   ContentFormat,
   ReviewDecision,
+  ReviewRejectionReason,
   TargetExecutionState,
   TurboRunItemStatus,
   TurboRunStatus,
@@ -78,6 +84,35 @@ describe('TurboRunReviewService.getReviewInboxSummary', () => {
         }),
       }),
     );
+  });
+
+  describe('ready YouTube items', () => {
+    const readyIds = async () => {
+      turboRunItem.findMany.mockResolvedValue(
+        ['youtube', 'instagram'].map((platform) => ({
+          createdAt: new Date('2026-08-12T11:00:00.000Z'),
+          data: { format: ContentFormat.IMAGE, platform, postId: platform },
+          id: platform,
+          status: TurboRunItemStatus.COMPLETED,
+          turboRunId: 'run-1',
+        })),
+      );
+      const { recentItems } = await service.getReviewInboxSummary('org-1');
+      return recentItems.map((item) => item.id).sort();
+    };
+
+    it.each(OUTSIDE_CALLERS)('are left out for %s', async (_name, caller) => {
+      expect(await runWithActionOrigin(caller, readyIds)).toEqual([
+        'instagram',
+      ]);
+    });
+
+    it.each(IN_APP_CALLERS)('are listed for %s', async (_name, caller) => {
+      expect(await runWithActionOrigin(caller, readyIds)).toEqual([
+        'instagram',
+        'youtube',
+      ]);
+    });
   });
 
   it('counts ready items and returns the newest ready previews only', async () => {
@@ -188,6 +223,27 @@ describe('TurboRunReviewService.getTurboRuns', () => {
       brandId: 'brand-1',
       isDeleted: false,
       organizationId: 'org-1',
+    };
+    expect(turboRun.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where }),
+    );
+    expect(turboRun.count).toHaveBeenCalledWith({ where });
+  });
+
+  it('keeps only runs with a finished draft nobody decided on', async () => {
+    await service.getTurboRuns('org-1', { needsReview: true });
+
+    const where = {
+      isDeleted: false,
+      organizationId: 'org-1',
+      turboRunItems: {
+        some: {
+          isDeleted: false,
+          organizationId: 'org-1',
+          reviewDecision: null,
+          status: TurboRunItemStatus.COMPLETED,
+        },
+      },
     };
     expect(turboRun.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where }),
@@ -405,6 +461,46 @@ describe('TurboRunReviewService harness review feedback', () => {
       sourceType: 'turbo_run_item',
       userId: 'user-1',
     });
+  });
+
+  it('stores the picked refusal reason and passes it on with the note', async () => {
+    const record = createTurboRunRecord([
+      {
+        caption: 'We are thrilled to announce',
+        id: 'item-1',
+        status: TurboRunItemStatus.COMPLETED,
+      },
+    ]);
+    turboRun.findFirst.mockResolvedValue(record);
+
+    const summary = await service.rejectItems(
+      'run-1',
+      ['item-1'],
+      'org-1',
+      'Nobody talks like this',
+      'user-1',
+      undefined,
+      ReviewRejectionReason.OFF_VOICE,
+    );
+
+    expect(summary.items[0]).toMatchObject({
+      rejectionReason: 'off_voice',
+      reviewEvents: [
+        expect.objectContaining({
+          feedback: 'Nobody talks like this',
+          rejectionReason: 'off_voice',
+        }),
+      ],
+      reviewFeedback: 'Nobody talks like this',
+    });
+    expect(
+      harnessReviewFeedbackService.recordReviewDecision,
+    ).toHaveBeenCalledWith(
+      expect.objectContaining({
+        reason: 'Does not sound like the brand: Nobody talks like this',
+        rejectionReason: 'off_voice',
+      }),
+    );
   });
 
   it('feeds a request-changes item back to the harness profile', async () => {
@@ -724,6 +820,23 @@ describe('TurboRunReviewService assignment', () => {
       }),
     );
   });
+
+  it.each(OUTSIDE_CALLERS)(
+    'assigns no YouTube item for %s',
+    async (_name, caller) => {
+      const record = createTurboRunRecord();
+      turboRun.findFirst.mockResolvedValue({
+        ...record,
+        items: record.items.map((item) => ({ ...item, platform: 'youtube' })),
+      });
+      await expect(
+        runWithActionOrigin(caller, () =>
+          service.assignItem('run-1', 'item-1', 'user-1', 'org-1'),
+        ),
+      ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+      expect(turboRun.updateMany).not.toHaveBeenCalled();
+    },
+  );
 
   it('unassigns without changing the review decision', async () => {
     turboRun.findFirst.mockResolvedValue({

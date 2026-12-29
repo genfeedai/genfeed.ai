@@ -14,6 +14,17 @@ export {
   RETIRED_ARTICLE_COLUMNS,
   resolveArticleClientFields,
 } from './article-column-contract';
-export type { EnumFieldMeta, ModelFieldMeta } from './enum-field-map';
-export { getModelMeta, PRISMA_MODEL_METADATA } from './enum-field-map';
+export type {
+  BrandColumnKind,
+  EnumFieldMeta,
+  ModelFieldMeta,
+  RelationFieldMeta,
+} from './enum-field-map';
+export {
+  getModelMeta,
+  PRISMA_BRAND_COLUMNS,
+  PRISMA_MODEL_METADATA,
+  PRISMA_RELATION_METADATA,
+  PRISMA_TABLE_NAMES,
+} from './enum-field-map';
 export { toPrismaJson } from './to-prisma-json';

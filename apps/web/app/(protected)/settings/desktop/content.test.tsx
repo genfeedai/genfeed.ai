@@ -25,6 +25,10 @@ vi.mock('@/components/desktop/DesktopEditingToolsSettings', () => ({
   default: () => <section>Editing tools card</section>,
 }));
 
+vi.mock('@/components/desktop/DesktopCompanionSettings', () => ({
+  default: () => <section>Companion card</section>,
+}));
+
 describe('Desktop settings page', () => {
   beforeEach(() => {
     surface.value = 'web';
@@ -34,11 +38,13 @@ describe('Desktop settings page', () => {
     render(<DesktopContent />);
 
     expect(
-      screen.getByText(
-        'Workspace folders and editing tools are part of the Genfeed Desktop app.',
-      ),
+      screen.getByRole('heading', {
+        level: 2,
+        name: 'Workspace folders and editing tools are part of the Genfeed Desktop app.',
+      }),
     ).toBeVisible();
     expect(screen.queryByText('Workspace card')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
   });
 
   it('shows the workspace and the editing tools in the Desktop app', () => {
@@ -46,6 +52,7 @@ describe('Desktop settings page', () => {
     render(<DesktopContent />);
 
     expect(screen.getByText('Startup card')).toBeVisible();
+    expect(screen.getByText('Companion card')).toBeVisible();
     expect(screen.getByText('Workspace card')).toBeVisible();
     expect(screen.getByText('Editing tools card')).toBeVisible();
   });

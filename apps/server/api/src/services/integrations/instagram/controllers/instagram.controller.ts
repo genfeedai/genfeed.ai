@@ -99,7 +99,6 @@ export class InstagramController {
       });
     }
 
-    let reconnectCredentialId: string | undefined;
     if (createCredentialDto.credentialId) {
       const reconnectTarget = await this.credentialsService.resolveBrandAccount(
         {
@@ -117,8 +116,6 @@ export class InstagramController {
           title: 'Invalid payload',
         });
       }
-
-      reconnectCredentialId = reconnectTarget.id.toString();
     }
 
     const appId = this.configService.get('INSTAGRAM_APP_ID');
@@ -149,7 +146,7 @@ export class InstagramController {
         oauthToken: undefined,
         oauthTokenSecret: undefined,
       },
-      createCredentialDto.credentialId ?? reconnectCredentialId,
+      createCredentialDto.credentialId,
     );
 
     this.loggerService.log(`${url} - Generating OAuth URL`, {

@@ -10,7 +10,6 @@ import {
   isReplicateDestination,
   isReplicateVersionId,
   isTrainerKey,
-  isTrainingKey,
 } from '@api/collections/models/utils/model-key.util';
 import { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
 import {
@@ -142,7 +141,6 @@ export class CreditsGuard implements CanActivate {
     }
     return {
       ...creditsConfig,
-      isBodyModelIgnored: true,
       modelKey: request.textTaskModelKey,
     };
   }
@@ -253,7 +251,10 @@ export class CreditsGuard implements CanActivate {
         body = request.body as CreditsRequestBody;
       }
 
-      if (creditsConfig.isBodyModelIgnored) {
+      const hasDeclaredPrice =
+        creditsConfig.amount !== undefined ||
+        creditsConfig.modelKey !== undefined;
+      if (hasDeclaredPrice && !creditsConfig.isBodyModelPriced) {
         modelKey = undefined;
       }
 
@@ -338,109 +339,17 @@ export class CreditsGuard implements CanActivate {
             request.creditsConfig = updatedCreditsConfig;
           }
           // Continue to balance check below
-        } else if (isTrainingKey(modelKey)) {
-          // Trained model (genfeedai/<id>): use custom model cost
-          requiredCredits = await this.getCustomModelCost();
-          this.loggerService.debug(
-            'Credits guard: Trained model detected, applying custom model cost',
-            { modelKey, requiredCredits },
-          );
-
-          const updatedCreditsConfig = {
-            ...creditsConfig,
-            amount: requiredCredits,
-            modelKey,
-          };
-          if (modelSource === 'request body') {
-            request.creditsConfig = updatedCreditsConfig;
-          }
         } else {
-          // Resolve the database row before classifying slash-shaped keys as
-          // provider destinations. Known provider models (for example
-          // bytedance/seedance) carry live providerCostUsd pricing; only an
-          // unknown destination should use the custom-model fallback.
           const model = await this.modelsService.findOne({
             key: modelKey,
           });
 
-          if (model) {
-            resolvedModel = model;
-            // Model found in database - use database cost or dynamic pricing
-            this.loggerService.debug('Credits guard: Model found in database', {
-              cost: model.cost,
-              costPerUnit: model.costPerUnit,
-              databaseKey: model.key,
-              label: model.label,
-              minCost: model.minCost,
-              modelKey: normalized,
-              pricingType: model.pricingType,
-              providerCostUsd: model.providerCostUsd,
-            });
-
-            // If model label indicates training, override cost to flat training cost
-            if (model.label?.toLowerCase().includes('training')) {
-              requiredCredits = await this.getCustomModelCost();
-              this.loggerService.debug(
-                'Credits guard: Training model label detected, flat credits applied',
-                { label: model.label, modelKey: normalized, requiredCredits },
-              );
-            } else if (model.pricingType === 'per-token') {
-              // LLM admission remains a minimum; settlement bills the answering model's actual tokens.
-              requiredCredits = getMinimumTextCredits(model);
-            } else {
-              modelQuote = await this.modelCreditQuote.quoteSnapshotByKey(
-                modelKey,
-                {
-                  organizationId: user.organizationId,
-                  provider: model.provider,
-                  duration: pricingDuration || undefined,
-                  height: height || undefined,
-                  width: width || undefined,
-                  outputs,
-                  requests: (
-                    creditsConfig.source === ActivitySource.IMAGE_GENERATION
-                      ? isNativeImageBatch(modelKey, model.provider)
-                      : MODEL_OUTPUT_CAPABILITIES[modelKey]?.isBatchSupported
-                  )
-                    ? 1
-                    : outputs,
-                  ...(videoUpscalePricing
-                    ? {
-                        providerInput: videoUpscalePricing.providerInput,
-                        selectors: videoUpscalePricing.selectors,
-                      }
-                    : {
-                        selectors: this.readSelectedPricingDimensions(body),
-                      }),
-                },
-              );
-              requiredCredits = modelQuote.credits;
-            }
-          } else if (
-            isFalDestination(modelKey) ||
-            isReplicateDestination(modelKey) ||
-            isReplicateVersionId(modelKey)
+          if (
+            !model &&
+            !isFalDestination(modelKey) &&
+            !isReplicateDestination(modelKey) &&
+            !isReplicateVersionId(modelKey)
           ) {
-            if (creditsConfig.settlement === 'completion') {
-              await this.modelCreditQuote.quoteSnapshotByKey(modelKey, {
-                organizationId: user.organizationId,
-              });
-            }
-            // Legacy non-media custom/training tariffs retain their separate contract.
-            requiredCredits = await this.getCustomModelCost();
-            this.loggerService.warn(
-              'Credits guard: Model not found in database, using custom model cost fallback',
-              {
-                customCost: requiredCredits,
-                isFalDestination: isFalDestination(modelKey),
-                isReplicateDestination: isReplicateDestination(modelKey),
-                isReplicateVersionId: isReplicateVersionId(modelKey),
-                modelKey,
-                normalized,
-              },
-            );
-          } else {
-            // Model not found and not a Replicate destination
             this.loggerService.error('Credits guard: Model not found', {
               modelKey,
               normalized,
@@ -449,7 +358,43 @@ export class CreditsGuard implements CanActivate {
 
             throw new BadRequestException(`Unknown model: ${modelKey}`);
           }
+
+          resolvedModel = model;
+          if (model?.pricingType === 'per-token') {
+            // LLM admission remains a minimum; settlement bills the answering model's actual tokens.
+            requiredCredits = getMinimumTextCredits(model);
+          } else {
+            modelQuote = await this.modelCreditQuote.quoteSnapshotByKey(
+              modelKey,
+              {
+                organizationId: user.organizationId,
+                provider: model?.provider,
+                duration: pricingDuration || undefined,
+                height: height || undefined,
+                width: width || undefined,
+                outputs,
+                requests: (
+                  creditsConfig.source === ActivitySource.IMAGE_GENERATION
+                    ? isNativeImageBatch(modelKey, model?.provider)
+                    : MODEL_OUTPUT_CAPABILITIES[modelKey]?.isBatchSupported
+                )
+                  ? 1
+                  : outputs,
+                ...(videoUpscalePricing
+                  ? {
+                      providerInput: videoUpscalePricing.providerInput,
+                      selectors: videoUpscalePricing.selectors,
+                    }
+                  : {
+                      selectors: this.readSelectedPricingDimensions(body),
+                    }),
+              },
+            );
+            requiredCredits = modelQuote.credits;
+          }
         }
+      } else if (creditsConfig.amount !== undefined) {
+        requiredCredits = creditsConfig.amount;
       } else if (
         rawBody?.autoSelectModel === true ||
         rawAttributes?.autoSelectModel === true
@@ -461,8 +406,6 @@ export class CreditsGuard implements CanActivate {
         request.creditsConfig = { ...creditsConfig, amount: 0, deferred: true };
         creditsDeferred = true;
         requiredCredits = 0;
-      } else if (creditsConfig.amount !== undefined) {
-        requiredCredits = creditsConfig.amount;
       } else {
         this.loggerService.error(
           'Credits guard: No model in body, modelKey in decorator, or amount specified',
@@ -524,33 +467,9 @@ export class CreditsGuard implements CanActivate {
         );
       }
 
-      // Multiply credits by outputs for non-trained models (each output = separate API call)
-      // Trained models use num_outputs in single API call, so no multiplication needed
-      const keyForMultiplier = modelKey || creditsConfig.modelKey;
+      // Each output is its own provider call.
       if (!creditsDeferred && !modelQuote && outputs > 1) {
-        const shouldMultiply =
-          !keyForMultiplier || !isTrainingKey(keyForMultiplier);
-
-        if (shouldMultiply) {
-          requiredCredits *= outputs;
-          this.loggerService.debug(
-            'Credits guard: credits multiplied for batch generation',
-            {
-              modelKey: keyForMultiplier,
-              outputs,
-              requiredCredits,
-            },
-          );
-        } else {
-          this.loggerService.debug(
-            'Credits guard: trained model with num_outputs, no multiplication',
-            {
-              modelKey: keyForMultiplier,
-              outputs,
-              requiredCredits,
-            },
-          );
-        }
+        requiredCredits *= outputs;
       }
 
       if (!user.organizationId) {
@@ -837,14 +756,5 @@ export class CreditsGuard implements CanActivate {
       basePerThousand,
       Math.round((actualSteps / 1000) * basePerThousand),
     );
-  }
-
-  /**
-   * Get the cost for custom models
-   * @returns Custom model cost
-   */
-  private async getCustomModelCost(): Promise<number> {
-    return (await this.platformSettingsService.getFeatureSettings())
-      .customModelCreditsCost;
   }
 }

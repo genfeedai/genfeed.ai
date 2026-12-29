@@ -1,5 +1,7 @@
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { refreshWorkflowActor } from '@api/authorization/brand-access/workflow-actor.util';
+import { readStoredBrandLimit } from '@api/collections/workflow-executions/services/run-brand-limit.util';
+import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
 import type { WorkflowDocument } from '@api/collections/workflows/schemas/workflow.schema';
 import { WorkflowExecutionQueueService } from '@api/collections/workflows/services/workflow-execution-queue.service';
 import {
@@ -7,21 +9,27 @@ import {
   WorkflowExecutorService,
 } from '@api/collections/workflows/services/workflow-executor.service';
 import { reconcileSeededWorkflowBeforeScheduledRun } from '@api/collections/workflows/services/workflow-platform-seed-reconcile.util';
+import { retryConnectionAcquisition } from '@api/collections/workflows/utils/connection-acquisition-retry.util';
 import {
   computeNextRunAtOrThrow,
   isSchedulableTimezone,
 } from '@api/collections/workflows/utils/cron-schedule.util';
 import { retryAbortedTransaction } from '@api/collections/workflows/utils/serializable-retry.util';
 import { hasStoredWorkflowGenerationBrandSource } from '@api/collections/workflows/utils/workflow-generation-actor-admission.util';
-import { isCanonicalPlatformSeed } from '@api/collections/workflows/utils/workflow-platform-seed.util';
+import {
+  isCanonicalPlatformSeed,
+  isPlatformRunCopy,
+} from '@api/collections/workflows/utils/workflow-platform-seed.util';
 import {
   resolveScheduleInitiatingActor,
   toScheduleInitiatingActorWrite,
   type WorkflowSchedulePrincipal,
 } from '@api/collections/workflows/utils/workflow-schedule-actor.util';
 import { hydrateWorkflowDefinition } from '@api/collections/workflows/workflow-version-definition';
+import { readModuleAccessDenial } from '@api/common/organization-modules/module-access-denial.util';
 import { OrganizationModuleAccessService } from '@api/common/organization-modules/organization-module-access.service';
 import { runWithOrganizationModule } from '@api/common/organization-modules/organization-module-execution.context';
+import { assertScheduledAutomationAccess } from '@api/common/organization-modules/scheduled-module-access.util';
 import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { isCloudDeployment } from '@genfeedai/config';
@@ -33,7 +41,6 @@ import { Traced } from '@libs/tracing/traced';
 import {
   BadRequestException,
   ForbiddenException,
-  HttpException,
   Inject,
   Injectable,
   type OnModuleInit,
@@ -56,14 +63,42 @@ type SchedulableWorkflow = Pick<
  */
 type ScheduledRunAuthority =
   | { isHeld: false; userId: string }
-  | {
-      isHeld: true;
-      reason: 'actor-denied' | 'actor-missing' | 'platform-seed-invalid';
-    };
+  | { isHeld: true; reason: HoldReason; userId: string };
+
+/** Why a schedule was paused and what to do, after the workflow's name. */
+const PAUSED_SCHEDULE_REASONS = {
+  'actor-denied':
+    'the person or API key it runs for no longer has access to the workspace. Turn the schedule back on to run it as you: it stays off until you do.',
+  'actor-missing':
+    'it does not say who it runs for. Turn the schedule back on to run it as you: it stays off until you do.',
+  'brand-lost':
+    'the person it runs for lost access to a brand it uses. Get the brand back from an owner or admin, or save the workflow with your own brands. Then turn the schedule back on: it stays off until you do.',
+  'platform-seed-invalid':
+    'the workflow is no longer the one Genfeed set up. Turn the schedule back on to run it as you: it stays off until you do.',
+} as const;
+
+type HoldReason = keyof typeof PAUSED_SCHEDULE_REASONS;
+
+type PreparedScheduledRun = {
+  defaultInputValues: Record<string, unknown>;
+  organizationId: string;
+  userId: string;
+  workflowDocument: WorkflowDocument;
+};
+
+/** A fire that paused its schedule instead of running. */
+type HeldScheduledRun = {
+  heldBecause: HoldReason;
+  organizationId: string;
+  userId: string;
+  workflowId: string;
+  workflowLabel: string;
+  workflowVersionId: string | undefined;
+};
 
 type ScheduledRunWorkflow = {
   brandId: string | null;
-  currentVersion?: { contentHash?: string | null } | null;
+  currentVersion?: { contentHash?: string | null; graph?: unknown } | null;
   organizationId: string;
   platformSeedKey: string | null;
   scheduleInitiatingActor: Prisma.JsonValue | null;
@@ -107,6 +142,7 @@ export class WorkflowSchedulerService implements OnModuleInit {
     private readonly workflowExecutionQueueService: WorkflowExecutionQueueService,
     private readonly moduleAccess: OrganizationModuleAccessService,
     private readonly brandAccess: BrandAccessService,
+    private readonly workflowExecutionsService: WorkflowExecutionsService,
   ) {}
 
   async onModuleInit() {
@@ -233,30 +269,64 @@ export class WorkflowSchedulerService implements OnModuleInit {
     workflowId: string,
     scheduledFireJobId?: string,
   ): Promise<void> {
-    const workflow = await this.prisma.workflow.findFirst({
-      select: SCHEDULED_WORKFLOW_SELECT,
-      where: {
-        id: workflowId,
-        isDeleted: false,
-        isScheduleEnabled: true,
-        // Canonical workflow status is the lowercase enum value ('active');
-        // the column is a drifted String (see schema). Must match what
-        // createWorkflow / the executor persist, or scheduled rows never load.
-        status: WorkflowStatus.ACTIVE,
-      },
-    });
-
-    if (!workflow) {
-      this.logger.warn(
-        `Scheduled workflow ${workflowId} not found or inactive`,
-        'WorkflowSchedulerService',
-      );
-      await this.unscheduleWorkflow(workflowId);
+    const run = await retryConnectionAcquisition(() =>
+      this.prepareScheduledRun(workflowId),
+    );
+    if (!run) {
       return;
     }
+    if ('heldBecause' in run) {
+      await this.recordPausedSchedule(run, scheduledFireJobId);
+      return;
+    }
+    const { defaultInputValues, organizationId, userId, workflowDocument } =
+      run;
 
-    const wUserId = workflow.userId;
-    const wOrgId = workflow.organizationId;
+    const executePromise = runWithOrganizationModule(
+      { organizationId, moduleId: 'automation' },
+      () =>
+        this.workflowExecutorService.executeManualWorkflowDocument(
+          workflowDocument,
+          userId,
+          organizationId,
+          defaultInputValues,
+          {
+            scheduledFireJobId,
+            triggeredBy: 'schedule',
+          },
+          WorkflowExecutionTrigger.SCHEDULED,
+        ),
+    );
+
+    executePromise.catch((error) => {
+      this.logger.error(
+        `Scheduled execution failed for workflow ${workflowId}`,
+        error,
+        'WorkflowSchedulerService',
+      );
+    });
+
+    this.logger.log(
+      `Started scheduled execution for workflow ${workflowId}`,
+      'WorkflowSchedulerService',
+    );
+  }
+
+  /**
+   * Everything a fire does before dispatch. Null when it must not run. The
+   * execution count is the last write, so repeating this after a statement that
+   * never got a connection cannot count or start the fire twice.
+   */
+  private async prepareScheduledRun(
+    workflowId: string,
+  ): Promise<PreparedScheduledRun | HeldScheduledRun | null> {
+    const due = await this.loadDueWorkflow(workflowId);
+    if (!due) {
+      return null;
+    }
+
+    const wUserId = due.userId;
+    const wOrgId = due.organizationId;
 
     // Skip execution for systemic workflows (templates without user/org)
     if (!wUserId || !wOrgId) {
@@ -265,23 +335,34 @@ export class WorkflowSchedulerService implements OnModuleInit {
         'WorkflowSchedulerService',
       );
       await this.unscheduleWorkflow(workflowId);
-      return;
+      return null;
     }
 
     try {
-      await this.moduleAccess.assertAccess(wOrgId, 'automation');
+      await assertScheduledAutomationAccess(this.moduleAccess, wOrgId);
     } catch (error: unknown) {
-      if (error instanceof HttpException && error.getStatus() === 403) {
+      if (readModuleAccessDenial(error)) {
         this.logger.debug(
-          `Skipped scheduled workflow ${workflowId}: Automation access is disabled or requires a subscription`,
+          `Skipped scheduled workflow ${workflowId}: Automation is switched off or needs a subscription`,
           'WorkflowSchedulerService',
         );
-        return;
+        return null;
       }
       throw error;
     }
 
+    // The access check can wait for seconds, so act on the schedule as it is now:
+    // it may have been paused, edited or bound to another actor meanwhile.
+    const workflow = await this.loadDueWorkflow(workflowId);
+    if (!workflow) {
+      return null;
+    }
+
     await this.markCanonicalSeedBeforeRun(workflow);
+    if (isPlatformRunCopy(workflow)) {
+      await this.unscheduleWorkflow(workflowId);
+      return null;
+    }
     const authority = await this.resolveScheduledRunAuthority(workflow);
     if (authority.isHeld) {
       await this.holdScheduledWorkflow(
@@ -290,7 +371,14 @@ export class WorkflowSchedulerService implements OnModuleInit {
         authority.reason,
         workflow.platformSeedKey,
       );
-      return;
+      return {
+        heldBecause: authority.reason,
+        organizationId: wOrgId,
+        userId: authority.userId,
+        workflowId,
+        workflowLabel: workflow.label ?? 'Untitled workflow',
+        workflowVersionId: workflow.currentVersion?.id,
+      };
     }
 
     const workflowDocument = toWorkflowDocument(workflow);
@@ -314,7 +402,7 @@ export class WorkflowSchedulerService implements OnModuleInit {
         `Scheduled workflow ${workflowId} disabled because required input defaults are missing: ${missingRequiredInputs.join(', ')}`,
         'WorkflowSchedulerService',
       );
-      return;
+      return null;
     }
 
     // An aborted write rolled back, so repeating it cannot count the fire twice,
@@ -329,34 +417,39 @@ export class WorkflowSchedulerService implements OnModuleInit {
       }),
     );
 
-    const executePromise = runWithOrganizationModule(
-      { organizationId: wOrgId, moduleId: 'automation' },
-      () =>
-        this.workflowExecutorService.executeManualWorkflowDocument(
-          workflowDocument,
-          authority.userId,
-          wOrgId,
-          defaultInputValues,
-          {
-            scheduledFireJobId,
-            triggeredBy: 'schedule',
-          },
-          WorkflowExecutionTrigger.SCHEDULED,
-        ),
-    );
+    return {
+      defaultInputValues,
+      organizationId: wOrgId,
+      userId: authority.userId,
+      workflowDocument,
+    };
+  }
 
-    executePromise.catch((error) => {
-      this.logger.error(
-        `Scheduled execution failed for workflow ${workflowId}`,
-        error,
-        'WorkflowSchedulerService',
-      );
+  /** The workflow if its schedule is still live; otherwise its cron is dropped. */
+  private async loadDueWorkflow(workflowId: string) {
+    const workflow = await this.prisma.workflow.findFirst({
+      select: SCHEDULED_WORKFLOW_SELECT,
+      where: {
+        id: workflowId,
+        isDeleted: false,
+        isScheduleEnabled: true,
+        // Canonical workflow status is the lowercase enum value ('active');
+        // the column is a drifted String (see schema). Must match what
+        // createWorkflow / the executor persist, or scheduled rows never load.
+        status: WorkflowStatus.ACTIVE,
+      },
     });
 
-    this.logger.log(
-      `Started scheduled execution for workflow ${workflowId}`,
-      'WorkflowSchedulerService',
-    );
+    if (!workflow) {
+      this.logger.warn(
+        `Scheduled workflow ${workflowId} not found or inactive`,
+        'WorkflowSchedulerService',
+      );
+      await this.unscheduleWorkflow(workflowId);
+      return null;
+    }
+
+    return workflow;
   }
 
   /**
@@ -401,8 +494,10 @@ export class WorkflowSchedulerService implements OnModuleInit {
 
   /**
    * Cloud runs a scheduled workflow only as the actor bound when its schedule was saved, after
-   * re-reading that actor's live authority (membership, API key validity, brand access). The
-   * workflow creator is never substituted. Self-hosted single-tenant keeps running as the
+   * re-reading that actor's live authority (membership, API key validity, brand access). An
+   * actor who lost one of the brands the workflow was saved with holds it, the same as a paused
+   * run (#14732); a workflow saved without brands is held to the actor's own when the run is
+   * created. The workflow creator is never substituted. Self-hosted single-tenant keeps running as the
    * workflow owner. Anything other than a plain denial (a database outage) is rethrown to the
    * caller's handler, which logs it and leaves the schedule untouched for the next tick.
    */
@@ -418,12 +513,21 @@ export class WorkflowSchedulerService implements OnModuleInit {
       // workflow without an actor, so it is held like any other unbound schedule.
       return isCanonicalPlatformSeed(workflow)
         ? { isHeld: false, userId: workflow.userId }
-        : { isHeld: true, reason: 'platform-seed-invalid' };
+        : {
+            isHeld: true,
+            reason: 'platform-seed-invalid',
+            userId: workflow.userId,
+          };
     }
     const persisted = workflow.scheduleInitiatingActor ?? undefined;
+    const hold = (
+      reason: HoldReason,
+      userId = workflow.userId,
+    ): ScheduledRunAuthority => ({ isHeld: true, reason, userId });
     if (persisted === undefined) {
-      return { isHeld: true, reason: 'actor-missing' };
+      return hold('actor-missing');
     }
+    let userId: string | undefined;
     try {
       const actor = await refreshWorkflowActor(
         this.prisma,
@@ -432,15 +536,26 @@ export class WorkflowSchedulerService implements OnModuleInit {
         workflow.organizationId,
       );
       if (!actor) {
-        return { isHeld: true, reason: 'actor-missing' };
+        return hold('actor-missing');
       }
+      userId = actor.userId;
       if (workflow.brandId) {
         await this.brandAccess.assert(actor, workflow.brandId, this.prisma);
       }
-      return { isHeld: false, userId: actor.userId };
+      const limit = await this.brandAccess.memberBrandLimit(actor);
+      const savedWith =
+        readStoredBrandLimit(workflow.currentVersion?.graph)?.brandIds ?? [];
+      const hasLostBrand =
+        limit !== undefined &&
+        (limit.brandIds.length === 0 ||
+          savedWith.some((brandId) => !limit.brandIds.includes(brandId)));
+      return hasLostBrand
+        ? hold('brand-lost', userId)
+        : { isHeld: false, userId };
     } catch (error: unknown) {
       if (error instanceof ForbiddenException) {
-        return { isHeld: true, reason: 'actor-denied' };
+        // Known by now means a live member without the workflow's brand.
+        return userId ? hold('brand-lost', userId) : hold('actor-denied');
       }
       throw error;
     }
@@ -455,7 +570,7 @@ export class WorkflowSchedulerService implements OnModuleInit {
   private async holdScheduledWorkflow(
     workflowId: string,
     organizationId: string,
-    reason: 'actor-denied' | 'actor-missing' | 'platform-seed-invalid',
+    reason: HoldReason,
     platformSeedKey: string | null,
   ): Promise<void> {
     await this.prisma.workflow.update({
@@ -476,9 +591,43 @@ export class WorkflowSchedulerService implements OnModuleInit {
     );
   }
 
+  /**
+   * Leaves a failed run with the reason, so the pause shows in the workflow's
+   * run list and raises the usual failure alert. Once: the schedule is off.
+   */
+  private async recordPausedSchedule(
+    held: HeldScheduledRun,
+    scheduledFireJobId?: string,
+  ): Promise<void> {
+    const { organizationId, workflowId, workflowVersionId } = held;
+    if (!workflowVersionId) {
+      return;
+    }
+    const execution = await retryConnectionAcquisition(() =>
+      this.workflowExecutionsService.createExecution(
+        held.userId,
+        organizationId,
+        {
+          metadata: { scheduledFireJobId, triggeredBy: 'schedule' },
+          trigger: WorkflowExecutionTrigger.SCHEDULED,
+          workflowId,
+          workflowVersionId,
+        },
+      ),
+    );
+    await retryConnectionAcquisition(() =>
+      this.workflowExecutionsService.completeExecution(
+        execution.id,
+        organizationId,
+        `The schedule of “${held.workflowLabel}” was paused: ${PAUSED_SCHEDULE_REASONS[held.heldBecause]}`,
+        { isSchedulePause: true },
+      ),
+    );
+  }
+
   private describeHold(
     workflowId: string,
-    reason: 'actor-denied' | 'actor-missing' | 'platform-seed-invalid',
+    reason: HoldReason,
     platformSeedKey: string | null,
   ): string {
     switch (reason) {
@@ -486,6 +635,8 @@ export class WorkflowSchedulerService implements OnModuleInit {
         return `Scheduled workflow ${workflowId} held: no authenticated actor is bound to its schedule. Re-enable the schedule to bind it.`;
       case 'platform-seed-invalid':
         return `Scheduled workflow ${workflowId} held: it no longer matches its seeded platform template ${platformSeedKey ?? 'unknown'}, so it needs an authenticated actor. Re-enable the schedule to bind it.`;
+      case 'brand-lost':
+        return `Scheduled workflow ${workflowId} held: the actor bound to its schedule no longer has access to one of its brands.`;
       default:
         return `Scheduled workflow ${workflowId} held: the actor bound to its schedule no longer has access. Re-enable the schedule to bind it.`;
     }

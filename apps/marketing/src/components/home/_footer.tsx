@@ -51,7 +51,7 @@ export function getWebsiteSections(
         { href: '/developers', label: links.developerHub },
         { href: 'https://docs.genfeed.ai', label: links.docs },
         { href: '/mcp', label: links.mcp },
-        { href: '/agent', label: links.agent },
+        { href: '/agent', label: links.agent, opensAgentConnect: true },
         { href: '/self-hosted', label: links.selfHost },
         { href: '/claude', label: links.claude },
         { href: '/skills', label: links.skills },

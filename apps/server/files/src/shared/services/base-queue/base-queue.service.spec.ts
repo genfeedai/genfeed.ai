@@ -46,24 +46,11 @@ class TestQueueService extends BaseQueueService<TestJobData> {
       jobId,
     );
   }
-
-  addDelayedDownload(
-    data: TestJobData,
-    delayMs: number,
-  ): Promise<Job<TestJobData>> {
-    return this.addJobWithDelay(
-      JOB_TYPES.DOWNLOAD_FILE,
-      data,
-      delayMs,
-      'delayed-download',
-      data.fileId,
-    );
-  }
 }
 
 class UnconfiguredQueueService extends BaseQueueService<TestJobData> {
-  addUpload(data: TestJobData): Promise<Job<TestJobData>> {
-    return this.addJob(JOB_TYPES.UPLOAD_TO_S3, data, 'upload');
+  addUnconfigured(data: TestJobData): Promise<Job<TestJobData>> {
+    return this.addJob(JOB_TYPES.SPLIT_VIDEO, data, 'unconfigured');
   }
 }
 
@@ -190,12 +177,14 @@ describe('BaseQueueService', () => {
     });
 
     it('falls back to the default policy for an unconfigured job type', async () => {
-      await new UnconfiguredQueueService(queue, 'Unconfigured').addUpload({
-        fileId: 'file-2',
-      });
+      await new UnconfiguredQueueService(queue, 'Unconfigured').addUnconfigured(
+        {
+          fileId: 'file-2',
+        },
+      );
 
       expect(job(0)).toMatchObject({
-        name: JOB_TYPES.UPLOAD_TO_S3,
+        name: JOB_TYPES.SPLIT_VIDEO,
         opts: {
           attempts: DEFAULT_JOB_CONFIG.attempts,
           backoff: { delay: DEFAULT_JOB_CONFIG.delay, type: 'exponential' },
@@ -203,16 +192,6 @@ describe('BaseQueueService', () => {
         },
       });
     });
-  });
-
-  it('delays a job with an opaque id and the configured attempts', async () => {
-    await service.addDelayedDownload({ fileId: 'file-1' }, 5000);
-
-    expect(job(0)).toMatchObject({
-      opts: { attempts: 5, delay: 5000 },
-      state: 'delayed',
-    });
-    expect(job(0)?.id).toMatch(UUID);
   });
 
   it('finds a queued job by id', async () => {
@@ -226,12 +205,10 @@ describe('BaseQueueService', () => {
 
   it('counts jobs by state', async () => {
     await service.addDownload({ fileId: 'file-1' });
-    await service.addDelayedDownload({ fileId: 'file-2' }, 1000);
     seedFinished('done', 'completed', 0);
 
     await expect(service.getJobCounts()).resolves.toEqual({
       completed: 1,
-      delayed: 1,
       waiting: 1,
     });
   });

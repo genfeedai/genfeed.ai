@@ -92,35 +92,20 @@ vi.mock('@services/organization/users.service', () => ({
   },
 }));
 
-vi.mock('@ui/primitives/button', () => ({
-  Button: ({
-    children,
-    disabled,
-    label,
-    onClick,
-  }: {
-    children?: ReactNode;
-    disabled?: boolean;
-    label?: string;
-    onClick?: () => void;
-  }) => (
-    <button disabled={disabled} type="button" onClick={onClick}>
-      {label ?? children}
-    </button>
-  ),
-}));
-
 vi.mock('next/link', () => ({
   default: ({
     children,
+    className,
     href,
     onClick,
   }: {
     children: ReactNode;
+    className?: string;
     href: string;
     onClick?: (event: { preventDefault: () => void }) => void;
   }) => (
     <a
+      className={className}
       href={href}
       onClick={(event) => {
         onClick?.(event);
@@ -351,7 +336,7 @@ describe('SummaryContent behavior', () => {
     expect(assignMock).not.toHaveBeenCalled();
   });
 
-  it('shows the real subscription tier and credit balance when billing is enabled', async () => {
+  it('shows the real subscription tier, without a credit total, when billing is enabled', async () => {
     getInstallReadinessMock.mockResolvedValue(BILLING_READINESS);
     getBootstrapMock.mockResolvedValue({
       access: {
@@ -374,9 +359,25 @@ describe('SummaryContent behavior', () => {
     expect(await screen.findByText('Your plan')).toBeInTheDocument();
     expect(await screen.findByText('Scale')).toBeInTheDocument();
     expect(screen.getByText('Active')).toBeInTheDocument();
-    expect(screen.getByText('1,234')).toBeInTheDocument();
+    expect(screen.queryByText('1,234')).not.toBeInTheDocument();
     // The saved access choice (cloud) is flagged as current.
-    expect(screen.getByText('Current')).toBeInTheDocument();
+    const badge = screen.getByText('Current');
+    expect(badge).toBeInTheDocument();
+    // The badge sits above the button, so it never covers the label.
+    expect(badge).toHaveClass('bottom-full');
+  });
+
+  it('draws the API keys choice as a shared button', async () => {
+    getInstallReadinessMock.mockResolvedValue(BILLING_READINESS);
+
+    render(<SummaryContent />, { wrapper: queryClientWrapper() });
+
+    const apiKeysLink = await screen.findByRole('link', {
+      name: 'Add my own API keys',
+    });
+    expect(apiKeysLink).not.toHaveClass('rounded-full');
+    // The button fills the row on a phone, like the choice next to it.
+    expect(apiKeysLink.parentElement).toHaveClass('w-full');
   });
 
   it('says the plan is unavailable when billing cannot be read', async () => {
@@ -386,7 +387,7 @@ describe('SummaryContent behavior', () => {
     render(<SummaryContent />, { wrapper: queryClientWrapper() });
 
     expect(await screen.findByText('Your plan')).toBeInTheDocument();
-    expect(await screen.findAllByText('Unavailable')).toHaveLength(3);
+    expect(await screen.findAllByText('Unavailable')).toHaveLength(2);
     expect(
       screen.queryByText('No active subscription'),
     ).not.toBeInTheDocument();
@@ -400,7 +401,7 @@ describe('SummaryContent behavior', () => {
 
     expect(await screen.findByText('openai')).toBeInTheDocument();
     expect(screen.getByText('None detected')).toBeInTheDocument();
-    expect(screen.getAllByText('Checking...')).toHaveLength(3);
+    expect(screen.getAllByText('Checking...')).toHaveLength(2);
   });
 
   it('explains the default access and offers a handoff to cloud', async () => {

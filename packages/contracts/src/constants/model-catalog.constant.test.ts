@@ -8,6 +8,7 @@ import {
   SpeedTier,
 } from '..';
 import {
+  AGENT_CHAT_CAPABILITY,
   AGENT_CHAT_MODEL_KEYS,
   AGENT_CHAT_MODELS,
   DEFAULT_AGENT_CHAT_MODEL_KEY,
@@ -27,18 +28,34 @@ import {
 } from './lowest-cost-models.constant';
 import { MODEL_OUTPUT_CAPABILITIES } from './model-capabilities.constant';
 import {
-  AGENT_CHAT_CAPABILITY,
   getModelCatalogForDeployment,
   POST_ENHANCEMENT_CREDITS,
   UNIFIED_MODEL_CATALOG,
 } from './model-catalog.constant';
 import { MODEL_KEYS } from './model-keys.constant';
+import { MODEL_PROVIDER_ASSOCIATIONS } from './model-provider-offers.constant';
 
 const agentRows = UNIFIED_MODEL_CATALOG.filter((entry) =>
   entry.capabilities?.includes(AGENT_CHAT_CAPABILITY),
 );
 
 describe('UNIFIED_MODEL_CATALOG', () => {
+  it('offers the existing Replicate Kling 4.5 key under the fal catalog entry', () => {
+    const modelKey = MODEL_KEYS.FAL_KLING_V4_5_PREVIEW;
+    const executionModelKey = 'kwaivgi/kling-v4.5-preview';
+    expect(MODEL_PROVIDER_ASSOCIATIONS).toContainEqual({
+      modelKey,
+      executionModelKey,
+      provider: 'replicate',
+      endpoint: executionModelKey,
+    });
+    expect(
+      UNIFIED_MODEL_CATALOG.filter((row) =>
+        [modelKey, executionModelKey].includes(row.key),
+      ).map((row) => row.key),
+    ).toEqual([modelKey]);
+  });
+
   it('includes media and agent chat models with unique keys', () => {
     expect(UNIFIED_MODEL_CATALOG.length).toBeGreaterThan(50);
 
@@ -242,26 +259,29 @@ describe('UNIFIED_MODEL_CATALOG', () => {
     ).toBe(ModelLifecycle.LEGACY);
   });
 
-  it('keeps GPT Image 1.5 selectable as legacy and GPT Image 2 in the main list', () => {
-    const image15 = UNIFIED_MODEL_CATALOG.find(
-      (entry) => entry.key === MODEL_KEYS.REPLICATE_OPENAI_GPT_IMAGE_1_5,
-    );
-    const image2 = UNIFIED_MODEL_CATALOG.find(
-      (entry) => entry.key === MODEL_KEYS.REPLICATE_OPENAI_GPT_IMAGE_2,
-    );
-
-    expect(image15).toMatchObject({
-      isActive: true,
-      isPublic: true,
-      label: 'GPT Image 1.5',
-      lifecycle: ModelLifecycle.LEGACY,
-    });
-    expect(image2).toMatchObject({
-      isActive: true,
-      isPublic: true,
-      label: 'GPT Image 2',
-      lifecycle: ModelLifecycle.AVAILABLE,
-    });
+  it.each([
+    MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA,
+    MODEL_KEYS.REPLICATE_OPENAI_GPT_IMAGE_1_5,
+    MODEL_KEYS.REPLICATE_OPENAI_GPT_IMAGE_2,
+    MODEL_KEYS.FAL_GPT_IMAGE_2,
+  ])('keeps %s only for historical records', (key) => {
+    for (const production of [true, false]) {
+      expect(
+        getModelCatalogForDeployment(production).find((row) => row.key === key),
+      ).toMatchObject({
+        isActive: false,
+        isDefault: false,
+        isHighlighted: false,
+        isPublic: false,
+        lifecycle: ModelLifecycle.RETIRED,
+      });
+    }
+    expect(
+      MODEL_PROVIDER_ASSOCIATIONS.flatMap((route) => [
+        route.modelKey,
+        route.executionModelKey,
+      ]),
+    ).not.toContain(key);
   });
 
   it('activates GPT Image 2.5 Flare and Sunburst as curated Replicate image rows', () => {
@@ -504,7 +524,9 @@ describe('UNIFIED_MODEL_CATALOG', () => {
       category: ModelCategory.IMAGE,
       isActive: true,
       isPublic: true,
-      providerCostUsd: 0.01,
+      cost: 2,
+      pricingType: PricingType.PER_MEGAPIXEL,
+      providerCostUsd: 0.001,
     });
     expect(hailuoFast).toMatchObject({
       category: ModelCategory.VIDEO,
@@ -646,8 +668,8 @@ describe('UNIFIED_MODEL_CATALOG', () => {
     );
 
     expect(row).toMatchObject({
-      cost: 814,
-      costPerUnit: 163,
+      cost: 843,
+      costPerUnit: 169,
       defaultDuration: 5,
       endpoint: 'bytedance/seedance-2.6/text-to-video',
       hasEndFrame: true,
@@ -656,10 +678,10 @@ describe('UNIFIED_MODEL_CATALOG', () => {
       key: 'fal/bytedance/seedance-2.6/text-to-video',
       label: 'Seedance 2.6',
       maxReferences: 30,
-      minCost: 651,
+      minCost: 674,
       pricingType: 'per-second',
       provider: ModelProvider.FAL,
-      providerCostUsd: 0.48816,
+      providerCostUsd: 0.50544,
     });
     expect(row?.durations?.at(0)).toBe(4);
     expect(row?.durations?.at(-1)).toBe(30);
@@ -909,8 +931,6 @@ describe('model version lifecycle', () => {
   it('flags older media versions Legacy without a successor', () => {
     for (const key of [
       MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDREAM_4_5,
-      MODEL_KEYS.REPLICATE_GOOGLE_IMAGEN_3,
-      MODEL_KEYS.REPLICATE_GOOGLE_VEO_3,
       MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V2_1,
       MODEL_KEYS.REPLICATE_MINIMAX_HAILUO_2_3_FAST,
     ]) {
@@ -924,6 +944,8 @@ describe('model version lifecycle', () => {
   it('retires models the provider no longer serves', () => {
     for (const key of [
       MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V1_6_PRO,
+      MODEL_KEYS.REPLICATE_GOOGLE_IMAGEN_3,
+      MODEL_KEYS.REPLICATE_GOOGLE_VEO_3,
       MODEL_KEYS.REPLICATE_META_LLAMA_3_1_405B_INSTRUCT,
       MODEL_KEYS.REPLICATE_DEEPSEEK_AI_DEEPSEEK_R1,
       MODEL_KEYS.REPLICATE_GOOGLE_GEMINI_3_PRO,
@@ -958,7 +980,6 @@ describe('model version lifecycle', () => {
     for (const key of [
       MODEL_KEYS.FAL_SEEDANCE_2_0,
       MODEL_KEYS.FAL_ELEVEN_LABS_TTS,
-      MODEL_KEYS.FAL_GPT_IMAGE_2,
       MODEL_KEYS.FAL_RECRAFT_V4_PRO,
       MODEL_KEYS.FAL_KLING_VIDEO_V3_PRO,
       MODEL_KEYS.FAL_PIXVERSE_V6,

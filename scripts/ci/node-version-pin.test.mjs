@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -8,6 +9,9 @@ import { fileURLToPath } from 'node:url';
 // FROM, so the images take it as a build ARG and every builder feeds it in.
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const read = (file) => readFileSync(path.join(root, file), 'utf8');
+const { parse: parseYaml } = createRequire(
+  new URL('../../apps/server/api/package.json', import.meta.url),
+)('yaml');
 
 const NODE_DOCKERFILES = [
   'docker/Dockerfile.server',
@@ -93,4 +97,32 @@ test('the Node version change rebuilds the server image', () => {
   const inputs = JSON.parse(read('scripts/ci/server-image-inputs.json'));
   assert.ok(inputs.includes('.node-version'));
   assert.ok(inputs.includes('.github/actions/node-version/**'));
+});
+
+// The provider twins sit behind a CONNECT proxy, where a floating Node broke
+// healthy requests (nodejs/node#68144) that production's Node sends fine.
+test('the provider twins run on the pinned Node version', () => {
+  const [job] = Object.values(
+    parseYaml(read('.github/workflows/e2e-twins.yml')).jobs,
+  );
+  const pin = job.steps.find(
+    (step) => step.uses === './.github/actions/node-version',
+  );
+  const setup = job.steps.find(
+    (step) => step.uses === './.github/actions/setup-playwright-app',
+  );
+  assert.ok(pin?.id, 'the job must read .node-version');
+  assert.ok(job.steps.indexOf(pin) < job.steps.indexOf(setup));
+  assert.equal(
+    setup.with['node-version'],
+    `\${{ steps.${pin.id}.outputs.version }}`,
+  );
+
+  const action = parseYaml(
+    read('.github/actions/setup-playwright-app/action.yml'),
+  );
+  const toolchain = action.runs.steps.find(
+    (step) => step.uses === './.github/actions/setup-bun-env',
+  );
+  assert.equal(toolchain.with['node-version'], '${{ inputs.node-version }}');
 });

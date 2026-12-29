@@ -4,7 +4,6 @@ import { ElevenLabsSpeechBindingService } from '@api/collections/voices/services
 import { SpeechModelService } from '@api/collections/voices/services/speech-model.service';
 import { VoiceCreditsService } from '@api/collections/voices/services/voice-credits.service';
 import { VoiceGenerationService } from '@api/collections/voices/services/voice-generation.service';
-import { VoicePromptPreparationService } from '@api/collections/voices/services/voice-prompt-preparation.service';
 import { VoicesService } from '@api/collections/voices/services/voices.service';
 import { AGENT_RUNTIME_ACTION_IDS } from '@api/collections/workflows/services/agent-runtime-workflow-definitions';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
@@ -14,9 +13,8 @@ import { HeyGenService } from '@api/services/integrations/heygen/services/heygen
 import { HeyGenSpeechVoicesService } from '@api/services/integrations/heygen/services/heygen-speech-voices.service';
 import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
 import { RouterService } from '@api/services/router/router.service';
-import { SharedService } from '@api/shared/services/shared/shared.service';
+import { actionContractFor } from '@api/shared/testing/action-contract.fixture';
 import { ElevenLabsError } from '@elevenlabs/elevenlabs-js';
-import { getActionDefinition } from '@genfeedai/actions';
 import {
   ActivityKey,
   FileInputType,
@@ -29,7 +27,6 @@ import {
 } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
-import { compileActionContract } from '@genfeedai/workflows/engine';
 import { testId } from '@helpers/testing/test-id.helper';
 import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import {
@@ -38,6 +35,7 @@ import {
   HttpStatus,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import type { Mock } from 'vitest';
 
 describe('VoiceGenerationService', () => {
   const ingredientId = testId('ingredient');
@@ -91,7 +89,11 @@ describe('VoiceGenerationService', () => {
   let files: { uploadToS3: ReturnType<typeof vi.fn> };
   let router: { selectModel: ReturnType<typeof vi.fn> };
   let logger: MockLogger;
-  let shared: { createMediaDocuments: ReturnType<typeof vi.fn> };
+  let shared: {
+    createMediaDocuments: Mock<
+      (...input: unknown[]) => Promise<{ ingredientData: { id: string } }>
+    >;
+  };
   let credits: {
     assertOrganizationCanAfford: ReturnType<typeof vi.fn>;
     quoteSpeech: ReturnType<typeof vi.fn>;
@@ -121,10 +123,7 @@ describe('VoiceGenerationService', () => {
   let notifications: { publishBackgroundTaskUpdate: ReturnType<typeof vi.fn> };
   let service: VoiceGenerationService;
 
-  function build(
-    skillRuntime?: unknown,
-    savedVoiceModel?: string,
-  ): VoiceGenerationService {
+  function build(savedVoiceModel?: string): VoiceGenerationService {
     return new VoiceGenerationService(
       new ElevenLabsSpeechBindingService(
         accountVoices as unknown as ElevenLabsAccountVoicesService,
@@ -140,16 +139,24 @@ describe('VoiceGenerationService', () => {
         router as unknown as RouterService,
       ),
       logger,
-      shared as unknown as SharedService,
       credits as unknown as VoiceCreditsService,
+      {
+        createVoice: async (requester: unknown, documents: unknown) => {
+          const { ingredientData } = await shared.createMediaDocuments(
+            requester,
+            documents,
+          );
+          return { ingredientId: ingredientData.id, isNew: true };
+        },
+        resolveOwner: async (action: { ingredientId: string }) =>
+          action.ingredientId,
+        start: async () => true,
+      } as never,
       voices as unknown as VoicesService,
       workflowRunner as never,
       activities as never,
       activities as never,
       notifications as never,
-      skillRuntime
-        ? new VoicePromptPreparationService(skillRuntime as never)
-        : undefined,
     );
   }
 
@@ -590,76 +597,6 @@ describe('VoiceGenerationService', () => {
     });
   });
 
-  it('pins the selected skill version onto the voice job before enqueue', async () => {
-    const skillRuntime = {
-      collectAuthorizedPins: vi.fn().mockResolvedValue([
-        {
-          contentHash: 'hash-v1',
-          instructions: 'version one',
-          slug: 'narration',
-          versionId: 'sv-1',
-        },
-      ]),
-    };
-    const pinned = build(skillRuntime);
-    voices.findOne.mockResolvedValue({
-      id: ingredientId,
-      status: IngredientStatus.PROCESSING,
-    });
-
-    await pinned.generate(user, {
-      requestedSkillSlugs: ['narration'],
-      text: 'Hello',
-      voiceId: 'voice-1',
-    });
-
-    expect(skillRuntime.collectAuthorizedPins).toHaveBeenCalledWith(
-      expect.objectContaining({
-        brandId,
-        modality: 'audio',
-        requestedSkillSlugs: ['narration'],
-      }),
-    );
-    expect(workflowRunner.enqueueWorkflow).toHaveBeenCalledWith(
-      expect.objectContaining({
-        inputValues: expect.objectContaining({
-          brandId,
-          pinnedSkills: [expect.objectContaining({ versionId: 'sv-1' })],
-          requestedSkillSlugs: ['narration'],
-        }),
-      }),
-      expect.objectContaining({
-        dispatchClass: SystemWorkflowDispatchClass.INTERACTIVE,
-      }),
-    );
-
-    // The converter copies each input value onto the action node, so the
-    // skill-pinned job must pass the closed action contract.
-    const [{ inputValues }] = workflowRunner.enqueueWorkflow.mock.calls[0];
-    const action = getActionDefinition(
-      AGENT_RUNTIME_ACTION_IDS.VOICE_GENERATION,
-    );
-    const contract = compileActionContract(
-      AGENT_RUNTIME_ACTION_IDS.VOICE_GENERATION,
-      {
-        inputSchema: (action?.inputSchema ?? {}) as Readonly<
-          Record<string, unknown>
-        >,
-        outputSchema: (action?.outputSchema ?? {}) as Readonly<
-          Record<string, unknown>
-        >,
-      },
-    );
-    expect(() =>
-      contract.validateInput(inputValues, {
-        nodeId: 'execute',
-        runId: 'run',
-        workflowId: 'voice.generate',
-        workflowVersionId: 'v1',
-      }),
-    ).not.toThrow();
-  });
-
   it('re-enqueues an idempotent source-action retry with its accepted model', async () => {
     voices.findOne.mockResolvedValue({
       id: ingredientId,
@@ -773,31 +710,30 @@ describe('VoiceGenerationService', () => {
     );
   });
 
-  it('quotes the skill-rewritten text that is actually sent', async () => {
-    const skillRuntime = {
-      applyAuthorizedSkillPrompt: vi
-        .fn()
-        .mockResolvedValue('Hello there, friend'),
-    };
-    const withSkills = build(skillRuntime);
+  it('speaks only the script of a job that was queued with a skill', async () => {
     processingThenGenerated();
+    const job = queued({
+      brandId,
+      pinnedSkills: [
+        {
+          contentHash: 'hash-v1',
+          instructions: 'Speak like a calm narrator.',
+          slug: 'narration',
+          versionId: 'sv-1',
+        },
+      ],
+      requestedSkillSlugs: ['narration'],
+    });
 
-    await withSkills.executeQueuedGeneration(
-      queued({ requestedSkillSlugs: ['narration'] }),
+    actionContractFor(AGENT_RUNTIME_ACTION_IDS.VOICE_GENERATION).validateInput(
+      job,
     );
+    await service.executeQueuedGeneration(job);
 
     expect(credits.quoteSpeech).toHaveBeenCalledWith(
-      expect.objectContaining({ characters: 19 }),
+      expect.objectContaining({ characters: job.text.length }),
     );
-    expect(elevenLabs.generateAndUploadAudio).toHaveBeenCalledWith(
-      'voice-1',
-      'Hello there, friend',
-      ingredientId,
-      organizationId,
-      userId,
-      'personal-key',
-      { modelId: 'eleven_v4' },
-    );
+    expect(elevenLabs.generateAndUploadAudio.mock.calls[0]?.[1]).toBe(job.text);
   });
 
   describe('HeyGen Voice dispatch', () => {
@@ -1089,7 +1025,7 @@ describe('VoiceGenerationService', () => {
     it('quotes and runs the saved voice model, unless Auto is chosen', async () => {
       const saved = 'elevenlabs/eleven_v4';
       credits.quoteSpeech.mockResolvedValue(quote);
-      const withSaved = build(undefined, saved);
+      const withSaved = build(saved);
       const request = { text: 'Hello', voiceId: 'voice-1' };
 
       await withSaved.estimateSpeech({ organizationId }, request);
@@ -1186,17 +1122,18 @@ describe('VoiceGenerationService', () => {
         organizationId,
         'saved-voice-1',
       );
-      expect(voices.patchAll).toHaveBeenCalledWith(
-        { id: ingredientId, organizationId },
-        {
-          generationProvider: {
-            ...speechReceipt(elevenLabsPersonalBinding),
-            voice: {
-              externalVoiceId: 'voice-1',
-              internalVoiceId: 'saved-voice-1',
+      expect(voices.prisma.ingredient.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: {
+            generationProvider: {
+              ...speechReceipt(elevenLabsPersonalBinding),
+              voice: {
+                externalVoiceId: 'voice-1',
+                internalVoiceId: 'saved-voice-1',
+              },
             },
           },
-        },
+        }),
       );
       // The connected account pays ElevenLabs, not platform credits.
       expect(credits.assertOrganizationCanAfford).not.toHaveBeenCalled();

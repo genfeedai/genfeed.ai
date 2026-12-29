@@ -92,4 +92,22 @@ describe('handleWorkflowControlTool system workflow catalog', () => {
       /Unknown workflow control tool/,
     );
   });
+
+  it('reads a catalog workflow without the fields only the ChatGPT tool list uses', async () => {
+    const template = { description: 'Makes one', id: 'image-series' };
+    const inspectWorkflowTemplate = vi.fn().mockResolvedValue({
+      ...template,
+      effect: 'internal',
+      isDestructive: true,
+      isOpenWorld: true,
+    });
+
+    const result = await handleWorkflowControlTool(
+      { inspectWorkflowTemplate } as unknown as ClientService,
+      'inspect_workflow',
+      { workflowId: 'image-series' },
+    );
+
+    expect(result).toHaveProperty('structuredContent.data', template);
+  });
 });

@@ -13,7 +13,7 @@ import type { AgentGenerationEstimateService } from '@api/services/router/agent-
 import { resolveAgentGenerationDimensions } from '@genfeedai/contracts/constants';
 import { describe, expect, it, vi } from 'vitest';
 
-function build(credits = 2) {
+function build(credits = 2, lengthRefusal: unknown = null) {
   const estimate = vi
     .fn()
     .mockResolvedValue({ credits, isAvailable: true, modelKey: 'selected' });
@@ -22,6 +22,8 @@ function build(credits = 2) {
       estimateWithSnapshot: estimate,
     } as unknown as AgentGenerationEstimateService,
     {} as never,
+    {} as never,
+    { refusal: async () => lengthRefusal } as never,
   );
   const context: ToolExecutionContext = {
     organizationId: 'org-1',
@@ -66,6 +68,8 @@ describe('MCP approval selected-model pricing', () => {
         estimateWithSnapshot: estimate,
       } as unknown as AgentGenerationEstimateService,
       {} as never,
+      {} as never,
+      { refusal: async () => null } as never,
       { resolveApiKey } as unknown as ByokService,
     );
     const prepared = await service.prepare(
@@ -209,6 +213,23 @@ describe('MCP approval selected-model pricing', () => {
     expect(estimate).toHaveBeenCalledOnce();
   });
 
+  it('refuses a clip longer than any model makes without pricing it', async () => {
+    const { service, estimate, context } = build(2, {
+      creditsUsed: 0,
+      error: 'The longest single clip available is 45 seconds',
+      success: false,
+    });
+
+    await expect(
+      service.prepare(
+        'generate',
+        { type: 'video', duration: 60, prompt: 'A film' },
+        context,
+      ),
+    ).rejects.toThrow('The longest single clip available is 45 seconds');
+    expect(estimate).not.toHaveBeenCalled();
+  });
+
   it('names the input to change when a quote is unavailable', async () => {
     const { service, estimate, context } = build();
     estimate.mockResolvedValue({
@@ -272,6 +293,41 @@ describe('MCP approval selected-model pricing', () => {
     expect(auto).not.toHaveProperty('modelKey');
   });
 
+  it('routes a video on the words it speaks', async () => {
+    const { service, estimate, context } = build();
+    await service.quote(
+      'generate',
+      {
+        type: 'video',
+        prompt: 'A founder talks to the camera',
+        structuredPrompt: { speech: 'We built this in a week' },
+      },
+      context,
+    );
+    expect(estimate).toHaveBeenCalledWith(
+      expect.objectContaining({ speech: 'We built this in a week' }),
+    );
+  });
+
+  it('quotes what the conversation picked, knowing whether an image goes in', async () => {
+    const { service, estimate, context } = build();
+    const inThread = { ...context, threadId: 'thread-1' };
+    await service.quote(
+      'generate',
+      { type: 'image', prompt: 'A car' },
+      inThread,
+    );
+    await service.quote(
+      'generate',
+      { type: 'image', prompt: 'A car' },
+      { ...inThread, attachmentUrls: ['https://example.com/a.png'] },
+    );
+    expect(estimate.mock.calls.map(([request]) => request)).toMatchObject([
+      { hasImageInput: false, threadId: 'thread-1' },
+      { hasImageInput: true, threadId: 'thread-1' },
+    ]);
+  });
+
   it.each([
     { type: 'voice', model: 'voice' },
     { type: 'video', model: 'model', imageUrl: 'https://example.com/a' },
@@ -301,6 +357,8 @@ describe('avatar approval estimates', () => {
   const pricing = new McpApprovalPricingService(
     {} as never,
     {} as never,
+    {} as never,
+    { refusal: async () => null } as never,
     undefined,
     { quote } as never,
   );

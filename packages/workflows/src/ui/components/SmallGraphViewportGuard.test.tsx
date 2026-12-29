@@ -52,7 +52,7 @@ describe('SmallGraphViewportGuard', () => {
       duration: 180,
       maxZoom: 0.9,
       minZoom: 0.35,
-      padding: 0.24,
+      padding: '10%',
     });
   });
 

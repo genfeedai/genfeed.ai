@@ -24,6 +24,7 @@ import { formatShortDate } from '@genfeedai/helpers/formatting/date/short-date.h
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { BrandsService } from '@services/social/brands.service';
 import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
@@ -45,6 +46,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useBrandOsDirtyNavigation } from '@/features/brands/hooks/use-brand-os-dirty-navigation';
 import type { BrandOsSettingsCardProps } from '@/features/brands/props/brand-os-settings.props';
+import { UnsavedChanges } from '@/features/settings/components/UnsavedChanges';
 import { useUserRole } from '@/hooks/auth/use-user-role/use-user-role';
 import { useDebouncedCallback } from '@/hooks/utils/use-debounce/use-debounce';
 import BrandOsExportPanel from './BrandOsExportPanel';
@@ -59,7 +61,7 @@ const SHA256_DIGEST_PATTERN = /^sha256:[0-9a-f]{64}$/;
 const AUTO_SAVE_DELAY_MS = 1500;
 
 function errorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
+  return getJsonApiErrorMessage(error, fallback);
 }
 
 export default function BrandOsSettingsCard({
@@ -808,6 +810,7 @@ export default function BrandOsSettingsCard({
         </div>
       )}
       {dirty && <InlineMessage tone="muted">{t('unsaved')}</InlineMessage>}
+      <UnsavedChanges isDirty={dirty} />
     </>
   );
   const identityPreview = (

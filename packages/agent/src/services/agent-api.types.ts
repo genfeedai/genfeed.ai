@@ -1,4 +1,7 @@
-import type { ModelCategory } from '@genfeedai/contracts';
+import type {
+  ModelCategory,
+  ReviewRejectionReason,
+} from '@genfeedai/contracts';
 import type {
   AgentGenerationQuote,
   AgentGenerationQuoteRequest,
@@ -124,6 +127,12 @@ export interface WorkflowTriggerScope {
   threadId: string;
 }
 
+export interface TurboRunItemDecision {
+  action: 'approve' | 'reject';
+  feedback?: string;
+  rejectionReason?: ReviewRejectionReason;
+}
+
 export interface ManualReviewTurboRunPayload {
   brandId: string;
   items: Array<{
@@ -145,6 +154,7 @@ export interface PresignedUploadResponse {
     id: string;
     attributes: {
       publicUrl: string;
+      s3Key: string;
       uploadUrl: string;
     };
   };

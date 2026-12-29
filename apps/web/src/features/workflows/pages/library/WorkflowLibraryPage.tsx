@@ -20,7 +20,6 @@ import {
   StarOff,
   Trash2,
 } from 'lucide-react';
-import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { WorkflowScheduleDialog } from '@/features/workflows/components/schedule/WorkflowScheduleDialog';
@@ -28,9 +27,9 @@ import {
   isCanonicalSystemWorkflow,
   type WorkflowSummary,
 } from '@/features/workflows/services/workflow-api';
-import { useIsDesktopClient } from '@/hooks/ui/use-is-desktop-client/use-is-desktop-client';
 import WorkflowGallery from '../WorkflowGallery';
 import { workflowCollectionHeaderTabs } from '../workflow-library-tabs';
+import AddWorkflowDialog from './AddWorkflowDialog';
 import EmptyWorkflowState from './EmptyWorkflowState';
 import { useWorkflowLibraryHighlights } from './useWorkflowLibraryHighlights';
 import { useWorkflowLibraryPage } from './useWorkflowLibraryPage';
@@ -41,12 +40,10 @@ import {
 } from './workflow-library-sections';
 
 export default function WorkflowLibraryPage() {
-  const translate = useTranslations('common.automation.workflows');
+  const translate = useTranslations('pages.automation.workflows');
   const highlights = useWorkflowLibraryHighlights();
   const {
     href,
-    isConnected,
-    isCapable,
     workflows,
     isLoading,
     error,
@@ -71,7 +68,7 @@ export default function WorkflowLibraryPage() {
     onWorkflowUpdated: highlights.updateWorkflow,
     onWorkflowRemoved: highlights.removeWorkflow,
   });
-  const isDesktopShell = useIsDesktopClient();
+  const [isAddOpen, setIsAddOpen] = useState(false);
   const [schedulingWorkflowId, setSchedulingWorkflowId] = useState<
     string | null
   >(null);
@@ -88,7 +85,6 @@ export default function WorkflowLibraryPage() {
     !highlights.mostUsed.hasError &&
     highlights.favorites.items.length === 0 &&
     highlights.mostUsed.items.length === 0;
-  const isCloudStateVisible = isDesktopShell && isCapable && isConnected;
   const recentWorkflows =
     !error &&
     isRecentSectionVisible({
@@ -215,7 +211,6 @@ export default function WorkflowLibraryPage() {
     const isSystemWorkflow = isCanonicalSystemWorkflow(workflow);
 
     return {
-      isCloudStateVisible,
       isReadOnly,
       isSelected: selectedIds.has(workflow.id),
       isSystemWorkflow,
@@ -287,16 +282,12 @@ export default function WorkflowLibraryPage() {
       <div className="flex items-center gap-2">
         {isEmpty ? null : (
           <Button
-            asChild
+            icon={<Plus className="size-4" />}
+            label={translate('library.newWorkflow')}
+            onClick={() => setIsAddOpen(true)}
             size={ButtonSize.SM}
             variant={ButtonVariant.DEFAULT}
-            withWrapper={false}
-          >
-            <Link href={href(APP_ROUTES.AUTOMATION.WORKFLOWS_NEW)}>
-              <Plus className="size-4" />
-              {translate('library.newWorkflow')}
-            </Link>
-          </Button>
+          />
         )}
       </div>
     ),
@@ -319,10 +310,15 @@ export default function WorkflowLibraryPage() {
     </div>
   ) : null;
 
+  const addDialog = (
+    <AddWorkflowDialog isOpen={isAddOpen} onOpenChange={setIsAddOpen} />
+  );
+
   if (isEmpty) {
     return (
       <Container {...libraryChrome}>
-        <EmptyWorkflowState />
+        <EmptyWorkflowState onCreate={() => setIsAddOpen(true)} />
+        {addDialog}
       </Container>
     );
   }
@@ -416,6 +412,7 @@ export default function WorkflowLibraryPage() {
         ) : null}
       </div>
 
+      {addDialog}
       {schedulingWorkflowId ? (
         <WorkflowScheduleDialog
           isOpen

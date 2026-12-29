@@ -1,5 +1,11 @@
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { AgentStreamPublisherService } from '@api/services/agent-orchestrator/agent-stream-publisher.service';
+import {
+  AGENT_RUN_REPLY_EVENT,
+  type AgentRunReply,
+  type AgentRunReplyEvent,
+  type AgentRunReplyOption,
+} from '@api/services/agent-orchestrator/constants/agent-run-reply-event.constant';
 import type {
   AgentChatContext,
   AgentChatResult,
@@ -14,11 +20,18 @@ import {
 } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 
 const NON_PHASE_CHARS_PATTERN = /[^a-z_]/g;
 const UNSAFE_IDENTIFIER_CHARS_PATTERN = /[^a-zA-Z0-9_-]/g;
 const WHITESPACE_GROUPS_PATTERN = /(\s+)/;
+
+function readUiActions(metadata: Record<string, unknown>): AgentUiAction[] {
+  return Array.isArray(metadata.uiActions)
+    ? (metadata.uiActions as AgentUiAction[])
+    : [];
+}
 
 @Traced()
 @Injectable()
@@ -29,6 +42,7 @@ export class AgentStreamEffectsService {
     private readonly streamPublisher: AgentStreamPublisherService,
     private readonly loggerService: LoggerService,
     private readonly activityRecorder: ActivityRecorderService,
+    @Optional() private readonly events?: EventEmitter2,
   ) {}
 
   async publishTurnPhase(
@@ -232,6 +246,11 @@ export class AgentStreamEffectsService {
         { error },
       );
     }
+    this.announceReply(params.context, params.threadId, {
+      content: params.content,
+      kind: 'answered',
+      uiActions: readUiActions(params.completionMetadata),
+    });
   }
 
   async publishStreamDoneOnly(params: {
@@ -262,6 +281,11 @@ export class AgentStreamEffectsService {
         { error },
       );
     }
+    this.announceReply(params.context, params.threadId, {
+      content: params.content,
+      kind: 'answered',
+      uiActions: readUiActions(params.metadata),
+    });
   }
 
   /**
@@ -311,6 +335,11 @@ export class AgentStreamEffectsService {
         { error },
       );
     }
+    this.announceReply(params.context, params.threadId, {
+      content: params.result.message.content,
+      kind: 'answered',
+      uiActions: readUiActions(params.result.message.metadata),
+    });
   }
 
   async publishUiActionFailure(params: {
@@ -339,6 +368,10 @@ export class AgentStreamEffectsService {
         error,
       );
     }
+    this.announceReply(params.context, params.threadId, {
+      error: params.error,
+      kind: 'failed',
+    });
   }
 
   async publishStreamingToolStarted(params: {
@@ -463,6 +496,25 @@ export class AgentStreamEffectsService {
         { error },
       );
     }
+    this.announceInputRequest(params);
+  }
+
+  /** Tells listeners that a run now waits on an answer. */
+  announceInputRequest(params: {
+    context: AgentChatContext;
+    inputRequestId: string;
+    options?: AgentRunReplyOption[];
+    prompt: string;
+    threadId: string;
+    title: string;
+  }): void {
+    this.announceReply(params.context, params.threadId, {
+      kind: 'asked',
+      options: params.options ?? [],
+      prompt: params.prompt,
+      requestId: params.inputRequestId,
+      title: params.title,
+    });
   }
 
   async publishStreamingToolCompleted(params: {
@@ -555,6 +607,10 @@ export class AgentStreamEffectsService {
         error,
       );
     }
+    this.announceReply(params.context, params.threadId, {
+      error: params.error,
+      kind: 'failed',
+    });
   }
 
   async publishStreamCancelled(
@@ -584,6 +640,10 @@ export class AgentStreamEffectsService {
         { error },
       );
     }
+    this.announceReply(context, threadId, {
+      error: 'Agent run cancelled',
+      kind: 'failed',
+    });
   }
 
   async publishStreamErrorOnly(
@@ -601,7 +661,35 @@ export class AgentStreamEffectsService {
     } catch (publishError) {
       await this.recordFailureDeliveryError(context, threadId, publishError);
     }
+    this.announceReply(context, threadId, { error, kind: 'failed' });
   }
+
+  /** A listener can never fail or delay the run it hears about. */
+  private announceReply(
+    context: AgentChatContext,
+    threadId: string,
+    reply: AgentRunReply,
+  ): void {
+    if (!this.events || !context.executionId) {
+      return;
+    }
+    const event: AgentRunReplyEvent = {
+      ...reply,
+      organizationId: context.organizationId,
+      runId: context.executionId,
+      threadId,
+      userId: context.userId,
+    };
+    try {
+      this.events.emit(AGENT_RUN_REPLY_EVENT, event);
+    } catch (error) {
+      this.loggerService.warn(
+        `${this.constructorName} run reply listener failed`,
+        { error, runId: context.executionId },
+      );
+    }
+  }
+
   private async recordFailureDeliveryError(
     context: AgentChatContext,
     threadId: string,

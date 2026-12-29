@@ -3,7 +3,10 @@ import { WorkflowGenerationBillingService } from '@api/collections/credits/servi
 import { WorkflowFundingAdmissionClosedException } from '@api/exceptions/business-logic.exception';
 import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
 import { applyWorkflowOperationEvidence } from '@api/helpers/utils/credits/workflow-generation-evidence.util';
-import { workflowFundingFixture } from '@api/helpers/utils/credits/workflow-generation-funding.fixture';
+import {
+  settledMediaFunding,
+  workflowFundingFixture,
+} from '@api/helpers/utils/credits/workflow-generation-funding.fixture';
 import {
   CreditReservationStatus,
   WorkflowExecutionStatus,
@@ -375,5 +378,110 @@ describe('WorkflowGenerationBillingService recovery', () => {
       },
     });
     expect(state.execution.generationBilling).toEqual(plan);
+  });
+});
+
+describe('WorkflowGenerationBillingService resume after a credit shortfall', () => {
+  // The same run, with the lip-sync step that holds its own credits.
+  function stopped(phases?: ('completed' | 'unsubmitted')[]) {
+    const plan = settledMediaFunding(phases);
+    const manifest = {
+      ...plan.manifest,
+      selectedNodeIds: [...plan.manifest.selectedNodeIds, 'lip-sync'],
+    };
+    const state = fixture({
+      ...plan,
+      manifest,
+      manifestHash: quoteSnapshotHash(manifest),
+    });
+    state.setLive();
+    state.hold.status = CreditReservationStatus.SETTLED;
+    const admit = (nodeId: string) =>
+      state.service.admitNode(state.tx, 'execution-a', 'org-a', nodeId, 'new');
+    const submit = (operationId: string, fingerprint?: string) =>
+      state.service.recordSubmissionIntent(
+        state.tx,
+        'execution-a',
+        'org-a',
+        operationId,
+        fingerprint,
+        'new',
+      );
+    const resume = (isMember = true) =>
+      state.service.recordResume('execution-a', 'org-a', isMember);
+    return { ...state, admit, resume, submit };
+  }
+
+  it('lets a person start the unpaid step and keeps the paid media refused', async () => {
+    const state = stopped();
+    await expect(state.admit('lip-sync')).rejects.toBeInstanceOf(
+      WorkflowFundingAdmissionClosedException,
+    );
+
+    await state.resume();
+
+    await expect(state.admit('lip-sync')).resolves.toBeUndefined();
+    await expect(state.submit('lip-sync-operation')).resolves.toBeUndefined();
+    await expect(
+      state.service.renewAdmission('execution-a', 'org-a'),
+    ).resolves.toBeUndefined();
+    await expect(state.admit('video')).rejects.toBeInstanceOf(
+      WorkflowFundingAdmissionClosedException,
+    );
+    const { dispatch, operationId } =
+      state.execution.generationBilling.manifest.allocations[0];
+    await expect(
+      state.submit(operationId, dispatch.billableFingerprint),
+    ).rejects.toThrow();
+    // The clip is not held or charged again.
+    expect(state.credits.reserveCredits).not.toHaveBeenCalled();
+    expect(state.credits.settleReservation).not.toHaveBeenCalled();
+  });
+
+  it('takes the permission back when the run ends or a callback restarts it', async () => {
+    const ended = stopped();
+    await ended.resume();
+    await ended.service.closeExecution('execution-a', 'org-a');
+    await expect(ended.admit('lip-sync')).rejects.toBeInstanceOf(
+      WorkflowFundingAdmissionClosedException,
+    );
+
+    const restarted = stopped();
+    await restarted.resume();
+    await restarted.resume(false);
+    await expect(restarted.admit('lip-sync')).rejects.toBeInstanceOf(
+      WorkflowFundingAdmissionClosedException,
+    );
+  });
+
+  it('keeps a run closed when some of its media was never delivered', async () => {
+    const state = stopped(['completed', 'unsubmitted']);
+    await state.resume();
+    await expect(state.admit('lip-sync')).rejects.toBeInstanceOf(
+      WorkflowFundingAdmissionClosedException,
+    );
+  });
+});
+
+describe('WorkflowGenerationBillingService.assertRunAffordable', () => {
+  const { allocations } = workflowFundingFixture().manifest;
+  const check = (available: number, lipSyncCredits: number) => {
+    const state = fixture();
+    Object.assign(state.credits, {
+      getOrganizationCreditsBalance: async () => available,
+    });
+    return state.service.assertRunAffordable(
+      'org-a',
+      allocations,
+      lipSyncCredits,
+    );
+  };
+
+  it('counts the lip-sync after the media, and leaves other runs to their hold', async () => {
+    await expect(check(35.9, 30)).rejects.toMatchObject({
+      errorCode: 'INSUFFICIENT_CREDITS',
+    });
+    await expect(check(36, 30)).resolves.toBeUndefined();
+    await expect(check(0, 0)).resolves.toBeUndefined();
   });
 });

@@ -122,7 +122,8 @@ function capabilityCard(row: Record<string, unknown>): McpCard {
   )
     .filter((kind): kind is string => typeof kind === 'string')
     .map(words);
-  const maxLength = record(row.caption).maxLength;
+  const caption = record(row.caption);
+  const maxLength = caption.extendedMaxLength ?? caption.maxLength;
   return summaryCard(
     channelLabel(platform, text(row, 'label')),
     [

@@ -1,8 +1,9 @@
 import { SIGN_UP_OFFER, STARTER_PRICE } from '@data/app-links';
+import { IS_YOUTUBE_OUTLIERS_PAUSED } from '@genfeedai/contracts';
 /**
  * Content of the website's two LLM discovery files:
  * - `/llms.txt`      — compact index with links (spec: https://llmstxt.org),
- *   written to `public/` at build time by `scripts/generate-llms-txt.ts`.
+ *   served by `app/llms.txt/route.ts`.
  * - `/llms-full.txt` — comprehensive inline content, served by
  *   `app/llms-full.txt/route.ts` so its model list comes from the live public
  *   catalog (the same registry read as `/models`), never a hand-kept key list.
@@ -88,22 +89,26 @@ export const FREE_PUBLIC_TOOLS = [
   },
   {
     description:
-      'Turn one public YouTube video into a standard article, LinkedIn article, X article, or newsletter.',
+      'Upload one video and turn it into a standard article, LinkedIn article, X article, or newsletter.',
     path: '/tools/youtube-long-form',
-    title: 'YouTube to long-form text',
+    title: 'Video to article and newsletter',
   },
   {
     description:
-      'Extract a timestamped transcript from a public YouTube video, find three short-form clip opportunities, and render one preview free.',
+      'Upload a video, get a timestamped transcript, find three short-form clip opportunities, and render one preview free.',
     path: '/tools/youtube-clipper',
-    title: 'YouTube transcript to clips',
+    title: 'Video to transcript and clips',
   },
-  {
-    description:
-      "Paste a YouTube channel and see the videos that got 3x or more of that channel's usual views.",
-    path: '/tools/youtube-outliers',
-    title: 'YouTube outlier finder',
-  },
+  ...(IS_YOUTUBE_OUTLIERS_PAUSED
+    ? []
+    : [
+        {
+          description:
+            "Paste a YouTube channel and see the videos that got 3x or more of that channel's usual views.",
+          path: '/tools/youtube-outliers',
+          title: 'YouTube outlier finder',
+        },
+      ]),
 ] as const;
 
 function appendPublicSurfaces(lines: string[], isDetailed: boolean): void {

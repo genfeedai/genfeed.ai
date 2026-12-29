@@ -1,8 +1,18 @@
 import { createHash, randomUUID } from 'node:crypto';
+import type { IncomingHttpHeaders } from 'node:http';
+import { BetterAuthService } from '@api/auth/better-auth/better-auth.service';
 import type { AddEventLooksDto } from '@api/events/dto/add-event-looks.dto';
 import type { CreateEventCheckoutDto } from '@api/events/dto/create-event-checkout.dto';
 import type { FilmCheckoutDto } from '@api/events/dto/event-film.dto';
+import {
+  EVENT_BUYER_CUSTOMER_TYPE,
+  findEventBuyerCustomerId,
+} from '@api/events/event-buyer-customer.util';
 import { normalizeEventEmail } from '@api/events/event-email.util';
+import {
+  EventFilmDiscountService,
+  type FilmDiscount,
+} from '@api/events/event-film-discount.service';
 import { filmExtras } from '@api/events/event-film-pets';
 import { filmQuote } from '@api/events/event-film-pricing';
 import {
@@ -40,9 +50,6 @@ import {
   Injectable,
   ServiceUnavailableException,
 } from '@nestjs/common';
-
-/** Stripe customers and products made for event orders are told apart by this metadata. */
-const EVENT_BUYER_CUSTOMER_TYPE = 'event-buyer';
 
 function eventProductId(slug: EventSlug): string {
   return `event-${slug}-photos`;
@@ -102,12 +109,15 @@ export class EventCheckoutService {
     private readonly links: EventOrderLinkService,
     private readonly uploads: EventUploadsService,
     private readonly loggerService: LoggerService,
+    private readonly betterAuth: BetterAuthService,
+    private readonly discounts: EventFilmDiscountService,
   ) {}
 
   async createCheckout(
     slug: string,
     dto: CreateEventCheckoutDto,
     consent?: EventMetaConsent,
+    headers: IncomingHttpHeaders = {},
   ): Promise<{ url: string }> {
     const config = resolveEventConfig(slug);
     this.assertStripeConfigured();
@@ -158,6 +168,7 @@ export class EventCheckoutService {
       checkoutId: checkout.id,
       config,
       currency,
+      customerId: await this.resolveCustomerId(email, headers),
       email,
       locale,
       orderId,
@@ -176,6 +187,7 @@ export class EventCheckoutService {
   async addLooks(
     token: string,
     dto: AddEventLooksDto,
+    headers: IncomingHttpHeaders = {},
   ): Promise<{ url: string }> {
     this.assertStripeConfigured();
     // tenant-scope-ignore: event orders belong to no organization; the order is found by its private token hash.
@@ -215,6 +227,7 @@ export class EventCheckoutService {
       checkoutId: checkout.id,
       config,
       currency,
+      customerId: await this.resolveCustomerId(order.email, headers),
       email: order.email,
       locale,
       orderId: order.id,
@@ -229,6 +242,7 @@ export class EventCheckoutService {
     token: string,
     dto: FilmCheckoutDto,
     consent?: EventMetaConsent,
+    headers: IncomingHttpHeaders = {},
   ) {
     this.assertStripeConfigured();
     const now = new Date();
@@ -278,6 +292,14 @@ export class EventCheckoutService {
     });
     if (!lock.count) throw new ConflictException('Film checkout unavailable');
     try {
+      const customerId = await this.resolveCustomerId(order.email, headers);
+      const buyer = { email: order.email, slug: config.slug };
+      const discount = await this.discounts.find({
+        ...buyer,
+        amountCents,
+        currency,
+        sessionCustomerId: customerId,
+      });
       const previous = order.checkouts[0];
       if (previous?.stripeSessionId) {
         const sessions = this.stripeService.stripe.checkout.sessions;
@@ -285,8 +307,12 @@ export class EventCheckoutService {
         if (existing.status === 'complete')
           throw new ConflictException('Payment pending');
         if (existing.status === 'open') {
+          // A session stays with the buyer it was made for: a customer's page
+          // is never handed to a request that does not resolve that customer.
           if (
             existing.url &&
+            (existing.customer ?? undefined) === customerId &&
+            existing.metadata?.filmPromotion === discount?.promotionCodeId &&
             previous.filmTier === dto.tier &&
             previous.amountCents === amountCents &&
             previous.filmAddons.join() === addons.join()
@@ -315,24 +341,28 @@ export class EventCheckoutService {
         },
       });
       return {
-        url: await this.createSession({
-          config,
-          currency,
-          orderId,
-          checkoutId: checkout.id,
-          amountCents,
-          email: order.email,
-          locale: toEventLocale(order.locale),
-          photos: 0,
-          film: {
-            tier: dto.tier,
-            addons,
-            extras: filmExtras(film),
-            isAddition: Boolean(order.paidAt),
-          },
-          cancelUrl: url,
-          successUrl: `${url}?session_id={CHECKOUT_SESSION_ID}`,
-        }),
+        url: await this.discounts.redeem(discount, buyer, (applied) =>
+          this.createSession({
+            config,
+            currency,
+            orderId,
+            checkoutId: checkout.id,
+            amountCents,
+            customerId,
+            discount: applied,
+            email: order.email,
+            locale: toEventLocale(order.locale),
+            photos: 0,
+            film: {
+              tier: dto.tier,
+              addons,
+              extras: filmExtras(film),
+              isAddition: Boolean(order.paidAt),
+            },
+            cancelUrl: url,
+            successUrl: `${url}?session_id={CHECKOUT_SESSION_ID}`,
+          }),
+        ),
       };
     } finally {
       // sql-risk-audit: ignore bulk-write-tenant-review -- Release only this checkout lease.
@@ -349,6 +379,9 @@ export class EventCheckoutService {
     checkoutId: string;
     config: EventPageConfig;
     currency: EventCurrency;
+    /** Set only for a signed-in buyer; see `resolveCustomerId`. */
+    customerId: string | undefined;
+    discount?: FilmDiscount;
     email: string;
     /** The order's language, so Stripe's page reads like the page before it. */
     locale: EventLocale;
@@ -363,7 +396,7 @@ export class EventCheckoutService {
     };
     utm?: CreateEventCheckoutDto['attribution'];
   }): Promise<string> {
-    const { config, film } = input;
+    const { config, customerId, discount, film } = input;
     const products = film
       ? [
           ...(film.isAddition
@@ -382,19 +415,24 @@ export class EventCheckoutService {
           })),
         ]
       : [{ sku: 'photos', cents: input.amountCents, quantity: 1 }];
-    const customerId = await this.resolveCustomerId(input.email);
-    const promotionId =
-      film && customerId
-        ? await this.findFilmPromotionId(config.slug, customerId)
-        : undefined;
     const session = await this.stripeService.stripe.checkout.sessions.create({
-      // Stripe rejects a session that sets both fields.
-      ...(promotionId
-        ? { discounts: [{ promotion_code: promotionId }] }
+      // Stripe rejects a session that sets both fields. Film checkout has no
+      // code box, so public codes never reach it.
+      ...(discount
+        ? {
+            discounts: [
+              discount.couponId
+                ? { coupon: discount.couponId }
+                : { promotion_code: discount.promotionCodeId },
+            ],
+          }
         : { allow_promotion_codes: !film }),
+      ...(discount?.sessionExpiresAt
+        ? { expires_at: discount.sessionExpiresAt }
+        : {}),
       cancel_url: input.cancelUrl,
-      // One customer per buyer, so every purchase of an address sits on one
-      // record. Without one, Stripe makes a new guest customer each time.
+      // A signed-in buyer's purchases sit on one customer. Everyone else pays
+      // as a guest with the address they gave.
       ...(customerId
         ? { customer: customerId }
         : { customer_email: input.email }),
@@ -431,6 +469,12 @@ export class EventCheckoutService {
         ...(film
           ? { product: 'film', tier: film.tier, addons: film.addons.join(',') }
           : {}),
+        ...(discount
+          ? {
+              filmDiscount: discount.couponId ? 'coupon' : 'promotion_code',
+              filmPromotion: discount.promotionCodeId,
+            }
+          : {}),
         ...(input.utm?.utmSource ? { utmSource: input.utm.utmSource } : {}),
         ...(input.utm?.utmCampaign
           ? { utmCampaign: input.utm.utmCampaign }
@@ -457,24 +501,35 @@ export class EventCheckoutService {
   }
 
   /**
-   * The Stripe customer this buyer's purchases belong to: the user-level
-   * customer of a verified Genfeed account with this address, else the
-   * event-buyer customer for the address, made once. A lookup or create that
-   * fails never blocks checkout; Stripe then falls back to a guest customer.
+   * The Stripe customer of a signed-in buyer paying with their own verified
+   * address: the account's customer, else the event-buyer customer for the
+   * address, made once. A typed address is not proof of who is paying, and a
+   * customer carries saved details and private discounts, so anyone else gets
+   * none. A lookup or create that fails never blocks checkout; Stripe then
+   * falls back to a guest customer.
    */
-  private async resolveCustomerId(email: string): Promise<string | undefined> {
+  private async resolveCustomerId(
+    email: string,
+    headers: IncomingHttpHeaders,
+  ): Promise<string | undefined> {
     try {
-      // tenant-scope-ignore: users belong to no organization; the account is found by the verified buyer address.
+      const userId = await this.betterAuth.readSessionUserId(headers);
+      if (!userId) {
+        return undefined;
+      }
+      // tenant-scope-ignore: users belong to no organization; the account is the signed-in one.
       const user = await this.prisma.user.findFirst({
-        select: { stripeCustomerId: true },
-        where: {
-          email: { equals: email, mode: 'insensitive' },
-          emailVerified: true,
-          stripeCustomerId: { not: null },
-        },
+        select: { email: true, stripeCustomerId: true },
+        where: { emailVerified: true, id: userId, isDeleted: false },
       });
+      if (
+        !user?.email ||
+        normalizeEventEmail(user.email) !== normalizeEventEmail(email)
+      ) {
+        return undefined;
+      }
       const { customers } = this.stripeService.stripe;
-      if (user?.stripeCustomerId) {
+      if (user.stripeCustomerId) {
         const existing = await customers
           .retrieve(user.stripeCustomerId)
           .catch(() => null);
@@ -483,13 +538,9 @@ export class EventCheckoutService {
         }
       }
 
-      const escaped = email.replaceAll('\\', '\\\\').replaceAll("'", "\\'");
-      const found = await customers.search({
-        limit: 1,
-        query: `email:'${escaped}' AND metadata['type']:'${EVENT_BUYER_CUSTOMER_TYPE}'`,
-      });
-      if (found.data[0]) {
-        return found.data[0].id;
+      const found = await findEventBuyerCustomerId(customers, email);
+      if (found) {
+        return found;
       }
       const created = await customers.create(
         { email, metadata: { type: EVENT_BUYER_CUSTOMER_TYPE } },
@@ -501,31 +552,6 @@ export class EventCheckoutService {
       return created.id;
     } catch (error: unknown) {
       this.loggerService.warn('Event buyer customer lookup failed', {
-        message: error instanceof Error ? error.message : String(error),
-      });
-      return undefined;
-    }
-  }
-
-  /**
-   * A film discount issued to this one customer, applied for them. Film
-   * checkout has no code box, so public codes never reach it. The code must
-   * name the event in its metadata: a customer's other codes are not for films.
-   * A failed lookup leaves the film at full price.
-   */
-  private async findFilmPromotionId(
-    slug: EventSlug,
-    customerId: string,
-  ): Promise<string | undefined> {
-    try {
-      const codes = await this.stripeService.stripe.promotionCodes.list({
-        active: true,
-        customer: customerId,
-        limit: 100,
-      });
-      return codes.data.find((code) => code.metadata?.filmEvent === slug)?.id;
-    } catch (error: unknown) {
-      this.loggerService.warn('Event film promotion lookup failed', {
         message: error instanceof Error ? error.message : String(error),
       });
       return undefined;

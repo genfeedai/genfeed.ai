@@ -3,9 +3,19 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import IngredientSound from '@/features/ingredients/components/ingredients/sound/IngredientSound';
 
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
+  return { useTranslations: translateFromCatalog };
+});
+
 vi.mock('@ui/media-player/MediaPlayer', () => ({
-  default: ({ src }: { src?: string }) => (
-    <button type="button" data-testid="shared-audio-player" data-url={src}>
+  default: ({ label, src }: { label: string; src?: string }) => (
+    <button
+      aria-label={label}
+      type="button"
+      data-testid="shared-audio-player"
+      data-url={src}
+    >
       Play preview
     </button>
   ),
@@ -47,6 +57,21 @@ describe('IngredientSound', () => {
     expect(player).toHaveAttribute('data-url', 'https://example.com/sound.mp3');
     fireEvent.click(player);
     expect(setIngredients).not.toHaveBeenCalled();
+  });
+
+  it('names an unnamed sound "Untitled asset" instead of its ID', () => {
+    render(
+      <IngredientSound
+        ingredients={[{ id: 'sound-2' } as IIngredient]}
+        setIngredients={setIngredients}
+      />,
+    );
+    expect(
+      screen.getByRole('heading', { name: 'Untitled asset' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Untitled asset' }),
+    ).toBeInTheDocument();
   });
 
   it('should apply correct styles and classes', () => {

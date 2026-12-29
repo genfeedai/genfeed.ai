@@ -17,7 +17,6 @@ interface UseSocialIntelligenceOptions extends ListeningInboxScope {
 }
 
 interface UseSocialIntelligenceResult {
-  errorMessage: string | null;
   isReviewing: boolean;
   items: ISocialIntelligenceTopicBundle[];
   partialReason: string | null;
@@ -160,7 +159,6 @@ export function useSocialIntelligence({
   );
 
   return {
-    errorMessage: query.error instanceof Error ? query.error.message : null,
     isReviewing: reviewMutation.isPending,
     items,
     partialReason,

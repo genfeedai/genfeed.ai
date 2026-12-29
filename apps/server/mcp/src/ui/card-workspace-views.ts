@@ -8,6 +8,8 @@ import {
   fact,
   formatAmount,
   list,
+  modelFact,
+  percentMetric,
   record,
   rows,
   single,
@@ -28,22 +30,14 @@ export function buildBrandCompletenessView(
   data: Record<string, unknown>,
 ): McpCardView {
   const missing = list(data.incompleteFieldKeys).map(fieldLabel);
-  const score = data.overallScore;
   return single(
     'Brand profile',
     summaryCard('Brand profile', chips('Still missing', missing), {
       description: missing.length ? '' : 'Nothing is missing.',
       id: 'brand-completeness',
-      metrics:
-        typeof score === 'number' && Number.isFinite(score)
-          ? [
-              {
-                isPrimary: true,
-                label: 'Complete',
-                value: `${Math.round(score)}%`,
-              },
-            ]
-          : [],
+      metrics: percentMetric('Complete', data.overallScore, {
+        isPrimary: true,
+      }),
     }),
   );
 }
@@ -54,6 +48,7 @@ export function buildBrandContextView(
 ): McpCardView {
   const identity = record(record(data.layers).identity);
   const layers = rows(data.layerStatus);
+  const model = record(data.model);
   const named = (isEmpty: boolean) =>
     layers
       .filter((layer) => (layer.isEmpty === true) === isEmpty)
@@ -72,7 +67,12 @@ export function buildBrandContextView(
             .map((skill) => text(skill, 'name'))
             .filter(Boolean),
         ),
-        ...fact('Model', text(record(data.model), 'label')),
+        ...modelFact(
+          'Model',
+          text(model, 'label')
+            ? [{ key: text(model, 'key'), label: text(model, 'label') }]
+            : [],
+        ),
       ],
       {
         description: text(identity, 'description').slice(0, 4000),

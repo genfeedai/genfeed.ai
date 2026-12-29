@@ -11,6 +11,7 @@ import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
 import { CONTENT_ICON_CLASS } from '@ui-constants/shell-chrome.constant';
 import { Pause, Play } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import type { MouseEvent } from 'react';
 
 function renderLegacyPlaybackControl({
@@ -60,9 +61,10 @@ export default function ListRowSound({
   subtitle,
   title,
 }: ListRowSoundProps) {
+  const translate = useTranslations('ui.assetLabel');
   const metadata = ingredient?.metadata as IMetadata | undefined;
   const resolvedTitle =
-    title ?? metadata?.label ?? ingredient?.id ?? `Sound ${index ?? 0}`;
+    title ?? (metadata?.label?.trim() || translate('untitled'));
   const resolvedSubtitle = subtitle ?? metadata?.description;
   const resolvedProvider = providerLabel ?? ingredient?.provider;
   const resolvedPlaybackControl =
@@ -153,7 +155,7 @@ export default function ListRowSound({
         </Button>
 
         {actions ? (
-          <div className="col-start-2 flex min-h-11 shrink-0 items-center justify-start gap-2 lg:col-start-3 lg:min-h-0 lg:justify-end">
+          <div className="col-start-2 flex min-h-11 min-w-0 flex-wrap items-center justify-start gap-2 lg:col-start-3 lg:min-h-0 lg:shrink-0 lg:flex-nowrap lg:justify-end">
             {actions}
           </div>
         ) : null}

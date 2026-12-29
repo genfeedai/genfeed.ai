@@ -5,6 +5,7 @@ import {
   mockBrandsData,
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
+import { brandPath, openMainMenu, orgPath } from '../../utils/app-chrome';
 
 /**
  * E2E Tests for Mobile Responsive Design
@@ -93,6 +94,39 @@ test.describe('Mobile Responsive', () => {
     });
   });
 
+  test.describe('Mobile Search', () => {
+    test('opens pages from Search with the menu closed or open', async ({
+      authenticatedPage: page,
+    }) => {
+      await page.setViewportSize({ height: 844, width: 390 });
+      await page.goto(APP_ROUTES.WORKSPACE.OVERVIEW);
+      const menuButton = page.getByRole('button', {
+        name: 'Open navigation menu',
+      });
+      await expect(menuButton).toBeVisible();
+
+      const searchField = page.getByPlaceholder(/search/i).last();
+      await expect(async () => {
+        await page.keyboard.press('ControlOrMeta+k');
+        await expect(searchField).toBeFocused({ timeout: 2_000 });
+      }).toPass();
+      await page.keyboard.type('Go to Library');
+      await page.getByText('Go to Library', { exact: true }).click();
+      await expect(page).toHaveURL(/\/library/);
+
+      await menuButton.click();
+      const menu = page.getByRole('dialog', { name: 'Navigation' });
+      // The Library menu takes the place of the main menu, where Search is.
+      await openMainMenu(menu);
+      await menu.getByRole('button', { name: 'Open command palette' }).click();
+      await expect(searchField).toBeFocused();
+      await page.keyboard.type('Go to Analytics');
+      await page.getByText('Go to Analytics', { exact: true }).click();
+      await expect(page).toHaveURL(/\/analytics/);
+      await expect(menu).toBeHidden();
+    });
+  });
+
   test.describe('Mobile Layout', () => {
     test('should show mobile-friendly studio layout', async ({
       authenticatedPage,
@@ -144,7 +178,7 @@ test.describe('Mobile Responsive', () => {
 
       await expect(authenticatedPage).toHaveURL(/brands/);
       await expect(
-        authenticatedPage.locator('main, [data-testid="main-content"]'),
+        authenticatedPage.getByTestId('settings-modal-page'),
       ).toBeVisible();
     });
 
@@ -154,14 +188,63 @@ test.describe('Mobile Responsive', () => {
         width: 390,
       });
 
-      await authenticatedPage.goto(APP_ROUTES.SETTINGS.ROOT);
+      await authenticatedPage.goto(APP_ROUTES.SETTINGS.GENERAL);
       await authenticatedPage.waitForLoadState('domcontentloaded');
 
       await expect(authenticatedPage).toHaveURL(/settings/);
       await expect(
-        authenticatedPage.locator('main, [data-testid="main-content"]'),
+        authenticatedPage.getByTestId('settings-modal-page'),
       ).toBeVisible();
     });
+  });
+
+  test.describe('Mobile Page Height', () => {
+    for (const path of [
+      brandPath(APP_ROUTES.PUBLISHING.CALENDAR),
+      brandPath(APP_ROUTES.AUTOMATION.WORKFLOWS),
+      brandPath(APP_ROUTES.MESSAGES.ROOT),
+      brandPath(APP_ROUTES.MESSAGES.REPLIES),
+      brandPath(APP_ROUTES.MESSAGES.OUTREACH),
+      brandPath(APP_ROUTES.MESSAGES.REPLY_DRIP),
+      brandPath(APP_ROUTES.WORKSPACE.TASKS),
+      brandPath(APP_ROUTES.LIBRARY.AVATAR_TWIN),
+      orgPath(APP_ROUTES.AGENT.NEW),
+      orgPath(APP_ROUTES.MESSAGES.ROOT),
+      orgPath(APP_ROUTES.WORKSPACE.TASKS),
+    ]) {
+      test(`${path} ends at the bottom of the screen`, async ({
+        authenticatedPage,
+      }) => {
+        await authenticatedPage.setViewportSize({ height: 844, width: 390 });
+        await authenticatedPage.goto(path);
+
+        const regions = authenticatedPage.getByTestId(
+          'workspace-shell-regions',
+        );
+        await expect(regions).toBeVisible({ timeout: 60_000 });
+        // The page header fills in after the shell, and it is what used to push
+        // the page down: measure once the title is there.
+        if (path !== orgPath(APP_ROUTES.AGENT.NEW)) {
+          await expect(
+            authenticatedPage.getByRole('heading', { level: 1 }).first(),
+          ).toBeVisible({ timeout: 60_000 });
+        }
+
+        await expect
+          .poll(() =>
+            regions.evaluate((element) =>
+              Math.round(element.getBoundingClientRect().bottom),
+            ),
+          )
+          .toBe(844);
+        // One scroller: the document itself has nothing left to scroll.
+        expect(
+          await authenticatedPage.evaluate(
+            () => document.documentElement.scrollHeight,
+          ),
+        ).toBe(844);
+      });
+    }
   });
 
   test.describe('Touch Interactions', () => {
@@ -178,9 +261,7 @@ test.describe('Mobile Responsive', () => {
 
       // Tap on navigation links to verify touch works
       const navLinks = authenticatedPage.locator(
-        'a[href*="/playground"],' +
-          ' a[href*="/analytics"],' +
-          ' a[href*="/settings/brands"]',
+        'a[href*="/playground"], a[href*="/analytics"]',
       );
 
       const firstLink = navLinks.first();

@@ -199,7 +199,7 @@ export const AGENT_CLIENTS_COPY_FR: AgentClientsCopy = {
       'Connectez votre agent à votre espace de travail Genfeed.',
     othersTitle: 'Utilisez Genfeed avec d’autres agents IA',
     platformsDescription: (name) =>
-      `${name} rédige et programme pour chaque canal que vous connectez dans Genfeed, et publie avec votre accord.`,
+      `${name} rédige et programme pour les canaux que vous connectez dans Genfeed, et publie avec votre accord. YouTube est disponible uniquement dans l’application Genfeed.`,
     platformsTitle: (name) =>
       `Sur quelles plateformes ${name} peut-il publier ?`,
     signUp: 'Commencer à créer',
@@ -341,7 +341,7 @@ export const AGENT_CLIENTS_COPY_FR: AgentClientsCopy = {
       'Rédige trois posts LinkedIn à partir de mon dernier article de blog et garde-les en relecture.',
       'Génère une vidéo produit verticale pour TikTok et programme-la pour vendredi à 9 h.',
       'Montre les posts les plus performants de la semaine dernière sur mes canaux connectés.',
-      'Transforme cette transcription de podcast en thread X et en script YouTube Shorts.',
+      'Transforme cette transcription de podcast en thread X et en script TikTok.',
     ],
     faq: {
       apiKey: (name) =>
@@ -356,7 +356,7 @@ export const AGENT_CLIENTS_COPY_FR: AgentClientsCopy = {
         'Vous pouvez créer un compte et configurer votre marque sans frais. La génération et la publication commencent avec votre premier paiement : 5 $ pour 10 $ de crédits, ou une offre mensuelle ; voir https://genfeed.ai/fr/pricing.',
       publish: (name) => `${name} peut-il publier sans mon accord ?`,
       publishAnswer: (name) =>
-        `Par défaut, les brouillons attendent votre relecture dans Genfeed. Pour programmer ou publier, ${name} doit d’abord vous demander confirmation dans votre chat. Genfeed ne peut pas vérifier qu’il l’a fait, sauf pour YouTube et les newsletters, qui exigent toujours votre validation dans Genfeed. Pour l’exiger sur tous les canaux, activez pour la marque la validation de chaque post par une personne, ou connectez-vous avec une clé API limitée aux brouillons.`,
+        `Par défaut, les brouillons attendent votre relecture dans Genfeed. Pour programmer ou publier, ${name} doit d’abord vous demander confirmation dans votre chat. Genfeed ne peut pas vérifier qu’il l’a fait, sauf pour les newsletters, qui exigent toujours votre validation dans Genfeed. Pour l’exiger sur tous les canaux, activez pour la marque la validation de chaque post par une personne, ou connectez-vous avec une clé API limitée aux brouillons.`,
       source: 'Où trouver le code source et le guide de configuration ?',
       sourceAnswer: (repository, docs) =>
         `Le dépôt de l’agent est ${repository}. La connexion, l’OAuth, les clés d’API et les portées sont documentés sur ${docs}.`,

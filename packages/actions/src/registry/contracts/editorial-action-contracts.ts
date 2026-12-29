@@ -168,6 +168,7 @@ const GENERATED_CONTENT = closedObjectSchema(
     cta: STRING_SCHEMA,
     hashtags: arraySchema(STRING_SCHEMA),
     hook: STRING_SCHEMA,
+    isTemplate: BOOLEAN_SCHEMA,
     knowledgeReceipts: arraySchema(KNOWLEDGE_RECEIPT),
     notice: STRING_SCHEMA,
     patternId: STRING_SCHEMA,

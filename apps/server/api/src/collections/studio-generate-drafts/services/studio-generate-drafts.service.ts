@@ -1,3 +1,4 @@
+import { isHeldToAssignedBrands } from '@api/authorization/brand-access/held-to-assigned-brands.util';
 import { isPrismaUniqueConstraintError } from '@api/collections/shared/slug-allocation.util';
 import {
   STUDIO_GENERATE_DRAFT_TYPES,
@@ -8,7 +9,6 @@ import type { StudioGenerateDraftDocument } from '@api/collections/studio-genera
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { MemberRole } from '@genfeedai/contracts';
 import type {
   IStudioGenerateDraft,
   KnowledgeSelection,
@@ -305,12 +305,8 @@ export class StudioGenerateDraftsService {
     if (!member) {
       throw new ForbiddenException('An active membership is required');
     }
-    const isAdmin =
-      member.role.key === MemberRole.OWNER ||
-      member.role.key === MemberRole.ADMIN;
     if (
-      !isAdmin &&
-      member.brands.length > 0 &&
+      isHeldToAssignedBrands(member.role.key, member.brands.length) &&
       !member.brands.some((assigned) => assigned.id === scope.brandId)
     ) {
       throw new ForbiddenException(

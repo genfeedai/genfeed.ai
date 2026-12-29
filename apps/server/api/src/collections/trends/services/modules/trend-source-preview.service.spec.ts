@@ -7,6 +7,7 @@ import { ApifyService } from '@api/services/integrations/apify/services/apify.se
 import { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { LoggerService } from '@libs/logger/logger.service';
+import { runWithBrandLimit } from '@libs/prisma/brand-limit.context';
 import { Test, TestingModule } from '@nestjs/testing';
 
 const makeTrend = (overrides: Record<string, unknown> = {}): TrendEntity =>
@@ -183,6 +184,44 @@ describe('TrendSourcePreviewService', () => {
 
       expect(result).toEqual({ items: ['cached'] });
       expect(loadAccessControl).not.toHaveBeenCalled();
+    });
+
+    it('shares the organization feed only with a key of the brand it was built for', async () => {
+      const stored = new Map<unknown, unknown>([
+        ['trends:content:v3:org:brand-a:all:30', { items: ['cached'] }],
+        ['trends:content:v3:org:global:all:30', { items: ['cached'] }],
+      ]);
+      cache.get.mockImplementation(async (key: string) => stored.get(key));
+      cache.set.mockImplementation(async (key: string, value: unknown) => {
+        stored.set(key, value);
+        return true;
+      });
+      const loadAccessControl = async () => ({
+        connectedPlatforms: [],
+        lockedPlatforms: [],
+        trends: [],
+      });
+
+      await runWithBrandLimit(['brand-a'], async () => {
+        await expect(
+          service.getTrendContent(
+            { brandId: 'brand-a', organizationId: 'org' },
+            {},
+            loadAccessControl,
+          ),
+        ).resolves.toEqual({ items: ['cached'] });
+        await expect(
+          service.getTrendContent(
+            { organizationId: 'org' },
+            {},
+            loadAccessControl,
+          ),
+        ).resolves.toMatchObject({ items: [], totalTrends: 0 });
+      });
+
+      expect(stored.get('trends:content:v3:org:global:all:30')).toEqual({
+        items: ['cached'],
+      });
     });
 
     it('builds, ranks, and caches the feed on a cache miss', async () => {

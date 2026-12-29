@@ -78,9 +78,9 @@ vi.mock('next/navigation', () => ({
 }));
 
 vi.mock('@ui/navigation/pagination/auto-pagination/AutoPagination', () => ({
-  default: ({ totals }: AutoPaginationProps) => (
+  default: ({ totalLabel, totals }: AutoPaginationProps) => (
     <nav aria-label="pagination">
-      {totals?.totalDocs} plans / {totals?.totalPages} pages
+      {totals?.totalDocs} {totalLabel} / {totals?.totalPages} pages
     </nav>
   ),
 }));
@@ -579,6 +579,36 @@ describe('ContentPlansSection', () => {
       );
     });
   });
+  it('says why a plan is paused', () => {
+    mocks.useContentPlans.mockReturnValue({
+      isLoading: false,
+      pageTotals: EMPTY_PAGE_TOTALS,
+      plans: [makePlan({ status: ContentPlanStatus.PAUSED })],
+      refresh: mocks.refresh,
+    });
+
+    render(<ContentPlansSection />);
+
+    expect(
+      screen.getByText(
+        'Paused: no usage left. Add more or wait for your usage to reset.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('counts a single plan in the singular', () => {
+    mocks.useContentPlans.mockReturnValue({
+      plans: [makePlan()],
+      pageTotals: { totalDocs: 1, totalPages: 1 },
+      isLoading: false,
+      refresh: mocks.refresh,
+    });
+    render(<ContentPlansSection />);
+    expect(
+      screen.getByRole('navigation', { name: 'pagination' }),
+    ).toHaveTextContent('1 plan / 1 pages');
+  });
+
   it('renders metadata from the content plans query', () => {
     mocks.useContentPlans.mockReturnValue({
       plans: [makePlan()],

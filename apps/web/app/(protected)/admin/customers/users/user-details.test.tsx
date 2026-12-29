@@ -67,6 +67,28 @@ describe('UserDetails', () => {
       location: null,
     });
   });
+  it('shows the user ID in its own letter case', () => {
+    renderDetails(<UserDetails user={user} />);
+
+    expect(screen.getByRole('button', { name: /user-1/ })).not.toHaveClass(
+      'capitalize',
+    );
+  });
+
+  it('shows an open deletion request, also next to a ban', () => {
+    renderDetails(
+      <UserDetails
+        user={{
+          ...user,
+          banned: true,
+          deletionRequestedAt: '2026-12-29T09:00:00.000Z',
+        }}
+      />,
+    );
+    expect(screen.getByText('Banned')).toBeInTheDocument();
+    expect(screen.getAllByText('Deletion requested')).toHaveLength(2);
+  });
+
   it('cancels edits without writing and discards the draft on reopen', () => {
     renderDetails(<UserDetails user={user} />);
     fireEvent.click(screen.getByRole('button', { name: 'Edit profile' }));

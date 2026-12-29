@@ -125,7 +125,7 @@
     "firstSystem": {
       "title": "Your first content system",
       "description": "Genfeed drafts a week of content from your positioning and your corpus. Nothing publishes without your approval — approved items go to your review queue.",
-      "cost": "Generating uses {credits} credits.",
+      "cost": "Generating counts toward your usage.",
       "generate": "Generate my first system",
       "generating": "Drafting from your positioning and corpus…",
       "missingTitle": "A couple of things are still missing",
@@ -330,7 +330,7 @@
       "description": "So your agent can publish to them. You can add more later.",
       "seeAll": "See all channels",
       "allTitle": "Every channel Genfeed connects to",
-      "allDescription": "Connect the ones you use today. More are one click away in Connectors."
+      "allDescription": "Connect the ones you use today. More are one click away in Settings."
     },
     "trial": {
       "title": "Start your trial",
@@ -401,15 +401,22 @@
       "newBrand": "New brand",
       "searchLabel": "Search",
       "editBrandKit": "Edit Brand Kit",
-      "appsLabel": "Apps",
       "notificationsLabel": "Notifications",
       "panelLabel": "Panel",
-      "creditsZero": "0 credits",
+      "creditsZero": "No usage yet",
       "creditsActive": "Credits active",
       "paymentPending": "Confirming payment…",
       "rewriteBusy": "Wait until the current draft finishes before requesting another rewrite.",
       "rewriteUnavailable": "No rewrites left for that channel.",
       "threadLabel": "Onboarding conversation",
+      "startTitle": "Let's build your Brand Kit",
+      "examples": {
+        "title": "What you can make once your Brand Kit is ready",
+        "portraits": "Portraits",
+        "animations": "Animations",
+        "banners": "Banners",
+        "thumbnails": "Thumbnails"
+      },
       "welcome": "Welcome to Genfeed. Drop your website URL and I'll read your site to build your Brand Kit — or tell me what you're building.",
       "quickStartHeader": "Quick start",
       "quickStartPrompt": "Pick how you'd like to start, or paste any website link below.",
@@ -500,6 +507,7 @@
   "plans": {
     "title": "Pick how to start.",
     "body": "Nothing generates until your first payment: $5 to start (it buys $10 of credits), or a plan.",
+    "payingFor": "You are paying for {organization}.",
     "choiceLabel": "Plan",
     "planCredits": "{target}. {credits} every month.",
     "perMonth": "{price}/mo",
@@ -541,7 +549,6 @@
   "yourPlan": "Your plan",
   "subscription": "Subscription",
   "status": "Status",
-  "creditsBalance": "Credits balance",
   "installSummary": "Install summary",
   "auth": "Auth",
   "workspace": "Workspace",

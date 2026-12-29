@@ -54,6 +54,26 @@ describe('TelegramBotApiService', () => {
     ]);
   });
 
+  it("reads a person's standing in a group", async () => {
+    const { requests, service } = buildService(200, {
+      ok: true,
+      result: { status: 'administrator', user: { id: 99 } },
+    });
+
+    const member = await service.getChatMember('123:abc', {
+      chatId: '-100123',
+      userId: '99',
+    });
+
+    expect(member.status).toBe('administrator');
+    expect(requests).toEqual([
+      {
+        body: { chat_id: '-100123', user_id: 99 },
+        url: 'https://api.telegram.org/bot123:abc/getChatMember',
+      },
+    ]);
+  });
+
   it('reads the stated wait on flood control', async () => {
     const { service } = buildService(429, {
       description: 'Too Many Requests',

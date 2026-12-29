@@ -9,6 +9,7 @@ import { BillingAccountsModule } from '@api/collections/billing-accounts/billing
 import { CreditsController } from '@api/collections/credits/controllers/credits.controller';
 import { RetryCreditBackController } from '@api/collections/credits/controllers/retry-credit-back.controller';
 import { CreditBalanceService } from '@api/collections/credits/services/credit-balance.service';
+import { CreditPaymentReversalService } from '@api/collections/credits/services/credit-payment-reversal.service';
 import { CreditReservationService } from '@api/collections/credits/services/credit-reservation.service';
 import { CreditTransactionsService } from '@api/collections/credits/services/credit-transactions.service';
 import { CreditTransfersService } from '@api/collections/credits/services/credit-transfers.service';
@@ -23,6 +24,7 @@ import { SignupGrantEligibilityService } from '@api/collections/credits/services
 import { StuckHoldAlertService } from '@api/collections/credits/services/stuck-hold-alert.service';
 import { TopbarBalancesService } from '@api/collections/credits/services/topbar-balances.service';
 import { VideoGenerationLineageService } from '@api/collections/credits/services/video-generation-lineage.service';
+import { WorkChargeService } from '@api/collections/credits/services/work-charge.service';
 import { WorkflowGenerationBillingService } from '@api/collections/credits/services/workflow-generation-billing.service';
 import { OrganizationSettingsModule } from '@api/collections/organization-settings/organization-settings.module';
 import { CommonModule } from '@api/common/common.module';
@@ -45,6 +47,7 @@ import { Module } from '@nestjs/common';
     OnboardingCreditGrantsService,
     CreditBalanceService,
     CreditDeductionModule,
+    CreditPaymentReversalService,
     CreditReservationService,
     CreditTransactionsService,
     CreditTransfersService,
@@ -55,6 +58,7 @@ import { Module } from '@nestjs/common';
     GenerationLineReservationService,
     RetryCreditBackService,
     VideoGenerationLineageService,
+    WorkChargeService,
     WorkflowGenerationBillingService,
   ],
   imports: [
@@ -76,6 +80,7 @@ import { Module } from '@nestjs/common';
     OnboardingCreditGrantsService,
     SignupGrantEligibilityService,
     CreditBalanceService,
+    CreditPaymentReversalService,
     CreditReservationService,
     CreditTransactionsService,
     CreditTransfersService,
@@ -86,6 +91,7 @@ import { Module } from '@nestjs/common';
     RetryCreditBackService,
     StuckHoldAlertService,
     VideoGenerationLineageService,
+    WorkChargeService,
     WorkflowGenerationBillingService,
     {
       provide: CreditsUtilsService,

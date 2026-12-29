@@ -1,3 +1,8 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { AgentProactiveToolHandler } from '@api/services/agent-orchestrator/tools/agent-proactive-tool-handler.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
@@ -17,16 +22,36 @@ const context: ToolExecutionContext = {
 
 describe('AgentProactiveToolHandler', () => {
   it('reads latest real analytics scoped to the calling strategy and brand', async () => {
+    const readPostFaces = vi
+      .fn()
+      .mockResolvedValue(
+        new Map([['post-1', { author: { handle: 'northpeak' } }]]),
+      );
     const findMany = vi.fn().mockResolvedValue([
       {
         postId: 'post-1',
         platform: 'INSTAGRAM',
-        post: { description: 'Hook' },
+        post: {
+          description: '<p>Hook</p>',
+          publicationDate: new Date('2026-12-20T10:00:00.000Z'),
+          url: 'https://www.instagram.com/p/1',
+        },
         totalLikes: 8,
         totalComments: 2,
         totalShares: 3,
         totalSaves: 1,
         totalViews: 200,
+      },
+      {
+        postId: 'post-2',
+        platform: 'TWITTER',
+        post: { description: 'Text post', publicationDate: null, url: null },
+        impressions: 120,
+        totalLikes: 3,
+        totalComments: 0,
+        totalShares: 0,
+        totalSaves: 0,
+        totalViews: 0,
       },
     ]);
     const handler = new AgentProactiveToolHandler(
@@ -36,6 +61,9 @@ describe('AgentProactiveToolHandler', () => {
       undefined,
       undefined,
       { postAnalytics: { findMany } } as never,
+      undefined,
+      undefined,
+      { readPostFaces } as never,
     );
     const result = await handler.analyzePerformance(
       { days: 7 },
@@ -59,12 +87,50 @@ describe('AgentProactiveToolHandler', () => {
     expect(result).toMatchObject({
       success: true,
       data: {
-        totalPosts: 1,
+        totalPosts: 2,
         topPerformers: [
-          { id: 'post-1', engagement: 14, views: 200, platform: 'instagram' },
+          {
+            id: 'post-1',
+            engagement: 14,
+            impressions: null,
+            views: 200,
+            platform: 'instagram',
+          },
+          {
+            id: 'post-2',
+            engagement: 3,
+            impressions: 120,
+            // X gave no view count: that is not zero views.
+            views: null,
+            platform: 'twitter',
+          },
         ],
       },
+      nextActions: [
+        {
+          description:
+            '2 posts: 1 on Instagram and 1 on X. Ranked by likes, comments, shares and saves.',
+          posts: [
+            {
+              author: { handle: 'northpeak' },
+              id: 'post-1',
+              postedAt: '2026-12-20T10:00:00.000Z',
+              title: 'Hook',
+              url: 'https://www.instagram.com/p/1',
+              views: 200,
+            },
+            { id: 'post-2', impressions: 120, likes: 3, title: 'Text post' },
+          ],
+          title: 'Top posts, last 7 days',
+          type: 'post_list_card',
+        },
+      ],
     });
+    const [card] = result.nextActions ?? [];
+    expect((card as { posts: { views?: number }[] }).posts[1].views).toBe(
+      undefined,
+    );
+    expect(readPostFaces).toHaveBeenCalledWith('org-1', ['post-1', 'post-2']);
     await expect(
       handler.analyzePerformance({ days: -1 }, context),
     ).resolves.toMatchObject({ success: false });
@@ -450,5 +516,57 @@ describe('AgentProactiveToolHandler', () => {
       success: false,
     });
     expect(patch).not.toHaveBeenCalled();
+  });
+});
+
+describe('AgentProactiveToolHandler YouTube is available only in the Genfeed app', () => {
+  const rows = [
+    {
+      postId: 'ig-post',
+      platform: 'INSTAGRAM',
+      post: { description: 'Reel' },
+      totalLikes: 8,
+      totalComments: 2,
+      totalShares: 3,
+      totalSaves: 1,
+      totalViews: 200,
+    },
+  ];
+  const analyze = async (
+    callerContext?: Parameters<typeof runWithActionOrigin>[0],
+  ) => {
+    const findMany = vi.fn().mockResolvedValue(rows);
+    const handler = new AgentProactiveToolHandler(
+      {} as never,
+      {} as never,
+      undefined,
+      undefined,
+      undefined,
+      { postAnalytics: { findMany } } as never,
+    );
+    const run = () => handler.analyzePerformance({ days: 7 }, context);
+    if (callerContext) await runWithActionOrigin(callerContext, run);
+    else await run();
+    return findMany.mock.calls[0][0].where;
+  };
+
+  it.each(OUTSIDE_CALLERS)(
+    'asks for analytics without YouTube for %s',
+    async (_caller, callerContext) => {
+      expect((await analyze(callerContext)).platform).toEqual({
+        not: 'YOUTUBE',
+      });
+    },
+  );
+
+  it.each(IN_APP_CALLERS)(
+    'asks for analytics on every platform for %s',
+    async (_caller, callerContext) => {
+      expect(await analyze(callerContext)).not.toHaveProperty('platform');
+    },
+  );
+
+  it('asks for analytics on every platform with no caller context', async () => {
+    expect(await analyze()).not.toHaveProperty('platform');
   });
 });

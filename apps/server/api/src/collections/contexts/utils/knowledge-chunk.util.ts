@@ -1,5 +1,6 @@
 import { scopedWhere } from '@api/index';
 import { Prisma } from '@genfeedai/prisma';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
 
 export interface KnowledgeChunkFilter {
   exceptVersionId?: string;
@@ -77,7 +78,8 @@ export async function softDeleteContextEntries(
     where: scopedWhere(organizationId, { ...where, isDeleted: false }),
   });
   for (const group of perBase) {
-    await prisma.$executeRaw(Prisma.sql`
+    await runHandledRawSql('checked-records', () =>
+      prisma.$executeRaw(Prisma.sql`
       UPDATE "context_bases"
       SET "data" = jsonb_set(
         COALESCE("data", '{}'::jsonb),
@@ -87,7 +89,8 @@ export async function softDeleteContextEntries(
       WHERE "organizationId" = ${organizationId}
         AND "isDeleted" = false
         AND "id" = ${group.contextBaseId}
-    `);
+    `),
+    );
   }
   return removed.count;
 }

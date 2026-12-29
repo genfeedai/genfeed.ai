@@ -1,3 +1,11 @@
+import { createHash } from 'node:crypto';
+import {
+  assertYoutubeAvailable,
+  isYoutubeHiddenFrom,
+  isYoutubePlatform,
+  youtubeExclusionInput,
+  youtubeExclusionKeySuffix,
+} from '@api/action-origin/youtube-app-only.policy';
 import type {
   SocialAnalyticsCollectionInput,
   TwitterAnalyticsCollectionInput,
@@ -55,6 +63,7 @@ import { postExecutionStateReadFilter } from '@genfeedai/contracts/api-types/con
 import type { AnalyticsPersistenceContext } from '@genfeedai/contracts/interfaces';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import type { ExecutionContext } from '@genfeedai/workflows/engine';
+import { getBrandLimit } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 
@@ -77,6 +86,8 @@ type AnalyticsDiscovery = {
     id: string;
     /** Stamped only from the validated hidden root; the child re-validates it from its own record. */
     initiatingActor?: WorkflowInitiatingActor;
+    /** An Instagram thread child, whose `externalId` is a comment. */
+    isComment?: boolean;
     isVideo?: boolean;
     organizationId: string;
     platform: CredentialPlatform;
@@ -91,10 +102,29 @@ export type AnalyticsCollectionActionResult = {
   outlierAccount: AnalyticsPersistenceContext;
 };
 
+type GenericAnalyticsWindow = {
+  brandId?: string;
+  isYoutubeExcluded?: boolean;
+  organizationId: string;
+  since?: string;
+  youtubeSince?: string;
+};
+
 export type QueuedAnalyticsWorkflowResult = {
   jobId: string;
   workflowId: string;
 };
+
+/** All brands of this caller: a limited one must not join a wider run. */
+function allBrandsKey(): string {
+  const brandIds = getBrandLimit();
+  return brandIds
+    ? `some-${createHash('sha256')
+        .update([...brandIds].sort().join())
+        .digest('hex')
+        .slice(0, 16)}`
+    : 'all';
+}
 
 const DISCOVERY_LIMIT = 500;
 const HOUR_MS = 60 * 60 * 1000;
@@ -159,12 +189,13 @@ export class AnalyticsSyncWorkflowService implements OnModuleInit {
         inputValues: {
           ...(input.brandId ? { brandId: input.brandId } : {}),
           ...(input.since ? { since: input.since } : {}),
+          ...youtubeExclusionInput(),
         },
         organizationId: input.organizationId,
         source: 'analytics-api',
         userId: input.userId,
       },
-      `analytics-sync-${input.organizationId}-${input.brandId ?? 'all'}-${this.windowKey(5 * 60 * 1000)}`,
+      `analytics-sync-${input.organizationId}-${input.brandId ?? allBrandsKey()}-${this.windowKey(5 * 60 * 1000)}${youtubeExclusionKeySuffix()}`,
       {
         attempts: 1,
         dispatchClass: SystemWorkflowDispatchClass.INTERACTIVE,
@@ -184,12 +215,12 @@ export class AnalyticsSyncWorkflowService implements OnModuleInit {
       {
         actionType: definition.canonicalId,
         canonicalId: definition.canonicalId,
-        inputValues: bound.inputValues,
+        inputValues: { ...bound.inputValues, ...youtubeExclusionInput() },
         organizationId: input.organizationId,
         source: ANALYTICS_ORGANIZATION_REFRESH_SOURCE,
         userId: bound.userId,
       },
-      `analytics-refresh-${input.organizationId}-${this.windowKey(HOUR_MS)}${bound.jobSuffix}`,
+      `analytics-refresh-${input.organizationId}-${this.windowKey(HOUR_MS)}${bound.jobSuffix}${youtubeExclusionKeySuffix()}`,
       {
         attempts: 1,
         dispatchClass: SystemWorkflowDispatchClass.INTERACTIVE,
@@ -263,7 +294,14 @@ export class AnalyticsSyncWorkflowService implements OnModuleInit {
       { policy: this.brandAccess, prisma: this.prisma },
       context,
     );
-    const platforms = this.readPlatforms(input.platforms);
+    const attemptKey = `analytics:${organizationId}:${this.windowKey(HOUR_MS)}`;
+    const isYoutubeExcluded = this.isYoutubeExcluded(input);
+    const platforms = this.readPlatforms(input.platforms).filter(
+      (platform) => !isYoutubeExcluded || !isYoutubePlatform(platform),
+    );
+    if (platforms.length === 0) {
+      return { attemptKey, posts: [], requested: 0, skipped: 0 };
+    }
     const analyticsEnabledOnly = input.analyticsEnabledOnly !== false;
     const postId = this.readOptionalString(input.postId);
     const where = scopedWhere(organizationId, {
@@ -286,7 +324,6 @@ export class AnalyticsSyncWorkflowService implements OnModuleInit {
       },
       false,
     );
-    const attemptKey = `analytics:${organizationId}:${this.windowKey(HOUR_MS)}`;
     let skipped = 0;
     const posts = (result.docs as unknown as AnalyticsPost[]).flatMap(
       (post) => {
@@ -322,6 +359,9 @@ export class AnalyticsSyncWorkflowService implements OnModuleInit {
               PostCategory.STORY,
             ].includes(post.category)
               ? { isVideo: true }
+              : {}),
+            ...(post.platform === CredentialPlatform.INSTAGRAM && post.parentId
+              ? { isComment: true }
               : {}),
             organizationId,
             platform: post.platform,
@@ -428,6 +468,7 @@ export class AnalyticsSyncWorkflowService implements OnModuleInit {
     input: Record<string, unknown>,
     executionContext: ExecutionContext,
   ): Promise<AnalyticsCollectionActionResult> {
+    assertYoutubeAvailable();
     const post = this.readAnalyticsItem(input.item);
     const data: YouTubeAnalyticsCollectionInput = {
       attemptKey: post.attemptKey,
@@ -506,16 +547,29 @@ export class AnalyticsSyncWorkflowService implements OnModuleInit {
   async resolveGenericWindow(
     organizationId: string,
     input: Record<string, unknown>,
-  ): Promise<{ brandId?: string; organizationId: string; since?: string }> {
+  ): Promise<GenericAnalyticsWindow> {
     const brandId = this.readOptionalString(input.brandId);
+    const isYoutubeExcluded = this.isYoutubeExcluded(input);
     const explicitSince = this.readOptionalString(input.since);
     const lastSync = explicitSince
       ? new Date(explicitSince)
       : await this.analyticsSync.getLastSyncDate(organizationId, brandId);
+    // A run without YouTube moves the shared window forward. The next full run
+    // then reads YouTube from where YouTube itself stopped.
+    const youtubeSince =
+      lastSync && !explicitSince && !isYoutubeExcluded
+        ? await this.analyticsSync.getYoutubeCatchUpDate(
+            organizationId,
+            lastSync,
+            brandId,
+          )
+        : null;
     return {
       ...(brandId ? { brandId } : {}),
       organizationId,
+      ...(isYoutubeExcluded ? { isYoutubeExcluded } : {}),
       ...(lastSync ? { since: lastSync.toISOString() } : {}),
+      ...(youtubeSince ? { youtubeSince: youtubeSince.toISOString() } : {}),
     };
   }
 
@@ -526,10 +580,13 @@ export class AnalyticsSyncWorkflowService implements OnModuleInit {
     const window = this.readRecord(input.window);
     const brandId = this.readOptionalString(window.brandId);
     const since = this.readOptionalString(window.since);
+    const youtubeSince = this.readOptionalString(window.youtubeSince);
     return this.analyticsSync.discoverItems({
       ...(brandId ? { brandId } : {}),
+      ...(this.isYoutubeExcluded(window) ? { isYoutubeExcluded: true } : {}),
       organizationId,
       ...(since ? { since: new Date(since) } : {}),
+      ...(youtubeSince ? { youtubeSince: new Date(youtubeSince) } : {}),
     });
   }
 
@@ -543,6 +600,12 @@ export class AnalyticsSyncWorkflowService implements OnModuleInit {
 
   detectGenericAlerts(organizationId: string, input: Record<string, unknown>) {
     return this.analyticsSync.detectItemAlerts(organizationId, input.persisted);
+  }
+
+  // A system run carries the exclusion in its input. A run of a tenant's own
+  // workflow carries the origin of whoever started it.
+  private isYoutubeExcluded(input: Record<string, unknown>): boolean {
+    return input.isYoutubeExcluded === true || isYoutubeHiddenFrom();
   }
 
   private definition(canonicalId: string): SystemWorkflowGraphDefinition {
@@ -594,6 +657,7 @@ export class AnalyticsSyncWorkflowService implements OnModuleInit {
       createGenfeedActionNode({
         actionId: ANALYTICS_SYNC_ACTION_IDS.DISCOVER_POSTS,
         id: `discover-${branch.id}`,
+        inputVariableKeys: ['isYoutubeExcluded'],
         position: { x: index * 260, y: 0 },
         parameters: {
           analyticsEnabledOnly: !['twitter', 'youtube'].includes(branch.id),
@@ -637,14 +701,25 @@ export class AnalyticsSyncWorkflowService implements OnModuleInit {
     return {
       canonicalId: 'analytics.organization-refresh',
       changeSummary:
-        'Await post collection and refresh each successful account once.',
-      definition: { edges, inputVariables: [], nodes },
+        'Leave YouTube out when the run was started outside the Genfeed app.',
+      definition: {
+        edges,
+        inputVariables: [
+          {
+            key: 'isYoutubeExcluded',
+            label: 'Leave YouTube out',
+            required: false,
+            type: 'boolean',
+          },
+        ],
+        nodes,
+      },
       description:
         'Collects due analytics through independent provider action branches.',
       label: 'Organization Analytics Refresh',
       resultNodeId: 'finalize-youtube',
       retention: SystemWorkflowRetention.BACKGROUND,
-      version: 2,
+      version: 3,
     };
   }
 
@@ -799,6 +874,7 @@ export class AnalyticsSyncWorkflowService implements OnModuleInit {
         : {}),
       externalId: this.requiredString(item.externalId, 'externalId'),
       id: this.requiredString(item.id, 'id'),
+      ...(item.isComment === true ? { isComment: true } : {}),
       ...(item.isVideo === true ? { isVideo: true } : {}),
       organizationId: this.requiredString(
         item.organizationId,
@@ -819,6 +895,7 @@ export class AnalyticsSyncWorkflowService implements OnModuleInit {
           ...(post.credentialId ? { credentialId: post.credentialId } : {}),
           externalId: post.externalId,
           id: post.id,
+          ...(post.isComment ? { isComment: true } : {}),
           ...(post.isVideo ? { isVideo: true } : {}),
           organizationId: post.organizationId,
           platform: post.platform,

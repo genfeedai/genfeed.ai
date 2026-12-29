@@ -224,7 +224,9 @@ describe('OAuthExceptionFilter', () => {
   });
 
   it('keeps the client status of a raw body-parser error instead of a 500', () => {
+    // http-errors marks a client error safe to show with `expose`.
     const tooLarge = Object.assign(new Error('request entity too large'), {
+      expose: true,
       status: 413,
       statusCode: 413,
       type: 'entity.too.large',
@@ -238,6 +240,31 @@ describe('OAuthExceptionFilter', () => {
       status: 413,
     });
     expect(sentry.reported).toEqual([]);
+  });
+
+  it('hides a provider failure that carries its own HTTP status', () => {
+    // A Stripe SDK error: its statusCode is Stripe's answer to us, and its
+    // message names our key, so neither may reach the caller.
+    const expiredKey = Object.assign(
+      new Error('Expired API Key provided: sk_test_****abc123'),
+      {
+        code: 'api_key_expired',
+        statusCode: 401,
+        type: 'StripeAuthenticationError',
+      },
+    );
+
+    expect(handle(expiredKey)).toMatchObject({
+      body: {
+        error: 'server_error',
+        error_description: SERVER_ERROR_DESCRIPTION,
+      },
+      status: 500,
+    });
+    expect(logged).toEqual([
+      { level: 'error', message: 'OAuth endpoint failed' },
+    ]);
+    expect(sentry.reported).toEqual([expiredKey]);
   });
 
   it('answers a 503 as temporarily_unavailable without leaking its cause', () => {

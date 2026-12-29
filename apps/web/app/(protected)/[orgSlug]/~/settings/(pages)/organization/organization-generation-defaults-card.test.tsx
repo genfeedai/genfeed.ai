@@ -82,6 +82,26 @@ vi.mock('@hooks/data/elements/use-elements/use-elements', () => ({
     imageModels: [
       { id: 'image-1', key: 'flux', label: 'Flux' },
       { id: 'image-2', key: 'seedream', label: 'Seedream' },
+      {
+        category: 'image',
+        cost: 4,
+        createdAt: '2026-11-01',
+        isActive: true,
+        key: 'maker/small',
+        label: 'Small One',
+        lifecycle: 'RECOMMENDED',
+        qualityTier: 'standard',
+      },
+      {
+        category: 'image',
+        cost: 12,
+        createdAt: '2026-11-01',
+        isActive: true,
+        key: 'maker/large',
+        label: 'Large One',
+        lifecycle: 'RECOMMENDED',
+        qualityTier: 'high',
+      },
     ],
     musicModels: [
       { id: 'music-1', key: 'suno', label: 'Suno' },
@@ -90,6 +110,16 @@ vi.mock('@hooks/data/elements/use-elements/use-elements', () => ({
     videoModels: [
       { id: 'video-1', key: 'runway', label: 'Runway' },
       { id: 'video-2', key: 'kling', label: 'Kling' },
+      {
+        category: 'video',
+        cost: 40,
+        createdAt: '2026-11-01',
+        isActive: true,
+        key: 'maker/film',
+        label: 'Film One',
+        lifecycle: 'RECOMMENDED',
+        qualityTier: 'high',
+      },
     ],
     voiceModels: [
       { id: 'voice-1', key: 'elevenlabs/eleven_v4', label: 'ElevenLabs' },
@@ -184,15 +214,25 @@ vi.mock('@ui/primitives/select', () => ({
     </select>
   ),
   SelectContent: ({ children }: { children: ReactNode }) => <>{children}</>,
+  SelectGroup: ({ children }: { children: ReactNode }) => <>{children}</>,
   SelectItem: ({ children, value }: { children: ReactNode; value: string }) => (
     <option value={value}>{children}</option>
   ),
+  SelectLabel: () => null,
+  SelectSeparator: () => null,
   SelectTrigger: () => null,
   SelectValue: () => null,
 }));
 
+const access = vi.hoisted(() => ({ canManage: true }));
+
+vi.mock('@/features/settings/access/use-can-manage-organization', () => ({
+  useCanManageOrganization: () => access.canManage,
+}));
+
 describe('OrganizationGenerationDefaultsCard', () => {
   beforeEach(() => {
+    access.canManage = true;
     vi.clearAllMocks();
     mocks.retiredKeys = {};
     mocks.organizationId = 'org-1';
@@ -279,6 +319,37 @@ describe('OrganizationGenerationDefaultsCard', () => {
     });
   });
 
+  it('saves a result for media, and exact models for what has none', async () => {
+    render(<OrganizationGenerationDefaultsCard />);
+
+    const selects = screen.getAllByRole('combobox');
+    const image = within(selects[5]);
+    expect(
+      image.getByRole('option', { name: 'HD, now Large One' }),
+    ).toHaveValue('choice:hd');
+    // Image edits and music have no results, so they list models only.
+    for (const select of [selects[6], selects[10]]) {
+      for (const option of within(select).getAllByRole('option')) {
+        expect(option.getAttribute('value')).not.toMatch(/^choice:/);
+      }
+    }
+
+    fireEvent.change(selects[5], { target: { value: 'choice:hd' } });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Save Generation Defaults' }),
+    );
+
+    await waitFor(() =>
+      expect(mocks.patchSettings).toHaveBeenCalledWith(
+        'org-1',
+        expect.objectContaining({
+          defaultImageEditModel: 'flux-edit',
+          defaultImageModel: 'choice:hd',
+        }),
+      ),
+    );
+  });
+
   it('names the enabled text models instead of showing their record ids', () => {
     render(<OrganizationGenerationDefaultsCard />);
 
@@ -354,5 +425,20 @@ describe('OrganizationGenerationDefaultsCard', () => {
     render(<OrganizationGenerationDefaultsCard />);
 
     expect(screen.queryByText(/was retired/)).not.toBeInTheDocument();
+  });
+
+  it('keeps every default readable but offers no change to a member who cannot save', () => {
+    access.canManage = false;
+    render(<OrganizationGenerationDefaultsCard />);
+
+    const controls = screen.getAllByRole('combobox');
+    expect(controls).toHaveLength(11);
+    for (const control of controls) expect(control).toBeDisabled();
+    expect(
+      screen.queryByRole('button', { name: 'Save Generation Defaults' }),
+    ).toBeNull();
+    expect(
+      screen.getByText('Only owners and admins can change these settings.'),
+    ).toBeVisible();
   });
 });

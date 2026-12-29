@@ -1,9 +1,22 @@
-import type { NodeType, WorkflowNode } from '@genfeedai/contracts/types';
+import type { WorkflowNode } from '@genfeedai/contracts/types';
 import type { FitViewOptions } from '@xyflow/react';
 import { useEffect } from 'react';
 import { createIdLookup, filterItemsByIdLookup, hasSomeId } from '../lib';
+import { FIT_PADDING } from '../lib/fitPadding';
 import { useWorkflowStore } from '../stores/workflow';
 import type { NodeGroup } from '../types/groups';
+import {
+  type CatalogNodeEntry,
+  catalogEntryForNodeType,
+} from './useAddCatalogNode';
+
+/** Node added by Shift and each letter. */
+const ADD_NODE_KEYS: ReadonlyMap<string, string> = new Map([
+  ['i', 'imageGen'],
+  ['l', 'llm'],
+  ['p', 'promptConstructor'],
+  ['v', 'videoGen'],
+]);
 
 interface UseCanvasKeyboardShortcutsParams {
   selectedNodeIds: string[];
@@ -13,7 +26,7 @@ interface UseCanvasKeyboardShortcutsParams {
   createGroup: (nodeIds: string[]) => string;
   deleteGroup: (groupId: string) => void;
   unlockAllNodes: () => void;
-  addNode: (type: NodeType, position: { x: number; y: number }) => string;
+  addCatalogNode: (entry: CatalogNodeEntry) => string | null;
   fitView: (options?: FitViewOptions) => void;
   openShortcutHelp: () => void;
   openNodeSearch: () => void;
@@ -46,7 +59,7 @@ export function useCanvasKeyboardShortcuts({
   createGroup,
   deleteGroup,
   unlockAllNodes,
-  addNode,
+  addCatalogNode,
   fitView,
   openShortcutHelp,
   openNodeSearch,
@@ -70,6 +83,8 @@ export function useCanvasKeyboardShortcuts({
       }
 
       const isMod = e.ctrlKey || e.metaKey;
+      // Shift and Caps Lock report letters in upper case; match on one case
+      const key = e.key.toLowerCase();
 
       // Delete/Backspace - Delete selected elements
       if (e.key === 'Delete' || e.key === 'Backspace') {
@@ -79,17 +94,21 @@ export function useCanvasKeyboardShortcuts({
       }
 
       // F - Fit view to selection (or all nodes if none selected)
-      if (e.key === 'f' && !isMod && !e.shiftKey) {
+      if (key === 'f' && !isMod && !e.shiftKey) {
         e.preventDefault();
         if (selectedNodeIds.length > 0) {
           const selectedNodes = filterItemsByIdLookup(
             nodes,
             selectedNodeIdLookup,
           );
-          fitView({ duration: 200, nodes: selectedNodes, padding: 0.3 });
+          fitView({
+            duration: 200,
+            nodes: selectedNodes,
+            padding: FIT_PADDING.selection,
+          });
         } else {
           // Fit to all nodes
-          fitView({ duration: 200, padding: 0.2 });
+          fitView({ duration: 200, padding: FIT_PADDING.graph });
         }
       }
 
@@ -100,13 +119,13 @@ export function useCanvasKeyboardShortcuts({
       }
 
       // Ctrl/Cmd+F - Open node search
-      if (e.key === 'f' && isMod && !e.shiftKey) {
+      if (key === 'f' && isMod && !e.shiftKey) {
         e.preventDefault();
         openNodeSearch();
       }
 
       // L - Toggle lock on selected nodes
-      if (e.key === 'l' && !isMod && !e.shiftKey) {
+      if (key === 'l' && !isMod && !e.shiftKey) {
         e.preventDefault();
         for (const nodeId of selectedNodeIds) {
           toggleNodeLock(nodeId);
@@ -114,7 +133,7 @@ export function useCanvasKeyboardShortcuts({
       }
 
       // Ctrl+G - Create group from selected nodes
-      if (e.key === 'g' && isMod && !e.shiftKey) {
+      if (key === 'g' && isMod && !e.shiftKey) {
         e.preventDefault();
         if (selectedNodeIds.length > 1) {
           createGroup(selectedNodeIds);
@@ -122,7 +141,7 @@ export function useCanvasKeyboardShortcuts({
       }
 
       // Ctrl+Shift+G - Ungroup (delete group containing selected nodes)
-      if (e.key === 'g' && isMod && e.shiftKey) {
+      if (key === 'g' && isMod && e.shiftKey) {
         e.preventDefault();
         const group = groups.find((candidate) =>
           hasSomeId(candidate.nodeIds, selectedNodeIdLookup),
@@ -133,59 +152,26 @@ export function useCanvasKeyboardShortcuts({
       }
 
       // Ctrl+Shift+L - Unlock all nodes
-      if (e.key === 'l' && isMod && e.shiftKey) {
+      if (key === 'l' && isMod && e.shiftKey) {
         e.preventDefault();
         unlockAllNodes();
       }
 
-      // Shift+I - Add image generator node at viewport center
-      if (e.key === 'I' && e.shiftKey && !isMod) {
+      // Shift+I/V/P/L - Add a node at the centre of the canvas
+      const nodeTypeToAdd = ADD_NODE_KEYS.get(key);
+      if (nodeTypeToAdd && e.shiftKey && !isMod) {
         e.preventDefault();
-        const position = {
-          x: window.innerWidth / 2 - 150,
-          y: window.innerHeight / 2 - 150,
-        };
-        addNode('imageGen', position);
-      }
-
-      // Shift+V - Add video generator node at viewport center
-      if (e.key === 'V' && e.shiftKey && !isMod) {
-        e.preventDefault();
-        const position = {
-          x: window.innerWidth / 2 - 150,
-          y: window.innerHeight / 2 - 150,
-        };
-        addNode('videoGen', position);
-      }
-
-      // Shift+P - Add prompt node at viewport center
-      if (e.key === 'P' && e.shiftKey && !isMod) {
-        e.preventDefault();
-        const position = {
-          x: window.innerWidth / 2 - 150,
-          y: window.innerHeight / 2 - 150,
-        };
-        addNode('prompt', position);
-      }
-
-      // Shift+L - Add LLM node at viewport center
-      if ((e.key === 'L' || e.key === 'l') && e.shiftKey && !isMod) {
-        e.preventDefault();
-        const position = {
-          x: window.innerWidth / 2 - 150,
-          y: window.innerHeight / 2 - 150,
-        };
-        addNode('llm', position);
+        addCatalogNode(catalogEntryForNodeType(nodeTypeToAdd));
       }
 
       // Cmd/Ctrl+Z - Undo
-      if (e.key === 'z' && isMod && !e.shiftKey) {
+      if (key === 'z' && isMod && !e.shiftKey) {
         e.preventDefault();
         useWorkflowStore.temporal.getState().undo();
       }
 
       // Cmd/Ctrl+Shift+Z - Redo
-      if (e.key === 'z' && isMod && e.shiftKey) {
+      if (key === 'z' && isMod && e.shiftKey) {
         e.preventDefault();
         useWorkflowStore.temporal.getState().redo();
       }
@@ -201,7 +187,7 @@ export function useCanvasKeyboardShortcuts({
     unlockAllNodes,
     groups,
     nodes,
-    addNode,
+    addCatalogNode,
     fitView,
     openShortcutHelp,
     openNodeSearch,

@@ -1,5 +1,8 @@
 import type { WorkflowEdge } from '@api/collections/workflows/schemas/workflow.schema';
-import { requestActionNode } from '@api/collections/workflows/services/workflow-definition-nodes';
+import {
+  actionNode,
+  requestActionNode,
+} from '@api/collections/workflows/services/workflow-definition-nodes';
 import type { SystemWorkflowGraphDefinition } from '@api/collections/workflows/system-workflow-runner.service';
 import { SystemWorkflowRetention } from '@api/collections/workflows/workflow-execution-retention.contract';
 
@@ -109,14 +112,24 @@ export function buildScheduledPostFailureWorkflowDefinition(): SystemWorkflowGra
           required: true,
           type: 'json',
         },
+        {
+          key: 'workflowError',
+          label: 'Workflow failure',
+          required: true,
+          type: 'string',
+        },
       ],
       nodes: [
-        requestActionNode(SCHEDULED_POST_ACTION_IDS.FAIL, 'fail-publish', 0),
+        actionNode(SCHEDULED_POST_ACTION_IDS.FAIL, 'fail-publish', 0, [
+          'request',
+          'workflowError',
+        ]),
       ],
     },
     description: 'Projects terminal failure for one scheduled publish.',
     label: 'Fail Scheduled Post Publishing',
     resultNodeId: 'fail-publish',
     retention: SystemWorkflowRetention.BACKGROUND,
+    version: 2,
   };
 }

@@ -24,6 +24,8 @@ export interface ConversationComposerShellContextValue {
     | ConversationComposerArtifactReference
   )[];
   brandId?: string;
+  /** False for a viewer the API refuses brand data: nothing asks for it. */
+  canReadBrandData?: boolean;
   contextLabel: string;
   dispatchAction?: (
     invocation: ConversationComposerActionInvocation,
@@ -52,6 +54,7 @@ const ConversationComposerShellContext =
 export function ConversationComposerShellProvider({
   artifactReferences,
   brandId,
+  canReadBrandData = true,
   children,
   contextLabel,
   dispatchAction,
@@ -99,6 +102,7 @@ export function ConversationComposerShellProvider({
     () => ({
       artifactReferences,
       brandId,
+      canReadBrandData,
       contextLabel,
       dispatchAction: hasDispatchAction ? stableDispatchAction : undefined,
       draftScopeKey,
@@ -116,6 +120,7 @@ export function ConversationComposerShellProvider({
     [
       artifactReferences,
       brandId,
+      canReadBrandData,
       contextLabel,
       hasDispatchAction,
       stableDispatchAction,

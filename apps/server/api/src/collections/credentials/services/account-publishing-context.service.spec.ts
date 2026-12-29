@@ -1,3 +1,9 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { AccountHealthService } from '@api/collections/credentials/services/account-health.service';
 import { AccountPublishingContextService } from '@api/collections/credentials/services/account-publishing-context.service';
 import { CredentialPublishingReadinessService } from '@api/collections/credentials/services/credential-publishing-readiness.service';
@@ -33,7 +39,10 @@ describe('AccountPublishingContextService', () => {
         where: { id: brandId, organizationId, isDeleted: false },
       }),
     );
-    expect(result.constraints.maxWeightedCharacters).toBe(280);
+    expect(result.constraints).toMatchObject({
+      isLengthOpen: true,
+      maxWeightedCharacters: 25_000,
+    });
     expect(result.brand.voice).toBe('Voice');
     expect(credentialsService.findOne).not.toHaveBeenCalled();
   });
@@ -144,13 +153,25 @@ describe('AccountPublishingContextService', () => {
         id: 'post-1',
         label: 'Recent',
         platform: CredentialPlatform.TWITTER,
-        status: 'DRAFT',
+        status: 'draft',
+        targetExecutionState: 'published',
+        visibility: 'unlisted',
       },
     ]);
   });
 
   afterEach(() => {
     vi.unstubAllEnvs();
+  });
+
+  it('shows the published audience in recent posts even when stored as draft', async () => {
+    const context = await service.resolve({
+      brandId,
+      credentialId,
+      organizationId,
+      surface: 'post',
+    });
+    expect(context.recentPosts[0]?.status).toBe('unlisted');
   });
 
   it('maps a Prisma SCREAMING credential platform onto domain limits', async () => {
@@ -174,8 +195,45 @@ describe('AccountPublishingContextService', () => {
     });
 
     expect(context.account.platform).toBe(CredentialPlatform.TWITTER);
-    expect(context.constraints.maxWeightedCharacters).toBe(280);
+    expect(context.constraints.maxWeightedCharacters).toBe(25_000);
+    expect(context.promptHints.join('\n')).not.toMatch(/280|25000/);
   });
+
+  it.each([
+    { expected: 280, subscriptionType: 'None', surface: 'post' as const },
+    { expected: 25_000, subscriptionType: 'Basic', surface: 'post' as const },
+    { expected: 280, subscriptionType: 'Premium', surface: 'thread' as const },
+  ])(
+    'gives a $surface of a $subscriptionType X account a limit of $expected',
+    async ({ expected, subscriptionType, surface }) => {
+      credentialsService.findOne.mockResolvedValueOnce({
+        id: credentialId,
+        brandId,
+        isConnected: true,
+        organizationId,
+        platform: 'TWITTER',
+        warmupSignals: {
+          twitterAuthorized: {
+            evidence: [
+              {
+                key: 'profile-completeness-signal',
+                value: { subscriptionType },
+              },
+            ],
+          },
+        },
+      });
+
+      const context = await service.resolve({
+        brandId,
+        credentialId,
+        organizationId,
+        surface,
+      });
+
+      expect(context.constraints.maxWeightedCharacters).toBe(expected);
+    },
+  );
 
   it('resolves credentials with strict organization and brand guards', async () => {
     await service.resolve({
@@ -470,5 +528,54 @@ describe('AccountPublishingContextService', () => {
     expect(context.publishability).toBe('publishable');
     expect(context.constraints.supportsDirectPublishing).toBe(true);
     expect(context.constraints.supportsRichArticleCopy).toBe(true);
+  });
+
+  describe('YouTube stays in the Genfeed app', () => {
+    beforeEach(() => {
+      credentialsService.findOne.mockResolvedValue({
+        id: credentialId,
+        brandId,
+        isConnected: true,
+        isDeleted: false,
+        label: 'Channel',
+        organizationId,
+        platform: 'YOUTUBE',
+      });
+    });
+
+    it.each(OUTSIDE_CALLERS)(
+      'refuses the publishing context of a YouTube channel for %s',
+      async (_name, origin) => {
+        await expect(
+          runWithActionOrigin(origin, () =>
+            service.resolve({
+              brandId,
+              credentialId,
+              organizationId,
+              surface: 'post',
+            }),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+        expect(
+          accountHealthService.assessCredentialHealth,
+        ).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(IN_APP_CALLERS)(
+      'still resolves the publishing context of a YouTube channel for %s',
+      async (_name, origin) => {
+        const context = await runWithActionOrigin(origin, () =>
+          service.resolve({
+            brandId,
+            credentialId,
+            organizationId,
+            surface: 'post',
+          }),
+        );
+
+        expect(context.account.platform).toBe(CredentialPlatform.YOUTUBE);
+      },
+    );
   });
 });

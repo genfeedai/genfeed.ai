@@ -3,7 +3,7 @@ import { buildAgentPromptHref } from '@genfeedai/utils/url/desktop-loop-url.util
 import Card from '@ui/card/Card';
 import { MetricSummary } from '@ui/card/metric-card/MetricCard';
 import { Button } from '@ui/primitives/button';
-import { Sparkles } from 'lucide-react';
+import { CheckCircle2 } from 'lucide-react';
 import Link from 'next/link';
 import { useIsAppAvailable } from '@/components/shell/use-available-rail-apps';
 import type { Props } from '@/features/settings/props/settings-progress-overview-card.props';
@@ -37,7 +37,7 @@ export default function SettingsProgressOverviewCard({
             withWrapper={false}
           >
             <Link href={nextSetupStep.href}>
-              <Sparkles className="size-4" />
+              <CheckCircle2 className="size-4" />
               Finish {nextSetupStep.label}
             </Link>
           </Button>
@@ -49,7 +49,7 @@ export default function SettingsProgressOverviewCard({
             withWrapper={false}
           >
             <Link href={orgHref(CREATE_SOMETHING_AGENT_HREF)}>
-              <Sparkles className="size-4" />
+              <CheckCircle2 className="size-4" />
               Create something new
             </Link>
           </Button>

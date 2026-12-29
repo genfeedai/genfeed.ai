@@ -1,3 +1,4 @@
+import { brandAvatarSrc } from '@data/brand-avatar';
 import {
   postMediaRenditionPath,
   postMediaSrcSet,
@@ -103,7 +104,7 @@ export default function CreatorWallTile({
   const metrics = isMetricsHidden ? null : <CreatorPostMetrics post={post} />;
   const ring = (surface: 'media' | 'card') => (
     <CreatorNetworkStack
-      avatarUrl={brand.logoUrl}
+      avatarUrl={brandAvatarSrc(brand)}
       handle={handle}
       networks={ringNetworks}
       surface={surface}

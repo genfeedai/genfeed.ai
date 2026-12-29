@@ -4,13 +4,14 @@ import type {
   IWinnerPost,
   WinnerSignalEvidence,
 } from '@genfeedai/contracts/interfaces';
+import { tierVariant } from '@genfeedai/helpers/analytics/outlier-badges.helper';
 import { formatNumberWithCommas } from '@helpers/formatting/format/format.helper';
 import type { TableAction, TableColumn } from '@props/ui/display/table.props';
 import Table from '@ui/display/table/Table';
 import Pagination from '@ui/navigation/pagination/Pagination';
 import { Badge } from '@ui/primitives/badge';
 import { MetaLine } from '@ui/typography/meta-line';
-import { Sparkles } from 'lucide-react';
+import { Repeat2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 import type { AnalyticsWinnersTableProps } from '@/features/analytics/props/analytics-winners-table.props';
@@ -49,6 +50,7 @@ export default function AnalyticsWinnersTable({
   onSelectPost,
 }: AnalyticsWinnersTableProps) {
   const translate = useTranslations('pages.analytics.winners');
+  const translateTotal = useTranslations('ui.listTotals');
   const remix = useOptionalDiscoveryRemix();
 
   const items = useMemo(
@@ -91,9 +93,7 @@ export default function AnalyticsWinnersTable({
                 key={evidence.signal}
                 className="flex flex-wrap items-center gap-2 text-xs"
               >
-                <Badge
-                  variant={evidence.tier === 'breakout' ? 'success' : 'info'}
-                >
+                <Badge variant={tierVariant(evidence.tier)}>
                   {translate(`tiers.${evidence.tier}`)}
                 </Badge>
                 <span>
@@ -117,7 +117,7 @@ export default function AnalyticsWinnersTable({
   const actions = useMemo<TableAction<IWinnerPost>[]>(
     () => [
       {
-        icon: <Sparkles aria-hidden="true" />,
+        icon: <Repeat2 aria-hidden="true" />,
         isVisible: () => Boolean(remix),
         onClick: (winner) =>
           void remix?.openRemix({ kind: 'owned_post', postId: winner.postId }),
@@ -147,7 +147,7 @@ export default function AnalyticsWinnersTable({
         currentPage={pagination.currentPage}
         totalPages={pagination.totalPages}
         totalItems={isLoading ? undefined : pagination.totalItems}
-        totalLabel="winners"
+        totalLabel={translateTotal('winners', { count: pagination.totalItems })}
         onPageChange={pagination.goToPage}
       />
     </div>

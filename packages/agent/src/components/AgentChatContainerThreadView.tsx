@@ -3,6 +3,7 @@
 import { AgentChatTimeline } from '@genfeedai/agent/components/AgentChatTimeline';
 import { AgentInputRequestOverlay } from '@genfeedai/agent/components/AgentInputRequestOverlay';
 import type { AgentPlanDecision } from '@genfeedai/agent/components/AgentPlanCard';
+import { AgentThreadQuote } from '@genfeedai/agent/components/AgentThreadQuote';
 import { AgentWorkObjects } from '@genfeedai/agent/components/AgentWorkObjects';
 import {
   AGENT_CONVERSATION_SCROLL_CLASS,
@@ -63,7 +64,6 @@ export type AgentChatContainerThreadViewProps = {
     optionIds?: string[],
   ) => void | Promise<void>;
   onUiAction: AgentUiActionHandler;
-  padBottomForComposer: boolean;
   composerTranscriptPaddingPx: number;
   pendingInputRequest: AgentInputRequest | null;
   pendingUiActions: AgentUiAction[];
@@ -112,7 +112,6 @@ export function AgentChatContainerThreadView({
   onRetryLastFailedRun,
   onSubmitInputRequest,
   onUiAction,
-  padBottomForComposer,
   composerTranscriptPaddingPx,
   pendingInputRequest,
   pendingUiActions,
@@ -172,8 +171,7 @@ export function AgentChatContainerThreadView({
         <div
           className={cn(AGENT_CONVERSATION_TRACK_CLASS, 'grow space-y-1 pt-4')}
           data-composer-padding={String(composerTranscriptPaddingPx)}
-          // The last row keeps a little air above the composer below it.
-          style={{ paddingBottom: Math.max(composerTranscriptPaddingPx, 16) }}
+          style={{ paddingBottom: composerTranscriptPaddingPx }}
         >
           {/* Thread title lives in the shell topbar — no second title chrome. */}
           {activeThreadTitle ? (
@@ -183,33 +181,33 @@ export function AgentChatContainerThreadView({
 
           <AgentWorkObjects apiService={apiService} isReadOnly={isReadOnly} />
 
-          <AgentChatTimeline
-            timeline={timeline}
-            latestProposedPlan={latestProposedPlan}
-            planActions={planActions}
-            planDecision={planDecision}
-            planFooterMessage={followUpTaskMessage}
-            pendingUiActions={pendingUiActions}
-            isGenerating={isGenerating}
-            isStreamingActive={isStreamingActive}
-            isBusy={isBusy}
-            isReadOnly={isReadOnly}
-            highlightedMessageId={highlightedMessageId}
-            apiService={apiService}
-            messagesEndRef={messagesEndRef}
-            onCopy={onCopy}
-            onRetry={onRetry}
-            onRegenerate={onRegenerate}
-            onRetryLastFailedRun={onRetryLastFailedRun}
-            onOAuthConnect={onOAuthConnect}
-            onBrandCreate={onBrandCreate}
-            onOpenInStudio={onOpenInStudio}
-            onSelectIngredient={onIngredientSelect}
-            onUiAction={onUiAction}
-            hasDockedGenerationCard={hasDockedGenerationCard}
-            // Docked composer status owns busy chrome — hide pure Thinking rows.
-            suppressThinkingPlaceholder={padBottomForComposer}
-          />
+          <AgentThreadQuote isReadOnly={isReadOnly}>
+            <AgentChatTimeline
+              timeline={timeline}
+              latestProposedPlan={latestProposedPlan}
+              planActions={planActions}
+              planDecision={planDecision}
+              planFooterMessage={followUpTaskMessage}
+              pendingUiActions={pendingUiActions}
+              isGenerating={isGenerating}
+              isStreamingActive={isStreamingActive}
+              isBusy={isBusy}
+              isReadOnly={isReadOnly}
+              highlightedMessageId={highlightedMessageId}
+              apiService={apiService}
+              messagesEndRef={messagesEndRef}
+              onCopy={onCopy}
+              onRetry={onRetry}
+              onRegenerate={onRegenerate}
+              onRetryLastFailedRun={onRetryLastFailedRun}
+              onOAuthConnect={onOAuthConnect}
+              onBrandCreate={onBrandCreate}
+              onOpenInStudio={onOpenInStudio}
+              onSelectIngredient={onIngredientSelect}
+              onUiAction={onUiAction}
+              hasDockedGenerationCard={hasDockedGenerationCard}
+            />
+          </AgentThreadQuote>
         </div>
       </div>
 
@@ -221,13 +219,6 @@ export function AgentChatContainerThreadView({
           className="relative z-20 shrink-0 bg-background"
           data-testid="agent-column-composer"
         >
-          {/* The transcript fades out above the footer instead of being sliced
-              mid-line by its hard edge. */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-full h-8 bg-gradient-to-t from-background to-transparent"
-            data-testid="agent-transcript-fade"
-          />
           {!isAtBottom ? (
             <div className="pointer-events-none absolute inset-x-0 bottom-full z-20 flex justify-center pb-2">
               <Button

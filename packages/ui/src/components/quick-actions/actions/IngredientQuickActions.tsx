@@ -81,6 +81,7 @@ function pickActionHandlers(
     onMarkRejected: props.onMarkRejected,
     onMarkValidated: props.onMarkValidated,
     onMirror: props.onMirror,
+    onMultiply: props.onMultiply,
     onOpenInEditor: props.onOpenInEditor,
     onPortrait: props.onPortrait,
     onPublish: props.onPublish,
@@ -88,6 +89,7 @@ function pickActionHandlers(
     onRename: props.onRename,
     onRepostVariant: props.onRepostVariant,
     onResize: props.onResize,
+    onRestore: props.onRestore,
     onReverse: props.onReverse,
     onSeeDetails: props.onSeeDetails,
     onSetAsBanner: props.onSetAsBanner,
@@ -127,6 +129,7 @@ function pickLoadingStates(
     isPortraiting: props.isPortraiting ?? false,
     isPublishing: props.isPublishing ?? false,
     isResizing: props.isResizing ?? false,
+    isRestoring: props.isRestoring ?? false,
     isReversing: props.isReversing ?? false,
     isSettingAsBanner: props.isSettingAsBanner ?? false,
     isSettingAsLogo: props.isSettingAsLogo ?? false,
@@ -237,6 +240,10 @@ function IngredientQuickActionsContent(
         label: translate('repostVariant'),
         tooltip: translate('repostVariantTooltip'),
       },
+      restore: {
+        label: translate('restore'),
+        tooltip: translate('restoreTooltip'),
+      },
       resize: {
         [IngredientFormat.LANDSCAPE]: resizeTo(IngredientFormat.LANDSCAPE),
         [IngredientFormat.PORTRAIT]: resizeTo(IngredientFormat.PORTRAIT),
@@ -245,6 +252,10 @@ function IngredientQuickActionsContent(
       translate: {
         label: translate('translate'),
         tooltip: translate('translateTooltip'),
+      },
+      multiply: {
+        label: translate('multiply'),
+        tooltip: translate('multiplyTooltip'),
       },
     };
   }, [translate]);

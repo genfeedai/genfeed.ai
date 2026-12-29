@@ -1,3 +1,4 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import type { PostCreateInput } from '@api/collections/posts/services/post-create.types';
 import { orderedPostIngredientLinks } from '@api/collections/posts/services/post-ingredient-links.util';
 import { PostsService } from '@api/collections/posts/services/posts.service';
@@ -335,6 +336,7 @@ export class TurboProjectSchedulingService {
 
     const destinations = new Map<string, Destination>();
     for (const credential of credentials) {
+      assertPlatformAvailable(credential.platform);
       const platform = fromPrismaCredentialPlatform(credential.platform);
       if (platform) {
         destinations.set(credential.id, {

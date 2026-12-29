@@ -44,7 +44,9 @@ export class ScriptGenerationService {
       topic: request.topic,
       userId: request.userId,
     });
-    const formattedBrief = this.harness.formatBrief(brief).trim();
+    const formattedBrief = this.harness
+      .formatBriefWithinBudget(brief, BRAND_CONTEXT_CHARACTER_BUDGET)
+      .trim();
     if (
       !brief ||
       !formattedBrief ||

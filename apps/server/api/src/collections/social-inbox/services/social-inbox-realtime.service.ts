@@ -1,3 +1,4 @@
+import type { SocialConversationDocument } from '@api/collections/social-inbox/schemas/social-inbox.schema';
 import { WebSocketPaths } from '@api/helpers/utils/websocket/websocket.util';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import type {
@@ -16,34 +17,35 @@ export class SocialInboxRealtimeService {
   ) {}
 
   async emit(
-    organizationId: string,
-    conversationId: string,
+    conversation: Pick<
+      SocialConversationDocument,
+      'brandId' | 'id' | 'organizationId'
+    >,
     kind: SocialInboxRealtimeEvent['kind'],
   ): Promise<void> {
     if (!this.notificationsPublisher) {
       return;
     }
 
-    const payload: SocialInboxRealtimeEvent & { room: string } = {
-      conversationId,
-      kind,
-      room: `org-${organizationId}`,
-    };
+    const { brandId, id: conversationId, organizationId } = conversation;
+    const payload: SocialInboxRealtimeEvent = { conversationId, kind };
     await Promise.allSettled([
       this.notificationsPublisher.emit(
         WebSocketPaths.socialInbox(organizationId),
         payload,
+        { brandId, organizationId },
       ),
       this.notificationsPublisher.emit(
         WebSocketPaths.socialConversation(conversationId),
         payload,
+        { brandId, organizationId },
       ),
     ]);
   }
 
   /** Never throws: a lost progress notice must not fail the sync job. */
   async emitSyncResult(
-    organizationId: string,
+    scope: { brandId?: string; organizationId: string },
     event: SocialInboxSyncRealtimeEvent,
   ): Promise<void> {
     if (!this.notificationsPublisher) {
@@ -52,8 +54,9 @@ export class SocialInboxRealtimeService {
 
     await Promise.allSettled([
       this.notificationsPublisher.emit(
-        WebSocketPaths.socialInbox(organizationId),
-        { ...event, room: `org-${organizationId}` },
+        WebSocketPaths.socialInbox(scope.organizationId),
+        event,
+        { brandId: scope.brandId, organizationId: scope.organizationId },
       ),
     ]);
   }

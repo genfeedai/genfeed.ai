@@ -12,9 +12,12 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
 } from 'react';
 import { useDesktopWindowChrome } from '@/hooks/ui/use-desktop-window-chrome/use-desktop-window-chrome';
+import {
+  DESKTOP_NAVIGATION_QUERY,
+  useIsDesktopNavigation,
+} from '@/hooks/ui/use-is-desktop-navigation/use-is-desktop-navigation';
 import type { AppLayoutProps } from '@/props/layout/app-layout.props';
 import {
   clampSidebarWidth,
@@ -28,28 +31,6 @@ import {
 } from './app-layout.utils';
 
 const SIDEBAR_COLLAPSED_WIDTH = 0;
-/** Tailwind `md`: the width where the inline rail replaces the drawer. */
-const DESKTOP_NAVIGATION_QUERY = '(min-width: 48rem)';
-
-function subscribeDesktopNavigation(onChange: () => void): () => void {
-  if (typeof window.matchMedia !== 'function') {
-    return () => undefined;
-  }
-  const query = window.matchMedia(DESKTOP_NAVIGATION_QUERY);
-  query.addEventListener('change', onChange);
-  return () => query.removeEventListener('change', onChange);
-}
-
-function getIsDesktopNavigation(): boolean {
-  return typeof window.matchMedia === 'function'
-    ? window.matchMedia(DESKTOP_NAVIGATION_QUERY).matches
-    : true;
-}
-
-/** Server render assumes the desktop layout; phones correct it on hydration. */
-function getServerIsDesktopNavigation(): boolean {
-  return true;
-}
 /** Window chrome: one 32px control with equal 8px padding on each side. */
 const SHELL_CONTROL_SIZE = 32;
 const SHELL_CONTROL_INSET = 8;
@@ -61,6 +42,7 @@ const DESKTOP_TRAFFIC_LIGHTS_WIDTH = 76;
 type UseAppLayoutParams = Pick<
   AppLayoutProps,
   | 'menuComponent'
+  | 'hasShellChrome'
   | 'railComponent'
   | 'topbarComponent'
   | 'currentApp'
@@ -70,6 +52,7 @@ type UseAppLayoutParams = Pick<
 
 export function useAppLayout({
   menuComponent,
+  hasShellChrome,
   railComponent,
   topbarComponent,
   currentApp,
@@ -214,11 +197,7 @@ export function useAppLayout({
 
   const hasMobileNavigation = Boolean(menuComponent || railComponent);
   // From `md` the rail and menu render inline; below it the drawer takes over.
-  const isDesktopNavigation = useSyncExternalStore(
-    subscribeDesktopNavigation,
-    getIsDesktopNavigation,
-    getServerIsDesktopNavigation,
-  );
+  const isDesktopNavigation = useIsDesktopNavigation();
 
   // The drawer is phone-only: close it when the viewport grows to the desktop
   // layout, where the rail and sidebar render inline.
@@ -273,21 +252,15 @@ export function useAppLayout({
         sidebarWidth: sidebarExpandedWidth,
         // Only a menu that has something to close gets `onClose`: the desktop
         // rail has none, and a menu that is handed one renders its quick
-        // actions as rows (the mobile drawer, which has no strip).
+        // actions as rows (the mobile drawer, which has no strip). A single
+        // handler is passed as is, so it stays the same between renders.
         onClose:
-          extraOnClose || typeof originalOnClose === 'function'
+          extraOnClose && originalOnClose
             ? (...args: unknown[]) => {
-                if (extraOnClose) {
-                  extraOnClose(...args);
-                }
-
-                if (typeof originalOnClose === 'function') {
-                  (originalOnClose as (...innerArgs: unknown[]) => void)(
-                    ...args,
-                  );
-                }
+                extraOnClose(...args);
+                originalOnClose(...args);
               }
-            : undefined,
+            : (extraOnClose ?? originalOnClose),
         // The mobile drawer owns its close action and must not duplicate the
         // desktop collapse control inside its cloned menu tree.
         onToggleCollapse:
@@ -307,6 +280,11 @@ export function useAppLayout({
     ],
   );
 
+  // The open menu carries the switchers; otherwise the top bar draws them, so
+  // they are always on screen once.
+  const isBesideMenu =
+    Boolean(menuComponent) && isDesktopNavigation && !isDesktopCollapsed;
+
   const topbarProps: TopbarProps | undefined = useMemo(() => {
     if (!topbarComponent) {
       return undefined;
@@ -315,6 +293,7 @@ export function useAppLayout({
     return {
       brandSlug,
       currentApp,
+      isBesideMenu,
       isMenuOpen: isSidebarOpen,
       onMenuToggle: handleToggleSidebar,
       orgSlug,
@@ -323,6 +302,7 @@ export function useAppLayout({
     brandSlug,
     currentApp,
     handleToggleSidebar,
+    isBesideMenu,
     isSidebarOpen,
     orgSlug,
     topbarComponent,
@@ -349,7 +329,7 @@ export function useAppLayout({
   const windowChrome = useDesktopWindowChrome();
   const isTopbarTitlebar =
     windowChrome.isMacDesktop &&
-    Boolean(railComponent) &&
+    Boolean(hasShellChrome) &&
     Boolean(topbarComponent);
   const layoutStyle = {
     '--shell-topbar-height': `${APP_RAIL_WIDTH}px`,
@@ -433,7 +413,7 @@ export function useAppLayout({
     [],
   );
 
-  const desktopMenuContent = renderMenu();
+  const desktopMenuContent = renderMenu({ onCloseDrawer: handleCloseSidebar });
   const mobileMenuContent = renderMenu({
     isCollapsed: false,
     onClose: handleCloseSidebar,
@@ -454,6 +434,7 @@ export function useAppLayout({
     handleToggleDesktopSidebar,
     hasInlineTrafficLights: windowChrome.hasInlineTrafficLights,
     hasMobileNavigation,
+    isBesideMenu,
     isDesktop: windowChrome.isDesktop,
     isDesktopCollapsed,
     isDesktopNavigation,

@@ -1,3 +1,4 @@
+import { readPublishContentId } from '@api/services/agent-orchestrator/tools/agent-publish-mcp-draft-only.util';
 import { normalizePublishPlatforms } from '@api/services/agent-orchestrator/tools/agent-publish-target.util';
 import {
   IngredientCategory,
@@ -143,6 +144,32 @@ function readRequestedPlatforms(params: Record<string, unknown>): string[] {
   ]);
 }
 
+/** The one Library asset a draft is saved from when the caller names its id. */
+async function resolveSelectedAsset(
+  contentId: string,
+  input: {
+    brandId?: string;
+    ingredients: DraftMediaLookup | undefined;
+    organizationId: string;
+  },
+): Promise<DraftMediaResolution> {
+  const asset = (await input.ingredients?.findOne({
+    id: contentId,
+    isDeleted: false,
+    organizationId: input.organizationId,
+  })) as DraftMediaIngredient | null | undefined;
+  if (!asset?.id || (input.brandId && asset.brandId !== input.brandId)) {
+    return { error: `Content ${contentId} not found` };
+  }
+  return {
+    category:
+      asset.category === IngredientCategory.VIDEO
+        ? PostCategory.VIDEO
+        : PostCategory.IMAGE,
+    ingredientIds: [asset.id],
+  };
+}
+
 /**
  * Resolves `create_post` `mediaUrls` to Library ingredient ids, in the order
  * given, so a carousel keeps its slide order. A URL that is not a Library
@@ -162,7 +189,10 @@ export const resolveDraftMediaUrls = traced(
       return urls;
     }
     if (urls.length === 0) {
-      return { ingredientIds: [] };
+      const contentId = readPublishContentId(input.params);
+      return contentId
+        ? resolveSelectedAsset(contentId, input)
+        : { ingredientIds: [] };
     }
     if (urls.length > MAX_DRAFT_MEDIA_ITEMS) {
       return {

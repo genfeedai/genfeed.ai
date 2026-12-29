@@ -14,6 +14,7 @@ import {
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
 import { Prompt } from '@models/content/prompt.model';
 import { PromptsService } from '@services/content/prompts.service';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import { VoiceCloneService } from '@services/ingredients/voice-clone.service';
 import { TasksService } from '@services/management/tasks.service';
@@ -355,9 +356,7 @@ export function useWorkspaceTaskComposer({
       listenForEnhancedTaskRequest(prompt.id);
     } catch (error) {
       setTaskError(
-        error instanceof Error
-          ? error.message
-          : 'Failed to enhance the task request.',
+        getJsonApiErrorMessage(error, 'Failed to enhance the task request.'),
       );
       setTaskEnhancementBusy(false);
     }
@@ -521,9 +520,7 @@ export function useWorkspaceTaskComposer({
         onOpenChange(false);
       }
     } catch (error) {
-      setTaskError(
-        error instanceof Error ? error.message : 'Failed to create task.',
-      );
+      setTaskError(getJsonApiErrorMessage(error, 'Failed to create task.'));
     } finally {
       setTaskBusy(false);
     }

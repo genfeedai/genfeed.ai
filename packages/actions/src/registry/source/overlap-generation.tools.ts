@@ -88,6 +88,16 @@ export const OVERLAP_GENERATION_TOOLS: SourceTool[] = [
         resolution: { type: 'string', description: 'Cost only.' },
         duration: { type: 'number', description: 'Cost only, in seconds.' },
         outputs: { type: 'number', description: 'Cost only.' },
+        speech: {
+          type: 'string',
+          description:
+            'Cost only, video with Auto. The words spoken in the clip, as generate takes them in structuredPrompt.speech; the router then picks a model with sound.',
+        },
+        hasImageInput: {
+          type: 'boolean',
+          description:
+            'Cost only, image and video with Auto. True when the request starts from an image; defaults to false.',
+        },
         isAudioEnabled: {
           type: 'boolean',
           description:
@@ -99,10 +109,10 @@ export const OVERLAP_GENERATION_TOOLS: SourceTool[] = [
   TRANSFORM_MEDIA_TOOL,
   {
     mcpDescription:
-      'Set organization/brand prompt enhancement; null restores inheritance. MCP brandId selects brand scope; threaded Agent brandId must match validated thread brand. Pricing unchanged. Also sets the brand default voice: defaultVoice (brand scope) takes voiceId for a saved voice, or externalVoiceId to first save a voice from the connected ElevenLabs account as an organization-owned reference; it never uses a platform account. defaultAvatar (brand scope) makes a READY digital twin from get_assets type digital_twin the brand default avatar and, unless isTwinVoiceUsed is false, its HeyGen voice the brand default voice; generate type avatar then renders with it. A twin that is not READY is refused.',
+      'Set organization/brand prompt enhancement; null restores inheritance. MCP brandId selects brand scope; threaded Agent brandId must match validated thread brand. Pricing unchanged. Also sets the brand default voice: defaultVoice (brand scope) takes voiceId for a saved voice, or externalVoiceId to first save a voice from the connected ElevenLabs account as an organization-owned reference; it never uses a platform account. defaultAvatar (brand scope) makes a READY digital twin from get_assets type digital_twin the brand default avatar and, unless isTwinVoiceUsed is false, its HeyGen voice the brand default voice; avatar videos then render with it. A twin that is not READY is refused.',
     name: 'set_generation_settings',
     description:
-      'Set organization or brand prompt enhancement. Use null to restore inheritance. Threaded Agent calls use the validated current thread brand; brandId must match it. In threadless MCP calls, brandId selects the brand scope. Generation pricing is unchanged. Also sets the brand default voice: defaultVoice (brand scope) takes voiceId for a saved voice, or externalVoiceId to first save a voice from the connected ElevenLabs account as an organization-owned reference; it never uses a platform account. defaultAvatar (brand scope) makes a READY digital twin from get_assets type digital_twin the brand default avatar and, unless isTwinVoiceUsed is false, its HeyGen voice the brand default voice; generate type avatar then renders with it. A twin that is not READY is refused.',
+      'Set organization or brand prompt enhancement. Use null to restore inheritance. Threaded Agent calls use the validated current thread brand; brandId must match it. In threadless MCP calls, brandId selects the brand scope. Generation pricing is unchanged. Also sets the brand default voice: defaultVoice (brand scope) takes voiceId for a saved voice, or externalVoiceId to first save a voice from the connected ElevenLabs account as an organization-owned reference; it never uses a platform account. defaultAvatar (brand scope) makes a READY digital twin from get_assets type digital_twin the brand default avatar and, unless isTwinVoiceUsed is false, its HeyGen voice the brand default voice; avatar videos then render with it. A twin that is not READY is refused.',
     creditCost: 0,
     requiredRole: 'user',
     parameters: {

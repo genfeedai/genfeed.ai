@@ -45,6 +45,11 @@ export interface CuratedActionCatalogEntry {
   annotationHint?: CuratedAnnotationHint;
   /** Full MCP annotation replacement for a handler the default rules misstate. */
   annotationOverride?: ToolAnnotations;
+  /**
+   * Values of this tool's `action` argument that only turn something off. They
+   * run at once in every mode, whatever the tool's class and policy.
+   */
+  automaticActions?: readonly string[];
   category: ToolCategory;
   claudeAccess?: CuratedClaudeAccess;
   /** Absent means the tool reads our own database (`stored`). */
@@ -59,6 +64,12 @@ export interface CuratedActionCatalogEntry {
    * approval.
    */
   isMcpAgentConfirmed?: true;
+  /**
+   * A call can start publishing, now or on a schedule. The API reads what it
+   * would run or schedule and, when that can publish, holds it for a person's
+   * approval.
+   */
+  canStartPublishing?: true;
   /** Reaches a live third party or the open web beyond what the default rules detect. */
   isOpenWorld?: true;
   isPublishingApprovalRequired?: true;
@@ -101,6 +112,23 @@ export interface CuratedActionCatalogEntry {
  */
 export const CURATED_ACTION_CATALOG = [
   {
+    category: 'generation',
+    mcpCardKind: 'summary',
+    mutationPolicy: 'direct',
+    name: 'ad_versions',
+    surfaces: ['agent', 'mcp'],
+    toolset: 'ads',
+  },
+  {
+    annotationHint: 'non-destructive-write',
+    category: 'content',
+    mcpBrandRequiredWhenMultiple: true,
+    mutationPolicy: 'direct',
+    name: 'add_character_pictures',
+    surfaces: ['mcp'],
+    toolset: 'content',
+  },
+  {
     category: 'other',
     mutationPolicy: 'approval-required',
     name: 'add_first_comment',
@@ -137,7 +165,7 @@ export const CURATED_ACTION_CATALOG = [
     name: 'analyze_performance',
     surfaces: ['agent', 'mcp'],
     toolset: 'analytics',
-    uiActionType: 'analytics_snapshot_card',
+    uiActionType: 'post_list_card',
   },
   {
     annotationHint: 'destructive',
@@ -230,6 +258,13 @@ export const CURATED_ACTION_CATALOG = [
     name: 'check_channel',
     surfaces: ['mcp'],
     toolset: 'scheduler',
+  },
+  {
+    category: 'content',
+    mcpBrandRequiredWhenMultiple: true,
+    name: 'check_character',
+    surfaces: ['mcp'],
+    toolset: 'content',
   },
   {
     category: 'other',
@@ -373,14 +408,6 @@ export const CURATED_ACTION_CATALOG = [
   },
   {
     category: 'other',
-    mcpApproval: 'generation',
-    mutationPolicy: 'approval-required',
-    name: 'create_clipper_project_from_youtube',
-    surfaces: ['mcp'],
-    toolset: 'clipper',
-  },
-  {
-    category: 'other',
     mutationPolicy: 'direct',
     name: 'create_goal',
     surfaces: ['agent'],
@@ -493,6 +520,7 @@ export const CURATED_ACTION_CATALOG = [
     category: 'workflow',
     mutationPolicy: 'direct',
     name: 'create_workflow',
+    canStartPublishing: true,
     surfaces: ['agent', 'mcp'],
     toolset: 'workflows',
   },
@@ -503,6 +531,17 @@ export const CURATED_ACTION_CATALOG = [
     mcpApproval: 'removal',
     mutationPolicy: 'approval-required',
     name: 'delete_asset',
+    surfaces: ['mcp'],
+    toolset: 'content',
+  },
+  {
+    annotationHint: 'destructive',
+    category: 'content',
+    isMcpAgentConfirmed: true,
+    mcpApproval: 'removal',
+    mcpBrandRequiredWhenMultiple: true,
+    mutationPolicy: 'approval-required',
+    name: 'delete_character',
     surfaces: ['mcp'],
     toolset: 'content',
   },
@@ -615,6 +654,7 @@ export const CURATED_ACTION_CATALOG = [
     mcpCardKind: 'summary',
     mutationPolicy: 'direct',
     name: 'execute_workflow',
+    canStartPublishing: true,
     surfaces: ['agent', 'mcp'],
     toolset: 'workflows',
   },
@@ -1398,7 +1438,7 @@ export const CURATED_ACTION_CATALOG = [
     name: 'get_trends',
     surfaces: ['agent', 'mcp'],
     toolset: 'insights',
-    uiActionType: 'trending_topics_card',
+    uiActionType: 'post_list_card',
   },
   {
     category: 'analytics',
@@ -1529,6 +1569,7 @@ export const CURATED_ACTION_CATALOG = [
     category: 'workflow',
     mutationPolicy: 'direct',
     name: 'install_system_workflow',
+    canStartPublishing: true,
     surfaces: ['agent', 'mcp'],
     toolset: 'workflows',
   },
@@ -1593,8 +1634,10 @@ export const CURATED_ACTION_CATALOG = [
     toolset: 'knowledge',
   },
   {
+    actionClass: 'outbound',
+    automaticActions: ['pause_session', 'stop_session'],
     category: 'other',
-    mutationPolicy: 'direct',
+    mutationPolicy: 'approval-required',
     name: 'manage_livestream_bot',
     surfaces: ['agent'],
     toolset: 'engagement',
@@ -1663,6 +1706,17 @@ export const CURATED_ACTION_CATALOG = [
     name: 'mark_social_conversation_resolved',
     surfaces: ['mcp'],
     toolset: 'social-inbox',
+  },
+  {
+    annotationHint: 'destructive',
+    category: 'content',
+    isMcpAgentConfirmed: true,
+    mcpApproval: 'removal',
+    mcpBrandRequiredWhenMultiple: true,
+    mutationPolicy: 'approval-required',
+    name: 'merge_characters',
+    surfaces: ['mcp'],
+    toolset: 'content',
   },
   {
     annotationHint: 'non-destructive-write',
@@ -1869,6 +1923,17 @@ export const CURATED_ACTION_CATALOG = [
     toolset: 'social-inbox',
   },
   {
+    annotationHint: 'destructive',
+    category: 'content',
+    isMcpAgentConfirmed: true,
+    mcpApproval: 'removal',
+    mcpBrandRequiredWhenMultiple: true,
+    mutationPolicy: 'approval-required',
+    name: 'remove_character_picture',
+    surfaces: ['mcp'],
+    toolset: 'content',
+  },
+  {
     category: 'content',
     mcpBrandRequiredWhenMultiple: true,
     mutationPolicy: 'direct',
@@ -1909,6 +1974,15 @@ export const CURATED_ACTION_CATALOG = [
     name: 'render_dashboard',
     surfaces: ['agent'],
     toolset: 'ui',
+  },
+  {
+    annotationHint: 'non-destructive-write',
+    category: 'content',
+    mcpBrandRequiredWhenMultiple: true,
+    mutationPolicy: 'direct',
+    name: 'reorder_character_pictures',
+    surfaces: ['mcp'],
+    toolset: 'content',
   },
   {
     category: 'other',
@@ -2069,6 +2143,7 @@ export const CURATED_ACTION_CATALOG = [
     category: 'content',
     mutationPolicy: 'direct',
     name: 'save_content_agent',
+    canStartPublishing: true,
     surfaces: ['agent'],
     toolset: 'engagement',
   },
@@ -2193,6 +2268,7 @@ export const CURATED_ACTION_CATALOG = [
     category: 'workflow',
     mutationPolicy: 'direct',
     name: 'set_workflow_schedule',
+    canStartPublishing: true,
     surfaces: ['agent', 'mcp'],
     toolset: 'workflows',
   },
@@ -2234,6 +2310,17 @@ export const CURATED_ACTION_CATALOG = [
     name: 'star_asset',
     surfaces: ['agent'],
     toolset: 'ui',
+  },
+  {
+    actionClass: 'credit-spending',
+    category: 'generation',
+    isOpenWorld: true,
+    mcpCardKind: 'summary',
+    mutationPolicy: 'direct',
+    name: 'start_ad_versions',
+    quoteTool: 'ad_versions',
+    surfaces: ['agent', 'mcp'],
+    toolset: 'ads',
   },
   {
     actionClass: 'brand-context',

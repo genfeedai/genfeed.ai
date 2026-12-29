@@ -167,4 +167,28 @@ describe('RunHistoryList', () => {
 
     expect(started).toBe('3d ago');
   });
+
+  it.each([
+    [WorkflowExecutionStatus.RUNNING, 'Waiting for approval'],
+    [WorkflowExecutionStatus.CANCELLED, 'Cancelled'],
+  ])('labels a %s run that carries a question "%s"', (status, label) => {
+    const asked = {
+      ...execution,
+      metadata: { pendingApproval: { nodeId: 'finalCheck' } },
+      status,
+    };
+    render(
+      <RunHistoryList
+        pageTotals={EMPTY_PAGE_TOTALS}
+        executions={[asked]}
+        isLoading={false}
+      />,
+    );
+    const column = tableProps.current?.columns.find(
+      ({ key }) => key === 'status',
+    );
+
+    render(<div data-testid="status">{column?.render?.(asked)}</div>);
+    expect(screen.getByTestId('status')).toHaveTextContent(label);
+  });
 });

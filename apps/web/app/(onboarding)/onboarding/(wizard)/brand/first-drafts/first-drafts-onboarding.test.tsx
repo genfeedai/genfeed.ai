@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
+import { MemberRole } from '@genfeedai/contracts';
 import { ONBOARDING_CAMPAIGN_IMAGE_SLOTS } from '@genfeedai/contracts/constants';
 import type {
   IOnboardingCampaignImage,
@@ -15,6 +16,8 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FirstDraftsInterviewProps } from '@/features/onboarding/props/first-drafts.props';
 import { ONBOARDING_STORAGE_KEYS } from '@/lib/onboarding/onboarding-access.util';
@@ -61,8 +64,13 @@ const mocks = vi.hoisted(() => ({
   isNeverPaid: false,
   isMac: false,
   openCheckout: vi.fn(),
+  captureEvent: vi.fn(),
 }));
 
+vi.mock('@/lib/analytics', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/analytics')>()),
+  captureAnalyticsEvent: mocks.captureEvent,
+}));
 vi.mock('@contexts/onboarding/onboarding-context', () => ({
   useOnboarding: () => ({
     handleStepComplete: mocks.handleStepComplete,
@@ -172,9 +180,11 @@ vi.mock('@contexts/user/user-context/user-context', () => ({
     },
     isLoading: false,
   }),
+  // Whoever signs up owns the workspace they set up.
+  useOptionalUser: () => ({ memberRole: MemberRole.OWNER }),
 }));
 vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', () => ({
-  useAuthIdentity: () => ({ getToken: vi.fn() }),
+  useAuthIdentity: () => ({ getToken: vi.fn(), isSignedIn: true }),
 }));
 vi.mock('@hooks/auth/use-authed-query/use-authed-query', async () => {
   const { useEffect, useState } = await import('react');
@@ -253,11 +263,10 @@ vi.mock(
   }),
 );
 vi.mock('next/navigation', () => ({
+  usePathname: () => '/',
   useRouter: () => ({ replace: mocks.replace }),
   useSearchParams: () => mocks.search,
 }));
-// The rail and its account menu have their own tests; here they only mark
-// where they sit.
 vi.mock('./onboarding-interview-turn', () => ({
   default: ({ onComplete }: FirstDraftsInterviewProps) => {
     mocks.renderInterview(onComplete);
@@ -279,9 +288,30 @@ vi.mock('./onboarding-interview-turn', () => ({
     );
   },
 }));
-vi.mock('./onboarding-rail', () => ({
+// The old rail is only a marker here, so a test can tell whether the page still
+// renders it. The account menu is the real one.
+vi.mock('./onboarding-rail', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./onboarding-rail')>()),
   default: () => <aside data-testid="onboarding-rail" />,
-  OnboardingAccountMenu: () => <span data-testid="onboarding-account-menu" />,
+}));
+vi.mock('@providers/access-state/access-state.provider', () => ({
+  AccessStateProvider: ({ children }: { children: ReactNode }) => children,
+}));
+vi.mock('@genfeedai/hooks/auth/use-auth-user/use-auth-user', () => ({
+  useAuthUser: () => ({
+    user: {
+      fullName: 'Ada Owner',
+      imageUrl: null,
+      primaryEmailAddress: { emailAddress: mocks.email },
+    },
+  }),
+}));
+vi.mock('@hooks/navigation/use-org-url', () => ({
+  useOrgUrl: () => ({
+    brandSlug: '',
+    orgHref: (href: string) => `/acme/~${href}`,
+    orgSlug: 'acme',
+  }),
 }));
 vi.mock('../../_expert/use-complete-onboarding.hook', () => ({
   readIsNeverPaid: () => Promise.resolve(mocks.isNeverPaid),
@@ -431,6 +461,34 @@ describe('FirstDraftsOnboarding', () => {
     expect(mocks.scanBrand).not.toHaveBeenCalled();
   });
 
+  it('opens on the first question with example pictures, then gives way to the conversation', async () => {
+    render(<FirstDraftsOnboarding />);
+    expect(
+      await screen.findByRole('heading', {
+        name: "Let's build your Brand Kit",
+      }),
+    ).toBeVisible();
+    const examples = screen.getByRole('region', {
+      name: 'What you can make once your Brand Kit is ready',
+    });
+    expect(
+      within(examples)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Portraits', 'Animations', 'Banners', 'Thumbnails']);
+    for (const item of within(examples).getAllByRole('listitem'))
+      expect(item.querySelector('img')).toHaveAttribute(
+        'src',
+        expect.stringMatching(/^https:\/\//),
+      );
+
+    await startFromLink();
+    expect(
+      await screen.findByRole('main', { name: 'Onboarding conversation' }),
+    ).toHaveTextContent('acme.co');
+    expect(examples).not.toBeInTheDocument();
+  });
+
   it('submits a single-line brand link and shows the existing social preview cards in the conversation', async () => {
     render(<FirstDraftsOnboarding />);
     await startFromLink();
@@ -484,6 +542,19 @@ describe('FirstDraftsOnboarding', () => {
     ).toBeInTheDocument();
   });
 
+  it('does not count the built-in Genfeed profile as a connected account', async () => {
+    mocks.listReadiness.mockResolvedValue([
+      { providerKey: 'genfeed', credentialId: 'cred-0', canSchedule: true },
+    ]);
+    render(<FirstDraftsOnboarding />);
+    await waitFor(() => expect(mocks.listReadiness).toHaveBeenCalled());
+    await act(async () => {});
+    expect(
+      screen.getByRole('button', { name: 'Connect your accounts' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/account connected/)).not.toBeInTheDocument();
+  });
+
   it('moves cleanly between drafts, channels, and entry without re-generating', async () => {
     mocks.readDrafts.mockResolvedValue(savedRun());
     render(<FirstDraftsOnboarding />);
@@ -533,12 +604,42 @@ describe('FirstDraftsOnboarding', () => {
     expect(screen.getByTestId('onboarding-topbar')).toBeInTheDocument();
     expect(screen.getByText('Agent')).toBeInTheDocument();
     expect(screen.getByTestId('onboarding-credits-pill')).toHaveTextContent(
-      '0 credits',
+      'No usage yet',
     );
     expect(
       screen.queryByRole('button', { name: 'Your first posts' }),
     ).not.toBeInTheDocument();
     expect(mocks.generateDrafts).not.toHaveBeenCalled();
+  });
+
+  it('shows no app rail and no Apps button', async () => {
+    render(<FirstDraftsOnboarding />);
+    await screen.findByRole('textbox');
+    const topbar = screen.getByTestId('onboarding-topbar');
+    expect(screen.queryByTestId('onboarding-rail')).not.toBeInTheDocument();
+    expect(
+      within(topbar).queryByRole('button', { name: 'Apps' }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(topbar).getByRole('button', { name: 'Notifications' }),
+    ).toBeInTheDocument();
+  });
+
+  it('opens the account menu with Sign out from the top bar at every width', async () => {
+    const user = userEvent.setup();
+    render(<FirstDraftsOnboarding />);
+    await screen.findByRole('textbox');
+    const trigger = within(screen.getByTestId('onboarding-topbar')).getByRole(
+      'button',
+      { name: 'Open account menu' },
+    );
+    // jsdom applies no Tailwind CSS, so a class that hides the menu on a wide
+    // screen has to be looked for by name.
+    expect(trigger.closest('[class*="md:hidden"]')).toBeNull();
+    await user.click(trigger);
+    expect(
+      await screen.findByRole('menuitem', { name: 'Sign out' }),
+    ).toHaveAttribute('href', '/logout');
   });
 
   it('asks for a real web address instead of scanning a typo', async () => {
@@ -548,10 +649,88 @@ describe('FirstDraftsOnboarding', () => {
       /doesn.t look like a web address/i,
     );
     expect(mocks.scanBrand).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByRole('textbox'), {
-      target: { value: 'acme.co' },
-    });
+    const field = screen.getByRole('textbox');
+    fireEvent.change(field, { target: { value: 'acme.co' } });
+    // The same field, so typing is not cut off when the message goes away.
+    expect(screen.getByRole('textbox')).toBe(field);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('never offers to scan a description', async () => {
+    render(<FirstDraftsOnboarding />);
+    const field = await screen.findByRole('textbox');
+    fireEvent.change(field, { target: { value: 'acme.co' } });
+    expect(
+      screen.getByRole('button', { name: /^Scan acme\.co/ }),
+    ).toBeVisible();
+    fireEvent.change(field, {
+      target: { value: 'I sell handmade soy candles to busy parents' },
+    });
+    expect(
+      screen.queryByRole('button', { name: /^Scan / }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('takes a description on the first question as the brand and goes on to the trial', async () => {
+    mocks.isNeverPaid = true;
+    const words = 'I sell handmade soy candles to busy parents';
+    render(<FirstDraftsOnboarding />);
+    await startFromLink(words, 'Continue');
+
+    expect(await screen.findByText('Start your trial')).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getAllByText('Built from your answers')[0]).toBeVisible();
+    expect(screen.queryByText(/^Read from/)).not.toBeInTheDocument();
+    expect(mocks.scanBrand).not.toHaveBeenCalled();
+
+    // Back from Checkout the posts are written from those words.
+    cleanup();
+    mocks.isNeverPaid = false;
+    mocks.search = new URLSearchParams('checkout=success');
+    render(<FirstDraftsOnboarding />);
+    await screen.findByText('twitter draft text');
+    expect(mocks.generateDrafts).toHaveBeenCalledWith(
+      'brand-1',
+      { context: { offer: words } },
+      expect.any(AbortSignal),
+    );
+  });
+
+  it('drafts from a description at once for a member who already paid', async () => {
+    render(<FirstDraftsOnboarding />);
+    await startFromLink('A calendar app for dentists');
+    await screen.findByText('twitter draft text');
+    expect(mocks.scanBrand).not.toHaveBeenCalled();
+    expect(mocks.generateDrafts).toHaveBeenCalledWith(
+      'brand-1',
+      { context: { offer: 'A calendar app for dentists' } },
+      expect.any(AbortSignal),
+    );
+  });
+
+  it('stops a description the API would refuse before anyone pays for it', async () => {
+    mocks.isNeverPaid = true;
+    render(<FirstDraftsOnboarding />);
+    const field = await screen.findByRole('textbox');
+    fireEvent.change(field, { target: { value: 'soy candles '.repeat(20) } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(screen.getByText('240/200')).toBeVisible();
+    expect(screen.queryByText('Start your trial')).not.toBeInTheDocument();
+  });
+
+  it('holds the answer after a failed scan to the length the API accepts', async () => {
+    mocks.isNeverPaid = true;
+    mocks.scanBrand.mockResolvedValue({
+      reason: 'scrape_failed',
+      status: 'failed',
+    });
+    render(<FirstDraftsOnboarding />);
+    await startFromLink('acme.co', 'Continue');
+    await screen.findByText('Tell us what we missed');
+    const field = within(screen.getByTestId('onboarding-composer')).getByRole(
+      'textbox',
+    );
+    expect(field).toHaveAttribute('maxlength', '200');
   });
 
   it('normalizes an X handle before scanning', async () => {
@@ -791,9 +970,130 @@ describe('FirstDraftsOnboarding', () => {
       await waitFor(() =>
         expect(mocks.patchBrand).toHaveBeenLastCalledWith('brand-1', {
           description: 'Direct-trade espresso bars.',
-          label: 'Kova',
         }),
       );
+    });
+
+    const openInterviewedKit = async () => {
+      mocks.isNeverPaid = true;
+      mocks.selectedBrand = {
+        description: 'Placeholder from signup',
+        label: 'Acme',
+        primaryColor: '#222222',
+        secondaryColor: '#eeeeee',
+      };
+      render(<FirstDraftsOnboarding />);
+      await chooseNoWebsite();
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Complete interview' }),
+      );
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Edit inline' }),
+      );
+      expect(screen.getByLabelText('Description')).toHaveValue(
+        'Calendar software',
+      );
+    };
+    const renameInChat = (name: string) => {
+      fireEvent.change(
+        within(screen.getByTestId('onboarding-composer')).getByRole('textbox'),
+        { target: { value: `rename to ${name}` } },
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    };
+    const editDescription = (description: string) =>
+      fireEvent.change(screen.getByLabelText('Description'), {
+        target: { value: description },
+      });
+    const saveKit = () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    it('keeps a chat rename and a description saved from the editor that was already open, also after reload', async () => {
+      const stored: Record<string, unknown> = {};
+      mocks.patchBrand.mockImplementation(async (_id, edits) =>
+        Object.assign(stored, edits),
+      );
+      await openInterviewedKit();
+      renameInChat('Kova');
+      await waitFor(() =>
+        expect(screen.getByLabelText('Brand name')).toHaveValue('Kova'),
+      );
+      editDescription('Direct-trade espresso bars.');
+      saveKit();
+      await waitFor(() =>
+        expect(screen.queryByLabelText('Description')).not.toBeInTheDocument(),
+      );
+      expect(mocks.patchBrand.mock.calls).toEqual([
+        ['brand-1', { label: 'Kova' }],
+        ['brand-1', { description: 'Direct-trade espresso bars.' }],
+      ]);
+      const kit = screen.getByTestId('onboarding-brand-kit-card');
+      expect(within(kit).getByText('Kova')).toBeInTheDocument();
+      expect(
+        within(kit).getByText('Direct-trade espresso bars.'),
+      ).toBeInTheDocument();
+
+      cleanup();
+      mocks.isNeverPaid = false;
+      mocks.search = new URLSearchParams('checkout=success');
+      mocks.selectedBrand = Object.assign({}, mocks.selectedBrand, stored);
+      render(<FirstDraftsOnboarding />);
+      await screen.findByText('twitter draft text');
+      const reloaded = screen.getByTestId('onboarding-brand-kit-card');
+      expect(within(reloaded).getByText('Kova')).toBeInTheDocument();
+      expect(
+        within(reloaded).getByText('Direct-trade espresso bars.'),
+      ).toBeInTheDocument();
+      // The posts are written from the saved brand, so no stale name is sent.
+      expect(mocks.generateDrafts).toHaveBeenCalledWith(
+        'brand-1',
+        {},
+        expect.any(AbortSignal),
+      );
+    });
+
+    it('keeps a chat rename that finishes while the description is still saving', async () => {
+      await openInterviewedKit();
+      let finishSave: (value: unknown) => void = () => {};
+      mocks.patchBrand.mockReturnValueOnce(
+        new Promise((resolve) => {
+          finishSave = resolve;
+        }),
+      );
+      editDescription('Direct-trade espresso bars.');
+      saveKit();
+      await waitFor(() => expect(mocks.patchBrand).toHaveBeenCalledTimes(1));
+      renameInChat('Kova');
+      await screen.findByText('Updated your Brand Kit name to Kova.');
+      await act(async () => finishSave({}));
+      const kit = screen.getByTestId('onboarding-brand-kit-card');
+      expect(within(kit).getByText('Kova')).toBeInTheDocument();
+      expect(
+        within(kit).getByText('Direct-trade espresso bars.'),
+      ).toBeInTheDocument();
+    });
+
+    it('lets a name typed in the editor win over a chat rename', async () => {
+      await openInterviewedKit();
+      fireEvent.change(screen.getByLabelText('Brand name'), {
+        target: { value: 'Typed Name' },
+      });
+      renameInChat('Kova');
+      await screen.findByText('Updated your Brand Kit name to Kova.');
+      expect(screen.getByLabelText('Brand name')).toHaveValue('Typed Name');
+      saveKit();
+      await waitFor(() =>
+        expect(mocks.patchBrand).toHaveBeenLastCalledWith('brand-1', {
+          label: 'Typed Name',
+        }),
+      );
+    });
+
+    it('closes the editor without saving when nothing changed', async () => {
+      await openInterviewedKit();
+      saveKit();
+      expect(screen.queryByLabelText('Description')).not.toBeInTheDocument();
+      expect(mocks.patchBrand).not.toHaveBeenCalled();
     });
 
     it('supports natural rename and rewrite commands from the docked composer', async () => {
@@ -918,7 +1218,9 @@ describe('FirstDraftsOnboarding', () => {
       expect(
         screen.queryByRole('button', { name: 'Skip' }),
       ).not.toBeInTheDocument();
-      expect(screen.getByTestId('onboarding-account-menu')).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Open account menu' }),
+      ).toBeEnabled();
       expect(
         screen.queryByRole('button', { name: 'Continue' }),
       ).not.toBeInTheDocument();
@@ -974,6 +1276,75 @@ describe('FirstDraftsOnboarding', () => {
       ).toBeInTheDocument();
       expect(mocks.openCheckout).not.toHaveBeenCalled();
       expect(mocks.generateDrafts).not.toHaveBeenCalled();
+    });
+
+    it('opens Checkout after a failed scan once the member described the brand', async () => {
+      mocks.isNeverPaid = true;
+      mocks.scanBrand.mockResolvedValue({
+        reason: 'scrape_failed',
+        status: 'failed',
+      });
+      render(<FirstDraftsOnboarding />);
+      await startFromLink('acme.co', 'Continue');
+      await screen.findByText('Tell us what we missed');
+      fireEvent.click(screen.getByRole('button', { name: 'Redo Posts' }));
+      fireEvent.click(await screen.findByTestId('onboarding-trial-pay'));
+      await waitFor(() => expect(mocks.openCheckout).toHaveBeenCalledTimes(1));
+    });
+
+    // What the browser keeps of the flow for a reload.
+    function readSavedView() {
+      return Array.from({ length: sessionStorage.length }, (_, index) =>
+        sessionStorage.getItem(sessionStorage.key(index) ?? ''),
+      ).join();
+    }
+
+    // What the first posts are written from once the payment is in, on a new page load.
+    async function payAndReadContext() {
+      cleanup();
+      mocks.isNeverPaid = false;
+      mocks.search = new URLSearchParams('checkout=success');
+      render(<FirstDraftsOnboarding />);
+      await screen.findByText('twitter draft text');
+      expect(mocks.generateDrafts).toHaveBeenCalledTimes(1);
+      return mocks.generateDrafts.mock.calls[0]?.[1];
+    }
+
+    it('writes from the link when the member goes back from a description and pastes one', async () => {
+      mocks.isNeverPaid = true;
+      const page = render(<FirstDraftsOnboarding />);
+      await startFromLink('I sell handmade soy candles', 'Continue');
+      await screen.findByText('Start your trial');
+      fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+      await startFromLink('acme.co', 'Continue');
+      await screen.findByText('Start your trial');
+      await waitFor(() => expect(mocks.scanBrand).toHaveBeenCalledTimes(1));
+      await waitFor(() =>
+        expect(readSavedView()).toContain('A scheduling tool'),
+      );
+      page.unmount();
+      render(<FirstDraftsOnboarding />);
+      await screen.findByText('Start your trial');
+      expect(document.body).not.toHaveTextContent('soy candles');
+      expect(readSavedView()).not.toContain('soy candles');
+      expect(await payAndReadContext()).toEqual({});
+    });
+
+    it('writes from the description when the member goes back from a link and types one', async () => {
+      mocks.isNeverPaid = true;
+      render(<FirstDraftsOnboarding />);
+      await startFromLink('acme.co', 'Continue');
+      await screen.findByText('Start your trial');
+      await waitFor(() =>
+        expect(readSavedView()).toContain('A scheduling tool'),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+      await startFromLink('I sell handmade soy candles', 'Continue');
+      await screen.findByText('Start your trial');
+      expect(readSavedView()).not.toMatch(/acme\.co|A scheduling tool/);
+      expect(await payAndReadContext()).toEqual({
+        context: { offer: 'I sell handmade soy candles' },
+      });
     });
 
     it('goes to in-chat payment after the saved interview and generates without context overrides', async () => {
@@ -1858,5 +2229,134 @@ describe('FirstDraftsOnboarding', () => {
     ).toBeInTheDocument();
     expect(mocks.redoDraft).not.toHaveBeenCalled();
     expect(mocks.generateDrafts).not.toHaveBeenCalled();
+  });
+
+  describe('step analytics', () => {
+    const steps = () =>
+      mocks.captureEvent.mock.calls
+        .filter(([event]) => event === 'onboarding_step')
+        .map(([, { action, step }]) => `${step} ${action}`);
+
+    it('reports the way from the link to a finished onboarding, and only the step and action', async () => {
+      render(<FirstDraftsOnboarding />);
+      await startFromLink();
+      await goToChannels();
+      fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
+      await waitFor(() =>
+        expect(steps()).toEqual([
+          'url entered',
+          'url completed',
+          'working entered',
+          'working completed',
+          'review entered',
+          'review completed',
+          'channels entered',
+          // Finished with no account connected.
+          'channels skipped',
+        ]),
+      );
+      for (const [event, properties] of mocks.captureEvent.mock.calls)
+        if (event === 'onboarding_step')
+          expect(Object.keys(properties).sort()).toEqual(['action', 'step']);
+      expect(JSON.stringify(mocks.captureEvent.mock.calls)).not.toMatch(
+        /acme|owner|draft text/i,
+      );
+    });
+
+    it('completes the channels once an account is connected', async () => {
+      mocks.readDrafts.mockResolvedValue(savedRun());
+      mocks.listReadiness.mockResolvedValue([
+        { providerKey: 'instagram', credentialId: 'cred-1', canSchedule: true },
+      ]);
+      render(<FirstDraftsOnboarding />);
+      await goToChannels();
+      await screen.findByRole('button', { name: 'Instagram connected' });
+      fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
+      await waitFor(() => expect(steps()).toContain('channels completed'));
+      expect(steps()).not.toContain('channels skipped');
+    });
+
+    it('does not enter a step twice when the member goes back', async () => {
+      mocks.readDrafts.mockResolvedValue(savedRun());
+      render(<FirstDraftsOnboarding />);
+      await goToChannels();
+      fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+      await goToChannels();
+      expect(steps()).toEqual([
+        'review entered',
+        'review completed',
+        'channels entered',
+        'review completed',
+      ]);
+    });
+
+    it('reports the step a member skipped the onboarding from, once it is left', async () => {
+      let leave: () => void = () => {};
+      mocks.completeOnboarding.mockReturnValue(
+        new Promise<void>((resolve) => {
+          leave = resolve;
+        }),
+      );
+      mocks.readDrafts.mockResolvedValue(savedRun());
+      render(<FirstDraftsOnboarding />);
+      await screen.findByText('twitter draft text');
+      fireEvent.click(screen.getByRole('button', { name: 'Skip onboarding' }));
+      fireEvent.click(
+        within(screen.getByRole('dialog')).getByRole('button', {
+          name: 'Skip onboarding',
+        }),
+      );
+      expect(steps()).toEqual(['review entered']);
+      await act(async () => leave());
+      expect(steps()).toEqual(['review entered', 'review skipped']);
+    });
+
+    it('reports the payment once, when the member is back and it shows', async () => {
+      mocks.isNeverPaid = true;
+      const page = render(<FirstDraftsOnboarding />);
+      await chooseNoWebsite();
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Complete interview' }),
+      );
+      await screen.findByText('Start your trial');
+      expect(steps()).toEqual([
+        'url entered',
+        'url skipped',
+        'interview entered',
+        'interview completed',
+        'trial entered',
+      ]);
+
+      page.unmount();
+      mocks.captureEvent.mockClear();
+      mocks.isNeverPaid = false;
+      mocks.search = new URLSearchParams('checkout=success');
+      const paid = render(<FirstDraftsOnboarding />);
+      await screen.findByText('twitter draft text');
+      paid.unmount();
+      render(<FirstDraftsOnboarding />);
+      await screen.findByText('twitter draft text');
+      expect(steps().sort()).toEqual(['review entered', 'trial completed']);
+    });
+
+    it('reports a checkout that did not open and leaves the trial open', async () => {
+      mocks.isNeverPaid = true;
+      mocks.openCheckout.mockRejectedValue(new Error('refused'));
+      render(<FirstDraftsOnboarding />);
+      await startFromLink('acme.co', 'Continue');
+      fireEvent.click(await screen.findByTestId('onboarding-trial-pay'));
+      await waitFor(() => expect(steps().at(-1)).toBe('trial failed'));
+      expect(steps()).not.toContain('trial completed');
+    });
+
+    it('reports nothing for a finished user replaying the onboarding', async () => {
+      mocks.isCompleted = true;
+      mocks.readDrafts.mockResolvedValue(savedRun());
+      render(<FirstDraftsOnboarding />);
+      await goToChannels();
+      fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
+      await waitFor(() => expect(mocks.completeOnboarding).toHaveBeenCalled());
+      expect(steps()).toEqual([]);
+    });
   });
 });

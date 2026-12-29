@@ -4,11 +4,13 @@ import { useOptionalAnalyticsContext } from '@genfeedai/contexts/analytics/analy
 import { usePostRepurposeModal } from '@genfeedai/contexts/providers/global-modals/global-modals.hooks';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { OutlierPerformanceResponse } from '@genfeedai/contracts/interfaces';
-import { getPublishingPostHref } from '@helpers/content/posts.helper';
 import {
-  formatCompactNumber,
-  formatOutlierMultiple,
-} from '@helpers/formatting/format/format.helper';
+  multipleBadge,
+  tierVariant,
+  viewsBadge,
+} from '@genfeedai/helpers/analytics/outlier-badges.helper';
+import { getPublishingPostHref } from '@helpers/content/posts.helper';
+import { formatCompactNumber } from '@helpers/formatting/format/format.helper';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import {
   isCollectionFetchReady,
@@ -28,7 +30,7 @@ import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import Table from '@ui/display/table/Table';
 import Pagination from '@ui/navigation/pagination/Pagination';
 import { Badge } from '@ui/primitives/badge';
-import { Repeat2, ScanSearch, Sparkles } from 'lucide-react';
+import { Repeat2, ScanSearch } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
 import { analyticsPostLabel } from '@/features/analytics/components/analytics-post-label';
@@ -51,6 +53,7 @@ export default function AnalyticsOutliers({
   const remix = useOptionalDiscoveryRemix();
   const { openPostRepurposeModal } = usePostRepurposeModal();
   const translate = useTranslations('pages.analytics.outliers');
+  const translateTotal = useTranslations('ui.listTotals');
   const refreshTrigger = useOptionalAnalyticsContext()?.refreshTrigger ?? 0;
   const filterKey = [brandId, platform, tier].join('|');
   const [pageState, setPageState] = useState({ filterKey, page: 1 });
@@ -142,7 +145,7 @@ export default function AnalyticsOutliers({
         ),
         key: 'views',
         render: (post) =>
-          post.views == null ? '-' : formatCompactNumber(post.views),
+          post.views == null ? '-' : <Badge {...viewsBadge(post.views)} />,
       },
       {
         className: 'text-right tabular-nums min-w-28',
@@ -159,9 +162,11 @@ export default function AnalyticsOutliers({
         key: 'outlierRatio',
         render: (post) => (
           <>
-            <span className="font-semibold">
-              {formatOutlierMultiple(post.outlierRatio)}
-            </span>
+            {post.outlierRatio == null ? (
+              '-'
+            ) : (
+              <Badge {...multipleBadge(post.outlierRatio)} />
+            )}
             {post.platform === 'youtube' ? (
               <span className="block text-xs text-foreground/60">
                 {translate('calculatedByGenfeed')}
@@ -175,7 +180,14 @@ export default function AnalyticsOutliers({
         header: translate('tier'),
         key: 'outlierTier',
         render: (post) =>
-          post.outlierTier ? <Badge value={post.outlierTier} /> : '-',
+          post.outlierTier ? (
+            <Badge
+              value={post.outlierTier}
+              variant={tierVariant(post.outlierTier)}
+            />
+          ) : (
+            '-'
+          ),
       },
     ],
     [translate],
@@ -221,7 +233,7 @@ export default function AnalyticsOutliers({
         tooltip: translate('analyzeHook'),
       },
       {
-        icon: <Sparkles aria-hidden="true" />,
+        icon: <Repeat2 aria-hidden="true" />,
         isVisible: (post) =>
           Boolean(remix && (post.postId || post.sourcePostId)),
         onClick: (post) => {
@@ -286,7 +298,7 @@ export default function AnalyticsOutliers({
         currentPage={page}
         onPageChange={(nextPage) => setPageState({ filterKey, page: nextPage })}
         totalItems={total}
-        totalLabel={translate('postsTotalLabel')}
+        totalLabel={translateTotal('posts', { count: total })}
         totalPages={Math.max(1, Math.ceil(total / PAGE_SIZE))}
       />
     </div>

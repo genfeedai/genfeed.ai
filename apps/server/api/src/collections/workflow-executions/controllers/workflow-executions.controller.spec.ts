@@ -1,3 +1,8 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { WorkflowExecutionQueryDto } from '@api/collections/workflow-executions/dto/create-workflow-execution.dto';
 import {
   buildCancellableExecutionWhere,
@@ -20,6 +25,8 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
 import {
+  ActionOrigin,
+  type ActionOriginContext,
   AgentFailureReason,
   WorkflowExecutionStatus,
 } from '@genfeedai/contracts';
@@ -140,6 +147,37 @@ describe('WorkflowExecutionsController', () => {
       expect(result).toEqual([{ id: 'exec-1' }]);
     });
 
+    const listInclude = async (
+      query: Record<string, unknown>,
+      context: ActionOriginContext = { origin: ActionOrigin.UI },
+    ) => {
+      mockService.findCustomerPage.mockResolvedValue({ docs: [], total: 0 });
+      await runWithActionOrigin(context, () =>
+        controller.findAll(mockRequest, mockUser, query as never),
+      );
+      return mockService.findCustomerPage.mock.calls.at(-1)?.[1].include;
+    };
+
+    it('leaves node inputs and outputs out of the list view', async () => {
+      await expect(listInclude({ view: 'list' })).resolves.toEqual({
+        nodeResults: { omit: { input: true, output: true } },
+        workflow: { select: { description: true, id: true, label: true } },
+      });
+    });
+
+    it('loads whole node results when no view is asked for', async () => {
+      await expect(listInclude({})).resolves.not.toHaveProperty('nodeResults');
+    });
+
+    it.each(OUTSIDE_CALLERS)(
+      'loads whole node results for %s, so YouTube data is still found',
+      async (_name, context) => {
+        await expect(
+          listInclude({ view: 'list' }, context),
+        ).resolves.not.toHaveProperty('nodeResults');
+      },
+    );
+
     it.each([
       ['durationMs: 1', { createdAt: -1, durationMs: 1, id: -1 }],
       ['status: -1', { createdAt: -1, id: -1, status: -1 }],
@@ -227,6 +265,7 @@ describe('WorkflowExecutionsController', () => {
     expect(mockService.getCustomerSummary).toHaveBeenCalledWith(
       organizationId,
       query,
+      'user-123',
       new Date(query.dayStart),
       new Date(query.dayEnd),
     );
@@ -261,6 +300,64 @@ describe('WorkflowExecutionsController', () => {
         organizationId,
       );
       expect(result).toEqual(expect.any(Promise));
+    });
+  });
+
+  describe('runs that handled YouTube channel data', () => {
+    const youtubeRun = {
+      id: 'exec-1',
+      nodeResults: [
+        {
+          nodeId: 'trigger',
+          nodeType: 'commentTrigger',
+          output: {
+            commentId: 'comment-1',
+            platform: 'youtube',
+            text: 'private comment',
+          },
+          status: 'completed',
+        },
+      ],
+      status: 'completed',
+    };
+    const readEverywhere = async () => {
+      mockService.findCustomerPage.mockResolvedValue({ docs: [youtubeRun] });
+      mockService.findOneWithAccounting.mockResolvedValue(youtubeRun);
+      mockService.findOne.mockResolvedValue(youtubeRun);
+      mockService.findOneSelect.mockResolvedValueOnce({ id: 'exec-1' });
+      mockService.cancelExecution.mockResolvedValue(youtubeRun);
+      mockWorkflowExecutorService.executeManualWorkflow.mockResolvedValue({
+        executionId: 'exec-1',
+      });
+      return [
+        await controller.findAll(
+          mockRequest,
+          mockUser,
+          new WorkflowExecutionQueryDto(),
+        ),
+        await controller.findOne(mockRequest, mockUser, 'exec-1'),
+        await controller.create(mockRequest, mockUser, {
+          workflowId: 'workflow-1',
+        }),
+        await controller.update(mockRequest, mockUser, 'exec-1', {
+          status: WorkflowExecutionStatus.CANCELLED,
+        }),
+      ].map((response) => JSON.stringify(response));
+    };
+
+    it.each(OUTSIDE_CALLERS)('keep it from %s', async (_name, context) => {
+      const responses = await runWithActionOrigin(context, readEverywhere);
+      for (const response of responses) {
+        expect(response).toContain('exec-1');
+        expect(response).not.toContain('private comment');
+      }
+    });
+
+    it.each(IN_APP_CALLERS)('show it to %s', async (_name, context) => {
+      const responses = await runWithActionOrigin(context, readEverywhere);
+      for (const response of responses) {
+        expect(response).toContain('private comment');
+      }
     });
   });
 
@@ -479,6 +576,54 @@ describe('WorkflowExecutionsController', () => {
     });
   });
   describe('admin failure feed', () => {
+    const failureProjection = async (context: ActionOriginContext) => {
+      mockService.findAll.mockResolvedValue({ docs: [] });
+      await runWithActionOrigin(context, () =>
+        controller.findAdminFailures(
+          mockRequest,
+          { isSuperAdmin: true } as never,
+          { limit: 20, offset: 0, resolution: 'open' },
+        ),
+      );
+      const [query] = mockService.findAll.mock.lastCall ?? [];
+      return { include: query?.include, select: query?.select };
+    };
+
+    it('reads only the columns the feed shows', async () => {
+      await expect(
+        failureProjection({ origin: ActionOrigin.UI }),
+      ).resolves.toEqual({
+        include: undefined,
+        select: {
+          completedAt: true,
+          createdAt: true,
+          error: true,
+          failure: true,
+          failureReason: true,
+          failureResolvedAt: true,
+          id: true,
+          organization: { select: { id: true, label: true } },
+          organizationId: true,
+          status: true,
+          workflow: { select: { id: true, label: true } },
+          workflowId: true,
+        },
+      });
+    });
+
+    it.each(OUTSIDE_CALLERS)(
+      'loads whole rows for %s, so YouTube data is still found',
+      async (_name, context) => {
+        await expect(failureProjection(context)).resolves.toEqual({
+          include: {
+            organization: { select: { id: true, label: true } },
+            workflow: { select: { id: true, label: true } },
+          },
+          select: undefined,
+        });
+      },
+    );
+
     it('rejects organization admins before querying other tenants', async () => {
       await expect(
         controller.findAdminFailures(mockRequest, mockUser, {
@@ -613,11 +758,9 @@ describe('WorkflowExecutionsController', () => {
       expect(wheres[0].failureResolvedAt).toBeNull();
       expect(wheres[1].failureResolvedAt).toEqual({ not: null });
       expect(wheres[2]).not.toHaveProperty('failureResolvedAt');
-      expect(mockService.findAll.mock.calls[0][0].include.organization).toEqual(
-        {
-          select: { id: true, label: true },
-        },
-      );
+      expect(mockService.findAll.mock.calls[0][0].select.organization).toEqual({
+        select: { id: true, label: true },
+      });
     });
 
     it('rejects resolving a failure for non-superadmins', async () => {

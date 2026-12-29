@@ -28,15 +28,14 @@ describe('ContainerTitle', () => {
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
   });
 
-  it('keeps contextual breadcrumbs when they add information', () => {
+  it('does not render a non-interactive breadcrumb when sidebar group metadata exists', () => {
     mockSidebarNavigation.activeGroupId = 'Settings';
     mockSidebarNavigation.activePageLabel = 'Billing';
 
     render(<ContainerTitle title="Billing" />);
 
-    expect(screen.getByRole('navigation')).toHaveTextContent(
-      'Settings›Billing',
-    );
+    expect(screen.getByRole('heading', { name: 'Billing' })).toBeVisible();
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
   });
 
   it('can keep the page heading accessible without rendering visible title chrome', () => {

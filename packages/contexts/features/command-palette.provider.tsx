@@ -20,6 +20,7 @@ import { CommandPaletteContext } from './command-palette.context';
 
 export function CommandPaletteProvider({
   children,
+  onOpen,
 }: ICommandPaletteProviderProps): ReactElement {
   const [state, setState] = useState<ICommandPaletteState>(() => ({
     commands: CommandPaletteService.getAllCommands(),
@@ -31,6 +32,8 @@ export function CommandPaletteProvider({
   }));
   const stateRef = useRef(state);
   stateRef.current = state;
+  const onOpenRef = useRef(onOpen);
+  onOpenRef.current = onOpen;
 
   // use-effect-audit: ignore subscribes to the command registry service
   useEffect(() => {
@@ -58,6 +61,10 @@ export function CommandPaletteProvider({
   );
 
   const toggle = useCallback(() => {
+    if (onOpenRef.current) {
+      onOpenRef.current();
+      return;
+    }
     setState((prev) => {
       if (prev.isOpen) {
         logger.info('Command palette closed');
@@ -152,6 +159,10 @@ export function CommandPaletteProvider({
   }, [toggle, selectNext, selectPrevious, executeCommand, getClosedState]);
 
   const open = useCallback(() => {
+    if (onOpenRef.current) {
+      onOpenRef.current();
+      return;
+    }
     setState((prev) => ({
       ...prev,
       filteredCommands: CommandPaletteService.getAllCommands(),

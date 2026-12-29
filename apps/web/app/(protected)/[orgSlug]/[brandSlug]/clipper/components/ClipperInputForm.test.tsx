@@ -161,12 +161,22 @@ describe('ClipperInputForm', () => {
   it('keeps the highlight review path available as a secondary action', () => {
     const { props } = renderForm();
 
-    fireEvent.click(
-      screen.getByRole('button', { name: /review highlights first/i }),
-    );
+    const reviewFirst = screen.getByRole('button', {
+      name: /review highlights first/i,
+    });
+    expect(reviewFirst).toHaveClass('normal-case');
+    fireEvent.click(reviewFirst);
 
     expect(props.onAnalyze).toHaveBeenCalledTimes(1);
     expect(props.onStartQuick).not.toHaveBeenCalled();
+  });
+
+  it('says a YouTube link needs a connected channel, and only for a link', () => {
+    const { props, rerender } = renderForm();
+    const hint = /only videos from a youtube channel you connected/i;
+    expect(screen.getByText(hint)).toBeVisible();
+    rerender(<ClipperInputForm {...props} sourceKind="upload" />);
+    expect(screen.queryByText(hint)).toBeNull();
   });
 
   it('shows the saved-defaults readiness hint', () => {

@@ -1,8 +1,10 @@
 import { PROVIDER_PRICE_SYNC_TASKS } from '@genfeedai/contracts/queue';
+import { AGENT_SIGNUP_CLEANUP_SCHEDULE } from '@workers/crons/agent-signup-cleanup/agent-signup-cleanup.constants';
 import { AVATAR_TWIN_TRACKING_SCHEDULE } from '@workers/crons/avatar-twins/cron.avatar-twins.service';
 import { BRANDED_DISPATCH_RECOVERY_SCHEDULE } from '@workers/crons/branded-dispatch-recovery/branded-dispatch-recovery.constants';
 import { CREATOR_SUBSCRIPTION_RENEWAL_SCHEDULE } from '@workers/crons/credits/creator-subscription-renewal.constants';
 import { LIFETIME_DEAL_CREDIT_GRANT_SCHEDULE } from '@workers/crons/credits/lifetime-deal-credit-grant.constants';
+import { USAGE_WEEK_RESET_SCHEDULE } from '@workers/crons/credits/usage-week-reset.constants';
 import { MEDIA_DELIVERY_RECOVERY_SCHEDULE } from '@workers/crons/media-delivery-recovery/media-delivery-recovery.constants';
 import { MEDIA_PERCEPTION_SWEEP_SCHEDULE } from '@workers/crons/media-perception/media-perception.constants';
 import { NEWSLETTER_SENDS_SCHEDULE } from '@workers/crons/newsletter-sends/cron.newsletter-sends.service';
@@ -27,6 +29,7 @@ import type { Job } from 'bullmq';
  */
 export const PLATFORM_SCHEDULED_TASKS = {
   EDITOR_RENDER_BACKLOG_PUBLISH: 'editor-render-backlog-publish',
+  AGENT_SIGNUP_CLEANUP: 'agent-signup-cleanup',
   ADMIN_WEEKLY_RECAP: 'admin-weekly-recap',
   CONTEXT_EMBEDDING_SWEEP: 'context-embedding-sweep',
   KNOWLEDGE_CONFLICT_SWEEP: 'knowledge-conflict-sweep',
@@ -55,6 +58,8 @@ export const PLATFORM_SCHEDULED_TASKS = {
   FAL_MODEL_DISCOVERY: PROVIDER_PRICE_SYNC_TASKS.fal,
   HIGGSFIELD_MODEL_DISCOVERY: PROVIDER_PRICE_SYNC_TASKS.higgsfield,
   LIFETIME_DEAL_CREDIT_GRANT: 'lifetime-deal-credit-grant',
+  PROVIDER_BALANCE_CHECK: 'provider-balance-check',
+  USAGE_WEEK_RESET: 'usage-week-reset',
   GLOBAL_TRENDS_REFRESH: 'global-trends-refresh',
   INGREDIENT_METADATA_REFRESH: 'ingredient-metadata-refresh',
   INGREDIENT_PROCESSING_RECONCILE: 'ingredient-processing-reconcile',
@@ -92,6 +97,9 @@ export const PLATFORM_SCHEDULED_TASKS = {
   WORKFLOW_CONTINUATION_RECONCILE: 'workflow-continuation-reconcile',
   WORKSPACE_TASK_ROLLUP_RECOVERY: 'workspace-task-rollup-recovery',
   AGENT_TRANSFER_RECOVERY: 'agent-transfer-recovery',
+  AGENT_EVENT_WAITS: 'agent-event-waits',
+  WORKFLOW_DELAY_RECOVERY: 'workflow-delay-recovery',
+  X_MENTION_SUBSCRIPTION: 'x-mention-subscription',
   X_REPLY_WATCH: 'x-reply-watch',
   AVATAR_TWIN_TRACKING: 'avatar-twin-tracking',
   EXTERNAL_VOICE_CATALOG_SYNC: 'external-voice-catalog-sync',
@@ -109,6 +117,12 @@ export type PlatformSchedule = {
   timezone: 'UTC';
 };
 
+/**
+ * Tasks that fire every hour, or every few hours, each have a minute of their
+ * own, off the hour. Customer schedules mostly fire on the hour, and one worker
+ * process runs both: together they starved it until database connections timed
+ * out (#14293).
+ */
 export const PLATFORM_SCHEDULE_CATALOG = {
   // Mondays 06:00 UTC: the week that just ended is complete and the operator's
   // day has not started. Mails the platform recap to the platform operators.
@@ -155,11 +169,11 @@ export const PLATFORM_SCHEDULE_CATALOG = {
     timezone: 'UTC',
   },
   [PLATFORM_SCHEDULED_TASKS.ANALYTICS_COLLECT]: {
-    pattern: '*/30 * * * *',
+    pattern: '8,38 * * * *',
     timezone: 'UTC',
   },
   [PLATFORM_SCHEDULED_TASKS.ANALYTICS_SYNC]: {
-    pattern: '0 */6 * * *',
+    pattern: '48 */6 * * *',
     timezone: 'UTC',
   },
   [PLATFORM_SCHEDULED_TASKS.CONTENT_LOOP_AUTOPILOT]: {
@@ -170,7 +184,7 @@ export const PLATFORM_SCHEDULE_CATALOG = {
   // notices, or product signals due, and queues one run for each. Idle
   // organizations get none.
   [PLATFORM_SCHEDULED_TASKS.LIFECYCLE_EMAILS]: {
-    pattern: '0 * * * *',
+    pattern: '13 * * * *',
     timezone: 'UTC',
   },
   [PLATFORM_SCHEDULED_TASKS.TURBO_RUN_CREDIT_SETTLEMENT_RECONCILE]: {
@@ -194,7 +208,7 @@ export const PLATFORM_SCHEDULE_CATALOG = {
     timezone: 'UTC',
   },
   [PLATFORM_SCHEDULED_TASKS.CREDENTIAL_TOKEN_REFRESH]: {
-    pattern: '0 * * * *',
+    pattern: '3 * * * *',
     timezone: 'UTC',
   },
   [PLATFORM_SCHEDULED_TASKS.EDITOR_RENDER_RECONCILE]: {
@@ -238,12 +252,21 @@ export const PLATFORM_SCHEDULE_CATALOG = {
     pattern: LIFETIME_DEAL_CREDIT_GRANT_SCHEDULE,
     timezone: 'UTC',
   },
+  [PLATFORM_SCHEDULED_TASKS.PROVIDER_BALANCE_CHECK]: {
+    pattern: '47 * * * *',
+    timezone: 'UTC',
+  },
+  // Every 5 minutes: customers see the time their weekly usage resets.
+  [PLATFORM_SCHEDULED_TASKS.USAGE_WEEK_RESET]: {
+    pattern: USAGE_WEEK_RESET_SCHEDULE,
+    timezone: 'UTC',
+  },
   [PLATFORM_SCHEDULED_TASKS.GLOBAL_TRENDS_REFRESH]: {
     pattern: '0 15 0 * * *',
     timezone: 'UTC',
   },
   [PLATFORM_SCHEDULED_TASKS.INGREDIENT_METADATA_REFRESH]: {
-    pattern: '0 */6 * * *',
+    pattern: '43 */6 * * *',
     timezone: 'UTC',
   },
   [PLATFORM_SCHEDULED_TASKS.INGREDIENT_PROCESSING_RECONCILE]: {
@@ -285,6 +308,11 @@ export const PLATFORM_SCHEDULE_CATALOG = {
   },
   [PLATFORM_SCHEDULED_TASKS.BRANDED_DISPATCH_RECOVERY]: {
     pattern: BRANDED_DISPATCH_RECOVERY_SCHEDULE,
+    timezone: 'UTC',
+  },
+  // Deletes agent-registered workspaces nobody paid for in time (#6760).
+  [PLATFORM_SCHEDULED_TASKS.AGENT_SIGNUP_CLEANUP]: {
+    pattern: AGENT_SIGNUP_CLEANUP_SCHEDULE,
     timezone: 'UTC',
   },
   [PLATFORM_SCHEDULED_TASKS.OAUTH_CLIENT_CLEANUP]: {
@@ -366,7 +394,7 @@ export const PLATFORM_SCHEDULE_CATALOG = {
     timezone: 'UTC',
   },
   [PLATFORM_SCHEDULED_TASKS.SOCIAL_SOURCE_OWN_ACCOUNT_RESYNC]: {
-    pattern: '0 * * * *',
+    pattern: '18 * * * *',
     timezone: 'UTC',
   },
   [PLATFORM_SCHEDULED_TASKS.OUTLIER_LIBRARY_READ]: {
@@ -415,6 +443,22 @@ export const PLATFORM_SCHEDULE_CATALOG = {
     pattern: '*/5 * * * *',
     timezone: 'UTC',
   },
+  // Resumes the workflow runs whose event waits for an agent's credits. A tick
+  // with nothing waiting is one indexed read.
+  [PLATFORM_SCHEDULED_TASKS.AGENT_EVENT_WAITS]: {
+    pattern: '* * * * *',
+    timezone: 'UTC',
+  },
+  // Resumes the workflow runs whose delay ended without a job to resume them.
+  [PLATFORM_SCHEDULED_TASKS.WORKFLOW_DELAY_RECOVERY]: {
+    pattern: '* * * * *',
+    timezone: 'UTC',
+  },
+  [PLATFORM_SCHEDULED_TASKS.X_MENTION_SUBSCRIPTION]: {
+    // Every 15 minutes, off the hour so it misses the hourly sweeps.
+    pattern: '7,22,37,52 * * * *',
+    timezone: 'UTC',
+  },
   [PLATFORM_SCHEDULED_TASKS.X_REPLY_WATCH]: {
     pattern: X_REPLY_WATCH_SCHEDULE,
     timezone: 'UTC',
@@ -424,11 +468,11 @@ export const PLATFORM_SCHEDULE_CATALOG = {
     timezone: 'UTC',
   },
   [PLATFORM_SCHEDULED_TASKS.EXTERNAL_VOICE_CATALOG_SYNC]: {
-    pattern: '0 */12 * * *',
+    pattern: '53 */12 * * *',
     timezone: 'UTC',
   },
   [PLATFORM_SCHEDULED_TASKS.YOUTUBE_MESSAGES]: {
-    pattern: '0 * * * *',
+    pattern: '28 * * * *',
     timezone: 'UTC',
   },
   [PLATFORM_SCHEDULED_TASKS.YOUTUBE_STATUS]: {

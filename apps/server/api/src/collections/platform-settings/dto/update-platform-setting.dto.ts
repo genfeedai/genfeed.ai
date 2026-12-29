@@ -1,3 +1,4 @@
+import { IsEntityId } from '@api/helpers/validation/entity-id.validator';
 import { MarginInputMode, type ModerationCategory } from '@genfeedai/contracts';
 import type { PlatformFlagKey } from '@genfeedai/contracts/constants';
 import {
@@ -181,12 +182,6 @@ export class UpdatePlatformSettingDto {
   @Min(0)
   @Max(1000000)
   readonly trainingCreditsCost?: number;
-
-  @ValidateIf((_object, value) => value !== undefined)
-  @IsNumber()
-  @Min(0)
-  @Max(1000000)
-  readonly customModelCreditsCost?: number;
 
   @ValidateIf((_object, value) => value !== undefined)
   @IsString()
@@ -562,6 +557,16 @@ export class UpdatePlatformSettingDto {
   @IsString()
   @MaxLength(200)
   readonly brandVisionDetectModelKey?: string | null;
+
+  @ApiProperty({
+    description:
+      'Connected X account, in the organization you are signed in to, that receives X mentions. `null` keeps the stored one; the `x_mentions` flag turns mentions off.',
+    nullable: true,
+    required: false,
+  })
+  @IsOptional()
+  @IsEntityId()
+  readonly xMentionCredentialId?: string | null;
 
   @ApiProperty({
     description:

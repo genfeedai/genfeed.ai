@@ -1,11 +1,15 @@
 import type { CreateContentRunBriefDto } from '@api/collections/content-runs/dto/create-content-run-brief.dto';
 import {
-  assertNotStoryboardRun,
+  assertNotJournaledRun,
   hydrateContentRun,
   hydrateContentRuns,
   isContentRunRecord,
   toContentRunJsonValue,
 } from '@api/collections/content-runs/utils/content-run-data.util';
+import {
+  assertContentRunAvailable,
+  visibleContentRunWhere,
+} from '@api/collections/content-runs/utils/youtube-content-run.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { PageWindow } from '@api/helpers/dto/pagination-query.dto';
 import { buildPaginatedResult } from '@api/helpers/utils/paginated-result/paginated-result.util';
@@ -209,6 +213,7 @@ export class ContentRunsService {
     brandId: string,
     input: CreateContentRunBriefDto,
   ): Promise<Record<string, unknown>> {
+    assertContentRunAvailable({ input });
     return this.createRun({
       brandId,
       brief: this.buildResearchBrief(input),
@@ -238,19 +243,19 @@ export class ContentRunsService {
     if (!existing) {
       throw new NotFoundException('ContentRun', runId);
     }
-    assertNotStoryboardRun(existing);
+    assertNotJournaledRun(existing);
+    assertContentRunAvailable(existing.config);
+
+    const config = {
+      ...(isContentRunRecord(existing.config) ? existing.config : {}),
+      ...patch,
+    };
+    assertContentRunAvailable(config);
 
     const updated = await this.prisma.contentRun.update({
       data: {
         ...(patch.status ? { status: patch.status } : {}),
-        config: toContentRunJsonValue({
-          ...(existing.config &&
-          typeof existing.config === 'object' &&
-          !Array.isArray(existing.config)
-            ? existing.config
-            : {}),
-          ...patch,
-        }),
+        config: toContentRunJsonValue(config),
       },
       where: scopedWhere(organizationId, { id: runId }),
     });
@@ -269,7 +274,8 @@ export class ContentRunsService {
     if (!existing) {
       throw new NotFoundException('ContentRun', runId);
     }
-    assertNotStoryboardRun(existing);
+    assertNotJournaledRun(existing);
+    assertContentRunAvailable(existing.config);
 
     const hydrated = hydrateContentRun(existing) ?? existing;
     const currentConfig = isContentRunRecord(existing.config)
@@ -322,15 +328,18 @@ export class ContentRunsService {
           },
         ]
       : [];
-    const where = scopedWhere(organizationId, {
-      brandId,
-      ...(status ? { status } : {}),
-      // `skillSlug` is promoted from the run's stored config, so it is filtered
-      // in the database (not after hydration) to keep skip/take and the count
-      // honest.
-      ...(skillSlug ? { skillSlug } : {}),
-      ...(searchFilters.length > 0 ? { AND: searchFilters } : {}),
-    });
+    const where = scopedWhere(
+      organizationId,
+      visibleContentRunWhere({
+        brandId,
+        ...(status ? { status } : {}),
+        // `skillSlug` is promoted from the run's stored config, so it is filtered
+        // in the database (not after hydration) to keep skip/take and the count
+        // honest.
+        ...(skillSlug ? { skillSlug } : {}),
+        ...(searchFilters.length > 0 ? { AND: searchFilters } : {}),
+      }),
+    );
 
     const [runs, totalDocs] = await Promise.all([
       this.prisma.contentRun.findMany({
@@ -358,6 +367,7 @@ export class ContentRunsService {
     const run = await this.prisma.contentRun.findFirst({
       where: scopedWhere(organizationId, { id: runId }),
     });
+    if (run) assertContentRunAvailable(run.config);
 
     return hydrateContentRun(run);
   }

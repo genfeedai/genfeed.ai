@@ -1,27 +1,31 @@
 'use client';
 
-import { IngredientFormat, RouterPriority } from '@genfeedai/contracts';
-import type { IModel } from '@genfeedai/contracts/interfaces';
+import {
+  IngredientFormat,
+  ModelCategory,
+  RouterPriority,
+} from '@genfeedai/contracts';
+import {
+  isModelChoiceType,
+  type ModelChoiceSelection,
+  resolveGenerationChoice,
+} from '@genfeedai/contracts/constants';
 import { isAspectRatioSupported } from '@genfeedai/helpers/aspect-ratio.helper';
 import {
   filterModelsByAspectRatio,
   getAspectRatioForFormat,
 } from '@genfeedai/helpers/generation-controls.helper';
 import type { PromptBarModelControlsProps } from '@genfeedai/props/studio/prompt-bar.props';
-import ModelSelectorPopover from '@ui/dropdowns/model-selector/ModelSelectorPopover';
-import {
-  AUTO_MODEL_OPTION_VALUE,
-  getAutoModelLabel,
-} from '@ui/dropdowns/model-selector/model-selector.constants';
+import ModelChoicePicker from '@ui/dropdowns/model-selector/ModelChoicePicker';
+import { toModelChoiceSelection } from '@ui/dropdowns/model-selector/model-selector.utils';
 import { useModelFavorites } from '@ui/dropdowns/model-selector/useModelFavorites';
 import { Cpu } from 'lucide-react';
-import { memo } from 'react';
+import { memo, useState } from 'react';
 
 const PromptBarModelControls = memo(function PromptBarModelControls({
   isAdvancedMode,
   hasModelButton,
   models,
-  trainingIds,
   watchedFormat,
   watchedModels,
   modelDropdownRef,
@@ -34,19 +38,19 @@ const PromptBarModelControls = memo(function PromptBarModelControls({
   currentModelCategory,
 }: PromptBarModelControlsProps) {
   const { favoriteModelKeys, onFavoriteToggle } = useModelFavorites();
+  const [choiceId, setChoiceId] = useState('');
 
   if (!isAdvancedMode || !hasModelButton || models.length === 0) {
     return null;
   }
 
   const isAutoSelectModel = form.watch('autoSelectModel') === true;
-  const selectedPrioritize =
-    (form.watch('prioritize') as RouterPriority | undefined) ||
-    RouterPriority.BALANCED;
-  const autoLabel = getAutoModelLabel(selectedPrioritize);
+  const type = currentModelCategory ?? '';
+  // This bar turns a picture into a video, so a video model must accept one.
+  const hasImageInput = type === ModelCategory.VIDEO;
 
   const visibleModels = filterModelsByAspectRatio(
-    models as IModel[],
+    models,
     getAspectRatioForFormat(watchedFormat),
     currentModelCategory ?? undefined,
   );
@@ -60,98 +64,78 @@ const PromptBarModelControls = memo(function PromptBarModelControls({
     );
   }
 
+  function resolveChoiceKey(id: string): string | undefined {
+    return isModelChoiceType(type)
+      ? resolveGenerationChoice(type, id, visibleModels, { hasImageInput })?.key
+      : undefined;
+  }
+
+  const modelKey = isAutoSelectModel ? '' : (watchedModels[0] ?? '');
+  // The form keeps the model that runs. The choice only names it while it
+  // still is that model, for example until the format rules it out.
+  const isChoiceInEffect =
+    modelKey !== '' && resolveChoiceKey(choiceId) === modelKey;
+
+  function handleChange(selection: ModelChoiceSelection): void {
+    const nextModelKey =
+      selection.modelKey || resolveChoiceKey(selection.choiceId);
+    setChoiceId(selection.choiceId);
+    form.setValue('autoSelectModel', !nextModelKey, { shouldValidate: true });
+    form.setValue('models', nextModelKey ? [nextModelKey] : [], {
+      shouldDirty: false,
+      shouldValidate: false,
+    });
+
+    if (!nextModelKey) {
+      form.setValue('prioritize', RouterPriority.BALANCED, {
+        shouldValidate: true,
+      });
+      triggerConfigChange();
+      return;
+    }
+
+    const defaultDuration = getModelDefaultDuration(nextModelKey);
+    if (defaultDuration) {
+      form.setValue('duration', defaultDuration, { shouldValidate: true });
+    }
+
+    const defaultResolution = getDefaultVideoResolution(nextModelKey);
+    if (defaultResolution) {
+      form.setValue('resolution', defaultResolution, { shouldValidate: true });
+    }
+
+    if (
+      !isAspectRatioSupported(nextModelKey, '1:1') &&
+      form.getValues('format') === IngredientFormat.SQUARE
+    ) {
+      form.setValue('format', IngredientFormat.PORTRAIT, {
+        shouldValidate: true,
+      });
+      form.setValue('width', 1080, { shouldValidate: true });
+      form.setValue('height', 1920, { shouldValidate: true });
+    }
+    triggerConfigChange();
+  }
+
   return (
-    <div className="flex items-center gap-2">
-      <ModelSelectorPopover
-        name="models"
-        className={controlClass}
-        values={isAutoSelectModel ? [AUTO_MODEL_OPTION_VALUE] : watchedModels}
-        autoLabel={autoLabel}
-        prioritize={selectedPrioritize}
-        onPrioritizeChange={(prioritize) => {
-          form.setValue('prioritize', prioritize, {
-            shouldValidate: true,
-          });
-          triggerConfigChange();
-        }}
-        models={visibleModels}
-        buttonRef={modelDropdownRef}
-        shouldFlash={isModelNotSet && !isAutoSelectModel}
-        favoriteModelKeys={favoriteModelKeys}
-        onFavoriteToggle={onFavoriteToggle}
-        sourceGroupResolver={(model) =>
-          model.id && trainingIds.has(model.id) ? 'trainings' : 'models'
-        }
-        sourceGroupLabels={{
-          models: 'Catalog',
-          trainings: 'Brand models',
-        }}
-        autoSourceGroups={['models']}
-        onChange={(_name: string, values: string[]) => {
-          const hasAutoOption = values.includes(AUTO_MODEL_OPTION_VALUE);
-          const manualValues = values.filter(
-            (value) => value !== AUTO_MODEL_OPTION_VALUE,
-          );
-
-          if (hasAutoOption && manualValues.length === 0) {
-            form.setValue('autoSelectModel', true, {
-              shouldValidate: true,
-            });
-            form.setValue('models', [], {
-              shouldDirty: false,
-              shouldValidate: false,
-            });
-            triggerConfigChange();
-            return;
-          }
-
-          form.setValue('autoSelectModel', false, {
-            shouldValidate: true,
-          });
-
-          form.setValue('models', manualValues, {
-            shouldDirty: false,
-            shouldValidate: false,
-          });
-
-          const primaryModel = manualValues[0];
-          if (primaryModel) {
-            const defaultDuration = getModelDefaultDuration(
-              primaryModel as string,
-            );
-            if (defaultDuration) {
-              form.setValue('duration', defaultDuration, {
-                shouldValidate: true,
-              });
-            }
-
-            const defaultResolution = getDefaultVideoResolution(primaryModel);
-            if (defaultResolution) {
-              form.setValue('resolution', defaultResolution, {
-                shouldValidate: true,
-              });
-            }
-
-            const hasModelThatDoesntSupportSquare = manualValues.some(
-              (modelKey: string) =>
-                modelKey && !isAspectRatioSupported(modelKey, '1:1'),
-            );
-
-            if (
-              hasModelThatDoesntSupportSquare &&
-              form.getValues('format') === IngredientFormat.SQUARE
-            ) {
-              form.setValue('format', IngredientFormat.PORTRAIT, {
-                shouldValidate: true,
-              });
-              form.setValue('width', 1080, { shouldValidate: true });
-              form.setValue('height', 1920, { shouldValidate: true });
-            }
-          }
-          triggerConfigChange();
-        }}
-      />
-    </div>
+    <ModelChoicePicker
+      className={controlClass}
+      favoriteModelKeys={favoriteModelKeys}
+      hasImageInput={hasImageInput}
+      models={visibleModels}
+      onChange={handleChange}
+      onFavoriteToggle={onFavoriteToggle}
+      selection={toModelChoiceSelection({
+        choiceId: isChoiceInEffect ? choiceId : '',
+        hasImageInput,
+        modelKey,
+        models: visibleModels,
+        type,
+      })}
+      shouldFlash={isModelNotSet && !isAutoSelectModel}
+      triggerRef={modelDropdownRef}
+      type={type}
+    />
   );
 });
 

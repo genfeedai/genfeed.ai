@@ -29,9 +29,9 @@ const TREND_INSPIRATION_NODE_TYPES = [
 ] as const;
 
 describe('trend inspiration executors', () => {
-  it('assigns explicit credits to each implemented trend inspiration node', () => {
+  it('lists each implemented trend inspiration node as free', () => {
     for (const nodeType of TREND_INSPIRATION_NODE_TYPES) {
-      expect(DEFAULT_CREDIT_COSTS[nodeType]).toBe(1);
+      expect(DEFAULT_CREDIT_COSTS[nodeType]).toBe(0);
     }
   });
 

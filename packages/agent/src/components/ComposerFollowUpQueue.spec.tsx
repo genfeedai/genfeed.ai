@@ -97,9 +97,8 @@ describe('ComposerFollowUpQueue', () => {
       'data-queue-state',
       'dispatch-failed',
     );
-    expect(screen.getByText(/Failed prompt/)).toHaveTextContent(
-      "Couldn't send",
-    );
+    expect(screen.getByText(/Failed prompt/)).toBeInTheDocument();
+    expect(screen.getByText("Couldn't send")).toBeInTheDocument();
 
     await user.click(screen.getByLabelText('Retry follow-up'));
     expect(onRetry).toHaveBeenCalledWith('q-1');

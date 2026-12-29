@@ -24,7 +24,7 @@ export default function ContentTeamHirePage({
   isEmbedded = false,
   onCreated,
 }: ContentTeamHirePageProps) {
-  const translate = useTranslations('common.automation.agentCreation');
+  const translate = useTranslations('pages.automation.agentCreation');
   const { push } = useRouter();
   const { href } = useOrgUrl();
   const notificationsService = NotificationsService.getInstance();

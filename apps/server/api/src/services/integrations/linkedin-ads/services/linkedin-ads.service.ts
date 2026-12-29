@@ -158,7 +158,7 @@ export class LinkedInAdsService {
   }
 
   /**
-   * Totals per entity over the whole window, in one request. Entities LinkedIn
+   * Totals per entity over the whole window, or per day. Entities LinkedIn
    * saw no activity for are absent. The report has no pages.
    */
   async getReport(
@@ -191,7 +191,7 @@ export class LinkedInAdsService {
         LinkedInAdsListResponse<LinkedInAdsAnalyticsElement>
       >(
         accessToken,
-        `/adAnalytics?q=analytics&pivot=${query.pivot}&timeGranularity=ALL&dateRange=(start:${this.toReportDate(query.startDate)},end:${this.toReportDate(query.endDate)})&${facets.join('&')}&fields=${REPORT_FIELDS}`,
+        `/adAnalytics?q=analytics&pivot=${query.pivot}&timeGranularity=${query.isDaily ? 'DAILY' : 'ALL'}&dateRange=(start:${this.toReportDate(query.startDate)},end:${this.toReportDate(query.endDate)})&${facets.join('&')}&fields=${REPORT_FIELDS}${query.isDaily ? ',dateRange' : ''}`,
       );
       return (report.elements ?? []).map(toLinkedInAdsReportRow);
     });

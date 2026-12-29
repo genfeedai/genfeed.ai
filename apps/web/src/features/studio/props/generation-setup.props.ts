@@ -67,8 +67,6 @@ export interface GenerationSetupImageEditingMode {
 
 /** Video Draft switch in the Type menu; `isEnabled` means Generate submits the cheap preview. */
 interface GenerationSetupVideoDraftMode {
-  /** The preview's price, shown beside the switch once it is known. */
-  credits?: number | null;
   isEnabled: boolean;
   onChange: (next: boolean) => void;
 }
@@ -82,11 +80,6 @@ export interface GenerationSetupSystemPreset {
   description?: string;
   id: string;
   label: string;
-}
-
-interface GenerationSetupAdvancedMode {
-  isEnabled: boolean;
-  onChange: (next: boolean) => void;
 }
 
 export interface GenerationSetupFieldIconProps {
@@ -109,7 +102,6 @@ export interface GenerationSetupSummaryInput {
   formatDuration: (seconds: number) => string;
   inputControls?: CrunInputControls;
   lookOptions: GenerationSetupLookOptions;
-  models: readonly IModel[];
   setup: GenerationSetup;
 }
 
@@ -117,8 +109,6 @@ export interface GenerationSetupSummary {
   /** The chosen clip length, formatted; empty when the setup has none. */
   durationLabel: string;
   hasLookFields: boolean;
-  modelLabel: string;
-  selectedModel?: IModel;
 }
 
 /** Chips in the toolbar; each opens only its own section. */
@@ -137,8 +127,17 @@ export type GenerationSetupChipId =
  * Output, Look, Brand and Presets.
  */
 export interface GenerationSetupSectionChipsProps
-  extends Omit<GenerationSetupCustomizePanelProps, 'initialSection'>,
-    Omit<GenerationSetupPresetsMenuBodyProps, 'onDone'> {
+  extends Omit<GenerationSetupPresetsMenuBodyProps, 'onDone'> {
+  capabilities: StudioPlaygroundCapabilities;
+  creditsAvailable?: number | null;
+  favoriteModelKeys: string[];
+  /** An image goes in with the prompt, so only models that take one qualify. */
+  hasImageInput?: boolean;
+  models: readonly IModel[];
+  onFavoriteToggle: (modelKey: string) => void;
+  onResetField: (key: GenerationSetupFieldKey) => void;
+  onSetField: GenerationSetupFieldSetter;
+  reasons: Partial<Record<GenerationSetupFieldKey, string>>;
   /** Puts every setup field back to its default; offered in the Presets menu. */
   onResetAll?: () => void;
   /** Rendered between the Model chip and the Aspect ratio chip. */
@@ -247,34 +246,6 @@ export type GenerationSetupLookPreviewKind =
   | 'scene'
   | 'style';
 
-type GenerationSetupCustomizeSectionId = 'brand' | 'model';
-
-export interface GenerationSetupCustomizePanelProps {
-  typeOptions: readonly GenerationSetupTypeOption[];
-  capabilities: StudioPlaygroundCapabilities;
-  creditsAvailable?: number | null;
-  favoriteModelKeys: string[];
-  initialSection: GenerationSetupCustomizeSectionId;
-  isDisabled?: boolean;
-  models: readonly IModel[];
-  onFavoriteToggle: (modelKey: string) => void;
-  onResetField: (key: GenerationSetupFieldKey) => void;
-  onSetField: GenerationSetupFieldSetter;
-  reasons: Partial<Record<GenerationSetupFieldKey, string>>;
-  setup: GenerationSetup;
-}
-
-export interface GenerationSetupModelSectionProps {
-  capabilities: StudioPlaygroundCapabilities;
-  creditsAvailable?: number | null;
-  favoriteModelKeys: string[];
-  isDisabled?: boolean;
-  models: readonly IModel[];
-  onFavoriteToggle: (modelKey: string) => void;
-  onSetField: GenerationSetupFieldSetter;
-  setup: GenerationSetup;
-}
-
 export interface GenerationSetupSlotFieldProps {
   label: string;
   onChange: (value: string) => void;
@@ -329,9 +300,8 @@ export interface GenerationSetupSavePresetRowProps {
   onSavePreset: (label: string) => void;
 }
 
-/** The Type chip (with its Edit toggle) and the Auto / Advanced button, inline in the bar. */
+/** The Type chip, with its Edit toggle, inline in the bar. */
 export interface GenerationSetupTypeBarProps {
-  advancedMode?: GenerationSetupAdvancedMode;
   /** Studio's explicit image editing override; other surfaces omit it. */
   imageEditing?: GenerationSetupImageEditingMode;
   isDisabled?: boolean;

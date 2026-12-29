@@ -26,6 +26,7 @@ import {
   readAcceptedUploadedSource,
   resolveClipperUploadSettings,
 } from '@api/collections/clipper-projects/services/clipper-upload-source.util';
+import { ClipperYoutubeOwnershipService } from '@api/collections/clipper-projects/services/clipper-youtube-ownership.service';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import {
   normalizeYoutubeUrl,
@@ -90,6 +91,7 @@ export class ClipperProjectIngestionService {
     private readonly presignedUploadService: PresignedUploadService,
     private readonly httpService: HttpService,
     private readonly configService: ConfigService,
+    private readonly youtubeOwnership: ClipperYoutubeOwnershipService,
   ) {}
 
   private async youtubeSourceTitle(sourceUrl: string): Promise<string> {
@@ -146,6 +148,7 @@ export class ClipperProjectIngestionService {
     dto: CreateClipperProjectFromYoutubeDto,
   ): Promise<ClipperProjectIngestionResult> {
     const orgId = user.organizationId;
+    await this.youtubeOwnership.assertOwnVideo(dto.youtubeUrl, orgId);
     const userId = user.userId ?? user.id;
     const estimatedClips = dto.maxClips ?? 10;
     const mode = dto.mode ?? DEFAULT_CLIP_RESULT_MODE;
@@ -255,6 +258,7 @@ export class ClipperProjectIngestionService {
     dto: AnalyzeYoutubeDto,
   ): Promise<ClipperProjectAnalysisResult> {
     const orgId = user.organizationId;
+    await this.youtubeOwnership.assertOwnVideo(dto.youtubeUrl, orgId);
     const preset = podcastSettings(dto.name);
     const userId = user.userId ?? user.id;
     const brandId = await this.resolveStartBrandId(
@@ -580,6 +584,13 @@ export class ClipperProjectIngestionService {
     const sourceUrl = project.sourceVideoUrl ?? nextSource.artifact?.mediaUrl;
     if (!sourceUrl) {
       throw new BadRequestException('The clip source URL is unavailable.');
+    }
+    // Without a stored copy the retry downloads the video again.
+    if (source.kind === 'youtube' && !source.artifact) {
+      await this.youtubeOwnership.assertOwnVideo(
+        sourceUrl,
+        user.organizationId,
+      );
     }
     const claimed = await this.clipperProjectsService.claimSourceRetry(
       project,

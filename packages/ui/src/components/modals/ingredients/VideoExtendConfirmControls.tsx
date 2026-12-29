@@ -1,5 +1,6 @@
 'use client';
 
+import { useIsChoosingModels } from '@genfeedai/contexts/user/use-is-choosing-models/use-is-choosing-models';
 import type {
   VideoExtendModelOption,
   VideoExtendSelection,
@@ -57,6 +58,7 @@ export default function VideoExtendConfirmControls({
   onChange,
 }: VideoExtendConfirmControlsProps) {
   const translate = useTranslations('common.videoCreativeActions.extend');
+  const isChoosingModels = useIsChoosingModels();
   const initial = getDefaultVideoExtendSelection(modelOptions);
   const [modelKey, setModelKey] = useState(initial?.model ?? '');
   const [duration, setDuration] = useState(initial?.duration);
@@ -127,13 +129,15 @@ export default function VideoExtendConfirmControls({
         <PromptBarToolbar
           leading={
             <>
-              <PromptBarCompactSelect
-                ariaLabel={translate('generationModelLabel')}
-                icon="model"
-                options={modelSelectOptions}
-                value={model.key}
-                onChange={handleModelChange}
-              />
+              {isChoosingModels ? (
+                <PromptBarCompactSelect
+                  ariaLabel={translate('generationModelLabel')}
+                  icon="model"
+                  options={modelSelectOptions}
+                  value={model.key}
+                  onChange={handleModelChange}
+                />
+              ) : null}
               <PromptBarCompactSelect
                 ariaLabel={translate('newClipDurationLabel')}
                 icon="duration"

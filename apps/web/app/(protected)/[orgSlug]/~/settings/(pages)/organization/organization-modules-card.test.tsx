@@ -91,11 +91,14 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
-const toggle = (name: string) => screen.getByRole('switch', { name });
+const toggle = (name: string) =>
+  screen.getByRole('switch', { name: `${name} available to members` });
 const switchNames = () =>
   screen
     .queryAllByRole('switch')
-    .map((control) => control.getAttribute('aria-label'));
+    .map((control) =>
+      control.getAttribute('aria-label')?.replace(' available to members', ''),
+    );
 
 /** Admin → Flags as the release migration leaves it, plus Storyboard an operator released. */
 const RELEASED_FLAGS = {
@@ -177,10 +180,10 @@ describe('OrganizationModulesCard', () => {
     mocks.flags = { ...RELEASED_FLAGS, turbo: false, discovery: false };
     render(<OrganizationModulesCard />);
     expect(
-      screen.queryByRole('switch', { name: 'Turbo' }),
+      screen.queryByRole('switch', { name: 'Turbo available to members' }),
     ).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('switch', { name: 'Discovery' }),
+      screen.queryByRole('switch', { name: 'Discovery available to members' }),
     ).not.toBeInTheDocument();
     expect(toggle('Playground')).toBeVisible();
   });
@@ -321,6 +324,16 @@ describe('OrganizationModulesCard', () => {
     });
   });
 
+  it('labels each switch for what members get', () => {
+    mocks.settings = { ...mocks.settings, moduleOverrides: { motion: false } };
+    render(<OrganizationModulesCard />);
+    expect(screen.getAllByText('Available to members')).not.toHaveLength(0);
+    expect(screen.getAllByText('Hidden from members')).not.toHaveLength(0);
+    expect(
+      screen.queryByRole('switch', { name: /Newsletter/ }),
+    ).not.toBeInTheDocument();
+  });
+
   it('keeps member settings readable but prevents changes', () => {
     mocks.role = MemberRole.USER;
     render(<OrganizationModulesCard />);
@@ -328,9 +341,6 @@ describe('OrganizationModulesCard', () => {
       expect(control).toBeDisabled();
     fireEvent.click(toggle('Motion'));
     expect(mocks.getService).not.toHaveBeenCalled();
-    expect(
-      screen.getByText('Only owners and admins can change module settings.'),
-    ).toBeInTheDocument();
   });
 
   it('blocks duplicate changes until the server and settings refresh finish', async () => {

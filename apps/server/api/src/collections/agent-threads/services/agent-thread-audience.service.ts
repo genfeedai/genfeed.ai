@@ -9,6 +9,7 @@ import {
 } from '@genfeedai/contracts/constants';
 import type { AgentThreadAccessRevokedEvent } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
+import { BrandGuardedMap } from '@libs/prisma/brand-limit.context';
 import { RedisService } from '@libs/redis/redis.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
@@ -54,7 +55,7 @@ export class AgentThreadAudienceService {
   private readonly cache = new Map<string, CachedAudience>();
   /** Bumped when sharing changes, so a resolution that started before it is not trusted. */
   private sharingEpoch = 0;
-  private readonly inFlight = new Map<
+  private readonly inFlight = new BrandGuardedMap<
     string,
     Promise<AgentThreadAudience | null>
   >();

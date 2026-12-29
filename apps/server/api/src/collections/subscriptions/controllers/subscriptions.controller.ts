@@ -1,5 +1,6 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { getSubscriptionCycleWindow } from '@api/collections/credits/services/credit-cycle-window.util';
+import { getPlanUsagePeriod } from '@api/collections/credits/services/credit-usage-summary.util';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { AdminBillingQueryDto } from '@api/collections/subscriptions/dto/admin-billing-query.dto';
 import { ChangePlanDto } from '@api/collections/subscriptions/dto/change-plan.dto';
@@ -13,6 +14,7 @@ import { SubscriptionCreditGrantService } from '@api/common/subscriptions/subscr
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { BaseQueryDto } from '@api/helpers/dto/base-query.dto';
@@ -27,7 +29,10 @@ import type {
   OrganizationBillingResponse,
   SubscriptionChangePreview,
 } from '@genfeedai/contracts/interfaces';
-import { SubscriptionPlanChangeCreditsOutcome } from '@genfeedai/contracts/interfaces/billing';
+import {
+  type ICreditUsage,
+  SubscriptionPlanChangeCreditsOutcome,
+} from '@genfeedai/contracts/interfaces/billing';
 import { SubscriptionSerializer } from '@genfeedai/serializers';
 import { LoggerService } from '@libs/logger/logger.service';
 import { crossOrgUnsafe } from '@libs/prisma/tenant-context';
@@ -57,12 +62,14 @@ interface CreditsBreakdownResponse {
   data: {
     total: number;
     planLimit: number;
-    cycleTotal: number;
-    cycleUsed: number;
-    remainingPercent: number;
+    /** Absent, with the fields below, for a brand-limited API key. */
+    cycleTotal?: number;
+    cycleUsed?: number;
+    remainingPercent?: number;
     cycleStartAt?: Date;
     cycleEndAt?: Date;
-    credits: Array<{
+    usage?: ICreditUsage;
+    credits?: Array<{
       balance: number;
       expiresAt?: Date;
       source?: string;
@@ -109,6 +116,7 @@ export class SubscriptionsController {
   ) {}
 
   @Get()
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @RolesDecorator('superadmin')
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findAll(
@@ -140,6 +148,7 @@ export class SubscriptionsController {
     }
   }
 
+  @WithoutBrandLimit('billing')
   @Patch('current')
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN)
   @RequiredScopes(ApiKeyScope.ADMIN)
@@ -179,6 +188,7 @@ export class SubscriptionsController {
     }
   }
 
+  @WithoutBrandLimit('billing')
   @Post('current/preview')
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN)
   @RequiredScopes(ApiKeyScope.ADMIN)
@@ -232,10 +242,17 @@ export class SubscriptionsController {
         );
       }
 
+      // Ledger rows and usage totals add up the whole organization (#14151),
+      // so a brand-limited key reads the balance and its plan only.
+      const isBalanceOnly = Boolean(user.allowedBrandIds);
       const [creditsData, subscription] = await Promise.all([
-        this.creditsUtilsService.getOrganizationCreditsWithExpiration(
-          organizationId,
-        ),
+        isBalanceOnly
+          ? this.creditsUtilsService
+              .getOrganizationCreditsBalance(organizationId)
+              .then((total) => ({ total }))
+          : this.creditsUtilsService.getOrganizationCreditsWithExpiration(
+              organizationId,
+            ),
         this.subscriptionsService.findByOrganizationId(organizationId),
       ]);
 
@@ -249,21 +266,34 @@ export class SubscriptionsController {
         )) ?? 0;
 
       const cycleWindow = getSubscriptionCycleWindow(subscription ?? null);
-      const cycleMetrics =
-        await this.creditsUtilsService.getCycleRemainingMetrics(
+      const balance = {
+        ...creditsData,
+        cycleEndAt: cycleWindow?.cycleEndAt,
+        cycleStartAt: cycleWindow?.cycleStartAt,
+        planLimit,
+      };
+      if (isBalanceOnly) {
+        return { data: balance, success: true };
+      }
+
+      const [cycleMetrics, usage] = await Promise.all([
+        this.creditsUtilsService.getCycleRemainingMetrics(
           organizationId,
           cycleWindow,
           creditsData.total,
-        );
+        ),
+        this.creditsUtilsService.getCreditUsage(
+          organizationId,
+          getPlanUsagePeriod({
+            cycleWindow,
+            planCredits: planLimit,
+            subscription,
+          }),
+        ),
+      ]);
 
       return {
-        data: {
-          ...creditsData,
-          ...cycleMetrics,
-          cycleEndAt: cycleWindow?.cycleEndAt,
-          cycleStartAt: cycleWindow?.cycleStartAt,
-          planLimit,
-        },
+        data: { ...balance, ...cycleMetrics, usage },
         success: true,
       };
     } catch (error: unknown) {
@@ -272,6 +302,7 @@ export class SubscriptionsController {
   }
 
   @Get('admin/billing')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @RolesDecorator('superadmin')
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getAdminBilling(

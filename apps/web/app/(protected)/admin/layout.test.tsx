@@ -61,7 +61,7 @@ describe('AdminLayout authorization', () => {
     const AdminLayout = (await import('./layout')).default;
 
     await expect(AdminLayout({ children })).resolves.toMatchObject({
-      props: { children: expect.arrayContaining([children]) },
+      props: { children: { props: { children } } },
     });
     expect(loadServerAccessMock).not.toHaveBeenCalled();
     expect(redirectMock).not.toHaveBeenCalled();
@@ -93,9 +93,23 @@ describe('AdminLayout authorization', () => {
     const AdminLayout = (await import('./layout')).default;
 
     await expect(AdminLayout({ children })).resolves.toMatchObject({
-      props: { children: expect.arrayContaining([children]) },
+      props: { children: { props: { children } } },
     });
     expect(redirectMock).not.toHaveBeenCalled();
+  });
+
+  it('keeps admin closed without sending the visitor away while the session is unverified', async () => {
+    isProtectedBootstrapBypassedMock.mockResolvedValue(false);
+    loadServerAccessMock.mockResolvedValue({ status: 'unverified' });
+    const AdminLayout = (await import('./layout')).default;
+    const AdminAccessRecovery = (await import('./admin-access-recovery'))
+      .default;
+
+    const rendered = await AdminLayout({ children });
+
+    expect(redirectMock).not.toHaveBeenCalled();
+    expect(rendered.props.children.type).toBe(AdminAccessRecovery);
+    expect(JSON.stringify(rendered)).not.toContain(children);
   });
 
   it('explains an allowlist refusal to a super admin instead of redirecting', async () => {

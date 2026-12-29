@@ -556,9 +556,9 @@ Broad: [tag14], [tag15], [tag16]
 
 ## Genfeed Integration
 
-If you have access to Genfeed tools, use them for enhanced results:
+YouTube is available only in the Genfeed app.
 
-- Use `save_post` (`action: post`) to draft directly into the platform
+- Inside the app, use `save_post` (`action: post`) to save the draft. From another assistant, give the user the finished text and ask them to add it in the [Genfeed app](https://app.genfeed.ai)
 - Assess content quality with this skill’s rubric; do not assume a rating tool is available.
 - Use brand context from the conversation for voice consistency
 - Reference the user's content patterns and top-performing posts when available

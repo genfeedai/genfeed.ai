@@ -49,8 +49,34 @@ describe('describeCadence', () => {
     }
   });
 
-  it('falls back to the raw cron for custom expressions', () => {
-    expect(describeCadence('15 7 * * 3')).toBe('15 7 * * 3');
+  it.each([
+    ['*/15 * * * *', 'Every 15 minutes'],
+    ['0 * * * *', 'Every hour'],
+    ['30 * * * *', 'Every hour at :30'],
+    ['0 */6 * * *', 'Every 6 hours'],
+    ['5 */6 * * *', 'Every 6 hours at :05'],
+    ['30 0 * * *', 'Every day at 12:30 AM'],
+    ['0 14 * * 1-5', 'Weekdays at 2:00 PM'],
+    ['15 7 * * 3', 'Wednesdays at 7:15 AM'],
+    ['0 8 * * 1,4', 'Mondays and Thursdays at 8:00 AM'],
+    ['0 8 * * 7', 'Sundays at 8:00 AM'],
+    ['0 8 22 * *', 'Monthly on the 22nd at 8:00 AM'],
+    ['0 8 11 * *', 'Monthly on the 11th at 8:00 AM'],
+  ])('says custom cron %s in words', (cron, label) => {
+    expect(describeCadence(cron)).toBe(label);
+  });
+
+  it.each([
+    // Steps that restart each hour or day do not repeat evenly.
+    '*/7 * * * *',
+    '0 */5 * * *',
+    // Either day field matches in cron, so neither label alone is true.
+    '0 8 1 * 1',
+    '0 8 1 6 *',
+    '0 9-17 * * *',
+    '0 99 * * *',
+  ])('shows cron %s as written when no short sentence is true', (cron) => {
+    expect(describeCadence(cron)).toBe(cron);
   });
 
   it('returns null when no schedule is set', () => {

@@ -22,7 +22,9 @@ test.describe('Workflow Execution Runs', () => {
   test('loads the runs page with execution stats and history', async ({
     authenticatedPage,
   }) => {
-    await authenticatedPage.goto(brandPath(APP_ROUTES.AUTOMATION.RUNS));
+    await authenticatedPage.goto(
+      brandPath(`${APP_ROUTES.AUTOMATION.RUNS}?view=runs`),
+    );
 
     await expect(authenticatedPage).toHaveURL(/automation\/runs/);
     await expect(
@@ -36,11 +38,13 @@ test.describe('Workflow Execution Runs', () => {
       name: 'Recent runs',
     });
     await expect(history.getByRole('row')).toHaveCount(3);
+    await expect(
+      history.getByRole('columnheader', { name: /credit/i }),
+    ).toHaveCount(0);
 
     for (const execution of [
-      { credits: '6', duration: '18s', id: 'execution-1', label: 'Trend scan' },
+      { duration: '18s', id: 'execution-1', label: 'Trend scan' },
       {
-        credits: '3',
         duration: '9s',
         id: 'execution-2',
         label: 'Caption draft',
@@ -50,9 +54,6 @@ test.describe('Workflow Execution Runs', () => {
       await expect(row).toBeVisible();
       await expect(
         row.getByRole('cell', { exact: true, name: 'Completed' }),
-      ).toBeVisible();
-      await expect(
-        row.getByRole('cell', { exact: true, name: execution.credits }),
       ).toBeVisible();
       await expect(
         row.getByRole('cell', { exact: true, name: execution.duration }),
@@ -72,7 +73,7 @@ test.describe('Workflow Execution Runs', () => {
         .first()
         .click({ position: { x: 4, y: 4 } });
       const sidebar = authenticatedPage.getByRole('complementary', {
-        name: 'Side panel',
+        name: 'Side Panel',
       });
       await expect(
         sidebar.getByRole('heading', { name: execution.label }),
@@ -91,7 +92,9 @@ test.describe('Workflow Execution Runs', () => {
   test('filters run history from the search box', async ({
     authenticatedPage,
   }) => {
-    await authenticatedPage.goto(brandPath(APP_ROUTES.AUTOMATION.RUNS));
+    await authenticatedPage.goto(
+      brandPath(`${APP_ROUTES.AUTOMATION.RUNS}?view=runs`),
+    );
 
     await expect(authenticatedPage.getByText('Caption draft')).toBeVisible();
 

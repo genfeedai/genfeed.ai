@@ -6,6 +6,7 @@ import {
   PLATFORM_WORKFLOW_SCHEDULE_SOURCE,
   PROACTIVE_AGENT_TURN_SOURCE,
 } from '@api/collections/workflows/system-workflow-definition';
+import { inheritedActingForOwner } from '@api/collections/workflows/utils/scheduled-run-actor.util';
 import {
   resolveRunRetention,
   type SystemWorkflowRetention,
@@ -24,6 +25,7 @@ import {
   readRecord,
 } from '@genfeedai/utils/data/extract.util';
 import type { ExecutionContext } from '@genfeedai/workflows/engine';
+import { traced } from '@libs/tracing/traced';
 export type SystemWorkflowProvenance = {
   executionId: string;
   idempotencyKey?: string;
@@ -240,28 +242,56 @@ export async function resolveInheritedDispatch(
   };
 }
 
-/**
- * The `executionRetention` contract a parent execution was started with,
- * shaped as child metadata so a `workflow.for-each` fan-out can spread it into
- * every child it creates (#5634). Without it, a parent tagged to self-purge
- * (e.g. the hourly artifact cleanup sweep) leaves one permanent row per child.
- * Returns an empty record when the parent carries no retention contract.
- */
-export async function resolveInheritedRetentionMetadata(
+/** The stored `result` of the run that starts a child. */
+async function readParentResult(
   prisma: PrismaService,
-  executionId: string,
-  organizationId: string,
-): Promise<Record<string, unknown>> {
+  {
+    context,
+    provenance,
+  }: Pick<SystemWorkflowActionRequest, 'context' | 'provenance'>,
+): Promise<unknown> {
   const execution = await prisma.workflowExecution.findFirst({
     select: { result: true },
-    where: { id: executionId, isDeleted: false, organizationId },
+    where: {
+      id: provenance.executionId,
+      isDeleted: false,
+      organizationId: context.organizationId,
+    },
   });
-  const retention = readRecord(readRecord(execution?.result).metadata)[
+  return execution?.result;
+}
+
+/** The owner a stand-in runs for, as metadata of a child run (#14652). */
+export const resolveInheritedActingForOwner = traced(
+  'resolveInheritedActingForOwner',
+  async (
+    prisma: PrismaService,
+    request: SystemWorkflowActionRequest,
+  ): Promise<Record<string, unknown>> => {
+    return inheritedActingForOwner(await readParentResult(prisma, request));
+  },
+);
+
+/**
+ * What a `workflow.for-each` fan-out copies from the parent execution into
+ * every child it creates: the `executionRetention` contract (#5634), without
+ * which a parent tagged to self-purge leaves one permanent row per child, and
+ * the owner a stand-in runs for. Empty when the parent has neither.
+ */
+export async function resolveInheritedRunMetadata(
+  prisma: PrismaService,
+  request: SystemWorkflowActionRequest,
+): Promise<Record<string, unknown>> {
+  const result = await readParentResult(prisma, request);
+  const retention = readRecord(readRecord(result).metadata)[
     WORKFLOW_EXECUTION_RETENTION_METADATA_KEY
   ];
-  return retention === undefined || retention === null
-    ? {}
-    : { [WORKFLOW_EXECUTION_RETENTION_METADATA_KEY]: retention };
+  return {
+    ...inheritedActingForOwner(result),
+    ...(retention === undefined || retention === null
+      ? {}
+      : { [WORKFLOW_EXECUTION_RETENTION_METADATA_KEY]: retention }),
+  };
 }
 
 /**

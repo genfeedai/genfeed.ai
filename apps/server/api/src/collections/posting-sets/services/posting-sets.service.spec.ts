@@ -8,6 +8,12 @@ vi.mock('@genfeedai/prisma', async () => {
   };
 });
 
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { PostingSetsService } from '@api/collections/posting-sets/services/posting-sets.service';
 import type { PostingSignaturesService } from '@api/collections/posting-sets/services/posting-signatures.service';
 import { scopedWhere } from '@api/index';
@@ -212,5 +218,89 @@ describe('PostingSetsService', () => {
         timezone: 'Europe/Malta',
       }),
     ]);
+  });
+
+  describe('YouTube targets', () => {
+    const youtubeTarget = {
+      credentialId: 'cred_yt',
+      platform: CredentialPlatform.YOUTUBE,
+      signatureIds: [],
+      targetKey: 'youtube',
+    };
+
+    beforeEach(() => {
+      postingSet.findFirst.mockResolvedValue(
+        makeRow({ targets: [target, youtubeTarget] }),
+      );
+    });
+
+    it.each(OUTSIDE_CALLERS)('leaves them out for %s', async (_, caller) => {
+      const { doc, expanded } = await runWithActionOrigin(caller, async () => ({
+        doc: await service.findOneScoped('set-1', context),
+        expanded: await service.expandScoped(
+          'set-1',
+          {
+            scheduledDate: '2026-08-19T10:00:00.000Z',
+            timezone: 'Europe/Malta',
+          },
+          context,
+        ),
+      }));
+      expect(doc.targets.map((item) => item.platform)).toEqual([
+        CredentialPlatform.TWITTER,
+      ]);
+      expect(expanded.map((item) => item.platform)).toEqual([
+        CredentialPlatform.TWITTER,
+      ]);
+    });
+
+    it.each(OUTSIDE_CALLERS)(
+      'never lets %s delete a set with one',
+      async (_, caller) => {
+        await expect(
+          runWithActionOrigin(caller, () =>
+            service.removeScoped('set-1', context),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+        expect(postingSet.update).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'lets %s delete a set without one',
+      async (_, caller) => {
+        postingSet.findFirst.mockResolvedValue(makeRow({ targets: [target] }));
+        await runWithActionOrigin(caller, () =>
+          service.removeScoped('set-1', context),
+        );
+        expect(postingSet.update).toHaveBeenCalledOnce();
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'never lets %s add or replace one',
+      async (_, caller) => {
+        await expect(
+          runWithActionOrigin(caller, () =>
+            service.createScoped(
+              { label: 'New', targets: [youtubeTarget] },
+              context,
+            ),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+        await expect(
+          runWithActionOrigin(caller, () =>
+            service.updateScoped('set-1', { targets: [target] }, context),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+      },
+    );
+
+    it.each(IN_APP_CALLERS)('keeps them for %s', async (_, caller) => {
+      const doc = await runWithActionOrigin(caller, () =>
+        service.findOneScoped('set-1', context),
+      );
+      expect(doc.targets).toHaveLength(2);
+    });
   });
 });

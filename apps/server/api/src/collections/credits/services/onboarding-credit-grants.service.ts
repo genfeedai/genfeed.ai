@@ -1,4 +1,9 @@
-import { isCreditTransactionConflict } from '@api/collections/credits/services/credit-transaction-conflict';
+import {
+  CLAIM_BONUS_REFERENCE_TYPE,
+  RETURN_REFERENCE_TYPE,
+  WITHDRAWAL_REFERENCE_TYPE,
+} from '@api/collections/credits/services/credit-payment-reversal.service';
+import { retryOnCreditConflict } from '@api/collections/credits/services/credit-transaction-conflict';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import {
   type SignupGrantEligibility,
@@ -7,6 +12,7 @@ import {
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import {
   type PrismaTransactionClient,
+  type TransactionOperation,
   TransactionUtil,
 } from '@api/helpers/utils/transaction/transaction.util';
 import {
@@ -20,12 +26,14 @@ import {
   ONBOARDING_ANSWER_REWARD_CREDITS,
   type OnboardingJourneyMissionId,
 } from '@genfeedai/contracts/types';
+import { ONBOARDING_STARTER_PACK } from '@genfeedai/pricing';
 import { toPrismaJson } from '@genfeedai/prisma';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, Optional } from '@nestjs/common';
 
 const REWARD_EXPIRY_MS = 365 * 24 * 60 * 60 * 1000;
 const ANSWER_CAMPAIGN = 'onboarding-answer';
+const CLAIM_BONUS_CREDITS = ONBOARDING_STARTER_PACK.bonus ?? 0;
 const JOURNEY_CAMPAIGN = 'onboarding-journey';
 
 const ALREADY_ELIGIBLE: SignupGrantEligibility = {
@@ -83,92 +91,95 @@ export class OnboardingCreditGrantsService {
     // organization has paid; an unpaid organization never holds credits.
     const isRewardHeld =
       metered && (await this.creditsUtilsService.isNeverPaid(organizationId));
-    const outcome = await this.runSerializable(async (tx) => {
-      const settings = await tx.organizationSetting.findFirst({
-        where: { organizationId },
-        select: {
-          id: true,
-          onboardingJourneyCompletedAt: true,
-          onboardingJourneyMissions: true,
-        },
-      });
-      if (!settings) return { missions: [], additions: [] };
-      const missions = this.organizationSettingsService.normalizeJourneyState(
-        settings.onboardingJourneyMissions as unknown as IOnboardingJourneyMissionState[],
-      );
-      const additions = [];
-      // The journey rewards are free credits like the signup gift, so the
-      // first one is paid only to an account that passes the same check. A
-      // mission completed before that stays completed and is paid by a later
-      // call once the account qualifies (a verified mailbox, for instance).
-      let eligibility: SignupGrantEligibility | null | undefined =
-        missions.some((mission) => mission.rewardClaimed)
-          ? ALREADY_ELIGIBLE
-          : undefined;
-      for (const mission of missions) {
-        if (completedIds.includes(mission.id)) {
-          mission.isCompleted = true;
-          mission.completedAt ??= new Date();
-        }
-        if (!metered) {
-          mission.rewardClaimed = false;
-          mission.rewardCredits = 0;
-          continue;
-        }
-        if (!mission.isCompleted || mission.rewardClaimed || isRewardHeld)
-          continue;
-        eligibility ??= await this.evaluateJourneyEligibility(
-          tx,
-          organizationId,
+    const outcome = await this.runSerializable(
+      'onboarding.missions',
+      async (tx) => {
+        const settings = await tx.organizationSetting.findFirst({
+          where: { organizationId },
+          select: {
+            id: true,
+            onboardingJourneyCompletedAt: true,
+            onboardingJourneyMissions: true,
+          },
+        });
+        if (!settings) return { missions: [], additions: [] };
+        const missions = this.organizationSettingsService.normalizeJourneyState(
+          settings.onboardingJourneyMissions as unknown as IOnboardingJourneyMissionState[],
         );
-        if (!eligibility?.isEligible) continue;
-        const grantKeys = eligibility;
-        eligibility = ALREADY_ELIGIBLE;
-        const result =
-          await this.creditsUtilsService.addPromotionalCreditsInTransaction(
-            {
-              creditsToAdd: mission.rewardCredits,
-              description: `Onboarding journey reward: ${mission.id}`,
-              expiresAt: new Date(Date.now() + REWARD_EXPIRY_MS),
-              organizationId,
-              source: JOURNEY_CAMPAIGN,
-              options: {
-                actorUserId,
-                idempotencyKey: `onboarding:mission:${organizationId}:${mission.id}`,
-                referenceId: mission.id,
-                referenceType: JOURNEY_CAMPAIGN,
-                metadata: {
-                  kind: 'promotional',
-                  campaign: JOURNEY_CAMPAIGN,
-                  missionId: mission.id,
-                  // Only the first reward carries the mailbox and IP keys, so
-                  // the per-address cap counts accounts, not missions.
-                  ...(grantKeys.emailKey
-                    ? { emailKey: grantKeys.emailKey }
-                    : {}),
-                  ...(grantKeys.ipKey ? { ipKey: grantKeys.ipKey } : {}),
+        const additions = [];
+        // The journey rewards are free credits like the signup gift, so the
+        // first one is paid only to an account that passes the same check. A
+        // mission completed before that stays completed and is paid by a later
+        // call once the account qualifies (a verified mailbox, for instance).
+        let eligibility: SignupGrantEligibility | null | undefined =
+          missions.some((mission) => mission.rewardClaimed)
+            ? ALREADY_ELIGIBLE
+            : undefined;
+        for (const mission of missions) {
+          if (completedIds.includes(mission.id)) {
+            mission.isCompleted = true;
+            mission.completedAt ??= new Date();
+          }
+          if (!metered) {
+            mission.rewardClaimed = false;
+            mission.rewardCredits = 0;
+            continue;
+          }
+          if (!mission.isCompleted || mission.rewardClaimed || isRewardHeld)
+            continue;
+          eligibility ??= await this.evaluateJourneyEligibility(
+            tx,
+            organizationId,
+          );
+          if (!eligibility?.isEligible) continue;
+          const grantKeys = eligibility;
+          eligibility = ALREADY_ELIGIBLE;
+          const result =
+            await this.creditsUtilsService.addPromotionalCreditsInTransaction(
+              {
+                creditsToAdd: mission.rewardCredits,
+                description: `Onboarding journey reward: ${mission.id}`,
+                expiresAt: new Date(Date.now() + REWARD_EXPIRY_MS),
+                organizationId,
+                source: JOURNEY_CAMPAIGN,
+                options: {
+                  actorUserId,
+                  idempotencyKey: `onboarding:mission:${organizationId}:${mission.id}`,
+                  referenceId: mission.id,
+                  referenceType: JOURNEY_CAMPAIGN,
+                  metadata: {
+                    kind: 'promotional',
+                    campaign: JOURNEY_CAMPAIGN,
+                    missionId: mission.id,
+                    // Only the first reward carries the mailbox and IP keys, so
+                    // the per-address cap counts accounts, not missions.
+                    ...(grantKeys.emailKey
+                      ? { emailKey: grantKeys.emailKey }
+                      : {}),
+                    ...(grantKeys.ipKey ? { ipKey: grantKeys.ipKey } : {}),
+                  },
                 },
               },
-            },
-            tx,
-          );
-        mission.rewardClaimed = true;
-        additions.push({ credits: mission.rewardCredits, result });
-      }
-      await tx.organizationSetting.update({
-        where: { id: settings.id, organizationId },
-        data: {
-          ...(metered && missions.some((mission) => mission.rewardClaimed)
-            ? { hasEverHadCredits: true }
-            : {}),
-          onboardingJourneyMissions: toPrismaJson(missions),
-          onboardingJourneyCompletedAt: missions.every((m) => m.isCompleted)
-            ? (settings.onboardingJourneyCompletedAt ?? new Date())
-            : null,
-        },
-      });
-      return { missions, additions };
-    });
+              tx,
+            );
+          mission.rewardClaimed = true;
+          additions.push({ credits: mission.rewardCredits, result });
+        }
+        await tx.organizationSetting.update({
+          where: { id: settings.id, organizationId },
+          data: {
+            ...(metered && missions.some((mission) => mission.rewardClaimed)
+              ? { hasEverHadCredits: true }
+              : {}),
+            onboardingJourneyMissions: toPrismaJson(missions),
+            onboardingJourneyCompletedAt: missions.every((m) => m.isCompleted)
+              ? (settings.onboardingJourneyCompletedAt ?? new Date())
+              : null,
+          },
+        });
+        return { missions, additions };
+      },
+    );
     if (
       metered &&
       outcome.additions.length === 0 &&
@@ -211,40 +222,45 @@ export class OnboardingCreditGrantsService {
     // answers stay saved, and the next answer after the payment pays every
     // answered field still unpaid (the ledger key makes the rest a no-op).
     if (await this.creditsUtilsService.isNeverPaid(organizationId)) return [];
-    const additions = await this.runSerializable(async (tx) => {
-      const paid: Array<{
-        fieldId: OnboardingAnswerFieldId;
-        result: Awaited<
-          ReturnType<CreditsUtilsService['addPromotionalCreditsInTransaction']>
-        >;
-      }> = [];
-      for (const fieldId of new Set(fieldIds)) {
-        const result =
-          await this.creditsUtilsService.addPromotionalCreditsInTransaction(
-            {
-              creditsToAdd: ONBOARDING_ANSWER_REWARD_CREDITS,
-              description: `Onboarding answer reward: ${fieldId}`,
-              expiresAt: new Date(Date.now() + REWARD_EXPIRY_MS),
-              organizationId,
-              source: ANSWER_CAMPAIGN,
-              options: {
-                actorUserId,
-                idempotencyKey: `onboarding:answer:${brandId}:${fieldId}`,
-                referenceId: brandId,
-                referenceType: ANSWER_CAMPAIGN,
-                metadata: {
-                  kind: 'promotional',
-                  campaign: ANSWER_CAMPAIGN,
-                  fieldId,
+    const additions = await this.runSerializable(
+      'onboarding.answers',
+      async (tx) => {
+        const paid: Array<{
+          fieldId: OnboardingAnswerFieldId;
+          result: Awaited<
+            ReturnType<
+              CreditsUtilsService['addPromotionalCreditsInTransaction']
+            >
+          >;
+        }> = [];
+        for (const fieldId of new Set(fieldIds)) {
+          const result =
+            await this.creditsUtilsService.addPromotionalCreditsInTransaction(
+              {
+                creditsToAdd: ONBOARDING_ANSWER_REWARD_CREDITS,
+                description: `Onboarding answer reward: ${fieldId}`,
+                expiresAt: new Date(Date.now() + REWARD_EXPIRY_MS),
+                organizationId,
+                source: ANSWER_CAMPAIGN,
+                options: {
+                  actorUserId,
+                  idempotencyKey: `onboarding:answer:${brandId}:${fieldId}`,
+                  referenceId: brandId,
+                  referenceType: ANSWER_CAMPAIGN,
+                  metadata: {
+                    kind: 'promotional',
+                    campaign: ANSWER_CAMPAIGN,
+                    fieldId,
+                  },
                 },
               },
-            },
-            tx,
-          );
-        if (result.wasApplied) paid.push({ fieldId, result });
-      }
-      return paid;
-    });
+              tx,
+            );
+          if (result.wasApplied) paid.push({ fieldId, result });
+        }
+        return paid;
+      },
+    );
     for (const addition of additions)
       await this.creditsUtilsService.publishCreditAddition(
         organizationId,
@@ -252,6 +268,104 @@ export class OnboardingCreditGrantsService {
         addition.result,
       );
     return additions.map((addition) => addition.fieldId);
+  }
+
+  /**
+   * The starter pack's bonus for a person who proved their email by claiming
+   * the workspace their agent opened (#6760), once per person. It belongs to
+   * the payment that opened the workspace, and is withheld while a payment is
+   * refunded or disputed. Returns whether the workspace has it,
+   * so a repeated claim answers the same.
+   */
+  async grantAgentSignupClaimBonus(
+    organizationId: string,
+    userId: string,
+    checkoutSessionId: string,
+  ): Promise<boolean> {
+    if (!usesMeteredCredits() || isSelfHostedDeployment()) return false;
+    const idempotencyKey = `${CLAIM_BONUS_REFERENCE_TYPE}:${userId}`;
+    const outcome = await this.runSerializable(
+      'onboarding.claim',
+      async (tx) => {
+        const granted = await tx.creditTransaction.findFirst({
+          select: { id: true },
+          where: { idempotencyKey, isDeleted: false, organizationId },
+        });
+        if (granted) return { isGranted: true };
+        if (await this.hasOpenPaymentReversal(tx, organizationId)) {
+          return { isGranted: false };
+        }
+        const eligibility = this.signupGrantEligibility
+          ? await this.signupGrantEligibility.evaluate(tx, {
+              source: CLAIM_BONUS_REFERENCE_TYPE,
+              userId,
+            })
+          : ALREADY_ELIGIBLE;
+        if (!eligibility.isEligible) return { isGranted: false };
+        const result =
+          await this.creditsUtilsService.addPromotionalCreditsInTransaction(
+            {
+              creditsToAdd: CLAIM_BONUS_CREDITS,
+              description: 'Bonus for connecting your email',
+              expiresAt: new Date(Date.now() + REWARD_EXPIRY_MS),
+              organizationId,
+              source: CLAIM_BONUS_REFERENCE_TYPE,
+              options: {
+                actorUserId: userId,
+                idempotencyKey,
+                referenceId: checkoutSessionId,
+                referenceType: CLAIM_BONUS_REFERENCE_TYPE,
+                metadata: {
+                  kind: 'promotional',
+                  campaign: CLAIM_BONUS_REFERENCE_TYPE,
+                  ...(eligibility.emailKey
+                    ? { emailKey: eligibility.emailKey }
+                    : {}),
+                  ...(eligibility.ipKey ? { ipKey: eligibility.ipKey } : {}),
+                },
+              },
+            },
+            tx,
+          );
+        return { isGranted: result.wasApplied, result };
+      },
+    );
+    if (outcome.isGranted && outcome.result) {
+      await this.creditsUtilsService.publishCreditAddition(
+        organizationId,
+        CLAIM_BONUS_CREDITS,
+        outcome.result,
+      );
+    }
+    return outcome.isGranted;
+  }
+
+  /** Whether a refund or dispute took credits back and has not returned them. */
+  private async hasOpenPaymentReversal(
+    tx: PrismaTransactionClient,
+    organizationId: string,
+  ): Promise<boolean> {
+    const moves = await tx.creditTransaction.findMany({
+      select: { referenceId: true, referenceType: true },
+      take: 50,
+      where: {
+        isDeleted: false,
+        organizationId,
+        referenceType: {
+          in: [WITHDRAWAL_REFERENCE_TYPE, RETURN_REFERENCE_TYPE],
+        },
+      },
+    });
+    const returned = new Set(
+      moves
+        .filter((move) => move.referenceType === RETURN_REFERENCE_TYPE)
+        .map((move) => move.referenceId),
+    );
+    return moves.some(
+      (move) =>
+        move.referenceType === WITHDRAWAL_REFERENCE_TYPE &&
+        !returned.has(move.referenceId),
+    );
   }
 
   /**
@@ -275,17 +389,14 @@ export class OnboardingCreditGrantsService {
   }
 
   private async runSerializable<T>(
-    operation: (tx: PrismaTransactionClient) => Promise<T>,
+    operation: TransactionOperation,
+    work: (tx: PrismaTransactionClient) => Promise<T>,
   ): Promise<T> {
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      try {
-        return await this.transactionUtil.runInTransaction(operation, {
-          isolationLevel: 'Serializable',
-        });
-      } catch (error: unknown) {
-        if (!isCreditTransactionConflict(error) || attempt === 2) throw error;
-      }
-    }
-    throw new Error('Onboarding grant exhausted serialization retries');
+    return retryOnCreditConflict(() =>
+      this.transactionUtil.runInTransaction(work, {
+        isolationLevel: 'Serializable',
+        operation,
+      }),
+    );
   }
 }

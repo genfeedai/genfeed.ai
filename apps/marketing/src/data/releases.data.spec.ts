@@ -38,6 +38,20 @@ describe('published releases', () => {
     ).toEqual(['v2', 'v1']);
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
+  it('asks for pages small enough for the Next.js data cache', async () => {
+    const CACHE_LIMIT_BYTES = 2 * 1024 * 1024;
+    // The largest release so far, as GitHub sends it. Next stores it as base64.
+    const largestReleaseBytes = 40_286;
+    const fetcher = vi.fn().mockResolvedValue(new Response('[]'));
+    vi.stubGlobal('fetch', fetcher);
+    await getPublishedReleases();
+    const perPage = Number(
+      new URL(fetcher.mock.calls[0][0]).searchParams.get('per_page'),
+    );
+    expect(perPage * largestReleaseBytes * (4 / 3)).toBeLessThan(
+      CACHE_LIMIT_BYTES,
+    );
+  });
   it.each(['test-token', ''])(
     'uses optional server token %s',
     async (token) => {

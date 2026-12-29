@@ -1,3 +1,6 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PostSpacingService } from './post-spacing.service';
 
@@ -177,5 +180,20 @@ describe('account post spacing', () => {
     });
     prisma.credential.updateMany.mockResolvedValue({ count: 0 });
     await expect(service.setting(scope, 'unknown', 30)).rejects.toThrow();
+  });
+
+  describe.each(OUTSIDE_CALLERS)('for %s', (_name, caller) => {
+    it('refuses to change the gap of a YouTube account', async () => {
+      const { prisma, service } = setup();
+      prisma.credential.findFirst.mockResolvedValue({
+        ...account,
+        platform: 'YOUTUBE',
+      });
+
+      await expect(
+        runWithActionOrigin(caller, () => service.setting(scope, 'yt', 30)),
+      ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+      expect(prisma.credential.updateMany).not.toHaveBeenCalled();
+    });
   });
 });

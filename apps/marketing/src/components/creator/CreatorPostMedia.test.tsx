@@ -40,6 +40,47 @@ describe('CreatorPostMedia', () => {
     );
   });
 
+  it('plays a video from its permanent address, so a cached page never holds an expired link', () => {
+    const { container } = render(
+      <CreatorPostMedia
+        alt="Launch day"
+        media={[
+          {
+            id: 'clip',
+            kind: 'video',
+            url: 'https://cdn.genfeed.ai/public/media/org/b.mp4?Expires=1&Signature=old',
+          },
+        ]}
+        rendition={{ handle: 'shayla', postId: 'post-1' }}
+      />,
+    );
+
+    expect(container.querySelector('video')).toHaveAttribute(
+      'src',
+      '/@shayla/posts/post-1/media/clip/video',
+    );
+  });
+
+  it('holds a phone-video box until the size is known, and the real one when it is', () => {
+    const video = { id: 'b', kind: 'video' as const, url: '/b.mp4' };
+    const { container, rerender } = render(
+      <CreatorPostMedia alt="Launch day" media={[video]} />,
+    );
+    expect(container.querySelector('video')?.style.aspectRatio).toBe(
+      'auto 9 / 16',
+    );
+
+    rerender(
+      <CreatorPostMedia
+        alt="Launch day"
+        media={[{ ...video, height: 1080, width: 1920 }]}
+      />,
+    );
+    expect(container.querySelector('video')?.style.aspectRatio).toBe(
+      'auto 1920 / 1080',
+    );
+  });
+
   it('numbers several items and plays videos inline', () => {
     const { container } = render(
       <CreatorPostMedia

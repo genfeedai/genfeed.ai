@@ -1,3 +1,5 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
 import { TurboProjectSchedulingService } from '@api/collections/turbo-projects/services/turbo-project-scheduling.service';
 import {
   IngredientCategory,
@@ -175,7 +177,7 @@ describe('TurboProjectSchedulingService', () => {
       ]);
       postsService.create.mockResolvedValue({ id: 'clone-post-1' });
       postsService.batchSchedule.mockImplementation(async (items) => ({
-        invalidTargetPostIds: [],
+        refusedTargets: [],
         missingPostIds: [],
         posts: items.map((item: { postId: string }) => ({ id: item.postId })),
       }));
@@ -841,7 +843,7 @@ describe('TurboProjectSchedulingService', () => {
 
     it('counts a destination the channel rejects as failed', async () => {
       postsService.batchSchedule.mockResolvedValue({
-        invalidTargetPostIds: ['review-post-1'],
+        refusedTargets: [{ targetId: 'review-post-1', reason: 'Add a video.' }],
         missingPostIds: [],
         posts: [],
       });
@@ -884,5 +886,28 @@ describe('TurboProjectSchedulingService', () => {
       ).rejects.toThrow('not connected to this brand');
       expect(postsService.batchSchedule).not.toHaveBeenCalled();
     });
+
+    it.each(OUTSIDE_CALLERS)(
+      'refuses %s a YouTube destination',
+      async (_name, caller) => {
+        prisma.credential.findMany.mockResolvedValue([
+          { id: 'credential-youtube', platform: 'YOUTUBE' },
+        ]);
+        await expect(
+          runWithActionOrigin(caller, () =>
+            service.schedule(
+              'project-1',
+              {
+                targets: [
+                  { credentialId: 'credential-youtube', platform: 'youtube' },
+                ],
+              },
+              scope,
+            ),
+          ),
+        ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+        expect(postsService.batchSchedule).not.toHaveBeenCalled();
+      },
+    );
   });
 });

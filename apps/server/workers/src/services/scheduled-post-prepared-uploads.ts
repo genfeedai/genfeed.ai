@@ -38,8 +38,8 @@ const PREPARE_SWEEP_CONCURRENCY = 4;
 /**
  * Refusals of a prepared upload that prove nothing was published and that a
  * fresh upload may get past: the container is missing, expired or not ready, or
- * the provider asked to try again. Rejected content is not one of them, since a
- * fresh upload sends the same file. Any other outcome, untyped errors included,
+ * the provider asked to try again. Rejected content and a refusal without a
+ * reason are not, since a fresh upload sends the same file. Any other outcome, untyped errors included,
  * takes the delivery's usual path, as a publish from scratch would.
  */
 const FRESH_UPLOAD_KINDS: ReadonlySet<PublishErrorKind | undefined | null> =

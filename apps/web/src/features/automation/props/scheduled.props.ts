@@ -7,7 +7,7 @@ export type ScheduledStatus = 'active' | 'failed' | 'paused';
 
 /** One row of the Scheduled page, whatever it runs. */
 export interface ScheduledItem {
-  /** Cadence label key (`common.automation.scheduled.cadence.*`) or a cron the cadence helper describes. */
+  /** Cadence label key (`pages.automation.scheduled.cadence.*`) or a cron the cadence helper describes. */
   cadence:
     | { cron: string; kind: 'cron' }
     | { frequency: string; kind: 'frequency' };
@@ -65,6 +65,8 @@ export interface UseScheduledItemsReturn {
   /** The stored rows behind the conversation items, for the edit dialog. */
   conversations: ScheduledConversation[];
   error: Error | null;
+  /** One kind of schedule failed to load while others are shown. */
+  hasPartialError: boolean;
   isLoading: boolean;
   items: ScheduledItem[];
   /** Pause a schedule that is running, resume one that is paused. */

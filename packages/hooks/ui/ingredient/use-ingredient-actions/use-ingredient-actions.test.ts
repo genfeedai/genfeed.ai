@@ -190,6 +190,7 @@ describe('useIngredientActions', () => {
     postClone: ReturnType<typeof vi.fn>;
     vote: ReturnType<typeof vi.fn>;
     unvote: ReturnType<typeof vi.fn>;
+    bulkRestore: ReturnType<typeof vi.fn>;
     delete: ReturnType<typeof vi.fn>;
   };
   let mockVideosService: {
@@ -227,6 +228,10 @@ describe('useIngredientActions', () => {
     mockGetCharacterReferenceWarning.mockResolvedValue(undefined);
 
     mockIngredientsService = {
+      bulkRestore: vi.fn().mockResolvedValue({
+        failed: [],
+        restored: ['ingredient-1'],
+      }),
       delete: vi.fn().mockResolvedValue(undefined),
       downloadOriginal: vi.fn().mockResolvedValue(undefined),
       patch: vi.fn().mockResolvedValue(undefined),
@@ -1033,6 +1038,44 @@ describe('useIngredientActions', () => {
 
       expect(onDeleted).toHaveBeenCalledWith(mockVideoIngredient);
       expect(onRefresh).not.toHaveBeenCalled();
+    });
+
+    it('names the restored asset to onRestored in place of a bare refresh', async () => {
+      const onRefresh = vi.fn();
+      const onRestored = vi.fn();
+      const { result } = renderHook(() =>
+        useIngredientActions({ onRefresh, onRestored }),
+      );
+
+      await act(async () => {
+        await result.current.handlers.handleRestore(mockVideoIngredient);
+      });
+
+      expect(mockIngredientsService.bulkRestore).toHaveBeenCalledWith([
+        'ingredient-1',
+      ]);
+      expect(onRestored).toHaveBeenCalledWith(mockVideoIngredient);
+      expect(onRefresh).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [
+        'the API refuses the asset',
+        () => Promise.resolve({ failed: ['ingredient-1'], restored: [] }),
+      ],
+      ['the request fails', () => Promise.reject(new Error('nope'))],
+    ])('reports an error and stays put when %s', async (_case, respond) => {
+      const onRestored = vi.fn();
+      mockIngredientsService.bulkRestore.mockImplementation(respond);
+      const { result } = renderHook(() => useIngredientActions({ onRestored }));
+
+      await act(async () => {
+        await result.current.handlers.handleRestore(mockVideoIngredient);
+      });
+
+      expect(onRestored).not.toHaveBeenCalled();
+      expect(mockNotificationsService.error).toHaveBeenCalled();
+      expect(mockNotificationsService.success).not.toHaveBeenCalled();
     });
 
     it('keeps onDeleted silent when the asset could not be trashed', async () => {

@@ -18,6 +18,7 @@ import { CreatorPaymentsService } from '@genfeedai/services/billing/creator-paym
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { getJsonApiErrorMember } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
+import BuyerOnly from '@ui/billing/buyer-only/BuyerOnly';
 import Card from '@ui/card/Card';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
@@ -148,7 +149,9 @@ export default function CreatorSubscriptionCard() {
         <AlertTitle>{translate('needCreditsTitle')}</AlertTitle>
         <AlertDescription>
           {translate('needCreditsDescription')}{' '}
-          <Link href={creditsHref}>{translate('buyCredits')}</Link>
+          <BuyerOnly>
+            <Link href={creditsHref}>{translate('buyCredits')}</Link>
+          </BuyerOnly>
         </AlertDescription>
       </Alert>
     ) : problem ? (
@@ -183,7 +186,9 @@ export default function CreatorSubscriptionCard() {
               <AlertTitle>{translate('pastDueTitle')}</AlertTitle>
               <AlertDescription>
                 {translate('pastDueDescription')}{' '}
-                <Link href={creditsHref}>{translate('buyCredits')}</Link>
+                <BuyerOnly>
+                  <Link href={creditsHref}>{translate('buyCredits')}</Link>
+                </BuyerOnly>
               </AlertDescription>
             </Alert>
           ) : null}

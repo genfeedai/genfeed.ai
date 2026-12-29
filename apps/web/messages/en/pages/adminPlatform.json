@@ -10,13 +10,18 @@
       "discord": "Discord",
       "twitter": "Twitter/X"
     },
+    "discordStatus": {
+      "delivered": "Discord: delivered",
+      "failed": "Discord: failed",
+      "unknown": "Discord: unknown"
+    },
     "viewOnDiscord": "View on Discord",
     "viewTweet": "View Tweet",
     "compose": {
       "body": "Body",
       "bodyPlaceholder": "Write your announcement here — supports Markdown for Discord…",
       "tweetText": "Tweet text",
-      "tweetHint": "(optional, max {max})",
+      "tweetHint": "(optional)",
       "tweetPlaceholder": "Short version for Twitter/X…",
       "channels": "Channels",
       "publishToDiscord": "Publish announcement to Discord",
@@ -32,6 +37,8 @@
       "channelRequired": "Select at least one channel",
       "discordChannelRequired": "Discord channel ID is required when Discord is selected",
       "published": "Announcement published",
+      "discordFailed": "Discord did not post the announcement",
+      "discordUnknown": "Discord did not confirm the announcement. Check the channel before you send it again.",
       "publishFailed": "Failed to publish announcement"
     }
   },
@@ -39,7 +46,6 @@
     "title": "Roles",
     "add": "Role",
     "empty": "No roles found",
-    "totalLabel": "roles",
     "noColor": "No color",
     "columns": {
       "label": "Label",

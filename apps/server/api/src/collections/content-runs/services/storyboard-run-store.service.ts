@@ -5,6 +5,7 @@ import {
   storyboardPublicConfig,
   storyboardStoredRunConfigSchema,
 } from '@api/collections/content-runs/services/storyboard-imported-run-state.schema';
+import { assertContentRunAvailable } from '@api/collections/content-runs/utils/youtube-content-run.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -70,6 +71,7 @@ export class StoryboardRunStoreService {
       }),
     });
     if (!record) throw new NotFoundException('Storyboard run', runId);
+    assertContentRunAvailable(record.config);
     const parsed = storyboardStoredRunConfigSchema.safeParse(record.config);
     if (!parsed.success)
       throw new ConflictException(

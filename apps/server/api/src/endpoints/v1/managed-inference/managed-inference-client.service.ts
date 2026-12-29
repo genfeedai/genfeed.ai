@@ -23,7 +23,6 @@ export class ManagedInferenceClientService {
   async generateImage(params: {
     apiKey: string;
     endpointUrl?: string;
-    credits?: number;
     input: Record<string, unknown>;
     model: string;
     provider: ManagedInferenceProvider;
@@ -40,8 +39,6 @@ export class ManagedInferenceClientService {
       this.httpService.post<ManagedInferenceResponse>(
         endpointUrl,
         {
-          credits: 1,
-          ...(params.credits ? { credits: params.credits } : {}),
           input: params.input,
           model: params.model,
           operation: ManagedInferenceOperation.IMAGE,
@@ -62,7 +59,6 @@ export class ManagedInferenceClientService {
   async generateVideo(params: {
     apiKey: string;
     endpointUrl?: string;
-    credits?: number;
     input: Record<string, unknown>;
     model: string;
     provider: ManagedInferenceProvider;
@@ -79,7 +75,6 @@ export class ManagedInferenceClientService {
       this.httpService.post<ManagedInferenceResponse>(
         endpointUrl,
         {
-          credits: params.credits ?? 1,
           input: params.input,
           model: params.model,
           operation: ManagedInferenceOperation.VIDEO,

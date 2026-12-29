@@ -29,6 +29,16 @@ function listedActions(tool: McpToolOutput) {
     action?.enum ?? getMcpCatalogOperations(tool.name).map((op) => op.action)
   );
 }
+/** One line per action of a merged tool, from the input option that defines it. */
+function describedActions(tool: McpToolOutput): string[] {
+  const input = tool.inputSchema?.properties?.input as
+    | { anyOf?: Array<{ description?: string; title?: string }> }
+    | undefined;
+  return (input?.anyOf ?? []).flatMap(({ description, title }) =>
+    title && description ? [`- ${title}: ${description}`] : [],
+  );
+}
+
 function toDiscoveryEntry(tool: McpToolOutput): ToolDiscoveryEntry {
   return {
     actions: listedActions(tool),
@@ -80,25 +90,29 @@ function handleSearchTools(
   const limit = Math.min(Math.max(Math.trunc(rawLimit), 1), MAX_SEARCH_LIMIT);
   const retired = getRetiredMcpCatalogTool(needle);
 
-  const entries = registry.getTools().map(toDiscoveryEntry);
-  const matches = (
-    needle
-      ? entries.filter(
-          (entry) =>
-            entry.name === retired?.canonicalName ||
-            entry.name.toLowerCase().includes(needle) ||
-            entry.description.toLowerCase().includes(needle) ||
-            entry.actions.some((action) =>
-              action.toLowerCase().includes(needle),
-            ),
-        )
-      : entries
-  ).slice(0, needle ? limit : entries.length);
+  const isMatch = (entry: ToolDiscoveryEntry) =>
+    !needle ||
+    entry.name === retired?.canonicalName ||
+    entry.name.toLowerCase().includes(needle) ||
+    entry.description.toLowerCase().includes(needle) ||
+    entry.actions.some((action) => action.toLowerCase().includes(needle));
 
-  return textResult(
+  const entries = registry.getTools().map(toDiscoveryEntry);
+  const matches = entries
+    .filter(isMatch)
+    .slice(0, needle ? limit : entries.length);
+  const ungranted = registry.ungrantedTools
+    .filter(({ tool }) => isMatch(toDiscoveryEntry(tool)))
+    .slice(0, needle ? limit : undefined);
+
+  const found =
     matches.length > 0
       ? `${needle ? `Found ${matches.length} tool(s)` : `${matches.length} tool(s)`}:\n\n${matches.map(describeEntry).join('\n')}`
-      : 'No matching tools found.',
+      : 'No matching tools found.';
+  return textResult(
+    ungranted.length > 0
+      ? `${found}\n\nNot available on this connection:\n${ungranted.map(({ reason }) => `- ${reason}`).join('\n')}`
+      : found,
     { tools: matches },
   );
 }
@@ -115,6 +129,10 @@ function handleDescribeTool(
   );
 
   if (!tool || (retired && !listedActions(tool).includes(retired.action))) {
+    const ungranted = registry.ungrantedTools.find(
+      (candidate) => candidate.tool.name === (retired?.canonicalName ?? name),
+    );
+    if (ungranted) return errorResult(ungranted.reason);
     const closest = closestMatches(name, tools);
     return errorResult(
       closest.length > 0
@@ -132,8 +150,9 @@ function handleDescribeTool(
         : undefined;
     return `- ${key}${required.has(key) ? ' (required)' : ' (optional)'}${typeof description === 'string' ? `: ${description}` : ''}`;
   });
+  const actions = describedActions(tool);
   return textResult(
-    `${tool.title || readableLabel(tool.name)}\n\n${retired ? `Use ${retired.canonicalName}(action=${retired.action}).\n\n` : ''}${tool.description}\n\nParameters:\n${parameters.length ? parameters.join('\n') : 'None.'}`,
+    `${tool.title || readableLabel(tool.name)}\n\n${retired ? `Use ${retired.canonicalName}(action=${retired.action}).\n\n` : ''}${tool.description}\n\nParameters:\n${parameters.length ? parameters.join('\n') : 'None.'}${actions.length ? `\n\nActions:\n${actions.join('\n')}` : ''}`,
     {
       tool,
     },

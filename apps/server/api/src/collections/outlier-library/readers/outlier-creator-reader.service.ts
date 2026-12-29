@@ -15,6 +15,7 @@ import type {
   OutlierLibraryPlatform,
   OutlierLibraryPostInput,
 } from '@genfeedai/contracts/interfaces';
+import { extractHashtags } from '@genfeedai/utils/data/extract.util';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
@@ -24,6 +25,20 @@ function toPostFormat(post: CollectedSourcePost): string | null {
     return post.contentType === 'video' ? 'video' : 'post';
   }
   return post.contentType ?? null;
+}
+
+/**
+ * The video's file, where the platform's official read returned one. A TikTok
+ * read only knows the post's page, so it never has one.
+ */
+function readVideoUrl(post: CollectedSourcePost): string | null {
+  if (post.platform === SocialSourcePlatform.TWITTER) {
+    return post.compactVideoUrl ?? null;
+  }
+  return post.platform === SocialSourcePlatform.INSTAGRAM &&
+    post.contentType !== 'post'
+    ? (post.mediaUrls?.[0] ?? null)
+    : null;
 }
 
 function toPostInput(
@@ -40,7 +55,8 @@ function toPostInput(
     coverUrl: readPostCoverUrl(post),
     externalId: post.id,
     format: toPostFormat(post),
-    hashtags: post.hashtags,
+    // The TikTok, Instagram and X reads return the caption only.
+    hashtags: post.hashtags ?? extractHashtags(post.text),
     isPinned: post.isPinned ?? null,
     isPromoted: post.isPromoted ?? null,
     likes: post.metrics?.likes ?? null,
@@ -48,6 +64,7 @@ function toPostInput(
     saves: post.metrics?.saves ?? null,
     shares: post.metrics?.shares ?? null,
     url: post.contentUrl,
+    videoUrl: readVideoUrl(post),
     views: post.metrics?.views ?? null,
   };
 }

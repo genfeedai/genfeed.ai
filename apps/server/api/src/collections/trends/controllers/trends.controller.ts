@@ -1,3 +1,4 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
 import { resolveGenerationBrandIdForCaller } from '@api/collections/api-keys/utils/resolve-generation-brand-for-caller.util';
@@ -24,7 +25,7 @@ import { CreditsGuard } from '@api/helpers/guards/credits/credits.guard';
 import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
-import { finalizeDeferredTextCredits } from '@api/helpers/utils/credits/finalize-deferred-credits.util';
+import { settleDeferredTextCredits } from '@api/helpers/utils/credits/finalize-deferred-credits.util';
 import {
   assertOrganizationCreditsAvailable,
   getDefaultTextMinimumCredits,
@@ -123,6 +124,7 @@ export class TrendsController {
         'Trend ideas are generated in your active organization; switch organizations instead.',
       );
     }
+    assertPlatformAvailable(query.platform);
     const organizationId = user.organizationId;
     // #5219/#5292: generation always has an explicit brand, resolved through
     // the single API-key/MCP/session resolver: query.brandId, else (API-key
@@ -165,24 +167,22 @@ export class TrendsController {
     );
 
     // Generate ideas
-    let billedCredits = 0;
-    const ideasMap = await this.trendsService.generateContentIdeas(
-      trends,
-      query.limit || 10,
-      (amount) => {
-        billedCredits += amount;
-      },
-      {
-        description:
-          typeof brand?.description === 'string'
-            ? brand.description
-            : undefined,
-        label: typeof brand?.label === 'string' ? brand.label : 'Brand',
-        text: typeof brand?.text === 'string' ? brand.text : undefined,
-      },
-      creditsConfig?.byokApiKeyOverride,
+    const ideasMap = await settleDeferredTextCredits(req, (onBilling) =>
+      this.trendsService.generateContentIdeas(
+        trends,
+        query.limit || 10,
+        onBilling,
+        {
+          description:
+            typeof brand?.description === 'string'
+              ? brand.description
+              : undefined,
+          label: typeof brand?.label === 'string' ? brand.label : 'Brand',
+          text: typeof brand?.text === 'string' ? brand.text : undefined,
+        },
+        creditsConfig?.byokApiKeyOverride,
+      ),
     );
-    finalizeDeferredTextCredits(req, billedCredits);
 
     const result = Array.from(ideasMap.entries()).map(([platform, ideas]) => {
       const platformTrends = trends.filter((t) => t.platform === platform);

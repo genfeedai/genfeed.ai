@@ -1,5 +1,6 @@
 'use client';
 import { useBrand } from '@contexts/user/brand-context/brand-context';
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import {
   ButtonVariant,
   formatEnumLabel,
@@ -12,12 +13,14 @@ import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { formatShortDate } from '@genfeedai/helpers/formatting/date/short-date.helper';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import { IngredientsService } from '@services/content/ingredients.service';
 import CollectionGrid from '@ui/collection/CollectionGrid';
 import CollectionSection from '@ui/collection/CollectionSection';
+import UsageCostNote from '@ui/feedback/usage-cost-note/UsageCostNote';
 import Container from '@ui/layout/container/Container';
-import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import { Button } from '@ui/primitives/button';
+import { EmptyState } from '@ui/primitives/empty-state';
 import Field from '@ui/primitives/field';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
@@ -28,6 +31,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
+import { useTopbarBalances } from '@/hooks/data/billing/use-topbar-balances/use-topbar-balances';
 import { useFeatureFlag } from '@/hooks/feature-flags/use-feature-flag';
 import TurboIdeasEditor from './TurboIdeasEditor';
 import TurboProjectItemCard from './TurboProjectItemCard';
@@ -42,7 +46,9 @@ export default function TurboProjectPage({ projectId }: TurboProjectPageProps) {
   const t = useTranslations('pages.turboProjects');
   const locale = useLocale();
   const { brandId, selectedBrand, credentials } = useBrand();
+  const { genfeedBalance } = useTopbarBalances();
   const { href } = useOrgUrl();
+  const settingsHref = useSettingsHref();
   const router = useRouter();
   const isIdeasEnabled = useFeatureFlag('turbo_ideas');
   const {
@@ -54,6 +60,7 @@ export default function TurboProjectPage({ projectId }: TurboProjectPageProps) {
     retrySave,
     hasUnsavedChanges,
   } = useTurboProject(projectId, brandId);
+  useRegisterBreadcrumbLeaf(projectId, project?.name);
   const getUploads = useAuthedService((token: string) => ({
     images: IngredientsService.getInstance('images', token),
     videos: IngredientsService.getInstance('videos', token),
@@ -64,9 +71,13 @@ export default function TurboProjectPage({ projectId }: TurboProjectPageProps) {
   if (!project)
     return (
       <Container label={t('title')}>
-        <InlineMessage tone={error ? 'error' : 'muted'}>
-          {error || t('loading')}
-        </InlineMessage>
+        {error ? (
+          <div role="alert">
+            <EmptyState surface="card" title={error} />
+          </div>
+        ) : (
+          <InlineMessage tone="muted">{t('loading')}</InlineMessage>
+        )}
       </Container>
     );
   const projectName = project.name;
@@ -182,18 +193,7 @@ export default function TurboProjectPage({ projectId }: TurboProjectPageProps) {
     }
   }
   return (
-    <Container
-      label={t('title')}
-      right={
-        <SubbarControls
-          secondaryActions={
-            <Button asChild variant={ButtonVariant.SECONDARY}>
-              <Link href={href(APP_ROUTES.STUDIO.TURBO)}>{t('all')}</Link>
-            </Button>
-          }
-        />
-      }
-    >
+    <Container label={t('title')}>
       <div className="flex flex-col gap-6">
         {!isFreshIdeasDraft && (
           <Field label={t('name')}>
@@ -239,8 +239,8 @@ export default function TurboProjectPage({ projectId }: TurboProjectPageProps) {
           )}
         </div>
         {error && (
-          <div role="alert">
-            <p>{error}</p>
+          <div className="flex flex-col items-start gap-2">
+            <InlineMessage tone="error">{error}</InlineMessage>
             <Button
               variant={ButtonVariant.SECONDARY}
               onClick={() => void retrySave()}
@@ -277,7 +277,9 @@ export default function TurboProjectPage({ projectId }: TurboProjectPageProps) {
               {readiness.reasons.map((reason) => (
                 <li key={reason}>
                   <Button asChild variant={ButtonVariant.LINK}>
-                    <Link href={href(APP_ROUTES.SETTINGS.AGENT)}>{reason}</Link>
+                    <Link href={settingsHref(APP_ROUTES.SETTINGS.AGENT)}>
+                      {reason}
+                    </Link>
                   </Button>
                 </li>
               ))}
@@ -309,12 +311,8 @@ export default function TurboProjectPage({ projectId }: TurboProjectPageProps) {
         )}
         {quote && !quote.acceptedAt && (
           <CollectionSection title={t('quote')}>
-            <p>
-              {t('quoteTotal', {
-                credits: quote.total,
-                count: quote.items.length,
-              })}
-            </p>
+            <p>{t('quoteTotal', { count: quote.items.length })}</p>
+            <UsageCostNote credits={quote.total} remaining={genfeedBalance} />
             <ul>
               {quote.items.map((line) => (
                 <li key={line.key}>
@@ -322,11 +320,7 @@ export default function TurboProjectPage({ projectId }: TurboProjectPageProps) {
                     isInline
                     items={[
                       line.format,
-                      line.model,
-                      <>
-                        {line.credits} {t('credits')}{' '}
-                        {line.billingMode === 'byok' ? t('byok') : ''}
-                      </>,
+                      line.billingMode === 'byok' ? t('byok') : null,
                     ]}
                   />
                 </li>

@@ -3,6 +3,8 @@ import {
   APP_ROUTES,
   createBrandAppRoute,
   createOrganizationAppRoute,
+  getSettingsLandingPath,
+  type SettingsModalPageId,
 } from '@genfeedai/contracts/constants';
 import type {
   SettingsSearchCatalogOptions,
@@ -13,6 +15,32 @@ import { PERSONAL_SETTINGS_ANCHOR } from './personal-settings-anchor';
 import { buildSettingsMenuItems } from './settings-menu-items.config';
 
 const WHITESPACE_RUN_PATTERN = /\s+/u;
+
+/** What a menu page is about, for the pages whose name alone does not say. */
+const PAGE_SEARCH_DETAILS: Partial<
+  Record<SettingsModalPageId, { description: string; keywords: string[] }>
+> = {
+  'brand/agent': {
+    description: 'Identity, default models and writing models for the agent',
+    keywords: ['settings', 'models', 'defaults'],
+  },
+  'brand/agent/context': {
+    description: 'Context layers, prompts and memories',
+    keywords: ['memory', 'prompts'],
+  },
+  'brand/agent/learning': {
+    description: 'Feedback and content memory',
+    keywords: ['feedback', 'memory'],
+  },
+  'brand/agent/receipts': {
+    description: 'Generation inputs and outcomes',
+    keywords: ['generation', 'audit'],
+  },
+  'brand/content-rules': {
+    description: 'Structure, delivery, positioning and examples',
+    keywords: ['harness', 'structure', 'delivery', 'thesis', 'examples'],
+  },
+};
 
 const BRAND_SECTION_ITEMS: SettingsSearchItem[] = [
   {
@@ -40,44 +68,8 @@ const BRAND_SECTION_ITEMS: SettingsSearchItem[] = [
     group: 'Brand Kit',
     label: 'Guided setup',
     description: 'Brand identity interview',
-    href: `${APP_ROUTES.SETTINGS.BRAND_KIT}/setup`,
+    href: APP_ROUTES.SETTINGS.BRAND_KIT_SETUP,
     keywords: ['interview', 'setup', 'identity'],
-  },
-  {
-    id: 'brand:content-rules',
-    scope: SettingsSurface.BRAND,
-    group: 'Brand Kit',
-    label: 'Content rules',
-    description: 'Structure, delivery, positioning and examples',
-    href: `${APP_ROUTES.SETTINGS.BRAND_KIT}/rules`,
-    keywords: ['harness', 'rules', 'structure', 'delivery', 'examples'],
-  },
-  {
-    id: 'brand:agent-context',
-    scope: SettingsSurface.BRAND,
-    group: 'Agent settings',
-    label: 'Agent context',
-    description: 'Context layers, prompts and memories',
-    href: APP_ROUTES.SETTINGS.AGENT_CONTEXT,
-    keywords: ['context', 'memory', 'prompts'],
-  },
-  {
-    id: 'brand:agent-learning',
-    scope: SettingsSurface.BRAND,
-    group: 'Agent settings',
-    label: 'Learning',
-    description: 'Feedback and content memory',
-    href: APP_ROUTES.SETTINGS.AGENT_LEARNING,
-    keywords: ['learning', 'feedback', 'memory'],
-  },
-  {
-    id: 'brand:receipts',
-    scope: SettingsSurface.BRAND,
-    group: 'Agent settings',
-    label: 'Generation receipts',
-    description: 'Generation inputs and outcomes',
-    href: APP_ROUTES.SETTINGS.AGENT_RECEIPTS,
-    keywords: ['generation', 'receipts', 'audit'],
   },
   {
     id: 'brand:references',
@@ -107,6 +99,15 @@ const PERSONAL_SECTION_ITEMS: SettingsSearchItem[] = [
     id: `personal-section:${PERSONAL_SETTINGS_ANCHOR.LANGUAGE}`,
     keywords: ['locale', 'language', 'translation'],
     label: 'Language',
+    scope: SettingsSurface.PERSONAL,
+  },
+  {
+    description: 'Show the model picker when you ask for something',
+    group: 'Account',
+    href: `${APP_ROUTES.SETTINGS.PERSONAL}#${PERSONAL_SETTINGS_ANCHOR.MODEL_PICKER}`,
+    id: `personal-section:${PERSONAL_SETTINGS_ANCHOR.MODEL_PICKER}`,
+    keywords: ['model', 'models', 'picker', 'advanced', 'auto'],
+    label: 'Choose models myself',
     scope: SettingsSurface.PERSONAL,
   },
   {
@@ -148,23 +149,22 @@ function itemsForScope(
     isEnterprise: options.isEnterprise,
     scope,
     showCredits: options.showCredits,
-  }).flatMap((item) => {
-    if (!item.href) {
-      return [];
-    }
-
-    return [
-      {
-        description: item.group ? `${item.group} · ${item.label}` : item.label,
-        group: item.group ?? '',
-        href: item.href,
-        id: `${scope}:${item.href}`,
-        keywords: uniqueKeywords([item.label, item.group, scope]),
-        label: item.label,
-        scope,
-      },
-    ];
-  });
+  }).map((item) => ({
+    description:
+      PAGE_SEARCH_DETAILS[item.pageId]?.description ??
+      `${item.group} · ${item.label}`,
+    group: item.group,
+    href: getSettingsLandingPath(item.pageId),
+    id: item.pageId,
+    keywords: uniqueKeywords([
+      item.label,
+      item.group,
+      scope,
+      ...(PAGE_SEARCH_DETAILS[item.pageId]?.keywords ?? []),
+    ]),
+    label: item.label,
+    scope,
+  }));
 }
 
 export function buildSettingsSearchCatalog(
@@ -219,12 +219,8 @@ export function resolveSettingsSearchHref(
   item: SettingsSearchItem,
   context: SettingsSearchHrefContext,
 ): string | null {
-  const hashIndex = item.href.indexOf('#');
-  const pathname = hashIndex >= 0 ? item.href.slice(0, hashIndex) : item.href;
-  const hash = hashIndex >= 0 ? item.href.slice(hashIndex) : '';
-
   if (item.scope === SettingsSurface.PERSONAL) {
-    return `${pathname}${hash}`;
+    return item.href;
   }
 
   if (!context.orgSlug) {
@@ -232,12 +228,12 @@ export function resolveSettingsSearchHref(
   }
 
   if (item.scope === SettingsSurface.ORGANIZATION) {
-    return `${createOrganizationAppRoute(context.orgSlug, pathname)}${hash}`;
+    return createOrganizationAppRoute(context.orgSlug, item.href);
   }
 
   if (!context.brandSlug) {
     return null;
   }
 
-  return `${createBrandAppRoute(context.orgSlug, context.brandSlug, pathname)}${hash}`;
+  return createBrandAppRoute(context.orgSlug, context.brandSlug, item.href);
 }

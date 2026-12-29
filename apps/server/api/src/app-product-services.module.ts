@@ -26,10 +26,10 @@ import { OpenRouterModule } from '@api/services/integrations/openrouter/openrout
 import { PushDevicesModule } from '@api/services/notifications/push-devices/push-devices.module';
 import { SeoModule } from '@api/services/seo/seo.module';
 import { SkillWorkflowModule } from '@api/services/skill-executor/skill-executor.module';
-import { SyncModule } from '@api/services/sync/sync.module';
 import { TurboContentModule } from '@api/services/turbo-content/turbo-content.module';
 import { TurboRunModule } from '@api/services/turbo-run/turbo-run.module';
 import { TwitterPipelineModule } from '@api/services/twitter-pipeline/twitter-pipeline.module';
+import { XMentionAgentModule } from '@api/services/x-mention-agent/x-mention-agent.module';
 import { SkillsProModule } from '@api/skills-pro/skills-pro.module';
 import { Module } from '@nestjs/common';
 
@@ -55,6 +55,7 @@ import { Module } from '@nestjs/common';
     OpenRouterModule,
     PushDevicesModule,
     TwitterPipelineModule,
+    XMentionAgentModule,
     SkillsProModule,
     EventsModule,
     AdminModule,
@@ -64,7 +65,6 @@ import { Module } from '@nestjs/common';
     MemoryModule,
     AdsGatewayModule,
     QueuesModule,
-    SyncModule,
     SelfHostedSeedModule,
   ],
 })

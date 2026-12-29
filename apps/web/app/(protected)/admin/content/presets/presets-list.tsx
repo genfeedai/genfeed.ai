@@ -439,7 +439,9 @@ function PresetsListContent({
       <div className="mt-4">
         <AutoPagination
           showTotal
-          totalLabel={elementCopy.plural}
+          totalLabel={elementCopy.totalLabel(
+            presetsQuery.data?.totals.totalDocs ?? 0,
+          )}
           totals={presetsQuery.data?.totals ?? EMPTY_PAGE_TOTALS}
         />
       </div>

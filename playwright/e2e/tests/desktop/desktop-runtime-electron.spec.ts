@@ -204,7 +204,10 @@ for (const outcome of ['cancel', 'relaunch'] as const) {
         }),
       );
       await page.goto(new URL('/test-org/brand-1/playground', baseURL).href);
-      await expect(await openAccountCredits(page)).toContainText('500');
+      const usage = await openAccountCredits(page);
+      await expect(usage).toHaveAttribute('data-severity', 'healthy');
+      await expect(usage).toContainText('Usage available');
+      await expect(usage).not.toContainText('500');
       await page.keyboard.press('Escape');
       await page.screenshot({
         path: testInfo.outputPath(`electron-${outcome}-cloud.png`),

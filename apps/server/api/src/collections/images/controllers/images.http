@@ -1,6 +1,6 @@
 ### Genfeed API - Images Collection Endpoints
 ### Manage AI image generation and CRUD operations
-### Supports: OpenAI DALL-E, LeonardoAI, KlingAI, SDXL, Google Imagen, Replicate models
+### Choose a public image model from the model registry.
 
 ########################################
 # Latest Images
@@ -100,8 +100,7 @@ Authorization: Bearer {{bearerToken}}
 # Generate Images (AI)
 ########################################
 
-### Generate Image with OpenAI DALL-E (Default)
-# Default model: gpt-image-1 (DALL-E 3)
+### Generate Image with Nano Banana 2.1
 # Rate limit: 30 requests per minute
 # Requires credits
 POST {{apiBaseUrl}}/images
@@ -110,7 +109,7 @@ Content-Type: application/json
 
 {
   "text": "A serene mountain landscape at sunset with vibrant colors",
-  "model": "gpt-image-1",
+  "model": "google/nano-banana-2.1",
   "width": 1920,
   "height": 1080,
   "style": "realistic"
@@ -125,7 +124,7 @@ Content-Type: application/json
 
 {
   "text": "A modern living room in the same style",
-  "model": "gpt-image-1",
+  "model": "google/nano-banana-2.1",
   "references": ["{{testImageId}}", "{{testImageId2}}"],
   "width": 1920,
   "height": 1080,
@@ -162,40 +161,40 @@ Content-Type: application/json
 }
 
 
-### Generate Image with Google Imagen 4
+### Generate Image with Nano Banana 2.1
 POST {{apiBaseUrl}}/images
 Authorization: Bearer {{bearerToken}}
 Content-Type: application/json
 
 {
   "text": "A photorealistic portrait of a wise elder",
-  "model": "google-imagen-4",
+  "model": "google/nano-banana-2.1",
   "width": 1024,
   "height": 1024
 }
 
 
-### Generate Image with Google Imagen 4 Fast
+### Generate Image with Nano Banana 2 Lite
 POST {{apiBaseUrl}}/images
 Authorization: Bearer {{bearerToken}}
 Content-Type: application/json
 
 {
   "text": "A quick sketch of a cat sitting on a windowsill",
-  "model": "google-imagen-4-fast",
+  "model": "google/nano-banana-2-lite",
   "width": 1024,
   "height": 1024
 }
 
 
-### Generate Image with Google Imagen 4 Ultra
+### Generate Image with Nano Banana 3
 POST {{apiBaseUrl}}/images
 Authorization: Bearer {{bearerToken}}
 Content-Type: application/json
 
 {
   "text": "An ultra-detailed macro photograph of a butterfly wing",
-  "model": "google-imagen-4-ultra",
+  "model": "google/nano-banana-3",
   "width": 2048,
   "height": 2048
 }
@@ -251,7 +250,7 @@ Content-Type: application/json
 
 {
   "text": "A minimalist logo design",
-  "model": "gpt-image-1",
+  "model": "google/nano-banana-2.1",
   "outputs": 3,
   "width": 1024,
   "height": 1024
@@ -266,7 +265,7 @@ Content-Type: application/json
 
 {
   "text": "A variation of the original with autumn colors",
-  "model": "gpt-image-1",
+  "model": "google/nano-banana-2.1",
   "parent": "{{testImageId}}",
   "width": 1024,
   "height": 1024
@@ -280,7 +279,7 @@ Content-Type: application/json
 
 {
   "text": "A professional business card design",
-  "model": "gpt-image-1",
+  "model": "google/nano-banana-2.1",
   "brand": "{{testBrandId}}",
   "width": 1024,
   "height": 1024
@@ -294,7 +293,7 @@ Content-Type: application/json
 
 {
   "text": "A tropical beach at sunset",
-  "model": "gpt-image-1",
+  "model": "google/nano-banana-2.1",
   "tags": ["{{testTagId1}}", "{{testTagId2}}"],
   "width": 1920,
   "height": 1080
@@ -308,7 +307,7 @@ Content-Type: application/json
 
 {
   "text": "A consistent design pattern",
-  "model": "google-imagen-4",
+  "model": "google/nano-banana-2.1",
   "seed": 42,
   "width": 1024,
   "height": 1024
@@ -397,7 +396,7 @@ Content-Type: application/json
 
 {
   "text": "Test image generation",
-  "model": "gpt-image-1"
+  "model": "google/nano-banana-2.1"
 }
 
 
@@ -410,7 +409,7 @@ Content-Type: application/json
 
 {
   "text": "Rate limit test",
-  "model": "gpt-image-1"
+  "model": "google/nano-banana-2.1"
 }
 
 
@@ -421,7 +420,7 @@ Content-Type: application/json
 
 {
   "text": "Test with invalid reference",
-  "model": "gpt-image-1",
+  "model": "google/nano-banana-2.1",
   "references": ["invalid-id"]
 }
 

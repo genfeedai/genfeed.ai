@@ -118,6 +118,7 @@ export interface SocialWarmupCheckItemProps {
   onComplete: (itemId: string) => void;
   onFocusCheck?: (itemId: string) => void;
   onReopen: (itemId: string) => void;
+  platform: CredentialPlatform | string;
   platformLabel: string;
 }
 

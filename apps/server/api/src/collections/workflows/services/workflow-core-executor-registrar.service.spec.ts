@@ -1,5 +1,6 @@
 import { WorkflowCoreExecutorRegistrarService } from '@api/collections/workflows/services/workflow-core-executor-registrar.service';
-import type { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
+import { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
+import { createStepChargeLedger } from '@api/shared/testing/step-charge-ledger.fixture';
 import {
   createExecutableActionNode,
   type INodeExecutor,
@@ -50,12 +51,100 @@ describe('WorkflowCoreExecutorRegistrarService', () => {
     expect(registered).toContain('analyticsFeedback');
   });
 
+  it('completes analyticsFeedback for a brand with no platform data', async () => {
+    const engine = new WorkflowEngine();
+    new WorkflowCoreExecutorRegistrarService(
+      new WorkflowEngineExecutorHelperService({} as never),
+      logger,
+      { findOne: async () => null } as never,
+      {
+        getWeeklySummary: async () => ({
+          avgEngagementByPlatform: [],
+          bestPostingTimes: [],
+          topHooks: [],
+          topPerformers: [],
+          weekOverWeekTrend: { direction: 'stable', percentageChange: 0 },
+          worstPerformers: [],
+        }),
+      } as never,
+    ).register(engine);
+    const node = createExecutableActionNode({
+      actionId: 'analyticsFeedback',
+      parameters: { brandId: 'brand-1' },
+      id: 'analytics-feedback',
+    });
+
+    // The registered executor validates its output against the closed contract.
+    const output = await engine.getExecutor(node.type)?.(node, new Map(), {
+      organizationId: 'org-1',
+      runId: 'run-1',
+      userId: 'user-1',
+      workflowId: 'workflow-1',
+    } as never);
+
+    // No platform means no key, so the edge into `platform` stays closed.
+    expect(output).not.toHaveProperty('bestPlatform');
+  });
+
   it('skips brand-scoped executors when BrandsService is absent', () => {
     const registered = register(undefined);
 
     expect(registered).not.toContain('brand');
     expect(registered).not.toContain('brandAsset');
     expect(registered).not.toContain('brandContext');
+  });
+
+  it('hands later steps real models when the brand saved results', async () => {
+    const brand = {
+      defaultImageModel: 'choice:hd',
+      defaultImageToVideoModel: 'choice:gone',
+      defaultMusicModel: 'x/music',
+      defaultVideoModel: 'x/video',
+      id: 'brand-1',
+      label: 'Brand',
+    };
+    const router = {
+      resolveModelKey: async ({ candidates }: { candidates: string[] }) =>
+        candidates[0] === 'choice:hd'
+          ? { candidate: 'choice:hd', key: 'x/hd', source: 'candidate' }
+          : { key: 'x/default', source: 'registry-default' },
+    };
+    const engine = new WorkflowEngine();
+    new WorkflowCoreExecutorRegistrarService(
+      new WorkflowEngineExecutorHelperService({} as never),
+      logger,
+      { findOne: async () => brand } as never,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      router as never,
+    ).register(engine);
+    const output = await engine.getExecutor('genfeedAction')?.(
+      createExecutableActionNode({
+        actionId: 'brandContext',
+        id: 'brand',
+        label: 'Brand',
+        parameters: { brandId: 'brand-1' },
+      }),
+      new Map(),
+      {
+        organizationId: 'org-1',
+        runId: 'run-1',
+        userId: 'user-1',
+        workflowId: 'workflow-1',
+        workflowVersionId: 'version-1',
+      },
+    );
+
+    expect(output).toMatchObject({
+      models: {
+        image: 'x/hd',
+        imageToVideo: null,
+        music: 'x/music',
+        video: 'x/video',
+      },
+    });
   });
 
   it('registers executable conditional branch semantics', async () => {
@@ -195,5 +284,84 @@ describe('WorkflowCoreExecutorRegistrarService', () => {
         tone: 'direct',
       },
     });
+  });
+
+  it.each([
+    { charges: [15], name: 'charges a finished SEO refine once' },
+    {
+      charges: [],
+      error: 'scorer down',
+      name: 'does not charge an SEO refine that fails',
+      scoreContent: async () => {
+        throw new Error('scorer down');
+      },
+    },
+    {
+      charges: [],
+      error: 'output validation failed',
+      name: 'does not charge an SEO refine whose output is rejected',
+      scoreContent: async () => ({
+        breakdown: {},
+        rating: 42,
+        score: 90,
+        suggestions: [],
+      }),
+    },
+  ])('$name', async ({ charges, error, scoreContent }) => {
+    const ledger = createStepChargeLedger();
+    const scores = [50, 90];
+    const engine = new WorkflowEngine();
+    new WorkflowCoreExecutorRegistrarService(
+      new WorkflowEngineExecutorHelperService({} as never),
+      logger,
+      undefined,
+      undefined,
+      {
+        chatCompletion: async () => ({
+          choices: [{ message: { content: 'Better copy' } }],
+          model: 'text-model',
+        }),
+      } as never,
+      {
+        scoreContent:
+          scoreContent ??
+          (async () => ({
+            breakdown: { keywords: 20 },
+            rating: 'good',
+            score: scores.shift(),
+            suggestions: ['Add a heading'],
+          })),
+      } as never,
+      ledger.stepCharge,
+    ).register(engine);
+
+    const run = Promise.resolve(
+      engine.getExecutor('genfeedAction')?.(
+        createExecutableActionNode({
+          actionId: 'iterativeSeoRefine',
+          id: 'seo-1',
+          label: 'Refine',
+          parameters: { content: 'First copy', targetScore: 80 },
+        }),
+        new Map(),
+        {
+          organizationId: 'org-1',
+          runId: 'run-1',
+          userId: 'user-1',
+          workflowId: 'wf-1',
+          workflowVersionId: 'version-1',
+        },
+      ),
+    );
+    if (error) await expect(run).rejects.toThrow(error);
+    else
+      await expect(run).resolves.toMatchObject({
+        iterations: 1,
+        score: 90,
+        text: 'Better copy',
+      });
+
+    expect(ledger.charges).toEqual(charges);
+    expect(ledger.heldCredits()).toBe(0);
   });
 });

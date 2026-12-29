@@ -1,6 +1,8 @@
 import type {
+  ConfirmWorkflowUIRun,
   ExecutionHeaderProvider,
   WorkflowUIHttpClient,
+  WorkflowUIRunRequest,
 } from '../../provider/types';
 
 /**
@@ -66,6 +68,9 @@ const DEFAULT_HTTP_CLIENT: WorkflowUIHttpClient = {
 const NOOP_HEADERS: ExecutionHeaderProvider = () => ({});
 
 let _httpClient: WorkflowUIHttpClient = DEFAULT_HTTP_CLIENT;
+const RUN_UNASKED: ConfirmWorkflowUIRun = async () => true;
+
+let _confirmRun: ConfirmWorkflowUIRun = RUN_UNASKED;
 let _headers: ExecutionHeaderProvider = NOOP_HEADERS;
 let _apiBaseUrl = DEFAULT_API_BASE_URL;
 
@@ -108,4 +113,21 @@ export function configureExecutionHeaders(
 /** Resolve the provider auth headers for the current request (empty until configured). */
 export function getExecutionHeaders(): Record<string, string> {
   return _headers();
+}
+
+/**
+ * Register the question asked before a canvas run starts.
+ * Called by WorkflowUIProvider; resets to "run unasked" when unset.
+ */
+export function configureRunConfirmation(
+  confirmRun: ConfirmWorkflowUIRun | undefined,
+): void {
+  _confirmRun = confirmRun ?? RUN_UNASKED;
+}
+
+/** Ask the operator whether a run may start. */
+export function confirmWorkflowRun(
+  request: WorkflowUIRunRequest,
+): Promise<boolean> {
+  return _confirmRun(request);
 }

@@ -56,6 +56,13 @@ export type FirstDraftsError =
   | 'replay'
   | 'payment';
 
+export interface ResolveStepsOptions {
+  hasDesktop: boolean;
+  hasTrial: boolean;
+  savedPhase: FirstDraftsPhase;
+  workingStep: FirstDraftsWorkingStep;
+}
+
 /** What the scan or the member's own answers say the brand sells, and to whom. */
 export interface FirstDraftsUnderstood {
   audience?: string;
@@ -126,6 +133,8 @@ export interface FirstDraftsState {
   onNotRight: () => void;
   /** Moves to the next step, or leaves onboarding from the last one. */
   onAdvance: () => void;
+  /** The same move, for a step left without doing it. */
+  onSkipStep: () => void;
   onVerdict: (
     draft: IOnboardingFirstDraft,
     verdict: FirstDraftVerdict | null,
@@ -247,6 +256,12 @@ export interface OnboardingTopbarProps {
   organizationLabel?: string;
 }
 
+/** Only the Brand Kit fields one save changed. */
+export interface OnboardingBrandEdits {
+  description?: string;
+  label?: string;
+}
+
 export interface OnboardingBrandKitTurnProps {
   brandId: string;
   brandName: string;
@@ -257,7 +272,7 @@ export interface OnboardingBrandKitTurnProps {
   link?: string;
   onEditingChange: (isEditing: boolean) => void;
   onRefreshBrand: () => Promise<void> | void;
-  onSavedBrandEdit: (edits: { description: string; label: string }) => void;
+  onSavedBrandEdit: (edits: OnboardingBrandEdits) => void;
   summary: SignupPrefillSummary;
   tone?: string;
   understood: FirstDraftsUnderstood | null;

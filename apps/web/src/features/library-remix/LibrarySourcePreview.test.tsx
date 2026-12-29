@@ -6,6 +6,11 @@ import { render, screen } from '@testing-library/react';
 import type { ImgHTMLAttributes } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
+  return { useTranslations: translateFromCatalog };
+});
+
 vi.mock('next/image', () => ({
   default: ({
     alt,
@@ -58,6 +63,22 @@ function ingredient(
 }
 
 describe('LibrarySourcePreview', () => {
+  it('names an unnamed source as untitled instead of showing its ID', () => {
+    render(
+      <LibrarySourcePreview
+        record={
+          {
+            category: IngredientCategory.IMAGE,
+            id: 'clx81f2aq0003',
+            ingredientUrl: 'https://cdn.example/image.jpg',
+          } as IIngredient
+        }
+      />,
+    );
+
+    expect(screen.getByRole('img', { name: 'Untitled asset' })).toBeVisible();
+  });
+
   it('loads image media lazily', () => {
     render(
       <LibrarySourcePreview

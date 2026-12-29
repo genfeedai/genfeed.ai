@@ -17,6 +17,9 @@ import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { GENFEED_ACTION_NODE_TYPE } from '@genfeedai/actions';
 import { WorkflowStatus } from '@genfeedai/contracts';
+import { MODEL_KEYS } from '@genfeedai/contracts/constants';
+import { sleep } from '@genfeedai/helpers/async/sleep';
+import { CredentialPlatform as PrismaCredentialPlatform } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
@@ -394,6 +397,11 @@ export class DefaultRecurringContentService {
               where: scopedWhere(params.organizationId, {
                 brandId: params.brandId,
                 isConnected: true,
+                // An ads-only Facebook login cannot publish.
+                NOT: {
+                  externalId: null,
+                  platform: PrismaCredentialPlatform.FACEBOOK,
+                },
               }),
             })
           )?.id ?? null)
@@ -401,9 +409,9 @@ export class DefaultRecurringContentService {
 
     // Retry loop: Serializable transactions can fail with P2034 when a
     // concurrent write to `workflows` (even to a different org/brand) creates a
-    // read/write conflict under snapshot isolation. The fix in PR #892 adds an
-    // index on (organizationId, isDeleted) so conflicts are scoped to matching
-    // pages rather than the whole relation, dramatically reducing false positives.
+    // read/write conflict under snapshot isolation. The indexes leading with
+    // organizationId scope conflicts to matching pages rather than the whole
+    // relation, dramatically reducing false positives.
     // The retry loop handles the residual cases (genuine same-predicate conflicts
     // that the index cannot eliminate). Three attempts are sufficient — genuine
     // conflicts resolve within 1-2 retries; more than 3 indicates a systemic
@@ -412,10 +420,10 @@ export class DefaultRecurringContentService {
       try {
         await this.prisma.$transaction(
           async (tx) => {
-            // Re-check inside the transaction. With the new (organizationId,
-            // isDeleted) index, Postgres can take a page-level predicate lock
-            // instead of a relation-level one, so concurrent writes to
-            // workflows rows in other organizations no longer cause false P2034s.
+            // Re-check inside the transaction. Through an index, Postgres takes
+            // a page-level predicate lock instead of a relation-level one, so
+            // concurrent writes to workflows rows in other organizations do not
+            // cause false P2034s.
             const existing = await tx.workflow.findFirst({
               select: { id: true },
               where: scopedWhere(params.organizationId, {
@@ -483,9 +491,7 @@ export class DefaultRecurringContentService {
             },
           );
           // Small exponential backoff: 50 ms, 100 ms (avoids thundering-herd).
-          await new Promise<void>((resolve) =>
-            setTimeout(resolve, 50 * (attempt + 1)),
-          );
+          await sleep(50 * (attempt + 1));
           continue;
         }
 
@@ -628,7 +634,7 @@ export class DefaultRecurringContentService {
       case 'image':
         return {
           ...sharedConfig,
-          model: 'black-forest-labs/flux-2-pro',
+          model: MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_PRO,
           prompt: `Create a branded social image concept for ${params.brandLabel}.`,
           style: 'brand-campaign',
         };

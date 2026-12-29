@@ -2,14 +2,15 @@ import { ConfigService } from '@discord/config/config.service';
 import {
   handleDiscordAgentReview,
   loadDiscordOrgWorkflows,
-  rememberDiscordIntegration,
 } from '@discord/services/discord-manager-fetches';
 import { formatAgentFailureMessage } from '@genfeedai/agent/server';
 import { IntegrationPlatform } from '@genfeedai/contracts';
 import {
   BaseBotManager,
-  type BotHttpAdapter,
   BotInternalApiClient,
+  BotWorkflowExecutionClient,
+  type DiscordSendResult,
+  type DiscordSendToChannelEvent,
   IMAGE_MODELS,
   isBotOpenToAllUsers,
   OrgIntegration,
@@ -20,6 +21,7 @@ import {
 } from '@genfeedai/integrations';
 import { LoggerService } from '@libs/logger/logger.service';
 import { RedisService } from '@libs/redis/redis.service';
+import { createPromiseHttpAdapter } from '@libs/utils/http/promise-http-adapter.util';
 import { HttpService } from '@nestjs/axios';
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import {
@@ -38,7 +40,6 @@ import { registerDiscordBotHandlers } from './discord-bot-handlers';
 import { DiscordBotSubscriptions } from './discord-bot-subscriptions';
 import { sendDiscordChannelMessage } from './discord-channel-sender';
 import { buildDiscordConfirmationMessage } from './discord-confirmation';
-import { DiscordWorkflowExecutionClient } from './discord-workflow-execution.client';
 import { monitorDiscordWorkflowExecution } from './discord-workflow-monitor';
 
 interface DiscordBotInstance {
@@ -73,40 +74,18 @@ type DiscordMessagePayload =
       ephemeral?: boolean;
     };
 
-function makeBotHttpAdapter(httpService: HttpService): BotHttpAdapter {
-  return {
-    async get<T>(url: string, headers?: Record<string, string>): Promise<T> {
-      const response = await firstValueFrom(
-        httpService.get<T>(url, headers ? { headers } : undefined),
-      );
-      return response.data;
-    },
-    async post<T>(
-      url: string,
-      body: unknown,
-      headers?: Record<string, string>,
-    ): Promise<T> {
-      const response = await firstValueFrom(
-        httpService.post<T>(url, body, headers ? { headers } : undefined),
-      );
-      return response.data;
-    },
-  };
-}
-
 @Injectable()
 export class DiscordBotManager
   extends BaseBotManager<DiscordBotInstance>
   implements OnModuleInit, OnModuleDestroy
 {
   private readonly platform = IntegrationPlatform.DISCORD;
-  private readonly workflowExecutionPollIntervalMs = 2000;
-  private readonly workflowExecutionPollTimeoutMs = 300000;
+  protected readonly platformName = 'Discord';
   private readonly sessions = new Map<string, WorkflowSession>();
   private readonly userSettings = new Map<string, UserSettings>();
   private readonly internalApiClient: BotInternalApiClient;
   private readonly subscriptions: DiscordBotSubscriptions;
-  private readonly workflowExecutionClient: DiscordWorkflowExecutionClient;
+  private readonly workflowExecutionClient: BotWorkflowExecutionClient;
 
   constructor(
     private readonly configService: ConfigService,
@@ -118,7 +97,7 @@ export class DiscordBotManager
     this.internalApiClient = new BotInternalApiClient({
       apiKey: this.configService.API_KEY,
       apiUrl: this.configService.API_URL,
-      http: makeBotHttpAdapter(this.httpService),
+      http: createPromiseHttpAdapter(this.httpService),
       platform: this.platform,
     });
     this.subscriptions = new DiscordBotSubscriptions(
@@ -127,16 +106,13 @@ export class DiscordBotManager
       {
         handleIntegrationEvent: (event, data) =>
           this.handleRedisEvent(event, data),
-        sendToChannel: (orgId, channelId, message) =>
-          this.sendToChannel(orgId, channelId, message),
+        sendToChannel: (event) => this.sendToChannel(event),
       },
     );
-    this.workflowExecutionClient = new DiscordWorkflowExecutionClient({
+    this.workflowExecutionClient = new BotWorkflowExecutionClient({
       apiKey: this.configService.API_KEY,
       apiUrl: this.configService.API_URL,
-      httpService: this.httpService,
-      pollIntervalMs: this.workflowExecutionPollIntervalMs,
-      pollTimeoutMs: this.workflowExecutionPollTimeoutMs,
+      http: createPromiseHttpAdapter(this.httpService),
     });
   }
 
@@ -156,7 +132,7 @@ export class DiscordBotManager
       const integrations = await this.fetchActiveIntegrations();
 
       for (const integration of integrations) {
-        await this.addIntegration(integration);
+        await this.addIntegration(integration).catch(() => undefined); // logged there; start the rest
       }
 
       this.logger.log(
@@ -926,21 +902,32 @@ export class DiscordBotManager
   // --- Announcement channel messaging ---
 
   /**
-   * Send a message to a Discord channel for a given org bot.
-   * Returns the message URL if available, null on failure.
+   * Send a message to a Discord channel through one of the organization's bots
+   * and say whether Discord posted it.
    */
   async sendToChannel(
-    orgId: string,
-    channelId: string,
-    message: string,
-  ): Promise<string | null> {
-    return sendDiscordChannelMessage(
-      this.bots.get(orgId)?.client,
-      orgId,
-      channelId,
-      message,
-      this.logger,
+    event: DiscordSendToChannelEvent,
+  ): Promise<DiscordSendResult> {
+    // Bots are keyed by integration, and only one of an organization's bots
+    // may be a member of the server that owns the channel.
+    const bots = [...this.bots.values()].filter(
+      (bot) => bot.orgId === event.orgId,
     );
+    let result: DiscordSendResult = {
+      reason: `No active bot found for orgId: ${event.orgId}`,
+      status: 'failed',
+    };
+
+    for (const { client } of bots) {
+      result = await sendDiscordChannelMessage(client, event, this.logger);
+      // Only a certain failure may move on to the next bot: after an unclear
+      // one, the message may already be in the channel.
+      if (result.status !== 'failed') {
+        return result;
+      }
+    }
+
+    return result;
   }
 
   // --- API fetch methods ---
@@ -971,34 +958,10 @@ export class DiscordBotManager
     }
   }
 
-  protected async fetchAndAddIntegration(integrationId: string): Promise<void> {
-    await rememberDiscordIntegration({
-      apply: (integration) => this.addIntegration(integration),
-      integrationId,
-      load: () => this.internalApiClient.fetchIntegration(integrationId),
-      logError: (error) =>
-        this.logger.error(
-          `Failed to fetch and add integration ${integrationId}:`,
-          this.sanitizeErrorForLog(error),
-        ),
-      warn: (message) => this.logger.warn(message),
-    });
-  }
-
-  protected async fetchAndUpdateIntegration(
+  protected loadIntegration(
     integrationId: string,
-  ): Promise<void> {
-    await rememberDiscordIntegration({
-      apply: (integration) => this.updateIntegration(integration),
-      integrationId,
-      load: () => this.internalApiClient.fetchIntegration(integrationId),
-      logError: (error) =>
-        this.logger.error(
-          `Failed to fetch and update integration ${integrationId}:`,
-          this.sanitizeErrorForLog(error),
-        ),
-      warn: (message) => this.logger.warn(message),
-    });
+  ): Promise<OrgIntegration | null> {
+    return this.internalApiClient.fetchIntegration(integrationId);
   }
 
   private async fetchOrgWorkflows(

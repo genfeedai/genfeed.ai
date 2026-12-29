@@ -1,6 +1,5 @@
 'use client';
 
-import { formatCreditCost } from '@genfeedai/contracts/constants';
 import { ChartContainer, ChartTooltipContent } from '@ui/charts';
 import {
   Area,
@@ -13,18 +12,14 @@ import {
   YAxis,
 } from 'recharts';
 
-function formatChartCredits(value: number): string {
-  return value === 0 ? '0' : formatCreditCost(value);
-}
-
 interface CostUsageChartProps {
   daily: Array<{
-    creditsUsed: number;
     date: string;
     generationCount: number;
+    usageShare: number;
   }>;
   label: string;
-  metric: 'creditsUsed' | 'generationCount';
+  metric: 'usageShare' | 'generationCount';
 }
 
 export function CostUsageChart({ daily, label, metric }: CostUsageChartProps) {
@@ -40,7 +35,7 @@ export function CostUsageChart({ daily, label, metric }: CostUsageChartProps) {
       }}
       aria-label={label}
     >
-      {metric === 'creditsUsed' ? (
+      {metric === 'usageShare' ? (
         <AreaChart data={daily}>
           <CartesianGrid vertical={false} stroke="hsl(var(--border))" />
           <XAxis
@@ -52,9 +47,13 @@ export function CostUsageChart({ daily, label, metric }: CostUsageChartProps) {
           <YAxis
             tick={{ fill: 'hsl(var(--muted-foreground))' }}
             width={45}
-            tickFormatter={formatChartCredits}
+            unit="%"
           />
-          <Tooltip content={<ChartTooltipContent />} />
+          <Tooltip
+            content={
+              <ChartTooltipContent valueFormatter={(value) => `${value}%`} />
+            }
+          />
           <Area
             dataKey={metric}
             type="monotone"

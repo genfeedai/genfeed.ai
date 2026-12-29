@@ -344,6 +344,13 @@ describe('brand-scoped Breakouts read page', () => {
     expect(screen.queryByText('Response details')).not.toBeInTheDocument();
   });
 
+  it('counts one response in the singular', async () => {
+    mocks.list.mockResolvedValueOnce(page([response()]));
+    render(<BreakoutsContent />);
+
+    expect(await screen.findByText('1 response')).toBeInTheDocument();
+  });
+
   it('paginates a bounded list and resets inspection when changing pages', async () => {
     const user = userEvent.setup();
     mocks.list.mockResolvedValueOnce({
@@ -432,6 +439,19 @@ describe('brand-scoped Breakouts read page', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('loads the responses again after a failed read', async () => {
+    const user = userEvent.setup();
+    mocks.list.mockRejectedValueOnce(new Error('Offline'));
+    render(<BreakoutsContent />);
+
+    await user.click(await screen.findByRole('button', { name: 'Try again' }));
+
+    expect(
+      await screen.findByText(/^Original post: X · Text · /),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('holds unexpected foreign results without displaying their evidence', async () => {
     mocks.list.mockResolvedValue(page([response('foreign-brand')]));
     render(<BreakoutsContent />);
@@ -493,9 +513,7 @@ describe('response detail semantics', () => {
     ).toBeInTheDocument();
     expect(screen.queryByText('Why this post stood out')).toBeNull();
     expect(screen.getByText('Remaining posting slots: 0')).toBeInTheDocument();
-    expect(
-      screen.getByText('Available organization credits: 0'),
-    ).toBeInTheDocument();
+    expect(screen.queryByText(/organization credits/i)).not.toBeInTheDocument();
     expect(
       screen.getByText('Detailed output status has not been loaded.'),
     ).toBeInTheDocument();

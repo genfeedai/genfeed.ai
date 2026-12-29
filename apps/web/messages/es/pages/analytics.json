@@ -29,8 +29,7 @@
       "views": "Visualizaciones",
       "engagement": "Interacción",
       "score": "Puntuación"
-    },
-    "totalLabel": "vídeos"
+    }
   },
   "metricDefinitions": {
     "comments": "Comentarios registrados en todos los contenidos publicados seleccionados.",
@@ -224,7 +223,6 @@
     "window": "Ventana",
     "youtubeMultipleNote": "Este múltiplo lo calcula Genfeed a partir de las visualizaciones de YouTube. No es una métrica proporcionada por YouTube.",
     "postsLabel": "Publicaciones atípicas",
-    "postsTotalLabel": "publicaciones",
     "loadError": "No se pudieron cargar las publicaciones atípicas"
   },
   "accounts": {
@@ -311,7 +309,7 @@
   },
   "trends": {
     "page": {
-      "heading": "Tendencias de redes sociales",
+      "heading": "Tendencias",
       "trendingTopics": "Temas en tendencia",
       "trendingHashtags": "Hashtags en tendencia",
       "trendingSounds": "Sonidos en tendencia",
@@ -341,7 +339,6 @@
     "detail": {
       "loadingTitle": "Cargando la tendencia…",
       "notFound": "Tendencia no encontrada",
-      "error": "Error",
       "goBack": "Volver",
       "trendingTopic": "Tema en tendencia",
       "trendMetrics": "Métricas de la tendencia",
@@ -378,7 +375,9 @@
       "related": {
         "title": "Tendencias entre plataformas",
         "description": "Tendencias similares en otras plataformas"
-      }
+      },
+      "loadError": "No se pudo cargar esta tendencia.",
+      "retry": "Reintentar"
     },
     "corpusHealth": {
       "title": "Estado de las fuentes",
@@ -459,7 +458,6 @@
       "capacityUnchecked": "No se han comprobado los créditos restantes ni los huecos de publicación para una estrategia.",
       "capacityHeld": "La capacidad está en espera. {reason}",
       "remainingSlots": "Huecos de publicación restantes: {value}",
-      "availableCredits": "Créditos disponibles de la organización: {value}",
       "snapshot": "Instantánea orientativa del {capturedAt}. Esta lectura no reserva créditos ni huecos de publicación.",
       "statusRead": "Estado leído: {readAt}",
       "states": {
@@ -509,9 +507,11 @@
         "policy_unreadable": "No se pudo verificar el presupuesto del agente ni la política de publicación."
       }
     },
-    "totalLabel": "respuestas"
+    "retry": "Reintentar"
   },
   "winners": {
+    "rankingScope": "La búsqueda abarca los 50 mejores resultados.",
+    "searchAllPosts": "Buscar en todas las publicaciones",
     "allPosts": "Todas las publicaciones",
     "columns": {
       "evidence": "Por qué ganó",
@@ -719,7 +719,8 @@
     "totalEngagement": "Interacción total"
   },
   "insights": {
-    "analyticsInsightsUnavailable": "Insights de analíticas no disponibles"
+    "analyticsInsightsUnavailable": "Insights de analíticas no disponibles",
+    "retry": "Reintentar"
   },
   "surface": {
     "visibleAnalyticsQuery": "Consulta de analíticas visible"

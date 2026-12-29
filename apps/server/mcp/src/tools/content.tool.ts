@@ -4,13 +4,20 @@ import {
   ARTICLE_DELIVERY_MODES,
   type ArticleDeliveryMode,
   LIBRARY_BULK_MOVE_LIMIT,
+  MAX_CHARACTER_REFERENCES,
 } from '@genfeedai/contracts/constants';
 import type {
+  CharacterUsage,
   ILibraryAssetMoveResult,
   LibraryAssetMoveRefusalReason,
 } from '@genfeedai/contracts/interfaces';
 import type { ClientService } from '@mcp/services/client.service';
 import type { ArticleResponse } from '@mcp/shared/interfaces/article.interface';
+import type {
+  CharacterCheckResponse,
+  CharacterPictureScope,
+  CharacterPicturesResponse,
+} from '@mcp/shared/interfaces/character.interface';
 import { MOVE_REFUSAL_TEXT } from '@mcp/shared/utils/asset-move-text.util';
 import { formatListResult } from '@mcp/shared/utils/format-list-result.util';
 import {
@@ -31,6 +38,12 @@ export const CONTENT_TOOL_NAMES: ReadonlySet<string> = new Set<string>([
   'delete_post',
   'delete_asset',
   'save_character',
+  'add_character_pictures',
+  'reorder_character_pictures',
+  'remove_character_picture',
+  'check_character',
+  'merge_characters',
+  'delete_character',
   'move_library_assets',
 ]);
 
@@ -48,19 +61,19 @@ function requireArticleString(
   return value;
 }
 
-function readAssetIds(args: Record<string, unknown>): string[] {
+function readAssetIds(args: Record<string, unknown>, limit: number): string[] {
   const value = args.assetIds;
   if (
     !Array.isArray(value) ||
     value.length === 0 ||
-    value.length > LIBRARY_BULK_MOVE_LIMIT ||
+    value.length > limit ||
     !value.every(
       (id): id is string =>
         typeof id === 'string' && id.trim().length > 0 && id.length <= 160,
     )
   ) {
     throw new McpToolInputError(
-      `assetIds must list 1 to ${LIBRARY_BULK_MOVE_LIMIT} Library asset ids from get_assets`,
+      `assetIds must list 1 to ${limit} Library asset ids from get_assets`,
       'assetIds',
     );
   }
@@ -101,6 +114,79 @@ function describeMove(result: ILibraryAssetMoveResult): string {
     lines.push(`Not moved: ${count} ${MOVE_REFUSAL_TEXT[reason]}.`);
   }
   return lines.join('\n');
+}
+
+function readCharacterScope(
+  args: Record<string, unknown>,
+): CharacterPictureScope {
+  const brandId = readOptionalBrandId(args);
+  return {
+    ...(brandId ? { brandId } : {}),
+    characterId: requireArticleString(args, 'characterId', 160),
+  };
+}
+
+function countOf(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? '' : 's'}`;
+}
+
+function describeUsage(usage: CharacterUsage): string[] {
+  return [
+    `${countOf(usage.pictureCount, 'picture')}, ${countOf(usage.mediaCount, 'Library asset')} made with it, ${countOf(usage.postCount, 'post')} (${usage.scheduledPostCount} scheduled), ${countOf(usage.trainingCount, 'training')}, ${countOf(usage.connectedAccountCount, 'connected account')}.`,
+    usage.isAutopilotEnabled ? 'Its autopilot is on.' : '',
+    usage.hasVoice ? 'It has a voice.' : '',
+    usage.grantedOrganizationNames.length > 0
+      ? `Shared with ${usage.grantedOrganizationNames.join(', ')}.`
+      : '',
+    usage.isUsedInOtherBrands
+      ? "Also used in brands this person can't open; only an organization owner or admin can merge it into another character."
+      : '',
+  ].filter(Boolean);
+}
+
+function describeCharacter({ merge, usage }: CharacterCheckResponse): string {
+  if (!merge) {
+    return `What uses this character: ${describeUsage(usage).join(' ')}`;
+  }
+  const leftOut = merge.leftOutIngredientIds.length;
+  return [
+    `The character that stays: ${describeUsage(usage).join(' ')}`,
+    `The duplicate, which moves over: ${describeUsage(merge.usage).join(' ')}`,
+    `After the merge it has ${countOf(merge.referenceIngredientIds.length, 'picture')}.`,
+    leftOut > 0
+      ? `${countOf(leftOut, 'picture')} of the duplicate will not fit and will only stay in the Library.`
+      : '',
+    merge.addedBrandNames === null
+      ? 'It becomes available to every brand.'
+      : merge.addedBrandNames.length > 0
+        ? `It becomes available to ${merge.addedBrandNames.join(', ')} too.`
+        : '',
+    merge.organizationNamesGainingPictures.length > 0
+      ? `The pictures it gains are shared with ${merge.organizationNamesGainingPictures.join(', ')} too.`
+      : '',
+    merge.isVoiceMoving ? 'It takes over the voice of the duplicate.' : '',
+    merge.isAutopilotStopping
+      ? 'The autopilot of the duplicate stops; turn it on for the one that stays if it should go on.'
+      : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+function characterPicturesResult(
+  change: string,
+  pictures: CharacterPicturesResponse,
+) {
+  const count = pictures.pictureAssetIds.length;
+  return {
+    structuredContent: { data: pictures },
+    content: [
+      {
+        type: 'text' as const,
+        text: `${change} The character now has ${count} ${count === 1 ? 'picture' : 'pictures'}; the first is the primary.`,
+      },
+    ],
+  };
 }
 
 function invalidSlug(): McpToolInputError {
@@ -305,8 +391,10 @@ export async function handleContentTool(
             'scheduledDate',
           );
         }
+        const brandId = readOptionalBrandId(args);
         const release = await client.deliverArticle(articleId, {
           credentialId,
+          ...(brandId ? { brandId } : {}),
           ...(mode ? { mode } : {}),
           ...(scheduledDate ? { scheduledDate } : {}),
         });
@@ -431,7 +519,7 @@ export async function handleContentTool(
               (removal.deletedOnPlatform
                 ? ` It is also deleted on ${removal.platform ?? 'the social network'}.`
                 : removal.previousStatus === 'public' || removal.publishedUrl
-                  ? ' It was not deleted on the social network: the owner removes that copy there, or repeat with deleteOnPlatform true where the platform supports it (X, Mastodon).'
+                  ? ' It was not deleted on the social network: the owner removes that copy there, or repeat with deleteOnPlatform true where the platform supports it (X, Mastodon, Facebook Pages).'
                   : removal.draftUrl
                     ? ` It was never published there, but the draft is still on ${removal.platform ?? 'the social network'}: the owner deletes it there. Draft link: ${removal.draftUrl}`
                     : '') +
@@ -484,8 +572,68 @@ export async function handleContentTool(
         ],
       };
     }
+    case 'add_character_pictures':
+      return characterPicturesResult(
+        'Pictures added; any the character already had were skipped.',
+        await client.content.addCharacterPictures({
+          ...readCharacterScope(args),
+          assetIds: readAssetIds(args, MAX_CHARACTER_REFERENCES),
+        }),
+      );
+    case 'reorder_character_pictures':
+      return characterPicturesResult(
+        'Pictures reordered.',
+        await client.content.reorderCharacterPictures({
+          ...readCharacterScope(args),
+          assetIds: readAssetIds(args, MAX_CHARACTER_REFERENCES),
+        }),
+      );
+    case 'remove_character_picture':
+      return characterPicturesResult(
+        'Picture removed from the character; the image is still in the Library.',
+        await client.content.removeCharacterPicture({
+          ...readCharacterScope(args),
+          assetId: requireArticleString(args, 'assetId', 160),
+        }),
+      );
+    case 'check_character': {
+      const duplicateId =
+        args.duplicateId === undefined
+          ? undefined
+          : requireArticleString(args, 'duplicateId', 160);
+      const check = await client.content.checkCharacter({
+        ...readCharacterScope(args),
+        ...(duplicateId ? { duplicateId } : {}),
+      });
+      return {
+        structuredContent: { data: check },
+        content: [{ type: 'text' as const, text: describeCharacter(check) }],
+      };
+    }
+    case 'merge_characters':
+      return characterPicturesResult(
+        'Characters merged; the duplicate is gone and its @handle leads to the one that stayed.',
+        await client.content.mergeCharacters({
+          ...readCharacterScope(args),
+          duplicateId: requireArticleString(args, 'duplicateId', 160),
+        }),
+      );
+    case 'delete_character': {
+      const deleted = await client.content.deleteCharacter(
+        readCharacterScope(args),
+      );
+      return {
+        structuredContent: { data: deleted },
+        content: [
+          {
+            type: 'text' as const,
+            text: 'Character deleted. Its pictures are still in the Library.',
+          },
+        ],
+      };
+    }
     case 'move_library_assets': {
-      const assetIds = readAssetIds(args);
+      const assetIds = readAssetIds(args, LIBRARY_BULK_MOVE_LIMIT);
       const targetBrandId = requireArticleString(args, 'targetBrandId', 160);
       const result = await client.content.moveAssets({
         assetIds,

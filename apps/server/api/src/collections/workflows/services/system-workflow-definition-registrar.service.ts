@@ -1,7 +1,3 @@
-import {
-  AD_BULK_UPLOAD_CHILD_WORKFLOWS,
-  buildAdBulkUploadWorkflowDefinition,
-} from '@api/collections/workflows/services/ad-bulk-upload-workflow.service';
 import { AGENT_RUNTIME_WORKFLOW_DEFINITIONS } from '@api/collections/workflows/services/agent-runtime-workflow-definitions';
 import {
   AUTOMATION_CHILD_WORKFLOWS,
@@ -56,8 +52,6 @@ export class SystemWorkflowDefinitionRegistrarService implements OnModuleInit {
       }),
       ...AGENT_RUNTIME_WORKFLOW_DEFINITIONS,
       ...AD_SYNC_CHILD_WORKFLOWS,
-      buildAdBulkUploadWorkflowDefinition(),
-      ...AD_BULK_UPLOAD_CHILD_WORKFLOWS,
       ...ANALYTICS_COLLECTION_CHILD_WORKFLOWS,
       ...ANALYTICS_GENERIC_CHILD_WORKFLOWS,
       ...AUTOMATION_CHILD_WORKFLOWS,

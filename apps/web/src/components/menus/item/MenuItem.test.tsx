@@ -1,7 +1,18 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { Wand2 } from 'lucide-react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import MenuItem from '@/components/menus/item/MenuItem';
+
+// Marks the shared row class so a test can tell it from a copy of it.
+vi.mock('@/components/menus/item/sidebar-row.constant', async (original) => {
+  const actual =
+    await original<
+      typeof import('@/components/menus/item/sidebar-row.constant')
+    >();
+  return {
+    SIDEBAR_ROW_CLASS: `${actual.SIDEBAR_ROW_CLASS} shared-sidebar-row`,
+  };
+});
 
 const Outline = (props: { className?: string }) => (
   <svg data-icon="outline" {...props} />
@@ -27,6 +38,26 @@ describe('MenuItem', () => {
     expect(rootElement).toBeInTheDocument();
   });
 
+  it('runs its trailing action without opening the row', () => {
+    const onClick = vi.fn();
+    const onOpen = vi.fn();
+    render(
+      <MenuItem
+        href="/library"
+        label="Library"
+        onClick={onOpen}
+        trailingAction={{ icon: Outline, label: 'Unpin Library', onClick }}
+        variant="icon"
+      />,
+    );
+
+    const action = screen.getByRole('button', { name: 'Unpin Library' });
+    expect(screen.getByRole('link')).not.toContainElement(action);
+    fireEvent.click(action);
+    expect(onClick).toHaveBeenCalledOnce();
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
   it('renders a badge count inline for expanded icon rows', () => {
     render(
       <MenuItem
@@ -39,6 +70,31 @@ describe('MenuItem', () => {
 
     expect(screen.getByText('Inbox')).toBeInTheDocument();
     expect(screen.getByText('40')).toBeInTheDocument();
+  });
+
+  it('takes its row size from the class "More" uses, so the two cannot drift', () => {
+    render(<MenuItem href="/workspace" label="Dashboard" variant="icon" />);
+
+    expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveClass(
+      'shared-sidebar-row',
+      'h-8',
+    );
+  });
+
+  it('says the count and what it counts', () => {
+    render(
+      <MenuItem
+        badgeCount={4}
+        badgeLabel="4 unread messages"
+        href="/messages"
+        label="Messages"
+        variant="icon"
+      />,
+    );
+
+    expect(
+      screen.getByRole('link', { name: 'Messages, 4 unread messages' }),
+    ).toBeInTheDocument();
   });
 
   it('shows the active fill as a highlight with the hover fill token, not a row class', () => {

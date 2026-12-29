@@ -45,6 +45,7 @@ import {
   trackChristmasPurchase,
   WEBSITE_ANALYTICS_EVENTS,
 } from './christmas-track';
+import { filmFailure, trackOrderFailure } from './film-analytics';
 import { filmCopy } from './film-copy';
 import { FilmProgress, type FilmStage } from './film-progress';
 import { progressCopy } from './film-progress-copy';
@@ -134,7 +135,15 @@ function Offer({ data, token, locale }: OrderProps) {
         currency,
       });
       window.location.assign(url);
-    } catch {
+    } catch (e) {
+      trackOrderFailure({
+        action: 'submit_failed',
+        locale,
+        product: 'film',
+        reason: filmFailure(e),
+        stage: 'checkout',
+        step: 1,
+      });
       setBusy(false);
       setError(true);
     }
@@ -161,7 +170,6 @@ function Offer({ data, token, locale }: OrderProps) {
                 key={k}
                 value={k}
                 title={`${filmDuration(k)} · ${config.tiers[k].scenes} ${t('scenes')}`}
-                description={k === 'keepsake' ? t('popular') : undefined}
                 trailing={
                   <strong>
                     {formatPrice(config.tiers[k].prices[currency], locale)}
@@ -302,7 +310,7 @@ function Review({
             className="rounded-lg"
             src={s.url}
             alt={String(i + 1)}
-            width={180}
+            width={320}
             height={320}
           />
           <div className="grid gap-3">

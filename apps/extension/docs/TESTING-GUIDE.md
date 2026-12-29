@@ -30,6 +30,7 @@ The probe executes the actual popup and sidepanel bundles with empty storage and
    - Open Brave's extensions page, enable Developer mode and load `apps/extension/build/chrome-mv3-dev`.
    - For an existing installation, reload the same unpacked folder to preserve its extension ID and storage.
    - Browser automation cannot open the extensions management page; installation requires this manual handoff.
+   - Check the popup by clicking the toolbar icon. Opening `popup.html` in a tab hides window-size faults, because Chrome sizes only the real popup from its content.
 
 3. **Verify the signed-in session and workspace**
    - Open the side panel from the existing web session; verify the account and active organization.

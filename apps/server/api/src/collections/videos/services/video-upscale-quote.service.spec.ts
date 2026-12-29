@@ -45,7 +45,7 @@ describe('VideoUpscaleQuoteService', () => {
     const { findFirst, service } = createService({ duration: 6 });
 
     await expect(
-      service.quote(organizationId, videoId, {
+      service.quote({ organizationId }, videoId, {
         model: MODEL_KEYS.REPLICATE_TOPAZ_VIDEO_UPSCALE,
         targetFps: 30,
         targetResolution: '1080p',
@@ -63,7 +63,7 @@ describe('VideoUpscaleQuoteService', () => {
     const { service } = createService({ duration: 5 });
 
     await expect(
-      service.quote(organizationId, videoId, {
+      service.quote({ organizationId }, videoId, {
         model: MODEL_KEYS.REPLICATE_BYTEDANCE_VIDEO_UPSCALER,
         targetFps: 60,
         targetResolution: '2k',
@@ -80,7 +80,7 @@ describe('VideoUpscaleQuoteService', () => {
       const { service } = createService({ duration: null });
 
       await expect(
-        service.quote(organizationId, videoId, {
+        service.quote({ organizationId }, videoId, {
           model,
           targetFps: 30,
           targetResolution: '1080p',
@@ -93,7 +93,7 @@ describe('VideoUpscaleQuoteService', () => {
     const { service } = createService({});
 
     await expect(
-      service.quote(organizationId, videoId, {
+      service.quote({ organizationId }, videoId, {
         model: MODEL_KEYS.REPLICATE_TOPAZ_VIDEO_UPSCALE,
         targetFps: 30,
         targetResolution: '2k',
@@ -105,11 +105,41 @@ describe('VideoUpscaleQuoteService', () => {
     const { service } = createService({ video: false });
 
     await expect(
-      service.quote(organizationId, videoId, {
+      service.quote({ organizationId }, videoId, {
         model: MODEL_KEYS.REPLICATE_TOPAZ_VIDEO_UPSCALE,
         targetFps: 30,
         targetResolution: '1080p',
       }),
     ).rejects.toThrow('not found');
+  });
+
+  it('answers not found for a video outside the key brand limit', async () => {
+    const { findFirst, service } = createService({ duration: 6 });
+    findFirst.mockImplementation(
+      async ({ where }: { where: { brandId?: { in: string[] } } }) =>
+        where.brandId?.in.includes('brand-own') === false
+          ? null
+          : { metadata: { duration: 6 } },
+    );
+    const request = {
+      model: MODEL_KEYS.REPLICATE_TOPAZ_VIDEO_UPSCALE,
+      targetFps: 30,
+      targetResolution: '1080p',
+    };
+
+    await expect(
+      service.quote(
+        { allowedBrandIds: ['brand-other'], organizationId },
+        videoId,
+        request,
+      ),
+    ).rejects.toThrow('not found');
+    await expect(
+      service.quote(
+        { allowedBrandIds: ['brand-own'], organizationId },
+        videoId,
+        request,
+      ),
+    ).resolves.toBe(12);
   });
 });

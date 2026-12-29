@@ -38,7 +38,7 @@ describe('AgentRuntimeSelector', () => {
     ).toHaveAttribute('aria-checked', 'true');
     expect(
       screen.getAllByRole('menuitemradio').map((item) => item.textContent),
-    ).toEqual(['Default', 'Genfeed', 'OpenRouter', 'Replicate']);
+    ).toEqual(['Default', 'Genfeed', 'OpenRouter']);
     expect(screen.queryByText('This computer')).toBeNull();
     expect(screen.queryByText(hosted.providerSummary)).toBeNull();
     expect(screen.queryByText(hosted.localToolSummary)).toBeNull();
@@ -75,6 +75,22 @@ describe('AgentRuntimeSelector', () => {
     expect(onRuntimeChange.mock.calls[0][0]).not.toEqual(
       HOSTED_GENFEED_RUNTIME_OPTION,
     );
+  });
+
+  it('draws the logo of each CLI', async () => {
+    render(
+      <AgentRuntimeSelector
+        {...desktop}
+        selectedRuntime={DESKTOP_CODEX_CLI_RUNTIME_OPTION}
+        onRuntimeChange={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen
+        .getByRole('button', { name: 'Run with Codex' })
+        .querySelector('[data-runtime-logo="codex"]'),
+    ).not.toBeNull();
   });
 
   it('can restore the empty-key default from an explicit hosted selection', async () => {

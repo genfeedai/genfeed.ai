@@ -64,6 +64,7 @@ export default function BotsPage() {
   const notificationsService = NotificationsService.getInstance();
   const translate = useTranslations('pages.adminBots');
   const searchT = useTranslations('common.adminSearch');
+  const translateTotal = useTranslations('ui.listTotals');
 
   const searchParams = useSearchParams();
   const currentPage = Number(searchParams.get('page')) || 1;
@@ -223,7 +224,9 @@ export default function BotsPage() {
       <div className="mt-4">
         <AutoPagination
           showTotal
-          totalLabel={translate('totalLabel')}
+          totalLabel={translateTotal('bots', {
+            count: botsQuery.data?.totals.totalDocs ?? 0,
+          })}
           totals={botsQuery.data?.totals ?? EMPTY_PAGE_TOTALS}
         />
       </div>

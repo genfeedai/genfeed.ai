@@ -94,6 +94,7 @@ export class ArticleDeliveriesController {
     const release = await this.longFormDeliveriesService.deliverArticle(
       {
         ...extractRequestContext(user),
+        allowedBrandIds: user.allowedBrandIds,
         apiKeyId: user.apiKeyId,
         isApiKey: user.isApiKey,
         scopes: user.scopes,

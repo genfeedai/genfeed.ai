@@ -15,7 +15,7 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import LibraryMediaDialog from '@/features/library/overview/library-media-dialog';
 import IngredientInspectorRail from './IngredientInspectorRail';
 
@@ -28,7 +28,9 @@ const openPostBatchModal = vi.fn();
 const handleDownload = vi.fn();
 const handleShare = vi.fn();
 const handleDelete = vi.fn();
+const handleRestore = vi.fn();
 let finishDelete: ((ingredient: IIngredient) => void) | undefined;
+let finishRestore: ((ingredient: IIngredient) => void) | undefined;
 const push = vi.fn();
 
 vi.mock(
@@ -52,17 +54,21 @@ vi.mock(
     useIngredientActions: ({
       onDeleted,
       onPublishIngredient,
+      onRestored,
     }: {
       onDeleted?: (ingredient: IIngredient) => void;
+      onRestored?: (ingredient: IIngredient) => void;
       onPublishIngredient: (ingredient: IIngredient) => void;
     }) => {
       finishDelete = onDeleted;
+      finishRestore = onRestored;
       return {
         handlers: {
           handleDelete,
           handleDownload,
           handlePublish: (ingredient: IIngredient) =>
             onPublishIngredient(ingredient),
+          handleRestore,
           handleShare,
         },
         loadingStates: {
@@ -80,6 +86,7 @@ vi.mock('@ui/quick-actions/actions/IngredientQuickActions', () => ({
     onDelete,
     onDownload,
     onPublish,
+    onRestore,
     onSeeDetails,
     onShare,
     onUsePrompt,
@@ -88,6 +95,7 @@ vi.mock('@ui/quick-actions/actions/IngredientQuickActions', () => ({
     onDelete?: (ingredient: IIngredient) => void;
     onDownload?: (ingredient: IIngredient) => Promise<undefined>;
     onPublish?: (ingredient: IIngredient, platform: string) => void;
+    onRestore?: (ingredient: IIngredient) => void;
     onSeeDetails?: (ingredient: IIngredient) => void;
     onShare?: (ingredient: IIngredient) => void;
     onUsePrompt?: (ingredient: IIngredient) => void;
@@ -98,6 +106,12 @@ vi.mock('@ui/quick-actions/actions/IngredientQuickActions', () => ({
         aria-label="delete-action"
         disabled={!onDelete}
         onClick={() => onDelete?.(selectedIngredient)}
+        type="checkbox"
+      />
+      <input
+        aria-label="restore-action"
+        disabled={!onRestore}
+        onClick={() => onRestore?.(selectedIngredient)}
         type="checkbox"
       />
       <input
@@ -132,13 +146,6 @@ vi.mock('@ui/quick-actions/actions/IngredientQuickActions', () => ({
       />
     </div>
   ),
-}));
-
-const useIngredientGenerationCost = vi.fn();
-
-vi.mock('./use-ingredient-generation-cost', () => ({
-  useIngredientGenerationCost: (...args: unknown[]) =>
-    useIngredientGenerationCost(...args),
 }));
 
 vi.mock('./IngredientTagsControl', () => ({
@@ -220,7 +227,6 @@ const ingredient = {
 } as IIngredient;
 
 vi.mock('@/components/shell/use-available-rail-apps', () => ({
-  useHasAppsBeyondDashboard: () => true,
   useIsAppAvailable: () => true,
   useIsHrefAvailable: () => () => true,
 }));
@@ -244,10 +250,6 @@ function InspectorPreview({ video }: { video: IIngredient }) {
 }
 
 describe('IngredientInspectorRail', () => {
-  beforeEach(() => {
-    useIngredientGenerationCost.mockReturnValue(null);
-  });
-
   it('keeps one review section through inspector refreshes and asset changes', () => {
     const { rerender } = render(
       <IngredientInspectorRail
@@ -332,6 +334,14 @@ describe('IngredientInspectorRail', () => {
       prompt.compareDocumentPosition(screen.getByTestId('tags-control')) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+
+  it('fades the details at both ends of the rail', () => {
+    render(<IngredientInspectorRail ingredient={ingredient} />);
+
+    expect(
+      screen.getByRole('complementary', { name: 'Asset details' }),
+    ).toHaveClass('scroll-fade-y');
   });
 
   it('contains the whole image in a bounded preview', () => {
@@ -718,6 +728,24 @@ describe('IngredientInspectorRail', () => {
     window.removeEventListener(LIBRARY_ASSETS_REFRESH_EVENT, refreshed);
   });
 
+  it('restores a trashed asset, then refreshes the Library and closes', () => {
+    const trashed = { ...ingredient, isDeleted: true } as IIngredient;
+    const onDeleted = vi.fn();
+    const refreshed = vi.fn();
+    window.addEventListener(LIBRARY_ASSETS_REFRESH_EVENT, refreshed);
+    render(
+      <IngredientInspectorRail ingredient={trashed} onDeleted={onDeleted} />,
+    );
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'restore-action' }));
+    expect(handleRestore).toHaveBeenCalledWith(trashed);
+
+    finishRestore?.(trashed);
+    expect(refreshed).toHaveBeenCalledTimes(1);
+    expect(onDeleted).toHaveBeenCalledWith(trashed);
+    window.removeEventListener(LIBRARY_ASSETS_REFRESH_EVENT, refreshed);
+  });
+
   it('links See details to the asset page only when it has one', () => {
     const { rerender } = render(
       <IngredientInspectorRail ingredient={ingredient} />,
@@ -765,61 +793,5 @@ describe('IngredientInspectorRail', () => {
     render(<IngredientInspectorRail ingredient={ingredient} />);
 
     expect(screen.queryByText('Origin')).not.toBeInTheDocument();
-  });
-
-  describe('credits', () => {
-    const generated = {
-      ...ingredient,
-      origin: IngredientOrigin.GENERATED,
-    } as IIngredient;
-
-    it('shows what a settled generation cost', () => {
-      useIngredientGenerationCost.mockReturnValue({
-        credits: 1234.5,
-        status: 'settled',
-      });
-      render(<IngredientInspectorRail ingredient={generated} />);
-
-      expect(
-        screen.getByText('Credits').closest('div')?.querySelector('dd'),
-      ).toHaveTextContent('1,234.5');
-      expect(useIngredientGenerationCost).toHaveBeenCalledWith('asset-1', true);
-    });
-
-    it('marks the figure while the generation is still running', () => {
-      useIngredientGenerationCost.mockReturnValue({
-        credits: 60,
-        status: 'reserved',
-      });
-      render(<IngredientInspectorRail ingredient={generated} />);
-
-      expect(
-        screen.getByText('Credits').closest('div')?.querySelector('dd'),
-      ).toHaveTextContent('60 (running)');
-    });
-
-    it('omits the row when nothing was charged', () => {
-      useIngredientGenerationCost.mockReturnValue({
-        credits: null,
-        status: null,
-      });
-      render(<IngredientInspectorRail ingredient={generated} />);
-
-      expect(screen.queryByText('Credits')).not.toBeInTheDocument();
-    });
-
-    it('does not ask for a cost on an asset that was not generated', () => {
-      render(
-        <IngredientInspectorRail
-          ingredient={{ ...ingredient, origin: IngredientOrigin.UPLOADED }}
-        />,
-      );
-
-      expect(useIngredientGenerationCost).toHaveBeenCalledWith(
-        'asset-1',
-        false,
-      );
-      expect(screen.queryByText('Credits')).not.toBeInTheDocument();
-    });
   });
 });

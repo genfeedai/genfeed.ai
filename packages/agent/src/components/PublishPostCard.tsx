@@ -1,3 +1,4 @@
+import { PublishPostCardSummary } from '@genfeedai/agent/components/PublishPostCardSummary';
 import { useAgentUiActionRequest } from '@genfeedai/agent/hooks/use-agent-ui-action-request';
 import type {
   AgentPublishSettingField,
@@ -19,6 +20,11 @@ import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { Checkbox } from '@ui/primitives/checkbox';
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@ui/primitives/collapsible';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
@@ -48,6 +54,7 @@ import {
   readPublishTargetProposals,
   resolveEffectiveCaption,
   resolveLiveTargetBlockers,
+  resolvePublishCardMedia,
   targetAccount,
   VISIBILITY_VALUES,
 } from './publish-post-card.helpers';
@@ -126,7 +133,6 @@ function PublishTargetSettingField(params: {
     const selected = Array.isArray(value)
       ? value.filter((item): item is string => typeof item === 'string')
       : [];
-    const _selectedSet = new Set(selected);
 
     return (
       <OptionTileGroup
@@ -261,6 +267,7 @@ export function PublishPostCard({
     }
     return initial;
   });
+  const [mountedAt] = useState(() => Date.now());
   const request = useAgentUiActionRequest(onUiAction);
   // The run is keyed by this card, so the phase is known before the payload.
   const phase = request.getPhase('confirm_publish_post', {
@@ -334,6 +341,42 @@ export function PublishPostCard({
   const hasSelectedTargetBlockers = selectedTargets.some(
     (target) => (targetBlockers[target.id] ?? []).length > 0,
   );
+
+  const cardMedia = useMemo(
+    () => resolvePublishCardMedia(action.contentId, targetProposals),
+    [action.contentId, targetProposals],
+  );
+  // The reason only holds for the time and the channel it was given for.
+  const timeSuggestion =
+    action.timeSuggestion &&
+    scheduledAt === toDatetimeLocalValue(action.timeSuggestion.scheduledAt) &&
+    selectedTargets.some(
+      (target) => target.platform === action.timeSuggestion?.platform,
+    )
+      ? action.timeSuggestion
+      : undefined;
+  const hasPassedTime =
+    scheduledAt.trim().length > 0 &&
+    new Date(scheduledAt).getTime() < mountedAt;
+  // A ready post only needs a tap. One that is missing something opens its
+  // editor, where the missing part is.
+  const isReady =
+    selectedTargets.length > 0 &&
+    selectedTargets.every((target) =>
+      resolveEffectiveCaption(caption, captionOverrides[target.id]),
+    ) &&
+    !hasSelectedTargetBlockers &&
+    !hasPassedTime;
+  const [isEditorOpen, setIsEditorOpen] = useState(!isReady);
+  const channels = selectedTargets.map((target) => ({
+    account: targetAccount(target),
+    caption: resolveEffectiveCaption(caption, captionOverrides[target.id]),
+    id: target.id,
+    // The open editor lists each channel's issues itself.
+    issues: isEditorOpen
+      ? []
+      : [...(targetBlockers[target.id] ?? []), ...(target.warnings ?? [])],
+  }));
 
   const togglePlatform = useCallback((platform: string) => {
     setSelectedPlatforms((current) => {
@@ -424,6 +467,7 @@ export function PublishPostCard({
       platforms.length === 0 ||
       isSubmitting ||
       isSubmitted ||
+      hasPassedTime ||
       (hasStructuredTargets && hasSelectedTargetBlockers)
     ) {
       return;
@@ -475,6 +519,7 @@ export function PublishPostCard({
     action.id,
     caption,
     captionOverrides,
+    hasPassedTime,
     hasSelectedTargetBlockers,
     isSubmitted,
     isSubmitting,
@@ -495,6 +540,7 @@ export function PublishPostCard({
   const isConfirmDisabled =
     !action.contentId ||
     isSubmitting ||
+    hasPassedTime ||
     (targetProposals.length > 0
       ? selectedTargets.length === 0 || hasSelectedTargetBlockers
       : selectedPlatforms.length === 0);
@@ -522,286 +568,317 @@ export function PublishPostCard({
         </p>
       ) : null}
 
-      <PostingSetPicker
-        canSave={selectedTargets.length > 0 || selectedPlatforms.length > 0}
-        expandError={expandError ?? undefined}
-        isExpanding={isExpanding}
-        isSaving={isSaving}
-        onSaveCurrent={(label) => {
-          void handleSaveCurrent(label);
-        }}
-        onSelectSet={(id) => {
-          void handleSelectSet(id);
-        }}
-        saveError={saveError ?? undefined}
-        selectedSetId={selectedSetId}
-        sets={sets}
-      />
-
-      <div className="flex flex-col gap-1.5 mb-3">
-        <Label htmlFor="publish-caption">
-          <Text variant="eyebrow">{translate('caption')}</Text>
-        </Label>
-        <Textarea
-          id="publish-caption"
-          value={caption}
-          onChange={handleCaptionChange}
-          rows={4}
-          placeholder={translate('captionPlaceholder')}
+      {channels.length > 0 ? (
+        <PublishPostCardSummary
+          channels={channels}
+          media={cardMedia}
+          scheduledAt={scheduledAt}
+          timeSuggestion={timeSuggestion}
+          title={action.title || translate('defaultTitle')}
         />
-      </div>
+      ) : null}
 
-      {targetProposals.length > 0 ? (
-        <div className="mb-3">
-          <Text variant="eyebrow" className="mb-1 block">
-            {translate('channels')}
-          </Text>
-          <AccountPicker
-            ariaLabel={translate('channels')}
-            className="mb-3"
-            items={targetProposals.map((target) => ({
-              ...targetAccount(target),
-              id: target.id,
-            }))}
-            onValueChange={(nextIds) => {
-              for (const targetId of [
-                ...nextIds.filter((id) => !selectedTargetIdSet.has(id)),
-                ...[...selectedTargetIdSet].filter(
-                  (id) => !nextIds.includes(id),
-                ),
-              ]) {
-                toggleTarget(targetId);
-              }
+      <Collapsible
+        className="mb-3"
+        onOpenChange={setIsEditorOpen}
+        open={isEditorOpen}
+      >
+        <CollapsibleTrigger className="gap-2 py-1 hover:no-underline">
+          {translate('editPost')}
+        </CollapsibleTrigger>
+        <CollapsibleContent className="pt-3">
+          <PostingSetPicker
+            canSave={selectedTargets.length > 0 || selectedPlatforms.length > 0}
+            expandError={expandError ?? undefined}
+            isExpanding={isExpanding}
+            isSaving={isSaving}
+            onSaveCurrent={(label) => {
+              void handleSaveCurrent(label);
             }}
-            type="multiple"
-            value={[...selectedTargetIdSet]}
+            onSelectSet={(id) => {
+              void handleSelectSet(id);
+            }}
+            saveError={saveError ?? undefined}
+            selectedSetId={selectedSetId}
+            sets={sets}
           />
-          <div className="space-y-3">
-            {selectedTargets.map((target) => {
-              const effectiveCaption = resolveEffectiveCaption(
-                caption,
-                captionOverrides[target.id],
-              );
-              const blockers = targetBlockers[target.id] ?? [];
-              const warnings = target.warnings ?? [];
-              const account = targetAccount(target);
-              const settingFields = target.settingFields ?? [];
 
-              return (
-                <div key={target.id} className="border border-border p-3">
-                  <div className="mb-2 flex items-center justify-between gap-2">
-                    <ConnectedAccount account={account} size="xs" />
-                  </div>
-
-                  <div className="flex flex-col gap-1.5 mb-2">
-                    <Label htmlFor={`publish-caption-${target.id}`}>
-                      <Text variant="eyebrow">
-                        {translate('channelCaption', {
-                          platform: target.label,
-                        })}
-                      </Text>
-                    </Label>
-                    <Textarea
-                      id={`publish-caption-${target.id}`}
-                      value={captionOverrides[target.id] ?? ''}
-                      onChange={(event) => {
-                        const nextValue = event.target.value;
-                        setCaptionOverrides((current) => ({
-                          ...current,
-                          [target.id]: nextValue,
-                        }));
-                      }}
-                      rows={3}
-                      placeholder={
-                        effectiveCaption ||
-                        translate('channelCaptionPlaceholder')
-                      }
-                    />
-                  </div>
-
-                  <div className="mb-2">
-                    <Text variant="eyebrow" className="mb-1 block">
-                      {translate('visibility')}
-                    </Text>
-                    <Select
-                      value={visibilityByTarget[target.id] ?? target.visibility}
-                      onValueChange={(value) => {
-                        setVisibilityByTarget((current) => ({
-                          ...current,
-                          [target.id]: readPostVisibilityValue(value),
-                        }));
-                      }}
-                    >
-                      <SelectTrigger
-                        aria-label={`${target.label} ${translate('visibilityAria')}`}
-                      >
-                        <SelectValue
-                          placeholder={translate('visibilityPlaceholder')}
-                        />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {VISIBILITY_VALUES.map((value) => (
-                          <SelectItem key={value} value={value}>
-                            {translate(VISIBILITY_MESSAGE_KEYS[value])}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <PostingSignaturePicker
-                    onChange={(signatureIds) => {
-                      setSignatureIdsByTarget((current) => ({
-                        ...current,
-                        [target.id]: signatureIds,
-                      }));
-                    }}
-                    platform={target.platform}
-                    selectedIds={signatureIdsByTarget[target.id] ?? []}
-                    signatures={signatures}
-                  />
-
-                  {settingFields.length > 0 ? (
-                    <div className="mb-2 space-y-2">
-                      <Text variant="eyebrow" className="block">
-                        {translate('channelSettings')}
-                      </Text>
-                      {settingFields.map((field) => {
-                        const fieldId = `${target.id}-${field.key}`;
-                        return (
-                          <div
-                            className="flex flex-col gap-1.5"
-                            key={field.key}
-                          >
-                            {field.type === 'boolean' ? null : (
-                              <Label htmlFor={fieldId}>
-                                <Text variant="eyebrow">
-                                  {field.label}
-                                  {field.required ? ' *' : ''}
-                                </Text>
-                              </Label>
-                            )}
-                            <PublishTargetSettingField
-                              field={field}
-                              fieldId={fieldId}
-                              value={settingsByTarget[target.id]?.[field.key]}
-                              onChange={(nextValue) => {
-                                setSettingsByTarget((current) => ({
-                                  ...current,
-                                  [target.id]: {
-                                    ...(current[target.id] ?? {}),
-                                    [field.key]: nextValue,
-                                  },
-                                }));
-                              }}
-                            />
-                          </div>
-                        );
-                      })}
-                    </div>
-                  ) : null}
-
-                  {blockers.length > 0 ? (
-                    <Alert className="mb-2" size="sm" variant="destructive">
-                      <AlertTitle>{translate('cannotPublish')}</AlertTitle>
-                      {blockers.map((blocker) => (
-                        <AlertDescription
-                          key={`${blocker.code}:${blocker.field ?? ''}:${blocker.message}`}
-                        >
-                          {blocker.message}
-                        </AlertDescription>
-                      ))}
-                    </Alert>
-                  ) : null}
-
-                  {warnings.length > 0 ? (
-                    <Alert size="sm" variant="warning">
-                      <AlertTitle>{translate('reviewWarnings')}</AlertTitle>
-                      {warnings.map((warning) => (
-                        <AlertDescription
-                          key={`${warning.code}:${warning.field ?? ''}:${warning.message}`}
-                        >
-                          {warning.message}
-                        </AlertDescription>
-                      ))}
-                    </Alert>
-                  ) : null}
-                </div>
-              );
-            })}
+          <div className="flex flex-col gap-1.5 mb-3">
+            <Label htmlFor="publish-caption">
+              <Text variant="eyebrow">{translate('caption')}</Text>
+            </Label>
+            <Textarea
+              id="publish-caption"
+              value={caption}
+              onChange={handleCaptionChange}
+              rows={4}
+              placeholder={translate('captionPlaceholder')}
+            />
           </div>
-        </div>
-      ) : (
-        <div className="mb-3">
-          <Text variant="eyebrow" className="mb-1 block">
-            {translate('platforms')}
-          </Text>
-          <AccountPicker
-            ariaLabel={translate('platforms')}
-            items={availablePlatforms.map((platform) => ({
-              id: platform,
-              platform,
-            }))}
-            onValueChange={(next) => {
-              const changed = [
-                ...next.filter(
-                  (platform) => !selectedPlatformSet.has(platform),
-                ),
-                ...availablePlatforms.filter(
-                  (platform) =>
-                    selectedPlatformSet.has(platform) &&
-                    !next.includes(platform),
-                ),
-              ];
-              for (const platform of changed) {
-                togglePlatform(platform);
+
+          {targetProposals.length > 0 ? (
+            <div className="mb-3">
+              <Text variant="eyebrow" className="mb-1 block">
+                {translate('channels')}
+              </Text>
+              <AccountPicker
+                ariaLabel={translate('channels')}
+                className="mb-3"
+                items={targetProposals.map((target) => ({
+                  ...targetAccount(target),
+                  id: target.id,
+                }))}
+                onValueChange={(nextIds) => {
+                  for (const targetId of [
+                    ...nextIds.filter((id) => !selectedTargetIdSet.has(id)),
+                    ...[...selectedTargetIdSet].filter(
+                      (id) => !nextIds.includes(id),
+                    ),
+                  ]) {
+                    toggleTarget(targetId);
+                  }
+                }}
+                type="multiple"
+                value={[...selectedTargetIdSet]}
+              />
+              <div className="space-y-3">
+                {selectedTargets.map((target) => {
+                  const effectiveCaption = resolveEffectiveCaption(
+                    caption,
+                    captionOverrides[target.id],
+                  );
+                  const blockers = targetBlockers[target.id] ?? [];
+                  const warnings = target.warnings ?? [];
+                  const account = targetAccount(target);
+                  const settingFields = target.settingFields ?? [];
+
+                  return (
+                    <div key={target.id} className="border border-border p-3">
+                      <div className="mb-2 flex items-center justify-between gap-2">
+                        <ConnectedAccount account={account} size="xs" />
+                      </div>
+
+                      <div className="flex flex-col gap-1.5 mb-2">
+                        <Label htmlFor={`publish-caption-${target.id}`}>
+                          <Text variant="eyebrow">
+                            {translate('channelCaption', {
+                              platform: target.label,
+                            })}
+                          </Text>
+                        </Label>
+                        <Textarea
+                          id={`publish-caption-${target.id}`}
+                          value={captionOverrides[target.id] ?? ''}
+                          onChange={(event) => {
+                            const nextValue = event.target.value;
+                            setCaptionOverrides((current) => ({
+                              ...current,
+                              [target.id]: nextValue,
+                            }));
+                          }}
+                          rows={3}
+                          placeholder={
+                            effectiveCaption ||
+                            translate('channelCaptionPlaceholder')
+                          }
+                        />
+                      </div>
+
+                      <div className="mb-2">
+                        <Text variant="eyebrow" className="mb-1 block">
+                          {translate('visibility')}
+                        </Text>
+                        <Select
+                          value={
+                            visibilityByTarget[target.id] ?? target.visibility
+                          }
+                          onValueChange={(value) => {
+                            setVisibilityByTarget((current) => ({
+                              ...current,
+                              [target.id]: readPostVisibilityValue(value),
+                            }));
+                          }}
+                        >
+                          <SelectTrigger
+                            aria-label={`${target.label} ${translate('visibilityAria')}`}
+                          >
+                            <SelectValue
+                              placeholder={translate('visibilityPlaceholder')}
+                            />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {VISIBILITY_VALUES.map((value) => (
+                              <SelectItem key={value} value={value}>
+                                {translate(VISIBILITY_MESSAGE_KEYS[value])}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <PostingSignaturePicker
+                        onChange={(signatureIds) => {
+                          setSignatureIdsByTarget((current) => ({
+                            ...current,
+                            [target.id]: signatureIds,
+                          }));
+                        }}
+                        platform={target.platform}
+                        selectedIds={signatureIdsByTarget[target.id] ?? []}
+                        signatures={signatures}
+                      />
+
+                      {settingFields.length > 0 ? (
+                        <div className="mb-2 space-y-2">
+                          <Text variant="eyebrow" className="block">
+                            {translate('channelSettings')}
+                          </Text>
+                          {settingFields.map((field) => {
+                            const fieldId = `${target.id}-${field.key}`;
+                            return (
+                              <div
+                                className="flex flex-col gap-1.5"
+                                key={field.key}
+                              >
+                                {field.type === 'boolean' ? null : (
+                                  <Label htmlFor={fieldId}>
+                                    <Text variant="eyebrow">
+                                      {field.label}
+                                      {field.required ? ' *' : ''}
+                                    </Text>
+                                  </Label>
+                                )}
+                                <PublishTargetSettingField
+                                  field={field}
+                                  fieldId={fieldId}
+                                  value={
+                                    settingsByTarget[target.id]?.[field.key]
+                                  }
+                                  onChange={(nextValue) => {
+                                    setSettingsByTarget((current) => ({
+                                      ...current,
+                                      [target.id]: {
+                                        ...(current[target.id] ?? {}),
+                                        [field.key]: nextValue,
+                                      },
+                                    }));
+                                  }}
+                                />
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : null}
+
+                      {blockers.length > 0 ? (
+                        <Alert className="mb-2" size="sm" variant="destructive">
+                          <AlertTitle>{translate('cannotPublish')}</AlertTitle>
+                          {blockers.map((blocker) => (
+                            <AlertDescription
+                              key={`${blocker.code}:${blocker.field ?? ''}:${blocker.message}`}
+                            >
+                              {blocker.message}
+                            </AlertDescription>
+                          ))}
+                        </Alert>
+                      ) : null}
+
+                      {warnings.length > 0 ? (
+                        <Alert size="sm" variant="warning">
+                          <AlertTitle>{translate('reviewWarnings')}</AlertTitle>
+                          {warnings.map((warning) => (
+                            <AlertDescription
+                              key={`${warning.code}:${warning.field ?? ''}:${warning.message}`}
+                            >
+                              {warning.message}
+                            </AlertDescription>
+                          ))}
+                        </Alert>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <div className="mb-3">
+              <Text variant="eyebrow" className="mb-1 block">
+                {translate('platforms')}
+              </Text>
+              <AccountPicker
+                ariaLabel={translate('platforms')}
+                items={availablePlatforms.map((platform) => ({
+                  id: platform,
+                  platform,
+                }))}
+                onValueChange={(next) => {
+                  const changed = [
+                    ...next.filter(
+                      (platform) => !selectedPlatformSet.has(platform),
+                    ),
+                    ...availablePlatforms.filter(
+                      (platform) =>
+                        selectedPlatformSet.has(platform) &&
+                        !next.includes(platform),
+                    ),
+                  ];
+                  for (const platform of changed) {
+                    togglePlatform(platform);
+                  }
+                }}
+                type="multiple"
+                value={availablePlatforms.filter((platform) =>
+                  selectedPlatformSet.has(platform),
+                )}
+              />
+            </div>
+          )}
+
+          <div className="mb-4">
+            <Text variant="eyebrow" className="mb-1 block">
+              {translate('visibility')}
+            </Text>
+            <Select
+              value={visibility}
+              onValueChange={(value) =>
+                setVisibility(readPostVisibilityValue(value))
               }
-            }}
-            type="multiple"
-            value={availablePlatforms.filter((platform) =>
-              selectedPlatformSet.has(platform),
-            )}
-          />
-        </div>
-      )}
+            >
+              <SelectTrigger aria-label={translate('visibilityAria')}>
+                <SelectValue placeholder={translate('visibilityPlaceholder')} />
+              </SelectTrigger>
+              <SelectContent>
+                {VISIBILITY_VALUES.map((value) => (
+                  <SelectItem key={value} value={value}>
+                    {translate(VISIBILITY_MESSAGE_KEYS[value])}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
 
-      <div className="mb-4">
-        <Text variant="eyebrow" className="mb-1 block">
-          {translate('visibility')}
-        </Text>
-        <Select
-          value={visibility}
-          onValueChange={(value) =>
-            setVisibility(readPostVisibilityValue(value))
-          }
-        >
-          <SelectTrigger aria-label={translate('visibilityAria')}>
-            <SelectValue placeholder={translate('visibilityPlaceholder')} />
-          </SelectTrigger>
-          <SelectContent>
-            {VISIBILITY_VALUES.map((value) => (
-              <SelectItem key={value} value={value}>
-                {translate(VISIBILITY_MESSAGE_KEYS[value])}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+          <div className="flex flex-col gap-1.5 mb-4">
+            <Label htmlFor="publish-schedule">
+              <Text variant="eyebrow">
+                <Calendar className="mr-1 inline size-3.5" />
+                {translate('scheduleForLater')}
+              </Text>
+            </Label>
+            <Input
+              id="publish-schedule"
+              type="datetime-local"
+              value={scheduledAt}
+              onChange={handleScheduleChange}
+            />
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
 
-      <div className="flex flex-col gap-1.5 mb-4">
-        <Label htmlFor="publish-schedule">
-          <Text variant="eyebrow">
-            <Calendar className="mr-1 inline size-3.5" />
-            {translate('scheduleForLater')}
-          </Text>
-        </Label>
-        <Input
-          id="publish-schedule"
-          type="datetime-local"
-          value={scheduledAt}
-          onChange={handleScheduleChange}
-        />
-      </div>
+      {hasPassedTime ? (
+        <InlineMessage className="mb-2" size="xs" tone="error">
+          {translate('timePassed')}
+        </InlineMessage>
+      ) : null}
 
       <Button
         variant={ButtonVariant.SUCCESS}
@@ -819,6 +896,13 @@ export function PublishPostCard({
             ? translate('confirmSchedule')
             : translate('confirmPublish')}
       </Button>
+      {phase === 'failed' ? (
+        <InlineMessage size="xs" tone="error" className="mt-2">
+          {request.getError('confirm_publish_post', {
+            sourceActionId: action.id,
+          }) ?? translate('failed')}
+        </InlineMessage>
+      ) : null}
       {phase === 'awaiting' ? (
         <InlineMessage size="xs" tone="muted" className="mt-2">
           {translate('awaitingResult')}

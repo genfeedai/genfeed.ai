@@ -580,6 +580,7 @@ export function buildExecutionHarness(
     {} as Stub,
     {} as Stub,
     strategies,
+    {} as Stub,
   );
   return {
     ...collection,

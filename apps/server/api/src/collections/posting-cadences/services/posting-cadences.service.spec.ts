@@ -1,4 +1,8 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
 import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
+import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { BRAND_CONTEXT_CHARACTER_BUDGET } from '@api/services/agent-context-assembly/brand-context-budget.util';
 import {
   ApiKeyScope,
@@ -155,7 +159,7 @@ describe('PostingCadencesService', () => {
   };
   const modelsService = { findOne: vi.fn() };
   const harnessGenerationService = {
-    formatBrief: vi.fn(),
+    formatBriefWithinBudget: vi.fn(),
     resolveTextBrief: vi.fn(),
   };
   const slotReservation = {
@@ -273,7 +277,7 @@ describe('PostingCadencesService', () => {
     harnessGenerationService.resolveTextBrief.mockResolvedValue({
       id: 'brief',
     });
-    harnessGenerationService.formatBrief.mockReturnValue(
+    harnessGenerationService.formatBriefWithinBudget.mockReturnValue(
       'Brand voice: direct, operator-to-operator.\nGuardrails: no hype claims.',
     );
     const copyService = new PostingCadenceCopyService(
@@ -296,6 +300,62 @@ describe('PostingCadencesService', () => {
       validationService,
     );
   });
+
+  it.each([
+    ['an account of another organization', { credentialId: 'cforeign00001' }],
+    ['a brand the account does not belong to', { brandId: 'cbrand0000002' }],
+  ])(
+    'refuses a cadence or slot booking that names %s',
+    async (_name, foreign) => {
+      const owned = {
+        brandId: BRAND_ID,
+        id: CREDENTIAL_ID,
+        organizationId: ORG_ID,
+      };
+      prisma.credential.findFirst.mockImplementation(
+        async ({ where }: { where: Partial<typeof owned> }) =>
+          Object.entries(owned).every(
+            ([key, value]) =>
+              (where[key as keyof typeof owned] ?? value) === value,
+          )
+            ? { id: CREDENTIAL_ID, platform: 'INSTAGRAM' }
+            : null,
+      );
+      installStatefulReservations();
+      findFirst.mockResolvedValue(cadenceRow());
+      const ids = {
+        brandId: BRAND_ID,
+        credentialId: CREDENTIAL_ID,
+        ...foreign,
+      };
+
+      await expect(
+        service.book(ORG_ID, {
+          ...ids,
+          format: PostCategory.REEL,
+          instant: INSTANT,
+        }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      await expect(
+        service.create(ORG_ID, USER_ID, {
+          ...ids,
+          format: PostCategory.REEL,
+          intervalMinutes: 120,
+          maxOccurrences: 1,
+          startsAt: '2026-08-20T00:00:00.000Z',
+          windowEndMinute: 22 * 60,
+          windowStartMinute: 8 * 60,
+        }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      await expect(
+        service.update(ORG_ID, CADENCE_ID, foreign),
+      ).rejects.toBeInstanceOf(NotFoundException);
+
+      expect(slotReservation.upsert).not.toHaveBeenCalled();
+      expect(create).not.toHaveBeenCalled();
+      expect(cadenceUpdate).not.toHaveBeenCalled();
+    },
+  );
 
   it('rejects a cadence with neither end date nor max occurrences', async () => {
     await expect(
@@ -667,7 +727,9 @@ describe('PostingCadencesService', () => {
       findFirst.mockResolvedValue(cadenceRow());
       slotReservation.upsert.mockResolvedValue(missingReservation());
       harnessGenerationService.resolveTextBrief.mockResolvedValue(brief);
-      harnessGenerationService.formatBrief.mockReturnValue(formatted);
+      harnessGenerationService.formatBriefWithinBudget.mockReturnValue(
+        formatted,
+      );
 
       await expect(
         service.generate(ORG_ID, USER_ID, IDENTITY_KEY),
@@ -951,6 +1013,91 @@ describe('PostingCadencesService', () => {
       }),
     });
   });
+
+  it.each(OUTSIDE_CALLERS)(
+    'refuses %s a cadence or slot on a YouTube channel',
+    async (_caller, context) => {
+      prisma.credential.findFirst.mockResolvedValue({
+        id: CREDENTIAL_ID,
+        platform: 'YOUTUBE',
+      });
+      findFirst.mockResolvedValue(cadenceRow());
+      const { createdAt, updatedAt, endsAt, startsAt, ...row } = cadenceRow();
+
+      const attempts = [
+        () =>
+          service.create(ORG_ID, USER_ID, {
+            ...row,
+            endsAt: endsAt.toISOString(),
+            startsAt: startsAt.toISOString(),
+          } as unknown as Parameters<typeof service.create>[2]),
+        () => service.update(ORG_ID, CADENCE_ID, { label: 'New' }),
+        () => service.remove(ORG_ID, CADENCE_ID),
+        () =>
+          service.book(ORG_ID, {
+            brandId: BRAND_ID,
+            credentialId: CREDENTIAL_ID,
+            format: PostCategory.REEL,
+            instant: INSTANT,
+          }),
+      ];
+      for (const attempt of attempts) {
+        await expect(
+          runWithActionOrigin<Promise<unknown>>(context, attempt),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+      }
+      expect(create).not.toHaveBeenCalled();
+      expect(cadenceUpdate).not.toHaveBeenCalled();
+      expect(slotReservation.upsert).not.toHaveBeenCalled();
+
+      prisma.credential.findFirst.mockResolvedValue({
+        id: CREDENTIAL_ID,
+        platform: 'INSTAGRAM',
+      });
+      cadenceUpdate.mockResolvedValue(cadenceRow({ isDeleted: true }));
+      await runWithActionOrigin(context, () =>
+        service.remove(ORG_ID, CADENCE_ID),
+      );
+      expect(cadenceUpdate).toHaveBeenCalledOnce();
+    },
+  );
+
+  it.each(OUTSIDE_CALLERS)(
+    'refuses %s to skip, cancel or fill a slot on a YouTube channel',
+    async (_caller, context) => {
+      const channel = (platform: string) =>
+        prisma.credential.findFirst.mockResolvedValue({
+          id: CREDENTIAL_ID,
+          platform,
+        });
+      const skip = () =>
+        runWithActionOrigin(context, () => service.skip(ORG_ID, IDENTITY_KEY));
+      findFirst.mockResolvedValue(cadenceRow());
+
+      channel('YOUTUBE');
+      slotReservation.findFirst.mockResolvedValue(null);
+      await expect(skip()).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+
+      slotReservation.findFirst.mockResolvedValue(generatingReservation());
+      const attempts: Array<() => Promise<unknown>> = [
+        () => service.skip(ORG_ID, IDENTITY_KEY),
+        () => service.cancel(ORG_ID, IDENTITY_KEY),
+        () => service.generate(ORG_ID, USER_ID, IDENTITY_KEY),
+      ];
+      for (const attempt of attempts) {
+        await expect(
+          runWithActionOrigin(context, attempt),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+      }
+      expect(slotReservation.upsert).not.toHaveBeenCalled();
+      expect(slotReservation.updateMany).not.toHaveBeenCalled();
+
+      // The same slot on another network is still theirs to act on.
+      channel('INSTAGRAM');
+      const refusal = await skip().catch((error: unknown) => error);
+      expect(refusal).not.toBeInstanceOf(YoutubeAppOnlyException);
+    },
+  );
 
   it('archives a deleted cadence so unfilled derived slots disappear', async () => {
     findFirst.mockResolvedValue(cadenceRow());

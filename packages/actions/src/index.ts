@@ -35,6 +35,12 @@ export type {
   ResolvedMcpCatalogCall,
 } from './interfaces/mcp-catalog-call.interface';
 export type {
+  McpDeclaredRun,
+  McpStandardCall,
+  McpWorkflowEffect,
+  McpWorkflowToolSource,
+} from './interfaces/mcp-separate-tool.interface';
+export type {
   CanonicalToolDefinition,
   ToolCategory,
   ToolParameterSchema,
@@ -85,6 +91,7 @@ export type {
 } from './registry/curated-action-catalog';
 export {
   CURATED_ACTION_CATALOG,
+  canStartPublishing,
   getMcpCardKind,
   isActionOnSurface,
   isCuratedActionName,
@@ -107,6 +114,16 @@ export {
   MCP_BRAND_REQUIRED_WHEN_MULTIPLE_NOTE,
   readMcpBrandId,
 } from './registry/mcp-brand-required';
+export { createAvailabilityRewriter } from './registry/mcp-catalog/available-references';
+export {
+  assertInstallableWorkflow,
+  isSavedWorkflowId,
+  MCP_INSTALLABLE_WORKFLOWS,
+  MCP_RUNNABLE_WORKFLOWS,
+  unknownWorkflowError,
+  unlistedWorkflowKey,
+} from './registry/mcp-catalog/catalog-workflows';
+export { rewriteSchemaDescriptions } from './registry/mcp-catalog/references';
 export {
   getMcpCatalogOperations,
   getRetiredMcpCatalogTool,
@@ -126,6 +143,19 @@ export {
   getMcpToolResultFamily,
   MCP_RESULT_SCHEMAS,
 } from './registry/mcp-output-schema';
+export { isOpenWorldWorkflowStep } from './registry/mcp-separate/open-world';
+export { rewriteSeparateToolReferences } from './registry/mcp-separate/separate-references';
+export {
+  canRunCatalogWorkflows,
+  declaredWorkflowRun,
+  separateToolExecutes,
+  separateWorkflowToolName,
+  toSeparateMcpTools,
+  toSeparateWorkflowTools,
+  toStandardMcpCall,
+  toStandardWorkflowCall,
+} from './registry/mcp-separate/separate-tools';
+export { isDestructiveWorkflowStep } from './registry/mcp-separate/write-hints';
 export { McpToolInputError } from './registry/mcp-tool-input-error';
 export {
   findInapplicableMediaGenerationParameters,

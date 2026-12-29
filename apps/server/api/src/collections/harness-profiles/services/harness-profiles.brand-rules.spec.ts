@@ -190,4 +190,104 @@ describe('HarnessProfilesService brand rules', () => {
       }),
     ).rejects.toBeInstanceOf(NotFoundException);
   });
+
+  describe('rules limited to some platforms', () => {
+    const createLimited = () =>
+      service.create(
+        {
+          brandId: 'brand-1',
+          guardrails: ['No hype'],
+          label: 'Rules',
+          platformRules: {
+            bannedPhrases: [{ platforms: ['twitter'], text: 'thread' }],
+            guardrails: [{ platforms: ['linkedin'], text: 'No emoji' }],
+            lineRules: [{ platforms: ['instagram'], text: 'Five words' }],
+          },
+          scope: 'founder',
+          structure: { lineRules: ['One idea per line'] },
+          voice: { bannedPhrases: ['game changer'] },
+        },
+        'org-1',
+        'user-1',
+      );
+    const read = (platform?: string) =>
+      service.buildContributionForBrand('org-1', 'brand-1', platform);
+
+    it('adds a limited rule only to content for its platforms', async () => {
+      await createLimited();
+
+      expect((await read('linkedin'))?.guardrails).toEqual([
+        'No hype',
+        'No emoji',
+        'Avoid phrase: game changer.',
+      ]);
+      expect((await read('x'))?.guardrails).toEqual([
+        'No hype',
+        'Avoid phrase: game changer.',
+        'Avoid phrase: thread.',
+      ]);
+      expect((await read('instagram'))?.styleDirectives).toContain(
+        'Line rules: One idea per line | Five words.',
+      );
+      const general = await read();
+      expect(general?.guardrails).toEqual([
+        'No hype',
+        'Avoid phrase: game changer.',
+      ]);
+      expect(general?.styleDirectives).toContain(
+        'Line rules: One idea per line.',
+      );
+    });
+
+    it('keeps a limited rule limited when the same line is written again', async () => {
+      const profile = await createLimited();
+
+      const updated = await service.update(
+        profile.id,
+        {
+          guardrails: ['No hype', 'no  emoji'],
+          voice: { bannedPhrases: ['game changer', 'Thread'] },
+        },
+        'org-1',
+      );
+
+      expect(updated.guardrails).toEqual(['No hype']);
+      expect(updated.voice.bannedPhrases).toEqual(['game changer']);
+      expect(updated.platformRules?.guardrails).toEqual([
+        { platforms: ['linkedin'], text: 'No emoji' },
+      ]);
+    });
+
+    it('ignores a stored page-level platform list and scope, and keeps both on save', async () => {
+      const profile = await createLimited();
+      const stored = store.profiles[0];
+      stored.content = { ...stored.content, platforms: ['linkedin'] };
+
+      const updated = await service.update(
+        profile.id,
+        { guardrails: ['No hype', 'No jargon'] },
+        'org-1',
+      );
+
+      expect((await read('tiktok'))?.guardrails).toEqual([
+        'No hype',
+        'No jargon',
+        'Avoid phrase: game changer.',
+      ]);
+      expect(updated.scope).toBe('founder');
+      expect(store.profiles[0].content.platforms).toEqual(['linkedin']);
+    });
+
+    it('counts a limited rule as already saved', async () => {
+      await createLimited();
+
+      const result = await service.saveAcceptedRules({
+        brandId: 'brand-1',
+        organizationId: 'org-1',
+        rules: ['No emoji.'],
+      });
+
+      expect(result.added).toEqual([]);
+    });
+  });
 });

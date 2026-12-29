@@ -27,7 +27,8 @@ const TRENDS_PLATFORMS = [
 ];
 export type ViralVideoTimeframe = Timeframe.H24 | Timeframe.H72 | Timeframe.D7;
 
-export function useDiscoveryTrends() {
+/** `initialPlatform` is the platform shown first; one the page cannot filter by shows all. */
+export function useDiscoveryTrends(initialPlatform = '') {
   const scope = useCollectionScope();
   const enabled = isBrandResourceReady(scope);
   const getService = useAuthedService((token: string) =>
@@ -44,7 +45,9 @@ export function useDiscoveryTrends() {
   const initialFilters: Omit<IDiscoveryTrendFilters, 'relevance'> = {
     scopeKey,
     timeframe: Timeframe.H72,
-    platform: '',
+    platform: TRENDS_PLATFORMS.some(({ id }) => id === initialPlatform)
+      ? initialPlatform
+      : '',
     hashtag: '',
   };
   const [filters, setFilters] = useState(initialFilters);

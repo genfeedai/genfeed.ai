@@ -3,11 +3,12 @@ import {
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
 } from '@ui/primitives/select';
 import SettingsRow from '@ui/settings/SettingsRow';
 import SettingsSection from '@ui/settings/SettingsSection';
 import { useTranslations } from 'next-intl';
+import DefaultModelSelectItems from '@/features/models/components/models/DefaultModelSelectItems';
+import DefaultModelSelectValue from '@/features/models/components/models/DefaultModelSelectValue';
 import MixedBadge from '@/features/settings/modal/MixedBadge';
 import type { MediaSectionProps } from '@/features/settings/props/organization-generation-defaults-media-section.props';
 
@@ -53,6 +54,7 @@ const MEDIA_ROWS = [
 export default function OrganizationGenerationDefaultsMediaSection({
   models,
   values,
+  isReadOnly,
   mixedFields,
   onChange,
 }: MediaSectionProps) {
@@ -69,6 +71,14 @@ export default function OrganizationGenerationDefaultsMediaSection({
     >
       {MEDIA_ROWS.map(({ field, id, labelKey, placeholderKey }) => {
         const isMixed = Boolean(mixedFields?.has(field));
+        const scope = {
+          field,
+          models: models[field],
+          options: models[field].map(({ key, label }) => ({
+            label,
+            value: key,
+          })),
+        };
 
         return (
           <SettingsRow
@@ -80,29 +90,28 @@ export default function OrganizationGenerationDefaultsMediaSection({
             label={translate(labelKey)}
           >
             <Select
+              disabled={isReadOnly}
               onValueChange={(value) =>
                 onChange(field, value === 'none' ? '' : value)
               }
               value={isMixed ? '' : values[field] || 'none'}
             >
               <SelectTrigger id={id} className="w-full">
-                <SelectValue
+                <DefaultModelSelectValue
+                  {...scope}
                   placeholder={
                     isMixed
                       ? translateMultiOrg('mixed')
                       : translate(placeholderKey)
                   }
+                  savedKey={isMixed ? '' : values[field]}
                 />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="none">
                   {translate('useSystemDefault')}
                 </SelectItem>
-                {models[field].map((model) => (
-                  <SelectItem key={model.id} value={model.key}>
-                    {model.label}
-                  </SelectItem>
-                ))}
+                <DefaultModelSelectItems {...scope} savedKey={values[field]} />
               </SelectContent>
             </Select>
           </SettingsRow>

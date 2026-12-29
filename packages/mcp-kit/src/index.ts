@@ -1,5 +1,7 @@
 export {
   type McpAccessMode,
+  type McpEndpoint,
+  mcpEndpointAccessMode,
   mostRestrictiveMcpAccessMode,
   parseMcpAccessMode,
 } from './access-mode';

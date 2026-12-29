@@ -1,4 +1,3 @@
-import { AiActionType } from '@api/endpoints/ai-actions/dto/ai-action.dto';
 import { PersistedVideoGenerationException } from '@api/helpers/exceptions/persisted-video-generation/persisted-video-generation.exception';
 import { AgentGenerationScopeService } from '@api/services/agent-orchestrator/tools/agent-generation-scope.service';
 import { AgentMediaAssetGenerationService } from '@api/services/agent-orchestrator/tools/agent-media-asset-generation.service';
@@ -7,10 +6,13 @@ import { AgentMediaGenerationToolHandler } from '@api/services/agent-orchestrato
 import { AgentMediaTextGenerationService } from '@api/services/agent-orchestrator/tools/agent-media-text-generation.service';
 import { AgentMediaTransformService } from '@api/services/agent-orchestrator/tools/agent-media-transform.service';
 import { AgentMediaTurboRunService } from '@api/services/agent-orchestrator/tools/agent-media-turbo-run.service';
+import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
+import { AgentWritingModelService } from '@api/services/agent-orchestrator/tools/agent-writing-model.service';
+import { testConversationModelChoice } from '@api/services/router/conversation-model-choice.fixture';
 import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
 import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
 import { getToolByName } from '@genfeedai/actions';
-import { AgentGenerationMode } from '@genfeedai/contracts';
+import { AgentGenerationMode, AiActionType } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import { HttpException, HttpStatus } from '@nestjs/common';
@@ -95,7 +97,10 @@ function createHandler(scope?: AgentGenerationScopeService) {
           status: 'none',
         }),
       } as never,
-      testTextTaskModel(),
+      new AgentWritingModelService(
+        testConversationModelChoice(),
+        testTextTaskModel(),
+      ),
     ),
     assetGeneration,
     new AgentMediaTurboRunService(
@@ -116,6 +121,7 @@ function createHandler(scope?: AgentGenerationScopeService) {
       refusal: vi.fn().mockResolvedValue(null),
       record: vi.fn().mockResolvedValue(undefined),
     } as never,
+    { refusal: async () => null } as never,
     { isAvailable: async () => true } as never,
   );
 
@@ -167,7 +173,9 @@ describe('FLUX generation source admission', () => {
       handles: ['character'],
       personasService: {
         resolveCharacterHandles: async () => ({
-          resolvedIngredientIds: ['character-image'],
+          characters: [
+            { handle: 'character', ingredientIds: ['character-image'] },
+          ],
           unresolvedHandles: [],
         }),
       },
@@ -185,7 +193,7 @@ describe('FLUX generation source admission', () => {
       handles: ['character'],
       personasService: {
         resolveCharacterHandles: async () => ({
-          resolvedIngredientIds: [references[0]],
+          characters: [{ handle: 'character', ingredientIds: [references[0]] }],
           unresolvedHandles: [],
         }),
       },
@@ -204,7 +212,7 @@ describe('FLUX generation source admission', () => {
       handles: ['anna'],
       personasService: {
         resolveCharacterHandles: async () => ({
-          resolvedIngredientIds: characterImages,
+          characters: [{ handle: 'anna', ingredientIds: characterImages }],
           unresolvedHandles: [],
         }),
       },
@@ -218,38 +226,133 @@ describe('FLUX generation source admission', () => {
 });
 
 describe('character references across handles', () => {
-  it('keeps earlier handles first and caps the flat list by the model limit', async () => {
+  const pictures = (name: string, count: number) =>
+    Array.from({ length: count }, (_, index) => `${name}-${index}`);
+  const personasService = (characters: Record<string, number>) => ({
+    resolveCharacterHandles: async () => ({
+      characters: Object.entries(characters).map(([handle, count]) => ({
+        handle,
+        ingredientIds: pictures(handle, count),
+      })),
+      unresolvedHandles: [],
+    }),
+  });
+
+  it('never lets a character with many pictures push out the next one', async () => {
     const result = await resolveGenerationReferences({
       ctx: context,
       handles: ['anna', 'bob'],
-      personasService: {
+      personasService: personasService({ anna: 14, bob: 2 }),
+    });
+    expect(result.references).toEqual([
+      ...pictures('anna', 6),
+      ...pictures('bob', 2),
+    ]);
+    expect(result.notices).toEqual([
+      'The model takes 8 reference images here, so 6 of 14 pictures of @anna were sent.',
+    ]);
+  });
+
+  it('says nothing when every picture fits', async () => {
+    const result = await resolveGenerationReferences({
+      ctx: context,
+      handles: ['anna', 'bob'],
+      personasService: personasService({ anna: 3, bob: 2 }),
+    });
+    expect(result.references).toEqual([
+      ...pictures('anna', 3),
+      ...pictures('bob', 2),
+    ]);
+    expect(result.notices).toEqual([]);
+  });
+
+  it('reports the caller images a one-image model has no room for', async () => {
+    const result = await resolveGenerationReferences({
+      ctx: context,
+      explicitReferences: ['product'],
+      handles: ['anna'],
+      modelKey: MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_KONTEXT_PRO,
+      personasService: personasService({ anna: 2 }),
+    });
+    expect(result.references).toEqual(['anna-0']);
+    expect(result.notices).toEqual([
+      'The model takes 1 reference image here, so 1 of 2 pictures of @anna was sent.',
+      'The model takes 1 reference image here, so 1 of your other reference images was not sent.',
+    ]);
+  });
+});
+
+describe('character pictures of a generated video', () => {
+  function createService(
+    savedModel: string | undefined,
+    { pictureCount }: { pictureCount: number },
+  ) {
+    const generateVideo = vi.fn(async (_input: unknown) => ({
+      id: 'video-1',
+      status: 'processing',
+    }));
+    const service = new AgentMediaAssetGenerationService(
+      { error: vi.fn(), warn: vi.fn() } as never,
+      { ingredientsEndpoint: 'https://cdn.example.com/ingredients' } as never,
+      { generateVideo } as never,
+      {
+        checkOnboardingStatus: async () => ({ nextActions: [] }),
+        completeJourneyMission: async () => undefined,
+      } as never,
+      { findOne: async () => ({ id: context.brandId }) } as never,
+      testMediaTaskModel({ 'image-to-video': savedModel, video: savedModel }),
+      undefined,
+      {
         resolveCharacterHandles: async () => ({
-          resolvedIngredientIds: [
-            'anna-0',
-            'anna-1',
-            'anna-2',
-            'anna-3',
-            'anna-4',
-            'anna-5',
-            'bob-0',
-            'bob-1',
-            'bob-2',
+          characters: [
+            {
+              handle: 'anna',
+              ingredientIds: Array.from(
+                { length: pictureCount },
+                (_, index) => `anna-${index}`,
+              ),
+            },
           ],
           unresolvedHandles: [],
         }),
-      },
-    });
-    expect(result.error).toBeUndefined();
-    expect(result.references).toEqual([
+      } as never,
+    );
+    return { generateVideo, service };
+  }
+
+  it('says which pictures the saved default model had no room for', async () => {
+    const { generateVideo, service } = createService(
+      MODEL_KEYS.REPLICATE_MINIMAX_HAILUO_2_3,
+      { pictureCount: 3 },
+    );
+
+    const result = await service.generateVideo(
+      { characterHandles: ['anna'], prompt: 'Anna waves' },
+      context,
+    );
+
+    expect(result.success).toBe(true);
+    expect(result.data?.notice).toBe(
+      'The model takes 1 reference image here, so 1 of 3 pictures of @anna was sent.',
+    );
+    expect(JSON.stringify(generateVideo.mock.calls[0]?.[0])).toContain(
       'anna-0',
+    );
+    expect(JSON.stringify(generateVideo.mock.calls[0]?.[0])).not.toContain(
       'anna-1',
-      'anna-2',
-      'anna-3',
-      'anna-4',
-      'anna-5',
-      'bob-0',
-      'bob-1',
-    ]);
+    );
+  });
+
+  it('adds no notice when every picture was sent', async () => {
+    const { service } = createService(undefined, { pictureCount: 1 });
+
+    const result = await service.generateVideo(
+      { characterHandles: ['anna'], prompt: 'Anna waves' },
+      context,
+    );
+
+    expect(result.success).toBe(true);
+    expect(result.data).not.toHaveProperty('notice');
   });
 });
 
@@ -279,6 +382,7 @@ describe('AgentMediaGenerationToolHandler ownership', () => {
         refusal: vi.fn().mockResolvedValue(null),
         record: vi.fn().mockResolvedValue(undefined),
       } as never,
+      { refusal: async () => null } as never,
       { isAvailable: async () => true } as never,
     );
     const params = { prompt: 'A launch visual' };
@@ -346,6 +450,7 @@ describe('AgentMediaGenerationToolHandler generateAsIdentity script', () => {
         refusal: vi.fn().mockResolvedValue(null),
         record: vi.fn().mockResolvedValue(undefined),
       } as never,
+      { refusal: async () => null } as never,
       { isAvailable: async () => true } as never,
     );
     return { assetGeneration, handler, textGeneration };
@@ -606,6 +711,7 @@ describe('AgentMediaGenerationToolHandler generate', () => {
         refusal: vi.fn().mockResolvedValue(null),
         record: vi.fn().mockResolvedValue(undefined),
       } as never,
+      { refusal: async () => null } as never,
       { isAvailable: async () => isCodedMotionAvailable } as never,
     );
     return { assetGeneration, handler, result };
@@ -1639,6 +1745,39 @@ describe('AgentMediaGenerationToolHandler generateImage', () => {
     expect(body).not.toHaveProperty('autoSelectModel');
   });
 
+  it('runs an approved video at the resolution it was priced at', async () => {
+    const { gateway, handler } = createHandler();
+    gateway.generateVideo.mockResolvedValue({
+      data: { attributes: { status: 'PROCESSING' }, id: 'ingredient-pinned' },
+    });
+    const approvedGenerationQuote = {
+      billingMode: 'credits' as const,
+      maximumCredits: 315,
+      model: 'alibaba/wan-3',
+      pricingHash: 'hash',
+      provider: 'replicate',
+      quantities: { selectors: { resolution: '720p' } },
+      unitCredits: 315,
+    };
+
+    for (const resolution of [undefined, '1080p']) {
+      await handler.generate(
+        { type: 'video', prompt: 'A long walk', duration: 30, resolution },
+        { ...context, approvedGenerationQuote },
+      );
+    }
+
+    expect(
+      gateway.generateVideo.mock.calls.map(([{ body }]) => [
+        body.model,
+        body.resolution,
+      ]),
+    ).toEqual([
+      ['alibaba/wan-3', '720p'],
+      ['alibaba/wan-3', '1080p'],
+    ]);
+  });
+
   it('does not claim success with a blank preview when generation errors', async () => {
     const { gateway, handler } = createHandler();
     gateway.generateImage.mockRejectedValue(
@@ -1946,6 +2085,28 @@ describe('AgentMediaGenerationToolHandler generateVideo', () => {
     });
   });
 
+  it('reports a job the provider refused as failed, not as processing', async () => {
+    const { gateway, handler } = createHandler();
+    gateway.generateVideo.mockRejectedValue(
+      PersistedVideoGenerationException.from(
+        new Error('refused'),
+        ['video-created'],
+        true,
+      ),
+    );
+
+    const result = await handler.generate(
+      { type: 'video', prompt: 'red apple' },
+      context,
+    );
+
+    expect(result.data).toMatchObject({
+      id: 'video-created',
+      status: 'failed',
+    });
+    expect(result.error).not.toContain('may still finish');
+  });
+
   it('keeps the plain error when no job was created', async () => {
     const { gateway, handler } = createHandler();
     gateway.generateVideo.mockRejectedValue(
@@ -2084,6 +2245,37 @@ describe('AgentMediaGenerationToolHandler generateVideo', () => {
     });
   });
 
+  it('routes an Auto video on the balanced priority Studio uses', async () => {
+    const { gateway, handler } = createHandler();
+    gateway.generateVideo.mockResolvedValue({
+      data: {
+        attributes: { cdnUrl: 'https://cdn.example.com/clip.mp4' },
+        id: 'video-1',
+      },
+    });
+    const prioritizeFor = async (ctx: ToolExecutionContext) => {
+      await handler.generate({ prompt: 'red apple', type: 'video' }, ctx);
+      return gateway.generateVideo.mock.lastCall?.[0].body.prioritize;
+    };
+
+    // A saved account priority is QUALITY by default; chat no longer reads it.
+    expect(
+      await prioritizeFor({
+        ...context,
+        generationPriority: 'quality',
+      } as ToolExecutionContext),
+    ).toBe('balanced');
+    expect(
+      await prioritizeFor({ ...context, isBestQualityRequested: true }),
+    ).toBe('quality');
+    expect(
+      await prioritizeFor({
+        ...context,
+        generationSettings: { aspectRatio: '16:9', prioritize: 'cost' },
+      } as ToolExecutionContext),
+    ).toBe('cost');
+  });
+
   it('sends an explicit music model instead of auto-selecting one', async () => {
     const { gateway, handler } = createHandler();
     gateway.generateMusic.mockResolvedValue({
@@ -2110,6 +2302,7 @@ describe('AgentMediaGenerationToolHandler generateVideo', () => {
       {
         type: 'video',
         endFrame: 'end-frame-1',
+        aspectRatio: '21:9',
         model: 'minimax/h3',
         prompt: 'Continue the movement',
         references: ['image-reference-1'],
@@ -2122,6 +2315,7 @@ describe('AgentMediaGenerationToolHandler generateVideo', () => {
     expect(gateway.generateVideo).toHaveBeenCalledWith({
       body: expect.objectContaining({
         endFrame: 'end-frame-1',
+        aspectRatio: '21:9',
         model: 'minimax/h3',
         references: ['image-reference-1'],
         resolution: '2K',
@@ -2225,6 +2419,22 @@ describe('AgentMediaGenerationToolHandler generateVideo', () => {
   });
 });
 
+describe('AgentMediaGenerationToolHandler API key brand limit', () => {
+  it('reaches the image gateway with the limit of the calling key', async () => {
+    const { gateway, handler } = createHandler();
+    gateway.reframeImage.mockResolvedValue({ data: { id: 'image-2' } });
+
+    await handler.transformMedia(
+      { aspectRatio: '9:16', imageId: 'image-1', operation: 'reframe' },
+      { ...context, apiKeyContext: { allowedBrandIds: ['brand-2'] } } as never,
+    );
+
+    expect(gateway.reframeImage.mock.calls[0]?.[0].principal).toMatchObject({
+      allowedBrandIds: ['brand-2'],
+    });
+  });
+});
+
 describe('AgentMediaGenerationToolHandler direct asset families', () => {
   it.each([
     {
@@ -2263,7 +2473,11 @@ describe('AgentMediaGenerationToolHandler direct asset families', () => {
       },
       result: {
         data: { id: 'image-upscaled-1', kind: 'image' },
-        preview: { images: ['https://cdn.example.com/upscaled.png'] },
+        preview: {
+          assetId: 'image-upscaled-1',
+          assetKind: 'image',
+          images: ['https://cdn.example.com/upscaled.png'],
+        },
       },
     },
     {
@@ -2281,7 +2495,11 @@ describe('AgentMediaGenerationToolHandler direct asset families', () => {
       },
       result: {
         data: { id: 'music-1', kind: 'music' },
-        preview: { audio: ['https://cdn.example.com/music.mp3'] },
+        preview: {
+          assetId: 'music-1',
+          assetKind: 'music',
+          audio: ['https://cdn.example.com/music.mp3'],
+        },
       },
     },
     {
@@ -2378,6 +2596,7 @@ describe('AgentMediaGenerationToolHandler generateTurboContent (#2696)', () => {
         refusal: vi.fn().mockResolvedValue(null),
         record: vi.fn().mockResolvedValue(undefined),
       } as never,
+      { refusal: async () => null } as never,
       { isAvailable: async () => true } as never,
     );
 
@@ -2653,6 +2872,7 @@ describe('AgentMediaGenerationToolHandler generateTurboContent (#2696)', () => {
         refusal: vi.fn().mockResolvedValue(null),
         record: vi.fn().mockResolvedValue(undefined),
       } as never,
+      { refusal: async () => null } as never,
       { isAvailable: async () => true } as never,
     );
 
@@ -2679,7 +2899,9 @@ describe('AgentMediaGenerationToolHandler generateTurboContent (#2696)', () => {
 
   it('resolves a credential handle within the caller organization before creating the batch', async () => {
     const credentialsService = {
-      findByHandle: vi.fn().mockResolvedValue({ brandId: 'brand-from-handle' }),
+      findConnectedByHandle: vi
+        .fn()
+        .mockResolvedValue([{ brandId: 'brand-from-handle' }]),
     };
     const turboRunService = {
       cancelTurboRun: vi.fn(),
@@ -2709,6 +2931,7 @@ describe('AgentMediaGenerationToolHandler generateTurboContent (#2696)', () => {
         refusal: vi.fn().mockResolvedValue(null),
         record: vi.fn().mockResolvedValue(undefined),
       } as never,
+      { refusal: async () => null } as never,
       { isAvailable: async () => true } as never,
     );
 
@@ -2717,7 +2940,7 @@ describe('AgentMediaGenerationToolHandler generateTurboContent (#2696)', () => {
       { ...context, brandId: undefined },
     );
 
-    expect(credentialsService.findByHandle).toHaveBeenCalledWith(
+    expect(credentialsService.findConnectedByHandle).toHaveBeenCalledWith(
       '@creator',
       'organization-1',
     );
@@ -2742,7 +2965,9 @@ describe('AgentMediaGenerationToolHandler generateTurboContent (#2696)', () => {
       } as never,
       { queueTurboRun: vi.fn().mockResolvedValue('job-selected-1') } as never,
       { cancelTurboRun: vi.fn(), createTurboRun } as never,
-      { findByHandle: vi.fn().mockResolvedValue({ brandId: null }) } as never,
+      {
+        findConnectedByHandle: vi.fn().mockResolvedValue([{ brandId: null }]),
+      } as never,
       { deductCreditsFromOrganization: vi.fn() } as never,
       { recordUpfrontCharge: vi.fn() } as never,
     );
@@ -3029,7 +3254,7 @@ describe('AgentMediaGenerationToolHandler video piece gate', () => {
     userId: 'user-1',
   } as never;
 
-  function buildGated(refusal: unknown) {
+  function buildGated(refusal: unknown, lengthRefusal: unknown = null) {
     const generateVideo = vi
       .fn()
       .mockResolvedValue({ creditsUsed: 0, data: {}, success: true });
@@ -3046,6 +3271,7 @@ describe('AgentMediaGenerationToolHandler video piece gate', () => {
       {} as never,
       {} as never,
       gate as never,
+      { refusal: async () => lengthRefusal } as never,
       { isAvailable: async () => true } as never,
     );
     return { gate, generateImage, generateVideo, handler };
@@ -3061,6 +3287,20 @@ describe('AgentMediaGenerationToolHandler video piece gate', () => {
     );
 
     expect(result).toBe(refusal);
+    expect(generateVideo).not.toHaveBeenCalled();
+    expect(gate.record).not.toHaveBeenCalled();
+  });
+
+  it('refuses a clip longer than any model makes before it is generated', async () => {
+    const tooLong = { creditsUsed: 0, error: 'too long', success: false };
+    const { gate, generateVideo, handler } = buildGated(null, tooLong);
+
+    const result = await handler.generate(
+      { duration: 60, prompt: 'a film', type: 'video' },
+      context,
+    );
+
+    expect(result).toBe(tooLong);
     expect(generateVideo).not.toHaveBeenCalled();
     expect(gate.record).not.toHaveBeenCalled();
   });

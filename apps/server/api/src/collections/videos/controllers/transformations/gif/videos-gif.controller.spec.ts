@@ -1,5 +1,6 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import type { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
+import { isRowInFilter } from '@api-test/fixtures/brand-limited-lookup.fixture';
 import { HttpStatus } from '@nestjs/common';
 import type { Request } from 'express';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -84,7 +85,7 @@ describe('VideosGifController', () => {
   let grants: Map<string, string>;
   let jobs: Map<string, GifJob>;
   let metadata: Map<string, Row>;
-  let uploads: Map<string, string>;
+  let uploads: Map<string, { discardAfterUpload?: boolean; path: string }>;
   let videos: Row[];
   let controller: VideosGifController;
 
@@ -138,9 +139,9 @@ describe('VideosGifController', () => {
       uploadToS3: async (
         key: string,
         folder: string,
-        file: { path: string },
+        file: { discardAfterUpload?: boolean; path: string },
       ) => {
-        uploads.set(`${folder}/${key}`, file.path);
+        uploads.set(`${folder}/${key}`, file);
         const s3Key = `ingredients/${folder}/${key}.gif`;
         return {
           height: 270,
@@ -181,9 +182,7 @@ describe('VideosGifController', () => {
     } as unknown as SharedService;
     const videosService = {
       findOne: async (where: Row) =>
-        videos.find((row) =>
-          Object.entries(where).every(([key, value]) => row[key] === value),
-        ) ?? null,
+        videos.find((row) => isRowInFilter(row, where)) ?? null,
     } as unknown as VideosService;
     const authorizedUrls = {
       issueServerPublish: async (_organizationId: string, ids: string[]) =>
@@ -254,7 +253,18 @@ describe('VideosGifController', () => {
     });
     await settle();
 
-    expect(uploads).toEqual(new Map([['gifs/gif-1', '/tmp/video-1.gif']]));
+    expect(uploads).toEqual(
+      new Map([
+        [
+          'gifs/gif-1',
+          {
+            discardAfterUpload: true,
+            path: '/tmp/video-1.gif',
+            type: 'file',
+          },
+        ],
+      ]),
+    );
     expect(gif()).toMatchObject({
       s3Key: 'ingredients/gifs/gif-1.gif',
       status: IngredientStatus.GENERATED,
@@ -338,5 +348,23 @@ describe('VideosGifController', () => {
     );
     expect(jobs.size).toBe(0);
     expect(ingredients).toEqual([]);
+  });
+
+  it('keeps a key limited to some brands on videos of those brands', async () => {
+    await expect(
+      controller.createGif(
+        req,
+        { ...user, allowedBrandIds: ['brand-user'] },
+        'video-1',
+      ),
+    ).rejects.toMatchObject({ status: HttpStatus.NOT_FOUND });
+    expect(jobs.size).toBe(0);
+
+    await controller.createGif(
+      req,
+      { ...user, allowedBrandIds: ['brand-video'] },
+      'video-1',
+    );
+    expect(jobs.size).toBe(1);
   });
 });

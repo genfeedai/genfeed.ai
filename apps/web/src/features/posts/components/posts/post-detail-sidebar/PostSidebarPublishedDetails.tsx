@@ -13,6 +13,8 @@ export interface PostSidebarPublishedDetailsProps {
   category: string | undefined;
   /** A draft on the provider is not public, so no profile can list it yet. */
   isProviderDraft: boolean;
+  /** Its network no longer has it, so no public page lists it either. */
+  isRemovedFromPlatform: boolean;
   /** Where the post came from, when a workflow made it. */
   sourceName?: string;
   published: PostSidebarPublishedPage;
@@ -29,6 +31,7 @@ export default function PostSidebarPublishedDetails({
   platform,
   category,
   isProviderDraft,
+  isRemovedFromPlatform,
   sourceName,
   published,
   children,
@@ -67,7 +70,7 @@ export default function PostSidebarPublishedDetails({
           ) : null}
         </dl>
       </InspectorSection>
-      {isProviderDraft ? null : (
+      {isProviderDraft || isRemovedFromPlatform ? null : (
         <InspectorSection
           isDefaultOpen
           testId="inspector-profile"

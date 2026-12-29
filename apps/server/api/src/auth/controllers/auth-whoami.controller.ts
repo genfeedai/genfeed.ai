@@ -3,7 +3,9 @@ import { MembersService } from '@api/collections/members/services/members.servic
 import type { IRequestContext } from '@api/common/interfaces/request-context.interface';
 import { OrganizationModuleAccessService } from '@api/common/organization-modules/organization-module-access.service';
 import { McpOperatorAccess } from '@api/endpoints/admin/guards/mcp-operator-access.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { McpIdentity } from '@api/helpers/guards/api-key/mcp-identity.decorator';
+import { UnclaimedAgentAccess } from '@api/helpers/guards/api-key/unclaimed-agent-access.decorator';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { PopulateBuilder } from '@api/shared/utils/populate/populate.util';
 import { hasExplicitApiKeyAdminScope, MemberRole } from '@genfeedai/contracts';
@@ -26,6 +28,7 @@ type AuthWhoamiRequest = {
  *
  * GET /auth/whoami — returns the authenticated user/org context.
  */
+@WithoutBrandLimit('own-account')
 @Controller('auth')
 export class AuthWhoamiController {
   constructor(
@@ -37,6 +40,7 @@ export class AuthWhoamiController {
   // The MCP server resolves every bearer token here, an operator key included.
   @McpIdentity()
   @McpOperatorAccess()
+  @UnclaimedAgentAccess()
   @TenantReadPolicy('owner')
   @Get('whoami')
   async whoami(@Req() req: AuthWhoamiRequest) {

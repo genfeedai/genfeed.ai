@@ -56,6 +56,7 @@ export class IngredientsMovesController {
     return await this.ingredientBrandMoveService.listTargets({
       apiKeyId: user.apiKeyId,
       isApiKey: user.isApiKey,
+      organizationId: user.organizationId,
       scopes: user.scopes,
       userId: user.userId,
     });
@@ -89,7 +90,6 @@ export class IngredientsMovesController {
         userId: user.userId,
       },
       editor: {
-        allowedBrandIds: user.allowedBrandIds,
         brandId: user.brandId,
         userIds: [user.userId, user.id],
       },

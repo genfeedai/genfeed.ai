@@ -1,8 +1,11 @@
 import { ReplyInboundProcessorService } from '@api/services/reply-bot/reply-inbound-processor.service';
 import { REPLY_INGESTION_ACTION_IDS } from '@api/services/reply-bot/reply-ingestion-workflow-definition';
+import { getActionDefinition } from '@genfeedai/actions';
 import { Platform } from '@genfeedai/contracts';
 import type { IReplyIntentClassification } from '@genfeedai/contracts/interfaces';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
+import { compileActionContract } from '@genfeedai/workflows/engine';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const INBOUND_INPUT = {
@@ -17,6 +20,22 @@ const INBOUND_INPUT = {
   receivedAt: new Date().toISOString(),
   source: 'xaa' as const,
 };
+
+const PROVENANCE = {
+  nodeId: 'node',
+  runId: 'run',
+  workflowId: 'workflow',
+  workflowVersionId: 'version',
+};
+
+function contractFor(actionId: string) {
+  const action = getActionDefinition(actionId);
+  if (!action) throw new Error(`Missing action ${actionId}`);
+  return compileActionContract(actionId, {
+    inputSchema: action.inputSchema as Readonly<Record<string, unknown>>,
+    outputSchema: action.outputSchema as Readonly<Record<string, unknown>>,
+  });
+}
 
 describe('ReplyInboundProcessorService workflow boundary', () => {
   const workflowRunner = {
@@ -37,6 +56,7 @@ describe('ReplyInboundProcessorService workflow boundary', () => {
     findResponderOwnerUserId: vi.fn().mockResolvedValue('user-1'),
   };
   const replyIntentClassifierService = { classify: vi.fn() };
+  const credential = { findMany: vi.fn() };
   let service: ReplyInboundProcessorService;
 
   /** The prepare action as the workflow runner would invoke it. */
@@ -56,6 +76,9 @@ describe('ReplyInboundProcessorService workflow boundary', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    credential.findMany.mockResolvedValue([]);
+    // A comment left to a person is never classified; drop its unused answer.
+    replyIntentClassifierService.classify.mockReset();
     processedTweetsService.isProcessed.mockResolvedValue(false);
     botActivitiesService.findIntentReviewHold.mockResolvedValue(null);
     botActivitiesService.create.mockResolvedValue({ id: 'activity-1' });
@@ -67,10 +90,66 @@ describe('ReplyInboundProcessorService workflow boundary', () => {
       workflowRunner as never,
       workflowQueue as never,
       replyIntentClassifierService as never,
+      asPrismaService({ credential }),
     );
   });
 
+  it('leaves a comment by another brand of the organization to a person', async () => {
+    credential.findMany.mockResolvedValue([{ externalHandle: '@Viewer' }]);
+    const preparation = await prepareInbound({
+      confidence: 0.95,
+      intent: 'question',
+      isAutoSkip: false,
+      isNeedsReview: false,
+      source: 'decision',
+    });
+
+    expect(preparation).toMatchObject({
+      items: [],
+      outcome: { skipped: true, success: true },
+    });
+    // Processed comments leave the inbox, where a person can still answer it.
+    expect(processedTweetsService.markAsProcessed).not.toHaveBeenCalled();
+  });
+
+  it('prepares no reply when the account lookup fails', async () => {
+    credential.findMany.mockRejectedValue(new Error('no database'));
+
+    await expect(
+      prepareInbound({
+        confidence: 0.95,
+        intent: 'question',
+        isAutoSkip: false,
+        isNeedsReview: false,
+        source: 'decision',
+      }),
+    ).rejects.toThrow('no database');
+    expect(processedTweetsService.markAsProcessed).not.toHaveBeenCalled();
+  });
+
   describe('confidence gate', () => {
+    it('prepares an auto-reply the send workflow accepts', async () => {
+      const preparation = await prepareInbound({
+        confidence: 0.95,
+        intent: 'question',
+        isAutoSkip: false,
+        isNeedsReview: false,
+        source: 'decision',
+      });
+      const [request] = preparation.items as unknown[];
+
+      contractFor(REPLY_INGESTION_ACTION_IDS.PREPARE_INBOUND).validateOutput(
+        preparation,
+        PROVENANCE,
+      );
+      expect(() =>
+        contractFor('author-reply.resolve-intent').validateInput(
+          { request },
+          PROVENANCE,
+        ),
+      ).not.toThrow();
+    });
+
     it('auto-replies on a confident non-skip intent', async () => {
       const preparation = await prepareInbound({
         confidence: 0.95,

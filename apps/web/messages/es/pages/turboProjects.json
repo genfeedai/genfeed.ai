@@ -24,8 +24,8 @@
   "stepsLabel": "Pasos del proyecto",
   "ideasDescription": "Describe un tema, genera ideas y conviértelas en contenido.",
   "workflowDescription": "Ejecuta un flujo de trabajo guardado para cada imagen o vídeo que añadas.",
-  "workflowDisabled": "Activa la Automatización en los ajustes de la organización para usar flujos de trabajo guardados. Se necesita una suscripción de pago para ejecutarlos.",
-  "manageModules": "Módulos de la organización",
+  "workflowDisabled": "Activa la Automatización en la página Aplicaciones para usar flujos de trabajo guardados. Se necesita una suscripción de pago para ejecutarlos.",
+  "manageModules": "Aplicaciones de la organización",
   "ideasDisabled": "Los proyectos de ideas no están disponibles ahora mismo.",
   "workflow": "Flujo de trabajo",
   "chooseWorkflow": "Elegir un flujo de trabajo",
@@ -80,8 +80,7 @@
   "getQuote": "Revisar el coste de generación",
   "startWorkflow": "Iniciar el proyecto de flujo de trabajo",
   "quote": "Presupuesto de generación",
-  "quoteTotal": "{credits} créditos por {count} elementos. Solo se cobra el resultado utilizable.",
-  "credits": "créditos",
+  "quoteTotal": "{count} elementos. Solo se cobra el resultado utilizable.",
   "byok": "(tu clave de proveedor)",
   "quoteExpiry": "El presupuesto caduca el {date}",
   "acceptQuote": "Aceptar el presupuesto y generar",
@@ -109,5 +108,7 @@
     "needsBrandApproval": "Aprueba el kit de marca para que tu agente pueda redactar puntos de partida para esta marca."
   },
   "search": "Buscar proyectos de Turbo",
-  "emptySearch": "Ningún proyecto de Turbo coincide con tu búsqueda."
+  "emptySearch": "Ningún proyecto de Turbo coincide con tu búsqueda.",
+  "otherBrand": "Este proyecto pertenece a otra marca.",
+  "projectLoadFailed": "No se pudo cargar el proyecto."
 }

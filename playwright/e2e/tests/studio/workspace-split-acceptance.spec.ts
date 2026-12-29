@@ -8,7 +8,7 @@ import { renderCounterScript } from '../../../../scripts/acceptance/studio-works
 import { createAuthenticatedPage } from '../../fixtures/auth.fixture';
 import { installWorkspaceSplitFixture } from '../../fixtures/studio-workspace-split.fixture';
 import { brandPath } from '../../utils/app-chrome';
-import { selectAdvancedModel } from '../../utils/generation-setup';
+import { pickSpecificModel } from '../../utils/generation-setup';
 
 // Opt-in evidence setup; ordinary CI does not capture or replace baselines.
 // biome-ignore lint/suspicious/noUndeclaredEnvVars: direct evidence runner, never a cached Turbo task
@@ -82,7 +82,7 @@ for (const width of [375, 1440]) {
       .getByTestId('studio-playground-prompt')
       .getByRole('textbox');
     await expect(editor).toBeVisible();
-    await selectAdvancedModel(page, 'FLUX.3');
+    await pickSpecificModel(page, 'FLUX.3');
     await page.keyboard.press('Escape');
     await expect(
       page.getByTestId('studio-asset-workspace-split-existing'),

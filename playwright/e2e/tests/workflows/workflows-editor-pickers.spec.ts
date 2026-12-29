@@ -69,7 +69,7 @@ test.describe('Workflow editor pickers', () => {
   test('picks an image model from the catalog without exposing providers', async ({
     authenticatedPage,
   }) => {
-    const inspector = authenticatedPage.getByTestId('context-sidebar');
+    const inspector = authenticatedPage.getByTestId('side-panel-details');
     await inspector.getByRole('button', { name: /^Model/ }).click();
 
     const dialog = authenticatedPage.getByRole('dialog', {
@@ -91,7 +91,7 @@ test.describe('Workflow editor pickers', () => {
   test('fills the prompt from an earlier prompt', async ({
     authenticatedPage,
   }) => {
-    const inspector = authenticatedPage.getByTestId('context-sidebar');
+    const inspector = authenticatedPage.getByTestId('side-panel-details');
     await inspector
       .getByRole('button', { name: 'Use a recent prompt' })
       .click();

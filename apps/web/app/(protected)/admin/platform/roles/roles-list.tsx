@@ -38,6 +38,7 @@ export default function RolesList() {
   const currentPage = Number(useSearchParams().get('page')) || 1;
   const searchT = useTranslations('common.adminSearch');
   const translate = useTranslations('pages.adminPlatform.roles');
+  const translateTotal = useTranslations('ui.listTotals');
   const { search, setSearch } = useAdminSearchParam();
   const getRolesService = useAuthedService((token: string) =>
     RolesService.getInstance(token),
@@ -213,7 +214,9 @@ export default function RolesList() {
         <div className="mt-4">
           <AutoPagination
             showTotal
-            totalLabel={translate('totalLabel')}
+            totalLabel={translateTotal('roles', {
+              count: rolesQuery.data?.totals.totalDocs ?? 0,
+            })}
             totals={rolesQuery.data?.totals ?? EMPTY_PAGE_TOTALS}
           />
         </div>

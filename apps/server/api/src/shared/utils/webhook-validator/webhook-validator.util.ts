@@ -1,17 +1,24 @@
-import { Agent as HttpsAgent } from 'node:https';
+import type { Agent as HttpsAgent } from 'node:https';
 import {
-  DestinationGuardError,
-  resolveSafeDestination,
-} from '@libs/security/destination-guard';
+  assertSafeWebhookEndpoint,
+  createPinnedWebhookAgent,
+  type ValidatedWebhookEndpoint,
+  WebhookEndpointValidationError,
+} from '@api/services/webhook-client/webhook-endpoint.validator';
 import { BadRequestException } from '@nestjs/common';
 
 const LINE_BREAK_CHAR_PATTERN = /[\r\n]/;
 
+const REFUSED_DESTINATION_MESSAGE =
+  'webhookUrl must target a public address without credentials; private or reserved IP addresses are not permitted';
+
 /**
- * SSRF-safe URL validation for user-supplied webhook URLs.
+ * HTTPS-only form of the webhook endpoint rule, with HTTP errors for the routes
+ * that accept a user-supplied URL.
  *
  * Blocks:
  *  - Non-HTTPS schemes
+ *  - Embedded credentials
  *  - RFC 1918 private ranges: 10/8, 172.16/12, 192.168/16
  *  - Loopback: 127/8, ::1
  *  - Link-local (AWS metadata): 169.254/16, fe80::/10
@@ -34,12 +41,6 @@ export const BLOCKED_WEBHOOK_HEADERS: ReadonlySet<string> = new Set([
   'forwarded',
 ]);
 
-interface SafeWebhookResolution {
-  address: string;
-  family: 4 | 6;
-  hostname: string;
-}
-
 /**
  * The hostname did not resolve. Distinct from a refused (private or reserved)
  * address so a connect form can say "check the address for typos" instead of
@@ -55,7 +56,7 @@ export class WebhookUrlUnresolvableException extends BadRequestException {
 
 async function resolveSafeWebhookUrl(
   url: string,
-): Promise<SafeWebhookResolution> {
+): Promise<ValidatedWebhookEndpoint> {
   let parsed: URL;
 
   try {
@@ -70,20 +71,15 @@ async function resolveSafeWebhookUrl(
     );
   }
 
+  if (parsed.username || parsed.password) {
+    throw new BadRequestException(REFUSED_DESTINATION_MESSAGE);
+  }
+
   try {
-    const destination = await resolveSafeDestination(parsed, {
-      allowedSchemes: ['https:'],
-    });
-    return {
-      address: destination.address,
-      family: destination.family,
-      hostname: destination.url.hostname,
-    };
+    return await assertSafeWebhookEndpoint(parsed.href);
   } catch (error: unknown) {
-    if (error instanceof DestinationGuardError) {
-      throw new BadRequestException(
-        'webhookUrl must target a public address without credentials; private or reserved IP addresses are not permitted',
-      );
+    if (error instanceof WebhookEndpointValidationError) {
+      throw new BadRequestException(REFUSED_DESTINATION_MESSAGE);
     }
     throw new WebhookUrlUnresolvableException();
   }
@@ -103,28 +99,10 @@ export async function assertSafeWebhookUrl(url: string): Promise<void> {
 export async function createSafeWebhookHttpsAgent(
   url: string,
 ): Promise<HttpsAgent> {
-  const resolution = await resolveSafeWebhookUrl(url);
-
-  return new HttpsAgent({
-    lookup: (hostname, options, callback) => {
-      if (hostname === resolution.hostname) {
-        if (options.all) {
-          callback(null, [
-            { address: resolution.address, family: resolution.family },
-          ]);
-          return;
-        }
-        callback(null, resolution.address, resolution.family);
-        return;
-      }
-
-      callback(
-        new Error('Unsafe webhook redirect hostname rejected'),
-        options.all ? [] : '',
-        4,
-      );
-    },
-  });
+  // The endpoint is https by now, so the pinned agent is an HttpsAgent.
+  return createPinnedWebhookAgent(
+    await resolveSafeWebhookUrl(url),
+  ) as HttpsAgent;
 }
 
 /**

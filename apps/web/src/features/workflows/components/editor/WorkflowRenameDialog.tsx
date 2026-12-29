@@ -26,7 +26,7 @@ export function WorkflowRenameDialog({
   onOpenChange,
   onRename,
 }: WorkflowRenameDialogProps) {
-  const translate = useTranslations('common.automation.workflows.actions');
+  const translate = useTranslations('pages.automation.workflows.actions');
   const currentName = useWorkflowStore(selectWorkflowName);
   const setWorkflowName = useWorkflowStore((state) => state.setWorkflowName);
   const [name, setName] = useState(currentName);
@@ -81,7 +81,6 @@ export function WorkflowRenameDialog({
             <Button
               isDisabled={isRenaming}
               onClick={() => onOpenChange(false)}
-              textTransform="none"
               variant={ButtonVariant.GHOST}
               withWrapper={false}
             >
@@ -90,7 +89,6 @@ export function WorkflowRenameDialog({
             <Button
               isDisabled={!canSave}
               isLoading={isRenaming}
-              textTransform="none"
               type="submit"
               withWrapper={false}
             >

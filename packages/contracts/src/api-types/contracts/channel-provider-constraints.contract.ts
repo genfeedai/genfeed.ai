@@ -7,16 +7,24 @@
 import { CredentialPlatform } from '../..';
 import type { ChannelValidationIssue } from './channel-setting-validation.contract';
 import {
+  INSTAGRAM_REEL_VIDEO_REQUIRED,
+  INSTAGRAM_STORY_MEDIA_REQUIRED,
   validateInstagramAudioSettings,
   validateInstagramTrialReelSetting,
 } from './instagram-publishing.contract';
+import {
+  isYouTubeImagePostAudiencePublic,
+  YOUTUBE_IMAGE_POST_PUBLIC_ONLY,
+} from './scheduler.contract';
 import { validateXArticleTargetSettings } from './x-article-publishing.contract';
 import { validateXQuotedPost } from './x-quote-post.contract';
 
 /** The parts of a validated target that provider rules read. */
 interface ProviderConstraintInput {
+  media?: readonly { kind: string }[];
   publishMode?: string;
   settings?: Record<string, unknown>;
+  visibility?: string;
 }
 
 /**
@@ -38,6 +46,36 @@ export function validateProviderConstraints(
   }
 
   if (platform === CredentialPlatform.INSTAGRAM) {
+    const media = input.media ?? [];
+    const placement = input.settings?.placement;
+    // The shared minimum already reports an empty target.
+    if (
+      media.length &&
+      placement === 'reel' &&
+      !media.some(({ kind }) => kind === 'video' || kind === 'short_video')
+    ) {
+      return [
+        {
+          code: 'channel_target.instagram_reel_video_required',
+          field: 'media',
+          message: INSTAGRAM_REEL_VIDEO_REQUIRED,
+          severity: 'error',
+        },
+      ];
+    }
+    if (
+      placement === 'story' &&
+      (media.length > 1 || media[0]?.kind === 'carousel')
+    ) {
+      return [
+        {
+          code: 'channel_target.instagram_invalid_story_media',
+          field: 'media',
+          message: INSTAGRAM_STORY_MEDIA_REQUIRED,
+          severity: 'error',
+        },
+      ];
+    }
     const audioIssues = validateInstagramAudioSettings(input.settings ?? {});
     if (audioIssues.length > 0) {
       return audioIssues.map((message) => ({
@@ -56,6 +94,26 @@ export function validateProviderConstraints(
         severity: 'error' as const,
       }));
     }
+  }
+
+  if (
+    platform === CredentialPlatform.YOUTUBE &&
+    input.publishMode !== 'draft' &&
+    input.media?.length &&
+    input.media.every(({ kind }) => kind === 'image' || kind === 'carousel') &&
+    !isYouTubeImagePostAudiencePublic(
+      input.visibility,
+      input.settings?.privacyStatus,
+    )
+  ) {
+    return [
+      {
+        code: 'channel_target.youtube_image_post_public_only',
+        field: 'settings.privacyStatus',
+        message: YOUTUBE_IMAGE_POST_PUBLIC_ONLY,
+        severity: 'error',
+      },
+    ];
   }
 
   if (

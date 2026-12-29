@@ -56,10 +56,15 @@ export default function MediaTile({
       <div
         className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/60 to-transparent px-4 pb-4 pt-12 text-white" /* design-system-allow-content-color -- media overlay */
       >
-        <h3 className="line-clamp-2 text-sm font-semibold">{title}</h3>
+        {/* Blurs what is behind the title, as pictures can hold words there. */}
+        <div
+          aria-hidden="true"
+          className="absolute -inset-x-1 -bottom-1 top-0 mask-t-from-75% backdrop-blur-md"
+        />
+        <h3 className="relative line-clamp-2 text-sm font-semibold">{title}</h3>
         {kind ? (
           <p
-            className="mt-1 truncate text-xs text-white/60" /* design-system-allow-content-color -- media overlay */
+            className="relative mt-1 truncate text-xs text-white/60" /* design-system-allow-content-color -- media overlay */
           >
             {kind}
           </p>

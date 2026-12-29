@@ -246,4 +246,17 @@ describe('PersonasService', () => {
     });
     expect(page.items[0].referenceIngredientIds).toEqual([]);
   });
+
+  it('sends a typed character search and leaves a blank one out', async () => {
+    const http = installMockHttp(service);
+    http.get.mockResolvedValue(axiosResponse(collectionDocument([])));
+
+    await service.listCharactersPage({ page: 1, search: ' ben ' });
+    await service.listCharactersPage({ page: 1, search: '  ' });
+
+    expect(http.get.mock.calls.map(([, config]) => config.params)).toEqual([
+      { page: 1, search: 'ben' },
+      { page: 1 },
+    ]);
+  });
 });

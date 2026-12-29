@@ -17,7 +17,9 @@ function createService(
   textTaskModel = testTextTaskModel(),
 ) {
   const harness = {
-    formatBrief: vi.fn((value: { text: string } | null) => value?.text ?? ''),
+    formatBriefWithinBudget: vi.fn(
+      (value: { text: string } | null) => value?.text ?? '',
+    ),
     resolveTextBrief: vi.fn().mockResolvedValue(brief),
   };
   const llm = {

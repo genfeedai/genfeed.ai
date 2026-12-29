@@ -1,3 +1,8 @@
+import {
+  hiddenYoutubePostSql,
+  hiddenYoutubeSql,
+} from '@api/action-origin/youtube-app-only.policy';
+import { assertPostAvailable } from '@api/action-origin/youtube-app-only.records';
 import type { TrackSubscriptionDto } from '@api/collections/subscription-attributions/dto/track-subscription.dto';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { Timeframe } from '@genfeedai/contracts';
@@ -278,6 +283,7 @@ export class SubscriptionAttributionsService
     timeline: Record<string, number>;
     currency: string | null;
   }> {
+    await assertPostAvailable(this.prisma, organizationId, contentId);
     const rows = await this.prisma.$queryRaw<ContentStatsAggregateRow[]>(
       Prisma.sql`
         WITH normalized AS (
@@ -300,6 +306,7 @@ export class SubscriptionAttributionsService
           FROM "subscription_attributions"
           WHERE "organizationId" = ${organizationId}
             AND "sourceContentId" = ${contentId}
+            ${this.hiddenYoutubeFilter(organizationId)}
         )
         SELECT
           breakdown.dimension,
@@ -413,6 +420,7 @@ export class SubscriptionAttributionsService
           FROM "subscription_attributions"
           WHERE "organizationId" = ${params.organizationId}
             AND "sourceContentId" IS NOT NULL
+            ${this.hiddenYoutubeFilter(params.organizationId)}
         )
         SELECT
           normalized.content_id AS "contentId",
@@ -435,6 +443,13 @@ export class SubscriptionAttributionsService
       revenue: row.revenue,
       subscriptions: Number(row.subscriptions),
     }));
+  }
+
+  /** Leaves subscriptions that came from YouTube out for an outside caller. */
+  private hiddenYoutubeFilter(organizationId: string): Prisma.Sql {
+    return Prisma.sql`${hiddenYoutubeSql('"channel"')}
+            ${hiddenYoutubeSql(`metadata#>>'{source,platform}'`)}
+            ${hiddenYoutubePostSql('"subscription_attributions"."sourceContentId"', organizationId)}`;
   }
 
   private buildSourceFromDto(

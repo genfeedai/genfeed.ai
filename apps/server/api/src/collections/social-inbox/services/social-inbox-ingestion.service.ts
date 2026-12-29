@@ -1,14 +1,20 @@
 import {
+  type AccountIdentity,
+  sameAccountWhere,
+} from '@api/collections/credentials/utils/same-account.util';
+import {
   OWNED_INBOX_POST_ORDER_BY,
   ownedPublicInboxPostFilter,
-  publicYoutubeInboxPostFilter,
 } from '@api/collections/posts/services/post-publication-capture.filters';
 import type {
   SocialConversationDocument,
   SocialMessage,
   SocialMessageDocument,
 } from '@api/collections/social-inbox/schemas/social-inbox.schema';
-import { queueSocialCommentTrigger } from '@api/collections/social-inbox/services/ingestion/comment-trigger-ingestion';
+import {
+  isByOrganizationAccount,
+  queueSocialCommentTrigger,
+} from '@api/collections/social-inbox/services/ingestion/comment-trigger-ingestion';
 import {
   accountFieldsFromCredential,
   ingestInboundSocialMessage,
@@ -37,6 +43,10 @@ import type {
   YoutubeCommentIngestResult,
 } from '@api/collections/social-inbox/services/social-inbox.types';
 import { SocialInboxProviderError } from '@api/collections/social-inbox/services/social-inbox.types';
+import {
+  type ReceivingAccount,
+  receivedOrOwnReply,
+} from '@api/collections/social-inbox/services/social-inbox-brand-scope.util';
 import { SocialInboxReadStateService } from '@api/collections/social-inbox/services/social-inbox-read-state.service';
 import { SocialInboxRealtimeService } from '@api/collections/social-inbox/services/social-inbox-realtime.service';
 import { ingestOwnedYoutubeComments } from '@api/collections/social-inbox/services/youtube-comment-ingestion';
@@ -55,7 +65,9 @@ import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   Platform,
   SocialConversationType,
+  SocialMessageDirection,
   SocialMessageType,
+  SocialMessageWorkflowTriggerStatus,
 } from '@genfeedai/contracts';
 import { resolveDirectMessageCapability } from '@genfeedai/helpers';
 import { CredentialPlatform as PrismaCredentialPlatform } from '@genfeedai/prisma';
@@ -96,6 +108,8 @@ export class SocialInboxIngestionService {
   ): Promise<SocialMessageDocument> {
     return ingestInboundSocialMessage(input, {
       hasWorkflowQueue: () => Boolean(this.workflowExecutionQueueService),
+      isByOrganizationAccount: (inbound) =>
+        isByOrganizationAccount(inbound, this.prisma),
       prisma: this.prisma,
       queueCommentTrigger: (inbound, message, conversation) =>
         this.queueCommentTrigger(inbound, message, conversation),
@@ -116,21 +130,24 @@ export class SocialInboxIngestionService {
           PrismaCredentialPlatform.YOUTUBE,
           credentialId,
         ),
-      findExistingExternalIds: (organizationId, threadIds, commentIds) =>
+      findExistingExternalIds: (
+        organizationId,
+        account,
+        threadIds,
+        commentIds,
+      ) =>
         this.findExistingExternalIds(
           organizationId,
+          account,
           Platform.YOUTUBE,
           threadIds,
           commentIds,
         ),
-      findOwnedPosts: (organizationId, credential) =>
+      findOwnedPosts: (organizationId, postFilter) =>
         this.prisma.post.findMany({
           orderBy: OWNED_INBOX_POST_ORDER_BY,
           take: 20,
-          where: scopedWhere(
-            organizationId,
-            publicYoutubeInboxPostFilter(credential),
-          ),
+          where: scopedWhere(organizationId, postFilter),
         }),
       ingestSyncedMessage: (input, knownMessage, knownConversation) =>
         this.ingestSyncedMessage(input, knownMessage, knownConversation),
@@ -184,11 +201,7 @@ export class SocialInboxIngestionService {
         take: 20,
         where: scopedWhere(
           scope.organizationId,
-          ownedPublicInboxPostFilter(
-            Platform.INSTAGRAM,
-            credential.id,
-            credential.brandId,
-          ),
+          ownedPublicInboxPostFilter(Platform.INSTAGRAM, credential),
         ),
       });
 
@@ -228,6 +241,7 @@ export class SocialInboxIngestionService {
 
         const existing = await this.findExistingExternalIds(
           scope.organizationId,
+          { brandId: post.brandId, externalId: credential.externalId },
           Platform.INSTAGRAM,
           comments.map((comment) => comment.threadId),
           comments.map((comment) => comment.commentId),
@@ -327,6 +341,7 @@ export class SocialInboxIngestionService {
 
       const existing = await this.findExistingExternalIds(
         scope.organizationId,
+        credential,
         Platform.INSTAGRAM,
         threads.map((thread) => thread.conversationId),
         threads.flatMap((thread) =>
@@ -433,7 +448,7 @@ export class SocialInboxIngestionService {
       }
 
       const mentionCursor = await this.findLatestExternalMessageId({
-        credentialId: credential.id,
+        credential,
         messageType: SocialMessageType.COMMENT,
         organizationId: scope.organizationId,
         platform: Platform.TWITTER,
@@ -490,13 +505,13 @@ export class SocialInboxIngestionService {
         take: 20,
         where: scopedWhere(
           scope.organizationId,
-          ownedPublicInboxPostFilter(Platform.TWITTER, credential.id, brandId),
+          ownedPublicInboxPostFilter(Platform.TWITTER, credential),
         ),
       });
 
       for (const post of posts) {
         const replyCursor = await this.findLatestExternalMessageId({
-          credentialId: credential.id,
+          credential,
           messageType: SocialMessageType.COMMENT,
           organizationId: scope.organizationId,
           platform: Platform.TWITTER,
@@ -706,11 +721,11 @@ export class SocialInboxIngestionService {
 
   private linkedInPorts() {
     return {
-      countExistingMessages: (query: {
+      countReceivedMessages: (query: {
         organizationId: string;
         platform: string;
         postId: string;
-      }) => this.countExistingMessages(query),
+      }) => this.countReceivedMessages(query),
       findConnectedCredentials: (
         inboxScope: SocialInboxScope,
         platform: PrismaCredentialPlatform,
@@ -741,10 +756,12 @@ export class SocialInboxIngestionService {
    * the external ids, replacing the per-item findFirst pair. Org scoping
    * ({ organizationId, isDeleted: false }) is preserved. Returns the rows that
    * already exist keyed by external id so the caller can both count net-new
-   * ingests and skip the per-item lookups for known items entirely.
+   * ingests and skip the per-item lookups for known items entirely. Comments
+   * the brand only observed, and threads outside the inbox, count as new.
    */
   async findExistingExternalIds(
     organizationId: string,
+    account: ReceivingAccount,
     platform: string,
     threadIds: string[],
     commentIds: string[],
@@ -762,13 +779,17 @@ export class SocialInboxIngestionService {
         ? this.prisma.socialConversation.findMany({
             where: scopedWhere(organizationId, {
               externalConversationId: { in: uniqueThreadIds },
+              isInboxVisible: true,
               platform,
             }),
           })
         : Promise.resolve([]),
       uniqueCommentIds.length
         ? this.prisma.socialMessage.findMany({
+            // The last row wins below: the brand's own reply, "outbound".
+            orderBy: { direction: 'asc' },
             where: scopedWhere(organizationId, {
+              ...receivedOrOwnReply(account),
               externalMessageId: { in: uniqueCommentIds },
               platform,
             }),
@@ -808,13 +829,23 @@ export class SocialInboxIngestionService {
     input: InboundSocialMessageInput,
     knownMessage: SocialMessageDocument | undefined,
     knownConversation: SocialConversationDocument | undefined,
-  ): Promise<string> {
+  ): Promise<Pick<SocialMessageDocument, 'conversationId' | 'direction'>> {
+    if (knownMessage?.direction === SocialMessageDirection.OUTBOUND) {
+      return knownMessage;
+    }
     if (knownMessage && knownConversation) {
-      await this.queueCommentTrigger(input, knownMessage, knownConversation);
-      return knownConversation.id;
+      // A queued trigger is settled; anything else is tried again.
+      if (
+        knownMessage.workflowTriggerStatus !==
+          SocialMessageWorkflowTriggerStatus.QUEUED &&
+        !(await isByOrganizationAccount(input, this.prisma))
+      ) {
+        await this.queueCommentTrigger(input, knownMessage, knownConversation);
+      }
+      return knownMessage;
     }
 
-    return (await this.ingestInboundMessage(input)).conversationId;
+    return this.ingestInboundMessage(input);
   }
 
   private async ingestBatch(
@@ -828,24 +859,36 @@ export class SocialInboxIngestionService {
       return;
     }
 
+    // One batch is one account's items.
+    const { accountExternalId, brandId } = items[0].input;
     const existing = await this.findExistingExternalIds(
       organizationId,
+      { brandId, externalId: accountExternalId },
       platform,
       items.map((item) => item.threadId),
       items.map((item) => item.messageId),
     );
 
-    for (const item of items) {
+    // Oldest first. X lists the newest first and the next sync reads on from the
+    // newest stored message, so a failure halfway would lose the older ones.
+    const ordered = [...items].sort(
+      (left, right) =>
+        (left.input.createdAt?.getTime() ?? 0) -
+        (right.input.createdAt?.getTime() ?? 0),
+    );
+    for (const item of ordered) {
       const isNewConversation = !existing.conversationIds.has(item.threadId);
-      const isNewMessage = !existing.messageIds.has(item.messageId);
 
-      const conversationId = await this.ingestSyncedMessage(
+      const { conversationId, direction } = await this.ingestSyncedMessage(
         item.input,
         existing.messagesByExternalId.get(item.messageId),
         existing.conversationsByExternalId.get(item.threadId),
       );
 
-      if (isNewMessage) {
+      // The brand's own reply, recognised only now, is not a new comment: a
+      // sync that reads on until it finds one must not stop at it.
+      if (direction === SocialMessageDirection.OUTBOUND) continue;
+      if (!existing.messageIds.has(item.messageId)) {
         counts.messagesCreated++;
         existing.messageIds.add(item.messageId);
         createdMessages?.push({
@@ -890,7 +933,7 @@ export class SocialInboxIngestionService {
   private async findLatestExternalMessageId(query: {
     organizationId: string;
     platform: string;
-    credentialId: string;
+    credential: AccountIdentity;
     messageType: string;
     postId?: string | null;
   }): Promise<string | undefined> {
@@ -898,7 +941,9 @@ export class SocialInboxIngestionService {
       orderBy: { createdAt: 'desc' },
       select: { externalMessageId: true },
       where: scopedWhere(query.organizationId, {
-        credentialId: query.credentialId,
+        ...sameAccountWhere(query.credential),
+        // A reply the brand wrote says nothing about how far the sync got.
+        direction: SocialMessageDirection.INBOUND,
         messageType: query.messageType,
         platform: query.platform,
         ...(query.postId === undefined ? {} : { postId: query.postId }),
@@ -909,13 +954,15 @@ export class SocialInboxIngestionService {
     return latest?.externalMessageId ?? undefined;
   }
 
-  private async countExistingMessages(query: {
+  /** A reply the brand wrote says nothing about how far the sync got. */
+  private async countReceivedMessages(query: {
     organizationId: string;
     platform: string;
     postId: string;
   }): Promise<number> {
     return this.prisma.socialMessage.count({
       where: scopedWhere(query.organizationId, {
+        direction: SocialMessageDirection.INBOUND,
         platform: query.platform,
         postId: query.postId,
       }),
@@ -933,6 +980,8 @@ export class SocialInboxIngestionService {
         ...(scope.brandId && !credentialId ? { brandId: scope.brandId } : {}),
         isConnected: true,
         platform,
+        // A Facebook login bound to no Page has no inbox to read.
+        ...(platform === 'FACEBOOK' ? { externalId: { not: null } } : {}),
       }),
     });
   }

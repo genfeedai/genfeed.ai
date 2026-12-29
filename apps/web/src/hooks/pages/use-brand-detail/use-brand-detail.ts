@@ -14,6 +14,7 @@ import {
 import {
   APP_ROUTES,
   BRAND_HANDLE_FORMAT_MESSAGE,
+  carryModalParams,
   createBrandAppRoute,
   isValidBrandHandle,
   normalizeBrandHandle,
@@ -34,16 +35,11 @@ import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-serv
 import { useRouteParams } from '@hooks/navigation/use-route-params';
 import { useSocketManager } from '@hooks/utils/use-socket-manager/use-socket-manager';
 import { useQueryClient } from '@tanstack/react-query';
-import {
-  buildSocialConnections,
-  getAccountConnectionStatus,
-} from '@ui/modals/brands/brand/ModalBrand.types';
+import { buildSocialConnections } from '@ui/modals/brands/brand/ModalBrand.types';
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSaveQueue } from '@/hooks/utils/use-save-queue/use-save-queue';
 
-const BRAND_SETTINGS_PATH_PATTERN = /\/~\/settings\/brands\/[^/]+(\/.*)?$/;
-const SETTINGS_PATH_PATTERN = /\/settings(\/.*)?$/;
 const BRAND_ID_PATH_PATTERN = /\/brands\/([^/]+)/;
 const BRAND_PATH_SEGMENT_PATTERN = /\/brands\/[^/]+/;
 
@@ -85,8 +81,7 @@ export function useBrandDetail(): UseBrandDetailReturn {
   const routeBrandParam = Array.isArray(brandParam)
     ? brandParam[0]
     : (brandParam ?? '');
-  // A page with no org in its URL (/settings/help, with the Connectors modal
-  // open over it) has no route brand either, so the selected brand is the
+  // A page with no org in its URL (the Settings window over an account page) has no route brand either, so the selected brand is the
   // scope. A page that does carry an org but no brand stays brandless.
   const hasRouteOrg = typeof params?.orgSlug === 'string' && params.orgSlug;
   const scopedBrandParam =
@@ -161,40 +156,6 @@ export function useBrandDetail(): UseBrandDetailReturn {
   const [generateModalType, setGenerateModalType] = useState<
     'banner' | 'logo' | null
   >(null);
-
-  // use-effect-audit: ignore redirects the route in the router
-  useEffect(() => {
-    const orgSlug = typeof params?.orgSlug === 'string' ? params.orgSlug : '';
-
-    if (!orgSlug || !matchedRouteBrand?.slug || !pathname || !routeBrandParam) {
-      return;
-    }
-
-    const oldRouteMatch = pathname.match(BRAND_SETTINGS_PATH_PATTERN);
-    const canonicalRouteMatch = pathname.match(SETTINGS_PATH_PATTERN);
-    const suffix = oldRouteMatch?.[1] ?? canonicalRouteMatch?.[1] ?? '';
-    // A bare settings root (legacy URL) lands on the profile page.
-    const canonicalSegment = suffix
-      ? `${APP_ROUTES.SETTINGS.ROOT}${suffix}`
-      : APP_ROUTES.SETTINGS.PROFILE;
-    const canonicalPath = createBrandAppRoute(
-      orgSlug,
-      matchedRouteBrand.slug,
-      canonicalSegment,
-    );
-    const usesIdAsSlug = matchedRouteBrand.id === routeBrandParam;
-
-    // Only settings routes have a canonical settings path; any other route
-    // that reads the brand stays where it is, even when the URL carries the
-    // brand id.
-    if (!oldRouteMatch && !canonicalRouteMatch) {
-      return;
-    }
-
-    if ((oldRouteMatch || usesIdAsSlug) && pathname !== canonicalPath) {
-      router.replace(canonicalPath);
-    }
-  }, [matchedRouteBrand, params?.orgSlug, pathname, routeBrandParam, router]);
 
   // A refresh keeps the loaded brand on screen; overlapping refreshes are
   // ordered by React Query, so only the latest answer is kept.
@@ -362,8 +323,14 @@ export function useBrandDetail(): UseBrandDetailReturn {
         const currentPrefix = createBrandAppRoute(orgSlug, routeBrandParam);
         const suffix = pathname.startsWith(currentPrefix)
           ? pathname.slice(currentPrefix.length)
-          : APP_ROUTES.SETTINGS.PROFILE;
-        router.replace(createBrandAppRoute(orgSlug, handle, suffix));
+          : APP_ROUTES.WORKSPACE.OVERVIEW;
+        // The handle is edited in the Settings window, which stays open.
+        router.replace(
+          carryModalParams(
+            createBrandAppRoute(orgSlug, handle, suffix),
+            window.location.search,
+          ),
+        );
       }
 
       await refreshBrands();
@@ -518,21 +485,9 @@ export function useBrandDetail(): UseBrandDetailReturn {
     [brand?.credentials],
   );
 
-  // Counts rows that are actually connected — not a raw `isConnected`
-  // tally, which still counts an identity-less or expired credential as
-  // connected even though its own row reads "Needs reconnect".
-  const connectedPlatformsCount = useMemo(
-    () =>
-      socialConnections.filter(
-        (connection) => getAccountConnectionStatus(connection) === 'connected',
-      ).length,
-    [socialConnections],
-  );
-
   return {
     brand,
     brandId,
-    connectedPlatformsCount,
     deletingRefId,
     generateModalType,
     handleCopy,

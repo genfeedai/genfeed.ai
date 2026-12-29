@@ -442,6 +442,29 @@ describe('ArticlesContentService generation orchestration', () => {
     );
   });
 
+  it('reads generation JSON wrapped in a code fence', async () => {
+    const { createArticleFn, service } = makeService({
+      generationText: `\`\`\`json\n${JSON.stringify({
+        articles: [
+          { content: 'Body', summary: 'Summary', title: 'Fenced title' },
+        ],
+      })}\n\`\`\``,
+    });
+
+    await runGenerationPipeline(
+      service,
+      { count: 1, prompt: 'write about growth' } as GenerateArticlesDto,
+      createArticleFn,
+    );
+
+    expect(createArticleFn).toHaveBeenCalledWith(
+      expect.objectContaining({ label: 'reviewed:Fenced title' }),
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+    );
+  });
+
   it('rejects invalid generation JSON with the path-specific parse label', async () => {
     const { createArticleFn, logger, service } = makeService({
       generationText: 'not-json',

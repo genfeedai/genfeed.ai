@@ -10,7 +10,6 @@ import { AgentMessagesModule } from '@api/collections/agent-messages/agent-messa
 import { AgentMasterThreadController } from '@api/collections/agent-threads/controllers/agent-master-thread.controller';
 import { AgentRunsController } from '@api/collections/agent-threads/controllers/agent-runs.controller';
 import { AgentThreadSharesController } from '@api/collections/agent-threads/controllers/agent-thread-shares.controller';
-import { AgentThreadTurnsController } from '@api/collections/agent-threads/controllers/agent-thread-turns.controller';
 import { AgentThreadsController } from '@api/collections/agent-threads/controllers/agent-threads.controller';
 import { AgentLocalTurnCardsService } from '@api/collections/agent-threads/services/agent-local-turn-cards.service';
 import { AgentMasterThreadService } from '@api/collections/agent-threads/services/agent-master-thread.service';
@@ -19,6 +18,7 @@ import { AgentThreadAudienceService } from '@api/collections/agent-threads/servi
 import { AgentThreadMentionsService } from '@api/collections/agent-threads/services/agent-thread-mentions.service';
 import { AgentThreadSharesService } from '@api/collections/agent-threads/services/agent-thread-shares.service';
 import { AgentThreadsService } from '@api/collections/agent-threads/services/agent-threads.service';
+import { AgentTurnClaimsService } from '@api/collections/agent-threads/services/agent-turn-claims.service';
 import { BrandsCoreModule } from '@api/collections/brands/brands-core.module';
 import { MentionsModule } from '@api/collections/mentions/mentions.module';
 import { OrganizationsCoreModule } from '@api/collections/organizations/organizations-core.module';
@@ -36,7 +36,6 @@ import { Module } from '@nestjs/common';
     AgentMasterThreadController,
     AgentThreadsController,
     AgentThreadSharesController,
-    AgentThreadTurnsController,
   ],
   exports: [
     AgentLocalTurnCardsService,
@@ -47,6 +46,7 @@ import { Module } from '@nestjs/common';
     AgentThreadMentionsService,
     AgentThreadSharesService,
     AgentThreadsService,
+    AgentTurnClaimsService,
   ],
   imports: [
     BrandAccessModule,
@@ -59,6 +59,7 @@ import { Module } from '@nestjs/common';
   ],
   providers: [
     AgentLocalTurnCardsService,
+    AgentTurnClaimsService,
     AgentThreadsService,
     AgentThreadAccessService,
     AgentThreadAudienceService,

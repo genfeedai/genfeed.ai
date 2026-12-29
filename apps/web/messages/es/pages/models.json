@@ -83,7 +83,7 @@
   "retired": {
     "title": "{model} se ha retirado",
     "description": "Las ejecuciones que lo usan se detienen hasta que elijas un modelo nuevo.",
-    "pickAction": "Elegir un modelo nuevo",
+    "pickAction": "Elegir otro modelo",
     "badge": "Retirado",
     "saveError": "No se pudo guardar el nuevo modelo. Inténtalo de nuevo."
   },

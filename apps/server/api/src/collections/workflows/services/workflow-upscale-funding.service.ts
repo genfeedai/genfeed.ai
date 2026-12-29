@@ -5,7 +5,11 @@ import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-m
 import { resolveAssetProcessingUrl } from '@api/services/media-urls/processing-media-url.util';
 import { presignNamedProviderVideoSource } from '@api/services/media-urls/provider-video-source.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { ActivitySource, IngredientCategory } from '@genfeedai/contracts';
+import {
+  ActivitySource,
+  ByokProvider,
+  IngredientCategory,
+} from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import {
   isTopazVideoUpscaleFps,
@@ -114,7 +118,12 @@ export class WorkflowUpscaleFundingService {
       sourceUrl,
       providerInput: priced.providerInput,
       bind: (ingredientId) =>
-        this.generationBilling.bindOutput(request, { credits, ingredientId }),
+        this.generationBilling.bindOutput(request, {
+          credits,
+          ingredientId,
+          // An accepted job may outlive the hold, so it waits for the provider.
+          submissionIntentProvider: ByokProvider.REPLICATE,
+        }),
       reject: (ingredientId) =>
         this.releaseOutput(ingredientId, input.organizationId),
       releasePool: () => this.generationBilling.releasePool(request),

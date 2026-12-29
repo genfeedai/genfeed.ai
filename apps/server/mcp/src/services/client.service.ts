@@ -32,7 +32,6 @@ import type {
 import {
   type AnalyzeClipperProjectParams,
   ClipperClient,
-  type CreateClipperProjectFromYoutubeParams,
 } from '@mcp/services/client/clipper.client';
 import { ContentClient } from '@mcp/services/client/content.client';
 import { LinkedInClient } from '@mcp/services/client/linkedin.client';
@@ -61,10 +60,7 @@ import { parseStoryboardRun } from '@mcp/services/client/storyboard.client';
 import { WorkflowClient } from '@mcp/services/client/workflow.client';
 import { WorkspaceClient } from '@mcp/services/client/workspace.client';
 import { WorkspaceAppClient } from '@mcp/services/client/workspace-app.client';
-import type {
-  Analytics,
-  OrganizationAnalytics,
-} from '@mcp/shared/interfaces/analytics.interface';
+import type { VideoPerformance } from '@mcp/shared/interfaces/analytics.interface';
 import type {
   McpApprovalDecision,
   McpApprovalResource,
@@ -91,7 +87,6 @@ import type {
   MusicResponse,
 } from '@mcp/shared/interfaces/music.interface';
 import type {
-  CreditsUsage,
   PostListParams,
   PostResponse,
   PublishContentParams,
@@ -102,10 +97,6 @@ import type {
   SkillsProEntitlement,
   SkillsProInstallation,
 } from '@mcp/shared/interfaces/skills-pro.interface';
-import type {
-  VideoCreationParams,
-  VideoResponse,
-} from '@mcp/shared/interfaces/video.interface';
 import type {
   SystemWorkflowCatalogEntry,
   SystemWorkflowCatalogListParams,
@@ -186,6 +177,7 @@ export class ClientService {
     this.workspace = new WorkspaceClient(
       this.base,
       sharedLookups?.organizationLists,
+      sharedLookups?.threadOrganizations,
     );
     this.ads = new AdsClient(this.base);
     this.socialMessages = new SocialMessagesClient(this.base);
@@ -289,6 +281,10 @@ export class ClientService {
     return this.agent.executeAgentTool(name, parameters, context, timeoutMs);
   }
 
+  readPublishApproval(name: string, parameters: Record<string, unknown>) {
+    return this.agent.readPublishApproval(name, parameters);
+  }
+
   createApproval(
     ...args: Parameters<AgentClient['createApproval']>
   ): Promise<McpApprovalResource> {
@@ -326,11 +322,7 @@ export class ClientService {
     return this.agent.attachApprovalResult(approvalId, result);
   }
 
-  // ── Media (video / image / avatar / music) ──
-
-  createVideo(params: VideoCreationParams): Promise<VideoResponse> {
-    return this.media.createVideo(params);
-  }
+  // ── Media (image / music) ──
 
   createImage(params: ImageCreationParams): Promise<ImageResponse> {
     return this.media.createImage(params);
@@ -342,15 +334,8 @@ export class ClientService {
 
   // ── Analytics ──
 
-  getVideoAnalytics(
-    videoId?: string,
-    timeRange: string = '7d',
-  ): Promise<Analytics> {
-    return this.analytics.getVideoAnalytics(videoId, timeRange);
-  }
-
-  getOrganizationAnalytics(): Promise<OrganizationAnalytics> {
-    return this.analytics.getOrganizationAnalytics();
+  listVideoPerformance(): Promise<VideoPerformance[]> {
+    return this.analytics.listVideoPerformance();
   }
 
   // ── Content (articles / posts / trends) ──
@@ -422,18 +407,12 @@ export class ClientService {
     return this.content.getTrendingTopics(params);
   }
 
-  // ── Clip projects (analyze / factory / highlights / generate / read) ──
+  // ── Clip projects (analyze / highlights / generate / read) ──
 
   analyzeClipperProject(
     params: AnalyzeClipperProjectParams,
   ): Promise<Record<string, unknown>> {
     return this.clipper.analyzeClipperProject(params);
-  }
-
-  createClipperProjectFromYoutube(
-    params: CreateClipperProjectFromYoutubeParams,
-  ): Promise<Record<string, unknown>> {
-    return this.clipper.createClipperProjectFromYoutube(params);
   }
 
   getClipperHighlights(projectId: string): Promise<Record<string, unknown>> {
@@ -597,10 +576,6 @@ export class ClientService {
 
   // ── Workspace (credits / usage / brands / personas / batches / account / chat) ──
 
-  getCredits(): Promise<CreditsUsage> {
-    return this.workspace.getCredits();
-  }
-
   listOrganizations(): Promise<OrganizationOption[]> {
     return this.workspace.listOrganizations();
   }
@@ -637,6 +612,11 @@ export class ClientService {
 
   createChat(): Promise<Record<string, unknown>> {
     return this.workspace.createChat();
+  }
+
+  /** The organization of the caller's own thread. */
+  getThreadOrganizationId(threadId: string): Promise<string> {
+    return this.workspace.getThreadOrganizationId(threadId);
   }
 
   sendChatMessage(threadId: string, message: string) {

@@ -3,6 +3,7 @@ import { MetadataService } from '@api/collections/metadata/services/metadata.ser
 import { VideoProvenanceService } from '@api/collections/videos/services/video-provenance.service';
 import { VideosService } from '@api/collections/videos/services/videos.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import { brandLimitedLookup } from '@api-test/fixtures/brand-limited-lookup.fixture';
 import { IngredientCategory } from '@genfeedai/contracts';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Test, type TestingModule } from '@nestjs/testing';
@@ -127,6 +128,25 @@ describe('VideoProvenanceService', () => {
     });
     expect(captionsService.find).toHaveBeenCalledWith({
       ingredientId: 'video-1',
+    });
+  });
+
+  it('keeps a key limited to some brands on videos of those brands', async () => {
+    videosService.findOne.mockImplementation(
+      brandLimitedLookup({ ...makeVideo(), brandId: 'brand-1' }),
+    );
+    metadataService.findOne.mockResolvedValue(null);
+    captionsService.find.mockResolvedValue([]);
+    const build = (allowedBrandIds: string[]) =>
+      service.buildProvenance('video-1', {
+        allowedBrandIds,
+        organizationId: 'org-1',
+        userId: 'user-1',
+      });
+
+    await expect(build(['brand-2'])).rejects.toBeInstanceOf(NotFoundException);
+    await expect(build(['brand-1'])).resolves.toMatchObject({
+      assetId: 'video-1',
     });
   });
 

@@ -3,16 +3,57 @@ import { takeHeldSentryReports } from '@services/core/sentry-held-reports';
 import { runWhenIdle } from '../analytics/run-when-idle';
 import { isNonBrowserRuntimeFilename } from './drop-non-browser-runtime-event';
 
+/** Where Next.js serves our built scripts; nothing under it is private. */
+const SITE_SCRIPT_PATH = /^\/_next\/static\/.+\.js$/;
+
 /** Enough to see what broke during boot without flooding a crash loop. */
 const MAX_EARLY_ERRORS = 10;
 
 interface EarlyError {
   readonly error: unknown;
-  /** Where the browser says it was thrown; a syntax error has no stack. */
+  /**
+   * Where in our own scripts the browser says it was thrown; a syntax error has
+   * no stack.
+   */
   readonly location?: {
     readonly colno: number;
     readonly filename: string;
     readonly lineno: number;
+  };
+}
+
+/**
+ * The address of one of our built scripts, without its query or fragment. Any
+ * other address, such as a page URL or an outside script, can carry private
+ * data, so it is never reported.
+ */
+function readSiteScriptUrl(filename: string): URL | undefined {
+  try {
+    const { origin, pathname } = new URL(filename);
+    return origin === window.location.origin && SITE_SCRIPT_PATH.test(pathname)
+      ? new URL(pathname, origin)
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function toEarlyError(event: ErrorEvent): EarlyError {
+  const { colno, lineno } = event;
+  const script = readSiteScriptUrl(event.filename);
+  let error: unknown = event.error;
+
+  if (error === null || error === undefined) {
+    // The browser gave only a message. A new Error's stack would blame this
+    // listener, so point it at the script that failed, or at nothing.
+    const stackless = new Error(event.message);
+    stackless.stack = `${stackless}${script ? `\n    at ${script.href}:${lineno}:${colno}` : ''}`;
+    error = stackless;
+  }
+
+  return {
+    error,
+    ...(script && { location: { colno, filename: script.pathname, lineno } }),
   };
 }
 
@@ -45,11 +86,7 @@ export function initDeferredSentry(options: BrowserOptions): void {
         if (isNonBrowserRuntimeFilename(event.filename)) {
           return;
         }
-        const { colno, filename, lineno } = event;
-        hold({
-          error: event.error ?? new Error(event.message),
-          ...(filename && { location: { colno, filename, lineno } }),
-        });
+        hold(toEarlyError(event));
       }
     },
     { signal: earlyListeners.signal },

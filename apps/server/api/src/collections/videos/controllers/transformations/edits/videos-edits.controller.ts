@@ -1,4 +1,3 @@
-import fs from 'node:fs';
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { settleSharedIngredientGeneration } from '@api/collections/ingredients/utils/ingredient-status-transition.util';
@@ -12,6 +11,7 @@ import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
+import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import {
   returnNotFound,
   serializeSingle,
@@ -22,6 +22,7 @@ import { FileQueueService } from '@api/services/files-microservice/queue/file-qu
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
+import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
   ApiKeyScope,
   FileInputType,
@@ -122,10 +123,13 @@ export class VideosEditsController {
   ) {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
-    const video = await this.videosService.findOne({
-      id: videoId,
-      userId: user.userId ?? user.id,
-    });
+    const video = await this.videosService.findOne(
+      scopedWhere(user.organizationId, {
+        id: videoId,
+        userId: user.userId ?? user.id,
+        ...brandRestrictionWhere(user),
+      }),
+    );
 
     if (!video) {
       return returnNotFound(this.constructorName, videoId);
@@ -190,6 +194,7 @@ export class VideosEditsController {
             ingredientData.id,
             `videos`,
             {
+              discardAfterUpload: true,
               path: output,
               type: FileInputType.FILE,
             },
@@ -208,15 +213,6 @@ export class VideosEditsController {
             meta.s3Key,
             WebSocketEventType.VIDEO_TRIMMED,
           );
-
-          try {
-            fs.unlinkSync(output);
-          } catch (error: unknown) {
-            this.loggerService.warn(
-              `Failed to cleanup temp file: ${output}`,
-              error,
-            );
-          }
         })
         .catch(async (error: unknown) => {
           this.loggerService.error(`${url} trimVideo failed`, error);
@@ -249,10 +245,11 @@ export class VideosEditsController {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     const video = await this.videosService.findOne(
-      {
+      scopedWhere(user.organizationId, {
         id: videoId,
         userId: user.userId ?? user.id,
-      },
+        ...brandRestrictionWhere(user),
+      }),
       [{ path: 'prompt', select: ['fontFamily'] }],
     );
 
@@ -344,7 +341,11 @@ export class VideosEditsController {
           const meta = await this.filesClientService.uploadToS3(
             ingredientData.id,
             `videos`,
-            { path: output, type: FileInputType.FILE },
+            {
+              discardAfterUpload: true,
+              path: output,
+              type: FileInputType.FILE,
+            },
           );
 
           await this.metadataService.patch(metadataData.id, {
@@ -361,15 +362,6 @@ export class VideosEditsController {
             meta.s3Key,
             WebSocketEventType.VIDEO_REVERSED,
           );
-
-          try {
-            fs.unlinkSync(output);
-          } catch (error: unknown) {
-            this.loggerService.warn(
-              `Failed to cleanup temp file: ${output}`,
-              error,
-            );
-          }
         })
         .catch((error: unknown) => {
           this.loggerService.error(`${url} addTextOverlay failed`, error);

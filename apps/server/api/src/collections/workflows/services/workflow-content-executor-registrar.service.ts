@@ -7,6 +7,7 @@ import {
   WorkflowKnowledgeGroundingService,
 } from '@api/collections/workflows/services/workflow-knowledge-grounding.service';
 import { WorkflowPostGenerationService } from '@api/collections/workflows/services/workflow-post-generation.service';
+import { WorkflowStepChargeService } from '@api/collections/workflows/services/workflow-step-charge.service';
 import { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
 import { LLM_DEFAULTS } from '@genfeedai/contracts/constants';
 import type { KnowledgeReceipt } from '@genfeedai/contracts/interfaces';
@@ -58,6 +59,8 @@ export class WorkflowContentExecutorRegistrarService {
     private readonly knowledgeGrounding?: WorkflowKnowledgeGroundingService,
     @Optional()
     private readonly postGeneration?: WorkflowPostGenerationService,
+    @Optional()
+    private readonly stepCharge?: WorkflowStepChargeService,
   ) {}
 
   register(engine: WorkflowEngine): void {
@@ -191,7 +194,11 @@ export class WorkflowContentExecutorRegistrarService {
 
     engine.registerExecutor(
       executor.nodeType,
-      this.helper.wrapEngineExecutor(executor),
+      this.helper.wrapChargedExecutor(
+        executor,
+        'talkingHeadScript',
+        this.stepCharge,
+      ),
     );
   }
 

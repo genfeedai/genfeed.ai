@@ -67,11 +67,11 @@
   "searchUsers": "Search users",
   "sendEmail": "Email {email}",
   "title": "Users",
-  "totalLabel": "users",
   "standing": {
     "active": "Active",
     "banned": "Banned",
     "churned": "Churned",
+    "deletionRequested": "Deletion requested",
     "label": "Standing",
     "all": "All",
     "ban": "Ban user",

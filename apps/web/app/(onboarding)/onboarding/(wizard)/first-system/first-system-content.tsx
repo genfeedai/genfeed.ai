@@ -22,7 +22,7 @@ import { logger } from '@services/core/logger.service';
 import Card from '@ui/card/Card';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
-import { ArrowRight, Sparkles } from 'lucide-react';
+import { ArrowRight, Play } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
@@ -220,13 +220,13 @@ export default function FirstSystemContent() {
       {readiness?.isReady && !hasPlan ? (
         <div className="max-w-2xl space-y-3">
           <p className="text-sm text-muted-foreground">
-            {translate('firstSystem.cost', { credits: readiness.creditCost })}
+            {translate('firstSystem.cost')}
           </p>
           <Button
             variant={ButtonVariant.DEFAULT}
             size={ButtonSize.DEFAULT}
             label={translate('firstSystem.generate')}
-            icon={<Sparkles className="size-4" />}
+            icon={<Play className="size-4" />}
             isLoading={isGenerating}
             onClick={handleGenerate}
           />

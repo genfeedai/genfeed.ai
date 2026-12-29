@@ -90,7 +90,6 @@ export default function GenerationSetupPresetsMenu({
             openModal(ModalEnum.PROMPT_GALLERY);
           }}
           size={ButtonSize.XS}
-          textTransform="none"
           variant={ButtonVariant.LINK}
           withWrapper={false}
         />

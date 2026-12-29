@@ -46,6 +46,7 @@ export default function Container({
   label,
   icon,
   titleVisibility = 'visible',
+  isTitleInBreadcrumb = false,
   tabs,
   headerTabs,
   activeTab: controlledActiveTab,
@@ -159,6 +160,12 @@ export default function Container({
     }
 
     const publishHeight = () => {
+      // With a page header the bar's controls render there and leave it empty.
+      // The header's own offset must then reach the content unchanged.
+      if (bar.offsetHeight === 0) {
+        host.style.removeProperty('--pinned-topbar-height');
+        return;
+      }
       host.style.setProperty('--pinned-topbar-height', `${bar.offsetHeight}px`);
     };
     publishHeight();
@@ -211,17 +218,9 @@ export default function Container({
       title={sectionTitle}
       icon={sectionIcon}
       titleVisibility={hasVisibleTitle ? 'visible' : 'sr-only'}
+      isTitleInBreadcrumb={isTitleInBreadcrumb}
       leading={leading}
-      actions={
-        right ? (
-          <div
-            data-testid="container-header-actions"
-            className="flex min-w-0 flex-wrap items-center justify-end gap-2.5"
-          >
-            {right}
-          </div>
-        ) : undefined
-      }
+      actions={right}
       refresh={refresh}
       overflow={overflow}
       tabs={moduleTabsNode ?? undefined}

@@ -2,12 +2,21 @@ import { RetiredModelException } from '@api/helpers/exceptions/retired-model/ret
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ModelCategory, ModelLifecycle } from '@genfeedai/contracts';
 import {
+  canWriteText,
+  isRetiredGenerationModel,
+  KLING_45_OFFER,
+} from '@genfeedai/contracts/constants';
+import {
   CALLABLE_GENERATION_MODEL_TYPES,
   type CallableGenerationModel,
   type CallableGenerationModelType,
+  type GenerationModelSample,
 } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
-import { platformOrTenantScope } from '@libs/prisma/platform-scope';
+import {
+  platformOrTenantScope,
+  platformTenantProof,
+} from '@libs/prisma/platform-scope';
 import { Traced } from '@libs/tracing/traced';
 import {
   BadRequestException,
@@ -21,7 +30,11 @@ import {
   findUnpriceableModelIds,
   unpriceableModelsScope,
 } from '../utils/model-pricing-attention.util';
+import { findPublicSampleOutputs } from '../utils/model-public-detail.util';
 import { ModelsService } from './models.service';
+
+/** One large example and three to switch to. */
+const MODEL_SAMPLES_LIMIT = 4;
 
 function isCallableGenerationModelType(
   value: string,
@@ -52,6 +65,8 @@ export class ModelRegistrationService {
   ): Promise<ModelDocument> {
     const model = await this.findVisibleModel(modelKey, organizationId);
 
+    if (isRetiredGenerationModel(modelKey))
+      throw new RetiredModelException(modelKey, model?.label);
     if (!model) {
       throw new BadRequestException(`Unknown model: ${modelKey}`);
     }
@@ -83,7 +98,19 @@ export class ModelRegistrationService {
         throw new ForbiddenException('No models enabled for this workspace');
       }
 
-      if (!enabledModelIds.includes(model.id)) {
+      // Saved workflows retain the Replicate key and its native input contract.
+      // Once associated, workspace visibility belongs to the logical row.
+      const selection =
+        model.isProviderVariant &&
+        !model.organizationId &&
+        model.key === KLING_45_OFFER.executionModelKey &&
+        model.provider === KLING_45_OFFER.provider
+          ? await this.modelsService.findOne({
+              key: KLING_45_OFFER.modelKey,
+              organizationId: null,
+            })
+          : model;
+      if (!selection || !enabledModelIds.includes(selection.id)) {
         throw new ForbiddenException('Model not enabled for this organization');
       }
     }
@@ -102,8 +129,11 @@ export class ModelRegistrationService {
     organizationId: string,
   ): Promise<void> {
     const model = await this.findVisibleModel(modelKey, organizationId);
-    if (model?.lifecycle === ModelLifecycle.RETIRED) {
-      throw new RetiredModelException(modelKey, model.label);
+    if (
+      isRetiredGenerationModel(modelKey) ||
+      model?.lifecycle === ModelLifecycle.RETIRED
+    ) {
+      throw new RetiredModelException(modelKey, model?.label);
     }
   }
 
@@ -128,6 +158,70 @@ export class ModelRegistrationService {
         ? [{ key: row.key, label: row.label, type: row.category }]
         : [],
     );
+  }
+
+  /**
+   * Public outputs a platform model already made, so a choice of model can be
+   * seen. They decorate an answer, so a failed read gives none.
+   */
+  async listPublicModelSamples(
+    modelKey: string,
+  ): Promise<GenerationModelSample[]> {
+    try {
+      // tenant-scope-ignore: platform catalog rows only (organizationId null)
+      const model = await this.prisma.model.findFirst({
+        select: {
+          category: true,
+          key: true,
+          providerOffers: {
+            select: {
+              executionModel: { select: { endpoint: true, key: true } },
+            },
+          },
+        },
+        where: {
+          AND: platformTenantProof(),
+          isActive: true,
+          isDeleted: false,
+          isPublic: true,
+          key: modelKey,
+          organizationId: null,
+        },
+      });
+      if (!model) return [];
+      const keys = [
+        model.key,
+        ...model.providerOffers.flatMap(({ executionModel }) => [
+          executionModel.key,
+          executionModel.endpoint,
+        ]),
+      ].filter(Boolean);
+      const outputs = await findPublicSampleOutputs(
+        this.prisma,
+        model.category,
+        [...new Set(keys)],
+        model.key,
+        MODEL_SAMPLES_LIMIT,
+      );
+      return outputs.flatMap(({ category, cdnUrl, id, thumbnailUrl }) =>
+        cdnUrl
+          ? [
+              {
+                id,
+                kind: category === 'VIDEO' ? 'video' : 'image',
+                ...(thumbnailUrl ? { thumbnailUrl } : {}),
+                url: cdnUrl,
+              },
+            ]
+          : [],
+      );
+    } catch (error: unknown) {
+      this.logger.warn('Could not read the samples of a model', {
+        error,
+        modelKey,
+      });
+      return [];
+    }
   }
 
   /**
@@ -161,7 +255,13 @@ export class ModelRegistrationService {
     // tenant-scope-ignore: platform catalog plus this organization via platformOrTenantScope, with isDeleted:false; other tenants never match
     const rows = await this.prisma.model.findMany({
       orderBy: [{ category: 'asc' }, { label: 'asc' }],
-      select: { category: true, id: true, key: true, label: true },
+      select: {
+        capabilities: true,
+        category: true,
+        id: true,
+        key: true,
+        label: true,
+      },
       where: {
         ...platformOrTenantScope(organizationId),
         AND: [
@@ -181,7 +281,8 @@ export class ModelRegistrationService {
     const models: Array<{ category: string; key: string; label: string }> = [];
     for (const row of rows) {
       const key = row.key.trim();
-      if (!key) {
+      // Image readers share the text category and cannot write.
+      if (!key || (row.category === ModelCategory.TEXT && !canWriteText(row))) {
         continue;
       }
       models.push({

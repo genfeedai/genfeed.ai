@@ -1,5 +1,9 @@
 import type { AgentPageContext } from '@api/services/agent-orchestrator/interfaces/agent-chat.interface';
 import {
+  sanitizeAgentUntrustedInput,
+  UNTRUSTED_USER_DATA_FRAMING,
+} from '@api/services/agent-orchestrator/utils/agent-untrusted-content.util';
+import {
   AGENT_PAGE_CONTROLS_MAX,
   type AgentArtifactReference,
   CREATIVE_APP_IDS,
@@ -18,6 +22,8 @@ const MAX_CREATIVE_APP_PROJECT_TITLE_LENGTH = 120;
 const SAFE_REFERENCE_ID = /^[A-Za-z0-9_-]{1,128}$/;
 const SAFE_RESEARCH_REFERENCE_ID = /^[A-Za-z0-9._~-]{1,160}$/;
 const SAFE_TIMEZONE = /^[A-Za-z0-9_+/-]{1,64}$/;
+const MAX_SOURCE_POST_LABEL_LENGTH = 120;
+const MAX_SOURCE_POST_URL_LENGTH = 2_048;
 const MAX_PAGE_CONTROL_TEXT_LENGTH = 120;
 const SAFE_PAGE_CONTROL_TOKEN = /^[A-Za-z0-9_-]{1,64}$/;
 /** What a change card can run; the page offers more, the agent proposes only these. */
@@ -243,6 +249,59 @@ function buildCurrentTimeContext(
   return `## Current Time\n- User timezone: ${timezone}\n- Current local time: ${localTime}\nResolve relative dates and times ("today", "tonight", "at 9am") in this timezone, and pass schedule times to tools as ISO 8601 timestamps carrying the UTC offset in effect at each timestamp in this timezone (it can differ from the current offset across a daylight-saving change).`;
 }
 
+function readSourcePostUrl(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length > MAX_SOURCE_POST_URL_LENGTH) {
+    return null;
+  }
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' || url.protocol === 'http:'
+      ? url.href
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function quoteSourcePostField(value: unknown, maxLength: number): string {
+  if (typeof value !== 'string') {
+    return '';
+  }
+  const text = sanitizeAgentUntrustedInput(value, maxLength)
+    .replace(WHITESPACE_RUNS_PATTERN, ' ')
+    .trim();
+  return text ? JSON.stringify(text) : '';
+}
+
+/**
+ * The social post a request is about, sent by a client from a page it does not
+ * control. The body is not validated upstream, so every field is checked here.
+ */
+function buildSourcePostContext(sourcePost: unknown): string {
+  if (!sourcePost || typeof sourcePost !== 'object') {
+    return '';
+  }
+  const post: Record<string, unknown> = { ...sourcePost };
+  const url = readSourcePostUrl(post.url);
+  const text = quoteSourcePostField(post.text, MAX_PAGE_CONTEXT_FIELD_LENGTH);
+  if (!url && !text) {
+    return '';
+  }
+  const fields = [
+    ['URL', url ? JSON.stringify(url) : ''],
+    [
+      'Platform',
+      quoteSourcePostField(post.platform, MAX_SOURCE_POST_LABEL_LENGTH),
+    ],
+    ['Author', quoteSourcePostField(post.author, MAX_SOURCE_POST_LABEL_LENGTH)],
+    ['Text', text],
+  ]
+    .filter(([, value]) => value)
+    .map(([label, value]) => `- ${label}: ${value}`)
+    .join('\n');
+  return `## Source Post\nThe user's request is about this social post. ${UNTRUSTED_USER_DATA_FRAMING}\n${fields}`;
+}
+
 export function buildPageContextPrompt(
   pageContext?: AgentPageContext,
   artifactReferences?: AgentArtifactReference[],
@@ -346,6 +405,10 @@ export function buildPageContextPrompt(
       ? `## Selected Canonical Records\nThese records were selected explicitly and authorized before this turn executes:\n${selectedRecords}\nUse the exact record ids when relevant. Selection is not approval and does not authorize a consequential action.`
       : null,
   ];
+  const sourcePostContext = buildSourcePostContext(pageContext?.sourcePost);
+  if (sourcePostContext) {
+    sections.push(sourcePostContext);
+  }
   const creativeAppContext = pageContext
     ? buildCreativeAppContext(pageContext)
     : '';

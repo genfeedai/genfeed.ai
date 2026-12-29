@@ -13,7 +13,7 @@ import type { LayoutProps } from '@genfeedai/props/layout/layout.props';
 import Card from '@ui/card/Card';
 import CardIcon from '@ui/card/icon/CardIcon';
 import { Button } from '@ui/primitives/button';
-import { ArrowRight, Lock, Sparkles } from 'lucide-react';
+import { ArrowRight, Lock, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useMemo, useState } from 'react';
@@ -92,7 +92,7 @@ export default function AssetGateGuard({ children }: LayoutProps) {
               href={agentHref}
               aria-label="Go to the agent to generate your first asset"
             >
-              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              <Plus className="h-4 w-4" aria-hidden="true" />
               Generate your first asset
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>

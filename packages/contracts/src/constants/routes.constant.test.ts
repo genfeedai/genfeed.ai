@@ -1,22 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { getConnectorsLandingPath } from './connectors-modal.constant';
 import { createPublishingPostsFilterRoute } from './publishing-posts-routes.constant';
 import {
   APP_ROUTE_PREFIXES,
-  APP_ROUTE_TEMPLATES,
   APP_ROUTES,
   createArtifactEditorRoute,
   createBrandAppRoute,
   createOrganizationAppRoute,
+  createOrganizationPlansRoute,
   createPlatformHomeRoute,
   getOrgSwitchHref,
-  isPersonalSettingsPath,
   isReservedAppRootSegment,
   isUserFacingAppPathname,
   parseScopedAppPath,
   RESERVED_APP_ROOT_SEGMENTS,
   withPlatformQuery,
 } from './routes.constant';
+import {
+  getSettingsLandingPath,
+  isSettingsModalPageId,
+  parseCustomerSettingsPage,
+} from './settings-modal.constant';
 
 function collectRouteValues(value: unknown): string[] {
   if (typeof value === 'string') {
@@ -52,8 +55,9 @@ describe('routes.constant', () => {
   it.each([
     '/',
     '/onboarding/brand',
+    '/oauth/chat',
     '/oauth/cli',
-    '/settings/personal',
+    '/agent',
     '/acme',
     '/acme/~',
     '/acme/moonrise/workspace/overview',
@@ -133,8 +137,11 @@ describe('routes.constant', () => {
     expect(APP_ROUTES.PUBLISHING).not.toHaveProperty('OUTREACH_CAMPAIGNS_NEW');
   });
 
-  it('lists everything on a schedule under Automation', () => {
-    expect(APP_ROUTES.AUTOMATION.SCHEDULED).toBe('/automation/scheduled');
+  it('uses the Newsletter app and the schedules view of Runs', () => {
+    expect(APP_ROUTES.NEWSLETTER.SUBSCRIBERS).toBe('/newsletter/subscribers');
+    expect(APP_ROUTES.NEWSLETTER.SETTINGS).toBe('/newsletter/settings');
+    expect(APP_ROUTES.NEWSLETTER.ANALYTICS).toBe('/newsletter/analytics');
+    expect(APP_ROUTES.AUTOMATION.RUNS).toBe('/automation/runs');
   });
 
   it('nests agent detail under the agents list', () => {
@@ -169,21 +176,6 @@ describe('routes.constant', () => {
     ).toBe('/genfeed-ai/paperclip/publishing/posts/post-1');
   });
 
-  it('documents canonical settings route templates', () => {
-    expect(APP_ROUTE_TEMPLATES.PERSONAL_SETTINGS).toBe('/settings/personal');
-    expect(APP_ROUTE_TEMPLATES.ORGANIZATION_SETTINGS).toBe(
-      '/:orgSlug/~/settings',
-    );
-    expect(APP_ROUTE_TEMPLATES.BRAND_PROFILE).toBe(
-      '/:orgSlug/:brandSlug/settings/profile',
-    );
-    expect(APP_ROUTE_TEMPLATES.BRAND_SETTINGS).toBe(
-      '/:orgSlug/:brandSlug/settings',
-    );
-    expect(APP_ROUTES.SETTINGS.GENERAL).toBe('/settings/general');
-    expect(APP_ROUTES.SETTINGS.PERSONAL).toBe('/settings/personal');
-  });
-
   it('keeps the current surface when switching organizations', () => {
     expect(getOrgSwitchHref('bravo', '/alpha/moonrise/library/assets')).toBe(
       '/bravo/~/library/assets',
@@ -191,35 +183,13 @@ describe('routes.constant', () => {
     expect(getOrgSwitchHref('bravo', '/alpha/~/agent/new')).toBe(
       '/bravo/~/agent/new',
     );
-    expect(
-      getOrgSwitchHref('bravo', '/alpha/moonrise/settings/publishing'),
-    ).toBe('/bravo/~/settings/brands');
-    expect(
-      getOrgSwitchHref('bravo', '/alpha/moonrise/settings/knowledge'),
-    ).toBe('/bravo/~/settings/brands');
-    expect(APP_ROUTES.SETTINGS.KNOWLEDGE).toBe('/settings/knowledge');
     expect(APP_ROUTES.LIBRARY).not.toHaveProperty('KNOWLEDGE');
   });
 
   it('sends the brand Profile to the org brands hub, since it exists only under a brand', () => {
-    expect(getOrgSwitchHref('bravo', '/alpha/moonrise/settings/profile')).toBe(
-      '/bravo/~/settings/brands',
-    );
     expect(
       createOrganizationAppRoute('alpha', APP_ROUTES.SETTINGS.PROFILE),
-    ).toBe('/alpha/~/settings/brands');
-  });
-
-  it('keeps personal settings children on the unscoped /settings shell', () => {
-    expect(isPersonalSettingsPath('/settings')).toBe(true);
-    expect(isPersonalSettingsPath('/settings/personal')).toBe(true);
-    expect(isPersonalSettingsPath('/settings/notifications')).toBe(true);
-    expect(isPersonalSettingsPath('/settings/progress')).toBe(true);
-    expect(isPersonalSettingsPath('/settings/help')).toBe(true);
-    expect(isPersonalSettingsPath('/settings/desktop')).toBe(true);
-    expect(isPersonalSettingsPath('/settings/members')).toBe(false);
-    expect(isPersonalSettingsPath('/settings/general')).toBe(false);
-    expect(isPersonalSettingsPath('/genfeed/~/settings')).toBe(false);
+    ).toBe('/alpha/~/agent?settings=organization%2Fbrands');
   });
 
   it('builds brand platform home paths and platform query filters', () => {
@@ -262,9 +232,6 @@ describe('routes.constant', () => {
       '/genfeed-ai/paperclip',
     );
     expect(
-      createOrganizationAppRoute('genfeed-ai', APP_ROUTES.SETTINGS.ROOT),
-    ).toBe('/genfeed-ai/~/settings');
-    expect(
       createOrganizationAppRoute('genfeed-ai', APP_ROUTES.WORKSPACE.OVERVIEW),
     ).toBe('/genfeed-ai/~/workspace/overview');
     expect(createOrganizationAppRoute('genfeed-ai', 'billing')).toBe(
@@ -282,7 +249,7 @@ describe('routes.constant', () => {
       brandSlug: 'FUDNEWS',
       orgSlug: 'demo',
     });
-    expect(parseScopedAppPath('/demo/~/settings/credits')).toEqual({
+    expect(parseScopedAppPath('/demo/~/library/assets')).toEqual({
       brandSlug: '',
       orgSlug: 'demo',
     });
@@ -315,10 +282,10 @@ describe('routes.constant', () => {
   it('maps brand-only organization paths to the brands directory', () => {
     expect(
       createOrganizationAppRoute('acme', APP_ROUTES.SETTINGS.PUBLISHING),
-    ).toBe('/acme/~/settings/brands');
+    ).toBe('/acme/~/agent?settings=organization%2Fbrands');
     expect(
       createOrganizationAppRoute('acme', APP_ROUTES.SETTINGS.BRAND_KIT_VOICE),
-    ).toBe('/acme/~/settings/brands');
+    ).toBe('/acme/~/agent?settings=organization%2Fbrands');
   });
 
   it('keeps organization assets and posts on their own paths', () => {
@@ -336,56 +303,65 @@ describe('routes.constant', () => {
     ).toBe('/acme/~/publishing/posts');
   });
 
-  it("keeps Socials, a brand's own accounts, off the organization scope", () => {
+  it("keeps a brand's own accounts off the organization scope", () => {
     expect(
-      createOrganizationAppRoute('acme', getConnectorsLandingPath('socials')),
+      createOrganizationAppRoute(
+        'acme',
+        getSettingsLandingPath('brand/accounts'),
+      ),
     ).toBe(createOrganizationAppRoute('acme', APP_ROUTES.SETTINGS.PUBLISHING));
     expect(
-      createOrganizationAppRoute('acme', getConnectorsLandingPath('agents')),
-    ).toBe('/acme/~/agent?connectors=agents');
+      createOrganizationAppRoute(
+        'acme',
+        getSettingsLandingPath('organization/agent-connections'),
+      ),
+    ).toBe('/acme/~/agent?settings=organization%2Fagent-connections');
   });
 
   it('keeps the brand links page on the brand path', () => {
     expect(
       createBrandAppRoute('acme', 'coffee', APP_ROUTES.SETTINGS.LINKS),
-    ).toBe('/acme/coffee/settings/links');
+    ).toBe('/acme/coffee/agent?settings=brand%2Flinks');
   });
 
-  it('keeps posting sets, RSS sources and readiness on the brand path', () => {
+  it('keeps posting sets on the brand path', () => {
     expect(
       createBrandAppRoute('acme', 'coffee', APP_ROUTES.SETTINGS.POSTING_SETS),
-    ).toBe('/acme/coffee/settings/posting-sets');
+    ).toBe('/acme/coffee/agent?settings=brand%2Fposting-sets');
     expect(
-      createBrandAppRoute('acme', 'coffee', APP_ROUTES.SETTINGS.RSS_SOURCES),
-    ).toBe('/acme/coffee/settings/rss-sources');
-    expect(
-      createBrandAppRoute('acme', 'coffee', APP_ROUTES.SETTINGS.READINESS),
-    ).toBe('/acme/coffee/settings/readiness');
-    for (const route of [
-      APP_ROUTES.SETTINGS.POSTING_SETS,
-      APP_ROUTES.SETTINGS.RSS_SOURCES,
-      APP_ROUTES.SETTINGS.READINESS,
-    ]) {
-      expect(createOrganizationAppRoute('acme', route)).toBe(
-        createOrganizationAppRoute('acme', APP_ROUTES.SETTINGS.PUBLISHING),
-      );
-    }
+      createOrganizationAppRoute('acme', APP_ROUTES.SETTINGS.POSTING_SETS),
+    ).toBe(createOrganizationAppRoute('acme', APP_ROUTES.SETTINGS.PUBLISHING));
   });
 
   it('keeps brand publishing and brand kit on the brand path', () => {
     expect(
       createBrandAppRoute('acme', 'coffee', APP_ROUTES.SETTINGS.PUBLISHING),
-    ).toBe('/acme/coffee/settings/publishing');
+    ).toBe('/acme/coffee/agent?settings=brand%2Fpublishing');
     expect(
       createBrandAppRoute(
         'acme',
         'coffee',
         APP_ROUTES.SETTINGS.BRAND_KIT_VOICE,
       ),
-    ).toBe('/acme/coffee/settings/brand-kit#voice');
+    ).toBe('/acme/coffee/agent?settings=brand%2Fbrand-kit#voice');
+  });
+
+  it('opens every Settings page in the window, over a page that exists', () => {
+    for (const route of Object.values(APP_ROUTES.SETTINGS)) {
+      const url = new URL(route, 'https://app.genfeed.ai');
+
+      expect(url.pathname).toBe(APP_ROUTES.AGENT.ROOT);
+      expect(isSettingsModalPageId(url.searchParams.get('settings'))).toBe(
+        true,
+      );
+    }
   });
 
   describe('reserved app root segments', () => {
+    it('keeps an organization from taking the retired /settings address', () => {
+      expect(isReservedAppRootSegment('settings')).toBe(true);
+    });
+
     it('reserves every top-level app route, including the former Studio apps', () => {
       for (const prefix of Object.values(APP_ROUTE_PREFIXES)) {
         const root = prefix.replace(/^\//, '').split('/')[0] ?? '';
@@ -403,7 +379,7 @@ describe('routes.constant', () => {
       }
     });
 
-    it('does not reserve a Connectors root, since Connectors has no pages', () => {
+    it('does not reserve a Connectors root, since connections are Settings pages', () => {
       expect(isReservedAppRootSegment('connectors')).toBe(false);
     });
 
@@ -420,5 +396,20 @@ describe('routes.constant', () => {
       expect(isReservedAppRootSegment('turbo-2')).toBe(false);
       expect(isReservedAppRootSegment('')).toBe(false);
     });
+  });
+
+  it('names the organization a plans link pays for', () => {
+    expect(createOrganizationPlansRoute('acme & co')).toBe(
+      '/onboarding/plans?organization=acme%20%26%20co',
+    );
+  });
+});
+
+describe('parseCustomerSettingsPage', () => {
+  it("reads a customer's page and leaves every other settings id alone", () => {
+    expect(parseCustomerSettingsPage('customer/webhooks')).toBe('webhooks');
+    expect(parseCustomerSettingsPage('customer/nope')).toBe('apps');
+    expect(parseCustomerSettingsPage('organization/webhooks')).toBeNull();
+    expect(parseCustomerSettingsPage(null)).toBeNull();
   });
 });

@@ -7,6 +7,7 @@ import {
   APP_ROUTES,
   createBrandAppRoute,
 } from '@genfeedai/contracts/constants';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import {
   buildDefaultVoiceRefFromVoice,
   type DefaultVoiceRef,
@@ -35,8 +36,8 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
 import AvatarScenes from '@/features/avatar-scenes/AvatarScenes';
-import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import { useVoiceCatalog } from '@/features/library/voices/hooks/use-voice-catalog';
+import { UnsavedChanges } from '@/features/settings/components/UnsavedChanges';
 import { useAvatarImages } from '@/hooks/data/ingredients/use-avatar-images/use-avatar-images';
 import { useHeyGenCatalog } from '@/hooks/data/integrations/use-heygen-catalog';
 import { useOrganization } from '@/hooks/data/organization/use-organization/use-organization';
@@ -50,9 +51,10 @@ export default function BrandDetailIdentityCard({
   onRefreshBrand,
 }: BrandDetailIdentityCardProps) {
   const translate = useTranslations('pages.identityDefaults');
+  const translateAsset = useTranslations('ui.assetLabel');
   const router = useRouter();
   const { orgSlug, orgHref } = useOrgUrl();
-  const connectorsHref = useConnectorsModalHref();
+  const settingsModalHref = useSettingsModalHref();
   const ownerOrgSlug = getBrandOrganizationSlug(brand) || orgSlug;
   const libraryHref = (path: string) =>
     brand.slug
@@ -120,7 +122,7 @@ export default function BrandDetailIdentityCard({
   const catalogOptions = useMemo(
     () => [
       ...catalog.map((voice) => ({
-        label: `${getVoiceName(voice)} (${voice.provider})`,
+        label: `${getVoiceName(voice) || translateAsset('untitledVoice')} (${voice.provider})`,
         value: voice.id,
       })),
       ...heygen.voices.map((voice) => ({
@@ -128,7 +130,7 @@ export default function BrandDetailIdentityCard({
         value: heyGenVoiceValue(voice),
       })),
     ],
-    [catalog, heygen.voices],
+    [catalog, heygen.voices, translateAsset],
   );
 
   const selectedVoice = useMemo(
@@ -177,7 +179,7 @@ export default function BrandDetailIdentityCard({
         ),
       );
       return selectedVoice
-        ? `${getVoiceName(selectedVoice)} (${selectedVoice.provider})`
+        ? `${getVoiceName(selectedVoice) || translateAsset('untitledVoice')} (${selectedVoice.provider})`
         : 'Saved voice default';
     }
 
@@ -192,7 +194,7 @@ export default function BrandDetailIdentityCard({
         ),
       );
       return selectedVoice
-        ? `${getVoiceName(selectedVoice)} (${selectedVoice.provider})`
+        ? `${getVoiceName(selectedVoice) || translateAsset('untitledVoice')} (${selectedVoice.provider})`
         : 'Organization voice default';
     }
 
@@ -201,6 +203,7 @@ export default function BrandDetailIdentityCard({
     brand.agentConfig?.defaultVoiceId,
     brandDefaultVoiceRef,
     catalog,
+    translateAsset,
     orgSettings?.defaultVoiceId,
     orgDefaultVoiceRef,
     orgSettings?.defaultVoiceRef,
@@ -230,13 +233,16 @@ export default function BrandDetailIdentityCard({
         : 'No brand-specific default avatar';
     }
 
-    return getIngredientDisplayLabel(currentAvatar);
+    return (
+      getIngredientDisplayLabel(currentAvatar) || translateAsset('untitled')
+    );
   }, [
     avatars,
     brand.agentConfig?.defaultAvatarIngredientId,
     orgSettings?.defaultAvatarIngredientId,
     brand.agentConfig?.defaultAvatarRef,
     orgSettings?.defaultAvatarRef,
+    translateAsset,
   ]);
 
   const isUsingOrgFallback = useMemo(
@@ -317,6 +323,12 @@ export default function BrandDetailIdentityCard({
       title={translate('brandLabel')}
     >
       <div className="flex flex-col gap-3">
+        <UnsavedChanges
+          isDirty={
+            selectedAvatarId !== defaultAvatarValue ||
+            selectedVoiceId !== defaultVoiceValue
+          }
+        />
         <BrandIdentityAvatarField
           avatars={avatars}
           providerAvatars={heygen.avatars}
@@ -348,7 +360,7 @@ export default function BrandDetailIdentityCard({
             variant={ButtonVariant.SECONDARY}
             className="w-fit"
           >
-            <Link href={connectorsHref('providers')}>
+            <Link href={settingsModalHref('organization/integrations')}>
               {translate('reconnectHeygen')}
             </Link>
           </Button>

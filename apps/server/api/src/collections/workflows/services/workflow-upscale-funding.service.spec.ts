@@ -333,7 +333,12 @@ describe('WorkflowUpscaleFundingService', () => {
       await funding.releasePool();
 
       expect(boundOutputs).toEqual([
-        { credits: 29, ingredientId: 'output-1', pool: 'pool-1' },
+        {
+          credits: 29,
+          ingredientId: 'output-1',
+          pool: 'pool-1',
+          submissionIntentProvider: 'replicate',
+        },
       ]);
       expect(releasedPools).toEqual(['pool-1']);
     });

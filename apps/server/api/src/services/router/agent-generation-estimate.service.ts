@@ -1,4 +1,7 @@
-import { buildImageQuoteProviderInput } from '@api/collections/images/services/image-generation-prompt-settings.util';
+import {
+  buildFalImageQuoteProviderInput,
+  buildImageQuoteProviderInput,
+} from '@api/collections/images/services/image-generation-prompt-settings.util';
 import {
   isNativeImageBatch,
   resolveImageBillableOutputs,
@@ -9,8 +12,15 @@ import { ModelCreditQuoteService } from '@api/collections/models/services/model-
 import { ModelRegistrationService } from '@api/collections/models/services/model-registration.service';
 import { getFalEndpointFromModelKey } from '@api/collections/models/utils/model-key.util';
 import { prepareFalVideoDispatch } from '@api/collections/videos/services/providers/fal-video-generation-provider.adapter';
+import {
+  type KleinGrants,
+  KleinPictureError,
+} from '@api/helpers/utils/credits/klein-reference.util';
+import { replicateUsageBounds } from '@api/helpers/utils/credits/replicate-usage.util';
 import { buildVideoQuoteSelectors } from '@api/helpers/utils/credits/video-quote-selectors.util';
 import { isImageToVideoRequest } from '@api/helpers/utils/generation-defaults/generation-defaults.util';
+import { FalSchemaFamily } from '@api/services/integrations/fal/services/fal-contract';
+import { readDurations } from '@api/services/integrations/provider-schema/provider-model-capabilities.util';
 import {
   hasProviderVideoDurationRule,
   normalizeProviderVideoDuration,
@@ -18,6 +28,7 @@ import {
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
 import { MediaTaskModelService } from '@api/services/router/media-task-model.service';
 import { RouterService } from '@api/services/router/router.service';
+import { VideoLengthUnavailableException } from '@api/services/router/video-length-unavailable.exception';
 import { ModelCategory } from '@genfeedai/contracts';
 import {
   DEFAULT_AGENT_IMAGE_ASPECT_RATIO,
@@ -35,11 +46,15 @@ import {
 } from '@genfeedai/contracts/constants';
 import {
   type AgentGenerationQuote,
-  type AgentGenerationQuoteInput,
   AgentGenerationQuoteUnavailableReason,
+  type AgentGenerationQuoteInput as GenerationInput,
   type ModelBillableQuoteSnapshot,
 } from '@genfeedai/contracts/interfaces';
-import { getDefaultVideoResolution } from '@genfeedai/helpers/media/video-resolution/video-resolution.helper';
+import {
+  getDefaultVideoResolution,
+  getFixedVideoResolution,
+  getVideoResolutionsByModel,
+} from '@genfeedai/helpers/media/video-resolution/video-resolution.helper';
 import { isAutoStudioModelKey } from '@genfeedai/pricing';
 import type { Model } from '@genfeedai/prisma';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
@@ -53,8 +68,21 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 
+// The HTTP controller binds these grants after checking the actor and active brand.
+type AgentGenerationQuoteInput = GenerationInput & {
+  kleinGrants?: KleinGrants;
+};
+
 const SEEDANCE_MODEL_PATTERN =
   /^(?:bytedance\/seedance-|fal-ai\/bytedance\/seedance\/)/;
+
+/** The longest clip a stored provider schema lists, or undefined when it lists none. */
+function longestSchemaDuration(schema: unknown): number | undefined {
+  const properties = isRecord(schema) ? schema.properties : undefined;
+  const duration = isRecord(properties) ? properties.duration : undefined;
+  const durations = isRecord(duration) ? readDurations(duration) : [];
+  return durations.length > 0 ? Math.max(...durations) : undefined;
+}
 
 /**
  * Server-side only, never taken from a request body: `isAllowlistSkipped`
@@ -78,6 +106,8 @@ type VideoEstimateModel = Pick<Model, 'provider'> &
     Pick<Model, 'endpoint' | 'providerInputSchema' | 'providerSchemaFamily'>
   >;
 
+const QUOTE_STAND_IN_IMAGE = 'https://quote.invalid/start-image.png';
+
 /**
  * Video models whose builder refuses to run without a source image (and audio
  * for the avatar). Their tariff is by duration and resolution, so a quote
@@ -91,10 +121,10 @@ const VIDEO_QUOTE_STAND_INS: Readonly<
     references: ['https://quote.invalid/portrait.png'],
   },
   [MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V2_1]: {
-    references: ['https://quote.invalid/start-image.png'],
+    references: [QUOTE_STAND_IN_IMAGE],
   },
   [MODEL_KEYS.REPLICATE_WAN_VIDEO_WAN_2_2_I2V_FAST]: {
-    references: ['https://quote.invalid/start-image.png'],
+    references: [QUOTE_STAND_IN_IMAGE],
   },
 };
 
@@ -116,6 +146,28 @@ function unavailableQuote(
     ...(unavailableDetail ? { unavailableDetail } : {}),
     unavailableReason,
   };
+}
+
+/**
+ * The requested resolution in the catalogue's spelling, matched in any case as
+ * dispatch does; undefined when the model does not offer it. A model without a
+ * resolution table or a known fixed size keeps the request as sent.
+ */
+function matchVideoResolution(
+  modelKey: string,
+  requested: string,
+): string | undefined {
+  const supported = listVideoResolutions(modelKey);
+  if (supported.length === 0) return requested;
+  return supported.find(
+    (value) => value.toLowerCase() === requested.toLowerCase(),
+  );
+}
+
+function listVideoResolutions(modelKey: string): string[] {
+  const fixed = getFixedVideoResolution(modelKey);
+  if (fixed) return [fixed];
+  return getVideoResolutionsByModel(modelKey).map(({ value }) => value);
 }
 
 function isPricingUnresolved(error: unknown): boolean {
@@ -215,18 +267,24 @@ export class AgentGenerationEstimateService {
     const maxAttempts = Number.isFinite(maxCredits)
       ? MAX_AUTO_BUDGET_ATTEMPTS
       : MAX_AUTO_PRICING_ATTEMPTS;
-    const unpriced: string[] = [];
+    let firstRefused: PreparedAgentGenerationQuote | undefined;
     const skipped: string[] = [];
     let cheapest: PreparedAgentGenerationQuote | undefined;
     // Auto must land on a model that quotes: one the router ranks first but
-    // the exact tariff cannot price is skipped for the next, never reported
-    // as the answer while a priced model exists.
+    // the exact tariff cannot price, or a video model without the requested
+    // resolution, is skipped for the next, never reported as the answer while
+    // a priced model exists.
     for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
       let modelKey: string;
+      let resolution = input.resolution;
       try {
-        modelKey =
-          savedModelKey ??
-          (await this.resolveModelKey(input, category, skipped));
+        if (savedModelKey) {
+          modelKey = savedModelKey;
+        } else {
+          const routed = await this.resolveModel(input, category, skipped);
+          modelKey = routed.key;
+          resolution ??= routed.resolution;
+        }
       } catch (error: unknown) {
         if (skipped.length > 0) break;
         return this.unavailableFromError(error, input);
@@ -234,7 +292,7 @@ export class AgentGenerationEstimateService {
       // A router that ignores the exclusion would only price the same row again.
       if (skipped.includes(modelKey)) break;
       const quote = await this.estimateModel(
-        input,
+        { ...input, resolution },
         category,
         modelKey,
         options,
@@ -253,23 +311,22 @@ export class AgentGenerationEstimateService {
         skipped.push(modelKey);
         continue;
       }
-      if (
-        !isAuto ||
-        quote.isAvailable ||
-        quote.unavailableReason !==
-          AgentGenerationQuoteUnavailableReason.PRICING_UNRESOLVED
-      ) {
-        return quote;
-      }
-      unpriced.push(modelKey);
+      const canTryNextModel =
+        quote.unavailableReason ===
+          AgentGenerationQuoteUnavailableReason.PRICING_UNRESOLVED ||
+        (input.category === 'video' &&
+          quote.unavailableReason ===
+            AgentGenerationQuoteUnavailableReason.MISSING_SETTING);
+      if (!isAuto || quote.isAvailable || !canTryNextModel) return quote;
+      firstRefused ??= { ...quote, modelKey };
       skipped.push(modelKey);
     }
     if (cheapest) return cheapest;
-    // Every candidate Auto tried was unpriceable: name the first, the one the
+    // Every candidate Auto tried was refused: report the first, the one the
     // user would have been sent to.
-    return unavailableQuote(
-      AgentGenerationQuoteUnavailableReason.PRICING_UNRESOLVED,
-      unpriced[0],
+    return (
+      firstRefused ??
+      unavailableQuote(AgentGenerationQuoteUnavailableReason.PRICING_UNRESOLVED)
     );
   }
 
@@ -292,7 +349,24 @@ export class AgentGenerationEstimateService {
           modelKey.startsWith('crun/') ? modelKey : null,
         );
       }
-      return await this.quoteModelWithAutoVideoDefaults(input, modelKey, model);
+      // A prepared video already carries the resolution its provider takes.
+      const resolution =
+        input.category === 'video' && input.resolution && !input.preparedVideo
+          ? matchVideoResolution(modelKey, input.resolution)
+          : input.resolution;
+      if (input.resolution && !resolution) {
+        const supported = listVideoResolutions(modelKey).join(', ');
+        return unavailableQuote(
+          AgentGenerationQuoteUnavailableReason.MISSING_SETTING,
+          modelKey,
+          `This model does not support the requested resolution; use one of ${supported}.`,
+        );
+      }
+      return await this.quoteModelWithAutoVideoDefaults(
+        { ...input, resolution },
+        modelKey,
+        model,
+      );
     } catch (error: unknown) {
       return this.unavailableFromError(error, input, modelKey);
     }
@@ -349,7 +423,10 @@ export class AgentGenerationEstimateService {
       isImageToVideo ? 'image-to-video' : input.category,
       {
         brandId: input.brandId,
+        hasImageInput:
+          input.hasImageInput ?? Boolean(input.referenceUrls?.length),
         organizationId: input.organizationId,
+        threadId: input.threadId,
         userId: input.userId,
       },
     );
@@ -369,38 +446,42 @@ export class AgentGenerationEstimateService {
     });
   }
 
-  private async resolveModelKey(
+  /** The model to price, and the resolution when Auto chose one too. */
+  private async resolveModel(
     input: AgentGenerationQuoteInput,
     category: ModelCategory,
     excludedModelKeys: readonly string[] = [],
-  ): Promise<string> {
+  ): Promise<{ key: string; resolution?: string }> {
     if (input.category === 'music' && isAutoStudioModelKey(input.modelKey)) {
-      return (
-        await this.routerService.resolveModelKey({
-          category,
-          organizationId: input.organizationId,
-        })
-      ).key;
+      return this.routerService.resolveModelKey({
+        category,
+        organizationId: input.organizationId,
+      });
     }
-    if (input.modelKey) return input.modelKey;
+    if (input.modelKey) return { key: input.modelKey };
     if (input.category === 'image-edit') {
       const { key } = await this.routerService.resolveModelKey({
         category,
         organizationId: input.organizationId,
       });
-      return this.resolveImageEditModelKey(key, input);
+      return { key: this.resolveImageEditModelKey(key, input) };
     }
-    return (
-      await this.routerService.selectModel({
-        category,
-        duration: input.duration,
-        excludedModelKeys,
-        organizationId: input.organizationId,
-        outputs: input.outputs,
-        prioritize: input.prioritize,
-        prompt: input.prompt ?? '',
-      })
-    ).modelDetails.key;
+    const { modelDetails, resolution } = await this.routerService.selectModel({
+      category,
+      duration: input.duration,
+      excludedModelKeys,
+      hasImageInput:
+        input.hasImageInput ??
+        (input.referenceUrls ? input.referenceUrls.length > 0 : undefined),
+      organizationId: input.organizationId,
+      outputs: input.outputs,
+      prioritize: input.prioritize,
+      prompt: input.prompt ?? '',
+      requiresEndFrame: input.requiresEndFrame,
+      resolution: input.category === 'video' ? input.resolution : undefined,
+      speech: input.speech,
+    });
+    return { key: modelDetails.key, resolution };
   }
 
   /** The organization's active model for this category, or null when it cannot be quoted. */
@@ -486,6 +567,7 @@ export class AgentGenerationEstimateService {
         fluxSettingError,
       );
     const quote = await this.modelCreditQuote.quoteSnapshotByKey(modelKey, {
+      ...(input.kleinGrants ? { kleinGrants: input.kleinGrants } : {}),
       ...dimensions,
       organizationId: input.organizationId,
       provider,
@@ -502,7 +584,13 @@ export class AgentGenerationEstimateService {
     });
     const credits = quote.credits;
     return Number.isFinite(credits) && credits >= 0
-      ? { credits, isAvailable: true, modelKey, snapshot: quote }
+      ? {
+          credits,
+          isAvailable: true,
+          modelKey,
+          snapshot: quote,
+          ...replicateUsageBounds(quote),
+        }
       : unavailableQuote(
           AgentGenerationQuoteUnavailableReason.PRICING_UNRESOLVED,
           modelKey,
@@ -579,6 +667,23 @@ export class AgentGenerationEstimateService {
           }),
         };
       const duration = input.duration ?? DEFAULT_AGENT_VIDEO_DURATION_SECONDS;
+      const endpoint = getFalEndpointFromModelKey(model.endpoint ?? modelKey);
+      const isStoredSeedance =
+        provider === 'fal' &&
+        SEEDANCE_MODEL_PATTERN.test(endpoint) &&
+        Boolean(model.providerSchemaFamily) &&
+        isRecord(model.providerInputSchema);
+      // Generation refuses this length, so the answer is the limit, not a
+      // missing price.
+      if (isStoredSeedance) {
+        const longest = longestSchemaDuration(model.providerInputSchema);
+        if (longest !== undefined && duration > longest)
+          throw new VideoLengthUnavailableException(
+            duration,
+            longest,
+            modelKey,
+          );
+      }
       let providerInput = await this.buildVideoProviderInput(modelKey, {
         ...dimensions,
         duration,
@@ -590,25 +695,46 @@ export class AgentGenerationEstimateService {
         references: input.referenceUrls,
         resolution: input.resolution,
       });
-      const endpoint = getFalEndpointFromModelKey(model.endpoint ?? modelKey);
-      if (
-        provider === 'fal' &&
-        SEEDANCE_MODEL_PATTERN.test(endpoint) &&
-        model.providerSchemaFamily &&
-        isRecord(model.providerInputSchema)
-      ) {
+      const prepareNative =
+        modelKey === MODEL_KEYS.FAL_KLING_V4_5_PREVIEW ||
+        modelKey === MODEL_KEYS.FAL_HEYGEN_VIDEO ||
+        modelKey === MODEL_KEYS.FAL_GOOGLE_GEMINI_OMNI_FLASH;
+      if (provider === 'fal' && (prepareNative || isStoredSeedance)) {
         try {
           providerInput = prepareFalVideoDispatch({
             ...dimensions,
             duration,
-            imageUrl: input.referenceUrls?.[0],
+            // A discovered image-to-video schema requires its picture; one not
+            // chosen yet is priced with the stand-in.
+            imageUrl:
+              input.referenceUrls?.[0] ??
+              (model.providerSchemaFamily === FalSchemaFamily.VIDEO_IMAGE
+                ? QUOTE_STAND_IN_IMAGE
+                : undefined),
             model: modelKey,
             modelEndpoint: endpoint,
-            modelInputSchema: model.providerInputSchema,
+            modelInputSchema: isRecord(model.providerInputSchema)
+              ? model.providerInputSchema
+              : undefined,
             modelProvider: provider,
-            modelSchemaFamily: model.providerSchemaFamily,
+            modelSchemaFamily: model.providerSchemaFamily ?? undefined,
             prompt: input.prompt ?? 'Price estimate',
-            promptParams: providerInput ?? {},
+            promptParams: prepareNative
+              ? {
+                  resolution: input.resolution,
+                  ...((modelKey === MODEL_KEYS.FAL_HEYGEN_VIDEO ||
+                    modelKey === MODEL_KEYS.FAL_GOOGLE_GEMINI_OMNI_FLASH) &&
+                  (input.referenceUrls?.length ?? 0) > 1
+                    ? {
+                        [modelKey === MODEL_KEYS.FAL_HEYGEN_VIDEO
+                          ? 'reference_images'
+                          : 'image_urls']: input.referenceUrls,
+                      }
+                    : {}),
+                  aspect_ratio: input.aspectRatio,
+                  ...providerInput,
+                }
+              : (providerInput ?? {}),
           }).input;
         } catch {
           throw new ServiceUnavailableException({
@@ -657,7 +783,9 @@ export class AgentGenerationEstimateService {
                 ? (input.editSize ?? 'source')
                 : undefined,
             )
-          : undefined,
+          : provider === 'fal' && input.category !== 'image-edit'
+            ? buildFalImageQuoteProviderInput(modelKey, input.quality)
+            : undefined,
       ...(selected !== undefined
         ? { selectors: { [flux ? 'resolution' : 'quality']: selected } }
         : {}),
@@ -679,6 +807,16 @@ export class AgentGenerationEstimateService {
       return unavailableQuote(
         AgentGenerationQuoteUnavailableReason.PRICING_UNRESOLVED,
         modelKey,
+      );
+    }
+    if (
+      error instanceof VideoLengthUnavailableException ||
+      error instanceof KleinPictureError
+    ) {
+      return unavailableQuote(
+        AgentGenerationQuoteUnavailableReason.MISSING_SETTING,
+        modelKey,
+        error.message,
       );
     }
     this.logger.error('Generation credit estimate failed', error, {

@@ -1,3 +1,4 @@
+import { BrandAccessModule } from '@api/authorization/brand-access/brand-access.module';
 import { PromptsCoreModule } from '@api/collections/prompts/prompts-core.module';
 import { SkillsModule } from '@api/collections/skills/skills.module';
 import { WorkflowsCoreModule } from '@api/collections/workflows/workflows-core.module';
@@ -12,6 +13,7 @@ import { Module } from '@nestjs/common';
   controllers: [MarketplaceInstallController],
   exports: [MarketplaceApiClient, MarketplaceInstallService],
   imports: [
+    BrandAccessModule,
     ConfigModule,
     LoggerModule,
     PromptsCoreModule,

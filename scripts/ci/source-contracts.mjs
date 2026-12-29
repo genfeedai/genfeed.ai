@@ -25,8 +25,6 @@ export const WEB_DOM_SOURCE_CONTRACT_FILES = Object.freeze([
   'app/(protected)/[orgSlug]/[brandSlug]/publishing/posts/[id]/page.test.tsx',
   'app/(protected)/[orgSlug]/~/messages/page.test.tsx',
   'src/components/workspace-shell/WorkspaceContextSidebar.test.tsx',
-  'src/features/articles/analytics/article-traffic-panel.test.tsx',
-  'src/features/articles/list/articles-list.test.tsx',
   'src/features/posts/library/publishing-post-hover-preview.test.tsx',
   'src/features/posts/list/release-posts-list.test.tsx',
   'src/features/trainings/list/trainings-list.test.tsx',

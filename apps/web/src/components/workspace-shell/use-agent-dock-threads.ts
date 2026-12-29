@@ -8,7 +8,7 @@ import {
 import { AgentThreadKind, AgentThreadStatus } from '@genfeedai/contracts';
 import type { AgentDockThreadOption } from '@props/ui/agent-dock.props';
 import { useTranslations } from 'next-intl';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import {
   forgetThreadId,
   readRememberedThreadId,
@@ -26,15 +26,15 @@ function threadRecency(thread: AgentThread): string {
 }
 
 /**
- * Threads for the product-page chat box. The full `/agent` page owns its own
- * list; this only loads while the dock can open, then switches the shared
- * conversation store so the dock transcript follows.
+ * Threads for the product-page chat box. The thread directory above every page
+ * loads them; this switches the shared conversation store, so the dock
+ * transcript follows.
  *
  * A page about one record passes its `threadKey` (e.g. `post:<id>`): the dock
  * then holds that record's own conversation, never the master.
  */
 export function useAgentDockThreads(
-  apiService: Pick<AgentApiService, 'getMessages' | 'getThreads'> &
+  apiService: Pick<AgentApiService, 'getMessages'> &
     Partial<Pick<AgentApiService, 'getMasterThread'>>,
   isEnabled: boolean,
   // False where the page opens the master itself (the `/agent` workspace).
@@ -43,7 +43,6 @@ export function useAgentDockThreads(
 ) {
   const threads = useAgentChatStore((state) => state.threads);
   const activeThreadId = useAgentChatStore((state) => state.activeThreadId);
-  const setThreads = useAgentChatStore((state) => state.setThreads);
   const setActiveThread = useAgentChatStore((state) => state.setActiveThread);
   const cacheConversation = useAgentChatStore(
     (state) => state.cacheConversation,
@@ -60,7 +59,6 @@ export function useAgentDockThreads(
   const resetStreamState = useAgentChatStore((state) => state.resetStreamState);
   const setError = useAgentChatStore((state) => state.setError);
   const translate = useTranslations('common.agentDock');
-  const [isThreadListLoading, setIsThreadListLoading] = useState(false);
   const requestSerial = useRef(0);
   // Set when the operator starts a blank conversation, so opening the master by
   // default does not undo it. Cleared when the dock stops being the host.
@@ -74,34 +72,6 @@ export function useAgentDockThreads(
     pending: Promise<AgentThread>;
     service: typeof apiService;
   } | null>(null);
-
-  // use-effect-audit: ignore abortable request
-  useEffect(() => {
-    if (!isEnabled || typeof apiService.getThreads !== 'function') {
-      return;
-    }
-
-    const controller = new AbortController();
-    setIsThreadListLoading(true);
-    apiService
-      .getThreads(
-        { limit: THREAD_LIST_LIMIT, status: AgentThreadStatus.ACTIVE },
-        controller.signal,
-      )
-      .then((loaded) => {
-        if (!controller.signal.aborted) {
-          setThreads(loaded);
-        }
-      })
-      .catch(() => undefined)
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setIsThreadListLoading(false);
-        }
-      });
-
-    return () => controller.abort();
-  }, [apiService, isEnabled, setThreads]);
 
   const threadOptions = useMemo<readonly AgentDockThreadOption[]>(() => {
     return threads
@@ -332,7 +302,6 @@ export function useAgentDockThreads(
 
   return {
     activeThreadId,
-    isThreadListLoading,
     selectThread,
     startThread,
     threads: threadOptions,

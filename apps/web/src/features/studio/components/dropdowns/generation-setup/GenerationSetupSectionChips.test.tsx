@@ -1,5 +1,13 @@
 import '@testing-library/jest-dom/vitest';
-import { ModalEnum, RouterPriority } from '@genfeedai/contracts';
+import {
+  ModalEnum,
+  ModelCategory,
+  ModelLifecycle,
+  ModelProvider,
+  QualityTier,
+  RouterPriority,
+} from '@genfeedai/contracts';
+import type { IModel } from '@genfeedai/contracts/interfaces';
 import {
   closeModal,
   isModalOpen,
@@ -52,8 +60,37 @@ const props: GenerationSetupSectionChipsProps = {
       prioritize: RouterPriority.BALANCED,
     },
   },
-  typeOptions: [{ label: 'Image', value: 'image' }],
 };
+
+function createModel(overrides: Partial<IModel>): IModel {
+  return {
+    category: ModelCategory.IMAGE,
+    cost: 4,
+    createdAt: '2026-12-01',
+    id: 'draft',
+    isActive: true,
+    isDefault: false,
+    isDeleted: false,
+    key: 'sample/draft',
+    label: 'Sample draft model',
+    lifecycle: ModelLifecycle.RECOMMENDED,
+    provider: ModelProvider.REPLICATE,
+    qualityTier: QualityTier.BASIC,
+    updatedAt: '2026-12-01',
+    ...overrides,
+  };
+}
+
+const models = [
+  createModel({}),
+  createModel({
+    cost: 12,
+    id: 'hd',
+    key: 'sample/hd',
+    label: 'Sample HD model',
+    qualityTier: QualityTier.HIGH,
+  }),
+];
 
 // jsdom ships no ResizeObserver; Radix and cmdk measure on mount.
 beforeEach(() => {
@@ -73,7 +110,7 @@ describe('GenerationSetupSectionChips', () => {
 
     expect(
       screen.getByRole('button', { name: 'Configure Model' }),
-    ).toHaveTextContent('Balanced');
+    ).toHaveTextContent('Auto');
     const outputChip = screen.getByRole('button', {
       name: 'Configure Output',
     });
@@ -161,6 +198,65 @@ describe('GenerationSetupSectionChips', () => {
     expect(
       screen.getByRole('menuitem', { name: /Presets/ }),
     ).toBeInTheDocument();
+  });
+
+  describe('Model dialog', () => {
+    const openDialog = () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Configure Model' }));
+
+    it('asks for a result and saves the picked one', () => {
+      const onSetField = vi.fn();
+      render(
+        <GenerationSetupSectionChips
+          {...props}
+          models={models}
+          onSetField={onSetField}
+        />,
+      );
+      expect(screen.queryByRole('dialog')).toBeNull();
+
+      openDialog();
+      fireEvent.click(screen.getByRole('radio', { name: /^HD/ }));
+
+      expect(onSetField.mock.calls).toEqual([['modelChoice', 'hd']]);
+    });
+
+    it('names the picked result on the chip, and Auto clears it', () => {
+      const onSetField = vi.fn();
+      render(
+        <GenerationSetupSectionChips
+          {...props}
+          models={models}
+          onSetField={onSetField}
+          setup={{
+            ...props.setup,
+            values: { ...props.setup.values, modelChoice: 'hd' },
+          }}
+        />,
+      );
+      expect(
+        screen.getByRole('button', { name: 'Configure Model' }),
+      ).toHaveTextContent('HD');
+
+      openDialog();
+      fireEvent.click(screen.getByRole('radio', { name: /^Auto/ }));
+
+      expect(onSetField.mock.calls).toEqual([
+        ['modelKey', ''],
+        ['prioritize', RouterPriority.BALANCED],
+      ]);
+    });
+
+    it('opens from the More setup menu on a narrow composer', async () => {
+      render(<GenerationSetupSectionChips {...props} models={models} />);
+
+      fireEvent.keyDown(screen.getByRole('button', { name: 'More setup' }), {
+        key: 'Enter',
+      });
+      fireEvent.click(screen.getByRole('menuitem', { name: /Model/ }));
+
+      expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    });
   });
 
   describe('Presets menu', () => {

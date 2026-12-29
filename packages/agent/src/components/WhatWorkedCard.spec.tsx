@@ -13,6 +13,13 @@ vi.mock('next-intl', async () => {
   return { useLocale: () => 'en', useTranslations: translateFromCatalog };
 });
 
+vi.mock('@hooks/navigation/use-org-url', () => ({
+  useOrgUrl: () => ({
+    href: (path: string) => `/test-org/test-brand${path}`,
+    orgHref: (path: string) => `/test-org/~${path}`,
+  }),
+}));
+
 // The shared thumbnail fetches a real grant; here it only shows the item.
 vi.mock('@ui/layouts/lightbox/LightboxMedia', () => ({
   LightboxThumbnail: ({ item }: { item: IIngredient }) => (
@@ -71,10 +78,10 @@ describe('WhatWorkedCard', () => {
         metaLineText('Your post · Instagram · Posted Nov 20'),
       ),
     ).toBeTruthy();
-    expect(within(rows[0]).getByText('48K')).toBeTruthy();
+    expect(within(rows[0]).getByText('48.2k')).toBeTruthy();
     expect(within(rows[0]).getByText('11s')).toBeTruthy();
-    expect(within(rows[0]).getByText('1.2K')).toBeTruthy();
-    expect(within(rows[1]).getByText('8.4×')).toBeTruthy();
+    expect(within(rows[0]).getByText('1.2k')).toBeTruthy();
+    expect(within(rows[1]).getByText('8.4x')).toBeTruthy();
     expect(
       within(rows[0])
         .getByText('Open on Instagram')
@@ -83,14 +90,16 @@ describe('WhatWorkedCard', () => {
     ).toBe('https://www.instagram.com/reel/abc');
   });
 
-  it('names the creator and says which counts the platform did not report', () => {
+  it('names the creator and leaves out counts the platform did not report', () => {
     render(<WhatWorkedCard action={card()} />);
 
     const outlier = screen.getAllByTestId('what-worked-item')[1];
     expect(outlier.textContent).toContain('@creator');
     expect(outlier.textContent).not.toContain('@@creator');
-    expect(within(outlier).getByText('61K')).toBeTruthy();
-    expect(within(outlier).getAllByText('Unavailable').length).toBe(3);
+    expect(within(outlier).getByText('61.0k')).toBeTruthy();
+    expect(within(outlier).queryByText('Unavailable')).toBeNull();
+    expect(within(outlier).queryByText('Saves')).toBeNull();
+    expect(within(outlier).queryByText('Comments')).toBeNull();
   });
 
   it('asks for an analysis by id without picking the post as the reference', () => {
@@ -160,5 +169,16 @@ describe('WhatWorkedCard', () => {
       prompt: expect.stringContaining('without a reference'),
     });
     expect(screen.queryByTestId('what-worked-item')).toBeNull();
+  });
+
+  it.each([
+    ['with posts', card()],
+    ['with nothing to show', card({ items: [] })],
+  ])('links to the Analytics page %s', (_state, action) => {
+    render(<WhatWorkedCard action={action} />);
+
+    expect(
+      screen.getByRole('link', { name: 'Open analytics' }).getAttribute('href'),
+    ).toBe('/test-org/~/analytics/overview');
   });
 });

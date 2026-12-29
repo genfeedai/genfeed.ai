@@ -7,6 +7,8 @@ import {
 } from '@api/collections/workflows/utils/story-audio';
 import { pictureBook } from '@api/collections/workflows/utils/story-book';
 import { fakeFilesClient } from '@api/services/files-microservice/client/image-process.fixture';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
+import { EDITOR_RENDERER_VERSION } from '@genfeedai/contracts/interfaces';
 import { WorkflowEngine } from '@genfeedai/workflows/engine';
 import sharp from 'sharp';
 import { describe, expect, it, vi } from 'vitest';
@@ -39,7 +41,7 @@ const tone = (seconds: number): Buffer => {
 describe('reusable story actions', () => {
   it('embeds every scene in a flattened twelve-page book with a valid cross-reference table', async () => {
     const art = await sharp({
-      create: { width: 54, height: 96, channels: 3, background: 'red' },
+      create: { width: 96, height: 96, channels: 3, background: 'red' },
     })
       .jpeg()
       .toBuffer();
@@ -63,10 +65,16 @@ describe('reusable story actions', () => {
     }
     const first = bytes.indexOf('stream\n') + 7;
     const image = pdf.subarray(first, bytes.indexOf('\nendstream', first));
-    const color = await sharp(image)
-      .extract({ left: 140, top: 460, width: 6, height: 6 })
-      .stats();
-    expect(color.channels[0].mean).toBeGreaterThan(color.channels[1].mean);
+    const colorAt = async (left: number, top: number) => [
+      ...(await sharp(image)
+        .extract({ left, top, width: 1, height: 1 })
+        .raw()
+        .toBuffer()),
+    ];
+    const [red, green] = await colorAt(140, 460);
+    expect(red - green).toBeGreaterThan(200);
+    // The paper shows above a square scene, never a black bar.
+    expect(Math.min(...(await colorAt(140, 180)))).toBeGreaterThan(200);
   }, 30000);
   it('validates encoder availability and mixes real MP3 with a repeating score when installed', async () => {
     if (!(await storyEncoder())) {
@@ -109,6 +117,7 @@ describe('reusable story actions', () => {
     const engine = new WorkflowEngine();
     const read = vi.fn(async () => Readable.from([]));
     registerStoryActions(engine, {
+      generationKinds: generationKindsWithOff(),
       helper: {
         requireMediaAsset: async () => ({ brandId: 'other' }),
       } as never,
@@ -142,5 +151,91 @@ describe('reusable story actions', () => {
     );
     expect(result.status).toBe('failed');
     expect(read).not.toHaveBeenCalled();
+  });
+  it('joins the shots of each format into its own film and takes no picture', async () => {
+    const engine = new WorkflowEngine();
+    const films: Record<string, string[]> = {};
+    registerStoryActions(engine, {
+      generationKinds: generationKindsWithOff(),
+      helper: {
+        requireMediaAsset: async (url: string) => ({
+          brandId: 'brand',
+          objectKey: `ingredients/videos/${url}`,
+        }),
+      } as never,
+      files: {
+        extractMetadataFromUrl: async () => ({ duration: 7.04 }),
+        getPresignedDownloadUrlForObjectKey: async (key: string) =>
+          `https://signed.test/${key}`,
+      } as never,
+      base: 'https://test.invalid',
+      queue: {
+        processVideo: async ({
+          id,
+          params,
+        }: {
+          id: string;
+          params: {
+            assetManifest: { ingredientUrl: string; type: string }[];
+            snapshot: { settings: { format: string } };
+          };
+        }) => {
+          films[params.snapshot.settings.format] = params.assetManifest
+            .filter(({ type }) => type === 'video')
+            .map(({ ingredientUrl }) => ingredientUrl.split('/').at(-1) ?? '');
+          return { jobId: id };
+        },
+        waitForJob: async () => ({
+          durationFrames: 720,
+          durationSeconds: 30,
+          fps: 24,
+          height: 1920,
+          rendererVersion: EDITOR_RENDERER_VERSION,
+          s3Key: 'ingredients/videos/film.mp4',
+          size: 1,
+          url: 'https://test.invalid/film.mp4',
+          width: 1080,
+        }),
+      } as never,
+    });
+    const each = <T>(make: (index: number) => T) =>
+      Array.from({ length: 2 }, (_, i) => make(i));
+    const result = await engine.execute(
+      {
+        id: 'workflow',
+        versionId: 'v1',
+        userId: 'owner',
+        organizationId: 'org',
+        brandId: 'brand',
+        lockedNodeIds: [],
+        edges: [],
+        nodes: [
+          {
+            id: 'film',
+            label: 'film',
+            type: 'genfeedAction',
+            inputs: [],
+            config: {
+              actionId: 'story.compose-film',
+              parameters: {
+                musicUrl: 'score',
+                names: 'Anna, Tom',
+                narration: each((i) => ({
+                  result: { audioUrl: `voice-${i}`, duration: 4 },
+                })),
+                clips: each((i) => ({ result: { videoUrl: `shot-${i}` } })),
+                title: 'Our story',
+              },
+            },
+          },
+        ],
+      },
+      { maxRetries: 0 },
+    );
+    expect(result.error).toBeUndefined();
+    expect(films).toEqual({
+      landscape: each((i) => `shot-${i}`),
+      portrait: each((i) => `shot-${i}`),
+    });
   });
 });

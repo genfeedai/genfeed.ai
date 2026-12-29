@@ -69,7 +69,11 @@ export default function LibrarySidebarNav() {
   const searchParamsString = searchParams.toString();
   const { replace } = useRouter();
   const { href } = useOrgUrl();
-  const selectedFolderId = searchParams.get('folder');
+  // Only pages that list assets read the folder. An open folder is then the
+  // one highlighted row; otherwise the page is.
+  const selectedFolderId = FOLDER_COMPATIBLE_ROUTES.has(normalizedPathname)
+    ? searchParams.get('folder')
+    : null;
   const taskContextSearchParams = useMemo(
     () =>
       pickOperatorTaskContextSearchParams(
@@ -191,7 +195,7 @@ export default function LibrarySidebarNav() {
       <MenuItem
         key={item.label}
         href={scopedHref}
-        isActive={isMenuItemActive(item)}
+        isActive={!selectedFolderId && isMenuItemActive(item)}
         label={item.label}
         outline={item.outline}
         solid={item.solid}
@@ -203,7 +207,7 @@ export default function LibrarySidebarNav() {
   return (
     <>
       <div className="flex h-full min-h-0 flex-col">
-        <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-2 scrollbar-thin">
+        <div className="scroll-fade-y min-h-0 flex-1 overflow-y-auto px-3 scrollbar-thin">
           <ul className="flex flex-col gap-px">
             {LIBRARY_PLACE_MENU_ITEMS.map(renderMenuItem)}
           </ul>

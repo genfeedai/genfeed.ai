@@ -1,4 +1,5 @@
 {
+  "emptyTrash": "Trash is empty",
   "emptyOpenPlayground": "Open Playground",
   "browser": {
     "assetTypeTabs": {
@@ -18,6 +19,7 @@
       "tags": "Tags",
       "type": "Type"
     },
+    "openVideoWithSound": "Open {label} to play it with sound",
     "toolbar": {
       "activeFilterCount": "{count, plural, one {# filter applied} other {# filters applied}}",
       "canvas": "Canvas",
@@ -60,8 +62,6 @@
     "assetName": "Asset name",
     "copyPrompt": "Copy prompt",
     "created": "Created",
-    "credits": "Credits",
-    "creditsReserved": "{count} (running)",
     "deletedReference": "Deleted reference",
     "description": "Description",
     "descriptionFailed": "Could not save the description. Try again.",
@@ -77,6 +77,7 @@
     "modelUnavailable": "This 3D model could not be loaded.",
     "openPreview": "Open full-size preview",
     "origin": "Origin",
+    "originallyFrom": "Which was made from",
     "prompt": "Prompt",
     "provider": "Provider",
     "renameFailed": "Could not rename this asset. Try again.",
@@ -136,6 +137,7 @@
     "moveSelected": "{count, plural, one {Move # selected asset to another brand} other {Move # selected assets to another brand}}",
     "moved": "{count, plural, one {Moved # asset} other {Moved # assets}} to {destination}",
     "noMatch": "No matching brand.",
+    "noTargets": "There is no brand you can move assets to.",
     "overLimit": "Select up to {limit} assets to move them to another brand together",
     "partial": "Moved {moved} to {destination}. {refused} stayed where they were: a post uses them, they are still in progress, or you cannot edit them.",
     "searchLabel": "Search brands",
@@ -147,7 +149,6 @@
     "apply": "{count, plural, =0 {Nothing to file} one {File # image} other {File # images}}",
     "applyFailed": "Nothing was filed. Try again.",
     "cancel": "Cancel",
-    "credits": "{credits, plural, =0 {No credits used} one {# credit used} other {# credits used}}",
     "description": "Review the suggested folders before anything moves. Click an image to leave it out, or rename a folder.",
     "empty": "Every imported image is already in a folder.",
     "existingFolder": "Existing folder",
@@ -160,7 +161,7 @@
     "skipped": "{count, plural, one {# image was left where it was.} other {# images were left where they were.}}",
     "suggestFailed": "Folders could not be suggested. Check your credits and try again.",
     "title": "Auto-sort imported images",
-    "tooltip": "Suggest a folder for each unfiled image. Images not read before cost credits.",
+    "tooltip": "Suggest a folder for each unfiled image. Images not read before count toward your usage.",
     "undo": "Undo",
     "undoFailed": "The sort could not be undone. Move the images back by hand.",
     "undone": "{count, plural, one {Returned # image to unfiled} other {Returned # images to unfiled}}",
@@ -260,8 +261,8 @@
       "audioUrl": "Audio URL",
       "videoUrl": "Video URL",
       "transcriptUrl": "Caption file URL (optional)",
-      "generateTranscript": "Generate transcript (1 credit)",
-      "generateTranscriptHint": "Uses one credit when the page has no captions. Disabled sources fail instead of generating.",
+      "generateTranscript": "Generate transcript",
+      "generateTranscriptHint": "When the page has no captions, this costs 1 credit per {seconds} seconds, up to {minutes} minutes. Disabled sources fail instead of generating.",
       "sourceType": "Source type",
       "titleLabel": "Title",
       "titlePlaceholder": "Pricing page",
@@ -359,7 +360,9 @@
     }
   },
   "imported": {
-    "label": "Imported"
+    "label": "Imported",
+    "emptyTitle": "No imports yet",
+    "emptyDescription": "Files you upload and posts you import show up here."
   },
   "assetDeepLink": {
     "opening": "Opening your asset…",
@@ -378,17 +381,13 @@
     "elements": {
       "actions": {
         "edit": "Edit",
-        "editFor": "Edit {name}",
-        "remove": "Remove",
-        "removeFor": "Remove {name}"
+        "remove": "Remove"
       },
       "columns": {
-        "files": "Reference files",
-        "name": "Name",
         "type": "Type"
       },
       "create": {
-        "description": "A reusable location, style or prop. Mention it by @handle in Studio or the agent and its description and files go with the generation.",
+        "description": "A reusable location, style or prop, saved for this brand with its description and reference files.",
         "save": "Create element",
         "title": "New element"
       },
@@ -396,7 +395,6 @@
         "save": "Save changes",
         "title": "Edit element"
       },
-      "empty": "Create a location, style or prop here, then reuse it with @handle in Studio or the agent.",
       "errors": {
         "createFailed": "Could not create the element. Check that the handle is unique in this brand and try again.",
         "invalidHandle": "Handle must be 2–32 characters of lowercase letters, numbers, hyphens, or underscores.",
@@ -406,7 +404,7 @@
       },
       "fields": {
         "description": "Description",
-        "descriptionPlaceholder": "What every generation should know about it",
+        "descriptionPlaceholder": "What to remember about it",
         "handle": "Handle",
         "handleHelp": "Shared with characters in this brand, so it must be unique.",
         "handlePlaceholder": "loft-studio",
@@ -418,13 +416,11 @@
         "add": "Add from Library",
         "cover": "Cover",
         "count": "{count} of {max} images. Linked, never copied. The first is the cover.",
-        "empty": "No files yet.",
         "galleryTitle": "Add reference files",
         "imageAlt": "Reference file {position} of {name}",
         "limit": "An element can have up to {max} files. Remove one to add another.",
         "moveDown": "Move file {position} down",
         "moveUp": "Move file {position} up",
-        "more": "+{count}",
         "remove": "Remove file {position}",
         "title": "Reference files"
       },
@@ -441,8 +437,13 @@
         "PROP": "Prop",
         "STYLE": "Style"
       },
-      "removed": "Removed {name}.",
-      "title": "Elements"
+      "removed": "Removed {name}."
+    },
+    "list": {
+      "empty": "Create a character, or save the locations, styles and props this brand reuses. Use each one with its @handle.",
+      "emptyTitle": "No references yet",
+      "loadFailed": "Could not load references",
+      "noMatches": "No references match"
     }
   },
   "overview": {
@@ -832,7 +833,7 @@
       "replyLabel": "Reply in thread",
       "replyPlaceholder": "Reply. Type @ to tag a teammate.",
       "send": "Send",
-      "shareAndSend": "Share and send",
+      "shareAndSend": "Share & send",
       "dismiss": "Not now",
       "sendFailed": "Could not send the message. Try again."
     }
@@ -845,5 +846,11 @@
     "thumbnails": "Preview thumbnails",
     "showAsset": "Preview {name}",
     "navigation": "Media preview. Use left and right arrow keys to browse."
+  },
+  "shareVoice": {
+    "action": "Share with every brand",
+    "badge": "All brands",
+    "success": "{name} is now available to every brand.",
+    "error": "This voice could not be shared."
   }
 }

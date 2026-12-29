@@ -56,6 +56,7 @@ describe('ads gateway write bodies', () => {
       ...context,
       requestId: ID,
       specialAdCategories: ['NONE'],
+      goal: 'TRAFFIC',
       assetIds: [ID],
       name: 'Draft',
       headline: 'Headline',
@@ -63,6 +64,14 @@ describe('ads gateway write bodies', () => {
       linkUrl: 'https://example.com',
     };
     expect(await run(MetaLibraryDraftDto, draft)).toMatchObject(draft);
+    const sales = { goal: 'SALES', pixelId: '111' };
+    expect(
+      await run(MetaLibraryDraftDto, { ...draft, ...sales }),
+    ).toMatchObject(sales);
+    const extra = { extraBodies: ['Text 2'], extraHeadlines: ['Headline 2'] };
+    expect(
+      await run(MetaLibraryDraftDto, { ...draft, ...extra }),
+    ).toMatchObject(extra);
     for (const patch of [
       { status: 'ACTIVE' },
       { dailyBudget: 1 },
@@ -74,9 +83,56 @@ describe('ads gateway write bodies', () => {
       { specialAdCategories: [] },
       { specialAdCategories: ['CREDIT'] },
       { requestId: 'invalid' },
+      { goal: undefined },
+      { goal: 'OUTCOME_SALES' },
+      { goal: 'SALES' },
+      { goal: 'SALES', pixelId: 'act_1/adspixels' },
+      { pixelId: '' },
       { headline: ' ' },
+      { extraHeadlines: [] },
+      { extraHeadlines: [' '] },
+      { extraBodies: ['Same', 'Same'] },
+      { extraBodies: Array.from({ length: 10 }, (_, i) => `Text ${i}`) },
     ])
       await refuses(MetaLibraryDraftDto, { ...draft, ...patch });
+  });
+  it('takes a budget and audience for a draft together or not at all', async () => {
+    const delivery = {
+      ageMax: 65,
+      ageMin: 18,
+      countries: ['MT', 'IT'],
+      dailyBudget: 12.5,
+    };
+    const draft = {
+      ...context,
+      requestId: ID,
+      specialAdCategories: ['NONE'],
+      goal: 'TRAFFIC',
+      assetIds: [ID],
+      name: 'Draft',
+      headline: 'Headline',
+      body: 'Copy',
+      linkUrl: 'https://example.com',
+    };
+    expect(
+      await run(MetaLibraryDraftDto, { ...draft, delivery }),
+    ).toMatchObject({ delivery });
+    for (const patch of [
+      { dailyBudget: undefined },
+      { dailyBudget: 0 },
+      { dailyBudget: '12' },
+      { countries: [] },
+      { countries: ['Malta'] },
+      { countries: ['MT', 'MT'] },
+      { ageMin: 12 },
+      { ageMax: 66 },
+      { ageMin: undefined },
+      { status: 'ACTIVE' },
+    ])
+      await refuses(MetaLibraryDraftDto, {
+        ...draft,
+        delivery: { ...delivery, ...patch },
+      });
   });
   it('refuses ad budgets and invalid end dates', async () => {
     await refuses(AdsGatewayUpdateAdDto, {
@@ -190,5 +246,28 @@ describe('ads gateway write bodies', () => {
     ])('refuses %s', async (_label, patch) => {
       await refuses(AdsGatewayCreateAdDto, { ...ad, ...patch });
     });
+  });
+
+  it('takes the reviewed values of each level, with null for a value that was not set', async () => {
+    const adSet = {
+      ...context,
+      endTime: '2027-01-01T00:00:00Z',
+      expected: {
+        dailyBudget: null,
+        endTime: '2026-12-01T00:00:00+0000',
+        lifetimeBudget: 25,
+        name: 'Parents',
+      },
+    };
+    await expect(run(AdsGatewayUpdateAdSetDto, adSet)).resolves.toEqual(adSet);
+
+    for (const [dto, expected] of [
+      [AdsGatewayUpdateAdSetDto, { endTime: 'soon' }],
+      [AdsGatewayUpdateCampaignDto, { dailyBudget: '25' }],
+      [AdsGatewayUpdateCampaignDto, { status: 'ACTIVE' }],
+      [AdsGatewayUpdateAdDto, { name: 7 }],
+      [AdsGatewayUpdateAdDto, 'Parents'],
+    ] as const)
+      await refuses(dto, { ...context, expected, name: 'Parents' });
   });
 });

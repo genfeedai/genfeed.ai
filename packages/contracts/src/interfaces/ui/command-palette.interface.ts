@@ -61,6 +61,8 @@ export interface ICommandPaletteContext {
 
 export interface ICommandPaletteProviderProps {
   children: ReactNode;
+  /** Runs instead of opening the palette, from its button or its shortcut. */
+  onOpen?: () => void;
 }
 
 export interface ICommandPaletteProps {

@@ -56,7 +56,7 @@ vi.mock(
 vi.mock(
   '@hooks/ui/ingredient/use-ingredient-actions/use-ingredient-actions',
   () => ({
-    default: mocks.ingredientActions,
+    useIngredientActions: mocks.ingredientActions,
   }),
 );
 vi.mock(

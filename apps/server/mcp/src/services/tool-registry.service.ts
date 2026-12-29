@@ -1,7 +1,9 @@
 import {
+  createAvailabilityRewriter,
   getToolByName,
   getToolsForSurface,
   isToolAllowedInMcpAccessMode,
+  type McpDeclaredRun,
   McpToolInputError,
   type McpToolOutput,
   toMcpTools,
@@ -9,7 +11,7 @@ import {
 import { formatAgentError } from '@genfeedai/agent/server';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { type AgentToolResult } from '@genfeedai/contracts/interfaces';
-import { serializeMediaArtifact } from '@genfeedai/helpers';
+import { CDN_BASE_URL, serializeMediaArtifact } from '@genfeedai/helpers';
 import {
   filterToolsByRole,
   type McpAccessMode,
@@ -36,8 +38,10 @@ import { ClientService } from '@mcp/services/client.service';
 import { executeAgentToolCall } from '@mcp/services/execute-agent-tool-call.util';
 import { withAccountOrganizations } from '@mcp/services/mcp-account-organizations.util';
 import {
+  readMcpPublishApproval,
   requiresMcpAgentConfirmation,
   requiresMcpToolApproval,
+  undeclaredRunRefusal,
 } from '@mcp/services/mcp-approval-gate.util';
 import { McpApprovalRunner } from '@mcp/services/mcp-approval-runner.util';
 import {
@@ -53,12 +57,14 @@ import { listCallerBrands } from '@mcp/services/mcp-caller-brands.util';
 import type { CardApprovalProofs } from '@mcp/services/mcp-card-approval-proof.util';
 import { isCardDirectAnswerEnabled } from '@mcp/services/mcp-card-direct-answer.util';
 import {
+  assertCatalogWorkflow,
   resolveAuthorizedMcpCatalogCall,
   validateMcpCatalogDispatchCoverage,
 } from '@mcp/services/mcp-catalog-call.util';
 import { unavailableInConnectorMessage } from '@mcp/services/mcp-connector-message.util';
 import { firstPaymentRefusal } from '@mcp/services/mcp-first-payment-refusal.util';
 import type { McpLocalTurn } from '@mcp/services/mcp-local-turn.util';
+import { runInLocalTurnOrganization } from '@mcp/services/mcp-local-turn-organization.util';
 import { toNativeMcpMediaResult } from '@mcp/services/mcp-media-result.util';
 import { runInNamedOrganization } from '@mcp/services/mcp-organization-call.util';
 import {
@@ -93,6 +99,7 @@ import type { McpApprovalAnswer } from '@mcp/shared/interfaces/approval.interfac
 import type { CardDirectAnswers } from '@mcp/shared/interfaces/mcp-card-direct-answer.interface';
 import type { McpResource } from '@mcp/shared/interfaces/mcp-resource.interface';
 import type { SchedulerToolOptions } from '@mcp/shared/interfaces/scheduler-tool.interface';
+import type { UngrantedTool } from '@mcp/shared/interfaces/tool-discovery.interface';
 import { accountToolText } from '@mcp/shared/utils/tool-result-text.util';
 import { handleAccountManagementTool } from '@mcp/tools/account-management.tool';
 import { handleAdsGatewayTool } from '@mcp/tools/ads-gateway.tool';
@@ -178,6 +185,7 @@ import { Injectable, type OnModuleInit, Optional } from '@nestjs/common';
 import {
   type McpPermissions,
   permissionDenial,
+  ungrantedTools,
   visibleTools,
 } from './mcp-permissions';
 
@@ -186,6 +194,8 @@ interface ToolCallParams {
   arguments: Record<string, unknown>;
   /** The requester's answer to this call's approval prompt (#9647). */
   approvalAnswer?: McpApprovalAnswer;
+  /** What the tool that starts this workflow run says about it. */
+  declaredRun?: McpDeclaredRun;
 }
 
 interface ResourceReadParams {
@@ -273,18 +283,47 @@ export class ToolRegistryService implements OnModuleInit {
     accessMode: McpAccessMode = this.requestAccessMode,
     permissions = this.permissions,
   ): McpToolOutput[] {
-    const tools = filterToolsByRole(
+    const tools = this.getRoleCatalog(role, accessMode);
+    return permissions ? visibleTools(tools, permissions, accessMode) : tools;
+  }
+
+  private getRoleCatalog(
+    role: McpRole,
+    accessMode: McpAccessMode,
+  ): McpToolOutput[] {
+    return filterToolsByRole(
       toMcpTools(getToolsForSurface('mcp'))
         .filter((tool) => isToolAllowedInMcpAccessMode(accessMode, tool.name))
         .map(withCardMetadata),
       role,
     );
-    return permissions ? visibleTools(tools, permissions, accessMode) : tools;
   }
 
   /** The tools this connection lists. */
   getTools(): McpToolOutput[] {
     return this.getToolsForRole(this.requestRole);
+  }
+
+  /**
+   * Text for this connection's model, which names no tool it does not list. A
+   * signed-out caller reads what signing in gives it.
+   */
+  describeAvailability(text: string): string {
+    if (!this.permissions || this.permissions.anonymous) return text;
+    return createAvailabilityRewriter(
+      this.getRoleCatalog(this.requestRole, this.requestAccessMode),
+      this.getTools(),
+    )(text);
+  }
+
+  /** The tools this connection would list had it been granted their scope. */
+  get ungrantedTools(): UngrantedTool[] {
+    if (!this.permissions) return [];
+    return ungrantedTools(
+      this.getRoleCatalog(this.requestRole, this.requestAccessMode),
+      this.permissions,
+      this.requestAccessMode,
+    );
   }
 
   getResources(): McpResource[] {
@@ -298,17 +337,34 @@ export class ToolRegistryService implements OnModuleInit {
   /**
    * A call names its organization (see requested-organization.util). On a
    * connection that covers several organizations a call that names none is
-   * refused with the list, never answered from a default.
+   * refused with the list, never answered from a default. The call of a local
+   * CLI turn runs in the organization of its thread.
    */
-  handleToolCall(params: ToolCallParams) {
-    return runInNamedOrganization(
-      {
-        canSwitchOrganizations: this.requestCanSwitchOrganizations,
-        client: this.clientService,
-        logger: this.logger,
-      },
-      params,
-      (args) => this.runToolCall({ ...params, arguments: args }),
+  async handleToolCall(params: ToolCallParams) {
+    try {
+      return await this.inThreadOrganization(() =>
+        runInNamedOrganization(
+          {
+            canSwitchOrganizations: this.requestCanSwitchOrganizations,
+            client: this.clientService,
+            logger: this.logger,
+          },
+          params,
+          (args) => this.runToolCall({ ...params, arguments: args }),
+        ),
+      );
+    } catch (error: unknown) {
+      this.logger.warn('MCP tool call stopped before its thread was opened');
+      return mcpToolFailureResult(error);
+    }
+  }
+
+  /** A connection that covers several organizations names one on each call. */
+  private inThreadOrganization<T>(work: () => Promise<T>): Promise<T> {
+    return runInLocalTurnOrganization(
+      this.clientService,
+      this.requestCanSwitchOrganizations ? undefined : this.localTurn,
+      work,
     );
   }
 
@@ -362,6 +418,7 @@ export class ToolRegistryService implements OnModuleInit {
         const denial = permissionDenial(name, this.permissions);
         if (denial) return mcpToolErrorResult(denial);
       }
+      await assertCatalogWorkflow(this.clientService, name, args ?? {});
       // The resolver runs the deferred action; it must not be gated as a write.
       if (name === 'resolve_approval') {
         return await this.approvals.resolve(args ?? {});
@@ -430,7 +487,17 @@ export class ToolRegistryService implements OnModuleInit {
         if (card) return card;
       }
 
+      const publishing = await readMcpPublishApproval(
+        this.clientService,
+        name,
+        args,
+      );
+      args = publishing.args;
+      const undeclared = undeclaredRunRefusal(params.declaredRun, publishing);
+      if (undeclared) return undeclared;
+
       if (
+        publishing.isRequired ||
         isMemberApprovalCall ||
         (isCardReview && !isConversationConfirmed) ||
         (await requiresMcpToolApproval(this.clientService, name, args))
@@ -753,7 +820,7 @@ export class ToolRegistryService implements OnModuleInit {
     if (name === 'get_account')
       response.content[0].text = accountToolText(payload, {
         brandsUrl: `${getPublicAppUrl()}${APP_ROUTES.SETTINGS.BRANDS}`,
-        firstPaymentUrl: `${getPublicAppUrl()}${APP_ROUTES.ONBOARDING.PLANS}`,
+        appUrl: getPublicAppUrl(),
       });
     return withCardActions(
       this.stampCreditsDebited(response, result.creditsUsed),
@@ -776,10 +843,14 @@ export class ToolRegistryService implements OnModuleInit {
     } as T;
   }
 
-  async handleResourceRead(params: ResourceReadParams) {
-    const { uri } = params;
+  handleResourceRead(params: ResourceReadParams) {
+    return isContentCardsUri(params.uri)
+      ? this.readResource(params)
+      : this.inThreadOrganization(() => this.readResource(params));
+  }
 
-    this.logger.debug(`Reading resource: ${uri}`);
+  private async readResource(params: ResourceReadParams) {
+    const { uri } = params;
 
     try {
       if (isContentCardsUri(uri)) {
@@ -788,8 +859,9 @@ export class ToolRegistryService implements OnModuleInit {
             {
               ...cardResource(
                 [
-                  this.configService?.get('GENFEEDAI_CDN_URL') ||
-                    'https://cdn.genfeed.ai',
+                  // Model covers are shared assets with one address everywhere.
+                  CDN_BASE_URL,
+                  this.configService?.get('GENFEEDAI_CDN_URL') || '',
                   this.configService?.get(
                     'GENFEEDAI_MICROSERVICES_FILES_URL',
                   ) || '',
@@ -838,14 +910,21 @@ export class ToolRegistryService implements OnModuleInit {
         case McpResourceUri.VIDEO_ANALYTICS:
           return jsonResource(
             uri,
-            await this.clientService.getVideoAnalytics(),
+            await this.clientService.listVideoPerformance(),
           );
 
-        case McpResourceUri.ORGANIZATION_ANALYTICS:
-          return jsonResource(
-            uri,
-            await this.clientService.getOrganizationAnalytics(),
+        case McpResourceUri.ORGANIZATION_ANALYTICS: {
+          const overview = await this.clientService.executeAgentTool(
+            'get_analytics',
+            {},
           );
+          if (!overview.success) {
+            throw new Error(
+              overview.error || 'Organization analytics are unavailable.',
+            );
+          }
+          return jsonResource(uri, overview.data);
+        }
 
         default:
           throw new Error(`Unknown resource: ${uri}`);

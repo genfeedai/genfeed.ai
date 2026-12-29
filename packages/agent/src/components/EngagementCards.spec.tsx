@@ -13,6 +13,13 @@ import {
 } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+vi.mock('@hooks/navigation/use-org-url', () => ({
+  useOrgUrl: () => ({
+    href: (path: string) => `/test-org/test-brand${path}`,
+    orgHref: (path: string) => `/test-org/~${path}`,
+  }),
+}));
+
 describe('AiTextActionCard', () => {
   function makeAction(
     overrides: Partial<AgentUiActionOf<'ai_text_action_card'>> = {},
@@ -255,20 +262,30 @@ describe('ContentCalendarCard', () => {
     } as AgentUiActionOf<'content_calendar_card'>;
   }
 
-  it('renders filled days with counts and gaps with a fill button', () => {
-    const onFillGap = vi.fn();
-    render(<ContentCalendarCard action={makeAction()} onFillGap={onFillGap} />);
+  it('shows empty days without a button that does nothing', () => {
+    render(<ContentCalendarCard action={makeAction()} />);
 
     expect(screen.getByText('Content calendar')).toBeInTheDocument();
     expect(screen.getByText('2')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button'));
-    expect(onFillGap).toHaveBeenCalledWith('2026-04-07');
+    expect(screen.getByText('7')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
   it('renders an empty state without calendar days', () => {
     render(<ContentCalendarCard action={makeAction({ calendarDays: [] })} />);
 
     expect(screen.getByText('No calendar data available')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['with days', makeAction()],
+    ['without days', makeAction({ calendarDays: [] })],
+  ])('links to the Calendar page %s', (_state, action) => {
+    render(<ContentCalendarCard action={action} />);
+
+    expect(screen.getByRole('link', { name: 'Open calendar' })).toHaveAttribute(
+      'href',
+      '/test-org/test-brand/publishing/calendar',
+    );
   });
 });

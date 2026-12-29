@@ -286,10 +286,14 @@ describe('AnalyticsPostsList', () => {
       expect.objectContaining({ isEnabled: true }),
     );
     expect(screen.getByText('Winners')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Search all posts' }),
+    ).toBeVisible();
     expect(screen.getByText('Outlier')).toBeInTheDocument();
     expect(
       screen.getByText('Comments 6.0× baseline (60 vs 10, 8 posts)'),
     ).toBeInTheDocument();
+    expect(screen.getByText('1 winner')).toBeInTheDocument();
     expect(
       screen.queryByRole('group', { name: 'Rank by' }),
     ).not.toBeInTheDocument();
@@ -502,34 +506,55 @@ describe('AnalyticsPostsList', () => {
     ).toBeInTheDocument();
   });
 
-  it('paginates posts client-side and keeps the global rank on later pages', () => {
+  it('pages a search beyond the first fifty and retains the original ranks', () => {
+    useTopPostsMock.mockImplementation(
+      ({ page, query }: { page: number; query: string }) => ({
+        isLoading: false,
+        topPosts:
+          query === 'launch'
+            ? [
+                {
+                  brandName: 'Acme',
+                  engagementRate: 1,
+                  label: `Launch page ${page}`,
+                  platform: 'twitter',
+                  postId: `post-${page}`,
+                  totalEngagement: 1,
+                  totalViews: 100,
+                  rank: page === 5 ? 125 : 18,
+                  matchCount: 56,
+                },
+              ]
+            : [],
+      }),
+    );
+    renderPostsList({ query: 'launch' });
+    expect(screen.getByText('56 posts')).toBeInTheDocument();
+    expect(screen.getByText('#18')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('link', { name: '5' }));
+    expect(screen.getByText('Launch page 5')).toBeInTheDocument();
+    expect(screen.getByText('#125')).toBeInTheDocument();
+  });
+
+  it('counts a single post in the singular', () => {
     useTopPostsMock.mockReturnValue({
       isLoading: false,
-      topPosts: Array.from({ length: 30 }, (_, index) => ({
-        brandName: 'Acme',
-        engagementRate: 1,
-        label: `Post ${index + 1}`,
-        platform: 'twitter',
-        postId: `post-${index + 1}`,
-        totalEngagement: 1,
-        totalViews: 100 - index,
-      })),
+      topPosts: [
+        {
+          brandName: 'Acme',
+          engagementRate: 1,
+          label: 'Only post',
+          platform: 'twitter',
+          postId: 'post-1',
+          totalEngagement: 1,
+          totalViews: 100,
+        },
+      ],
     });
 
     renderPostsList();
 
-    expect(screen.getAllByTestId('analytics-post-card')).toHaveLength(12);
-    expect(screen.getByText('30 posts')).toBeInTheDocument();
-    expect(screen.getByText('Post 1')).toBeInTheDocument();
-    expect(screen.queryByText('Post 13')).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('link', { name: '3' }));
-
-    const lastPage = screen.getAllByTestId('analytics-post-card');
-    expect(lastPage).toHaveLength(6);
-    expect(screen.getByText('Post 25')).toBeInTheDocument();
-    expect(screen.getByText('#25')).toBeInTheDocument();
-    expect(screen.queryByText('Post 1')).not.toBeInTheDocument();
+    expect(screen.getByText('1 post')).toBeInTheDocument();
   });
 
   it('shows an empty state instead of an empty grid', () => {

@@ -21,7 +21,7 @@ function clientFor(account: AgentToolResult | Error) {
 
 const neverPaid: AgentToolResult = {
   creditsUsed: 0,
-  data: { profile: { needsFirstPayment: true } },
+  data: { profile: { needsFirstPayment: true, organizationSlug: 'acme' } },
   success: true,
 };
 const paid: AgentToolResult = {
@@ -41,7 +41,9 @@ describe('firstPaymentRefusal', () => {
     expect(result?.isError).toBe(true);
     expect(result?.structuredContent).toMatchObject({
       code: 'insufficient_credits',
-      nextStepUrl: expect.stringContaining('/onboarding/plans'),
+      nextStepUrl: expect.stringContaining(
+        '/onboarding/plans?organization=acme',
+      ),
     });
     expect(result?.content[0].text).toContain('first payment');
     expect(result?.content[0].text).toContain('Pay $5');

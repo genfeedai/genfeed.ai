@@ -1,11 +1,12 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { AgentPage } from '../../pages/agent.page';
+import { turnOnModelPicker } from '../../utils/generation-setup';
 
 /**
- * One prompt bar everywhere (#7778): the left group is the setup chips, then
- * the `+` that adds context, last. The right group is submit only. Every
- * icon-only control is the same 32px box with its glyph centred, on one shared
+ * One prompt bar everywhere (#7778): the left group ends with the `+` that adds
+ * context. The right group is the setup picker, then submit. Every icon-only
+ * control is the same 32px box with its glyph centred, on one shared
  * centre line.
  */
 
@@ -82,17 +83,9 @@ test.describe('Agent prompt bar', () => {
   }) => {
     await authenticatedPage.setViewportSize({ height: 800, width: 760 });
     const agentPage = new AgentPage(authenticatedPage);
-    // Below xl a new thread opens on the thread list; bring the conversation
-    // forward to reach the prompt bar.
     await authenticatedPage.goto(agentPage.url, {
       waitUntil: 'domcontentloaded',
     });
-    await authenticatedPage
-      .getByRole('button', { name: 'View: Threads' })
-      .click();
-    await authenticatedPage
-      .getByRole('menuitemradio', { name: 'Conversation' })
-      .click();
     await agentPage.waitForPageLoad();
     await agentPage.chatInput.click();
     await agentPage.chatInput.pressSequentially('Plan next week');
@@ -135,7 +128,7 @@ test.describe('Agent prompt bar', () => {
     }
   });
 
-  test('has no Agent mode picker or setting popover in the bar', async ({
+  test('offers only Add context, and no Agent mode picker', async ({
     authenticatedPage,
   }) => {
     const agentPage = new AgentPage(authenticatedPage);
@@ -145,8 +138,22 @@ test.describe('Agent prompt bar', () => {
     await expect(
       authenticatedPage.getByRole('button', { name: /^Agent mode/ }),
     ).toHaveCount(0);
-    // The only left-group control is the `+` that adds context.
     const { left } = toolbarGroups(authenticatedPage);
     expect(await buttonNames(left)).toEqual(['Add context']);
+  });
+
+  test('offers the conversation results next to submit to someone who chooses models', async ({
+    authenticatedPage,
+  }) => {
+    await turnOnModelPicker(authenticatedPage);
+    const agentPage = new AgentPage(authenticatedPage);
+    await agentPage.goto();
+
+    await expect(agentPage.chatInput).toBeVisible();
+    const { left, right } = toolbarGroups(authenticatedPage);
+    expect(await buttonNames(left)).toEqual(['Add context']);
+    expect((await buttonNames(right))[0]).toBe(
+      'Results for this conversation: Auto',
+    );
   });
 });

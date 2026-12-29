@@ -2,6 +2,7 @@ import {
   getInstagramErrorCode,
   getInstagramRetryAfterMs,
   isInstagramAuthorizationError,
+  isInstagramMediaMissingError,
   isInstagramProfessionalAccountError,
   isInstagramRateLimitError,
   isInstagramScopeError,
@@ -24,6 +25,44 @@ function graphError(
 }
 
 describe('Instagram error utilities', () => {
+  describe('isInstagramMediaMissingError', () => {
+    const answer = (error: Record<string, unknown>, status = 400) => ({
+      response: { data: { error }, status },
+    });
+
+    it('recognizes the answer for media that does not exist', () => {
+      expect(
+        isInstagramMediaMissingError(
+          answer({
+            code: 100,
+            error_subcode: 33,
+            message:
+              "Unsupported get request. Object with ID '1' does not exist, cannot be loaded due to missing permissions, or does not support this operation.",
+            type: 'GraphMethodException',
+          }),
+        ),
+      ).toBe(true);
+    });
+
+    it.each([
+      [
+        'an unknown field',
+        answer({
+          code: 100,
+          message: '(#100) Tried accessing nonexisting field (comments_count)',
+          type: 'OAuthException',
+        }),
+      ],
+      ['an expired login', answer({ code: 190, type: 'OAuthException' })],
+      ['a missing permission', answer({ code: 10, type: 'OAuthException' })],
+      ['a rate limit', answer({ code: 4, type: 'OAuthException' }, 429)],
+      ['an outage', { response: { data: 'Bad gateway', status: 502 } }],
+      ['a network failure', new Error('socket hang up')],
+    ])('does not take %s for missing media', (_name, error) => {
+      expect(isInstagramMediaMissingError(error)).toBe(false);
+    });
+  });
+
   it.each([undefined, null])(
     'treats an absent provider error (%s) as unclassified',
     (error) => {

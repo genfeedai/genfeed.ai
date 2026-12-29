@@ -417,6 +417,101 @@ describe('loadServerAdminAccess', () => {
   });
 });
 
+describe('loadServerAdminAccess when the token exchange is interrupted', () => {
+  const adminToken = `h.${Buffer.from(JSON.stringify({ isSuperAdmin: true })).toString('base64url')}.s`;
+  const fetchMock = vi.fn<typeof fetch>();
+  const warnMock = vi.fn();
+
+  function timeOut(): Promise<Response> {
+    return Promise.reject(
+      new DOMException(
+        'The operation was aborted due to timeout',
+        'TimeoutError',
+      ),
+    );
+  }
+
+  /** One server request: React's `cache` starts empty, as it does in a render. */
+  async function enterAdmin() {
+    vi.resetModules();
+    const { loadServerAdminAccess } = await import(
+      '@/server/protected-bootstrap.server'
+    );
+    return loadServerAdminAccess();
+  }
+
+  beforeEach(() => {
+    fetchMock.mockReset();
+    warnMock.mockReset();
+    // The real exchange, so its attempts, deadline and reports are under test.
+    vi.doMock('@genfeedai/auth-client/server', () =>
+      vi.importActual('@genfeedai/auth-client/server'),
+    );
+    vi.doMock('@services/core/logger.service', () => ({
+      logger: { error: vi.fn(), warn: warnMock },
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubEnv('VERCEL', '1');
+    vi.stubEnv('ADMIN_ALLOWED_IPS', '203.0.113.7');
+    cookiesMock.mockResolvedValue({
+      get: vi.fn(() => undefined),
+      getAll: vi.fn(() => [{ name: 'session', value: 'valid' }]),
+    });
+    headersMock.mockResolvedValue(
+      new Headers({ 'x-forwarded-for': '203.0.113.7' }),
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    ['Cloud', 'app.genfeed.ai'],
+    ['self-hosted', 'studio.example.com'],
+  ])(
+    'leaves a %s session unverified after two timeouts, then grants it on the next request',
+    async (_deployment, host) => {
+      headersMock.mockResolvedValue(
+        new Headers({ host, 'x-forwarded-for': '203.0.113.7' }),
+      );
+      fetchMock.mockImplementation(timeOut);
+
+      await expect(enterAdmin()).resolves.toEqual({ status: 'unverified' });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      const reports = warnMock.mock.calls.map(([, context]) => context);
+      expect(reports.map((report) => report.reportToSentry)).toEqual([
+        false,
+        true,
+      ]);
+
+      fetchMock.mockImplementation(async () =>
+        Response.json({ token: adminToken }),
+      );
+
+      await expect(enterAdmin()).resolves.toEqual({ status: 'granted' });
+    },
+  );
+
+  it('refuses a rejected session outright, after one request', async () => {
+    fetchMock.mockImplementation(
+      async () => new Response(null, { status: 401 }),
+    );
+
+    await expect(enterAdmin()).resolves.toEqual({ status: 'not-admin' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses a verified visitor who is not an admin after a recovered timeout', async () => {
+    fetchMock
+      .mockImplementationOnce(timeOut)
+      .mockImplementation(async () => Response.json({ token: 'h.e30.s' }));
+
+    await expect(enterAdmin()).resolves.toEqual({ status: 'not-admin' });
+  });
+});
+
 describe('isReportableTokenExchangeFailure', () => {
   it.each([
     [

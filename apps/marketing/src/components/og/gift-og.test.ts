@@ -62,7 +62,9 @@ describe('opt-in public gift metadata', () => {
     expect(value.openGraph?.siteName).toBe('Genfeed.ai');
     expect(value.twitter?.title).toBe('Example | Genfeed.ai');
     expect(value.openGraph?.images).toEqual([
-      expect.objectContaining({ url: 'https://genfeed.ai/og/products' }),
+      expect.objectContaining({
+        url: 'https://genfeed.ai/og/products?v=giants-1',
+      }),
     ]);
   });
   it.each([

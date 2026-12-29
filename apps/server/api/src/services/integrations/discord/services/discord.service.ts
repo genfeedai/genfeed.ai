@@ -1,12 +1,9 @@
-import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
-import { disconnectUnlessRefreshedByPeer } from '@api/collections/credentials/utils/credential-refresh-disconnect.util';
-import { CredentialPlatform, OAuthGrantType } from '@genfeedai/contracts';
+import { OAuthGrantType } from '@genfeedai/contracts';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
-import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import { HttpService } from '@nestjs/axios';
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { firstValueFrom } from 'rxjs';
@@ -27,15 +24,6 @@ export interface DiscordTokenResponse {
   webhook?: DiscordIncomingWebhook;
 }
 
-/** The token endpoint refused the refresh token itself (HTTP 400 or 401). */
-function isDiscordRefreshRejected(error: unknown): boolean {
-  const status =
-    isRecord(error) && isRecord(error.response)
-      ? error.response.status
-      : undefined;
-  return status === 400 || status === 401;
-}
-
 @Traced()
 @Injectable()
 export class DiscordService {
@@ -53,7 +41,6 @@ export class DiscordService {
 
   constructor(
     private readonly configService: ConfigService,
-    private readonly credentialsService: CredentialsService,
     private readonly httpService: HttpService,
     private readonly loggerService: LoggerService,
   ) {
@@ -193,151 +180,6 @@ export class DiscordService {
         { error: error instanceof Error ? error.name : 'unknown' },
       );
       return null;
-    }
-  }
-
-  /**
-   * Refresh access token using refresh token
-   *
-   * @param organizationId - Organization ID
-   * @param brandId - Brand ID
-   * @returns Updated credential
-   */
-  async refreshToken(
-    organizationId: string,
-    brandId: string,
-    credentialId?: string,
-  ) {
-    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-
-    if (!this.clientId || !this.clientSecret) {
-      throw new HttpException(
-        {
-          detail:
-            'Discord OAuth configuration is missing. Please set DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET environment variables.',
-          title: 'Configuration Error',
-        },
-        HttpStatus.INTERNAL_SERVER_ERROR,
-      );
-    }
-
-    let usedRefreshToken: string | undefined;
-
-    try {
-      const credential = await this.credentialsService.resolveBrandAccount({
-        brandId,
-        credentialId,
-        // Token repair has to find the row even after a failed refresh
-        // flipped `isConnected` off.
-        isDisconnectedIncluded: true,
-        organizationId,
-        platform: CredentialPlatform.DISCORD,
-      });
-
-      usedRefreshToken = credential?.refreshToken ?? undefined;
-
-      if (!credential?.refreshToken) {
-        throw new HttpException(
-          {
-            detail: 'Discord credential not found',
-            title: 'Not Found',
-          },
-          HttpStatus.NOT_FOUND,
-        );
-      }
-
-      const decryptedRefreshToken = EncryptionUtil.decrypt(
-        credential.refreshToken,
-      );
-
-      const params = new URLSearchParams({
-        client_id: this.clientId,
-        client_secret: this.clientSecret,
-        grant_type: OAuthGrantType.REFRESH_TOKEN,
-        refresh_token: decryptedRefreshToken,
-      });
-
-      const response = await firstValueFrom(
-        this.httpService.post(this.tokenUrl, params.toString(), {
-          headers: {
-            'Content-Type': 'application/x-www-form-urlencoded',
-          },
-        }),
-      );
-
-      const { access_token, refresh_token, expires_in } = response.data;
-
-      // Update credential with new tokens
-      const updatedCredential = await this.credentialsService.patch(
-        credential.id,
-        {
-          accessToken: access_token,
-          accessTokenExpiry: expires_in
-            ? new Date(Date.now() + expires_in * 1000)
-            : undefined,
-          isConnected: true,
-          isDeleted: false,
-          refreshToken: refresh_token || credential.refreshToken,
-        },
-      );
-
-      this.loggerService.log(`${url} token refreshed`, {
-        credentialId: credential.id,
-      });
-
-      return updatedCredential;
-    } catch (error: unknown) {
-      if (error instanceof HttpException) {
-        throw error;
-      }
-
-      this.loggerService.error(`${url} failed`, error);
-
-      // Only the token endpoint refusing the refresh token disconnects the
-      // account; a network error, a 5xx or a rate limit keeps it connected. A
-      // refresh that lost a race to a peer is refused too, so a peer's write
-      // wins over this disconnect.
-      if (isDiscordRefreshRejected(error)) {
-        const loaded = await this.credentialsService.resolveBrandAccount({
-          brandId,
-          credentialId,
-          // Token repair has to find the row even after a failed refresh
-          // flipped `isConnected` off.
-          isDisconnectedIncluded: true,
-          organizationId,
-          platform: CredentialPlatform.DISCORD,
-        });
-
-        if (loaded) {
-          const { refreshed } = await disconnectUnlessRefreshedByPeer({
-            isRefreshedByPeer: (stored) =>
-              Boolean(stored.refreshToken) &&
-              stored.refreshToken !== usedRefreshToken,
-            loaded,
-            organizationId,
-            readStored: () =>
-              this.credentialsService.resolveBrandAccount({
-                brandId,
-                credentialId: loaded.id,
-                isDisconnectedIncluded: true,
-                organizationId,
-                platform: CredentialPlatform.DISCORD,
-              }),
-            writer: this.credentialsService,
-          });
-          if (refreshed) {
-            return refreshed;
-          }
-        }
-      }
-
-      throw new HttpException(
-        {
-          detail: this.getErrorDetail(error, 'Failed to refresh Discord token'),
-          title: 'Refresh Failed',
-        },
-        HttpStatus.UNAUTHORIZED,
-      );
     }
   }
 }

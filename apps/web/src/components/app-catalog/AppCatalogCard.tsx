@@ -48,12 +48,7 @@ export default function AppCatalogCard({
         variant={ButtonVariant.UNSTYLED}
         withWrapper={false}
       />
-      <AppCatalogThumbnail
-        appId={app.appId}
-        icon={app.icon}
-        label={app.label}
-        size="card"
-      />
+      <AppCatalogThumbnail appId={app.appId} label={app.label} size="card" />
       <div className="flex flex-1 flex-col gap-2 p-4">
         <div className="flex items-center justify-between gap-2">
           <h3 className="min-w-0 truncate text-sm font-semibold">

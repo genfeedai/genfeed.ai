@@ -1,4 +1,6 @@
+import { isHeldToAssignedBrands } from '@api/authorization/brand-access/held-to-assigned-brands.util';
 import { AgentReportDeliveryService } from '@api/services/agent-reports/agent-report-delivery.service';
+import { EmailMediaUrlService } from '@api/services/email-media/email-media-url.service';
 import { EmailPerformanceService } from '@api/services/email-performance/email-performance.service';
 import {
   ChannelDeliveryError,
@@ -6,7 +8,12 @@ import {
   NotificationsService,
   PushDeliveryError,
 } from '@api/services/notifications/notifications.service';
-import { ExpoPushDeliveryService } from '@api/services/notifications/workflow-notifications/expo-push-delivery.service';
+import {
+  readAlertEmailAccount,
+  readAlertPostPath,
+} from '@api/services/notifications/workflow-notifications/alert-email-account.util';
+import { readOrganizationChannelRefusal } from '@api/services/notifications/workflow-notifications/organization-channel-switch.util';
+import { PushDeliveryService } from '@api/services/notifications/workflow-notifications/push-delivery.service';
 import { readTopicEmail } from '@api/services/notifications/workflow-notifications/topic-email.util';
 import {
   AGENT_STATUS_NOTIFICATION_TOPIC,
@@ -22,11 +29,7 @@ import { readWorkflowNotificationPayload } from '@api/services/notifications/wor
 import { WorkflowNotificationQueueService } from '@api/services/notifications/workflow-notifications/workflow-notification-queue.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
-import {
-  ActivityKey,
-  MemberRole,
-  NotificationDeliveryStatus,
-} from '@genfeedai/contracts';
+import { ActivityKey, NotificationDeliveryStatus } from '@genfeedai/contracts';
 import {
   CHANNEL_MESSAGE_TYPES,
   type IChannelMessage,
@@ -40,6 +43,7 @@ import {
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
+import { getErrorMessage } from '@libs/utils/error/get-error-message.util';
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 
 type ClaimedDelivery = Prisma.NotificationDeliveryGetPayload<{
@@ -76,7 +80,9 @@ export class WorkflowNotificationDeliveryService {
     @Optional()
     private readonly agentReportDelivery?: AgentReportDeliveryService,
     @Optional()
-    private readonly expoPushDelivery?: ExpoPushDeliveryService,
+    private readonly pushDelivery?: PushDeliveryService,
+    @Optional()
+    private readonly emailMedia?: EmailMediaUrlService,
   ) {}
 
   /**
@@ -176,6 +182,12 @@ export class WorkflowNotificationDeliveryService {
         delivery.organizationId,
         'Retry limit exceeded after interrupted delivery',
       );
+      return;
+    }
+
+    const refusal = await readOrganizationChannelRefusal(this.prisma, delivery);
+    if (refusal) {
+      await this.skip(deliveryId, delivery.organizationId, refusal);
       return;
     }
 
@@ -340,7 +352,7 @@ export class WorkflowNotificationDeliveryService {
     deliveryId: string,
     recipient: RecipientDelivery,
   ): Promise<void> {
-    if (!this.expoPushDelivery) {
+    if (!this.pushDelivery) {
       await this.skip(
         deliveryId,
         recipient.organizationId,
@@ -349,7 +361,7 @@ export class WorkflowNotificationDeliveryService {
       return;
     }
     try {
-      const outcome = await this.expoPushDelivery.deliver(recipient);
+      const outcome = await this.pushDelivery.deliver(recipient);
       if (outcome.status === 'skipped') {
         await this.skip(deliveryId, recipient.organizationId, outcome.reason);
         return;
@@ -431,11 +443,33 @@ export class WorkflowNotificationDeliveryService {
     }
 
     try {
+      const account = topicEmail.credentialId
+        ? await readAlertEmailAccount(this.prisma, this.emailMedia, {
+            credentialId: topicEmail.credentialId,
+            organizationId: recipient.organizationId,
+            userId: recipient.userId,
+          }).catch((error: unknown) => {
+            // The account card is an extra: the alert goes out without it.
+            this.logger.warn('Alert account could not be read', {
+              ...this.context,
+              deliveryId,
+              error: getErrorMessage(error),
+            });
+            return null;
+          })
+        : null;
       const email = topicEmail.build(
         this.agentReportHref(
           this.configService?.get('GENFEEDAI_APP_URL'),
-          topicEmail.sourcePath,
+          topicEmail.postId
+            ? await readAlertPostPath(this.prisma, {
+                postId: topicEmail.postId,
+                organizationId: recipient.organizationId,
+                userId: recipient.userId,
+              })
+            : (topicEmail.sourcePath ?? account?.reconnectPath ?? undefined),
         ),
+        account,
       );
       const providerMessageId = await this.notificationsService.deliverEmail({
         ...email,
@@ -745,10 +779,10 @@ export class WorkflowNotificationDeliveryService {
     });
     if (!member) return false;
     if (!strategyId) return true;
-    const restrictBrands =
-      member.role.key !== MemberRole.OWNER &&
-      member.role.key !== MemberRole.ADMIN &&
-      member.brands.length > 0;
+    const restrictBrands = isHeldToAssignedBrands(
+      member.role.key,
+      member.brands.length,
+    );
     const strategy = await this.prisma.agentStrategy.findFirst({
       where: scopedWhere(organizationId, {
         id: strategyId,

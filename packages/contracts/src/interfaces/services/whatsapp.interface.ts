@@ -29,12 +29,10 @@ export interface IWhatsappSendTemplateParams {
   variables?: Record<string, string>;
 }
 
-export interface IWhatsappMessageStatusResponse {
-  sid: string;
-  status: string;
-  dateCreated: string;
-  dateSent: string | null;
-  dateUpdated: string;
-  errorCode: number | null;
-  errorMessage: string | null;
+export interface IWhatsappQuickReplyTemplateParams {
+  body: string;
+  /** WhatsApp shows at most three reply buttons on one message. */
+  buttonCount: number;
+  /** How the stored message is listed in the Twilio console */
+  name: string;
 }

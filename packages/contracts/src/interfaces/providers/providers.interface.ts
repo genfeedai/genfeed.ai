@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { LibraryViewMode } from '../../constants';
+import type { LibraryViewMode } from '../../constants/library-routes.constant';
 import type { IFilters, IFiltersState } from '../utils/filters.interface';
 
 interface LayoutProps {

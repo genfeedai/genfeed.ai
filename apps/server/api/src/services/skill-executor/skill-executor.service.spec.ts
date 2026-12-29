@@ -6,14 +6,21 @@ import type {
   SystemWorkflowActionRequest,
   SystemWorkflowRunnerService,
 } from '@api/collections/workflows/system-workflow-runner.service';
+import { InsufficientCreditsException } from '@api/exceptions/business-logic.exception';
 import type { ContentGeoOptimizerHandler } from '@api/services/skill-executor/handlers/content-geo-optimizer.handler';
 import type { ContentWritingHandler } from '@api/services/skill-executor/handlers/content-writing.handler';
 import type { ImageGenerationHandler } from '@api/services/skill-executor/handlers/image-generation.handler';
 import type { TrendDiscoveryHandler } from '@api/services/skill-executor/handlers/trend-discovery.handler';
 import type { TrendRemixHandler } from '@api/services/skill-executor/handlers/trend-remix.handler';
-import type { SkillExecutionContext } from '@api/services/skill-executor/interfaces/skill-executor.interfaces';
+import type {
+  SkillExecutionContext,
+  SkillRunContext,
+} from '@api/services/skill-executor/interfaces/skill-executor.interfaces';
 import { SkillWorkflowService } from '@api/services/skill-executor/skill-executor.service';
 import { SKILL_ACTION_IDS } from '@api/services/skill-executor/skill-workflow-definition';
+import { actionContractFor } from '@api/shared/testing/action-contract.fixture';
+import { createStepChargeLedger } from '@api/shared/testing/step-charge-ledger.fixture';
+import { ActivitySource } from '@genfeedai/contracts';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 type Action = (request: SystemWorkflowActionRequest) => Promise<unknown>;
@@ -29,6 +36,7 @@ interface Run {
   canonicalId: string;
   inputValues: { context: Record<string, unknown>; params: unknown };
   organizationId: string;
+  runtimeContext?: unknown;
   userId?: string;
 }
 
@@ -55,8 +63,11 @@ describe('SkillWorkflowService', () => {
   let brandDisabledSkills: string[];
   let revokedUsers: string[];
   let published: { contentHash: string; skillVersionId: string };
+  let workloadIds: string[];
   let resolutions: { userId: string; versionIds: string[] }[];
   let service: SkillWorkflowService;
+  let handlerError: Error | undefined;
+  let ledger: ReturnType<typeof createStepChargeLedger>;
 
   /** Runs the registered action again with a run's stored input. */
   const replay = (run: Run, userId = run.userId ?? '') => {
@@ -65,6 +76,11 @@ describe('SkillWorkflowService', () => {
     return action({
       context: { organizationId: run.organizationId, userId },
       input: run.inputValues,
+      provenance: {
+        executionId: `execution-${runs.indexOf(run) + 1}`,
+        nodeId: 'skill',
+      },
+      runtimeContext: run.runtimeContext,
     } as unknown as SystemWorkflowActionRequest);
   };
 
@@ -77,6 +93,9 @@ describe('SkillWorkflowService', () => {
     revokedUsers = [];
     published = { contentHash: 'hash-v1', skillVersionId: 'sv-1' };
     resolutions = [];
+    workloadIds = [];
+    handlerError = undefined;
+    ledger = createStepChargeLedger({ balance: 20 });
 
     // The system workflow engine: registered actions run registered workflows.
     const runner = {
@@ -90,7 +109,10 @@ describe('SkillWorkflowService', () => {
         runs.push(run);
         return {
           provenance: { executionId: `execution-${runs.length}` },
-          result: await replay(run),
+          result: await replay(run).catch((error: Error) => {
+            // The engine keeps only the text of a failed handler's error.
+            throw error === handlerError ? new Error(error.message) : error;
+          }),
         };
       },
     };
@@ -134,9 +156,23 @@ describe('SkillWorkflowService', () => {
     };
     const handler = {
       execute: async (
-        executed: SkillExecutionContext & { userId?: string },
+        executed: SkillRunContext,
         params: Record<string, unknown>,
       ) => {
+        workloadIds.push(executed.workloadId);
+        if (handlerError) throw handlerError;
+        await ledger.workCharge.run(
+          {
+            credits: 8,
+            description: 'Post',
+            organizationId: executed.organizationId,
+            source: ActivitySource.POST,
+            userId: executed.userId,
+            workloadId: executed.workloadId,
+            workloadType: 'skill',
+          },
+          async () => undefined,
+        );
         // A brief lookup on the default packs records its notice on the context.
         if (params.usesDefaultPacks) {
           executed.brandRulesNotice = 'Written with the default style.';
@@ -179,7 +215,6 @@ describe('SkillWorkflowService', () => {
     );
 
     expect(result).toMatchObject({
-      creditsUsed: 0,
       draft: {
         content: 'Post about launch for brand-1 by user-1',
         platforms: ['instagram'],
@@ -246,6 +281,40 @@ describe('SkillWorkflowService', () => {
     ]);
   });
 
+  it('keeps one charge identity per run, so a repeated run is not charged twice', async () => {
+    await service.execute('content-writing', context, {}, 'user-1');
+    await replay(runs[0] as Run);
+    await service.execute('content-writing', context, {}, 'user-1');
+
+    expect(workloadIds).toEqual([
+      'execution-1:skill',
+      'execution-1:skill',
+      'execution-2:skill',
+    ]);
+  });
+
+  it('charges the same work once across runs that share a charge scope', async () => {
+    await service.execute('content-writing', context, {}, 'user-1', {
+      chargeScope: 'item-1',
+    });
+    await service.execute('content-writing', context, {}, 'user-1', {
+      chargeScope: 'item-1',
+    });
+    await service.execute('content-writing', context, {}, 'user-1', {
+      chargeScope: 'item-2',
+    });
+
+    expect(ledger.charges).toEqual([8, 8]);
+    expect(ledger.balance()).toBe(4);
+  });
+
+  it('charges each run that has no charge scope', async () => {
+    await service.execute('content-writing', context, {}, 'user-1');
+    await service.execute('content-writing', context, {}, 'user-1');
+
+    expect(ledger.charges).toEqual([8, 8]);
+  });
+
   it('pins the version on a run that reached the action without one', async () => {
     const run: Run = {
       actionType: SKILL_ACTION_IDS['content-writing'],
@@ -271,6 +340,23 @@ describe('SkillWorkflowService', () => {
     );
 
     expect(resolutions).toEqual([]);
+  });
+
+  it('keeps the type of a refusal for lack of usage through the engine', async () => {
+    handlerError = new InsufficientCreditsException(8, 3);
+
+    await expect(
+      service.execute('content-writing', context, { topic: 'AI' }),
+    ).rejects.toBe(handlerError);
+
+    handlerError = new Error('provider down');
+    const failure = service.execute('content-writing', context, {
+      topic: 'AI',
+    });
+    await expect(failure).rejects.toThrow('provider down');
+    await expect(failure).rejects.not.toBeInstanceOf(
+      InsufficientCreditsException,
+    );
   });
 
   it('rejects a slug outside the reviewed action catalog', async () => {
@@ -317,5 +403,15 @@ describe('SkillWorkflowService', () => {
         userId: 'user-1',
       }),
     ).rejects.toThrow('Skill workflow organization context mismatch');
+  });
+
+  it('passes an input with a pinned version the action contract accepts', async () => {
+    await service.execute('content-writing', context, {}, 'user-1');
+
+    expect(() =>
+      actionContractFor('skill.content-writing.execute').validateInput(
+        runs[0]?.inputValues,
+      ),
+    ).not.toThrow();
   });
 });

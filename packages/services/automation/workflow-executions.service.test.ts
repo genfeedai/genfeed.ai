@@ -47,6 +47,7 @@ describe('WorkflowExecutionsService.list', () => {
       limit: '15',
       page: '2',
       sort: '-createdAt',
+      view: 'list',
     });
     expect(result).toMatchObject({
       items: [],

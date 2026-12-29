@@ -136,9 +136,12 @@ and [v26.0 migration changes](https://developers.facebook.com/docs/graph-api/cha
    checked against `INSTAGRAM_APP_SECRET` (or `FACEBOOK_APP_SECRET`). Genfeed
    subscribes each Instagram account to the app when it is connected, so
    accounts connected earlier must reconnect. Register the callback under
-   "Configure webhooks" on the "API setup with Unified login" tab. Meta only delivers webhooks for people
-   without an app role once the app is live and the messaging permissions are
-   approved.
+   "Configure webhooks" on the "API setup with Unified login" tab, not on
+   "API setup with Instagram login": Genfeed does not use that setup, and
+   deliveries from it are not processed. If the callback was ever registered
+   there, remove it and turn off the webhook subscription of each account
+   listed on that tab. Meta only delivers webhooks for people without an app
+   role once the app is live and the messaging permissions are approved.
 7. Hashtag trends use Instagram's official hashtag search, which needs the
    **Instagram Public Content Access** feature (App Review and business
    verification; the review recording shows a hashtag searched on the Trends
@@ -164,7 +167,7 @@ and [v26.0 migration changes](https://developers.facebook.com/docs/graph-api/cha
    `public_profile`, `email`, `pages_show_list`, `pages_manage_posts`,
    `pages_read_engagement`, `pages_manage_metadata`,
    `pages_manage_engagement`, `pages_messaging`, `pages_read_user_content`,
-   `read_insights`, and `publish_video`.
+   and `read_insights`.
 4. Complete business verification and App Review for permissions that require
    them before enabling the connection for non-test users.
 5. A Facebook credential is one Page. When the connecting account manages one
@@ -196,8 +199,11 @@ and [v26.0 migration changes](https://developers.facebook.com/docs/graph-api/cha
    which Meta allows only within 24 hours of the person's last message, so a
    reply after that is refused with the reason instead of failing at Meta.
 
-8. Live video: an account row on the brand's Accounts page has a **Go live**
-   action for a connected Facebook Page. It creates a live video on the Page
+8. Live video is off until Meta approves `publish_video`. Setting
+   `IS_FACEBOOK_LIVE_OFFERED` in
+   `packages/contracts/src/constants/facebook.constant.ts` to `true` requests
+   the permission at sign-in and shows a **Go live** action for a connected
+   Facebook Page on the brand's Accounts page. The action creates a live video on the Page
    (`POST /{page}/live_videos`, which needs `publish_video`) and shows the
    stream address and key once, to paste into an encoder. **End live video**
    stops the broadcast. The video is stored as a published post (its

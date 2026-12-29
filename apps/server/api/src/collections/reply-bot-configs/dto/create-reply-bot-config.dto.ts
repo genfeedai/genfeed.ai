@@ -79,6 +79,18 @@ export class ReplyBotFiltersDto {
   })
   excludeUrls?: string[];
 
+  @IsArray()
+  @IsString({ each: true })
+  @IsOptional()
+  @ApiProperty({
+    default: [],
+    description:
+      'Comment-to-DM rules only: Instagram media ids the rule applies to. Empty means every post.',
+    required: false,
+    type: [String],
+  })
+  mediaIds?: string[];
+
   @IsNumber()
   @Min(0)
   @IsOptional()

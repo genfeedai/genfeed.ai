@@ -77,4 +77,32 @@ describe('GatedArticleBody', () => {
       screen.queryByRole('link', { name: 'Keep reading' }),
     ).not.toBeInTheDocument();
   });
+
+  it('sends a colleague without the brand to an owner or admin', async () => {
+    getSignedInBetterAuthToken.mockResolvedValue('token');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            full: null,
+            hasAccess: false,
+            isBrandAccessRequired: true,
+            subscriptionPriceCredits: null,
+            unlockPriceCredits: null,
+          }),
+        ),
+      ),
+    );
+    renderBody();
+
+    expect(
+      await screen.findByText(
+        'Ask an owner or admin of the workspace for access to this brand.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'Keep reading' }),
+    ).not.toBeInTheDocument();
+  });
 });

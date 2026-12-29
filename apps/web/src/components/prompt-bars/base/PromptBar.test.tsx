@@ -8,7 +8,6 @@ import type {
   CrunInputControls,
   IFolder,
   IPreset,
-  ITraining,
 } from '@genfeedai/contracts/interfaces';
 import {
   getDefaultVideoResolution,
@@ -41,13 +40,6 @@ const createElement = (key: string, label: string) => ({
   ...createBaseEntity({ id: key }),
   key,
   label,
-});
-
-const createTraining = (): ITraining => ({
-  ...createBaseEntity({ id: 'train-1' }),
-  label: 'Training 1',
-  trigger: 'TRAIN1',
-  user: 'user-1',
 });
 
 const createPreset = (): IPreset =>
@@ -363,7 +355,6 @@ describe('PromptBar', () => {
     scenes: [],
     sounds: [],
     styles: [],
-    trainings: [],
     voices: [],
   } as unknown as PromptBarProps;
 
@@ -411,7 +402,6 @@ describe('PromptBar', () => {
       selectedModels: [],
       supportsInterpolation: false,
       supportsMultipleReferences: false,
-      trainingIds: [],
     });
 
     mockUsePromptBarPricing.mockReturnValue({
@@ -1385,15 +1375,6 @@ describe('PromptBar', () => {
     });
   });
 
-  describe('with trainings', () => {
-    it('should handle trainings prop', () => {
-      const { container } = render(
-        <PromptBar {...defaultProps} trainings={[createTraining()]} />,
-      );
-      expect(container.firstChild).toBeInTheDocument();
-    });
-  });
-
   describe('with presets', () => {
     it('should handle presets prop', () => {
       const { container } = render(
@@ -1609,7 +1590,6 @@ describe('PromptBar', () => {
               label: 'Model 1',
             }),
           ]}
-          trainings={[createTraining()]}
           presets={[createPreset()]}
           folders={[createFolder()]}
           profiles={[{ id: 'profile-1', name: 'Profile 1' }]}
@@ -1629,7 +1609,6 @@ describe('PromptBar', () => {
       const { container } = render(
         <PromptBar
           models={[]}
-          trainings={[]}
           presets={[]}
           folders={[]}
           profiles={[]}

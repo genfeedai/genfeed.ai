@@ -10,6 +10,8 @@ export interface KPICardProps {
   analyticsMetricVariant?: AnalyticsMetricVariant;
   label: string;
   value: ReactNode;
+  /** Set when there is no number to show. See `MetricCardProps`. */
+  unavailableLabel?: string;
   icon?: IconComponent;
   tone?: MetricCardTone;
   trend?: number;

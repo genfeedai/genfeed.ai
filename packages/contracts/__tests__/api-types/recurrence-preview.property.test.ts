@@ -6,7 +6,8 @@ import { previewRecurrenceOccurrences } from '../../src/api-types/contracts/recu
 /**
  * A recurrence keeps its local time of day when the zone changes its UTC
  * offset (#11699). Where a daylight saving gap skips that time, the occurrence
- * runs at the first minute after the gap (#11722). The properties hold for every
+ * runs at the first minute after the gap (#11722), which is on the next date when
+ * the gap ends at midnight (#13845). The properties hold for every
  * IANA zone the runtime knows and for every frequency, so a zone or a date
  * nobody listed is still covered.
  */
@@ -57,24 +58,26 @@ const daysBetween = (from: string, to: string) =>
     (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY,
   );
 
+const dayBefore = (date: string) =>
+  new Date(Date.parse(`${date}T00:00:00Z`) - DAY).toISOString().slice(0, 10);
+
 /**
- * Whether `instant` is the first minute of its local date that reads at or
- * after `time`: exactly `time` when the zone has it, the minute after the gap
- * when it does not.
+ * The local date an occurrence at `instant` was meant for: the date whose first
+ * minute reading at or after `time` is `instant`. That is its own date, or the
+ * day before when a gap runs up to midnight (23:00 to 00:00 in Greenland) and
+ * the first minute after it is already on the next date. `null` when `instant`
+ * is not that first minute of any date, so it is a wrong run.
  */
-function firstMinuteReading(
+function intendedDate(
   instant: number,
   time: string,
   zone: string,
-): boolean {
+): string | null {
   const wall = wallClock(instant, zone);
   const before = wallClock(instant - MINUTE, zone);
-  const target = `${wall.date}T${time}`;
+  const date = wall.time >= time ? wall.date : dayBefore(wall.date);
 
-  return (
-    `${wall.date}T${wall.time}` >= target &&
-    `${before.date}T${before.time}` < target
-  );
+  return `${before.date}T${before.time}` < `${date}T${time}` ? date : null;
 }
 
 const zoneArbitrary = fc.constantFrom(...ZONES);
@@ -113,7 +116,7 @@ describe.each([
   ['a fixed seed', FIXED],
   ['a random seed', RANDOM],
 ])('recurrence preview across time zones (%s)', (_name, params) => {
-  test('every occurrence is the first minute of its day that reads at or after the local time of day, and moves forward', () => {
+  test('every occurrence is the first minute at or after the local time of day on the date it was meant for, and moves forward', () => {
     fc.assert(
       fc.property(
         startArbitrary,
@@ -139,9 +142,9 @@ describe.each([
             const instant = Date.parse(occurrence);
             expect(instant, label).toBeGreaterThan(previous);
             expect(
-              firstMinuteReading(instant, startTime, timezone),
+              intendedDate(instant, startTime, timezone),
               `${label} at ${occurrence}`,
-            ).toBe(true);
+            ).not.toBeNull();
             previous = instant;
           }
         },
@@ -170,17 +173,58 @@ describe.each([
           fc.pre(result.success);
           if (!result.success) return;
 
-          const startDate = wallClock(Date.parse(startAt), timezone).date;
+          const start = wallClock(Date.parse(startAt), timezone);
           expect(result.occurrences.length, `${timezone} ${startAt}`).toBe(30);
           result.occurrences.forEach((occurrence, index) => {
-            expect(
-              daysBetween(
-                startDate,
-                wallClock(Date.parse(occurrence), timezone).date,
-              ),
-              `${timezone} ${startAt} occurrence ${index + 1}`,
-            ).toBe((index + 1) * interval);
+            const label = `${timezone} ${startAt} occurrence ${index + 1}`;
+            const date = intendedDate(
+              Date.parse(occurrence),
+              start.time,
+              timezone,
+            );
+            expect(date, label).not.toBeNull();
+            if (date === null) return;
+            expect(daysBetween(start.date, date), label).toBe(
+              (index + 1) * interval,
+            );
           });
+        },
+      ),
+      params,
+    );
+  });
+
+  test('a series continued one occurrence at a time runs at the same instants as the whole preview', () => {
+    fc.assert(
+      fc.property(
+        startArbitrary,
+        zoneArbitrary,
+        recurrenceArbitrary,
+        (startAt, timezone, recurrence) => {
+          const whole = previewRecurrenceOccurrences({
+            recurrence,
+            startAt,
+            timezone,
+          });
+          const label = `${timezone} ${startAt} ${JSON.stringify(recurrence)}`;
+          expect(whole.success, label).toBe(true);
+          if (!whole.success) return;
+
+          // Each release of a series is scheduled from the one before it.
+          const stepped: string[] = [];
+          for (let count = 0; count < recurrence.maxRepeats; count += 1) {
+            const step = previewRecurrenceOccurrences({
+              anchorAt: startAt,
+              limit: 1,
+              recurrence,
+              repeatCount: count,
+              startAt: stepped.at(-1) ?? startAt,
+              timezone,
+            });
+            if (step.success) stepped.push(...step.occurrences);
+          }
+
+          expect(stepped, label).toEqual(whole.occurrences);
         },
       ),
       params,

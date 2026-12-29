@@ -16,6 +16,7 @@ export interface TimedOutIngredientDoc {
   } | null;
   modelUsed?: string | null;
   organizationId?: string | null;
+  origin?: string | null;
   sourceActionId?: string | null;
 }
 

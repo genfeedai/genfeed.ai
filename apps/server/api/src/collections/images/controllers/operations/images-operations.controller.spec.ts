@@ -9,6 +9,8 @@ import { MediaGenerationReceiptsService } from '@api/services/media-generation-r
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
 import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
 import { MediaTaskModelService } from '@api/services/router/media-task-model.service';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 
 vi.mock('@api/services/integrations/klingai/services/klingai.service', () => ({
   KlingAIService: class {},
@@ -83,7 +85,7 @@ import { ModelsService } from '@api/collections/models/services/models.service';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import { PersonasService } from '@api/collections/personas/services/personas.service';
 import { PromptsService } from '@api/collections/prompts/services/prompts.service';
-import type { TagEntity } from '@api/collections/tags/entities/tag.entity';
+import type { TagDocument } from '@api/collections/tags/schemas/tag.schema';
 import { TagsService } from '@api/collections/tags/services/tags.service';
 import { TemplatesService } from '@api/collections/templates/services/templates.service';
 import type { RequestWithContext as Request } from '@api/common/middleware/request-context.middleware';
@@ -110,6 +112,7 @@ import { FailedGenerationService } from '@api/shared/services/failed-generation/
 import { IngredientCompletionService } from '@api/shared/services/poll-until/ingredient-completion.service';
 import { PollTimeoutException } from '@api/shared/services/poll-until/poll-until.exception';
 import { SharedService } from '@api/shared/services/shared/shared.service';
+import { brandLimitedLookup } from '@api-test/fixtures/brand-limited-lookup.fixture';
 import { createModelDocumentFixture } from '@api-test/fixtures/model-document.fixture';
 import {
   IngredientCategory,
@@ -253,6 +256,10 @@ describe('ImagesOperationsController', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [ImagesOperationsController],
       providers: [
+        {
+          provide: GenerationKindAccessService,
+          useValue: generationKindsWithOff(),
+        },
         {
           provide: AuthorizedMediaUrlService,
           useValue: { issueServerPublish: vi.fn() },
@@ -1212,6 +1219,28 @@ describe('ImagesOperationsController', () => {
       ]);
     });
 
+    it('keeps a key limited to some brands on images of those brands', async () => {
+      imagesService.findOne.mockImplementation(
+        brandLimitedLookup(mockImage) as never,
+      );
+      const split = (allowedBrandIds: string[]) =>
+        controller.splitContactSheet(
+          mockRequest,
+          mockImageId.toString(),
+          splitDto,
+          {
+            ...mockUser,
+            allowedBrandIds,
+          },
+        );
+
+      await expect(split(['other-brand'])).rejects.toThrow(HttpException);
+      expect(filesClientService.splitImageAndUpload).not.toHaveBeenCalled();
+
+      await split([mockBrandId]);
+      expect(filesClientService.splitImageAndUpload).toHaveBeenCalledOnce();
+    });
+
     it('should throw error for an invalid entity ID', async () => {
       await expect(
         controller.splitContactSheet(
@@ -1238,7 +1267,7 @@ describe('ImagesOperationsController', () => {
 
     it('should create splitted tag if not exists', async () => {
       tagsService.findOne.mockResolvedValue(null);
-      tagsService.create.mockResolvedValue(mockTag as unknown as TagEntity);
+      tagsService.create.mockResolvedValue(mockTag as unknown as TagDocument);
 
       await controller.splitContactSheet(
         mockRequest,
@@ -1257,7 +1286,7 @@ describe('ImagesOperationsController', () => {
     });
 
     it('should use existing splitted tag if exists', async () => {
-      tagsService.findOne.mockResolvedValue(mockTag as unknown as TagEntity);
+      tagsService.findOne.mockResolvedValue(mockTag as unknown as TagDocument);
 
       await controller.splitContactSheet(
         mockRequest,

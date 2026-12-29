@@ -10,10 +10,12 @@ import {
 } from '@api/analytics/analytics-collection-authorization';
 import {
   attributionFailureFor,
-  isAnalyticsAccountFailure,
   resolveAnalyticsCollectionCredential,
 } from '@api/analytics/analytics-collection-credential';
-import { classifyAnalyticsCollectionError } from '@api/analytics/analytics-collection-state';
+import {
+  classifyAnalyticsCollectionError,
+  missingPostCollectionFailure,
+} from '@api/analytics/analytics-collection-state';
 import {
   exposureCollectionContext,
   prepareExposureCollectionSource,
@@ -25,11 +27,14 @@ import {
 import {
   SERVER_TOKENS,
   type ServerCredentialStore,
+  type ServerInstagramAnalytics,
   type ServerLogger,
   type ServerPostAnalytics,
-  type ServerPosts,
+  type ServerRemovalAwareAnalytics,
   type ServerSocialAnalytics,
 } from '@api/server.dependencies';
+import { isInstagramMediaMissingError } from '@api/services/integrations/instagram/utils/instagram-error.util';
+import { isMastodonStatusMissingError } from '@api/services/integrations/mastodon/utils/mastodon-error.util';
 import { RedditService } from '@api/services/integrations/reddit/services/reddit.service';
 import { CredentialPlatform } from '@genfeedai/contracts';
 import type {
@@ -46,19 +51,17 @@ import { Inject, Injectable } from '@nestjs/common';
 export class AnalyticsSocialCollectionService {
   constructor(
     @Inject(SERVER_TOKENS.instagram)
-    private readonly instagramService: ServerSocialAnalytics,
+    private readonly instagramService: ServerInstagramAnalytics,
     @Inject(SERVER_TOKENS.linkedIn)
     private readonly linkedInService: ServerSocialAnalytics,
     @Inject(SERVER_TOKENS.mastodon)
-    private readonly mastodonService: ServerSocialAnalytics,
+    private readonly mastodonService: ServerRemovalAwareAnalytics,
     @Inject(SERVER_TOKENS.tiktok)
     private readonly tiktokService: ServerSocialAnalytics,
     @Inject(SERVER_TOKENS.pinterest)
     private readonly pinterestService: ServerSocialAnalytics,
     @Inject(SERVER_TOKENS.postAnalytics)
     private readonly postAnalyticsService: ServerPostAnalytics,
-    @Inject(SERVER_TOKENS.posts)
-    private readonly postsService: ServerPosts,
     @Inject(SERVER_TOKENS.analyticsCollectionState)
     private readonly analyticsCollectionState: ServerAnalyticsCollectionState,
     @Inject(SERVER_TOKENS.credentials)
@@ -97,6 +100,18 @@ export class AnalyticsSocialCollectionService {
       if (isAnalyticsCollectionAuthorizationFailure(error)) throw error;
       await admitAnalyticsCollection(authorization);
       const platform = this.platformLabel(post.platform);
+      // Only a post that names its own account: a post without one is read with
+      // the brand's current account, which cannot see another account's media.
+      const network = this.networkMissingPost(post, error);
+      if (post.credentialId && network) {
+        return this.recordMissingPost(
+          data.attemptKey,
+          post,
+          post.credentialId,
+          network,
+          authorization,
+        );
+      }
       const failure = classifyAnalyticsCollectionError(error, platform);
       this.logger.error(
         `Failed to collect ${platform} analytics for post ${post.id}`,
@@ -107,12 +122,53 @@ export class AnalyticsSocialCollectionService {
         this.target(data.attemptKey, post),
         failure,
       );
-      if (!failure.isRetryable && !isAnalyticsAccountFailure(failure.code)) {
-        await admitAnalyticsCollection(authorization);
-        await this.postsService.patch(post.id, { isAnalyticsEnabled: false });
-      }
       throw error;
     }
+  }
+
+  /**
+   * The network that answered that the post does not exist, or null for every
+   * other error. The networks not listed do not tell a deleted post from lost
+   * access.
+   */
+  private networkMissingPost(
+    post: AnalyticsCollectionPost,
+    error: unknown,
+  ): ServerRemovalAwareAnalytics | null {
+    if (post.platform === CredentialPlatform.INSTAGRAM) {
+      return !post.isComment && isInstagramMediaMissingError(error)
+        ? this.instagramService
+        : null;
+    }
+    if (post.platform === CredentialPlatform.MASTODON) {
+      return isMastodonStatusMissingError(error) ? this.mastodonService : null;
+    }
+    return null;
+  }
+
+  /**
+   * The post may have been deleted or archived on its network. That is an
+   * outcome of the read, not a fault, so the run ends normally.
+   */
+  private async recordMissingPost(
+    attemptKey: string | undefined,
+    post: AnalyticsCollectionPost,
+    credentialId: string,
+    network: ServerRemovalAwareAnalytics,
+    authorization?: AnalyticsCollectionAuthorization,
+  ): Promise<AnalyticsPersistenceContext> {
+    const { brandId, organizationId } = post;
+    const platform = this.platformLabel(post.platform);
+    this.logger.warn(`${platform} could not find post ${post.id}`);
+    await this.analyticsCollectionState.markMissing(
+      this.target(attemptKey, post),
+      missingPostCollectionFailure(platform),
+      async () => {
+        await admitAnalyticsCollection(authorization);
+        return network.isAccountReadable(organizationId, brandId, credentialId);
+      },
+    );
+    return { brandId, credentialId, organizationId };
   }
 
   private async collectPost(
@@ -246,12 +302,9 @@ export class AnalyticsSocialCollectionService {
     authorization?: AnalyticsCollectionAuthorization,
   ): Promise<AnalyticsPersistenceContext> {
     await admitAnalyticsCollection(authorization);
-    const analytics = await this.instagramService.getMediaAnalytics(
-      post.organizationId,
-      post.brandId,
-      post.externalId,
-      credentialId,
-    );
+    const analytics = await this.instagramService[
+      post.isComment ? 'getCommentAnalytics' : 'getMediaAnalytics'
+    ](post.organizationId, post.brandId, post.externalId, credentialId);
     const receivedAt = new Date();
     await admitAnalyticsCollection(authorization);
     const mediaTypes = {

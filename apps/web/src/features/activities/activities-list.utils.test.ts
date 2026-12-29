@@ -10,8 +10,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   formatActivityClock,
   formatActivityDayHeading,
-  getActivityAssetId,
-  getActivityCreditAmount,
   getActivityCreditsDelta,
   getActivityDayKey,
   getActivityDescription,
@@ -92,7 +90,7 @@ describe('getActivityDescription', () => {
     expect(getActivityDescription(activity)).toBe(
       'AI brand profile generation',
     );
-    expect(getActivityCreditAmount(activity)).toBe(1);
+    expect(getActivityCreditsDelta(activity)).toBe('\u22121');
   });
 
   it('uses known sources for old charges without guessing onboarding', () => {
@@ -126,7 +124,7 @@ describe('getActivityDescription', () => {
         key: ActivityKey.SOCIAL_INTEGRATION_DISCONNECTED,
         value: 'Twitter credential requires reconnection',
       } as IActivity),
-    ).toBe('/agent?connectors=socials');
+    ).toBe('/agent?settings=brand%2Faccounts');
     expect(
       getActivityDestinationPath({
         entityId: 'exec-7',
@@ -197,7 +195,7 @@ describe('getActivityDescription', () => {
     } as IActivity;
 
     expect(getActivitySourceLabel(activity.source)).toBe('Prompt creation');
-    expect(getActivityCreditAmount(activity)).toBe(1);
+    expect(getActivityCreditsDelta(activity)).toBe('\u22121');
   });
 
   it('never derives a preview from the ingredient id', () => {
@@ -208,7 +206,6 @@ describe('getActivityDescription', () => {
       value: JSON.stringify({ ingredientId: 'ing-42', type: 'generation' }),
     } as IActivity;
 
-    expect(getActivityAssetId(activity)).toBe('ing-42');
     expect(getActivityMediaPreviewUrl(activity)).toBeUndefined();
     expect(
       getActivityMediaPreviewUrl(activity, {
@@ -252,6 +249,27 @@ describe('generation credit amounts', () => {
     expect(
       getGenerationCreditAmount({
         key: ActivityKeys.image.upscale.completed,
+        value: '{"credits":12}',
+      }),
+    ).toBe(12);
+  });
+  it.each([
+    ActivityKeys.image.generate.processing,
+    ActivityKeys.image.generate.failed,
+  ])('shows the charges a %s row stands for', (key) => {
+    expect(
+      getActivityCreditsDelta({
+        foldedActivityIds: ['charge-1'],
+        key,
+        value: '{"credits":12}',
+      } as IActivity),
+    ).toBe('\u221212');
+  });
+  it('shows the total when the reader may read none of its charges', () => {
+    expect(
+      getGenerationCreditAmount({
+        foldedActivityIds: [],
+        key: ActivityKeys.image.generate.processing,
         value: '{"credits":12}',
       }),
     ).toBe(12);

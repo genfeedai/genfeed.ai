@@ -2,6 +2,7 @@ import { AdminAccessGuard } from '@api/endpoints/admin/guards/admin-access.guard
 import { McpOperatorAccess } from '@api/endpoints/admin/guards/mcp-operator-access.decorator';
 import { SkipRoles } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { BrokenVideoPurgeService } from '@api/services/video-retention/broken-video-purge.service';
 import { RateLimit } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { ApiKeyScope } from '@genfeedai/contracts';
@@ -36,6 +37,7 @@ const purgeSchema = z
  */
 @Controller('admin/organizations/:organizationId/broken-videos')
 @UseGuards(AdminAccessGuard)
+@WithoutBrandLimit('platform-operator')
 export class AdminBrokenVideosController {
   constructor(private readonly purgeService: BrokenVideoPurgeService) {}
 

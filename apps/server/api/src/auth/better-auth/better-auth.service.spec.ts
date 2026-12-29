@@ -98,6 +98,7 @@ describe('BetterAuthService', () => {
         headers,
         response: {
           expiresAt: new Date('2026-08-12T12:00:00.000Z'),
+          sessionId: 'session-id',
           token: 'database-token',
         },
       });
@@ -121,6 +122,7 @@ describe('BetterAuthService', () => {
           sameSite: 'lax',
           secure: true,
         },
+        sessionId: 'session-id',
         token: 'database-token',
       });
     });

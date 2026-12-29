@@ -1,3 +1,9 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { PostAccountGenerationService } from '@api/collections/posts/services/post-account-generation.service';
 import { PostDraftGenerationService } from '@api/collections/posts/services/post-draft-generation.service';
 import { ORGANIZATION_MODULE_KEY } from '@api/common/organization-modules/organization-module.decorator';
@@ -967,7 +973,7 @@ Tweet 3: Tech innovation is changing the world.`,
       // items scheduled (#5193: an unresolved id now excludes the item).
       mockIngredientsService.findByIds.mockResolvedValue([mockIngredient]);
       mockPostsService.batchSchedule.mockResolvedValue({
-        invalidTargetPostIds: [],
+        refusedTargets: [],
         missingPostIds: [],
         posts: [
           { ...mockPost, status: PostStatus.SCHEDULED },
@@ -977,6 +983,44 @@ Tweet 3: Tech innovation is changing the world.`,
             status: PostStatus.SCHEDULED,
           },
         ],
+      });
+    });
+
+    it('refuses an account outside the brands of a brand-limited key', async () => {
+      const accountBrandId = testId('brand');
+      mockCredentialsService.findOne.mockImplementationOnce(
+        async (where: { brandId?: { in: string[] } }) =>
+          !where.brandId || where.brandId.in.includes(accountBrandId)
+            ? mockCredential
+            : null,
+      );
+
+      await expect(
+        controller.batchUpdate(mockRequest, turboRunScheduleDto, {
+          ...mockUser,
+          allowedBrandIds: [testId('other-brand')],
+        }),
+      ).rejects.toMatchObject({ status: HttpStatus.NOT_FOUND });
+      expect(mockPostsService.batchSchedule).not.toHaveBeenCalled();
+    });
+
+    it('returns the refusal beside the successfully scheduled posts', async () => {
+      const refusedTargets = [
+        { targetId: testId('other'), reason: 'Add a video.' },
+      ];
+      mockPostsService.batchSchedule.mockResolvedValue({
+        missingPostIds: [],
+        posts: [mockPost],
+        refusedTargets,
+      });
+      const result = await controller.batchUpdate(
+        mockRequest,
+        turboRunScheduleDto,
+        mockUser,
+      );
+      expect(result).toMatchObject({
+        data: [mockPost],
+        meta: { refusedTargets },
       });
     });
 
@@ -1054,7 +1098,7 @@ Tweet 3: Tech innovation is changing the world.`,
       // The scoped read inside batchSchedule reports ids outside the
       // organization instead of the controller probing each one.
       mockPostsService.batchSchedule.mockResolvedValueOnce({
-        invalidTargetPostIds: [],
+        refusedTargets: [],
         missingPostIds: [postId, testId('other')],
         posts: [],
       });
@@ -1094,6 +1138,45 @@ Tweet 3: Tech innovation is changing the world.`,
       expect(mockLoggerService.warn).toHaveBeenCalledWith(
         'Skipped posts with an unresolved ingredient id',
         expect.objectContaining({ postIds: [testId('other')] }),
+      );
+    });
+
+    describe('YouTube stays in the Genfeed app', () => {
+      const youtubeAccount = {
+        ...mockCredential,
+        platform: CredentialPlatform.YOUTUBE,
+      };
+
+      it.each(OUTSIDE_CALLERS)(
+        'schedules nothing on a YouTube account for %s',
+        async (_name, origin) => {
+          mockCredentialsService.findOne.mockResolvedValueOnce(youtubeAccount);
+
+          await expect(
+            runWithActionOrigin(origin, () =>
+              controller.batchUpdate(
+                mockRequest,
+                turboRunScheduleDto,
+                mockUser,
+              ),
+            ),
+          ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+
+          expect(mockPostsService.batchSchedule).not.toHaveBeenCalled();
+        },
+      );
+
+      it.each(IN_APP_CALLERS)(
+        'still schedules on a YouTube account for %s',
+        async (_name, origin) => {
+          mockCredentialsService.findOne.mockResolvedValueOnce(youtubeAccount);
+
+          await runWithActionOrigin(origin, () =>
+            controller.batchUpdate(mockRequest, turboRunScheduleDto, mockUser),
+          );
+
+          expect(mockPostsService.batchSchedule).toHaveBeenCalledTimes(1);
+        },
       );
     });
   });

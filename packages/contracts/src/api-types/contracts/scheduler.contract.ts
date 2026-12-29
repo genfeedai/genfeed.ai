@@ -128,6 +128,63 @@ export const releaseAttachmentInputSchema = z.object({
   platform: z.nativeEnum(CredentialPlatform).optional(),
 });
 
+/** Only automatic scheduling refusals belong in lists of posts needing attention. */
+export function isRefusedSchedule(state: unknown, error: unknown): boolean {
+  return (
+    state === TargetExecutionState.PAUSED &&
+    !!error &&
+    typeof error === 'object' &&
+    'code' in error &&
+    (error.code === 'schedule_approval_refused' ||
+      error.code === 'media_conversion_failed')
+  );
+}
+
+/** The schedule a recovery button was rendered for. A retry must not replace a newer one. */
+export const scheduleRecoveryFromSchema = z.object({
+  state: z.nativeEnum(TargetExecutionState),
+  scheduledDate: dateStringSchema.nullable(),
+});
+export type ScheduleRecoveryFrom = z.infer<typeof scheduleRecoveryFromSchema>;
+
+export const SCHEDULED_POST_MISSED_AFTER_SECONDS = 60 * 60;
+
+type ScheduleTimes = {
+  scheduledDate?: Date | string | null;
+  nextScheduledDate?: Date | string | null;
+  lastAttemptAt?: Date | string | null;
+};
+
+/** A repeat that just came due or a recent delivery attempt restarts the worker's grace period. */
+export function isScheduleOverdue(post: ScheduleTimes, now: number): boolean {
+  const due = [post.scheduledDate, post.nextScheduledDate]
+    .flatMap((date) => (date ? [new Date(date).getTime()] : []))
+    .filter((time) => time <= now);
+  if (!due.length) return false;
+  const since = Math.max(
+    ...due,
+    post.lastAttemptAt ? new Date(post.lastAttemptAt).getTime() : 0,
+  );
+  return now - since > SCHEDULED_POST_MISSED_AFTER_SECONDS * 1000;
+}
+
+export function needsScheduleRecovery(
+  post: ScheduleTimes & {
+    targetExecutionState?: unknown;
+    targetError?: unknown;
+  },
+  now: number,
+): boolean {
+  const state = post.targetExecutionState;
+  return (
+    isRefusedSchedule(state, post.targetError) ||
+    (!!post.scheduledDate &&
+      (state === TargetExecutionState.FAILED ||
+        (state === TargetExecutionState.SCHEDULED &&
+          isScheduleOverdue(post, now))))
+  );
+}
+
 /** Structured provider failure detail recorded against a channel target. */
 export const channelTargetErrorSchema = z.object({
   code: z.string().min(1),
@@ -179,6 +236,26 @@ export function resolveYouTubeUploadVisibility(
     return canonicalVisibility;
   }
   return narrowerPostVisibility(canonicalVisibility, settingsVisibility);
+}
+
+/** Shown when a YouTube image or carousel post is not set to Public. */
+export const YOUTUBE_IMAGE_POST_PUBLIC_ONLY =
+  'YouTube image and carousel posts are always public. Set the privacy to Public, or post a video instead.';
+
+/**
+ * Whether a YouTube image or carousel post may go out. YouTube publishes these
+ * to everyone and takes no privacy value, so an audience that is narrower,
+ * missing or unknown must stop the post instead of widening it.
+ */
+export function isYouTubeImagePostAudiencePublic(
+  canonical: string | null | undefined,
+  settingsPrivacy: unknown,
+): boolean {
+  return (
+    parseKnownPostVisibility(settingsPrivacy) === PostVisibility.PUBLIC &&
+    (canonical == null ||
+      parseKnownPostVisibility(canonical) === PostVisibility.PUBLIC)
+  );
 }
 
 /**

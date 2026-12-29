@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import {
   MCP_ACTION_ORIGIN_PROOF_HEADER,
   MCP_CONFIRMATION_PROOF_HEADER,
+  MCP_WORKFLOW_REVIEW_PROOF_HEADER,
   MCP_YOUTUBE_APPROVAL_PROOF_HEADER,
 } from '@genfeedai/contracts';
 import {
@@ -16,10 +17,12 @@ import {
 } from '@genfeedai/helpers/data/json-api/json-api.helper';
 import type { LoggerService } from '@libs/logger/logger.service';
 import type { ConfigService } from '@mcp/config/config.service';
+import { describeToolArguments } from '@mcp/services/mcp-request-event.util';
 import { resolveApiBaseUrl } from '@mcp/shared/utils/api-url.util';
 import {
   createMcpConfirmationProof,
   createMcpOriginProof,
+  createMcpWorkflowReviewProof,
   createMcpYoutubeApprovalProof,
 } from '@mcp/shared/utils/mcp-origin-proof.util';
 import { McpUpstreamError } from '@mcp/tools/mcp-tool-error';
@@ -93,7 +96,7 @@ export class BaseApiClient {
   private readonly serviceApiKey: string | undefined;
 
   constructor(
-    readonly logger: LoggerService,
+    private readonly logger: LoggerService,
     httpService: HttpService,
     configService: ConfigService,
   ) {
@@ -185,6 +188,21 @@ export class BaseApiClient {
     return this.youtubeApprovalScope.run(proof, work);
   }
 
+  /** The header proving a person gave this answer to this workflow review. */
+  workflowReviewProofHeaders(
+    executionId: string,
+    nodeId: string,
+    isApproved: boolean,
+  ): Record<string, string> {
+    const proof = createMcpWorkflowReviewProof(
+      this.serviceApiKey,
+      executionId,
+      nodeId,
+      isApproved,
+    );
+    return proof ? { [MCP_WORKFLOW_REVIEW_PROOF_HEADER]: proof } : {};
+  }
+
   /**
    * Identifies whose answer a shared lookup holds: the caller's token and the
    * organization this call acts in. Only a hash, so no token reaches a map key
@@ -222,8 +240,14 @@ export class BaseApiClient {
     operation: string,
     call: (http: AxiosInstance) => Promise<T>,
     onError: (error: ApiError) => T,
-    { hasSensitiveErrorDetails = false } = {},
+    {
+      debugArguments,
+      hasSensitiveErrorDetails = false,
+    }: { debugArguments?: object; hasSensitiveErrorDetails?: boolean } = {},
   ): Promise<T> {
+    if (debugArguments) {
+      this.logger.debug(operation, describeToolArguments(debugArguments));
+    }
     try {
       return await call(this.http);
     } catch (error: unknown) {

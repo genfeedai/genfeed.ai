@@ -8,6 +8,7 @@ import type { CreateVideoDto } from '@api/collections/videos/dto/create-video.dt
 import { VideoGenerationPreparationService } from '@api/collections/videos/services/video-generation-preparation.service';
 import { testModelCreditQuote } from '@api/helpers/utils/credits/model-billable-quote.fixture';
 import { AgentGenerationEstimateService } from '@api/services/router/agent-generation-estimate.service';
+import { testConversationModelChoice } from '@api/services/router/conversation-model-choice.fixture';
 import { MediaTaskModelService } from '@api/services/router/media-task-model.service';
 import { ModelCategory } from '@genfeedai/contracts';
 import { describe, expect, it, vi } from 'vitest';
@@ -54,6 +55,7 @@ function setup(personal: Record<string, string> = {}) {
           userId ? personal[field] : undefined,
       ),
     } as never,
+    testConversationModelChoice(),
   );
   const validateModelForOrg = vi.fn(async (key: string) => ({
     category: key.includes('video')

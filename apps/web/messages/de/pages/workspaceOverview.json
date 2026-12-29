@@ -49,17 +49,9 @@
   },
   "liveRuns": "Laufende Läufe",
   "runCards": {
-    "credits": "{credits} Credits",
     "open": "Öffnen",
     "openLabel": "{label} öffnen",
     "progress": "{percent} % erledigt",
-    "status": {
-      "cancelled": "Abgebrochen",
-      "completed": "Abgeschlossen",
-      "failed": "Fehlgeschlagen",
-      "live": "Läuft gerade",
-      "queued": "In Warteschlange"
-    },
     "title": "Laufende Agenten",
     "viewAll": "Alle ansehen"
   },
@@ -203,5 +195,33 @@
     "operatorTools": {
       "label": "Operator-Tools"
     }
+  },
+  "performance": {
+    "accountPreview": "Konten · Top {count} von {total} nach Aufrufen",
+    "account": "Konto",
+    "accounts": "Konten",
+    "accountsError": "Die Kontoergebnisse konnten nicht geladen werden.",
+    "comments": "Kommentare",
+    "connectAccount": "Konto verbinden",
+    "coverage": "Ergebnisse aller verbundenen Konten bis gestern (UTC).",
+    "days": "{count, plural, one {# Tag} other {# Tage}}",
+    "engagementRate": "Interaktionsrate",
+    "followers": "Follower",
+    "likes": "Likes",
+    "noAccountData": "Noch keine Kontoergebnisse.",
+    "noAccounts": "Keine Konten verbunden",
+    "noAccountsDescription": "Verbinde ein Konto, um hier Aufrufe, Follower und veröffentlichte Beiträge zu sehen.",
+    "noPosts": "Keine veröffentlichten Beiträge in diesem Zeitraum.",
+    "post": "Beitrag",
+    "posts": "Beiträge",
+    "postsError": "Die veröffentlichten Beiträge konnten nicht geladen werden.",
+    "published": "Veröffentlichte Beiträge",
+    "publishedContent": "Veröffentlichte Inhalte",
+    "seeAll": "Alle ansehen",
+    "totals": "Gesamtwerte",
+    "unavailable": "Nicht verfügbar",
+    "untitled": "Ohne Titel",
+    "views": "Aufrufe",
+    "viewsPerDay": "Aufrufe pro Tag"
   }
 }

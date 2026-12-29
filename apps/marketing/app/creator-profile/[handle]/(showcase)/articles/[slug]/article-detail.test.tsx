@@ -40,12 +40,27 @@ describe('ArticleAbout', () => {
     expect(
       screen.getByRole('link', { name: 'More from Genfeed' }),
     ).toHaveAttribute('href', '/@genfeedai');
-    // jsdom never preloads the logo, so the avatar shows the initial.
-    expect(screen.getByText('G')).toBeInTheDocument();
+    expect(
+      screen.getByRole('img', { name: 'Genfeed logo' }).getAttribute('src'),
+    ).toContain('logo.svg');
     expect(screen.getByRole('link', { name: /twitter\/x/i })).toHaveAttribute(
       'href',
       'https://x.com/genfeedai',
     );
+  });
+
+  it('shows the vector mark for Genfeed even when its brand has a logo', () => {
+    const brand = {
+      label: 'Genfeed.ai',
+      logoUrl: 'https://cdn.genfeed.ai/logos/genfeed.jpg',
+      slug: 'genfeedai',
+    } as Article['brand'];
+
+    render(<ArticleAbout brand={brand} handle="genfeedai" />);
+
+    expect(
+      screen.getByRole('img', { name: 'Genfeed.ai logo' }).getAttribute('src'),
+    ).toContain('logo.svg');
   });
 
   it('attributes a branded article to that brand', () => {

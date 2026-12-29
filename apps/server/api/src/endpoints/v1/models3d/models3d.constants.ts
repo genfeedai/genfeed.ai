@@ -81,7 +81,8 @@ export function buildModels3dSheetPrompt(subject?: string): string {
     'Create a single square image that is a 3x3 grid of nine views of the exact same object shown in the reference image, with thin equal gaps and a plain neutral light-grey background in every cell.',
     description.trim(),
     'The centre cell repeats the reference view unchanged. The other eight cells show the same object rotated around its vertical axis in 45 degree steps, reading left to right and top to bottom: front-left, front-right, left, right, back-left, back, back-right, plus a high three-quarter view from above.',
-    'Keep the object identical in every cell: same proportions, materials, colours, textures and details. Use the same camera distance, the same soft even studio lighting and no shadows cast outside the object. Fit the whole object inside each cell with an equal margin.',
+    'Render the eight generated views with orthographic projection and minimal perspective distortion while keeping the centre cell unchanged. Keep the object identical in every cell: same pose, proportions, materials, colours, textures and details, resting flat on the same invisible ground plane.',
+    'Use soft even shadowless studio lighting with no cast shadows, no added props, and fit the whole object inside each cell with an equal margin.',
     'No text, labels, numbers, arrows, borders or extra objects.',
   ]
     .filter(Boolean)

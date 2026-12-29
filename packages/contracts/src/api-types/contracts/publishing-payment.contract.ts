@@ -9,11 +9,9 @@
  * refused, and the prompt the app opens.
  */
 
-import { APP_ROUTES } from '../../constants/routes.constant';
+import { createOrganizationPlansRoute } from '../../constants/routes.constant';
 
-const TRAILING_SLASHES = /\/+$/;
-
-/** The refusal only happens on Genfeed Cloud, so its app is the default. */
+/** The refusal only happens on Genfeed Cloud, so it always links to that app. */
 const CLOUD_APP_URL = 'https://app.genfeed.ai';
 
 /** The organization never paid, so it cannot publish or schedule. */
@@ -25,9 +23,9 @@ export function isPublishingPaymentRequiredCode(
   return code === PUBLISHING_PAYMENT_REQUIRED_CODE;
 }
 
-/** The page where a plan or credits are bought. */
-export function publishingPaymentUrl(appUrl: string = CLOUD_APP_URL): string {
-  return `${appUrl.replace(TRAILING_SLASHES, '')}${APP_ROUTES.ONBOARDING.PLANS}`;
+/** The page where a plan or credits are bought for one organization. */
+export function publishingPaymentUrl(organizationSlug: string): string {
+  return `${CLOUD_APP_URL}${createOrganizationPlansRoute(organizationSlug)}`;
 }
 
 /**
@@ -35,8 +33,6 @@ export function publishingPaymentUrl(appUrl: string = CLOUD_APP_URL): string {
  * the reason, the way out and the link, so a script that only logs the message
  * still tells its owner what to do.
  */
-export function publishingPaymentMessage(
-  url: string = publishingPaymentUrl(),
-): string {
+export function publishingPaymentMessage(url: string): string {
   return `Publishing and scheduling start with your first payment. Pick a plan or buy credits, and your drafts stay saved: ${url}`;
 }

@@ -1,9 +1,9 @@
+import { isYoutubePlatform } from '@api/action-origin/youtube-app-only.policy';
 import type { PostEntity } from '@api/collections/posts/entities/post.entity';
 import type { PostCreateInput } from '@api/collections/posts/services/post-create.types';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { PublishApprovalsService } from '@api/index';
-import { isYoutubePlatform } from '@api/publish-approvals/youtube-member-approval';
 import {
   PostCategory,
   type PostFrequency,
@@ -195,16 +195,9 @@ export class PostRepeatSchedulerService implements OnModuleInit {
         ));
       const newPostId = newPost.id.toString();
 
-      await this.publishApprovalsService.createForCurrentPost({
-        actorUserId,
-        mode: 'scheduled',
-        organizationId,
-        postId: newPostId,
-        provenance: {
-          occurrenceIndex: nextRepeatCount,
-          sourcePostId,
-          surface: 'legacy-repeat',
-        },
+      await this.approveRepeat(organizationId, actorUserId, newPostId, {
+        occurrenceIndex: nextRepeatCount,
+        sourcePostId,
       });
 
       const children = (post.children || []) as unknown as CronPostChild[];
@@ -239,6 +232,26 @@ export class PostRepeatSchedulerService implements OnModuleInit {
         throw error;
       }
     }
+  }
+
+  /** The repeat runs on the schedule its approver saved. */
+  private async approveRepeat(
+    organizationId: string,
+    actorUserId: string,
+    postId: string,
+    occurrence: { occurrenceIndex: number; sourcePostId: string },
+  ): Promise<void> {
+    const approverId = await this.publishApprovalsService.readApproverId(
+      organizationId,
+      occurrence.sourcePostId,
+    );
+    await this.publishApprovalsService.createForCurrentPost({
+      actorUserId: approverId ?? actorUserId,
+      mode: 'scheduled',
+      organizationId,
+      postId,
+      provenance: { ...occurrence, surface: 'legacy-repeat' },
+    });
   }
 
   private buildRepeatPostData(

@@ -1,4 +1,5 @@
 'use client';
+import { useAccessState } from '@genfeedai/contexts/providers/access-state/access-state.provider';
 import type { ContentLanguage } from '@genfeedai/contracts/api-types/contracts/content-language.contract';
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import type { IVideoRepostVariantParams } from '@genfeedai/contracts/interfaces/components/video-operations.interface';
@@ -10,6 +11,7 @@ import type {
   VideoExtendConfirmData,
   VideoExtendSelection,
 } from '@genfeedai/hooks/ui/ingredient/use-ingredient-actions/use-ingredient-actions';
+import UsageCostNote from '@ui/feedback/usage-cost-note/UsageCostNote';
 import VideoTransformPopover from '@ui/masonry/shared/VideoTransformPopover';
 import VideoTranslatePopover from '@ui/masonry/shared/VideoTranslatePopover';
 import RepostVariantControls, {
@@ -66,6 +68,7 @@ interface UpscalePopoverProps {
 
 function UpscalePopover({ data, execute, clear }: UpscalePopoverProps) {
   const translate = useTranslations('common.videoCreativeActions.upscale');
+  const { accessState } = useAccessState();
   const modelOptions = data.videoModelOptions ?? [];
   const [selection, setSelection] = useState(() =>
     getDefaultVideoUpscaleSelection(modelOptions),
@@ -77,11 +80,7 @@ function UpscalePopover({ data, execute, clear }: UpscalePopoverProps) {
   return (
     <VideoTransformPopover
       anchorIngredientId={data.ingredient?.id}
-      confirmLabel={
-        isQuoted
-          ? translate('confirmAction', { cost })
-          : translate('confirmActionUnpriced')
-      }
+      confirmLabel={translate('confirmAction')}
       dialogLabel={translate('dialogLabel')}
       isConfirmDisabled={!isQuoted}
       onClose={clear}
@@ -97,6 +96,10 @@ function UpscalePopover({ data, execute, clear }: UpscalePopoverProps) {
           videoId={data.ingredient?.id ?? ''}
         />
       ) : null}
+      <UsageCostNote
+        credits={cost ?? null}
+        remaining={accessState?.creditsBalance ?? null}
+      />
     </VideoTransformPopover>
   );
 }
@@ -109,6 +112,7 @@ interface ExtendPopoverProps {
 
 function ExtendPopover({ data, execute, clear }: ExtendPopoverProps) {
   const translate = useTranslations('common.videoCreativeActions.extend');
+  const { accessState } = useAccessState();
   const [selection, setSelection] = useState(() =>
     getDefaultVideoExtendSelection(data.modelOptions),
   );
@@ -116,7 +120,7 @@ function ExtendPopover({ data, execute, clear }: ExtendPopoverProps) {
   return (
     <VideoTransformPopover
       anchorIngredientId={data.ingredient?.id}
-      confirmLabel={translate('confirmAction', { cost: selection?.cost ?? 0 })}
+      confirmLabel={translate('confirmAction')}
       dialogLabel={translate('dialogLabel')}
       isConfirmDisabled={!selection}
       onClose={clear}
@@ -131,6 +135,10 @@ function ExtendPopover({ data, execute, clear }: ExtendPopoverProps) {
       <VideoExtendConfirmControls
         modelOptions={data.modelOptions}
         onChange={setSelection}
+      />
+      <UsageCostNote
+        credits={selection?.cost ?? null}
+        remaining={accessState?.creditsBalance ?? null}
       />
     </VideoTransformPopover>
   );
@@ -172,8 +180,8 @@ function RepostVariantPopover({
 
 /**
  * Opens the video upscale, extend, repost variant and translate pickers inline,
- * next to the tile they act on. The price sits on the action button and the toast
- * confirms it once the job starts. Image upscale and enhance start without any picker.
+ * next to the tile they act on. Upscale and extend say what they cost only when the
+ * job is large or more than is left. Image upscale and enhance start without any picker.
  * Used by both MasonryImage and MasonryVideo
  */
 export default function MasonryConfirmBridge({

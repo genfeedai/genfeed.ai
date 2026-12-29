@@ -8,6 +8,12 @@ import type { LoggerService } from '@libs/logger/logger.service';
 import { traced } from '@libs/tracing/traced';
 import { getErrorMessage } from '@libs/utils/error/get-error-message.util';
 import { BadRequestException } from '@nestjs/common';
+import {
+  describeScheduleRefusal,
+  reportScheduleRefusals,
+  type ScheduleRefusal,
+  scheduleRefusalError,
+} from './post-schedule-refusal.util';
 
 const PUBLISHABLE_EXECUTION_STATES = new Set<string>([
   TargetExecutionState.SCHEDULED,
@@ -82,17 +88,17 @@ export const bindScheduledPublishApprovals = traced(
         prepareScheduledPublishApproval({ ...approval, post }),
       ),
     );
-    const refusals: unknown[] = [];
+    const refusals: ScheduleRefusal[] = [];
     for (const [index, result] of settled.entries()) {
       if (result.status === 'fulfilled') continue;
-      refusals.push(result.reason);
+      refusals.push({ targetId: posts[index].id, error: result.reason });
       await pauseRefusedPost(context, posts[index], result.reason);
     }
     for (const result of settled) {
       if (result.status === 'fulfilled' && result.value)
         await scheduledPostWorkflowQueue?.enqueue(result.value);
     }
-    if (refusals.length > 0) throw refusals[0];
+    reportScheduleRefusals(refusals);
   },
 );
 
@@ -104,15 +110,12 @@ const pauseRefusedPost = traced(
     post: ScheduledPublishPost,
     refusal: unknown,
   ): Promise<void> => {
-    const reason = `Scheduling was refused: ${getErrorMessage(refusal)}`;
+    const reason = `Scheduling was refused: ${describeScheduleRefusal(refusal)}`;
     try {
       await context.postLifecycleService.transition({
         actorId: context.actorUserId,
-        error: {
-          code: 'schedule_approval_refused',
-          isRetryable: false,
-          message: reason,
-        },
+        error: scheduleRefusalError(refusal),
+        notifyFailure: true,
         guard: { priorExecutionStates: [TargetExecutionState.SCHEDULED] },
         nextState: TargetExecutionState.PAUSED,
         organizationId: post.organizationId,

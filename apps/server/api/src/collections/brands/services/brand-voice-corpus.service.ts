@@ -1,4 +1,8 @@
 import {
+  knownOffYoutubePostFilters,
+  knownOffYoutubeWhere,
+} from '@api/action-origin/youtube-app-only.policy';
+import {
   buildVoiceCorpus,
   toPastedCandidates,
 } from '@api/collections/brands/utils/brand-voice-corpus.util';
@@ -187,6 +191,7 @@ export class BrandVoiceCorpusService {
       },
       take: OWN_ACCOUNT_FETCH_LIMIT,
       where: scopedWhere(organizationId, {
+        ...knownOffYoutubeWhere(),
         brandId,
         source: {
           is: scopedWhere(organizationId, {
@@ -238,7 +243,7 @@ export class BrandVoiceCorpusService {
         brandId,
         // Quote posts wrap someone else's words; they are not voice evidence.
         quoteTweetId: null,
-        ...PUBLISHED_AND_LIVE_WHERE,
+        AND: [PUBLISHED_AND_LIVE_WHERE, ...knownOffYoutubePostFilters()],
       }),
     });
 

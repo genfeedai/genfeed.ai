@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import { OutputPaneHeaderContext } from '@ui/layout/agent-output-layout/output-pane-header.context';
+import Container from '@ui/layout/container/Container';
 import SectionTopbar from '@ui/layout/section-topbar/SectionTopbar';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import { PageHeaderSlotContext } from '@ui/primitives/page-header-slot.context';
@@ -9,6 +10,10 @@ import '@testing-library/jest-dom/vitest';
 
 vi.mock('@genfeedai/contexts/ui/sidebar-navigation-context', () => ({
   useSidebarNavigation: () => ({ hasCanonicalBreadcrumb: true }),
+}));
+
+vi.mock('@ui/navigation/parent-page-link/ParentPageLink', () => ({
+  default: () => <a href="/parent">Parent page</a>,
 }));
 
 type Slots = {
@@ -76,6 +81,30 @@ describe('SectionTopbar in the page header', () => {
     }
   });
 
+  it('puts the link to the parent page above the title', () => {
+    renderInPageHeader(<SectionTopbar title="Posts" />, slots);
+
+    const link = within(slots.title).getByRole('link', { name: 'Parent page' });
+    expect(link.nextElementSibling).toBe(
+      within(slots.title).getByRole('heading', { level: 1 }),
+    );
+  });
+
+  it('puts the link to the parent page first in an output pane header', () => {
+    renderInPageHeader(
+      <OutputPaneHeaderContext.Provider value={{ slot: slots.tools }}>
+        <SectionTopbar actions={<button type="button">Save</button>} title="" />
+      </OutputPaneHeaderContext.Provider>,
+      slots,
+    );
+
+    expect(slots.tools.firstElementChild).toBe(
+      within(slots.tools).getByRole('link', { name: 'Parent page' }),
+    );
+    expect(within(slots.tools).getByRole('button')).toBeInTheDocument();
+    expect(slots.title).toBeEmptyDOMElement();
+  });
+
   it('shows the page title in the header and paints no bar of its own', () => {
     const { container } = renderInPageHeader(
       <SectionTopbar title="Posts" />,
@@ -86,6 +115,35 @@ describe('SectionTopbar in the page header', () => {
       within(slots.title).getByRole('heading', { level: 1, name: 'Posts' }),
     ).not.toHaveClass('sr-only');
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it('marks a title the breadcrumb already shows, and only that one', () => {
+    const { rerender } = renderInPageHeader(
+      <Container isTitleInBreadcrumb label="Credits">
+        Body
+      </Container>,
+      slots,
+    );
+    const title = within(slots.title).getByRole('heading', { level: 1 });
+    expect(title).toHaveAttribute('data-in-breadcrumb', 'true');
+
+    rerender(
+      <PageHeaderSlotContext.Provider
+        value={{
+          controlsElement: slots.controls,
+          iconActionsElement: slots.icons,
+          primaryElement: slots.primary,
+          secondaryElement: slots.secondary,
+          titleElement: slots.title,
+          toolsElement: slots.tools,
+        }}
+      >
+        <Container label="Members">Body</Container>
+      </PageHeaderSlotContext.Provider>,
+    );
+    expect(
+      within(slots.title).getByRole('heading', { level: 1 }),
+    ).not.toHaveAttribute('data-in-breadcrumb');
   });
 
   it('puts every button right of the title and keeps search and Filters in the row under it', () => {
@@ -132,6 +190,50 @@ describe('SectionTopbar in the page header', () => {
     expect(
       within(slots.tools).queryByRole('button', { name: 'Add source' }),
     ).toBeNull();
+  });
+
+  it('leaves no box beside the search when every page button moved to the title row', () => {
+    renderInPageHeader(
+      <Container
+        label="Models"
+        leading={<input aria-label="Search models" />}
+        right={
+          <SubbarControls
+            primaryAction={<button type="button">Add model</button>}
+          />
+        }
+      >
+        content
+      </Container>,
+      slots,
+    );
+
+    expect(
+      within(slots.primary).getByRole('button', { name: 'Add model' }),
+    ).toBeInTheDocument();
+    // The box hides itself only while it is empty; a leftover wrapper keeps it
+    // visible and the search stops short of the content edge.
+    expect(
+      within(slots.tools).getByTestId('section-topbar-actions'),
+    ).toBeEmptyDOMElement();
+  });
+
+  it('moves tabs that do not fit beside the search to their own line', () => {
+    renderInPageHeader(
+      <SectionTopbar
+        title="Cameras"
+        leading={<input aria-label="Search elements" />}
+        tabs={<nav aria-label="Elements">Cameras</nav>}
+      />,
+      slots,
+    );
+
+    const tabs = within(slots.tools).getByTestId('section-topbar-tabs');
+    expect(tabs).toHaveClass('min-w-0', 'max-w-full');
+    expect(tabs.parentElement).toHaveClass('flex-wrap');
+    expect(tabs).toContainElement(
+      screen.getByRole('navigation', { name: 'Elements' }),
+    );
   });
 
   it('puts the controls in the controls row under the title', () => {
@@ -239,6 +341,11 @@ describe('SectionTopbar in the page header', () => {
       within(slots.icons).getByRole('button', { name: 'Refresh' }),
     ).toBeInTheDocument();
     expect(tabs.parentElement).toHaveClass('order-last');
+    // On a phone they come after the page's buttons and before Filters.
+    expect(tabs.parentElement).toHaveClass(
+      '@max-[640px]:order-2',
+      '@max-[640px]:max-w-full',
+    );
     expect(
       within(slots.secondary).getByRole('button', { name: 'Writing voice' }),
     ).toBeInTheDocument();

@@ -1,6 +1,15 @@
 import type { McpCatalogOperation } from '../../interfaces/mcp-catalog-call.interface';
 
 /**
+ * A one-word tool name (`generate`) is also a plain verb, so it counts as a
+ * tool only where the text can only mean the tool: "as generate takes it",
+ * "the generate calls", "generate.model", "generate type avatar".
+ */
+function asToolReference(name: string): string {
+  return `(?<=\\b(?:as|own|the) )${name}|${name}(?=\\.\\w| type )`;
+}
+
+/**
  * Text written for the agent surface names original tools (`get_brands`).
  * MCP callers cannot call those names, so the listing says what to call
  * instead: `get_context(action=brands)`.
@@ -18,6 +27,7 @@ export function createRetiredReferenceRewriter(
   const pattern = new RegExp(
     `(?<![\\w])(${[...replacements.keys()]
       .sort((a, b) => b.length - a.length)
+      .map((name) => (name.includes('_') ? name : asToolReference(name)))
       .join('|')})(?![\\w])`,
     'g',
   );

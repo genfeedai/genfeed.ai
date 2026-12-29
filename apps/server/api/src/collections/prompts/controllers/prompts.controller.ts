@@ -105,7 +105,6 @@ export class PromptsController {
   @Credits({
     amount: 1,
     description: 'Prompt creation and enhancement using OpenRouter free',
-    isBodyModelIgnored: true,
     skipWhenBodyAttribute: 'isSkipEnhancement',
     source: ActivitySource.PROMPT_CREATION,
   })
@@ -289,10 +288,7 @@ export class PromptsController {
     const prompt = await this.promptsService.findOneSelect(
       {
         id: promptId,
-        OR: [
-          { userId: user.userId ?? user.id },
-          { organizationId: user.organizationId },
-        ],
+        organizationId: user.organizationId,
       },
       { id: true },
     );

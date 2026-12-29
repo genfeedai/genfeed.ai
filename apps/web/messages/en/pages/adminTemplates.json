@@ -10,7 +10,6 @@
   "open": "Open template {name}",
   "system": "System",
   "search": "Search templates",
-  "totalLabel": "templates",
   "detailTemplate": "Template",
   "detailLoadError": "Failed to load template",
   "detailPremium": "Premium",

@@ -49,7 +49,6 @@ export const COMPOSITE_TENANT_RELATION_BASELINE: readonly string[] = [
   'Bookmark.generatedIngredients',
   'Bookmark.tags',
   'Bot.brand',
-  'BotAccountLink.capturedApiKey',
   'BotActivity.brand',
   'BotActivity.monitoredAccount',
   'BotActivity.replyBotConfig',

@@ -15,6 +15,8 @@ export const HOME_COPY_ES: HomeCopy = {
   agents: {
     body: 'Añade Genfeed por MCP y trabaja donde ya trabajas. El panel es donde revisas los borradores, publicas y ves qué funcionó.',
     title: 'Empieza en tu agente',
+    appOnlyNote:
+      'Los canales de YouTube conectados funcionan solo en la aplicación de Genfeed. Sus datos y acciones están excluidos de nuestro servidor MCP, de la API externa y de los conectores para agentes de IA.',
   },
   asks: {
     body: 'Empieza con un brief o una referencia. Genfeed crea borradores con el contexto de tu marca. Revísalos y publica en tus canales conectados.',
@@ -65,6 +67,12 @@ export const HOME_COPY_ES: HomeCopy = {
     agentsLabel: 'Funciona con tu agente',
     body: 'Los agentes detectan tendencias, crean vídeo, imágenes, publicaciones y artículos con tu marca, publican en tus canales y miden lo que funciona.',
     connectAgent: 'Conectar un agente',
+    copyPrompt: {
+      copied: 'Copiado',
+      errorMessage: 'No se pudo copiar. Inténtalo de nuevo.',
+      label: 'Copiar prompt',
+      successMessage: 'Prompt copiado. Pégalo en tu agente.',
+    },
     start: (price) => `Empieza por ${price}`,
     signUp: 'Empezar',
     title: 'Tu estudio de contenido, dirigido por agentes',

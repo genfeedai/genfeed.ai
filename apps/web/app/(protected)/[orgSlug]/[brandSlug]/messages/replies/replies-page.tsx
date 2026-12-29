@@ -8,12 +8,13 @@ import {
   Platform,
   parsePlatform,
 } from '@genfeedai/contracts';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { ReplyBotConfigsService } from '@genfeedai/services/automation/reply-bot-configs.service';
 import { logger } from '@genfeedai/services/core/logger.service';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-collection-scope';
-import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { useQueryClient } from '@tanstack/react-query';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import Card from '@ui/card/Card';
@@ -27,6 +28,7 @@ import { Alert } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
+import { BLOCK_STACK_CLASS } from '@ui/styles/block-spacing';
 import { MessageCircleReply } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -77,10 +79,10 @@ function intentBadgeVariant(
 export default function RepliesPage() {
   const translateText = useTranslations('pages.replyDrip');
 
-  const translate = useTranslations('common.automation.replies');
+  const translate = useTranslations('pages.automation.replies');
   const { search, setSearch } = useAdminSearchParam();
   const router = useRouter();
-  const { orgSlug } = useOrgUrl();
+  const settingsModalHref = useSettingsModalHref();
   const { brandId: scopedBrandId, pageScope } = useCollectionScope();
   const { brand, isLoading: isBrandLoading } = useBrandDetail();
   const getReplyBotService = useAuthedService((token: string) =>
@@ -143,9 +145,7 @@ export default function RepliesPage() {
   // skeleton, never the "Inbox clear" card.
   const isLoading = isPending && !isError;
   const inboxError = isError
-    ? error instanceof Error
-      ? error.message
-      : 'Could not load replies inbox'
+    ? getJsonApiErrorMessage(error, translate('inbox.loadFailed'))
     : null;
   const visibleItems = useMemo(
     () => filterInboxItems(items, search),
@@ -186,11 +186,12 @@ export default function RepliesPage() {
     } catch (error: unknown) {
       logger.error('Enable auto-replies failed', error);
       toast.error(
-        error instanceof Error
-          ? error.message
-          : isYouTubePlatform(inboxPlatform)
+        getJsonApiErrorMessage(
+          error,
+          isYouTubePlatform(inboxPlatform)
             ? 'Connect YouTube for this brand first'
             : 'Connect X for this brand first',
+        ),
       );
     } finally {
       setIsEnabling(false);
@@ -230,9 +231,7 @@ export default function RepliesPage() {
       }
     } catch (error: unknown) {
       logger.error('Draft reply failed', error);
-      toast.error(
-        error instanceof Error ? error.message : 'Could not draft reply',
-      );
+      toast.error(getJsonApiErrorMessage(error, 'Could not draft reply'));
     } finally {
       setBusyId(null);
     }
@@ -281,9 +280,7 @@ export default function RepliesPage() {
       });
     } catch (error: unknown) {
       logger.error('Send reply failed', error);
-      toast.error(
-        error instanceof Error ? error.message : 'Could not send reply',
-      );
+      toast.error(getJsonApiErrorMessage(error, 'Could not send reply'));
     } finally {
       setBusyId(null);
     }
@@ -299,11 +296,12 @@ export default function RepliesPage() {
     } catch (error: unknown) {
       logger.error('Replies platform connect failed', error);
       toast.error(
-        error instanceof Error
-          ? error.message
-          : isYouTubePlatform(inboxPlatform)
+        getJsonApiErrorMessage(
+          error,
+          isYouTubePlatform(inboxPlatform)
             ? 'Could not connect YouTube'
             : 'Could not connect X',
+        ),
       );
       setIsConnecting(false);
     }
@@ -317,7 +315,8 @@ export default function RepliesPage() {
           icon={MessageCircleReply}
           action={{
             label: translateText('manageBrands'),
-            onClick: () => router.push(`/${orgSlug}/~/settings/brands`),
+            onClick: () =>
+              router.push(settingsModalHref('organization/brands')),
             variant: ButtonVariant.SECONDARY,
           }}
         />
@@ -331,7 +330,7 @@ export default function RepliesPage() {
 
   return (
     <Container
-      className="flex flex-col gap-6"
+      bodyClassName={BLOCK_STACK_CLASS}
       label={translateText('replies')}
       refresh={
         <ButtonRefresh
@@ -391,7 +390,7 @@ export default function RepliesPage() {
               size={ButtonSize.SM}
               variant={ButtonVariant.DEFAULT}
             >
-              {isEnabling ? 'Enabling…' : 'Enable auto-replies'}
+              {translate(isEnabling ? 'inbox.enabling' : 'inbox.enable')}
             </Button>
           }
         />
@@ -417,7 +416,9 @@ export default function RepliesPage() {
         <p className="text-sm text-muted-foreground">
           {translate('description')}
         </p>
-        {inboxError ? <Alert variant="destructive">{inboxError}</Alert> : null}
+        {inboxError && items.length > 0 ? (
+          <Alert variant="destructive">{inboxError}</Alert>
+        ) : null}
       </Card>
 
       {inboxPlatform === Platform.TWITTER ? <RepliesWarmupQueue /> : null}
@@ -436,36 +437,49 @@ export default function RepliesPage() {
           ))}
         </div>
       ) : search && items.length > 0 && visibleItems.length === 0 ? (
-        <Card
-          label={translate('emptySearchTitle')}
-          bodyClassName="flex flex-col"
-        />
+        <EmptyState surface="card" title={translate('emptySearchTitle')} />
       ) : items.length === 0 ? (
-        <Card
-          label={inboxError ? 'Inbox unavailable' : 'Inbox clear'}
-          description={
-            inboxError
-              ? inboxError
-              : isYouTubePlatform(inboxPlatform)
-                ? 'No unreplied YouTube comments in the last 48 hours — connect YouTube for this brand, or check back after people comment.'
-                : 'No unreplied comments in the last 24 hours — connect X and post, or check back after people reply.'
-          }
-          bodyClassName="flex flex-col"
-          headerAction={
-            <Button
-              isDisabled={isConnecting}
-              onClick={() => void handleConnectPlatform()}
-              size={ButtonSize.SM}
-              variant={ButtonVariant.SECONDARY}
-            >
-              {isConnecting
-                ? 'Connecting…'
-                : isYouTubePlatform(inboxPlatform)
-                  ? 'Connect YouTube'
-                  : 'Connect X'}
-            </Button>
-          }
-        />
+        <div role={inboxError ? 'alert' : undefined}>
+          <EmptyState
+            surface="card"
+            title={translate(inboxError ? 'inbox.unavailable' : 'inbox.clear')}
+            description={
+              inboxError ??
+              translate(
+                isYouTubePlatform(inboxPlatform)
+                  ? 'inbox.clearYouTube'
+                  : 'inbox.clearX',
+              )
+            }
+            actions={
+              <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+                {inboxError ? (
+                  <Button
+                    isDisabled={isFetching}
+                    label={translate('inbox.retry')}
+                    onClick={() => void loadInbox()}
+                    size={ButtonSize.SM}
+                  />
+                ) : null}
+                <Button
+                  isDisabled={isConnecting}
+                  label={
+                    isConnecting
+                      ? translate('inbox.connecting')
+                      : translate('inbox.connect', {
+                          platform: isYouTubePlatform(inboxPlatform)
+                            ? 'YouTube'
+                            : 'X',
+                        })
+                  }
+                  onClick={() => void handleConnectPlatform()}
+                  size={ButtonSize.SM}
+                  variant={ButtonVariant.SECONDARY}
+                />
+              </div>
+            }
+          />
+        </div>
       ) : (
         <div className="flex flex-col gap-4">
           {visibleItems.map((item) => {
@@ -476,8 +490,10 @@ export default function RepliesPage() {
                 label={`@${item.authorUsername.replace(LEADING_AT_SIGN_PATTERN, '')}`}
                 description={
                   item.parentPostPreview
-                    ? `On: ${item.parentPostPreview}`
-                    : 'On your post'
+                    ? translate('inbox.onPost', {
+                        preview: item.parentPostPreview,
+                      })
+                    : translate('inbox.onYourPost')
                 }
               >
                 <div className="flex flex-wrap items-center gap-2">

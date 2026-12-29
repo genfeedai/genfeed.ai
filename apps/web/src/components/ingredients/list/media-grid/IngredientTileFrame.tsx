@@ -18,6 +18,7 @@ import { Button } from '@ui/primitives/button';
 import { hoverRevealClassName } from '@ui/styles/hover-reveal';
 import { SELECTED_CARD_CLASS } from '@ui/styles/selected-card';
 import { Maximize2 } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import type { MouseEvent } from 'react';
 import type { IngredientTileFrameProps } from '@/props/content/ingredient.props';
 
@@ -36,9 +37,10 @@ export default function IngredientTileFrame({
   onReprompt,
   onToggleSelection,
 }: IngredientTileFrameProps) {
+  const translate = useTranslations('ui.assetLabel');
   const isProcessing = ingredient.status === IngredientStatus.PROCESSING;
   const isFailed = isFailedIngredient(ingredient);
-  const label = getIngredientDisplayLabel(ingredient) || 'Untitled asset';
+  const label = getIngredientDisplayLabel(ingredient) || translate('untitled');
 
   const handleInspect = (event: MouseEvent<HTMLElement>) => {
     // Controls inside the tile (play, scrub, select, retry) keep their click.

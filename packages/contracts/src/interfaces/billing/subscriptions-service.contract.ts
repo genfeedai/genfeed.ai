@@ -159,7 +159,7 @@ export interface ISubscriptionsService {
    */
   createForOrganization(
     organization: unknown,
-    billingEmail: string,
+    billingEmail: string | undefined,
     userId: string,
   ): Promise<ISubscriptionOssReadModel>;
 

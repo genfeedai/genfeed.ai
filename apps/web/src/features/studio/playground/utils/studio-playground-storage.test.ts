@@ -44,6 +44,16 @@ describe('sanitizeStudioPlaygroundSettings', () => {
     expect(sanitizeStudioPlaygroundSettings('image', 'nope').outputs).toBe(1);
   });
 
+  it('restores a result choice only for a type that offers it', () => {
+    const restore = (type: 'image' | 'music' | 'video', modelChoice: string) =>
+      sanitizeStudioPlaygroundSettings(type, { modelChoice }).modelChoice;
+
+    expect(restore('image', 'portrait')).toBe('portrait');
+    expect(restore('video', 'portrait')).toBeUndefined();
+    expect(restore('image', 'gone')).toBeUndefined();
+    expect(restore('music', 'draft')).toBeUndefined();
+  });
+
   it('keeps values that are still on the current option ladder', () => {
     const settings = sanitizeStudioPlaygroundSettings('image', {
       aspectRatio: '16:9',

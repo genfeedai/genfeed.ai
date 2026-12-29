@@ -5,12 +5,11 @@ import type { Page, Route } from '@playwright/test';
 import { createPlaywrightMockApiRoutePattern } from '../../config/environment';
 import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
-import { StudioPage } from '../../pages/studio.page';
 import {
   expectEmptyProjectLayout,
   expectOpenProjectLayout,
 } from '../../utils/agent-output-layout';
-import { brandPath } from '../../utils/app-chrome';
+import { brandPath, orgPath } from '../../utils/app-chrome';
 import {
   assertRouteRenders,
   expectNoErrorOverlay,
@@ -357,24 +356,25 @@ test.describe('Studio Editor', () => {
     });
   });
 
-  test.describe('Studio Editor Navigation', () => {
-    test('should reach All apps from the rail More menu', async ({
+  test.describe('Organization apps', () => {
+    test.use({ memberRole: 'admin' });
+
+    test('should reach My apps from the retired Modules address', async ({
       authenticatedPage,
     }) => {
-      await mockEditorProjects(authenticatedPage);
-      const studioPage = new StudioPage(authenticatedPage);
+      await assertRouteRenders(authenticatedPage, orgPath('/settings/modules'));
+      await expect(authenticatedPage).toHaveURL(/\/~\/apps\/organization$/);
 
-      await assertRouteRenders(authenticatedPage, studioPage.url);
+      // Studio tools are separate apps (#5502): members install and pin them
+      // on their own tab.
+      await authenticatedPage.getByRole('link', { name: 'My apps' }).click();
 
-      // Studio tools are separate apps (#5502): the rail's More menu heads
-      // with All apps (formerly the Store), where members install and pin them.
-      await authenticatedPage.getByTestId('app-rail-more').click();
-      await authenticatedPage.getByTestId('app-rail-more-apps').click();
-
-      await expect(authenticatedPage).toHaveURL(/\/apps(?:[/?#]|$)/);
+      await expect(authenticatedPage).toHaveURL(/\/~\/apps$/);
       await expectNoErrorOverlay(authenticatedPage);
     });
+  });
 
+  test.describe('Studio Editor Navigation', () => {
     test('should open a project from its row in the list', async ({
       authenticatedPage,
     }) => {

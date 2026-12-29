@@ -23,6 +23,7 @@ import {
 } from '@api/helpers/guards/models/models.guard';
 import type { RequestWithSelectedModel } from '@api/helpers/guards/models/request-with-selected-model.interface';
 import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
+import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
 import { WebSocketPaths } from '@api/helpers/utils/websocket/websocket.util';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
@@ -32,6 +33,7 @@ import { resolveIngredientProcessingUrl } from '@api/services/media-urls/process
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
 import { FailedGenerationService } from '@api/shared/services/failed-generation/failed-generation.service';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import { PopulatePatterns } from '@api/shared/utils/populate/populate.util';
 import {
@@ -53,7 +55,6 @@ import type { JsonApiSingleResponse } from '@genfeedai/contracts/interfaces';
 import { IngredientSerializer } from '@genfeedai/serializers';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
-import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { getUserRoomName } from '@libs/websockets/room-name.util';
 import {
   Body,
@@ -71,9 +72,8 @@ import {
 @Controller('videos')
 @OrganizationModule('playground')
 export class VideosReframeController {
-  private readonly constructorName = String(this.constructor.name);
-
   constructor(
+    private readonly generationKinds: GenerationKindAccessService,
     private readonly activityRecorder: ActivityRecorderService,
     private readonly configService: ConfigService,
     private readonly failedGenerationService: FailedGenerationService,
@@ -112,7 +112,6 @@ export class VideosReframeController {
   @Credits({
     description: 'Video reframe',
     settlement: 'completion',
-    isBodyModelIgnored: true,
     // #5294 no allowByokBypass: dispatch calls
     // replicateService.generateTextToVideo with no key override, so credits
     // charge normally by default.
@@ -129,7 +128,10 @@ export class VideosReframeController {
     @CurrentUser() user: User,
     @Body() createVideoDto: CreateVideoDto,
   ): Promise<JsonApiSingleResponse> {
-    let url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
+    await this.generationKinds.assertGenerationKindAllowed(
+      user.organizationId,
+      'video',
+    );
 
     const parent = await this.videosService.findOne(
       {
@@ -138,6 +140,7 @@ export class VideosReframeController {
         isDeleted: false,
         category: IngredientCategory.VIDEO,
         userId: user.userId ?? user.id,
+        ...brandRestrictionWhere(user),
       },
       [PopulatePatterns.metadataFull],
     );
@@ -235,7 +238,6 @@ export class VideosReframeController {
       userId: user.id,
     });
 
-    url = 'ReplicateService reframeVideo';
     await this.dispatchReframe({
       createVideoDto,
       ingredientData,
@@ -245,7 +247,7 @@ export class VideosReframeController {
       request,
       targetHeight,
       targetWidth,
-      url,
+      url: 'ReplicateService reframeVideo',
       user,
       websocketUrl,
     });
@@ -417,6 +419,13 @@ export class VideosReframeController {
       websocketUrl,
       user.id,
       getUserRoomName(user.id),
+      {
+        key: ActivityKey.VIDEO_REFRAME_FAILED,
+        organizationId: user.organizationId,
+        source: ActivitySource.VIDEO_REFRAME,
+        userId: user.userId ?? user.id,
+        value: JSON.stringify({ ingredientId }),
+      },
     );
   }
 }

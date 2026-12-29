@@ -42,6 +42,7 @@ const mocks = vi.hoisted(() => ({
   error: vi.fn(),
   getBrandVisionModels: vi.fn(),
   getSettings: vi.fn(),
+  getXMentionAccounts: vi.fn(),
   push: vi.fn(),
   success: vi.fn(),
   updateSettings: vi.fn(),
@@ -52,6 +53,7 @@ const getPlatformSettingsService = vi.hoisted(() =>
   vi.fn(async () => ({
     getBrandVisionModels: mocks.getBrandVisionModels,
     getSettings: mocks.getSettings,
+    getXMentionAccounts: mocks.getXMentionAccounts,
     updateSettings: mocks.updateSettings,
   })),
 );
@@ -250,11 +252,17 @@ vi.mock('@ui/primitives/select', () => {
     SelectContent: ({ children }: { children: ReactNode }) => <>{children}</>,
     SelectItem: ({
       children,
+      className,
       value,
     }: {
       children: ReactNode;
+      className?: string;
       value: string;
-    }) => <option value={value}>{children}</option>,
+    }) => (
+      <option className={className} value={value}>
+        {children}
+      </option>
+    ),
     SelectTrigger,
     SelectValue: () => null,
   };
@@ -347,6 +355,13 @@ describe('Platform settings', () => {
       detect: [DETECT_OPTION],
       id: 'brand-vision-models',
       ocr: [OCR_OPTION],
+    });
+    mocks.getXMentionAccounts.mockResolvedValue({
+      accounts: [
+        { credentialId: 'credential-acme', label: '@acme' },
+        { credentialId: 'credential-other', label: '@other' },
+      ],
+      id: 'x-mention-accounts',
     });
     mocks.getSettings.mockResolvedValue({
       id: 'platform-settings',
@@ -923,6 +938,18 @@ describe('Platform settings', () => {
         expect(screen.getByText('Brand detection model')).toBeInTheDocument();
       });
 
+      it('shows model names and prices in their own letter case', async () => {
+        render(<PlatformSettingsPage />);
+
+        await openTab('Media');
+
+        for (const option of within(
+          screen.getByTestId('platform-brandVisionOcrModelKey'),
+        ).getAllByRole('option')) {
+          expect(option).toHaveClass('normal-case');
+        }
+      });
+
       it('is a select, never a free-text input', async () => {
         render(<PlatformSettingsPage />);
 
@@ -992,6 +1019,83 @@ describe('Platform settings', () => {
         ).toHaveValue('lucataco/florence-2-large');
         expect(mocks.error).toHaveBeenCalledWith(
           'Failed to load brand vision models',
+          expect.any(Error),
+        );
+      });
+    });
+
+    describe('the X account that receives mentions', () => {
+      const storedSettings = (xMentionCredentialId: string) => ({
+        id: 'platform-settings',
+        marginInputMode: 'MARGIN',
+        marginMultiplierAgentChat: 1.7,
+        marginMultiplierGeneration: 3.33,
+        typedDecisionProvider: 'jev',
+        xMentionCredentialId,
+      });
+
+      it('saves the account an operator picks', async () => {
+        render(<PlatformSettingsPage />);
+
+        await openTab('Accounts');
+        const select = screen.getByTestId('platform-xMentionCredentialId');
+        expect(
+          within(select).getByRole('option', { name: 'No account chosen' }),
+        ).toBeInTheDocument();
+        fireEvent.change(select, { target: { value: 'credential-acme' } });
+
+        await waitFor(() => {
+          expect(mocks.updateSettings).toHaveBeenCalledWith(
+            expect.objectContaining({
+              xMentionCredentialId: 'credential-acme',
+            }),
+          );
+        });
+      });
+
+      it('shows the stored account and offers no way to clear it', async () => {
+        mocks.getSettings.mockResolvedValue(storedSettings('credential-other'));
+        render(<PlatformSettingsPage />);
+
+        await openTab('Accounts');
+
+        const select = screen.getByTestId('platform-xMentionCredentialId');
+        expect(select).toHaveValue('credential-other');
+        expect(
+          within(select)
+            .getAllByRole('option')
+            .map((option) => option.textContent),
+        ).toEqual(['@acme', '@other']);
+      });
+
+      it('keeps a stored account of another organization visible', async () => {
+        mocks.getSettings.mockResolvedValue(
+          storedSettings('credential-elsewhere'),
+        );
+        render(<PlatformSettingsPage />);
+
+        await openTab('Accounts');
+
+        const select = screen.getByTestId('platform-xMentionCredentialId');
+        expect(select).toHaveValue('credential-elsewhere');
+        expect(
+          within(select).getByRole('option', {
+            name: 'Current account (not connected in this organization)',
+          }),
+        ).toBeInTheDocument();
+      });
+
+      it('still renders the page when the accounts cannot be loaded', async () => {
+        mocks.getXMentionAccounts.mockRejectedValue(new Error('offline'));
+        render(<PlatformSettingsPage />);
+
+        await openTab('Accounts');
+
+        expect(
+          screen.getByRole('switch', { name: /record system events/i }),
+        ).toBeInTheDocument();
+        expect(mocks.error).toHaveBeenCalledWith(
+          'Failed to load X mention accounts',
           expect.any(Error),
         );
       });

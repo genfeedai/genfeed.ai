@@ -3,9 +3,6 @@
 # Better Auth configuration (can include secrets)
 /.better-auth/
 
-# Generated at build time
-public/llms.txt
-
 # Optional build input. Only rendered pages are public.
 /content/gifts.json
 /content/christmas.json

@@ -13,6 +13,7 @@ import type {
   IPublicNewsletterArchive,
   IPublicNewsletterIssue,
   IPublicNewsletterSubscribeRequest,
+  IPublicToolUpload,
   IPublicYoutubeClipperToolSession,
   IPublicYoutubeLongFormToolResult,
   IPublicYoutubeOutliersToolResult,
@@ -260,14 +261,25 @@ export class PublicService extends HTTPBaseService {
       .then((res) => deserializeResource<IBrandOsPreview>(res.data));
   }
 
+  /** Where to send a visitor's video before a free tool runs on it. */
+  public async createPublicToolUpload(file: File): Promise<IPublicToolUpload> {
+    return await this.instance
+      .post<JsonApiResponseDocument>('tool-uploads', {
+        contentType: file.type,
+        filename: file.name.slice(-200),
+        sizeBytes: file.size,
+      })
+      .then((res) => deserializeResource<IPublicToolUpload>(res.data));
+  }
+
   public async createPublicYoutubeClipper(
-    youtubeUrl: string,
+    uploadToken: string,
     idempotencyKey: string,
   ): Promise<IPublicYoutubeClipperToolSession> {
     return await this.instance
       .post<JsonApiResponseDocument>(
         'youtube-clipper',
-        { youtubeUrl },
+        { uploadToken },
         { headers: { 'Idempotency-Key': idempotencyKey } },
       )
       .then((res) =>
@@ -276,13 +288,13 @@ export class PublicService extends HTTPBaseService {
   }
 
   public async createPublicYoutubeLongForm(
-    youtubeUrl: string,
+    uploadToken: string,
     outputType: PublicYoutubeLongFormOutputType,
   ): Promise<IPublicYoutubeLongFormToolResult> {
     return await this.instance
       .post<JsonApiResponseDocument>('youtube-long-form', {
         outputType,
-        youtubeUrl,
+        uploadToken,
       })
       .then((res) =>
         deserializeResource<IPublicYoutubeLongFormToolResult>(res.data),
@@ -448,6 +460,26 @@ export class PublicService extends HTTPBaseService {
   }
 
   /**
+   * The generations a published article embeds as blocks, with their output,
+   * model and (unless the author hid it) prompt. Empty when there are none or
+   * the article is not public. A failed request rejects, so a caller never
+   * mistakes an outage for media that does not exist.
+   */
+  public async findArticleGenerations(
+    articleId: string,
+  ): Promise<Ingredient[]> {
+    const res = await this.instance.get<JsonApiResponseDocument>(
+      `articles/${encodeURIComponent(articleId)}/generations`,
+      { validateStatus: isSuccessOrNotFound },
+    );
+    return res.status === 404
+      ? []
+      : deserializeCollection<Partial<Ingredient>>(res.data).map(
+          (generation) => new Ingredient(generation),
+        );
+  }
+
+  /**
    * `previewToken` is the signed grant that unlocks an unpublished article.
    * Without it the API only ever returns published content.
    *
@@ -457,19 +489,6 @@ export class PublicService extends HTTPBaseService {
    * 404 is let through `validateStatus` so it never reaches the response
    * interceptor, whose error shape differs between development and production.
    */
-  /**
-   * The generations a published article embeds as blocks, with their output,
-   * model and (unless the author hid it) prompt. Empty when there are none.
-   */
-  public async findArticleGenerations(
-    articleId: string,
-  ): Promise<Ingredient[]> {
-    return this.fetchMany(
-      `articles/${encodeURIComponent(articleId)}/generations`,
-      Ingredient,
-    );
-  }
-
   public async getPublicArticleBySlug(
     slug: string,
     previewToken?: string,
@@ -487,16 +506,6 @@ export class PublicService extends HTTPBaseService {
     }
 
     return new Article(deserializeResource<Partial<Article>>(res.data));
-  }
-
-  public async findPublicIngredientsPage(
-    query?: IQueryParams,
-  ): Promise<IPaginatedResponse<Ingredient>> {
-    return this.fetchPage('posts/ingredients', Ingredient, query);
-  }
-
-  public async getPublicIngredient(id: string): Promise<Ingredient | null> {
-    return this.fetchOne(`posts/ingredients/${id}`, Ingredient);
   }
 
   /** `brandId` scopes the read to one creator: another brand's post is null. */

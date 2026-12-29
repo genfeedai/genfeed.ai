@@ -227,7 +227,9 @@ function CamerasListContent({
       <div className="mt-4">
         <AutoPagination
           showTotal
-          totalLabel={elementCopy.plural}
+          totalLabel={elementCopy.totalLabel(
+            camerasQuery.data?.totals.totalDocs ?? 0,
+          )}
           totals={camerasQuery.data?.totals ?? EMPTY_PAGE_TOTALS}
         />
       </div>

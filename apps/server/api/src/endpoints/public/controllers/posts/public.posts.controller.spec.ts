@@ -1,4 +1,3 @@
-import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import type { PostDocument } from '@api/collections/posts/post.schema';
 import { PUBLISHED_AND_LIVE_WHERE } from '@api/collections/posts/services/post-provider-draft.filter';
 import { PostsService } from '@api/collections/posts/services/posts.service';
@@ -8,12 +7,7 @@ import { BaseQueryDto } from '@api/helpers/dto/base-query.dto';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { MediaDerivativePreparationService } from '@api/services/media-urls/media-derivative-preparation.service';
 import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-result';
-import {
-  AssetScope,
-  IngredientStatus,
-  PostVisibility,
-  TargetExecutionState,
-} from '@genfeedai/contracts';
+import { PostVisibility, TargetExecutionState } from '@genfeedai/contracts';
 import { postVisibilityReadFilter } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import { testId } from '@helpers/testing/test-id.helper';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -56,7 +50,6 @@ vi.mock('@genfeedai/serializers', async (importOriginal) => {
 
 describe('PublicPostsController', () => {
   let controller: PublicPostsController;
-  let ingredientsService: vi.Mocked<IngredientsService>;
   let postsService: vi.Mocked<PostsService>;
   let loggerService: vi.Mocked<LoggerService>;
   const enqueuePublicMissing = vi.fn();
@@ -88,12 +81,6 @@ describe('PublicPostsController', () => {
           },
         },
         {
-          provide: IngredientsService,
-          useValue: {
-            findAll: vi.fn(),
-          },
-        },
-        {
           provide: MediaDerivativePreparationService,
           useValue: { enqueuePublicMissing },
         },
@@ -112,7 +99,6 @@ describe('PublicPostsController', () => {
       .compile();
 
     controller = module.get<PublicPostsController>(PublicPostsController);
-    ingredientsService = module.get(IngredientsService);
     postsService = module.get(PostsService);
     loggerService = module.get(LoggerService);
 
@@ -310,6 +296,64 @@ describe('PublicPostsController', () => {
         ['a', 'b'],
         'public-share',
       );
+    });
+
+    it('lists one card per post across creators, never merging two creators', async () => {
+      postsService.findAll.mockResolvedValue({
+        docs: [],
+      } as unknown as AggregatePaginateResult<PostDocument>);
+      const copy = {
+        description: 'Shipped the new studio today',
+        publishedAt: new Date('2026-11-08T10:00:00.000Z'),
+      };
+      postFindMany.mockResolvedValueOnce([
+        { id: 'a-instagram' },
+        { id: 'a-x' },
+        { id: 'b-x' },
+      ]);
+      queryRaw.mockResolvedValueOnce([
+        { ...copy, brandId: 'a', id: 'a-instagram', platform: 'instagram' },
+        { ...copy, brandId: 'a', id: 'a-x', platform: 'twitter' },
+        { ...copy, brandId: 'b', id: 'b-x', platform: 'linkedin' },
+      ]);
+
+      await controller.findPublicPosts(
+        mockRequest,
+        createBaseQuery(),
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        'video',
+        'true',
+      );
+
+      const { where } = postsService.findAll.mock.calls[0][0] as {
+        where: Record<string, unknown>;
+      };
+      expect(where.id).toEqual({ notIn: ['a-x'] });
+      // Grouping reads the same public posts the list shows.
+      const { where: groupWhere } = postFindMany.mock.calls[0][0];
+      expect(groupWhere).toMatchObject({
+        brand: { is: { isDeleted: false, scope: 'PUBLIC' } },
+        ingredientLinks: where.ingredientLinks,
+        isDeleted: false,
+        isHiddenFromProfile: false,
+        removedFromPlatformAt: null,
+      });
+    });
+
+    it('queues every media item of a page that holds more than one batch', async () => {
+      const ids = Array.from({ length: 120 }, (_, index) => `media-${index}`);
+      postsService.findAll.mockResolvedValue({
+        docs: [{ id: 'one', ingredients: ids.map((id) => ({ id })) }],
+      } as unknown as AggregatePaginateResult<PostDocument>);
+
+      await controller.findPublicPosts(mockRequest, createBaseQuery());
+
+      const batches = enqueuePublicMissing.mock.calls.map(([batch]) => batch);
+      expect(batches.flat()).toEqual(ids);
+      expect(batches.every((batch) => batch.length <= 50)).toBe(true);
     });
 
     it('still answers when the media cannot be queued', async () => {
@@ -591,6 +635,7 @@ describe('PublicPostsController', () => {
         brand: { is: { isDeleted: false, scope: 'PUBLIC' } },
         isDeleted: false,
         isHiddenFromProfile: false,
+        removedFromPlatformAt: null,
         parentId: null,
       });
       expect(callArgs.where.scope).toBeUndefined();
@@ -633,58 +678,6 @@ describe('PublicPostsController', () => {
         where: Record<string, unknown>;
       };
       expect(callArgs.where.brandId).toBeUndefined();
-    });
-  });
-
-  describe('findPublicIngredients', () => {
-    it('uses deterministic Prisma-supported ordering for the reported request shape', async () => {
-      const request = {
-        originalUrl:
-          '/v1/public/posts/ingredients?limit=15&page=1&sort=createdAt%3A+-1',
-        query: {
-          limit: '15',
-          page: '1',
-          sort: 'createdAt: -1',
-        },
-      } as unknown as Request;
-      const query = createBaseQuery({
-        limit: 15,
-        page: 1,
-        sort: 'createdAt: -1',
-      });
-      const mockIngredients = {
-        docs: [],
-        page: 1,
-        totalDocs: 0,
-      };
-
-      ingredientsService.findAll.mockResolvedValue(mockIngredients as never);
-
-      const result = await controller.findPublicIngredients(request, query);
-
-      expect(ingredientsService.findAll).toHaveBeenCalledWith(
-        {
-          orderBy: [{ createdAt: -1 }, { id: -1 }],
-          where: {
-            isDeleted: false,
-            scope: AssetScope.PUBLIC,
-            status: IngredientStatus.GENERATED,
-          },
-        },
-        expect.objectContaining({
-          limit: 15,
-          page: 1,
-          pagination: true,
-        }),
-      );
-      expect(ingredientsService.findAll.mock.calls[0][0]).not.toHaveProperty(
-        'orderBy.totalPosts',
-      );
-      expect(loggerService.log).toHaveBeenCalledWith(
-        'PublicPostsController findPublicIngredients',
-        { query },
-      );
-      expect(result).toEqual({ data: [] });
     });
   });
 
@@ -886,6 +879,7 @@ describe('PublicPostsController', () => {
           brand: { is: { isDeleted: false, scope: 'PUBLIC' } },
           id: postId,
           isHiddenFromProfile: false,
+          removedFromPlatformAt: null,
           parentId: null,
         },
         [{ path: 'ingredients', where: { isDeleted: false } }, 'brand'],
@@ -987,6 +981,7 @@ describe('PublicPostsController', () => {
           brand: { is: { isDeleted: false, scope: 'PUBLIC' } },
           id: postId,
           isHiddenFromProfile: false,
+          removedFromPlatformAt: null,
           parentId: null,
         },
         [{ path: 'ingredients', where: { isDeleted: false } }, 'brand'],

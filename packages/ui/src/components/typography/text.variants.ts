@@ -36,8 +36,7 @@ export const textVariants = cva('', {
      */
     variant: {
       body: '',
-      eyebrow:
-        'text-2xs font-medium uppercase tracking-label text-muted-foreground',
+      eyebrow: 'text-xs font-medium text-muted-foreground',
       lede: 'text-base leading-7 text-muted-foreground text-pretty md:text-lg',
       meta: 'text-xs leading-4 text-gray-800',
     },

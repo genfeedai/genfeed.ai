@@ -18,10 +18,10 @@ import { WorkflowTrendPublishExecutorRegistrarService } from '@api/collections/w
 import { WorkflowVideoEffectExecutorRegistrarService } from '@api/collections/workflows/services/workflow-video-effect-executor-registrar.service';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { ENGINE_VERIFIED_TEMPLATE_IDS } from '@api/collections/workflows/templates/__fixtures__/engine-verified-template-ids';
-import { SHOWCASE_WORKFLOW_TEMPLATE_IDS } from '@api/collections/workflows/templates/showcase-workflow-template-ids';
 import { WORKFLOW_TEMPLATES } from '@api/collections/workflows/templates/workflow-templates';
 import { isWorkflowInputNodeType } from '@api/collections/workflows/workflow-node-predicates';
 import { isKnowledgeWorkflowAction } from '@api/services/agent-orchestrator/tools/knowledge-workflow-execution.util';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import { personasServiceStub } from '@api/shared/testing/personas-service.stub';
 import {
   GENFEED_ACTION_NODE_TYPE,
@@ -29,6 +29,7 @@ import {
   getToolByName,
   getToolsForSurface,
 } from '@genfeedai/actions';
+import { SHOWCASE_WORKFLOW_TEMPLATE_IDS } from '@genfeedai/contracts/constants/showcase-workflow-template-ids.constant';
 import { WorkflowEngine } from '@genfeedai/workflows/engine';
 import type { ModuleRef } from '@nestjs/core';
 import { describe, expect, it } from 'vitest';
@@ -172,6 +173,7 @@ function createProductionEngine(): WorkflowEngine {
       presentDependency(),
     ),
     new WorkflowMediaGenerationExecutorRegistrarService(
+      generationKindsWithOff(),
       helper,
       presentDependency(),
       new WorkflowMediaProviderPlanService(
@@ -181,6 +183,7 @@ function createProductionEngine(): WorkflowEngine {
         presentDependency(),
         presentDependency(),
       ),
+      presentDependency(),
       presentDependency(),
       presentDependency(),
       presentDependency(),
@@ -210,6 +213,7 @@ function createProductionEngine(): WorkflowEngine {
     ),
     trendPublish,
     new WorkflowLipSyncExecutorRegistrarService(
+      generationKindsWithOff(),
       helper,
       presentDependency(),
       presentDependency(),
@@ -223,6 +227,7 @@ function createProductionEngine(): WorkflowEngine {
       presentDependency(),
     ),
     new WorkflowStoryExecutorRegistrarService(
+      generationKindsWithOff(),
       presentDependency(),
       presentDependency(),
       presentDependency(),
@@ -234,8 +239,9 @@ function createProductionEngine(): WorkflowEngine {
 
   const engineAdapter: Pick<
     WorkflowEngineAdapterService,
-    'getRegisteredActionIds' | 'registerExecutor'
+    'getRegisteredActionIds' | 'registerExecutor' | 'useActionAdmission'
   > = {
+    useActionAdmission: vi.fn(),
     getRegisteredActionIds: () => engine.getRegisteredActionIds(),
     registerExecutor: (nodeType, executor) =>
       engine.registerExecutor(nodeType, executor),
@@ -325,9 +331,12 @@ describe('workflow template wiring guard (#5533)', () => {
       expect.arrayContaining([
         'daily-publishing.resolve',
         'effect-captions',
+        'effect-label-composite',
         'effect-split-screen',
         'effect-text-overlay',
         'imageGen',
+        'orbitBlockout',
+        'process-trim',
         'publish',
         'reframe',
         'search_knowledge',

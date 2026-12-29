@@ -76,6 +76,24 @@ describe('default-voice-ref.helper', () => {
     });
   });
 
+  it.each([
+    ['catalog', { externalVoiceCatalogId: 'catalog-1' }],
+    ['cloned', { isCloned: true }],
+  ])(
+    'saves no label for an unnamed %s voice instead of its ID',
+    (source, kind) => {
+      const ref = buildDefaultVoiceRefFromVoice({
+        externalVoiceId: 'voice-ext-1',
+        id: 'voice-1',
+        provider: VoiceProvider.ELEVENLABS,
+        ...kind,
+      });
+
+      expect(ref?.source).toBe(source);
+      expect(ref?.label).toBeUndefined();
+    },
+  );
+
   it('matches defaults by internal id and catalog provider/external id', () => {
     const catalogVoice = {
       externalVoiceId: 'voice-ext-1',

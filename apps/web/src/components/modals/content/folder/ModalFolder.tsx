@@ -11,9 +11,10 @@ import Modal from '@ui/modals/modal/Modal';
 import { Button } from '@ui/primitives/button';
 import FormControl from '@ui/primitives/field';
 import { Form } from '@ui/primitives/form';
-import { Input } from '@ui/primitives/input';
-import { SelectField } from '@ui/primitives/select';
-import { Textarea } from '@ui/primitives/textarea';
+import { FormInput } from '@ui/primitives/input.form';
+import { FormSelectField } from '@ui/primitives/select.form';
+import { FormTextarea } from '@ui/primitives/textarea.form';
+
 import { useTranslations } from 'next-intl';
 import { type ChangeEvent, useCallback, useEffect, useMemo } from 'react';
 import { useCrudModal } from '@/hooks/ui/use-crud-modal/use-crud-modal';
@@ -111,7 +112,7 @@ export default function ModalFolder({
         <ModalFormErrors errors={form.formState.errors} />
 
         <FormControl label={t('label')}>
-          <Input
+          <FormInput
             type="text"
             name="label"
             control={form.control}
@@ -122,7 +123,7 @@ export default function ModalFolder({
           />
         </FormControl>
         <FormControl label={t('description')}>
-          <Textarea
+          <FormTextarea
             name="description"
             control={form.control}
             onChange={updateModalFolder}
@@ -135,7 +136,7 @@ export default function ModalFolder({
 
         {brands.length > 0 && !isManagerApp && (
           <FormControl label={t('brand')}>
-            <SelectField
+            <FormSelectField
               name="brandId"
               control={form.control}
               onChange={updateModalFolder}
@@ -147,7 +148,7 @@ export default function ModalFolder({
                   {brand.label}
                 </option>
               ))}
-            </SelectField>
+            </FormSelectField>
           </FormControl>
         )}
         <ModalActions>

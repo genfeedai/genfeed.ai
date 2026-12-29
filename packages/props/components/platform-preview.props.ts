@@ -118,6 +118,8 @@ export type CaptionPreviewState = {
   ceiling?: number;
   isOverLimit: boolean;
   previewText: string;
+  /** A post of a thread, which keeps the standard length. */
+  isThreadPost?: boolean;
 };
 
 export type ResolvedPlatformPreviewTarget = PlatformPreviewTarget & {

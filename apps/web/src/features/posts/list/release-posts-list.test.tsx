@@ -97,7 +97,11 @@ vi.mock('@services/core/notifications.service', () => ({
 }));
 
 vi.mock('@tanstack/react-query', () => ({
-  useQuery: (options: { enabled?: boolean }) => {
+  useQuery: (options: { enabled?: boolean; queryKey: string[] }) => {
+    // The campaign's posts, which only complete the board's releases.
+    if (options.queryKey[1] === 'campaign') {
+      return { data: [], error: null, refetch: vi.fn() };
+    }
     queryOptions.push(options);
     return {
       data: {
@@ -115,14 +119,22 @@ vi.mock('@tanstack/react-query', () => ({
     };
   },
   useQueryClient: () => ({
+    invalidateQueries: vi.fn(),
     setQueryData: vi.fn(),
   }),
 }));
 
-vi.mock('next-intl', () => ({
-  useTranslations: (namespace: string) => (key: string) =>
-    key === 'loadError' ? `${namespace}.${key}` : key,
-}));
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
+  return {
+    useFormatter: () => ({ dateTime: (date: Date) => date.toISOString() }),
+    useLocale: () => 'en',
+    useTranslations: (namespace: string) =>
+      namespace === 'ui.listTotals'
+        ? translateFromCatalog(namespace)
+        : (key: string) => (key === 'loadError' ? `${namespace}.${key}` : key),
+  };
+});
 
 vi.mock('./captured-posts-list', () => ({
   __esModule: true,
@@ -141,21 +153,23 @@ vi.mock('@/features/posts/rail/release-rail-accounts', () => ({
   default: () => <div>Accounts</div>,
 }));
 
-vi.mock('@/features/posts/rail/release-rail-row', () => ({
-  ReleaseRailActions: () => null,
-  __esModule: true,
-  default: ({
-    onActivate,
-    release: rowRelease,
-  }: {
-    onActivate: () => void;
-    release: IReleaseGroup;
-  }) => (
-    <button onClick={onActivate} type="button">
-      {rowRelease.title}
-    </button>
-  ),
+vi.mock('@/features/posts/rail/release-rail-actions', () => ({
+  default: () => null,
 }));
+
+vi.mock('@contexts/user/brand-context/brand-context', () => ({
+  useBrand: () => ({ credentials: [] }),
+}));
+
+vi.mock(
+  '@genfeedai/contexts/providers/global-modals/global-modals.hooks',
+  () => ({ useConfirmModal: () => ({ openConfirm: vi.fn() }) }),
+);
+
+vi.mock(
+  '@/features/posts/hooks/use-confirm-post-removal/use-confirm-post-removal',
+  () => ({ useConfirmPostRemoval: () => vi.fn() }),
+);
 
 vi.mock('@/features/posts/release/release-detail-drawer', () => ({
   default: ({ release: selected }: { release: IReleaseGroup | null }) => (
@@ -189,6 +203,19 @@ describe('ReleasePostsList selection from the release URL param', () => {
     expect(screen.queryByTestId('captured-list')).not.toBeInTheDocument();
     expect(queryOptions.at(-1)?.enabled).toBe(true);
     expect(setRefresh).toHaveBeenCalled();
+  });
+
+  it('counts a single post in the singular', () => {
+    queryReleases = releases.slice(0, 1);
+    render(
+      <ReleasePostsList
+        scope={PageScope.PUBLISHING}
+        search=""
+        sort="createdAt: -1"
+      />,
+    );
+
+    expect(screen.getByText('1 post')).toBeInTheDocument();
   });
 
   it('links the release name to its primary target post and leaves a targetless release unlinked', () => {
@@ -479,15 +506,6 @@ describe('ReleasePostsList', () => {
     expect(source).toContain('ViewType.LIST');
     expect(source).toContain('ViewType.KANBAN');
     expect(source).toContain('ViewType.GRID');
-  });
-
-  it('renders the Kanban board only in board view mode, leaving list view untouched', () => {
-    expect(source).toContain(
-      "import ReleaseBoard from '@/features/posts/board/release-board'",
-    );
-    expect(source).toContain("viewMode === 'board'");
-    expect(source).toContain('<ReleaseBoard');
-    expect(source).toContain('releases={data.releases}');
   });
 
   it('renders the account grid only in grid view mode', () => {

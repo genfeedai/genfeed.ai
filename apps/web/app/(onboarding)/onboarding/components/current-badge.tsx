@@ -7,7 +7,10 @@ export default function CurrentBadge() {
   const translate = useTranslations('common.onboarding');
 
   return (
-    <Badge className="absolute -top-2 right-3 z-10" variant="secondary">
+    <Badge
+      className="absolute right-3 bottom-full z-10 translate-y-1.5"
+      variant="secondary"
+    >
       {translate('current')}
     </Badge>
   );

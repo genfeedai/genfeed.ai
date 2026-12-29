@@ -7,6 +7,7 @@ import type { UpdateApiKeyDto } from '@api/collections/api-keys/dto/update-api-k
 import { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
 import type { McpConnectionVerificationService } from '@api/collections/api-keys/services/mcp-connection-verification.service';
 import type { CacheInvalidationService } from '@api/common/services/cache-invalidation.service';
+import { MembershipAccessCacheService } from '@api/common/services/membership-access-cache.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { createMockConfigService } from '@api-test/mocks/external-services.mocks';
 import { ApiKeyCategory } from '@genfeedai/contracts';
@@ -73,7 +74,14 @@ describe('API-key organization scope (real PostgreSQL)', () => {
     prisma = new PrismaService(config);
     await prisma.$connect();
     controller = new ApiKeysController(
-      new ApiKeysService(prisma, logger, config, redis, cache),
+      new ApiKeysService(
+        prisma,
+        logger,
+        config,
+        redis,
+        cache,
+        new MembershipAccessCacheService(redis, logger),
+      ),
       mcp,
     );
     await prisma.user.create({ data: { id: userId, handle: userId } });

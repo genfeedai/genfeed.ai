@@ -52,8 +52,8 @@ points at addresses your browser can reach; see
 Point the client at the standard `http://localhost:3014/mcp` endpoint with a
 scoped API key. Create the key in your web app under **Settings → API keys**
 using the **MCP** preset (for the default seeded organization,
-`http://localhost:3000/agent?connectors=api-keys`), or use the guided
-**Agents** section of Connectors (`/agent?connectors=agents`) in your web app, which creates an MCP-scoped key
+`http://localhost:3000/agent?settings=organization/api-keys`), or use the guided
+**Agent connections** page of Settings (`/agent?settings=organization/agent-connections`) in your web app, which creates an MCP-scoped key
 and runs a verification check. Export the key in the MCP client's environment,
 not in the Genfeed container's `.env`:
 
@@ -541,7 +541,7 @@ applicable `RateLimitService` window). JSON-RPC `error.code` stays numeric.
 
 | `code` | When | `nextStepUrl` | Extra fields |
 | --- | --- | --- | --- |
-| `unauthorized` | Missing or rejected bearer credential (`401`) | `/agent?connectors=agents` on your app origin | |
+| `unauthorized` | Missing or rejected bearer credential (`401`) | `/agent?settings=organization/agent-connections` on your app origin | |
 | `rate_limited` | `RateLimitService`, or an upstream `429` | none | `retryAfterSeconds` when the limiter reported a wait |
 | `validation_failed` | REST `ValidationPipe` / `ErrorResponse.validationFailed` field errors, or a missing required tool argument | none | `errors[]` of `{ field, message }` |
 | `approval_pending` | `mutationPolicy: 'approval-required'` queued the write instead of running it | `/publishing/approvals` | `approvalId`, `toolName`, `approvalStatus`, `canResolveApproval` |
@@ -550,6 +550,7 @@ applicable `RateLimitService` window). JSON-RPC `error.code` stays numeric.
 | `approval_card_expired` | An approval card's buttons were pressed after the card expired (10 minutes); nothing ran and the approval still waits in the review inbox | none | `approvalId` |
 | `scheduling_failed` | An approved batch scheduled none of its posts | none | `errors[]` of `{ field, message }`, one per refused post |
 | `confirmation_required` | A publishing call (dated release, release update, `publish-now`, `resume`, article publication) without `confirmed: true`; nothing ran and no approval was queued | none | `toolName`; for a release, `policyHolds[]` of `{ rule, detail, platform, index?, isClearedByConfirmation }` when the brand Policy would hold it, or `isPolicyCheckUnavailable` when the check could not run |
+| `unavailable_in_connector` | The call reads YouTube data or names a YouTube target. YouTube is available only in the Genfeed app; nothing ran and no approval was queued | `/` on your app origin | |
 | `brand_required` | A generation tool (`generate_media(action=media)`, `generate_text(action=content)`, `generate_text(action=turbo)`, `generate_text(action=enhance)`, `generate_media(action=transform)`) was called without `brandId` | none | `brands[]` of `{ id, label }`, the caller's brands |
 
 `message` is always set. `retryAfterSeconds` and `nextStepUrl` are omitted
@@ -561,7 +562,7 @@ routes on your instance; sign-in continues into the caller's organization. Fix
 the approval card, the card also has Approve and Decline buttons for the
 member who asked for the action, if they are an owner or admin. A scheduling
 review card (below) is the exception: the member who asked may answer it
-whatever their role, unless it schedules to YouTube. They call
+whatever their role. They call
 `answer_approval`, which MCP Apps hosts hide from the model and which the
 server accepts only with a short-lived proof returned in the result's `_meta`
 for that one approval; never call it yourself. For
@@ -601,8 +602,16 @@ and refused, with the reason for each; one that schedules none fails with
 `scheduling_failed`. The
 result is `approval_pending` with `canApproveInCard: true`: wait for the
 person's answer on the card, then do not schedule the same posts again. A
-client without cards keeps the confirmation in the conversation. A YouTube
-release always waits for the card or prompt of the member's own client.
+client without cards keeps the confirmation in the conversation.
+
+YouTube is available only in the Genfeed app. MCP calls that read YouTube
+channel data, comments or analytics, or that schedule, publish, edit, reply
+to or approve anything on YouTube, are refused with `unavailable_in_connector`
+before any approval is created. Lists and analytics that span several
+platforms leave YouTube out and still return the others. In a scheduling batch
+the YouTube release is refused with that reason and the other posts still go
+to the review card. A plain draft with no YouTube target can still be saved.
+Clip projects start from a Library video, not from a YouTube link.
 
 On the standard connection, `schedule_release(action=follow_up)` takes an
 `input.operation`. Use `list` with `brandId` and optionally `sourcePostId`.
@@ -642,7 +651,7 @@ the agent repeats the call with `confirmed: true`. By default they delete in
 Genfeed only: a post that went out stays live on its social network until its
 owner deletes it there, and the result says so (`deletedOnPlatform: false`).
 With `deleteOnPlatform: true` `remove_post` deletes the post on its network
-first, on X and Mastodon; any other platform is refused, and when the network
+first, on X, Mastodon and Facebook Pages; any other platform is refused, and when the network
 refuses nothing is deleted at all. The result also
 reads the post and media back, and the agent confirms with `get_content` and
 `get_assets`. The CLI
@@ -652,10 +661,12 @@ each asking for confirmation unless `--force` is given.
 Editing a published post is confirmed the same way. `control_release(action=edit_post)`
 takes `postId`, at least one of `description` or `label`, optional `brandId`,
 and optional `localOnly`. By default (`localOnly: false`), it edits the live
-post on its social network first (LinkedIn, Mastodon, YouTube, Dev.to, Reddit,
-WordPress, Ghost, Beehiiv, Shopify, Discord, Slack, Telegram, Google Business)
+post on its social network first (LinkedIn, Facebook Pages, Mastodon,
+Dev.to, Reddit, WordPress, Ghost, Beehiiv, Shopify, Discord, Slack, Telegram,
+Google Business)
 and stores the same text in Genfeed only once confirmed; any other network is
-refused so nothing changes. With `localOnly: true`, it updates only Genfeed's
+refused so nothing changes. The text of a published Facebook video cannot be
+edited, because Meta offers no edit call for it. With `localOnly: true`, it updates only Genfeed's
 stored copy (for posts already edited manually on a network with no edit API,
 such as X or Instagram) and reports `editedOnPlatform: false`. The CLI has
 `genfeed posts edit <id> --text "..." [--title "..."] [--local-only]` (or
@@ -687,14 +698,27 @@ Generation tools call the model providers whose keys you configured; see
 
 ## Tools and organizations
 
-Every connection lists the same tools, at most 30 for an ordinary user (the
-list is checked in CI). Nothing needs selecting: `?toolsets=`, `?profile=` and
+Every connection to `/mcp` lists the same tools, at most 30 for an ordinary
+user (the list is checked in CI). Nothing needs selecting: `?toolsets=`, `?profile=` and
 `?app=` are no longer read, and an old URL that still carries them connects and
 gets the same list.
 
 Most tools take an `action` and one `input` object, so one tool covers a family
 of operations. Permissions and approvals are checked on the call, whatever is
 listed.
+
+ChatGPT and Codex can connect to `/mcp/chatgpt` instead. There, each action is a
+tool of its own that says whether it only reads, changes something or reaches
+another service, and each catalog workflow is a tool that starts it. The list is
+made from the same definitions and the live catalog, and sign-in, permissions,
+credits and approvals are the same as on `/mcp`.
+
+A few things are only on `/mcp`: the general workflow runner and installer
+(`manage_workflow` with `execute` or `install`), `find_tools`, the two in-app agent chat
+actions, your own saved workflows, and the catalog workflows
+`daily-trends-digest` and `weekly-article-batch`.
+
+The tools of `/mcp`:
 
 | Tool | Actions |
 | --- | --- |
@@ -708,15 +732,15 @@ listed.
 | `save_post` | `post`, `article`, `article_update`, `campaign`, `track_link`, `newsletter`, `newsletter_update` |
 | `schedule_release`, `control_release` | `create`, `update`, `follow_up`; `control`, `publish`, `edit_post`, `remove_post`, `remove_asset`, `move_assets`, `newsletter_send` |
 | `check_channel` | `capabilities`, `validate`, `readiness`, `music`, `connection_status`, `linkedin_connection` |
-| `upload_media` | `request`, `complete`, `make_character`; organize the Library: `rename`, `move`, `tag`, `trash`, `restore`, `folders`, `new_folder`, `rename_folder`, `delete_folder` |
+| `upload_media` | `request`, `complete`, `make_character`, `add_pictures`, `order_pictures`, `remove_picture`, `character_usage`, `merge_duplicate`, `remove_character`; organize the Library: `rename`, `move`, `tag`, `trash`, `restore`, `folders`, `new_folder`, `rename_folder`, `delete_folder` |
 | `get_insights` | `overview`, `content`, `video`, `linkedin`, `performance`, `trends` (also the outlier library: TikTok, Instagram and X posts that beat their creator's typical post), `news` (recent stories from the brand's RSS feeds and a news search on its niche, ranked; built-in publisher feeds fill in while its own feeds have no story), `worked`, `newsletter_subscribers`, `newsletter_results` |
 | `get_ads` | Meta, Google and TikTok accounts, campaigns, insights, top performers, `research`, `research_detail`, `discover` (saved public discovery corpus, free), and `search` (live Meta/TikTok Ad Library keyword search returning stable public ad IDs) |
 | `manage_ads` | `meta_update_campaign`, `meta_update_adset`, `meta_update_ad`: rename, pause or change a budget in a connected Meta ad account. Needs the `admin` scope and an owner or admin, and every change waits for approval |
 | `get_knowledge`, `manage_knowledge` | read and search; capture, assign purpose, archive, retry |
 | `get_workspace`, `manage_workspace` | tasks, activity, inbox, review queue, conversations; new task, task update, chat |
 | `manage_social` | `draft_reply`, `approve_draft`, `reject_draft`, `reply`, `dm`, `assign`, `tag`, `resolve` |
-| `find_workflows`, `manage_workflow` | list, templates, runs, inspect; create, duplicate, install, schedule, execute |
-| `run_video_project` | clip and editor projects: create, analyze, run, recut, editor draft, render |
+| `find_workflows`, `manage_workflow` | list, templates, runs, inspect; create, duplicate, install, schedule, execute. `execute` runs a saved workflow or any catalog workflow `find_workflows(action=templates)` returns, and `install` takes an id its `canonicalId` field lists; any other id is refused |
+| `run_video_project` | clip and editor projects: analyze, run, recut, editor draft, render |
 | `find_inspiration`, `save_remix`, `run_remix` | Instagram and X inspiration; import and edit a saved concept; quote, start, control |
 | `manage_skill` | `create`, `fork`, `publish`, `rollback`, `archive`, `export`, `verify_pro`, `install_pro` |
 | `find_tools`, `get_assets` | discover tools; browse the Library |
@@ -753,7 +777,7 @@ out `postId` to keep the original intact.
 1. Read the draft back with `get_content(action=posts)`. Stop here unless the user requested scheduling.
 2. Check [channel readiness](#publishing-readiness) and run `check_channel(action=validate)` for each target. Show the proposed batch through `schedule_release(action=create)` and follow the [confirmation flow](#approvals).
 3. Read back the release with `get_content(action=release)`. Check each target’s delivery status. A scheduled item is still awaiting publication.
-4. For each published target, pass its post ID as `input.postId` to `get_insights(action=overview)` without a metric. When no platform observations exist, the direct snapshot returns `metricsAvailable: false` and `summary: null`. A measured zero keeps its numeric value. Use the same observation window when comparing posts next week.
+4. For each published target, pass its post ID as `input.postId` to `get_insights(action=overview)` without a metric. When no platform observations exist, the direct snapshot returns `metricsAvailable: false` and `summary: null`. A measured zero keeps its numeric value. On X, `totalImpressions` is the number X shows as views, and `totalViews` counts video plays only, so a text post has impressions and zero views. Use the same observation window when comparing posts next week.
 
 ### Several organizations on one connection
 
@@ -913,7 +937,24 @@ To add a character to a brand's References, call `upload_media` with
 a completed image in that brand's Library, such as a character sheet or a photo. `handle` is
 the name used to mention the character: 2 to 32 lowercase letters, digits, hyphens or
 underscores. The action is free and saves the character at once. Read it back with
-`get_assets` and `type: character`.
+`get_assets` and `type: character`: it returns each character's `id` and `pictureAssetIds`, the
+Library asset ids of its pictures in order. The first one is the primary picture.
+
+| Action | Input | Runs |
+| --- | --- | --- |
+| `add_pictures` | `{ characterId, assetIds, brandId? }`: adds completed images of the brand after the current pictures | at once |
+| `order_pictures` | `{ characterId, assetIds, brandId? }`: every current picture once, in the new order | at once |
+| `remove_picture` | `{ characterId, assetId, brandId? }`: takes one picture off the character; the image stays in the Library | after the person agrees and the call is repeated with `confirmed: true` |
+| `character_usage` | `{ characterId, duplicateId?, brandId? }`: what uses the character, and what merging `duplicateId` into it would do | at once, changes nothing |
+| `merge_duplicate` | `{ characterId, duplicateId, brandId? }`: moves the duplicate's pictures and everything made with it to `characterId`, then deletes the duplicate. The pictures of `characterId` come first; those of the duplicate that pass the limit of 14 only stay in the Library, and `character_usage` with `duplicateId` says how many. Its old `@handle` leads to the one that stays | after the person agrees and the call is repeated with `confirmed: true` |
+| `remove_character` | `{ characterId, brandId? }`: deletes the character; its pictures stay in the Library | after the person agrees and the call is repeated with `confirmed: true` |
+
+One person is one character with several pictures: add pictures to it instead of making a second one.
+
+A character has 1 to 14 pictures, so the last one cannot be removed. You can change your own
+characters; one shared between brands needs an organization owner or admin, and one granted by
+another organization is use-only. The picture actions and
+`merge_duplicate` return the new `pictureAssetIds`.
 
 ## Organizing the Library
 

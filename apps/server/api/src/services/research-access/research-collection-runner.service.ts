@@ -4,7 +4,11 @@ import type {
   ApifyActorRunResponse,
 } from '@api/services/integrations/apify/interfaces/apify.interfaces';
 import { ApifyBaseService } from '@api/services/integrations/apify/services/modules/apify-base.service';
-import { isAmbiguousApifyStartError } from '@api/services/integrations/apify/utils/apify-error.util';
+import {
+  describeApifyError,
+  isAmbiguousApifyStartError,
+  isTransientApifyReadError,
+} from '@api/services/integrations/apify/utils/apify-error.util';
 import { ResearchAccessService } from '@api/services/research-access/research-access.service';
 import type { ResearchCollectionRunOptions } from '@api/services/research-access/research-collection.interfaces';
 import {
@@ -19,6 +23,7 @@ import {
   type ResearchRunToken,
   releaseZeroCostFailedResearchRun,
 } from '@api/services/research-access/research-scan.context';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { HttpService } from '@nestjs/axios';
@@ -259,7 +264,12 @@ export class ResearchCollectionRunner {
     try {
       return await this.postRun(actorId, input, token);
     } catch (error: unknown) {
-      this.baseService.recordCollectionFailure(scope, actorId, error);
+      this.baseService.recordCollectionFailure(
+        scope,
+        actorId,
+        error,
+        'submission',
+      );
       if (!isAmbiguousApifyStartError(error)) {
         await this.stopUnsubmitted(job, 'start_rejected');
         throw error;
@@ -544,11 +554,19 @@ export class ResearchCollectionRunner {
   ): Promise<ApifyActorRun> {
     const started = Date.now();
     while (Date.now() - started < RUN_WAIT_MS) {
-      const run = await this.readRun(runId, token);
-      if (TERMINAL_RUN_STATUSES.has(run.status)) {
-        return this.confirmZeroCostFailure(run, token);
+      try {
+        const run = await this.readRun(runId, token);
+        if (TERMINAL_RUN_STATUSES.has(run.status)) {
+          return await this.confirmZeroCostFailure(run, token);
+        }
+      } catch (error: unknown) {
+        if (!isTransientApifyReadError(error)) throw error;
+        this.loggerService.warn(
+          'Research collection could not read its Apify run; checking again',
+          { error: describeApifyError(error), runId },
+        );
       }
-      await new Promise((resolve) => setTimeout(resolve, RUN_POLL_MS));
+      await sleep(RUN_POLL_MS);
     }
     throw new ServiceUnavailableException(
       'research_collection_recovery_pending',
@@ -561,7 +579,7 @@ export class ResearchCollectionRunner {
     token: string,
   ): Promise<ApifyActorRun> {
     if (run.status === 'SUCCEEDED' || run.usageTotalUsd !== 0) return run;
-    await new Promise((resolve) => setTimeout(resolve, RUN_COST_SETTLE_MS));
+    await sleep(RUN_COST_SETTLE_MS);
     return this.readRun(run.id, token);
   }
 

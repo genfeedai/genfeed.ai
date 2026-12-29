@@ -5,7 +5,9 @@ reviews:
   profile: chill
   high_level_summary: true
   high_level_summary_in_walkthrough: true
-  review_status: true
+  # Status-only comments (review skipped, limit reached) email every watcher.
+  # The CodeRabbit check on the pull request already shows the same outcome.
+  review_status: false
   review_details: false
   commit_status: true
   fail_commit_status: false

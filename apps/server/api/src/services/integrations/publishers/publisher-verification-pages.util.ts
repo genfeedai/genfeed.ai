@@ -1,7 +1,7 @@
 import type { ProviderVerificationPage } from '@api/services/integrations/publishers/interfaces/publish-verification.interface';
 import { htmlToText } from '@api/shared/utils/html-to-text/html-to-text.util';
 
-const NEXT_LINK_HEADER_PATTERN = /<([^>]+)>;\s*rel="next"/;
+const NEXT_LINK_HEADER_PATTERN = /<([^<>]+)>;\s*rel="next"/;
 const NEXT_WORD_PATTERN = /\bnext\b/;
 
 export function verificationRecord(value: unknown): Record<string, unknown> {

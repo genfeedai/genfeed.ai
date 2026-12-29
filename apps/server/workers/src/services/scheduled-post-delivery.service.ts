@@ -1,7 +1,6 @@
 import { CredentialPublishingReadinessService } from '@api/collections/credentials/services/credential-publishing-readiness.service';
 import { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
 import { PostEntity } from '@api/collections/posts/entities/post.entity';
-import type { PostDocument } from '@api/collections/posts/post.schema';
 import {
   SCHEDULED_POST_ACTION_IDS,
   type ScheduledPostWorkflowInput,
@@ -14,7 +13,6 @@ import {
   type ServerCredentialStore,
   type ServerPublisherFactory,
 } from '@api/index';
-import type { RecordActivityInput } from '@api/services/activity-recording/activity-recording.types';
 import { createPublishFailedActivity } from '@api/services/activity-recording/publish-failed-activity.util';
 import { MediaReadinessService } from '@api/services/media-readiness/media-readiness.service';
 import { QuotaService } from '@api/services/quota/quota.service';
@@ -46,6 +44,7 @@ import {
 } from '@workers/services/scheduled-post.utils';
 import { loadScheduledActionPost } from '@workers/services/scheduled-post-action-load.util';
 import { ScheduledPostChannelRecoveryService } from '@workers/services/scheduled-post-channel-recovery.service';
+import { recordCheckError } from '@workers/services/scheduled-post-check-error.util';
 import type {
   DeliveryGateFailure,
   PostDeliveryIds,
@@ -61,6 +60,7 @@ import {
   readScheduledDeliveryResult,
 } from '@workers/services/scheduled-post-delivery-input.util';
 import { ScheduledPostFailureService } from '@workers/services/scheduled-post-failure.service';
+import { describeTerminalFailure } from '@workers/services/scheduled-post-missed.util';
 import { ScheduledPostPreparedUploads } from '@workers/services/scheduled-post-prepared-uploads';
 import { ScheduledPostProviderAttempts } from '@workers/services/scheduled-post-provider-attempts';
 import {
@@ -165,11 +165,15 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
         `Scheduled post ${request.postId} is no longer publishable`,
       );
     }
-    return this.publishSinglePostAction(
-      post,
-      request.source,
-      workflowExecutionId,
-    );
+    // The provider's retry hint is spent once the next attempt is scheduled,
+    // and it is not part of the delivery outcome later steps read.
+    const { retryAfterMs: _retryAfterMs, ...outcome } =
+      await this.publishSinglePostAction(
+        post,
+        request.source,
+        workflowExecutionId,
+      );
+    return outcome;
   }
 
   private async publishSinglePostAction(
@@ -179,24 +183,21 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
   ): Promise<PublishResult> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
+    // Decided once: a missed post is refused below. Dating it as tried would
+    // let it go out by itself if this run stopped before that.
+    const missed = await this.gates.checkNotMissed(post);
     try {
       await this.persistPublishState(post, {
         error: null,
         executionState: TargetExecutionState.PUBLISHING,
-        lastAttemptAt: new Date(),
+        lastAttemptAt: missed ? undefined : new Date(),
       });
     } catch (error: unknown) {
       // The breakout fence denies the entry into PUBLISHING: nothing is reserved, and the
       // target fails for good instead of being swept again.
       const denial = this.gates.breakoutDispatchDenial(post, error, url);
       if (!denial) throw error;
-      return await this.failChannel(
-        post,
-        denial.platform,
-        denial.code,
-        denial.message,
-        denial.isRetryable,
-      );
+      return await this.failChannel(post, denial);
     }
 
     const ids = readDeliveryIds(post);
@@ -232,6 +233,7 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
         source,
         ids,
         attempt,
+        missed,
         workflowExecutionId,
         url,
       );
@@ -259,6 +261,7 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
       ProviderPublishAttempt,
       { kind: 'publish' | 'unconfirmed' }
     >,
+    missed: DeliveryGateFailure | null,
     workflowExecutionId: string,
     url: string,
   ): Promise<PublishResult> {
@@ -269,15 +272,9 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
       return result;
     };
     const fail = (failure: DeliveryGateFailure): Promise<PublishResult> =>
-      this.failChannel(
-        post,
-        failure.platform,
-        failure.code,
-        failure.message,
-        failure.isRetryable,
-        failure.activity,
-      ).then(release);
+      this.failChannel(post, failure).then(release);
     try {
+      if (held && missed) return await fail(missed);
       const loaded = await this.gates.loadResources(post, ids, url);
       if (!loaded.ok) {
         return await fail(loaded.failure);
@@ -305,13 +302,18 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
         this.gates.checkContent(post, ids, prepared.value, url);
 
       if (attempt.kind === 'unconfirmed') {
+        // An overdue post is never sent again blind: it may be live already.
+        const overdue = await this.gates.checkNotMissed(
+          post,
+          attempt.attemptStartedAt,
+        );
         const resolved = await this.attempts.resolveUnconfirmed(
           post,
           prepared.value,
           attempt,
           workflowExecutionId,
           url,
-          !this.isRetryBudgetExhausted(post),
+          !overdue && !this.isRetryBudgetExhausted(post),
         );
         if (resolved.kind === 'in_flight') {
           throw new ProviderPublishInFlightError(post.id.toString());
@@ -346,7 +348,8 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
             url,
           );
         }
-        const failure = (await checkCredential()) ?? (await checkContent());
+        const failure =
+          overdue ?? (await checkCredential()) ?? (await checkContent());
         if (failure) return await fail(failure);
       } else {
         const failure = await checkContent();
@@ -386,7 +389,10 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
         throw new ProviderPublishAttemptUnavailableError(post.id, error);
       // Record the error while still holding the occurrence, then free it.
       try {
-        return await this.handlePublishError(post, error);
+        return await recordCheckError(
+          { error, logger: this.logger, post, url, workflowExecutionId },
+          (...args) => this.handlePublishError(...args),
+        );
       } finally {
         await release(createFailedPublishResult('', getErrorMessage(error)));
       }
@@ -399,21 +405,32 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
    * already PUBLISHED, so no later delivery ran). Apply the recorded result to
    * the post instead of failing or deferring it, so a publish the provider
    * accepted is never lost. Null when no accepted result is recorded.
+   *
+   * Thread replies go out only if this run's guarded PUBLISHED write applies.
+   * No run sends a reply before that write and only one run can win it, so a
+   * reply sent here was never sent or parked by the run that crashed.
    */
   async persistRecordedAcceptedPublish(
     post: PostEntity,
+    source: ScheduledPostWorkflowInput['source'],
     workflowExecutionId: string,
   ): Promise<PublishResult | null> {
     const attempt = await this.attempts.inspect(post);
     if (attempt.kind !== 'replay') return null;
     await this.attempts.linkRecordedPublish(post, attempt, workflowExecutionId);
+    const url = `${this.constructorName} persistRecordedAcceptedPublish`;
     return this.persistAcceptedPublish(
       post,
       attempt,
       attempt.result,
-      null,
+      await this.gates.loadRecoveryDelivery(
+        post,
+        source,
+        readDeliveryIds(post),
+        url,
+      ),
       workflowExecutionId,
-      `${this.constructorName} persistRecordedAcceptedPublish`,
+      url,
     );
   }
 
@@ -421,10 +438,8 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
     post: PostEntity,
     error: unknown,
   ): Promise<PublishResult> {
-    const errorMessage = getErrorMessage(error, {
-      fallback: () => 'Publish validation failed',
-      messageSource: 'error-instance',
-    });
+    const failure = await describeTerminalFailure(this.prisma, post, error);
+    const errorMessage = failure.message;
 
     // Hold the occurrence while failing it, so no delivery can reserve it and
     // reach the provider between this check and the FAILED write.
@@ -452,7 +467,7 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
         post,
         false,
         errorMessage,
-        'publish_validation_failed',
+        failure.code,
         undefined,
         {
           expectedProviderAttempt: toAttemptFence(hold.attempt),
@@ -693,24 +708,13 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
       return false;
     }
 
-    const children = (post.children || []) as unknown as PostDocument[];
-    if (isProviderDraft) {
-      this.followUps.holdThreadChildren(post, children, url);
-    } else if (prepared) {
-      await this.followUps.deliverThreadChildren(
-        post,
-        children,
-        prepared,
-        result,
-        publishedAt,
-        url,
-      );
-    } else if (children.length > 0) {
-      this.logger.warn(`${url} replayed publish without a publisher`, {
-        childrenCount: children.length,
-        postId: post.id.toString(),
-      });
-    }
+    await this.followUps.settleThreadChildren(
+      post,
+      prepared,
+      result,
+      publishedAt,
+      url,
+    );
 
     if (!isProviderDraft) {
       this.followUps.emitPublishPublishedWebhook(post, result, platform);
@@ -720,7 +724,7 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
     this.logger.log(
       `${url} ${isProviderDraft ? 'created provider draft' : 'published post successfully'}`,
       {
-        childrenCount: children.length,
+        childrenCount: post.children?.length ?? 0,
         externalId: result.externalId,
         platform,
         postId: post.id.toString(),
@@ -794,11 +798,7 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
    */
   private async failChannel(
     post: PostEntity,
-    platform: string,
-    code: string,
-    message: string,
-    isRetryable: boolean,
-    activity: RecordActivityInput = createPublishFailedActivity(post, message),
+    { activity, code, isRetryable, message, platform }: DeliveryGateFailure,
   ): Promise<PublishResult> {
     const persisted = await this.persistPublishState(
       post,
@@ -814,7 +814,10 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
         'parent_failed',
         'Parent post failed',
       );
-      await this.postFailureService.notifyPublishFailed(post, activity);
+      await this.postFailureService.notifyPublishFailed(
+        post,
+        activity ?? createPublishFailedActivity(post, message),
+      );
       this.followUps.emitPublishFailedWebhook(
         post,
         message,
@@ -978,6 +981,7 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
     post: PostEntity,
     error: unknown,
     workflowExecutionId?: string,
+    onNotApplied?: () => never,
   ): Promise<PublishResult> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     const recovery = await this.channelRecovery.recover(post, error);
@@ -1015,9 +1019,8 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
       return createRetryScheduledResult('');
     }
 
-    if (scheduledForRetry !== undefined) {
-      this.followUps.emitPublishFailedWebhook(post, errorMessage);
-    }
+    if (scheduledForRetry === undefined) onNotApplied?.();
+    else this.followUps.emitPublishFailedWebhook(post, errorMessage);
     return createFailedPublishResult('', errorMessage);
   }
 }

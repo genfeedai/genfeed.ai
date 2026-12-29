@@ -329,6 +329,32 @@ describe('sanitize-html', () => {
     });
   });
 
+  describe('markup detection', () => {
+    const fastestMs = (input: string): number => {
+      const runs = [0, 1, 2].map(() => {
+        const startedAt = performance.now();
+        plainTextToEditorHtml(input);
+        return performance.now() - startedAt;
+      });
+      return Math.min(...runs);
+    };
+
+    it('takes linear time on tag openings that never close', () => {
+      const small = fastestMs('<a'.repeat(10_000));
+      const large = fastestMs('<a'.repeat(40_000));
+
+      expect(large).toBeLessThan(Math.max(small, 25) * 10);
+    }, 120_000);
+
+    it('tells markup from a stray angle bracket', () => {
+      expect(plainTextToEditorHtml('<p>Hi</p>')).toBe('<p>Hi</p>');
+      expect(plainTextToEditorHtml('a </b then >')).toBe('a </b then >');
+      expect(plainTextToEditorHtml('<a then text')).toBe(
+        '<p>&lt;a then text</p>',
+      );
+    });
+  });
+
   describe('plainTextToEditorHtml', () => {
     it('hands markup to the editor exactly as the editor wrote it', () => {
       const html =

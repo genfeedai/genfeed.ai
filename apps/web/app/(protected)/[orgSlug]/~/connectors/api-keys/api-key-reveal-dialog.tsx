@@ -28,7 +28,7 @@ export default function ApiKeyRevealDialog({
   secret,
   title,
 }: ApiKeyRevealDialogProps) {
-  const translate = useTranslations('common.settings.apiKeys');
+  const translate = useTranslations('pages.settings.apiKeys');
 
   const handleCopy = async () => {
     await ClipboardService.getInstance().copyToClipboard(secret, {

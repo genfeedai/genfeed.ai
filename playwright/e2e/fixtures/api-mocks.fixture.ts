@@ -18,6 +18,7 @@ import {
   TargetAnalyticsFreshness,
   type TargetExecutionState,
   TargetValidationState,
+  TurboRunItemStatus,
 } from '@genfeedai/contracts';
 import { buildReleaseAnalyticsComparison } from '@genfeedai/contracts/api-types/contracts/scheduler-analytics-comparison.contract';
 import type {
@@ -30,18 +31,22 @@ import type {
   ISourcePost,
   ISubscription,
   JsonApiSingleResponse,
+  OutlierFormats,
+  OutlierVideoBreakdown,
   ResearchScanStatus,
   SocialSourcesResponse,
 } from '@genfeedai/contracts/interfaces';
 import { AdsChannel, AdsPlatform } from '@genfeedai/contracts/interfaces';
 import type { Page, Route } from '@playwright/test';
 import {
+  createPlaywrightMockApiRoutePattern,
   playwrightApiEndpoint,
   playwrightApiOrigin,
 } from '../config/environment';
 import {
   buildProtectedAppBootstrapPayload,
   buildSubscriptionMockBody,
+  generateMockBrand,
   generateMockCreditsBreakdown,
   generateMockIngredient,
   generateMockOrganization,
@@ -793,6 +798,17 @@ export async function mockActiveSubscription(
         planLimit: cycleTotal,
         remainingPercent: cycleTotal > 0 ? (credits / cycleTotal) * 100 : 0,
         total: credits,
+        usage: {
+          extraUsageUsd: 0,
+          included: {
+            percentUsed:
+              cycleTotal > 0
+                ? Math.round((1 - credits / cycleTotal) * 10_000) / 100
+                : 100,
+            period: 'month',
+            resetsAt: '2027-01-15T12:00:00.000Z',
+          },
+        },
       }),
     );
     if (route.request().method() !== 'GET' || body === undefined) {
@@ -1079,6 +1095,58 @@ export async function mockEmptyContentLibrary(
 /**
  * Mock for analytics/dashboard data
  */
+/**
+ * Makes `brand` the selected brand in every read the app takes it from: the
+ * session bootstrap, the brand by slug and the brand by id.
+ */
+export async function mockSelectedBrand(
+  page: Page,
+  brand: ReturnType<typeof generateMockBrand>,
+): Promise<void> {
+  for (const pattern of ['brands/slug', `brands/${brand.id}(?:\\?.*)?$`]) {
+    await page.route(
+      createPlaywrightMockApiRoutePattern(pattern),
+      async (route) => {
+        if (route.request().method() !== 'GET') {
+          await route.fallback();
+          return;
+        }
+        await route.fulfill({
+          json: { data: { attributes: brand, id: brand.id, type: 'brand' } },
+        });
+      },
+    );
+  }
+
+  await page.route(/\/v1\/auth\/bootstrap(?:\?.*)?$/, async (route) => {
+    await route.fulfill({
+      json: { ...buildProtectedAppBootstrapPayload(), brands: [brand] },
+    });
+  });
+}
+
+/** The default brand with one connected account, so its results have a source. */
+export async function mockBrandWithAccount(page: Page): Promise<void> {
+  await mockSelectedBrand(
+    page,
+    generateMockBrand({
+      credentials: [
+        {
+          brandId: 'brand-1',
+          externalHandle: 'mock',
+          externalId: 'tiktok-user-1',
+          externalName: 'Mock account',
+          id: 'mock-id',
+          isConnected: true,
+          isDeleted: false,
+          label: 'Mock account',
+          platform: 'tiktok',
+        },
+      ],
+    }),
+  );
+}
+
 export async function mockAnalyticsData(page: Page): Promise<void> {
   const periodEnd = '2025-03-01T12:00:00.000Z';
   await routeApiPattern(page, '/auth/bootstrap/overview**', async (route) => {
@@ -1100,7 +1168,7 @@ export async function mockAnalyticsData(page: Page): Promise<void> {
           approvedCount: 1,
           changesRequestedCount: 1,
           pendingCount: 2,
-          readyCount: 2,
+          readyCount: 1,
           recentItems: [
             {
               createdAt: '2026-03-28T10:15:00.000Z',
@@ -1868,8 +1936,20 @@ export async function mockWorkspaceTasks(
       return;
     }
 
-    const pathname = new URL(route.request().url()).pathname;
+    const { pathname, searchParams } = new URL(route.request().url());
     const outputId = pathname.split('/').pop();
+
+    if (outputId === 'batch') {
+      const ids = (searchParams.get('ids') ?? '').split(',');
+      await route.fulfill({
+        json: {
+          data: ids
+            .filter(hasLinkedOutput)
+            .map((id) => buildWorkspaceLinkedIngredientDocument(id).data),
+        },
+      });
+      return;
+    }
 
     if (!outputId || !hasLinkedOutput(outputId)) {
       await route.continue();
@@ -2386,6 +2466,13 @@ export async function mockScheduledConversations(
   });
 }
 
+/** What every mocked workflow run costs: too little to name a share of it. */
+const MOCK_WORKFLOW_CREDITS_ESTIMATE = {
+  availableCredits: 1000,
+  hasInsufficientCredits: false,
+  totalCredits: 12,
+};
+
 /**
  * Mock for workflow CRUD operations
  */
@@ -2560,6 +2647,19 @@ export async function mockWorkflowCrud(
     }
     await route.continue();
   });
+
+  // Registered last so the estimate never gets a workflow document back.
+  await routeApiPattern(
+    page,
+    '/workflows/*/credits-estimate**',
+    async (route) => {
+      await route.fulfill({
+        body: JSON.stringify({ data: MOCK_WORKFLOW_CREDITS_ESTIMATE }),
+        contentType: 'application/json',
+        status: 200,
+      });
+    },
+  );
 }
 
 export interface MockCatalogModel {
@@ -5253,15 +5353,6 @@ export async function mockReviewQueue(
   const postId = options.postId || 'post-review-001';
   const now = new Date().toISOString();
 
-  const turboRunListItem = {
-    approvedCount: 0,
-    failedCount: 0,
-    id: turboRunId,
-    pendingCount: 1,
-    status: 'completed',
-    totalCount: 1,
-  };
-
   const turboRunDetail = {
     id: turboRunId,
     items: [
@@ -5273,7 +5364,7 @@ export async function mockReviewQueue(
         platform: 'twitter',
         postId,
         prompt: 'Turn the winning clip into a reviewable draft.',
-        status: 'completed',
+        status: TurboRunItemStatus.COMPLETED,
         ...options.itemAttributes,
       },
     ],
@@ -5290,7 +5381,7 @@ export async function mockReviewQueue(
         body: JSON.stringify(
           buildJsonApiCollection('turbo-run', [
             {
-              attributes: turboRunListItem,
+              attributes: turboRunDetail,
               id: turboRunId,
             },
           ]),
@@ -6352,6 +6443,7 @@ export async function mockOutlierLibrary(
             handle: 'buildlog',
             id: 'outlier-creator-1',
             nicheTags: ['business'],
+            postedBy: 'creator',
           },
           externalId: '7300000000000000000',
           format: 'One-take demo',
@@ -6378,6 +6470,7 @@ export async function mockOutlierLibrary(
             handle: 'oddlink',
             id: 'outlier-creator-2',
             nicheTags: [],
+            postedBy: null,
           },
           externalId: '7300000000000000001',
           format: null,
@@ -6404,6 +6497,7 @@ export async function mockOutlierLibrary(
             handle: 'founderlog',
             id: 'outlier-creator-3',
             nicheTags: ['business'],
+            postedBy: 'creator',
           },
           externalId: '1990000000000000000',
           format: 'post',
@@ -6425,9 +6519,160 @@ export async function mockOutlierLibrary(
   };
 
   await routeApiPattern(page, '/outlier-library**', async (route) => {
-    requestedUrls.push(route.request().url());
+    const url = new URL(route.request().url());
+    requestedUrls.push(url.href);
+    const niche = url.searchParams.get('niche');
+    const examples = [
+      {
+        caption: '3 AI tools for editing',
+        creator: 'pixel',
+        multiple: 12,
+        views: 1_200_000,
+      },
+      {
+        caption: '5 ways to use AI',
+        creator: 'lens',
+        multiple: 8,
+        views: 160_000,
+      },
+      {
+        caption: '4 tips for AI video',
+        creator: 'kit',
+        multiple: 6,
+        views: 84_000,
+      },
+    ].map((example, index) => ({
+      ...example,
+      countsReadAt: new Date(
+        Date.parse(now) - index * 6 * 86_400_000,
+      ).toISOString(),
+      id: example.creator,
+      url: `https://example.test/${example.creator}`,
+    }));
+    const breakdowns: Record<string, OutlierVideoBreakdown> = {
+      kit: {
+        analysedAt: now,
+        format: null,
+        guess: null,
+        seen: null,
+        status: 'not_analysed',
+      },
+      lens: {
+        analysedAt: now,
+        format: 'list',
+        guess: { whyItWorks: 'A visible count may keep people to the end.' },
+        seen: {
+          opening: 'A number on screen before anyone speaks',
+          pacing: 'A new shot about every 3 seconds',
+          structure: [
+            {
+              endSeconds: 24,
+              startSeconds: 0,
+              what: 'Five uses, one shot each',
+            },
+          ],
+        },
+        status: 'analysed',
+      },
+      pixel: {
+        analysedAt: now,
+        format: 'demo',
+        guess: {
+          whyItWorks:
+            'The result comes before the explanation, so a viewer knows early what they will get.',
+        },
+        seen: {
+          opening: 'The finished edit fills the screen, with no introduction',
+          pacing: 'A new shot about every 2 seconds, slower in the last part',
+          structure: [
+            { endSeconds: 3, startSeconds: 0, what: 'Shows the finished edit' },
+            {
+              endSeconds: 22,
+              startSeconds: 3,
+              what: 'Three tools in use, one screen recording each',
+            },
+            {
+              endSeconds: 28,
+              startSeconds: 22,
+              what: 'Original and edit side by side',
+            },
+          ],
+        },
+        status: 'analysed',
+      },
+    };
+    const formatExamples = (creators: string[]) =>
+      creators.map((creator) => ({
+        ...examples[0],
+        creator,
+        id: creator,
+        url: `https://example.test/${creator}`,
+      }));
+    const formats: OutlierFormats = {
+      analysedCount: niche === 'ai' ? 9 : 0,
+      groups:
+        niche === 'ai'
+          ? [
+              {
+                creatorCount: 5,
+                examples: formatExamples(['pixel', 'frame', 'studio']),
+                format: 'demo',
+                medianMultiple: 11.2,
+              },
+              {
+                creatorCount: 3,
+                examples: formatExamples(['lens', 'draft', 'clips']),
+                format: 'list',
+                medianMultiple: 6.4,
+              },
+            ]
+          : [],
+    };
+    const aiPosts = examples.map((example) => ({
+      attributes: {
+        ...body.data[0].attributes,
+        breakdown: breakdowns[example.creator],
+        captionExcerpt: example.caption,
+        countsReadAt: example.countsReadAt,
+        creator: { handle: example.creator, id: example.id, nicheTags: ['ai'] },
+        format: 'video',
+        matchedNiche: 'ai',
+        medianViews: example.views / example.multiple,
+        nicheMatch: 'post',
+        outlierRatio: example.multiple,
+        outlierTier: example.multiple >= 10 ? 'breakout' : 'outlier',
+        publishedAt: new Date(
+          Date.parse(example.countsReadAt) - 3 * 86_400_000,
+        ).toISOString(),
+        url:
+          example.creator === 'pixel'
+            ? 'https://www.tiktok.com/@pixel/video/7300000000000000002'
+            : example.url,
+        views: example.views,
+      },
+      id: example.id,
+      type: 'outlier-library-post',
+    }));
+    const groups =
+      niche === 'ai'
+        ? [
+            {
+              creatorCount: 3,
+              examples,
+              formula: '[Number] ways to [result]',
+              medianMultiple: 8,
+              newestCountsReadAt: now,
+              oldestCountsReadAt: examples[2].countsReadAt,
+              type: 'list',
+            },
+          ]
+        : [];
     await route.fulfill({
-      body: JSON.stringify(body),
+      body: JSON.stringify({
+        ...body,
+        data: niche === 'ai' ? aiPosts : body.data,
+        meta: { captionOpenings: niche ? { groups, niche } : null, formats },
+      }),
       contentType: 'application/vnd.api+json',
       status: 200,
     });

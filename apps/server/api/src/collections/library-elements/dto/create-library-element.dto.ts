@@ -1,5 +1,6 @@
 import { CharacterAvailabilityDto } from '@api/collections/personas/dto/character-availability.dto';
 import { IsEntityId } from '@api/helpers/validation/entity-id.validator';
+import { IsOmittable } from '@api/helpers/validation/is-omittable.validator';
 import {
   LibraryElementType,
   PERSONA_HANDLE_PATTERN,
@@ -9,13 +10,14 @@ import {
   MAX_LIBRARY_ELEMENT_DESCRIPTION_LENGTH,
 } from '@genfeedai/contracts/constants';
 import { ApiProperty } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayUnique,
   IsArray,
   IsEnum,
   IsNotEmpty,
+  IsObject,
   IsOptional,
   IsString,
   Matches,
@@ -32,6 +34,7 @@ export class CreateLibraryElementDto {
   })
   readonly type!: LibraryElementType;
 
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @IsNotEmpty()
   @MaxLength(120)
@@ -53,13 +56,16 @@ export class CreateLibraryElementDto {
   @IsString()
   @MaxLength(MAX_LIBRARY_ELEMENT_DESCRIPTION_LENGTH)
   @ApiProperty({
-    description: 'Text added to the generation prompt when the element is used',
+    description:
+      'Text added to the generation prompt when the element is used; null or blank means none',
     maxLength: MAX_LIBRARY_ELEMENT_DESCRIPTION_LENGTH,
+    nullable: true,
     required: false,
+    type: String,
   })
-  readonly description?: string;
+  readonly description?: string | null;
 
-  @IsOptional()
+  @IsOmittable()
   @IsArray()
   @ArrayMaxSize(MAX_CHARACTER_REFERENCES)
   @ArrayUnique()
@@ -73,7 +79,8 @@ export class CreateLibraryElementDto {
   })
   readonly referenceIngredientIds?: string[];
 
-  @IsOptional()
+  @IsOmittable()
+  @IsObject()
   @ValidateNested()
   @Type(() => CharacterAvailabilityDto)
   @ApiProperty({

@@ -177,6 +177,7 @@ export default function PlatformSettingsSection({
         onValidityChange={settings.onFeatureFieldValidityChange}
         section={tab}
         settings={settings.featureSettings}
+        xMentionAccounts={settings.xMentionAccounts}
       />
     </div>
   );

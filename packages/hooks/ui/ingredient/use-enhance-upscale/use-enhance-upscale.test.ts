@@ -204,9 +204,7 @@ describe('useEnhanceUpscale', () => {
         await result.current.handleUpscale(ingredient as IIngredient);
       });
 
-      expect(mockInfo).toHaveBeenCalledWith(
-        'Upscaling image with Topaz AI for 10 credits.',
-      );
+      expect(mockInfo).toHaveBeenCalledWith('Upscaling image.');
       expect(mockGetImagesService).toHaveBeenCalled();
       expect(mockPostUpscale).toHaveBeenCalledWith('img-123', {
         faceEnhancement: true,
@@ -310,9 +308,7 @@ describe('useEnhanceUpscale', () => {
         await result.current.handleEnhance(ingredient as IIngredient);
       });
 
-      expect(mockInfo).toHaveBeenCalledWith(
-        'Enhancing image with Topaz AI for 10 credits.',
-      );
+      expect(mockInfo).toHaveBeenCalledWith('Enhancing image.');
       expect(mockGetImagesService).toHaveBeenCalled();
       expect(mockPostUpscale).toHaveBeenCalledWith('img-123', {
         category: IngredientCategory.IMAGE,
@@ -334,9 +330,7 @@ describe('useEnhanceUpscale', () => {
         await result.current.handleEnhance(ingredient as IIngredient);
       });
 
-      expect(mockInfo).toHaveBeenCalledWith(
-        'Enhancing video with Topaz AI for 20 credits.',
-      );
+      expect(mockInfo).toHaveBeenCalledWith('Enhancing video.');
       expect(mockGetVideosService).toHaveBeenCalled();
       expect(mockPostUpscale).toHaveBeenCalledWith('vid-123', {
         category: IngredientCategory.VIDEO,
@@ -490,9 +484,7 @@ describe('useEnhanceUpscale', () => {
       await act(async () => {
         await result.current.handleUpscale(image);
       });
-      expect(mockInfo).toHaveBeenCalledWith(
-        'Upscaling image with Topaz AI for 0 credits.',
-      );
+      expect(mockInfo).toHaveBeenCalledWith('Upscaling image.');
       expect(mockPostUpscale).toHaveBeenCalledTimes(1);
     });
 
@@ -544,9 +536,7 @@ describe('useEnhanceUpscale', () => {
       await act(async () => {
         await result.current.handleUpscale(image);
       });
-      expect(mockInfo).toHaveBeenCalledWith(
-        'Upscaling image with Topaz AI for 11 credits.',
-      );
+      expect(mockInfo).toHaveBeenCalledWith('Upscaling image.');
       expect(mockPostUpscale).toHaveBeenCalledTimes(1);
     });
 

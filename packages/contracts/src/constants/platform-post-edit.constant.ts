@@ -21,6 +21,7 @@ export const PLATFORMS_WITH_POST_EDIT: Readonly<
   [CredentialPlatform.BEEHIIV]: { title: true },
   [CredentialPlatform.DEV_TO]: { title: true },
   [CredentialPlatform.DISCORD]: { title: false },
+  [CredentialPlatform.FACEBOOK]: { title: false },
   [CredentialPlatform.GHOST]: { title: true },
   [CredentialPlatform.GOOGLE_BUSINESS]: { title: false },
   [CredentialPlatform.LINKEDIN]: { title: false },
@@ -42,6 +43,23 @@ export function getPostEditCapability(
       Record<string, PlatformPostEditCapability>
     >;
   return capabilities[platform.toLowerCase()] ?? null;
+}
+
+/** Meta names a Page post `{page-id}_{post-id}`; a video or photo is one number. */
+const FACEBOOK_PAGE_POST_ID_PATTERN = /^\d+_\d+$/;
+
+/**
+ * Whether the network can change the text of this kind of post. Facebook edits
+ * Page posts only: a video is published under its video id, and Meta documents
+ * no edit for it. Callers say so up front instead of sending a doomed edit.
+ */
+export function isPostTextEditableOnPlatform(
+  platform: string | null | undefined,
+  externalId: string | null | undefined,
+): boolean {
+  if (!supportsPostEditOnPlatform(platform)) return false;
+  if (platform?.toLowerCase() !== CredentialPlatform.FACEBOOK) return true;
+  return FACEBOOK_PAGE_POST_ID_PATTERN.test(externalId ?? '');
 }
 
 export function supportsPostEditOnPlatform(

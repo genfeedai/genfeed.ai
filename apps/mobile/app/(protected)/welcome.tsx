@@ -28,6 +28,7 @@ import {
   savedDrafts,
   scan,
 } from '@/services/api/onboarding.service';
+import { notificationsService } from '@/services/notifications.service';
 
 async function loadWelcome(token: string) {
   return { data: { setup: await readWelcome(token) } };
@@ -76,6 +77,7 @@ function AccountSetup() {
   function exit() {
     void run(async (token) => {
       await finish(token);
+      if (stage === 'review') void notificationsService.offerPush(token);
       router.replace(destination);
     });
   }
@@ -214,11 +216,9 @@ function AccountSetup() {
                   ]}
                 />
                 <Text style={styles.meta}>
-                  Drafts and campaign images use credits. Nothing publishes
-                  automatically.
-                  {typeof setup.credits === 'number'
-                    ? ` Balance: ${setup.credits} credits.`
-                    : ''}
+                  {setup.credits === 0
+                    ? 'You have no usage left. Add more in Genfeed on the web to create drafts.'
+                    : 'Nothing publishes automatically.'}
                 </Text>
                 <ActionButton
                   label="Create first drafts"

@@ -144,7 +144,7 @@ export class DevtoPublisherService extends BasePublisherService {
         );
       }
 
-      const bodyMarkdown = htmlToDevtoMarkdown(post.description || '');
+      const bodyMarkdown = await htmlToDevtoMarkdown(post.description || '');
       if (!bodyMarkdown) {
         return this.createFailedResult(
           this.platform,

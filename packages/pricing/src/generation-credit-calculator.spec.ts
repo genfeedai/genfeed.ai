@@ -13,10 +13,8 @@ import {
   DEFAULT_GENERATION_HEIGHT,
   DEFAULT_GENERATION_WIDTH,
   doesImageProviderFanOutPerOutput,
-  FALLBACK_GENERATION_CREDIT_COST,
   requestedOutputCount,
   resolveGenerationDimensions,
-  resolveModelCreditCost,
   scaleCreditsForFanOut,
   scaleCreditsForNonBatchOutputs,
   videoOutputCount,
@@ -191,21 +189,6 @@ describe('generation credit calculator', () => {
     });
   });
 
-  describe('missing model fallback', () => {
-    it('charges the fallback amount when the catalog has no model row', () => {
-      expect(
-        resolveModelCreditCost(null, () => {
-          throw new Error('priced path should not run');
-        }),
-      ).toBe(FALLBACK_GENERATION_CREDIT_COST);
-      expect(
-        resolveModelCreditCost({ cost: 12 }, (model) =>
-          calculateDynamicImageCost(model, 1920, 1080),
-        ),
-      ).toBe(12);
-    });
-  });
-
   describe('megapixel arithmetic', () => {
     it('rounds partial megapixels up', () => {
       expect(calculateMegapixelCost(1920, 1080, 1)).toBe(3);
@@ -276,24 +259,6 @@ describe('generation credit calculator', () => {
           pricing: { cost: 0 },
         }),
       ).toMatchObject({ credits: 1, unitCredits: 1 });
-    });
-
-    it('charges the fallback rate when the catalog has no row', () => {
-      expect(
-        calculateImageGenerationCredits({
-          imageProvider: 'replicate',
-          isBatchSupported: false,
-          modelKey: 'unknown/model',
-          outputs: 2,
-          pricing: null,
-        }),
-      ).toMatchObject({
-        credits: FALLBACK_GENERATION_CREDIT_COST * 2,
-        dimensions: {
-          height: DEFAULT_GENERATION_HEIGHT,
-          width: DEFAULT_GENERATION_WIDTH,
-        },
-      });
     });
   });
 

@@ -218,6 +218,7 @@ function mapOfficialTweet(tweet: {
   >;
   contentType?: 'image' | 'tweet' | 'video';
   mediaUrls?: string[];
+  compactVideoUrl?: string;
   thumbnailUrl?: string;
   id: string;
   text: string;
@@ -229,6 +230,9 @@ function mapOfficialTweet(tweet: {
   authorFollowersCount?: number;
   isRetweet: boolean;
   inReplyToId: string | null;
+  conversationId?: string;
+  inReplyToPostId?: string;
+  quotedPostId?: string;
   language?: string;
   metrics?: {
     likes?: number;
@@ -259,8 +263,16 @@ function mapOfficialTweet(tweet: {
     createdAt: tweet.createdAt,
     id: tweet.id,
     inReplyToId: tweet.inReplyToId,
+    ...(tweet.conversationId ? { conversationId: tweet.conversationId } : {}),
+    ...(tweet.inReplyToPostId
+      ? { inReplyToPostId: tweet.inReplyToPostId }
+      : {}),
+    ...(tweet.quotedPostId ? { quotedPostId: tweet.quotedPostId } : {}),
     isRepost: tweet.isRetweet,
     ...(tweet.language ? { language: tweet.language } : {}),
+    ...(tweet.compactVideoUrl
+      ? { compactVideoUrl: tweet.compactVideoUrl }
+      : {}),
     mediaUrls: tweet.mediaUrls,
     metrics: tweet.metrics,
     platform: SocialSourcePlatform.TWITTER,

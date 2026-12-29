@@ -11,12 +11,18 @@ export type PublishingContentMedia =
 
 export interface PublishingContentThumbnailProps {
   media: PublishingContentMedia | null;
+  /** `sm` on a board card; a list row keeps `md`. */
+  size?: 'sm' | 'md';
 }
 
 /** A row's status badge; its publish or schedule time shows on hover. */
 export interface PublishingContentStatusProps {
   /** The provider holds it as a draft: the badge says so instead of the status. */
   isProviderDraft?: boolean;
+  /** Its networks no longer have it: the badge says so instead of the status. */
+  isRemovedFromPlatform?: boolean;
+  /** Genfeed cannot read it: the badge says so instead of the status. */
+  needsLiveCheck?: boolean;
   /** Where the provider draft is; left out when its channels differ. */
   platform?: string;
   status: string;
@@ -37,14 +43,25 @@ export interface PublishingContentAccount extends ConnectedAccountData {
   id: string;
 }
 
+/** A channel that failed or needs a look, marked on its own icon. */
+export interface PublishingContentChannelIssue {
+  /** Read with the icon: a dot alone says nothing to a screen reader. */
+  label: string;
+  tone: 'destructive' | 'warning';
+}
+
 export interface PublishingContentChannelsProps {
   /** Target accounts; shown as avatars when known, else platform icons. */
   accounts?: PublishingContentAccount[];
   channels: string[];
+  /** By account id when the account is known, else by platform. */
+  issues?: ReadonlyMap<string, PublishingContentChannelIssue>;
+  /** `sm` on a board card, as plain icons; a list row keeps `md`. */
+  size?: 'sm' | 'md';
 }
 
 export interface PublishingContentIdentityProps
-  extends PublishingContentChannelsProps {
+  extends Omit<PublishingContentChannelsProps, 'issues' | 'size'> {
   /**
    * The row's first media item, shown as a thumbnail. `null` marks a text-only
    * post; leave it out where the list has no media to show.

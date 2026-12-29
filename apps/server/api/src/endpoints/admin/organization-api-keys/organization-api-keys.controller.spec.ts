@@ -73,6 +73,7 @@ function createController() {
     { isProduction: false } as never,
     {} as never,
     {} as never,
+    {} as never,
   );
   const service = new AdminOrganizationApiKeysService(
     database.prisma as never,

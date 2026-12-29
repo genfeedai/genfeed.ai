@@ -45,6 +45,7 @@ function makeNewsletter(overrides: Record<string, unknown> = {}) {
 describe('LongFormDeliveriesService', () => {
   let prisma: {
     article: { findFirst: ReturnType<typeof vi.fn> };
+    brand: { findFirst: ReturnType<typeof vi.fn> };
     credential: { findFirst: ReturnType<typeof vi.fn> };
     newsletter: {
       findFirst: ReturnType<typeof vi.fn>;
@@ -69,6 +70,7 @@ describe('LongFormDeliveriesService', () => {
   beforeEach(() => {
     prisma = {
       article: { findFirst: vi.fn().mockResolvedValue(makeArticle()) },
+      brand: { findFirst: vi.fn().mockResolvedValue(null) },
       credential: {
         findFirst: vi
           .fn()
@@ -235,6 +237,91 @@ describe('LongFormDeliveriesService', () => {
         'brand-1',
       );
       expect(postGroupsService.create).not.toHaveBeenCalled();
+    });
+
+    describe('when the request names a brand', () => {
+      beforeEach(() => {
+        const brands = [
+          { id: 'brand-1', organizationId: 'org-1' },
+          { id: 'brand-2', organizationId: 'org-1' },
+          { id: 'brand-foreign', organizationId: 'org-2' },
+        ];
+        prisma.brand.findFirst.mockImplementation(
+          async ({
+            where,
+          }: {
+            where: { id: string; organizationId: string };
+          }) =>
+            brands.find(
+              (brand) =>
+                brand.id === where.id &&
+                brand.organizationId === where.organizationId,
+            ) ?? null,
+        );
+        prisma.article.findFirst.mockImplementation(
+          async ({ where }: { where: { brandId: string } }) =>
+            where.brandId === 'brand-2'
+              ? makeArticle({ brandId: 'brand-2' })
+              : null,
+        );
+      });
+
+      it('delivers an article of a brand that is not the active one', async () => {
+        await service.deliverArticle(ctx, 'article-1', {
+          brandId: 'brand-2',
+          credentialId: 'credential-1',
+        });
+
+        expect(postGroupsService.create.mock.calls[0][2].brandId).toBe(
+          'brand-2',
+        );
+        expect(articlesService.update).toHaveBeenCalledWith(
+          'article-1',
+          { status: ArticleStatus.PUBLISHED },
+          'user-1',
+          'org-1',
+          'brand-2',
+        );
+      });
+
+      it('refuses a member who is not assigned to the named brand', async () => {
+        brandAccess.assert.mockImplementation(
+          async (_actor: unknown, brandId: string) => {
+            if (brandId === 'brand-2') {
+              throw new ForbiddenException('Brand access denied');
+            }
+          },
+        );
+
+        await expect(
+          service.deliverArticle(ctx, 'article-1', {
+            brandId: 'brand-2',
+            credentialId: 'credential-1',
+          }),
+        ).rejects.toThrow(ForbiddenException);
+        expect(postGroupsService.create).not.toHaveBeenCalled();
+      });
+
+      it('reads a brand of another organization as not found', async () => {
+        await expect(
+          service.deliverArticle(ctx, 'article-1', {
+            brandId: 'brand-foreign',
+            credentialId: 'credential-1',
+          }),
+        ).rejects.toThrow('brand-foreign');
+        expect(postGroupsService.create).not.toHaveBeenCalled();
+      });
+
+      it('refuses a brand outside the ones the API key is limited to', async () => {
+        await expect(
+          service.deliverArticle(
+            { ...ctx, allowedBrandIds: ['brand-1'] },
+            'article-1',
+            { brandId: 'brand-2', credentialId: 'credential-1' },
+          ),
+        ).rejects.toThrow(NotFoundException);
+        expect(postGroupsService.create).not.toHaveBeenCalled();
+      });
     });
 
     it('rejects an account that is not a long-form blog', async () => {

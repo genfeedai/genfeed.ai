@@ -6,10 +6,17 @@ import type { BrandOsSettingsCardProps } from '@/features/brands/props/brand-os-
 import BrandKitPage from './content';
 
 const mocks = vi.hoisted(() => ({
+  brand: null as {
+    id: string;
+    label: string;
+    description: string;
+    slug: string;
+  } | null,
   role: 'owner',
   isDirty: true,
   capture: vi.fn(),
   push: vi.fn(),
+  search: '',
   upload: vi.fn(),
   revisionContent: {
     id: 'draft-1',
@@ -43,12 +50,15 @@ const mocks = vi.hoisted(() => ({
   } satisfies IBrandKitDraft,
 }));
 vi.mock('next/navigation', () => ({
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(mocks.search),
   usePathname: () => '/acme/acme/settings/brand-kit',
   useRouter: () => ({ push: mocks.push }),
 }));
 vi.mock('@hooks/navigation/use-org-url', () => ({
-  useOrgUrl: () => ({ href: (path: string) => `/acme/acme${path}` }),
+  useOrgUrl: () => ({
+    brandSlug: 'brand',
+    href: (path: string) => `/acme/acme${path}`,
+  }),
 }));
 vi.mock('@/hooks/auth/use-user-role/use-user-role', () => ({
   useUserRole: () => mocks.role,
@@ -68,7 +78,7 @@ vi.mock('@/lib/analytics', () => ({
 }));
 vi.mock('@/hooks/pages/use-brand-detail/use-brand-detail', () => ({
   useBrandDetail: () => ({
-    brand: { id: 'brand-1', label: 'Acme', description: 'Acme', slug: 'acme' },
+    brand: mocks.brand,
     brandId: 'brand-1',
     deletingRefId: null,
     handleOpenUploadModal: mocks.upload,
@@ -143,26 +153,69 @@ vi.mock('@ui/card/brand-completeness-card/BrandCompletenessCard', () => ({
 vi.mock('@ui/layout/container/Container', () => ({
   default: ({
     children,
+    label,
     overflow,
     right,
   }: {
     children: ReactNode;
+    label?: string;
     overflow?: ReactNode;
     right?: ReactNode;
   }) => (
-    <div>
+    <main aria-label={label}>
       <div data-testid="subbar">
         {overflow}
         {right}
       </div>
       {children}
-    </div>
+    </main>
   ),
 }));
 describe('Brand Kit workspace', () => {
   beforeEach(() => {
+    mocks.brand = {
+      id: 'brand-1',
+      label: 'Acme',
+      description: 'Acme',
+      slug: 'acme',
+    };
     mocks.role = 'owner';
     mocks.isDirty = true;
+    mocks.search = '';
+  });
+
+  it('keeps its links in the Settings modal when it is open there', () => {
+    mocks.isDirty = false;
+    mocks.search = 'settings=brand%2Fbrand-kit';
+    render(<BrandKitPage />);
+    fireEvent.keyDown(
+      within(screen.getByTestId('subbar')).getByRole('button', {
+        name: 'Brand Kit actions',
+      }),
+      { key: 'Enter' },
+    );
+    expect(
+      screen.getByRole('menuitem', { name: 'Content rules & examples' }),
+    ).toHaveAttribute(
+      'href',
+      '/acme/acme/settings/brand-kit?settings=brand%2Fcontent-rules',
+    );
+    expect(
+      screen.getByRole('menuitem', { name: 'Guided setup' }),
+    ).toHaveAttribute(
+      'href',
+      '/acme/acme/settings/brand-kit?settings=brand%2Fbrand-kit%2Fsetup',
+    );
+  });
+
+  it('keeps the page title when the brand is missing', () => {
+    mocks.brand = null;
+    render(<BrandKitPage />);
+    expect(screen.getByRole('main', { name: 'Brand Kit' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Brand not found.' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId('scan')).not.toBeInTheDocument();
   });
 
   it('shows every section on one page, with no tabs and no duplicate page heading', () => {
@@ -256,7 +309,11 @@ describe('Brand Kit workspace', () => {
     const dialog = screen.getByRole('dialog', { name: 'Scan website' });
     const close = within(dialog).getByRole('button', { name: 'Close' });
     const title = within(dialog).getByRole('heading', { name: 'Scan website' });
-    expect(close.previousElementSibling).toBe(title.parentElement);
+    const header = title.parentElement;
+    expect(close.parentElement).toBe(header);
+    expect(within(header as HTMLElement).getAllByRole('button')).toEqual([
+      close,
+    ]);
     fireEvent.click(close);
     expect(dialog).not.toBeInTheDocument();
   });

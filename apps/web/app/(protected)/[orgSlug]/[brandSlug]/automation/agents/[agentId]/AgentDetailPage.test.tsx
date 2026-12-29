@@ -2,7 +2,7 @@ import { paginatedResponse } from '@app-tests/paginated-response';
 import { AgentAutonomyMode } from '@genfeedai/contracts';
 import { ITEMS_PER_PAGE } from '@genfeedai/contracts/constants';
 import type { AgentStrategy } from '@genfeedai/services/automation/agent-strategies.service';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import AgentDetailPage from './AgentDetailPage';
 import '@testing-library/jest-dom/vitest';
@@ -11,6 +11,20 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const useQueryMock = vi.fn();
 const searchState = vi.hoisted(() => ({ page: null as string | null }));
 const listOpportunities = vi.hoisted(() => vi.fn());
+const findAllPage = vi.hoisted(() =>
+  vi.fn(async (params: Record<string, unknown>) => ({
+    items: [{ id: 'sample' }],
+    total:
+      params.agentStrategyId === 'strategy-1' &&
+      params.brandId === 'brand-1' &&
+      params.reviewState === 'pending'
+        ? 72
+        : 0,
+  })),
+);
+vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', () => ({
+  useAuthIdentity: () => ({ orgId: 'org-1', userId: 'member' }),
+}));
 
 vi.mock('next/dynamic', () => ({
   default: () => () => <div>Agent Run Content Grid</div>,
@@ -40,18 +54,21 @@ vi.mock('./AgentLatestReport', () => ({
 
 const openConversation = vi.hoisted(() => vi.fn());
 
-vi.mock('../open-content-agent-conversation', () => ({
+vi.mock('../content-agent-prompts', () => ({
   buildContentAgentUpdatePrompt: (input: {
     brandId?: string;
     id: string;
     label: string;
   }) =>
     `Update the content agent "${input.label}" (id: ${input.id}). Brand id: ${input.brandId}.`,
-  useOpenContentAgentConversation: () => openConversation,
 }));
+vi.mock(
+  '@/hooks/agent/use-open-agent-conversation/use-open-agent-conversation',
+  () => ({ useOpenAgentConversation: () => openConversation }),
+);
 
 vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
-  useAuthedService: () => async () => ({ listOpportunities }),
+  useAuthedService: () => async () => ({ listOpportunities, findAllPage }),
 }));
 
 vi.mock('@ui/navigation/pagination/auto-pagination/AutoPagination', () => ({
@@ -89,6 +106,7 @@ vi.mock('@hooks/navigation/use-collection-scope/use-collection-scope', () => ({
 vi.mock('@/hooks/data/workflow-executions/use-workflow-executions', () => ({
   useWorkflowExecutions: () => ({
     cancelExecution: vi.fn(),
+    pageTotals: { totalDocs: 42, totalPages: 3 },
     executions: [
       {
         completedAt: '2026-03-26T10:15:00.000Z',
@@ -162,22 +180,38 @@ vi.mock('@ui/layout/container/Container', () => ({
   default: ({
     children,
     label,
+    overflow,
     right,
   }: {
     children: ReactNode;
     label: string;
+    overflow?: ReactNode;
     right?: ReactNode;
   }) => (
     <section>
       <h1>{label}</h1>
-      {right}
+      {overflow}
+      <div data-testid="header-controls">{right}</div>
       {children}
     </section>
   ),
 }));
 
 vi.mock('@ui/kpi/kpi-section/KPISection', () => ({
-  default: ({ title }: { title: string }) => <div>{title}</div>,
+  default: ({
+    title,
+    items,
+  }: {
+    title: string;
+    items: { label: string; value: ReactNode }[];
+  }) => (
+    <div>
+      {title}
+      {items.map((item) => (
+        <span key={item.label}>{item.value}</span>
+      ))}
+    </div>
+  ),
 }));
 
 vi.mock('@ui/primitives/button', () => ({
@@ -206,23 +240,16 @@ vi.mock('@ui/primitives/button', () => ({
     ),
 }));
 
-vi.mock('@ui/primitives/badge', () => ({
-  Badge: ({ children }: { children: ReactNode }) => <span>{children}</span>,
-}));
-
 // Flattened like the other collection-actions consumers: the real Radix
 // dropdown needs pointer events jsdom does not implement.
-vi.mock('@ui/collection/CollectionItemActions', () => ({
+vi.mock('@ui/layout/subbar-overflow-menu/SubbarOverflowMenu', () => ({
   default: ({
-    primary,
-    overflow,
+    actions,
   }: {
-    primary?: ReactNode;
-    overflow: Array<{ id: string; label: string; onSelect?: () => void }>;
+    actions: Array<{ id: string; label: string; onSelect?: () => void }>;
   }) => (
-    <div data-testid="header-actions">
-      {primary}
-      {overflow.map((action) => (
+    <div data-testid="header-menu">
+      {actions.map((action) => (
         <button key={action.id} onClick={action.onSelect} type="button">
           {action.label}
         </button>
@@ -249,7 +276,7 @@ const baseStrategy = {
 function mockQueries(overrides: {
   strategy?: Partial<typeof baseStrategy> &
     Pick<Partial<AgentStrategy>, 'minCreditThreshold' | 'pauseReason'>;
-  posts?: Array<Record<string, unknown>>;
+  pending?: number;
 }) {
   useQueryMock.mockImplementation(({ queryKey }: { queryKey: string[] }) => ({
     data:
@@ -270,8 +297,8 @@ function mockQueries(overrides: {
               ],
               { totalDocs: 61, totalPages: 5 },
             )
-          : queryKey[0] === 'agent-posts'
-            ? (overrides.posts ?? [])
+          : queryKey[0] === 'agent-pending-review'
+            ? (overrides.pending ?? 0)
             : queryKey[0] === 'agent-performance'
               ? undefined
               : [],
@@ -288,14 +315,11 @@ describe('AgentDetailPage', () => {
   });
 
   it('keys every agent query by organization, brand, and agent', () => {
-    // `agent-reports`/`agent-performance` now fire only inside the merged
-    // Activity section, mocked away here; their query keys stay covered by
-    // AgentWorkSections.test.tsx, which renders the real components.
     render(<AgentDetailPage agentId="strategy-1" />);
     for (const resource of [
       'agent-strategy',
       'agent-opportunities',
-      'agent-posts',
+      'agent-pending-review',
     ]) {
       expect(useQueryMock).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -330,16 +354,57 @@ describe('AgentDetailPage', () => {
     expect(screen.queryByText(/Agent not found/)).not.toBeInTheDocument();
   });
 
+  it('links back to the agents list when the agent does not exist', () => {
+    useQueryMock.mockImplementation(({ queryKey }: { queryKey: string[] }) => ({
+      data: queryKey[0] === 'agent-strategy' ? null : undefined,
+      isError: false,
+      isLoading: false,
+      refetch: vi.fn(),
+    }));
+    render(<AgentDetailPage agentId="missing" />);
+    expect(screen.getByText('Agent not found.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to agents' })).toBeVisible();
+  });
+
   it('shows exactly one primary button — Run now — with the rest in the overflow menu', () => {
     render(<AgentDetailPage agentId="strategy-1" />);
 
-    const actions = screen.getByTestId('header-actions');
-    expect(actions.querySelectorAll('button')).toHaveLength(4);
-    expect(actions).toHaveTextContent('Run now');
-    expect(actions).toHaveTextContent('Edit agent');
-    expect(actions).not.toHaveTextContent('Schedule');
-    expect(actions).toHaveTextContent('Run workflow');
-    expect(actions).toHaveTextContent('Deactivate');
+    const labels = (testId: string) =>
+      within(screen.getByTestId(testId))
+        .getAllByRole('button')
+        .map((button) => button.textContent);
+    expect(labels('header-controls')).toEqual(['Run now']);
+    expect(labels('header-menu')).toEqual([
+      'Run workflow',
+      'Edit agent',
+      'Deactivate',
+    ]);
+    expect(screen.getByTestId('header-controls')).toHaveTextContent(
+      /^Run now$/,
+    );
+  });
+
+  it('names the agent once and states each fact once', () => {
+    render(<AgentDetailPage agentId="strategy-1" />);
+
+    expect(screen.getAllByText('Content agent')).toHaveLength(1);
+    expect(screen.getAllByText('Auto-Publish')).toHaveLength(1);
+  });
+
+  it.each([
+    [{ isActive: true }, 'Active'],
+    [{ isActive: false }, 'Inactive'],
+    [
+      { isActive: true, pauseReason: 'insufficient_credits' as const },
+      'Paused: usage running low',
+    ],
+  ])('shows the status among the facts for %o', (strategy, status) => {
+    mockQueries({ strategy });
+    render(<AgentDetailPage agentId="strategy-1" />);
+
+    expect(screen.getByTestId('record-fact-line')).toHaveTextContent(
+      new RegExp(`^Status${status}·`),
+    );
   });
 
   it('opens agent changes in the agent conversation', () => {
@@ -409,7 +474,7 @@ describe('AgentDetailPage', () => {
     const factLine = screen.getByTestId('record-fact-line');
     expect(factLine).toHaveTextContent('Autonomy');
     expect(factLine).toHaveTextContent('Auto-Publish');
-    expect(factLine).toHaveTextContent('Credits today');
+    expect(factLine).toHaveTextContent('Daily limit used');
     expect(factLine).not.toHaveTextContent('Brand');
   });
 
@@ -434,7 +499,7 @@ describe('AgentDetailPage', () => {
     );
   });
 
-  it('says the agent is waiting for credits, with the threshold and a top-up link', () => {
+  it('says the agent is waiting for credits, with a top-up link and no credit number', () => {
     mockQueries({
       strategy: {
         isActive: true,
@@ -444,42 +509,37 @@ describe('AgentDetailPage', () => {
     });
     render(<AgentDetailPage agentId="strategy-1" />);
 
-    expect(screen.getByText('Paused: not enough credits')).toBeInTheDocument();
-    expect(screen.getByText(/\b75\b/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Add credits' })).toHaveAttribute(
+    expect(screen.getByText('Paused: usage running low')).toBeInTheDocument();
+    expect(screen.queryByText(/\b75\b/)).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Top up' })).toHaveAttribute(
       'href',
-      expect.stringContaining('/settings/credits'),
+      expect.stringContaining('settings=organization%2Fcredits'),
     );
   });
 
-  it('surfaces posts with review lineage awaiting a decision in Needs you', () => {
-    mockQueries({
-      posts: [
-        {
-          id: 'draft-1',
-          reviewTurboRunId: 'batch-1',
-          reviewDecision: 'unset',
-          targetExecutionState: 'draft',
-        },
-      ],
-    });
+  it('reads the complete pending total for the member’s selected brand from the server', async () => {
+    render(<AgentDetailPage agentId="strategy-1" />);
+    const request = useQueryMock.mock.calls.find(
+      ([query]) => query.queryKey[0] === 'agent-pending-review',
+    )?.[0];
+    expect(request).toBeDefined();
+    expect(
+      await request.queryFn({ signal: new AbortController().signal }),
+    ).toBe(72);
+  });
+  it('shows the server review count beyond the first page and total executions', () => {
+    mockQueries({ pending: 72 });
     render(<AgentDetailPage agentId="strategy-1" />);
 
+    expect(screen.getByText(/72/)).toBeVisible();
+    expect(screen.getByText('42')).toBeVisible();
     expect(
       screen.getByRole('link', { name: 'Review content' }),
     ).toHaveAttribute('href', '/org-one/brand-one/publishing/approvals');
   });
 
-  it('does not count an ordinary draft with no review lineage as awaiting review', () => {
-    mockQueries({
-      posts: [
-        {
-          id: 'draft-1',
-          reviewDecision: 'unset',
-          targetExecutionState: 'draft',
-        },
-      ],
-    });
+  it('does not show a review link when the authorized total is zero', () => {
+    mockQueries({ pending: 0 });
     render(<AgentDetailPage agentId="strategy-1" />);
 
     expect(

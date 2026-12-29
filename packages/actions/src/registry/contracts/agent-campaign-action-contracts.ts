@@ -31,15 +31,17 @@ const requestInput = (
     ...required,
   ]);
 
+// A started run carries executionId; a refused one carries skippedReason.
 const DISPATCH_PLAN = closedObjectSchema(
   {
     agentType: STRING_SCHEMA,
+    executionId: STRING_SCHEMA,
     objective: STRING_SCHEMA,
     reason: STRING_SCHEMA,
-    runId: STRING_SCHEMA,
+    skippedReason: STRING_SCHEMA,
     strategyId: STRING_SCHEMA,
   },
-  ['agentType', 'objective', 'reason', 'runId', 'strategyId'],
+  ['agentType', 'objective', 'reason', 'strategyId'],
 );
 const NULLABLE_STRING = nullableSchema(STRING_SCHEMA);
 const CAMPAIGN_DISPATCH_ITEM = closedObjectSchema(
@@ -364,10 +366,15 @@ const CONTRACTS: Readonly<Record<string, ActionContractSchemas>> = {
     ),
     outputSchema: TRIGGER_RESULT,
   },
+  // Runs inside the per-group child workflow, whose `request` is the group.
   'agent-campaign.triggers.finalize-group': {
-    inputSchema: requestInput(
-      { batch: JSON_DOCUMENT_SCHEMA, state: TRIGGER_DISPATCH_STATE },
-      ['batch', 'state'],
+    inputSchema: closedObjectSchema(
+      {
+        batch: JSON_DOCUMENT_SCHEMA,
+        request: TRIGGER_INPUT,
+        state: TRIGGER_DISPATCH_STATE,
+      },
+      ['batch', 'request', 'state'],
     ),
     outputSchema: CYCLE_RESULT,
   },

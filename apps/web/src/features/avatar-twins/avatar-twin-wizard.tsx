@@ -2,6 +2,7 @@
 
 import { AvatarTwinStatus, ButtonVariant } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import Container from '@ui/layout/container/Container';
 import { Alert, AlertDescription } from '@ui/primitives/alert';
@@ -18,7 +19,6 @@ import AvatarTwinConnectStep from '@/features/avatar-twins/avatar-twin-connect-s
 import AvatarTwinProgress from '@/features/avatar-twins/avatar-twin-progress';
 import AvatarTwinRecorder from '@/features/avatar-twins/avatar-twin-recorder';
 import { useAvatarTwinEnrollment } from '@/features/avatar-twins/hooks/use-avatar-twin-enrollment';
-import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import AvatarTwinInvite from './avatar-twin-invite';
 
 const STEP = { CONNECT: 0, CONSENT: 2, DONE: 3, RECORD: 1 } as const;
@@ -32,7 +32,7 @@ export default function AvatarTwinWizard() {
   const [external, setExternal] = useState(false);
   const pathname = usePathname();
   const { href } = useOrgUrl();
-  const connectorsHref = useConnectorsModalHref();
+  const settingsModalHref = useSettingsModalHref();
   const isPlaygroundAvailable = useIsAppAvailable('playground');
   const {
     applyToBrand,
@@ -81,7 +81,7 @@ export default function AvatarTwinWizard() {
     if (!isConnected)
       return (
         <AvatarTwinConnectStep
-          connectHref={connectorsHref('providers')}
+          connectHref={settingsModalHref('organization/integrations')}
           isInvalid={connectionState === 'invalid'}
           onRecheck={() => {
             void recheckConnection();
@@ -165,7 +165,7 @@ export default function AvatarTwinWizard() {
 
   return (
     <Container icon={UserRound} label={translate('title')}>
-      <div className="mx-auto flex max-w-5xl flex-col gap-6">
+      <div className="flex max-w-5xl flex-col gap-6">
         <p className="text-muted-foreground text-sm">{translate('subtitle')}</p>
         {isConnected && twin && !isRetaking ? (
           <div className="flex flex-wrap items-center gap-3">

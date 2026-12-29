@@ -21,6 +21,11 @@ vi.mock(
   }),
 );
 
+// Retries back off for seconds; no case here asserts the delay.
+vi.mock('@genfeedai/helpers/async/sleep', () => ({
+  sleep: vi.fn().mockResolvedValue(undefined),
+}));
+
 describe('HeyGenService', () => {
   let service: HeyGenService;
 
@@ -265,10 +270,6 @@ describe('HeyGenService', () => {
         (value: unknown): value is never =>
           (value as { isAxiosError?: boolean } | null)?.isAxiosError === true,
       );
-      vi.spyOn(
-        service as unknown as { delay: (ms: number) => Promise<void> },
-        'delay',
-      ).mockResolvedValue(undefined);
     });
 
     afterEach(() => {
@@ -312,6 +313,56 @@ describe('HeyGenService', () => {
           headers: expect.objectContaining({ 'X-Api-Key': 'test-api-key' }),
         }),
       );
+    });
+
+    it('sends a speed HeyGen accepts and refuses the rest unsent', async () => {
+      httpServiceMock.post.mockReturnValueOnce(
+        of({
+          data: { data: { audio_url: 'https://files.heygen.ai/voice.wav' } },
+          status: 200,
+        }),
+      );
+      await service.generateSpeech({ ...speechRequest, speed: 1.25 });
+
+      expect(httpServiceMock.post.mock.calls[0]?.[1]).toMatchObject({
+        speed: 1.25,
+      });
+      for (const speed of [0.74, 1.26, Number.NaN])
+        await expect(
+          service.generateSpeech({ ...speechRequest, speed }),
+        ).rejects.toThrow('between 0.75 and 1.25');
+      expect(httpServiceMock.post).toHaveBeenCalledTimes(1);
+    });
+
+    it('changes a recording to another voice and repeats it under one key', async () => {
+      httpServiceMock.post
+        .mockReturnValueOnce(httpFailure(503))
+        .mockReturnValueOnce(
+          of({
+            data: { data: { audio_url: 'https://files.heygen.ai/voiced.wav' } },
+            status: 200,
+          }),
+        );
+
+      await expect(
+        service.changeVoice({
+          apiKey: 'own-key',
+          speechUrl: 'https://cdn.test/speech.wav',
+          voiceId: 'voice_1',
+        }),
+      ).resolves.toBe('https://files.heygen.ai/voiced.wav');
+
+      const [first, second] = httpServiceMock.post.mock.calls;
+      expect(first?.[0]).toBe('https://api.heygen.com/v3/models/audio/sts');
+      expect(first?.[1]).toEqual({
+        audio: { type: 'url', url: 'https://cdn.test/speech.wav' },
+        voice_id: 'voice_1',
+      });
+      expect(first?.[2].headers).toMatchObject({
+        'Idempotency-Key': expect.any(String),
+        'X-Api-Key': 'own-key',
+      });
+      expect(second?.[2].headers).toEqual(first?.[2].headers);
     });
 
     it('leaves out a duration HeyGen does not report', async () => {

@@ -340,7 +340,9 @@ function SoundsListContent({
       <div className="mt-4">
         <AutoPagination
           showTotal
-          totalLabel={elementCopy.plural}
+          totalLabel={elementCopy.totalLabel(
+            soundsQuery.data?.totals.totalDocs ?? 0,
+          )}
           totals={soundsQuery.data?.totals ?? EMPTY_PAGE_TOTALS}
         />
       </div>

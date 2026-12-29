@@ -73,9 +73,8 @@ describe('StoryboardCharacterReplace', () => {
       screen.getByText(/Does not preserve the source audio track/i),
     ).toBeTruthy();
     expect(screen.getByText(/Does not guarantee lip-sync/i)).toBeTruthy();
-    expect(screen.getByText(/records zero application credits/i)).toBeTruthy();
     expect(screen.getByText(/req-saved/)).toBeTruthy();
-    expect(screen.getByText(/Application credits recorded: 0/)).toBeTruthy();
+    expect(screen.queryByText(/credits/i)).toBeNull();
   });
 
   it('submits the selected images and reports a generic failure', async () => {

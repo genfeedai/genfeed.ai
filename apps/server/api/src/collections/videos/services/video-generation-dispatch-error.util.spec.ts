@@ -1,8 +1,10 @@
 import {
   isKnownVideoDispatchFailure,
   toVideoDispatchException,
+  videoDispatchFailureReason,
   videoFailureReason,
 } from '@api/collections/videos/services/video-generation-dispatch-error.util';
+import { FalOutOfCreditError } from '@api/services/integrations/fal/errors/fal-out-of-credit.error';
 import { ReplicateProviderError } from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import { ApiError, ValidationError } from '@fal-ai/client';
 import { AgentFailureReason } from '@genfeedai/contracts';
@@ -85,5 +87,17 @@ describe('isKnownVideoDispatchFailure', () => {
     });
 
     expect(isKnownVideoDispatchFailure(error)).toBe(false);
+  });
+});
+
+describe('a fal account without credit', () => {
+  const refusal = new FalOutOfCreditError({ isCustomerKey: false });
+
+  it('is a final failure the caller and the job can both read', () => {
+    expect(isKnownVideoDispatchFailure(refusal)).toBe(true);
+    expect(toVideoDispatchException(refusal)).toBe(refusal);
+    expect(videoDispatchFailureReason(refusal)).toBe(
+      'Provider out of credit: fal reported insufficient credit for this request.',
+    );
   });
 });

@@ -7,7 +7,7 @@ import {
   summarizeBatch,
 } from './brand-move.util';
 
-const translate = translateFromCatalog('common.settings.brandMove');
+const translate = translateFromCatalog('pages.settings.brandMove');
 const ONLY_BRAND_REASON = translate('onlyBrand');
 
 function entry(id: string, status: BrandMoveEntry['status']): BrandMoveEntry {

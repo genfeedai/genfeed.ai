@@ -19,7 +19,12 @@ export function AgentFullPageMobileBar({
   onOpenThreads,
   onOpenOutputs,
   onOpenSetup,
-}: AgentFullPageMobileBarProps): ReactElement {
+}: AgentFullPageMobileBarProps): ReactElement | null {
+  // Nothing to open: no empty strip under the top bar.
+  if (!showThreadSidebar && !hasThreadOutputs && !showSetupPanel) {
+    return null;
+  }
+
   return (
     <div className="flex items-center gap-2 border-b border-foreground/10 px-4 py-3 xl:hidden">
       {showThreadSidebar ? (

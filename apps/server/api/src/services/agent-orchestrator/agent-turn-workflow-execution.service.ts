@@ -1,9 +1,13 @@
 import { runWithGenerationEntry } from '@api/action-origin/action-origin.context';
 import { AgentMessagesService } from '@api/collections/agent-messages/services/agent-messages.service';
+import { readRunSpend } from '@api/collections/agent-strategies/services/agent-strategy-daily-spend.util';
 import { AgentThreadsService } from '@api/collections/agent-threads/services/agent-threads.service';
+import { stricterAutonomyMode } from '@api/collections/agent-threads/utils/agent-thread-sub-agent.util';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { SettingsService } from '@api/collections/settings/services/settings.service';
+import { readRetryCreditBudget } from '@api/collections/workflow-executions/services/strategy-run-retry.util';
 import { AGENT_RUNTIME_ACTION_IDS } from '@api/collections/workflows/services/agent-runtime-workflow-definitions';
+import { SYSTEM_WORKFLOW_PRINCIPAL_ID } from '@api/collections/workflows/system-workflow.contract';
 import {
   type SystemWorkflowActionRequest,
   SystemWorkflowRunnerService,
@@ -38,6 +42,10 @@ import {
   maybeUpdateThreadTitle,
 } from '@api/services/agent-orchestrator/utils/agent-thread-title.util';
 import {
+  isHelperHeldToModeOnly,
+  isTrustedStrategyRun,
+} from '@api/services/agent-orchestrator/utils/agent-turn-limit-trust.util';
+import {
   optionalString,
   projectAgentTurnRequest,
   requiredString,
@@ -58,6 +66,7 @@ import {
   isExplicitAgentMediaGenerationMode,
   resolveAgentTurnGenerationMode,
   toRouterPriority,
+  WorkflowExecutionStatus,
 } from '@genfeedai/contracts';
 import {
   toAgentScopeMetadata,
@@ -98,6 +107,16 @@ export type AgentTurnWorkflowResult = {
 
 const ARCHIVED_THREAD_WRITE_ERROR =
   'This thread is archived. Unarchive it before sending messages or running actions.';
+
+/** A helper is held to the mode its parent ran in, and to its own if stricter. */
+function resolveTurnAutonomyMode(
+  { autonomyMode, isSubAgent }: AgentChatContext,
+  policy: Pick<ResolvedAgentExecutionPolicy, 'autonomyMode'>,
+): AgentChatContext['autonomyMode'] {
+  return autonomyMode && isSubAgent
+    ? stricterAutonomyMode(autonomyMode, policy.autonomyMode)
+    : autonomyMode;
+}
 
 @Traced()
 @Injectable()
@@ -295,7 +314,10 @@ export class AgentTurnWorkflowExecutionService implements OnModuleInit {
           organizationId: workflowContext.organizationId,
           isDeleted: false,
         },
-        select: { result: true },
+        select: {
+          result: true,
+          workflow: { select: { organizationId: true } },
+        },
       });
       const metadata = readRecord(readRecord(execution?.result).metadata);
       const strategy = request.strategyId
@@ -311,14 +333,18 @@ export class AgentTurnWorkflowExecutionService implements OnModuleInit {
             select: { id: true },
           })
         : null;
+      // Limits are honoured on runs of server-owned workflows only, where the
+      // server writes the source and strategy read here.
       if (
-        !strategy ||
-        !['proactive', 'campaign'].includes(String(metadata.source)) ||
-        metadata.strategyId !== strategy.id ||
-        (metadata.source === 'proactive' &&
-          (request.source !== 'proactive' ||
-            thread.agentStrategyId !== strategy.id)) ||
-        (request.agentBrief !== undefined && request.source !== 'proactive')
+        execution?.workflow?.organizationId !== SYSTEM_WORKFLOW_PRINCIPAL_ID ||
+        !(
+          isHelperHeldToModeOnly(metadata, request) ||
+          (strategy &&
+            isTrustedStrategyRun(metadata, request, {
+              strategyId: strategy.id,
+              threadStrategyId: thread.agentStrategyId,
+            }))
+        )
       ) {
         throw new Error(
           'Agent execution limits require a trusted internal scoped strategy',
@@ -427,22 +453,28 @@ export class AgentTurnWorkflowExecutionService implements OnModuleInit {
         })));
     if (handledDeterministically) return;
     await this.publishTurnPhase(state, 'waiting_for_lane');
-    await this.executionLaneService.runExclusive(state.threadId, () =>
-      this.streamLoopService.runStreamLoop(
-        context,
-        state.threadId,
-        resolved.systemPrompt,
-        model,
-        turnCost,
-        policy,
-        generationPriority,
-        resolved.memories ?? [],
-        request.agentType,
-        request.source,
-        seedTitle,
-        startedAt,
-        request.attachments,
-      ),
+    await this.executionLaneService.runHostedTurn(
+      {
+        organizationId: state.organizationId,
+        threadId: state.threadId,
+        turnId: state.executionId,
+      },
+      () =>
+        this.streamLoopService.runStreamLoop(
+          context,
+          state.threadId,
+          resolved.systemPrompt,
+          model,
+          turnCost,
+          policy,
+          generationPriority,
+          resolved.memories ?? [],
+          request.agentType,
+          request.source,
+          seedTitle,
+          startedAt,
+          request.attachments,
+        ),
     );
   }
 
@@ -490,13 +522,58 @@ export class AgentTurnWorkflowExecutionService implements OnModuleInit {
     return turnCost;
   }
 
-  async execute(
+  /** The prepared request of a retried run still carries its first budget. */
+  private async withRetryBudget(
     state: PreparedAgentTurnState,
+  ): Promise<PreparedAgentTurnState> {
+    const creditBudget = await readRetryCreditBudget(
+      this.prisma,
+      state.organizationId,
+      state.executionId,
+    );
+    return creditBudget === undefined
+      ? state
+      : { ...state, request: { ...state.request, creditBudget } };
+  }
+
+  /**
+   * A budgeted turn may be run again after its worker stopped, or be retried.
+   * What it charged comes off its budget, and what it gave its helpers stays
+   * set aside.
+   */
+  private async resolveTurnBudget(
+    prepared: PreparedAgentTurnState,
+    state: PreparedAgentTurnState,
+  ): Promise<Pick<AgentChatContext, 'allocatedCredits' | 'creditBudget'>> {
+    const { creditBudget } = state.request;
+    if (creditBudget === undefined) return {};
+    if (!state.strategyId) return { creditBudget };
+    const { allocated, charged } = await readRunSpend(
+      this.prisma,
+      state.organizationId,
+      { runId: state.executionId, strategyId: state.strategyId },
+    );
+    // A retry's budget is already what is left after its charges.
+    const isRetry = state !== prepared;
+    return {
+      allocatedCredits: allocated,
+      creditBudget: isRetry
+        ? creditBudget
+        : Math.max(0, creditBudget - charged),
+    };
+  }
+
+  async execute(
+    prepared: PreparedAgentTurnState,
   ): Promise<AgentTurnWorkflowResult> {
+    const state = await this.withRetryBudget(prepared);
     const cadence = await this.tryExecuteCadenceTurn(state);
     if (cadence) return cadence;
     let request = state.request;
-    const baseContext = this.buildBaseContext(state);
+    const baseContext: AgentChatContext = {
+      ...this.buildBaseContext(state),
+      ...(await this.resolveTurnBudget(prepared, state)),
+    };
     const mediaResult = await this.tryExecuteMediaTurn(state, baseContext);
     if (mediaResult) {
       return mediaResult;
@@ -531,16 +608,16 @@ export class AgentTurnWorkflowExecutionService implements OnModuleInit {
       ? resolved.policy.generationPriority
       : (toRouterPriority(userSettings?.generationPriority) ??
         resolved.policy.generationPriority);
+    const autonomyMode = resolveTurnAutonomyMode(baseContext, resolved.policy);
     const policy: ResolvedAgentExecutionPolicy = {
       ...resolved.policy,
-      ...(baseContext.autonomyMode
-        ? { autonomyMode: baseContext.autonomyMode }
-        : {}),
+      ...(autonomyMode ? { autonomyMode } : {}),
       brandId: scope.brandId,
       scope,
     };
     const context: AgentChatContext = {
       ...baseContext,
+      ...(autonomyMode ? { autonomyMode } : {}),
       generationPriority,
       generationSettings: request.generationSettings,
       generationEntry: parseGenerationEntry(request.generationEntry),
@@ -629,7 +706,10 @@ export class AgentTurnWorkflowExecutionService implements OnModuleInit {
       turnCost,
     });
 
-    return this.readCompletedTurn(state.threadId, state.organizationId, model);
+    return (
+      (await this.readStoppedTurn(state, model)) ??
+      this.readCompletedTurn(state.threadId, state.organizationId, model)
+    );
   }
 
   /**
@@ -673,6 +753,7 @@ export class AgentTurnWorkflowExecutionService implements OnModuleInit {
       ...(state.request.autonomyMode
         ? { autonomyMode: state.request.autonomyMode }
         : {}),
+      ...(state.request.isSubAgent ? { isSubAgent: true } : {}),
       executionId: state.executionId,
       executionMode: 'background',
       generationEntry: parseGenerationEntry(state.request.generationEntry),
@@ -849,6 +930,30 @@ export class AgentTurnWorkflowExecutionService implements OnModuleInit {
       error: params.error,
       threadId: params.threadId,
     });
+  }
+
+  /**
+   * A stopped turn saved no reply. Reading the thread for one would fail on a
+   * first message, and answer with the previous turn's reply on a later one.
+   */
+  private async readStoppedTurn(
+    state: PreparedAgentTurnState,
+    model: string,
+  ): Promise<AgentTurnWorkflowResult | null> {
+    const execution = await this.prisma.workflowExecution.findFirst({
+      select: { status: true },
+      where: scopedWhere(state.organizationId, { id: state.executionId }),
+    });
+    if (execution?.status !== WorkflowExecutionStatus.CANCELLED) return null;
+    return {
+      artifactReferences: [],
+      artifactVersionPinIds: [],
+      content: '',
+      creditsUsed: 0,
+      model,
+      summary: '',
+      threadId: state.threadId,
+    };
   }
 
   private async readCompletedTurn(

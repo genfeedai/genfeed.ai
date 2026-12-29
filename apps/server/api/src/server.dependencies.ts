@@ -4,6 +4,7 @@ import type {
   BreakoutPublicationSourceInput,
   BreakoutPublicationSourceV1,
 } from '@genfeedai/contracts/interfaces';
+import type { AnalyticsAccountCheck } from '@genfeedai/contracts/interfaces/analytics/analytics-collection-state.interface';
 import type { LearningMetrics } from '@genfeedai/contracts/interfaces/analytics/content-learning.interface';
 import type { LearningPublicationSourceV1 } from '@genfeedai/contracts/interfaces/analytics/outlier-persistence.interface';
 import type { Credential, Prisma, PrismaClient } from '@genfeedai/prisma';
@@ -39,6 +40,7 @@ export type {
 } from './services/integrations/youtube/youtube-uploads.port';
 
 export const SERVER_TOKENS = {
+  activityRecorder: 'SERVER_ACTIVITY_RECORDER',
   analyticsCollectionState: 'SERVER_ANALYTICS_COLLECTION_STATE',
   byok: 'SERVER_BYOK',
   config: 'SERVER_CONFIG',
@@ -51,7 +53,6 @@ export const SERVER_TOKENS = {
   mastodon: 'SERVER_MASTODON',
   pinterest: 'SERVER_PINTEREST',
   postAnalytics: 'SERVER_POST_ANALYTICS',
-  posts: 'SERVER_POSTS',
   prisma: 'SERVER_PRISMA',
   publisherFactory: 'SERVER_PUBLISHER_FACTORY',
   tiktok: 'SERVER_TIKTOK',
@@ -103,6 +104,8 @@ export interface ServerTwitterAnalytics {
 }
 
 export interface ServerYouTubeAnalytics {
+  /** Whether the login still opens the channel it was connected to. */
+  isAccountReadable: AnalyticsAccountCheck;
   getChannelDetails?(
     organizationId: string,
     brandId: string,
@@ -136,6 +139,17 @@ export interface ServerSocialAnalytics {
     views?: number;
     [key: string]: unknown;
   }>;
+}
+
+/** A network whose answer for a missing post and whose login can be checked. */
+export interface ServerRemovalAwareAnalytics extends ServerSocialAnalytics {
+  /** Whether the login can still read its own account. */
+  isAccountReadable: AnalyticsAccountCheck;
+}
+
+export interface ServerInstagramAnalytics extends ServerRemovalAwareAnalytics {
+  /** Comments expose fewer metrics than media and reject media fields. */
+  getCommentAnalytics: ServerSocialAnalytics['getMediaAnalytics'];
 }
 
 export interface ServerPostAnalytics {
@@ -204,13 +218,6 @@ export interface ServerPostAnalytics {
   ): Promise<void>;
 }
 
-export interface ServerPosts {
-  patch(
-    postId: string,
-    data: { isAnalyticsEnabled: boolean },
-  ): Promise<unknown>;
-}
-
 export interface ServerBrandMemorySync {
   detectThresholdAlerts(
     organizationId: string,
@@ -237,6 +244,7 @@ interface ServerPostAnalyticsRecord {
   date: Date | string | number;
   id: string;
   engagementRate: number | null;
+  impressions: number | null;
   platform: string | null;
   postId: string | null;
   totalComments: number | null;
@@ -255,11 +263,7 @@ export interface ServerPrisma {
   activity: PrismaClient['activity'];
   article: PrismaClient['article'];
   asset: PrismaClient['asset'];
-  adBulkUploadJob: PrismaClient['adBulkUploadJob'];
   adCreativeMapping: PrismaClient['adCreativeMapping'];
-  adOptimizationAuditLog: PrismaClient['adOptimizationAuditLog'];
-  adOptimizationConfig: PrismaClient['adOptimizationConfig'];
-  adOptimizationRecommendation: PrismaClient['adOptimizationRecommendation'];
   adPerformance: PrismaClient['adPerformance'];
   adWatchedAdvertiser: PrismaClient['adWatchedAdvertiser'];
   brand: PrismaClient['brand'];

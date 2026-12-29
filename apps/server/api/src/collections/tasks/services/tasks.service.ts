@@ -761,6 +761,29 @@ export class TasksService extends BaseService<
     return task;
   }
 
+  /**
+   * Records a review decision on the task and closes it. Someone may have
+   * closed the task by hand first: it then keeps its status. Does nothing when
+   * the task is not in the organization.
+   */
+  async closeReviewed(
+    organizationId: string,
+    taskId: string,
+    isApproved: boolean,
+  ): Promise<void> {
+    const task = await this.findOne(
+      scopedWhere(organizationId, { id: taskId }),
+    );
+    if (!task) return;
+    const status: TaskStatus = isApproved ? 'done' : 'cancelled';
+    await this.patch(taskId, {
+      reviewState: isApproved ? 'approved' : 'dismissed',
+      ...(STATUS_TRANSITIONS[task.status as TaskStatus]?.includes(status) && {
+        status,
+      }),
+    });
+  }
+
   private buildTaskTitle(createDto: CreateTaskDto): string {
     if (createDto.title?.trim()) {
       return createDto.title.trim();

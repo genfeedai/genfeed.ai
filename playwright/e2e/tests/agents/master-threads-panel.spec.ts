@@ -3,7 +3,7 @@ import { expect, test } from '../../fixtures/auth.fixture';
 import { mockAgentSocketHandshake } from '../../utils/agent-socket';
 import { chooseFilterOption } from '../../utils/filter-menu';
 import { assertNoErrorBoundaryFallback } from '../../utils/route-assertions';
-import { chooseView } from '../../utils/view-menu';
+import { sidePanelToggle } from '../../utils/side-panel';
 
 const ORG = '/test-org/~';
 const MASTER_ID = 'master-thread-e2e';
@@ -465,16 +465,14 @@ async function mockMasterAndThreads(
   return mock;
 }
 
-/** The thread list on the left of the agent page. */
+/** The thread list in the app sidebar. */
 function threadList(page: Page): Locator {
-  return page
-    .getByTestId('agent-thread-list-pane')
-    .getByTestId('agent-threads-panel');
+  return page.getByTestId('app-sidebar').getByTestId('agent-threads-panel');
 }
 
 /** The open conversation: the assistant, or the picked thread. */
 function conversationPane(page: Page): Locator {
-  return page.getByTestId('agent-thread-list-conversation-pane');
+  return page.getByTestId('agent-conversation-page');
 }
 
 test.describe('Agent assistant and thread list', () => {
@@ -493,7 +491,7 @@ test.describe('Agent assistant and thread list', () => {
 
     // The list is on the left with no panel to open; the conversation takes
     // the larger share.
-    const list = page.getByTestId('agent-thread-list-pane');
+    const list = page.getByTestId('app-sidebar');
     const conversation = conversationPane(page);
     const panel = threadList(page);
     await expect(panel).toBeVisible();
@@ -507,27 +505,26 @@ test.describe('Agent assistant and thread list', () => {
 
     // The start screen is for a new workspace only: threads already exist here.
     await expect(page.getByTestId('agent-start-screen')).toHaveCount(0);
-    // One list: no nav column beside the agent.
-    await expect(page.getByTestId('desktop-sidebar-content')).toHaveCount(0);
-    await expect(page.getByTestId('agent-thread-list-content')).toHaveCount(0);
+    // One list, and one column that holds it.
+    await expect(page.getByTestId('agent-threads-panel')).toHaveCount(1);
 
-    // The assistant is pinned above the groups and never listed as a thread.
+    // The assistant is pinned above the threads and never listed as one.
     const assistant = panel.getByTestId('agent-threads-panel-assistant');
-    const workingGroup = panel.getByTestId('agent-threads-panel-group-working');
+    const workingRow = panel.getByTestId(
+      `agent-threads-panel-thread-${WORKING_ID}`,
+    );
     await expect(assistant).toBeVisible();
     await expect(
       panel.getByTestId(`agent-threads-panel-thread-${MASTER_ID}`),
     ).toHaveCount(0);
-    await expect(
-      workingGroup.getByTestId(`agent-threads-panel-thread-${WORKING_ID}`),
-    ).toBeVisible();
-    const reviewRow = panel
-      .getByTestId('agent-threads-panel-group-readyForReview')
-      .getByTestId(`agent-threads-panel-thread-${REVIEW_ID}`);
-    await expect(reviewRow).toBeVisible();
+    await expect(workingRow.getByText('Working')).toBeVisible();
+    const reviewRow = panel.getByTestId(
+      `agent-threads-panel-thread-${REVIEW_ID}`,
+    );
+    await expect(reviewRow.getByText('Ready for review')).toBeVisible();
     const assistantBox = await assistant.boundingBox();
-    const groupBox = await workingGroup.boundingBox();
-    expect(assistantBox?.y ?? 0).toBeLessThan(groupBox?.y ?? 0);
+    const workingBox = await workingRow.boundingBox();
+    expect(assistantBox?.y ?? 0).toBeLessThan(workingBox?.y ?? 0);
     await page.screenshot({ path: testInfo.outputPath('assistant-open.png') });
 
     // Open a thread: it replaces the assistant chat, and the URL names it.
@@ -536,7 +533,7 @@ test.describe('Agent assistant and thread list', () => {
     await expect(conversation).toContainText(
       'Five slides drafted, ready for your review.',
     );
-    // Read now, it belongs to a closed fold, yet the list still marks it open.
+    // Reading it clears the review status and keeps it marked open.
     await expect(
       panel
         .getByTestId(`agent-threads-panel-thread-${REVIEW_ID}`)
@@ -560,6 +557,76 @@ test.describe('Agent assistant and thread list', () => {
       'Five slides drafted, ready for your review.',
     );
     expect(pageErrors).toEqual([]);
+  });
+
+  test('keeps compact rows across a reload and clearing the owner filter', async ({
+    authenticatedPage: page,
+  }, testInfo) => {
+    await page.setViewportSize({ height: 900, width: 1440 });
+    await mockMasterAndThreads(page, [
+      {
+        id: 'old',
+        kind: 'thread',
+        parentThreadId: null,
+        runStatus: 'completed',
+        title: 'Audience notes',
+      },
+      {
+        id: 'done',
+        kind: 'thread',
+        parentThreadId: null,
+        status: 'archived',
+        title: 'Shipped reel',
+      },
+    ]);
+    await page.goto(`${ORG}/agent`);
+    const panel = threadList(page);
+    const working = panel.getByTestId(
+      `agent-threads-panel-thread-${WORKING_ID}`,
+    );
+    const picture = working.getByTestId('agent-thread-picture');
+    await expect(picture).toHaveAttribute('data-size', 'xl');
+    await panel.screenshot({ path: testInfo.outputPath('large.png') });
+    await chooseFilterOption(page, 'Row size', /^Compact$/, panel);
+    await expect(picture).toHaveAttribute('data-size', 'sm');
+    await expect(
+      panel.getByRole('button', { name: 'Filters', exact: true }),
+    ).toBeVisible();
+    await chooseFilterOption(page, 'Owner', /^Mine$/, panel);
+    await panel.getByRole('button', { name: /^Filters/ }).click();
+    await page.getByRole('menuitem', { name: 'Clear filters' }).click();
+    await expect(page).toHaveURL(/\/agent$/);
+    await expect(picture).toHaveAttribute('data-size', 'sm');
+    await page.reload();
+    await expect(picture).toHaveAttribute('data-size', 'sm');
+    await expect(panel.getByText('Needs you')).toBeVisible();
+    await expect(panel.getByText('Ready for review')).toBeVisible();
+    await expect(
+      panel.getByTestId('agent-threads-panel-thread-old').getByRole('link'),
+    ).toHaveAccessibleName(/Audience notes.*Done/);
+    await expect(
+      panel.getByRole('button', { name: /^Resolved/ }),
+    ).toBeVisible();
+    await expect(
+      panel.getByRole('button', { name: 'Filters', exact: true }),
+    ).toBeVisible();
+    await panel.screenshot({ path: testInfo.outputPath('compact.png') });
+    const review = panel.getByTestId(`agent-threads-panel-thread-${REVIEW_ID}`);
+    await review.getByRole('link').click();
+    await expect(review.getByRole('link')).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await expect(conversationPane(page)).toContainText('Five slides drafted');
+    await review.hover();
+    await expect(review.getByRole('checkbox')).toHaveCSS('opacity', '1');
+    await panel.screenshot({ path: testInfo.outputPath('compact-open.png') });
+    await page.mouse.move(600, 400);
+    await working.getByRole('link').focus();
+    await page.keyboard.press('Tab');
+    await expect(working.getByRole('checkbox')).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(working.getByRole('checkbox')).toBeChecked();
   });
 
   test('waits for generation without resolving the thread', async ({
@@ -588,7 +655,7 @@ test.describe('Agent assistant and thread list', () => {
     expect(mock.statusPatches).toEqual([]);
   });
 
-  test('controls the right column with icons only: no view menu, expand and close from the top bar', async ({
+  test('opens the side panel beside the conversation, at full width and closed again', async ({
     authenticatedPage: page,
   }) => {
     const pageErrors: string[] = [];
@@ -604,60 +671,82 @@ test.describe('Agent assistant and thread list', () => {
       page.getByRole('button', { name: /^(Studio|Board|Focus)$/ }),
     ).toHaveCount(0);
 
-    // The right column is closed first: one panel icon, nothing to expand.
-    const toggle = page.getByTestId('topbar-panel-toggle');
-    const topbarExpand = page.getByTestId('topbar-panel-expand');
+    const toggle = sidePanelToggle(page);
+    const fullWidth = page.getByTestId('topbar-side-panel-full-width');
+    const panel = page.locator('#workspace-context-inspector');
+    const conversation = conversationPane(page);
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(topbarExpand).toHaveCount(0);
+    await expect(fullWidth).toHaveCount(0);
 
     await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    await expect(toggle).toHaveAccessibleName('Hide outputs');
-    const agent = page.getByTestId('agent-output-agent-pane');
-    await expect(topbarExpand).toBeVisible();
-    // One expand icon: the top bar's. The column draws none of its own.
-    await expect(page.getByTestId('agent-output-expand-output')).toHaveCount(0);
+    await expect(panel).toHaveAttribute('data-full-width', 'false');
+    const [conversationBox, panelBox] = await Promise.all([
+      conversation.boundingBox(),
+      panel.boundingBox(),
+    ]);
+    expect(panelBox?.x ?? 0).toBeGreaterThanOrEqual(
+      (conversationBox?.x ?? 0) + (conversationBox?.width ?? 0) - 1,
+    );
+    // The conversation is this page, so the panel does not offer a second one.
+    await page.getByRole('button', { exact: true, name: 'Open a Tab' }).click();
+    await expect(
+      page
+        .getByTestId('side-panel-list')
+        .getByRole('button', { name: /^Chat/ }),
+    ).toHaveAttribute('aria-disabled', 'true');
 
-    // The top bar's icon takes the column to the full page and gives it back.
-    await topbarExpand.click();
-    await expect(agent).toBeHidden();
-    await expect(topbarExpand).toHaveAccessibleName('Show agent');
-    await topbarExpand.click();
-    await expect(agent).toBeVisible();
+    await fullWidth.click();
+    await expect(panel).toHaveAttribute('data-full-width', 'true');
+    await expect(fullWidth).toHaveAccessibleName('Exit Full Width');
+    await fullWidth.click();
+    await expect(panel).toHaveAttribute('data-full-width', 'false');
 
-    // The panel icon closes the column, and the conversation takes the page.
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(page.getByTestId('agent-right-column-closed')).toBeAttached();
-    await expect(page.getByTestId('agent-output-output-pane')).toBeHidden();
-    await expect(topbarExpand).toHaveCount(0);
+    await expect(fullWidth).toHaveCount(0);
     expect(pageErrors).toEqual([]);
   });
 
-  test('on a small screen shows the list or the conversation, one at a time', async ({
-    authenticatedPage: page,
-  }) => {
-    await page.setViewportSize({ height: 800, width: 1024 });
-    await mockMasterAndThreads(page);
-    await page.goto(`${ORG}/agent`);
-    await assertNoErrorBoundaryFallback(page);
+  test.describe('touch', () => {
+    test.use({ hasTouch: true });
+    test('on a phone opens the thread list in the menu and closes it on the picked thread', async ({
+      authenticatedPage: page,
+    }, testInfo) => {
+      await page.setViewportSize({ height: 844, width: 390 });
+      await mockMasterAndThreads(page);
+      await page.goto(`${ORG}/agent`);
+      await assertNoErrorBoundaryFallback(page);
 
-    const list = page.getByTestId('agent-thread-list-pane');
-    const conversation = conversationPane(page);
-    await expect(conversation).toBeVisible();
-    await expect(list).toBeHidden();
+      const menu = page.getByRole('dialog', { name: 'Navigation' });
+      const conversation = conversationPane(page);
+      await expect(conversation).toBeVisible();
+      await expect(menu).toHaveCount(0);
 
-    await chooseView(page, 'Threads');
-    await expect(list).toBeVisible();
-    await expect(conversation).toBeHidden();
+      await page.getByRole('button', { name: 'Open navigation menu' }).click();
+      const row = menu.getByTestId(`agent-threads-panel-thread-${REVIEW_ID}`);
+      await expect(row).toBeVisible();
 
-    // Picking a thread shows its conversation.
-    await list.getByTestId(`agent-threads-panel-thread-${REVIEW_ID}`).click();
-    await expect(page).toHaveURL(new RegExp(`/agent/${REVIEW_ID}$`));
-    await expect(conversation).toBeVisible();
-    await expect(list).toBeHidden();
+      await chooseFilterOption(page, 'Row size', /^Compact$/, menu);
+      await expect(row.getByTestId('agent-thread-picture')).toHaveAttribute(
+        'data-size',
+        'sm',
+      );
+      await page.screenshot({ path: testInfo.outputPath('phone.png') });
+      await row.getByRole('button', { name: /^Actions/ }).tap();
+      await page.getByRole('menuitem', { name: 'Select', exact: true }).tap();
+      await expect(row.getByRole('checkbox')).toBeChecked();
+      await row.getByRole('checkbox').tap();
+      await expect(menu.getByRole('toolbar')).toHaveCount(0);
+
+      // Picking a thread shows its conversation.
+      await row.click();
+      await expect(page).toHaveURL(new RegExp(`/agent/${REVIEW_ID}$`));
+      await expect(menu).toHaveCount(0);
+      await expect(conversation).toContainText(
+        'Five slides drafted, ready for your review.',
+      );
+    });
   });
-
   test('resolves a thread from the master conversation and reopens it from the panel', async ({
     authenticatedPage: page,
   }) => {
@@ -673,9 +762,7 @@ test.describe('Agent assistant and thread list', () => {
     const panel = threadList(page);
     await expect(card).toContainText('Carousel for the speaker drop');
     await expect(
-      panel
-        .getByTestId('agent-threads-panel-group-readyForReview')
-        .getByTestId(`agent-threads-panel-thread-${REVIEW_ID}`),
+      panel.getByTestId(`agent-threads-panel-thread-${REVIEW_ID}`),
     ).toBeVisible();
 
     // Resolve from the card in the master conversation.
@@ -688,19 +775,19 @@ test.describe('Agent assistant and thread list', () => {
     // The panel moved it under Resolved: the same state, not a second copy.
     // Resolved starts folded with its count; open it to see the resolved row.
     await expect(
-      panel.getByTestId('agent-threads-panel-group-readyForReview'),
+      panel
+        .getByTestId('agent-threads-panel-list')
+        .getByTestId(`agent-threads-panel-thread-${REVIEW_ID}`),
     ).toHaveCount(0);
     const resolvedToggle = panel.getByRole('button', { name: /^Resolved/ });
     await expect(resolvedToggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(resolvedToggle).toHaveText(/^Resolved\s*·\s*1$/);
+    await expect(resolvedToggle).toHaveText(/^Resolved\s*1$/);
     await resolvedToggle.click();
     const resolvedRow = panel
       .getByTestId('agent-threads-panel-group-resolved')
       .getByTestId(`agent-threads-panel-thread-${REVIEW_ID}`);
     await expect(resolvedRow).toBeVisible();
-    await expect(
-      resolvedRow.getByRole('img', { name: 'Resolved' }),
-    ).toBeVisible();
+    await expect(resolvedRow.getByText('Resolved')).toBeVisible();
 
     // Reopen from the row's menu; the card follows. The menu shows on hover,
     // so point at the row first, as a mouse user does.
@@ -714,9 +801,7 @@ test.describe('Agent assistant and thread list', () => {
     await expect(card.getByTestId('agent-transfer-resolved')).toHaveCount(0);
     await expect(card.getByRole('button', { name: 'Resolve' })).toBeVisible();
     await expect(
-      panel
-        .getByTestId('agent-threads-panel-group-readyForReview')
-        .getByTestId(`agent-threads-panel-thread-${REVIEW_ID}`),
+      panel.getByTestId(`agent-threads-panel-thread-${REVIEW_ID}`),
     ).toBeVisible();
     expect(mock.statusPatches.at(-1)).toEqual({
       status: 'active',
@@ -737,27 +822,28 @@ test.describe('Agent assistant and thread list', () => {
 
     const panel = threadList(page);
     const conversation = conversationPane(page);
-    const waiting = panel
-      .getByTestId('agent-threads-panel-group-needsYou')
-      .getByTestId(`agent-threads-panel-thread-${NEEDS_ID}`);
+    const waiting = panel.getByTestId(`agent-threads-panel-thread-${NEEDS_ID}`);
     await expect(waiting).toBeVisible();
-    // Older threads stay folded, so the queue shows only live work.
-    await expect(panel.getByRole('button', { name: /^Earlier/ })).toHaveCount(
-      0,
-    );
+    await expect(waiting.getByText('Needs input')).toBeVisible();
+    await expect(
+      panel.getByTestId('agent-threads-panel-list').getByRole('heading'),
+    ).toHaveCount(0);
 
     await waiting.click();
     await expect(page).toHaveURL(new RegExp(`/agent/${NEEDS_ID}$`));
     await expect(conversation).toContainText(
       'Price ten posts and two videos, then reply with a total.',
     );
-    const approve = conversation
-      .getByRole('group', { name: 'Plan decision' })
-      .getByRole('button', { name: 'Approve' });
-    await approve.click();
+    const decision = conversation.getByRole('group', { name: 'Plan decision' });
+    await decision.getByRole('button', { name: 'Approve' }).click();
 
-    // The decision locks while the run carries the plan out.
-    await expect(approve).toBeDisabled();
+    // The approved plan leaves the prompt bar and reads Approved in the
+    // conversation, with no decision left to take.
+    await expect(decision).toHaveCount(0);
+    await expect(conversation.getByTestId('agent-plan-dock')).toHaveCount(0);
+    await expect(conversation.getByTestId('agent-plan-card')).toContainText(
+      'Approved',
+    );
     await expect.poll(() => mock.planDecisions).toHaveLength(1);
     expect(mock.planDecisions).toEqual([
       expect.objectContaining({
@@ -767,15 +853,7 @@ test.describe('Agent assistant and thread list', () => {
       }),
     ]);
 
-    // In the list the thread has moved from Needs you to Working.
-    await expect(
-      panel
-        .getByTestId('agent-threads-panel-group-working')
-        .getByTestId(`agent-threads-panel-thread-${NEEDS_ID}`),
-    ).toBeVisible();
-    await expect(
-      panel.getByTestId('agent-threads-panel-group-needsYou'),
-    ).toHaveCount(0);
+    await expect(waiting.getByText('Working')).toBeVisible();
     expect(pageErrors).toEqual([]);
   });
   test('shares a thread with a teammate and opens one shared with the viewer', async ({
@@ -787,7 +865,6 @@ test.describe('Agent assistant and thread list', () => {
     const mock = await mockMasterAndThreads(page, [
       {
         accessLevel: 'owner',
-        // Ready for review, so the row sits in a group that starts open.
         attentionState: 'updated',
         canManageShares: true,
         id: OWN_ID,
@@ -798,7 +875,6 @@ test.describe('Agent assistant and thread list', () => {
       },
       {
         accessLevel: 'view',
-        // Ready for review, so the row sits in a group that starts open.
         attentionState: 'updated',
         canManageShares: false,
         id: SHARED_VIEW_ID,
@@ -813,7 +889,7 @@ test.describe('Agent assistant and thread list', () => {
     await page.goto(`${ORG}/agent`);
     await assertNoErrorBoundaryFallback(page);
 
-    const list = page.getByTestId('agent-thread-list-pane');
+    const list = page.getByTestId('app-sidebar');
     const panel = threadList(page);
     const conversation = conversationPane(page);
     const sharedRow = panel.getByTestId(

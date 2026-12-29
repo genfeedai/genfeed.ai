@@ -1,13 +1,19 @@
+import {
+  withoutHiddenYoutube,
+  YoutubeAppOnlyException,
+} from '@api/action-origin/youtube-app-only.policy';
 import type {
   SchedulerPostAnalytics,
   SchedulerPostGroup,
   SchedulerPostTarget,
 } from '@api/collections/post-groups/services/post-group.types';
+import { describeInvalidTarget } from '@api/collections/post-groups/services/post-group-invalid-target.util';
 import {
   placedAtOrBeforePublish,
   releasePlacement,
 } from '@api/collections/post-groups/services/post-group-release-placement.util';
 import {
+  readReleaseTransitions,
   releasePublishedAt,
   summarizeReleaseTargets,
 } from '@api/collections/post-groups/services/post-group-release-projection.util';
@@ -173,17 +179,23 @@ export class PostGroupContractService {
     return override && override.length > 0 ? override : baseContent;
   }
 
+  /** The text a stored post goes out with. */
+  readPostCaption(
+    group: Pick<SchedulerPostGroup, 'baseContent'>,
+    post: Pick<SchedulerPostTarget, 'description'>,
+  ): string {
+    return this.readTargetCaption(post.description, group.baseContent);
+  }
+
   invalidTargetException(
     target: Pick<ChannelTargetInput, 'credentialId' | 'platform'>,
     validation: ChannelTargetValidationResult,
   ): BadRequestException {
-    const detail = [...validation.errors, ...validation.warnings]
-      .map((issue) => issue.message)
-      .join('; ');
+    const detail = describeInvalidTarget(target, validation);
     return new BadRequestException({
-      detail:
-        detail ||
-        `Target ${target.credentialId} on ${target.platform} failed validation.`,
+      detail,
+      // Becomes the exception's own message, so logs name the reason too.
+      message: detail,
       title: 'Invalid channel target',
     });
   }
@@ -254,10 +266,7 @@ export class PostGroupContractService {
     const validation =
       input.settings !== undefined || input.visibility !== undefined
         ? validateChannelTargetSettings({
-            caption: this.readTargetCaption(
-              existing.description,
-              group.baseContent,
-            ),
+            caption: this.readPostCaption(group, existing),
             credentialId: existing.credentialId,
             media: this.toTargetValidationMedia(group, existing),
             platform: existing.platform,
@@ -289,11 +298,23 @@ export class PostGroupContractService {
     return validation;
   }
 
+  /**
+   * Every release read passes here. A caller outside the Genfeed app sees the
+   * release without its YouTube targets; a release that is only YouTube is
+   * refused rather than shown empty.
+   */
   toReleaseGroup(
     group: SchedulerPostGroup,
-    targets: readonly SchedulerPostTarget[],
+    allTargets: readonly SchedulerPostTarget[],
     analyticsByTarget: ReadonlyMap<string, SchedulerPostAnalytics> = new Map(),
   ): IReleaseGroup {
+    const targets = withoutHiddenYoutube(
+      allTargets,
+      (target) => target.platform,
+    );
+    if (allTargets.length > 0 && targets.length === 0) {
+      throw new YoutubeAppOnlyException();
+    }
     const releaseTargets = targets.map((target) =>
       this.toChannelTarget(target, group, analyticsByTarget.get(target.id)),
     );
@@ -328,7 +349,7 @@ export class PostGroupContractService {
       ),
       scheduledAt: this.toIso(releasePlacement(targets)),
       status,
-      statusTransitions: this.asTransitions(group.statusTransitions),
+      statusTransitions: readReleaseTransitions(group.statusTransitions),
       targetSummary: summarizeReleaseTargets(targets),
       targets: releaseTargets,
       timezone: group.timezone,
@@ -378,7 +399,7 @@ export class PostGroupContractService {
     reason?: string,
   ): IScheduleStatusTransition[] {
     return [
-      ...this.asTransitions(raw),
+      ...readReleaseTransitions(raw),
       this.buildTransition(from, to, actorId, reason),
     ];
   }
@@ -580,10 +601,7 @@ export class PostGroupContractService {
     scheduledDate: string,
     index: number,
   ): ChannelTargetInput {
-    const caption = this.readTargetCaption(
-      target.description,
-      group.baseContent,
-    );
+    const caption = this.readPostCaption(group, target);
     const settings = this.asRecord(target.targetSettings);
     const attachments = this.asReleaseAttachments(
       target.targetAttachments,
@@ -728,6 +746,8 @@ export class PostGroupContractService {
         target.targetReadiness,
       ),
       releaseId: group.id,
+      removedFromPlatformAt: this.toIso(target.removedFromPlatformAt),
+      analyticsFailureCount: target.analyticsFailureCount,
       retryCount: target.retryCount,
       scheduledAt: this.toIso(
         placedAtOrBeforePublish(target.scheduledDate, target.publishedAt),
@@ -796,6 +816,7 @@ export class PostGroupContractService {
       snapshot: {
         comments: exactAnalytics.totalComments,
         engagementRate: exactAnalytics.engagementRate,
+        impressions: exactAnalytics.impressions,
         likes: exactAnalytics.totalLikes,
         saves: exactAnalytics.totalSaves,
         shares: exactAnalytics.totalShares,
@@ -954,24 +975,6 @@ export class PostGroupContractService {
       value !== null &&
       typeof (value as Record<string, unknown>).body === 'string' &&
       typeof (value as Record<string, unknown>).kind === 'string'
-    );
-  }
-
-  private asTransitions(value: Prisma.JsonValue): IScheduleStatusTransition[] {
-    if (!Array.isArray(value)) {
-      return [];
-    }
-    return value
-      .filter((item) => this.isTransition(item))
-      .map((item) => item as unknown as IScheduleStatusTransition);
-  }
-
-  private isTransition(value: unknown): value is IScheduleStatusTransition {
-    return (
-      typeof value === 'object' &&
-      value !== null &&
-      typeof (value as Record<string, unknown>).to === 'string' &&
-      typeof (value as Record<string, unknown>).at === 'string'
     );
   }
 

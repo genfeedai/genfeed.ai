@@ -19,6 +19,20 @@ describe('platform seed catalog', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
+  it('gives every template a readable name, never a raw id', () => {
+    const rawNames = allTemplates
+      .map((template) => template.name)
+      .filter((name) => /[a-z]-[a-z]|\b[a-z]+\.[a-z]|\s[a-z]+$/.test(name));
+    expect(rawNames).toEqual([]);
+  });
+
+  it('describes each content learning template on its own terms', () => {
+    const descriptions = CONTENT_LEARNING_WORKFLOW_TEMPLATES.map(
+      (template) => template.description,
+    );
+    expect(new Set(descriptions).size).toBe(descriptions.length);
+  });
+
   it('resolves every scheduled template and nothing else', () => {
     expect(scheduledTemplates.length).toBeGreaterThan(0);
     for (const template of scheduledTemplates) {

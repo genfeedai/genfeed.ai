@@ -118,7 +118,6 @@ function FieldActions({ actions }: { actions?: ControlAction[] }) {
           key={action.id}
           onClick={action.onSelect}
           size={ButtonSize.SM}
-          textTransform="none"
           tooltip={action.disabledReason}
           variant={
             action.isPrimary ? ButtonVariant.DEFAULT : ButtonVariant.SECONDARY

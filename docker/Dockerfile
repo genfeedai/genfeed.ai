@@ -99,9 +99,20 @@ RUN python3 -m venv /opt/yt-dlp \
         /opt/yt-dlp/lib/python3*/site-packages/yt_dlp/extractor/__pycache__/shahid.*.pyc \
     && ln -s /opt/yt-dlp/bin/yt-dlp /usr/local/bin/yt-dlp \
     && rm /tmp/yt-dlp.requirements.txt
+
+# The label-lock compositor (apps/server/files/label-lock): the files service
+# runs it to paint label artwork over the product in a generated video. NumPy
+# and OpenCV are pinned with their hashes in docker/label-lock.requirements.txt.
+COPY docker/label-lock.requirements.txt /tmp/label-lock.requirements.txt
+COPY apps/server/files/label-lock/label_lock.py /opt/label-lock/label_lock.py
+RUN python3 -m venv /opt/label-lock \
+    && /opt/label-lock/bin/pip install --no-cache-dir --require-hashes --only-binary=:all: -r /tmp/label-lock.requirements.txt \
+    && printf '#!/bin/sh\nexec /opt/label-lock/bin/python -I /opt/label-lock/label_lock.py "$@"\n' > /usr/local/bin/label-lock \
+    && chmod 755 /usr/local/bin/label-lock \
+    && rm /tmp/label-lock.requirements.txt
 USER bun
 COPY --chown=bun:bun --from=files-pruned /app/out/json/ .
-RUN yt-dlp --version && ffmpeg -version > /dev/null
+RUN yt-dlp --version && ffmpeg -version > /dev/null && label-lock --self-test > /dev/null
 RUN bun install --frozen-lockfile
 RUN bun -e "import { ensureBrowser } from '@remotion/renderer'; await ensureBrowser();"
 COPY --chown=bun:bun --from=files-pruned /app/out/full/ .

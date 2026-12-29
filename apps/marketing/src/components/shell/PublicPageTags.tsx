@@ -1,6 +1,6 @@
 'use client';
 
-import { hasPrivatePath } from '@website-src/analytics/private-path';
+import { hasPrivatePath } from '@genfeedai/helpers/security/private-path.helper';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 

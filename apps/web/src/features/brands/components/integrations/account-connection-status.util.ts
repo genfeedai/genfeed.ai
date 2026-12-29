@@ -5,20 +5,17 @@ import {
 } from '@genfeedai/contracts';
 import { getCurrentSocialWarmupBlueprint } from '@genfeedai/contracts/api-types/contracts/social-warmup-blueprint.contract';
 import type { AccountHealthSummary } from '@genfeedai/contracts/interfaces';
+import { isAdsOnlyConnection } from '@genfeedai/helpers';
 import type { BrandDetailSocialConnection } from '@genfeedai/props/pages/brand-detail.props';
 import type { ConnectedAccountData } from '@genfeedai/props/ui/display/connected-account.props';
 import {
+  type AccountConnectionStatusInput,
   getAccountConnectionStatus,
   isAccessTokenExpired,
 } from '@ui/modals/brands/brand/ModalBrand.types';
 
-// Re-exported from ModalBrand.types.ts, where the derivation actually
-// lives: `packages/hooks` needs the same status logic as this pages-layer
-// package (for use-brand-detail.ts's connectedPlatformsCount), and reaches
-// `packages/ui` via the same alias it already used for
-// `buildSocialConnections` — so the pure functions live there instead of
-// here. Every existing pages-layer import of this file keeps working
-// unchanged.
+// Re-exported from ModalBrand.types.ts, where the derivation lives beside
+// `buildSocialConnections`.
 export { getAccountConnectionStatus, isAccessTokenExpired };
 
 /** Maps every `AccountHealthSummary['state']` to its translation key — the
@@ -50,12 +47,15 @@ export const RECONNECT_REASON_MESSAGE_KEYS = {
  * account that is connected.
  */
 export function getReconnectReason(
-  connection: Pick<
-    BrandDetailSocialConnection,
-    'accountHealth' | 'accessTokenExpiry' | 'externalId' | 'isConnected'
-  >,
+  connection: AccountConnectionStatusInput,
 ): ReconnectReason | undefined {
-  if (!connection.externalId) {
+  if (getAccountConnectionStatus(connection) !== 'needsReconnect') {
+    return undefined;
+  }
+  if (
+    !connection.externalId &&
+    !isAdsOnlyConnection({ ...connection, externalName: connection.name })
+  ) {
     return 'noIdentity';
   }
   if (connection.accountHealth?.reconnect?.isAvailable)

@@ -25,20 +25,17 @@ export default function TrendDetailHeader({ trend }: TrendDetailHeaderProps) {
           size={ComponentSize.LG}
         />
       )}
-      <div>
-        <MetaLine
-          as="div"
-          className="flex items-center gap-2"
-          items={[
-            <Text key="platform" variant="eyebrow" color="inherit">
-              {platformConfig?.label || trend.platform}
-            </Text>,
-            <span key="topic">{translate('trendingTopic')}</span>,
-          ]}
-          size="sm"
-        />
-        <h2 className="text-2xl font-semibold">{trend.topic}</h2>
-      </div>
+      <MetaLine
+        as="div"
+        className="flex items-center gap-2"
+        items={[
+          <Text key="platform" variant="eyebrow" color="inherit">
+            {platformConfig?.label || trend.platform}
+          </Text>,
+          <span key="topic">{translate('trendingTopic')}</span>,
+        ]}
+        size="sm"
+      />
     </div>
   );
 }

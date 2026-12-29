@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
 import { MCP_ACTION_ORIGIN_PROOF_HEADER, Platform } from '@genfeedai/contracts';
 import {
   UNATTRIBUTED_FORWARDED_HEADER,
@@ -11,6 +12,7 @@ import { HttpService } from '@nestjs/axios';
 import { Test, TestingModule } from '@nestjs/testing';
 import axios, { type AxiosInstance } from 'axios';
 import type { Mock } from 'vitest';
+import { MediaClient } from './client/media.client';
 
 describe('ClientService (MCP)', () => {
   let service: ClientService;
@@ -131,51 +133,19 @@ describe('ClientService (MCP)', () => {
 
   // ==================== VIDEO TESTS ====================
 
-  describe('createVideo', () => {
-    it('should create video with valid parameters', async () => {
-      const params = {
-        description: 'Test video description',
-        duration: 30,
-        title: 'Test Video',
-      };
-
-      const mockResponse = {
-        data: {
-          data: {
-            attributes: { status: 'processing' },
-            id: 'video-123',
-          },
-        },
-      };
-
-      (mockAxiosInstance.post as Mock).mockResolvedValue(mockResponse);
-
-      const result = await service.createVideo(params);
-
-      expect(mockAxiosInstance.post).toHaveBeenCalledWith(
-        '/videos',
-        expect.objectContaining({
-          data: expect.objectContaining({ type: 'videos' }),
-        }),
+  it('leaves video generation to the validated generation action', () => {
+    expect(service).not.toHaveProperty('createVideo');
+    expect(MediaClient.prototype).not.toHaveProperty('createVideo');
+    // Keep a single contract for video creation, including type-only clients.
+    const interfaces = new URL('../shared/interfaces/', import.meta.url);
+    for (const file of readdirSync(interfaces).filter((name) =>
+      name.endsWith('.interface.ts'),
+    )) {
+      expect(readFileSync(new URL(file, interfaces), 'utf8'), file).not.toMatch(
+        /export interface VideoCreationParams\b/,
       );
-      expect(result.id).toBe('video-123');
-      expect(result.status).toBe('processing');
-    });
-
-    it('should handle video creation error', async () => {
-      const params = { description: 'Test', title: 'Test' };
-      (mockAxiosInstance.post as Mock).mockRejectedValue({
-        message: 'API Error',
-        response: { data: { errors: [{ detail: 'Failed to create video' }] } },
-      });
-
-      await expect(service.createVideo(params)).rejects.toThrow(
-        'Failed to create video',
-      );
-    });
+    }
   });
-
-  // ==================== ARTICLE TESTS ====================
 
   describe('searchArticles', () => {
     it('should search articles by query', async () => {
@@ -674,28 +644,45 @@ describe('ClientService (MCP)', () => {
     });
   });
 
-  describe('getCredits', () => {
-    it('should return credits usage', async () => {
-      const mockResponse = {
-        data: {
-          data: {
-            attributes: {
-              available: 500,
-              breakdown: { articles: 10, images: 20, videos: 5 },
-              total: 1000,
-              used: 500,
-            },
-          },
-        },
+  describe('client log privacy', () => {
+    it('sends workflow parameters but logs only their keys', async () => {
+      const params = {
+        description: 'private-workflow-description',
+        name: 'private-workflow-name',
+        templateId: 'private-template-id',
       };
+      (mockAxiosInstance.post as Mock).mockResolvedValueOnce({ data: {} });
+      await service.createWorkflow(params);
+      expect(mockAxiosInstance.post).toHaveBeenCalledWith(
+        '/workflows',
+        expect.objectContaining({
+          data: expect.objectContaining({
+            attributes: expect.objectContaining(params),
+          }),
+        }),
+      );
+      expect(mockLoggerService.debug.mock.calls).toEqual([
+        [
+          expect.stringMatching(/creating workflow/i),
+          { argumentKeys: Object.keys(params) },
+        ],
+      ]);
+    });
 
-      (mockAxiosInstance.get as Mock).mockResolvedValue(mockResponse);
+    it('keeps sensitive ad writes out of debug logs', async () => {
+      (mockAxiosInstance.post as Mock).mockResolvedValueOnce({ data: {} });
+      await service.ads.createMetaDraft({ title: 'private-title' });
+      expect(mockLoggerService.debug.mock.calls).toEqual([]);
+    });
 
-      const result = await service.getCredits();
-
-      expect(mockAxiosInstance.get).toHaveBeenCalledWith('/credits/usage');
-      expect(result.available).toBe(500);
-      expect(result.breakdown.videos).toBe(5);
+    it('keeps domain clients behind the shared logger', () => {
+      const clients = new URL('./client/', import.meta.url);
+      for (const file of readdirSync(clients).filter((name) =>
+        name.endsWith('.client.ts'),
+      )) {
+        const source = readFileSync(new URL(file, clients), 'utf8');
+        expect(source, file).not.toMatch(/\b(?:logger|console)\s*\./);
+      }
     });
   });
 
@@ -1128,6 +1115,7 @@ describe('ClientService (MCP)', () => {
     const summary = {
       category: 'generation',
       description: 'Create a video between a starting and an ending image',
+      effect: 'internal',
       estimate: { credits: 48, status: 'quoted', unpricedNodeIds: [] },
       inputs: [
         {
@@ -1159,9 +1147,13 @@ describe('ClientService (MCP)', () => {
         {
           category: 'generation',
           description: 'Create a video between a starting and an ending image',
+          effect: 'internal',
           estimate: { credits: 48, status: 'quoted', unpricedNodeIds: [] },
           id: 'image-to-video',
           inputs: summary.inputs,
+          // An answer without the fields is never understated.
+          isDestructive: true,
+          isOpenWorld: true,
           name: 'Image to Video',
           outputs: ['video'],
           variations: 1,
@@ -1563,8 +1555,8 @@ describe('ClientService (MCP)', () => {
         new Error('Network error'),
       );
 
-      await expect(service.getCredits()).rejects.toThrow(
-        'Failed to get credits usage',
+      await expect(service.listPresets()).rejects.toThrow(
+        'Failed to list presets',
       );
       expect(loggerService.error).toHaveBeenCalled();
     });
@@ -1577,9 +1569,9 @@ describe('ClientService (MCP)', () => {
         },
       });
 
-      await expect(
-        service.createVideo({ description: 'Test', title: 'Test' }),
-      ).rejects.toThrow('Specific error message');
+      await expect(service.createImage({ prompt: 'Test' })).rejects.toThrow(
+        'Specific error message',
+      );
     });
   });
 });

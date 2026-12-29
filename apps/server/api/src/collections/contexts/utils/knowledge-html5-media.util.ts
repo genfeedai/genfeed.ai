@@ -1,5 +1,6 @@
+import { loadMarkup } from '@api/shared/utils/load-markup/load-markup.util';
 import { KnowledgeSourceKind } from '@genfeedai/contracts';
-import * as cheerio from 'cheerio';
+import type * as cheerio from 'cheerio';
 
 const NOAI_DIRECTIVE_PATTERN = /\bnoai\b/;
 const NOINDEX_DIRECTIVE_PATTERN = /\bnoindex\b/;
@@ -50,7 +51,7 @@ function resolveAgainst(
 }
 
 function isProhibitedRobots(html: string): boolean {
-  const $ = cheerio.load(html);
+  const $ = loadMarkup(html);
   const robots = $('meta[name="robots"], meta[name="googlebot"]')
     .map((_, element) => $(element).attr('content') ?? '')
     .get()
@@ -139,7 +140,7 @@ export function discoverHtml5Media(input: {
       reason: 'The page prohibits automated indexing',
     };
   }
-  const $ = cheerio.load(input.html);
+  const $ = loadMarkup(input.html);
   const selector = input.kind === KnowledgeSourceKind.AUDIO ? 'audio' : 'video';
   const elements = $(selector).toArray();
   if (elements.length === 0) {

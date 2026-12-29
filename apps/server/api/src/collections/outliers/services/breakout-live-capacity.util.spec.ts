@@ -8,6 +8,8 @@ import type { BreakoutLiveCapacityInput } from '@genfeedai/contracts/interfaces'
 import type { Prisma } from '@genfeedai/prisma';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.unmock('@genfeedai/prisma');
+
 vi.mock(
   '@api/collections/outliers/services/breakout-monthly-usage.util',
   () => ({
@@ -28,10 +30,7 @@ function fixture() {
   const strategy = {
     config: {
       dailyCreditBudget: 100,
-      dailyCreditsUsed: 5,
       weeklyCreditBudget: 300,
-      creditsUsedThisWeek: 10,
-      monthToDateCreditsUsed: 20,
       postsPerWeek: 7,
       publishingCeilingPerWeek: 10,
       readyDraftReserve: 3,
@@ -63,7 +62,16 @@ function fixture() {
     { generationKey: 'generation-1' },
     { generationKey: 'generation-2' },
   ]);
+  // The strategy's settled spend, and what runs in progress still hold.
+  const ledger = {
+    daySpent: 5,
+    monthSpent: 20,
+    reserved: 0,
+    strategyId: input.strategyId,
+    weekSpent: 10,
+  };
   const tx = {
+    $queryRaw: vi.fn(async () => [ledger]),
     agentStrategy: { findFirst: findStrategy },
     credential: { findFirst: vi.fn(async () => ({ id: input.credentialId })) },
     brand: { findFirst: vi.fn(async () => ({ id: input.brandId })) },
@@ -82,6 +90,7 @@ function fixture() {
   } as unknown as Prisma.TransactionClient;
   return {
     tx,
+    ledger,
     strategy,
     wallet,
     findWallet,
@@ -119,7 +128,7 @@ describe('read-only live breakout capacity evidence', () => {
       }),
     );
   });
-  it('subtracts actual daily and weekly spend plus active holds using the scheduler UTC boundaries', async () => {
+  it("subtracts daily spend over the strategy's own day and weekly spend over the UTC week, plus active holds", async () => {
     const h = fixture();
     vi.mocked(readBreakoutCreditUsage).mockImplementation(
       async (_tx, snapshot) => ({
@@ -139,8 +148,8 @@ describe('read-only live breakout capacity evidence', () => {
     expect(readBreakoutCreditUsage).toHaveBeenCalledWith(
       h.tx,
       expect.objectContaining({
-        periodStartMs: Date.parse('2026-10-15T00:00:00Z'),
-        periodEndMs: Date.parse('2026-10-16T00:00:00Z'),
+        periodStartMs: Date.parse('2026-10-14T22:00:00Z'),
+        periodEndMs: Date.parse('2026-10-15T22:00:00Z'),
         storedUsed: 5,
       }),
     );
@@ -152,6 +161,23 @@ describe('read-only live breakout capacity evidence', () => {
         storedUsed: 10,
       }),
     );
+  });
+  it('leaves a response only what the rest of the agent has neither spent nor reserved', async () => {
+    const h = fixture();
+    Object.assign(h.ledger, {
+      daySpent: 30,
+      monthSpent: 60,
+      reserved: 40,
+      weekSpent: 50,
+    });
+
+    expect(await readBreakoutLiveCapacity(h.tx, input)).toMatchObject({
+      budget: {
+        remainingDailyCredits: 30,
+        remainingMonthlyCredits: 400,
+        remainingWeeklyCredits: 210,
+      },
+    });
   });
   it('subtracts actual monthly spend plus active holds from configured platform/format sub-budgets', async () => {
     const h = fixture();
@@ -430,7 +456,7 @@ describe('read-only live breakout capacity evidence', () => {
   });
   it('preserves ordinary budget pacing rather than borrowing a trend reserve', async () => {
     const h = fixture();
-    h.strategy.config.monthToDateCreditsUsed = 400;
+    h.ledger.monthSpent = 400;
     expect(await readBreakoutLiveCapacity(h.tx, input)).toMatchObject({
       budget: { remainingMonthlyCredits: 100, remainingPacingCredits: 0 },
     });

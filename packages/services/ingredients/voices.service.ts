@@ -42,7 +42,7 @@ export interface GenerateVoiceParams {
   model?: string;
   /** Auto routing priority; ignored when `model` is set. */
   prioritize?: RouterPriority;
-  /** Speech speed multiplier, 0.5-2.0. */
+  /** Speech speed multiplier. The range depends on the model. */
   speed?: number;
   text: string;
   /** The voice's id in its own provider's catalog. */
@@ -166,6 +166,16 @@ export class VoicesService extends IngredientsService<Voice> {
         .post<JsonApiResponseDocument>('/elevenlabs/account/import', {
           externalVoiceId,
         })
+        .then((res) => this.mapOne(res.data)),
+    );
+  }
+
+  /** Lets every brand of the organization use an imported voice. */
+  async shareImportedVoice(id: string): Promise<Voice> {
+    return this.executeWithErrorHandling(
+      `POST /voices/imported/${id}/share`,
+      this.instance
+        .post<JsonApiResponseDocument>(`/imported/${id}/share`)
         .then((res) => this.mapOne(res.data)),
     );
   }

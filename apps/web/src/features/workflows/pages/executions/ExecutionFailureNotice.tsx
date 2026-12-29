@@ -9,7 +9,7 @@ export default function ExecutionFailureNotice({
   message,
   stepName,
 }: ExecutionFailureNoticeProps) {
-  const translate = useTranslations('common.automation.workflows.runDetail');
+  const translate = useTranslations('pages.automation.workflows.runDetail');
   // Resumable without a failed step: the steps are done, so a resume only
   // checks what they saved.
   const resumableKey = stepName ? 'stepsFinishedResumable' : 'stepsVerifiable';

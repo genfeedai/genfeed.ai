@@ -41,7 +41,7 @@ export default function SkillDetailPanel({
   skillDraft,
   versions,
 }: SkillDetailPanelProps) {
-  const translate = useTranslations('common.settings.skills');
+  const translate = useTranslations('pages.settings.skills');
   const isAgentAvailable = useIsAppAvailable('agent');
   const isDesktopClient = useIsDesktopClient();
   const isDesktopSkill =

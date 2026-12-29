@@ -54,6 +54,11 @@ export interface AgentGenerationInput {
    */
   onPlaceholderCreated?: GenerationPlaceholderCreatedCallback;
   principal: AgentGenerationPrincipal;
+  /**
+   * The conversation an avatar video belongs to. What was picked there applies
+   * when the body names no model.
+   */
+  threadId?: string;
 }
 
 export interface AgentGenerationResourceInput extends AgentGenerationInput {
@@ -107,6 +112,8 @@ export const AGENT_VIDEO_UPSCALE_GATEWAY = Symbol(
 );
 
 export interface AgentVideoUpscaleQuoteInput {
+  /** Brands the calling API key may reach. Omitted: no key limit. */
+  allowedBrandIds?: string[];
   /** Omitted: the default video-upscale model, as the charge picks it. */
   model?: string;
   organizationId: string;

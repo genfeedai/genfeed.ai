@@ -819,6 +819,7 @@ export const MODEL_OUTPUT_CAPABILITIES: Record<string, ModelOutputCapability> =
       isBatchSupported: false,
       maxOutputs: 4,
       maxReferences: 2,
+      requiresFirstFrame: true,
     },
 
     [MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V1_6_PRO]: {
@@ -846,6 +847,7 @@ export const MODEL_OUTPUT_CAPABILITIES: Record<string, ModelOutputCapability> =
       isBatchSupported: false,
       maxOutputs: 4,
       maxReferences: 1,
+      requiresFirstFrame: true,
     },
     [MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V2_1_MASTER]: {
       aspectRatios: ASPECT_RATIOS.KLING,
@@ -1944,6 +1946,25 @@ export const MODEL_OUTPUT_CAPABILITIES: Record<string, ModelOutputCapability> =
       defaultAspectRatio: '16:9',
       defaultDuration: 5,
       durations: [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+      hasDurationEditing: true,
+      hasResolutionOptions: true,
+      hasSpeech: true,
+      hasVideoReferences: true,
+      isBatchSupported: false,
+      maxOutputs: 1,
+      maxReferences: 9,
+      maxVideoReferences: 3,
+    },
+    /**
+     * Seedance 2.0 Mini through fal, the reference endpoint: up to nine images
+     * and three clips, at least one of either. 480p and 720p, native audio.
+     */
+    [MODEL_KEYS.FAL_BYTEDANCE_SEEDANCE_2_0_MINI]: {
+      aspectRatios: ASPECT_RATIOS.SEEDANCE,
+      category: ModelCategory.VIDEO,
+      defaultAspectRatio: '16:9',
+      defaultDuration: 5,
+      durations: Array.from({ length: 12 }, (_, index) => index + 4),
       hasDurationEditing: true,
       hasResolutionOptions: true,
       hasSpeech: true,

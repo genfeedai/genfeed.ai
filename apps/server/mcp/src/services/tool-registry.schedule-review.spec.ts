@@ -1,4 +1,8 @@
-import { McpApprovalStatus } from '@genfeedai/contracts';
+import {
+  McpApprovalStatus,
+  YOUTUBE_APP_ONLY_ERROR_CODE,
+  YOUTUBE_APP_ONLY_MESSAGE,
+} from '@genfeedai/contracts';
 import {
   type IScheduledReleaseBatchPost,
   MCP_APPROVAL_EXCLUDED_INDEXES_ARGUMENT,
@@ -714,5 +718,109 @@ describe('ToolRegistryService — scheduling review card (#13003)', () => {
       expect(JSON.stringify(result)).toContain('Do not create another release');
       expect(approvals.size).toBe(0);
     });
+  });
+});
+
+describe('ToolRegistryService — YouTube is available only in the Genfeed app', () => {
+  const youtubeRelease = {
+    ...videoRelease,
+    targets: [{ credentialId: 'credential-yt', platform: 'youtube' }],
+    title: 'Launch on YouTube',
+  };
+  const appOnlyRefusal = () =>
+    new McpUpstreamError(YOUTUBE_APP_ONLY_MESSAGE, {
+      body: {
+        code: YOUTUBE_APP_ONLY_ERROR_CODE,
+        detail: YOUTUBE_APP_ONLY_MESSAGE,
+      },
+      status: 403,
+    });
+
+  it('refuses a YouTube release clearly, points to the app and queues nothing', async () => {
+    const { approvals, client, registry } = build(proofs());
+    client.createApproval.mockRejectedValue(appOnlyRefusal());
+
+    const result = await schedule(registry, {
+      confirmed: true,
+      release: youtubeRelease,
+    });
+
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent).toMatchObject({
+      code: 'unavailable_in_connector',
+      message: YOUTUBE_APP_ONLY_MESSAGE,
+    });
+    expect(JSON.stringify(result.content)).toContain(
+      'YouTube is available only in the Genfeed app',
+    );
+    expect(approvals.size).toBe(0);
+    expect(client.createScheduledRelease).not.toHaveBeenCalled();
+    expect(client.runYoutubeApproved).not.toHaveBeenCalled();
+  });
+
+  it('does not queue a release-id call the API refused for YouTube', async () => {
+    const { approvals, client, registry } = build();
+    client.createScheduledRelease.mockRejectedValue(appOnlyRefusal());
+
+    const result = await schedule(registry, {
+      confirmed: true,
+      release: linkedinRelease,
+    });
+
+    expect(result.structuredContent?.code).toBe('unavailable_in_connector');
+    expect(approvals.size).toBe(0);
+  });
+
+  it('keeps the review card and Approve & schedule for every other network in a mixed batch', async () => {
+    const { client, registry } = build(proofs());
+    client.scheduler.validateScheduledReleaseBatch.mockResolvedValue([
+      { index: 1, message: YOUTUBE_APP_ONLY_MESSAGE },
+    ]);
+    const batch = {
+      releases: [linkedinRelease, youtubeRelease, videoRelease],
+    };
+
+    const card = await schedule(registry, batch);
+
+    expect(card.structuredContent).toMatchObject({
+      canApproveInCard: true,
+      code: 'approval_pending',
+      invalidReleases: [{ index: 1, message: YOUTUBE_APP_ONLY_MESSAGE }],
+      scheduleReview: { isBatch: true },
+    });
+    expect(
+      card.structuredContent?.scheduleReview?.details.flatMap(
+        (detail) => detail.channels,
+      ),
+    ).toEqual(['linkedin', 'instagram']);
+    expect(client.createApproval.mock.calls[0][1]).toMatchObject({
+      releases: [linkedinRelease, videoRelease],
+    });
+
+    const approved = await answer(registry, card, 'approve');
+
+    expect(approved.isError).toBeFalsy();
+    expect(client.scheduler.createScheduledReleaseBatch).toHaveBeenCalledTimes(
+      1,
+    );
+    expect(
+      client.scheduler.createScheduledReleaseBatch.mock.calls[0][0],
+    ).toEqual([linkedinRelease, videoRelease]);
+  });
+
+  it('refuses a batch whose only release goes to YouTube, with the app-only reason', async () => {
+    const { approvals, client, registry } = build(proofs());
+    client.scheduler.validateScheduledReleaseBatch.mockResolvedValue([
+      { index: 0, message: YOUTUBE_APP_ONLY_MESSAGE },
+    ]);
+
+    const result = await schedule(registry, { releases: [youtubeRelease] });
+
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result.structuredContent)).toContain(
+      YOUTUBE_APP_ONLY_MESSAGE,
+    );
+    expect(approvals.size).toBe(0);
+    expect(client.scheduler.createScheduledReleaseBatch).not.toHaveBeenCalled();
   });
 });

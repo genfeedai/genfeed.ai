@@ -30,6 +30,7 @@ function FocusedThumbnail({
   isSelected,
   onSelect,
 }: StudioPlaygroundFocusedThumbnailProps) {
+  const untitledLabel = useTranslations('ui.assetLabel')('untitled');
   const preview = useAuthorizedMediaPreview(job.ingredient ?? null);
   const src = preview
     ? preview.state === 'READY'
@@ -38,7 +39,7 @@ function FocusedThumbnail({
         : job.ingredient?.thumbnailUrl
       : null
     : job.ingredient?.thumbnailUrl;
-  const label = studioAssetAccessibleLabel(job);
+  const label = studioAssetAccessibleLabel(job, untitledLabel);
   return (
     <Button
       ariaLabel={label}
@@ -68,6 +69,7 @@ export default function StudioPlaygroundFocusedPreview({
   onClose,
   onSelect,
 }: StudioPlaygroundFocusedPreviewProps) {
+  const untitledLabel = useTranslations('ui.assetLabel')('untitled');
   const translate = useTranslations('pages.studioPlayground.focusedPreview');
   const { brandId } = useBrand();
   const { orgId } = useAuthIdentity();
@@ -105,45 +107,46 @@ export default function StudioPlaygroundFocusedPreview({
             event.preventDefault();
         }}
       >
-        <DialogHeader className="flex-row items-center gap-3 py-3 pr-3 pl-6">
+        <DialogHeader className="flex-row items-center gap-3 py-3 pr-3 pl-6 text-left">
           <DialogTitle className="min-w-0 flex-1 truncate">
             {translate('title')}
           </DialogTitle>
           <DialogDescription className="sr-only">
-            {studioAssetAccessibleLabel(job)}
+            {studioAssetAccessibleLabel(job, untitledLabel)}
           </DialogDescription>
-          <div className="flex items-center gap-1">
-            {isJobInScope ? (
-              <>
-                <Button
-                  ariaLabel={translate('previous')}
-                  icon={<ChevronLeft className="size-4" />}
-                  isDisabled={index <= 0}
-                  onClick={() => {
-                    const previous = navigation[index - 1];
-                    if (previous) onSelect(previous);
-                  }}
-                  size={ButtonSize.ICON}
-                  variant={ButtonVariant.GHOST}
-                  withWrapper={false}
-                />
-                <Button
-                  ariaLabel={translate('next')}
-                  icon={<ChevronRight className="size-4" />}
-                  isDisabled={index < 0 || index >= navigation.length - 1}
-                  onClick={() => {
-                    const next = navigation[index + 1];
-                    if (next) onSelect(next);
-                  }}
-                  size={ButtonSize.ICON}
-                  variant={ButtonVariant.GHOST}
-                  withWrapper={false}
-                />
-              </>
-            ) : null}
-            <DialogHeaderClose />
-          </div>
+          <DialogHeaderClose />
         </DialogHeader>
+        {isJobInScope ? (
+          <div
+            className="flex shrink-0 items-center gap-1 px-6 pb-3"
+            data-testid="studio-focused-preview-toolbar"
+          >
+            <Button
+              ariaLabel={translate('previous')}
+              icon={<ChevronLeft className="size-4" />}
+              isDisabled={index <= 0}
+              onClick={() => {
+                const previous = navigation[index - 1];
+                if (previous) onSelect(previous);
+              }}
+              size={ButtonSize.ICON}
+              variant={ButtonVariant.GHOST}
+              withWrapper={false}
+            />
+            <Button
+              ariaLabel={translate('next')}
+              icon={<ChevronRight className="size-4" />}
+              isDisabled={index < 0 || index >= navigation.length - 1}
+              onClick={() => {
+                const next = navigation[index + 1];
+                if (next) onSelect(next);
+              }}
+              size={ButtonSize.ICON}
+              variant={ButtonVariant.GHOST}
+              withWrapper={false}
+            />
+          </div>
+        ) : null}
         <DialogBody className="flex flex-col gap-4 px-6 pb-6">
           {isJobInScope ? (
             <>

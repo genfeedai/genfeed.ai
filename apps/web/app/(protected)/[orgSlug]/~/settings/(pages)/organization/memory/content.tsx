@@ -13,11 +13,12 @@ import { formatDate } from '@helpers/formatting/date/date.helper';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useRefreshScope } from '@hooks/auth/use-refresh-scope/use-refresh-scope';
-import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import type { TableColumn } from '@props/ui/display/table.props';
 import { AgentMemoriesService } from '@services/automation/agent-memories.service';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
+import BuyerOnly from '@ui/billing/buyer-only/BuyerOnly';
 import { createSummaryRowSidebar } from '@ui/display/table/summary-row-sidebar';
 import AppTable from '@ui/display/table/Table';
 import TableDateCell from '@ui/display/table/TableDateCell';
@@ -25,7 +26,7 @@ import AutoPagination from '@ui/navigation/pagination/auto-pagination/AutoPagina
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
-import { Archive, Lock, Pencil, Sparkles, X } from 'lucide-react';
+import { Archive, Brain, Lock, Pencil, X } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -47,7 +48,8 @@ const MEMORY_SORT_KEYS = [
 ] as const;
 
 export default function SettingsOrganizationMemoryPage() {
-  const translate = useTranslations('common.settings.memory');
+  const translate = useTranslations('pages.settings.memory');
+  const translateTotal = useTranslations('ui.listTotals');
   const notificationsService = NotificationsService.getInstance();
   const userRole = useUserRole();
   const searchParams = useSearchParams();
@@ -55,7 +57,7 @@ export default function SettingsOrganizationMemoryPage() {
   const { sort, sortKey, sortDirection, onSortChange } = useTableSort({
     allowedKeys: MEMORY_SORT_KEYS,
   });
-  const { orgHref } = useOrgUrl();
+  const settingsHref = useSettingsHref();
   const { organizationId } = useBrand();
   const isBillingEnabled = hasOrganizationBillingHint();
   const canGovern =
@@ -245,7 +247,7 @@ export default function SettingsOrganizationMemoryPage() {
             {!entry.promotedSkillId ? (
               <>
                 <Button
-                  icon={<Sparkles className="size-3.5" />}
+                  icon={<Brain className="size-3.5" />}
                   isDisabled={pendingId === entry.id}
                   label={translate('actions.promote')}
                   onClick={() => void runAction(entry, 'promote')}
@@ -281,11 +283,13 @@ export default function SettingsOrganizationMemoryPage() {
       <EmptyState
         surface="card"
         actions={
-          <Button asChild variant={ButtonVariant.DEFAULT} withWrapper={false}>
-            <Link href={orgHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}>
-              {translate('actions.viewSubscription')}
-            </Link>
-          </Button>
+          <BuyerOnly>
+            <Button asChild variant={ButtonVariant.DEFAULT} withWrapper={false}>
+              <Link href={settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}>
+                {translate('actions.viewSubscription')}
+              </Link>
+            </Button>
+          </BuyerOnly>
         }
         icon={Lock}
         title={translate('billedTitle')}
@@ -295,7 +299,6 @@ export default function SettingsOrganizationMemoryPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="sr-only">{translate('heading')}</h1>
       <AppTable<OrgMemoryEntry>
         actions={
           canGovern
@@ -307,7 +310,7 @@ export default function SettingsOrganizationMemoryPage() {
                   tooltip: translate('actions.edit'),
                 },
                 {
-                  icon: <Sparkles />,
+                  icon: <Brain />,
                   isDisabled: (entry) =>
                     Boolean(entry.promotedSkillId) || pendingId === entry.id,
                   isVisible: (entry) => !entry.promotedSkillId,
@@ -362,11 +365,15 @@ export default function SettingsOrganizationMemoryPage() {
         }}
       />
       {entries && entries.length > 0 ? (
-        <AutoPagination
-          showTotal
-          totalLabel="memories"
-          totals={memoriesPage?.totals ?? EMPTY_PAGE_TOTALS}
-        />
+        <div className="mt-4">
+          <AutoPagination
+            showTotal
+            totalLabel={translateTotal('memories', {
+              count: memoriesPage?.totals.totalDocs ?? 0,
+            })}
+            totals={memoriesPage?.totals ?? EMPTY_PAGE_TOTALS}
+          />
+        </div>
       ) : null}
     </div>
   );

@@ -6,6 +6,7 @@ import { scopedWhere } from '@api/index';
 import { CacheService } from '@api/services/cache/cache.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BaseService } from '@api/shared/services/base/base.service';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import { Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -87,7 +88,7 @@ export class CustomersService extends BaseService<
     }
 
     for (const delayMs of ORGANIZATION_BILLING_LOCK_RETRY_DELAYS_MS) {
-      await new Promise((resolve) => setTimeout(resolve, delayMs));
+      await sleep(delayMs);
       provisioned = await this.organizationBillingCacheService.withLock(
         lockKey,
         provision,

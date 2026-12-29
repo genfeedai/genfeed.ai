@@ -1,3 +1,5 @@
+import { ProviderCreditAlerts } from '@api/services/integrations/_shared/provider-credit-alerts.service';
+import { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
 import type { OpenRouterChatCompletionParams } from '@api/services/integrations/openrouter/dto/openrouter.dto';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -6,6 +8,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AnthropicService } from './anthropic.service';
 
+let lastRefusal = 0;
+const outages = new Set<string>();
 const mockFinalMessage = vi.fn();
 const mockStream = vi.fn();
 
@@ -13,8 +17,8 @@ vi.mock('@anthropic-ai/sdk', () => {
   return {
     default: class Anthropic {
       messages = {
-        stream: (params: unknown) =>
-          mockStream(params) ?? {
+        stream: (params: unknown, options?: { signal?: AbortSignal }) =>
+          mockStream(params, options) ?? {
             finalMessage: () => mockFinalMessage(params),
           },
       };
@@ -125,6 +129,17 @@ describe('AnthropicService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AnthropicService,
+        {
+          provide: ProviderCreditReporter,
+          useValue: {
+            refused: (name: string) => outages.add(name),
+            recovered: (name: string, started?: number) => {
+              if (started === undefined || started > lastRefusal)
+                outages.delete(name);
+            },
+            llmFailure: ProviderCreditAlerts.prototype.llmFailure,
+          },
+        },
         { provide: ConfigService, useValue: configService },
         { provide: LoggerService, useValue: loggerService },
       ],
@@ -133,9 +148,56 @@ describe('AnthropicService', () => {
     service = module.get<AnthropicService>(AnthropicService);
   });
 
+  it('orders a completed message by submission time when another request fails mid-stream', async () => {
+    mockFinalMessage.mockImplementationOnce(async () => {
+      lastRefusal = Date.now();
+      outages.add('anthropic');
+      return mockAnthropicResponse;
+    });
+    try {
+      await service.chatCompletion(defaultParams);
+      expect(outages.has('anthropic')).toBe(true);
+    } finally {
+      lastRefusal = 0;
+      outages.clear();
+    }
+  });
+
+  it('only treats a low balance on the platform key as an outage', async () => {
+    outages.clear();
+    const refusal = Object.assign(new Error('Your credit balance is too low'), {
+      status: 400,
+    });
+    mockFinalMessage
+      .mockRejectedValueOnce(refusal)
+      .mockRejectedValueOnce(refusal);
+    await expect(
+      service.chatCompletion(defaultParams, 'own-key'),
+    ).rejects.toThrow();
+    expect(outages.size).toBe(0);
+    await expect(service.chatCompletion(defaultParams)).rejects.toThrow();
+    expect([...outages]).toEqual(['anthropic']);
+  });
+
   it('should be defined', () => {
     expect(service).toBeDefined();
   });
+
+  it.each(['chatCompletion', 'streamChatCompletionAggregated'] as const)(
+    'passes Stop to the SDK for %s',
+    async (method) => {
+      const { signal } = new AbortController();
+      mockStream.mockImplementationOnce(() => {
+        throw new Error('test transport');
+      });
+      await expect(
+        service[method]({ ...defaultParams, signal }),
+      ).rejects.toThrow('test transport');
+      const [body, options] = mockStream.mock.calls[0];
+      expect(options.signal).toBe(signal);
+      expect(body).not.toHaveProperty('signal');
+    },
+  );
 
   describe('chatCompletion', () => {
     it('should return a converted response on success', async () => {
@@ -583,6 +645,7 @@ describe('AnthropicService', () => {
           system: [expect.objectContaining({ text: 'System prompt' })],
           tools: [expect.objectContaining({ name: 'lookup' })],
         }),
+        { signal: undefined },
       );
       expect(mockStream.mock.calls[0]?.[0]).not.toHaveProperty('temperature');
       expect(mockStream.mock.calls[0]?.[0].messages).toHaveLength(3);
@@ -652,6 +715,7 @@ describe('AnthropicService', () => {
           system: [expect.objectContaining({ text: 'System prompt' })],
           tools: [expect.objectContaining({ name: 'lookup' })],
         }),
+        undefined,
       );
       expect(mockStream.mock.calls[0]?.[0]).not.toHaveProperty('temperature');
       expect(mockStream.mock.calls[0]?.[0].messages).toHaveLength(3);

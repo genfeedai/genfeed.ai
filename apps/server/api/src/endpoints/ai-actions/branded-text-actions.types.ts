@@ -16,6 +16,8 @@ export interface TextActionRequestV1 {
   brandId: string;
   /** Whose own default model applies. Left out for scheduled work. */
   defaultsUserId?: string;
+  /** The model picked for this work; it comes ahead of every saved default. */
+  pickedModel?: string;
   mode: TextActionMode;
   platform: string;
   /** Caller-owned UUID: a repeat returns the first result and is never charged again. */
@@ -28,6 +30,8 @@ export interface ReplyVariantsRequestV1 {
   brandId: string;
   /** Whose own default model applies. Left out for scheduled work. */
   defaultsUserId?: string;
+  /** The model picked for this work; it comes ahead of every saved default. */
+  pickedModel?: string;
   platform: string;
   postAuthor?: string;
   postContent: string;
@@ -77,12 +81,22 @@ export type ReplyVariantsOutcomeV1 =
     }
   | TextActionFailureV1;
 
+/** The content agent and run a generated draft belongs to. */
+interface AgentRunRefV1 {
+  strategyId: string;
+  workflowExecutionId: string;
+}
+
 export interface SocialContentRequestV1 {
   actor: BrandAccessActor;
+  /** Set when a content agent writes the post, so it counts for its limits. */
+  agentRun?: AgentRunRefV1;
   additionalContext?: string[];
   brandId: string;
   /** Whose own default model applies. Left out for scheduled work. */
   defaultsUserId?: string;
+  /** The model picked for this work; it comes ahead of every saved default. */
+  pickedModel?: string;
   /** True for one multi-post thread; false for stand-alone posts. */
   isThread: boolean;
   knowledgeSourceIds?: string[];
@@ -100,6 +114,8 @@ export interface ThreadRepliesRequestV1 {
   brandId: string;
   /** Whose own default model applies. Left out for scheduled work. */
   defaultsUserId?: string;
+  /** The model picked for this work; it comes ahead of every saved default. */
+  pickedModel?: string;
   /** Total posts in the thread including the original. */
   count: number;
   /** The text of the post that starts the thread. */
@@ -133,9 +149,13 @@ export type BrandedPostsOutcomeV1 =
 /** One branded text generation, whatever the action: the prompt, the gate and the artifact label. */
 export interface BrandedTextRunSpecV1 {
   actor: BrandAccessActor;
+  /** Set when a content agent writes the draft. */
+  agentRun?: AgentRunRefV1;
   brandId: string;
   /** Whose own default model applies. Left out for scheduled work. */
   defaultsUserId?: string;
+  /** The model picked for this work; it comes ahead of every saved default. */
+  pickedModel?: string;
   /** `thread` saves each gate-normalized segment as its own linked post. */
   contentType: 'post' | 'reply' | 'thread';
   /** The gate on the provider answer; its result is what the artifact saves. */

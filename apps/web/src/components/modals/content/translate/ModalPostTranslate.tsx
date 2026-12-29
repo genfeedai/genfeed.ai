@@ -2,7 +2,6 @@
 
 import { ButtonSize, ButtonVariant, ModalEnum } from '@genfeedai/contracts';
 import type { ContentLanguage } from '@genfeedai/contracts/api-types/contracts/content-language.contract';
-import { POST_TRANSLATION_CHARACTERS_PER_CREDIT } from '@genfeedai/contracts/constants/post-translation.constant';
 import { closeModal } from '@genfeedai/helpers/ui/modal/modal.helper';
 import type { ModalPostTranslateProps } from '@genfeedai/props/modals/modal-post-translate.props';
 import ContentLanguagePicker from '@ui/content/language-picker/ContentLanguagePicker';
@@ -87,12 +86,7 @@ export default function ModalPostTranslate({
           />
         </FormControl>
 
-        <p className="text-sm text-muted-foreground">
-          {translate('cost', {
-            characters: POST_TRANSLATION_CHARACTERS_PER_CREDIT,
-            credits: 1,
-          })}
-        </p>
+        <p className="text-sm text-muted-foreground">{translate('cost')}</p>
 
         <ModalActions>
           <Button

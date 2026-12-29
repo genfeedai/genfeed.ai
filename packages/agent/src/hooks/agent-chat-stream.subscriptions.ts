@@ -92,6 +92,8 @@ export type StreamSubscriptionDeps = {
     >,
   ) => void;
   pendingCompletionRef: MutableRefObject<{ threadId: string } | null>;
+  /** Reads the reply so far again after a part of it was missed. */
+  reloadLiveText: () => void;
   resetStreamState: () => void;
   setActiveRun: (
     runId: string | null,
@@ -115,6 +117,7 @@ export type StreamSubscriptionDeps = {
       status: 'completed' | 'failed' | 'cancelled';
     },
   ) => void;
+  syncStreamText: (part: { offset: number; text: string }) => boolean;
   subscribe: <T>(event: string, handler: (payload: T) => void) => () => void;
   touchCompletionWatchdog: () => void;
   transitionPhase: (event: AgentStreamPhaseEvent) => void;
@@ -287,8 +290,13 @@ export function attachAgentStreamSubscriptions(
         const payload = data as AgentStreamTokenPayload;
         deps.touchCompletionWatchdog();
         deps.markThreadRunning(payload.threadId);
-        if (deps.isThreadVisible(payload.threadId)) {
+        if (!deps.isThreadVisible(payload.threadId)) return;
+        if (payload.offset === undefined) {
           deps.appendStreamToken(payload.token);
+        } else if (
+          !deps.syncStreamText({ offset: payload.offset, text: payload.token })
+        ) {
+          deps.reloadLiveText();
         }
       }),
     ),
@@ -517,7 +525,9 @@ export function attachAgentStreamSubscriptions(
                   ? 'failed'
                   : 'completed',
             });
-            deps.setCreditsRemaining(payload.creditsRemaining);
+            if (payload.creditsRemaining !== undefined) {
+              deps.setCreditsRemaining(payload.creditsRemaining);
+            }
             if (pendingInput) {
               deps.setPendingInputRequest(pendingInput);
               for (const event of retainedWork) deps.addWorkEvent(event);

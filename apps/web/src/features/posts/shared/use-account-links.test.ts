@@ -26,7 +26,7 @@ describe('useAccountLinks', () => {
 
     expect(result.current).toEqual({
       handleHref: 'https://x.com/GenfeedAI',
-      nameHref: '/acme/main/settings/profile',
+      nameHref: '/acme/main/agent?settings=brand%2Fprofile',
     });
   });
 
@@ -39,7 +39,9 @@ describe('useAccountLinks', () => {
       }),
     );
 
-    expect(result.current.nameHref).toBe('/acme/shop/settings/profile');
+    expect(result.current.nameHref).toBe(
+      '/acme/shop/agent?settings=brand%2Fprofile',
+    );
     expect(result.current.handleHref).toBe('https://www.instagram.com/studio');
   });
 

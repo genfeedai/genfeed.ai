@@ -1,6 +1,17 @@
 import { isMatchingSecret } from '@api/helpers/utils/secret-compare/secret-compare.util';
 import {
-  BotCommandType,
+  type BotTextCommand,
+  isBotTextCommand,
+  readBotCommandInput,
+  readBotTextCommand,
+} from '@api/services/bot-gateway/bot-text-command.util';
+import { telegramSenderLabel } from '@api/services/bot-gateway/telegram-sender-label.util';
+import type {
+  TelegramGroupStart,
+  TelegramUpdate,
+  TelegramUpdateMessage,
+} from '@api/services/bot-gateway/telegram-update.types';
+import {
   BotInteractionType,
   BotResponseType,
   CredentialPlatform,
@@ -8,6 +19,7 @@ import {
 import type {
   IBotMessage,
   IBotPlatformAdapter,
+  IBotReplyLink,
 } from '@genfeedai/contracts/interfaces';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -17,24 +29,7 @@ import { HttpService } from '@nestjs/axios';
 import { Injectable } from '@nestjs/common';
 import { firstValueFrom } from 'rxjs';
 
-const WHITESPACE_RUN_PATTERN = /\s+/;
-const LEADING_SLASH_PATTERN = /^\//;
-
-interface TelegramUpdate {
-  edited_message?: TelegramUpdateMessage;
-  message?: TelegramUpdateMessage;
-  update_id: number;
-}
-
-interface TelegramUpdateMessage {
-  chat?: {
-    id: number | string;
-  };
-  from?: {
-    id: number | string;
-  };
-  text?: string;
-}
+const LEADING_AT_SIGN_PATTERN = /^@/;
 
 @Traced()
 @Injectable()
@@ -42,6 +37,7 @@ export class TelegramBotAdapter implements IBotPlatformAdapter {
   private readonly constructorName: string = String(this.constructor.name);
   readonly platform = CredentialPlatform.TELEGRAM;
 
+  private readonly botUsername: string | undefined;
   private readonly telegramApiBaseUrl: string;
   private readonly webhookSecret: string | undefined;
 
@@ -54,6 +50,10 @@ export class TelegramBotAdapter implements IBotPlatformAdapter {
     this.telegramApiBaseUrl = botToken
       ? `https://api.telegram.org/bot${botToken}`
       : '';
+    this.botUsername = this.configService
+      .get('TELEGRAM_BOT_USERNAME')
+      ?.replace(LEADING_AT_SIGN_PATTERN, '')
+      .toLowerCase();
     this.webhookSecret = this.configService.get('TELEGRAM_WEBHOOK_SECRET');
   }
 
@@ -77,11 +77,55 @@ export class TelegramBotAdapter implements IBotPlatformAdapter {
 
   getInteractionType(body: unknown): BotInteractionType | null {
     const message = this.getCommandMessage(body);
-    if (!message?.text?.trim().startsWith('/')) {
+    if (!isBotTextCommand(message?.text)) {
+      return null;
+    }
+
+    // As a group admin the bot sees every command there, also those meant for
+    // other bots, so it answers only what is clearly its own.
+    if (
+      message.chat?.type !== 'private' &&
+      !this.isOwnGroupCommand(readBotTextCommand(message.text))
+    ) {
       return null;
     }
 
     return BotInteractionType.APPLICATION_COMMAND;
+  }
+
+  /**
+   * The `/start <code>` sent when a person adds the bot to a group from
+   * Genfeed, or null for every other message. An edit never counts as one.
+   */
+  parseGroupStart(body: unknown): TelegramGroupStart | null {
+    const message = (body as TelegramUpdate)?.message;
+    const chat = message?.chat;
+    if (!message?.text || !chat?.id || !message.from?.id) {
+      return null;
+    }
+    if (chat.type !== 'group' && chat.type !== 'supergroup') {
+      return null;
+    }
+
+    if (!isBotTextCommand(message.text)) {
+      return null;
+    }
+    const command = readBotTextCommand(message.text);
+    if (
+      command.name !== 'start' ||
+      !command.args ||
+      !this.isAddressedToBot(command)
+    ) {
+      return null;
+    }
+
+    return {
+      chatId: String(chat.id),
+      code: command.args,
+      senderId: String(message.from.id),
+      title: chat.title,
+      username: chat.username,
+    };
   }
 
   parseMessage(body: unknown): IBotMessage | null {
@@ -92,48 +136,26 @@ export class TelegramBotAdapter implements IBotPlatformAdapter {
       return null;
     }
 
-    const [rawCommandToken, ...args] = message.text
-      .trim()
-      .split(WHITESPACE_RUN_PATTERN);
-    const commandToken = rawCommandToken
-      .replace(LEADING_SLASH_PATTERN, '')
-      .split('@')[0]
-      .toLowerCase();
-
-    const commandMap: Record<string, BotCommandType> = {
-      prompt_image: BotCommandType.PROMPT_IMAGE,
-      prompt_video: BotCommandType.PROMPT_VIDEO,
-      'prompt-image': BotCommandType.PROMPT_IMAGE,
-      'prompt-video': BotCommandType.PROMPT_VIDEO,
-      set_brand: BotCommandType.SET_BRAND,
-      'set-brand': BotCommandType.SET_BRAND,
-      status: BotCommandType.STATUS,
-    };
-
-    const command = commandMap[commandToken];
-    if (!command) {
-      this.loggerService.warn(`${url} unknown command`, { commandToken });
+    const command = readBotTextCommand(message.text);
+    if (!command.type) {
+      this.loggerService.warn(`${url} unknown command`, {
+        commandToken: command.name,
+      });
       return null;
     }
 
-    const argsText = args.join(' ').trim();
     const chatId = String(message.chat.id);
 
     return {
+      ...readBotCommandInput(command.type, command.args),
       applicationId: 'telegram',
-      brandName:
-        command === BotCommandType.SET_BRAND && argsText ? argsText : undefined,
       chatId,
-      command,
+      command: command.type,
       interactionToken: chatId,
+      isSharedChat: message.chat.type !== 'private',
       platform: this.platform,
       platformUserId: String(message.from.id),
-      prompt:
-        (command === BotCommandType.PROMPT_IMAGE ||
-          command === BotCommandType.PROMPT_VIDEO) &&
-        argsText
-          ? argsText
-          : undefined,
+      platformUserLabel: telegramSenderLabel(message.from),
       rawPayload: body,
     };
   }
@@ -152,6 +174,7 @@ export class TelegramBotAdapter implements IBotPlatformAdapter {
     _applicationId: string,
     chatId: string,
     message: string,
+    link?: IBotReplyLink,
   ): Promise<void> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.ensureTelegramApiConfigured(url);
@@ -162,8 +185,12 @@ export class TelegramBotAdapter implements IBotPlatformAdapter {
           `${this.telegramApiBaseUrl}/sendMessage`,
           {
             chat_id: chatId,
-            parse_mode: 'Markdown',
             text: message,
+            ...(link && {
+              reply_markup: {
+                inline_keyboard: [[{ text: link.label, url: link.url }]],
+              },
+            }),
           },
           {
             headers: { 'Content-Type': 'application/json' },
@@ -197,7 +224,6 @@ export class TelegramBotAdapter implements IBotPlatformAdapter {
             [mediaKey]: mediaUrl,
             caption,
             chat_id: chatId,
-            parse_mode: 'Markdown',
           },
           {
             headers: { 'Content-Type': 'application/json' },
@@ -216,6 +242,23 @@ export class TelegramBotAdapter implements IBotPlatformAdapter {
       return null;
     }
     return String(message.chat.id);
+  }
+
+  private isAddressedToBot(command: BotTextCommand): boolean {
+    return (
+      !command.botUsername ||
+      !this.botUsername ||
+      command.botUsername === this.botUsername
+    );
+  }
+
+  private isOwnGroupCommand(command: BotTextCommand): boolean {
+    // `/start` in a group only ever connects the group; see `parseGroupStart`.
+    return (
+      command.name !== 'start' &&
+      Boolean(command.type) &&
+      this.isAddressedToBot(command)
+    );
   }
 
   private getCommandMessage(body: unknown): TelegramUpdateMessage | undefined {

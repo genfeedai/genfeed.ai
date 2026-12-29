@@ -30,6 +30,7 @@ const PUBLIC_WORKFLOW_API_CONTRACTS = [
   'ExecutionResult',
   'FeaturedWorkflow',
   'ListExecutionsParams',
+  'PendingApproval',
   'ResumeExecutionResult',
   'SystemWorkflowCatalogEntry',
   'UpdateWorkflowInput',
@@ -37,6 +38,7 @@ const PUBLIC_WORKFLOW_API_CONTRACTS = [
   'WebhookSecretResponse',
   'WorkflowActionContext',
   'WorkflowCreditsEstimate',
+  'WorkflowCreditsEstimateOptions',
   'WorkflowInputVariable',
   'WorkflowMetadata',
   'WorkflowScheduleInput',
@@ -204,6 +206,7 @@ const PUBLIC_WORKFLOW_API_CONTRACT_KEYS: Record<
     'trigger',
     'workflowId',
   ],
+  PendingApproval: ['nodeId', 'requestedAt'],
   ResumeExecutionResult: ['message', 'runId', 'status'],
   SystemWorkflowCatalogEntry: [
     'canonicalId',
@@ -250,7 +253,13 @@ const PUBLIC_WORKFLOW_API_CONTRACT_KEYS: Record<
   ],
   WebhookSecretResponse: ['webhookSecret'],
   WorkflowActionContext: ['expectedContextVersion', 'threadId'],
-  WorkflowCreditsEstimate: ['hasInsufficientCredits', 'totalCredits'],
+  WorkflowCreditsEstimate: [
+    'availableCredits',
+    'estimatedCredits',
+    'hasInsufficientCredits',
+    'totalCredits',
+  ],
+  WorkflowCreditsEstimateOptions: ['inputValues', 'nodeIds', 'runId', 'signal'],
   WorkflowInputVariable: [
     'defaultValue',
     'description',
@@ -264,7 +273,6 @@ const PUBLIC_WORKFLOW_API_CONTRACT_KEYS: Record<
   WorkflowScheduleInput: ['isScheduleEnabled', 'schedule', 'timezone'],
   WorkflowSummary: [
     'brandId',
-    'cloudSync',
     'createdAt',
     'description',
     'edges',
@@ -413,6 +421,7 @@ describe('workflow API contract exports', () => {
     expectTypeOf<CompatibilityApi.WebhookSecretResponse>().toEqualTypeOf<WorkflowApiContract.WebhookSecretResponse>();
     expectTypeOf<CompatibilityApi.WorkflowActionContext>().toEqualTypeOf<WorkflowApiContract.WorkflowActionContext>();
     expectTypeOf<CompatibilityApi.WorkflowCreditsEstimate>().toEqualTypeOf<WorkflowApiContract.WorkflowCreditsEstimate>();
+    expectTypeOf<CompatibilityApi.WorkflowCreditsEstimateOptions>().toEqualTypeOf<WorkflowApiContract.WorkflowCreditsEstimateOptions>();
     expectTypeOf<CompatibilityApi.WorkflowInputVariable>().toEqualTypeOf<WorkflowApiContract.WorkflowInputVariable>();
     expectTypeOf<CompatibilityApi.WorkflowMetadata>().toEqualTypeOf<WorkflowApiContract.WorkflowMetadata>();
     expectTypeOf<CompatibilityApi.WorkflowScheduleInput>().toEqualTypeOf<WorkflowApiContract.WorkflowScheduleInput>();

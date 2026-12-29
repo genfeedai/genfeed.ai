@@ -66,6 +66,7 @@ const STANDALONE_CASES: Array<[string, Partial<AgentUiAction>]> = [
   ['ads_search_results_card', { items: [] }],
   ['ad_detail_summary_card', {}],
   ['campaign_launch_prep_card', {}],
+  ['post_list_card', { posts: [] }],
   ['publish_post_card', {}],
   [
     'mutation_approval_card',

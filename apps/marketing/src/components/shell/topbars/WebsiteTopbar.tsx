@@ -20,6 +20,7 @@ import type {
   TopbarGroupKey,
   TopbarItemKey,
 } from '@website-src/i18n/copy/chrome-types';
+import { eventHomeHref } from '@website-src/i18n/event-home';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
 import {
   useChromeCopy,
@@ -59,6 +60,7 @@ import {
   Workflow,
   Zap,
 } from 'lucide-react';
+import { usePathname } from 'next/navigation';
 
 interface TopbarLinkDefinition {
   group: TopbarGroupKey;
@@ -266,6 +268,8 @@ export default function WebsiteTopbar({
   const locale = useMarketingLocale();
   const isSignedIn = useDeferredIsSignedIn();
   const isHeroCtaRevealed = useHeroCtaRevealed();
+  // Translated event pages sit under this bar.
+  const eventHome = eventHomeHref(usePathname());
 
   // The menu's first row: Pricing, then the way back in for a returning
   // visitor at the same level, then the language.
@@ -283,7 +287,7 @@ export default function WebsiteTopbar({
 
   return (
     <TopbarPublic
-      logoHref={localizeHref('/', locale)}
+      logoHref={eventHome ?? localizeHref('/', locale)}
       mobileActions={mobileActions}
       dropdowns={[
         {

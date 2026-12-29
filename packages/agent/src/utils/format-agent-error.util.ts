@@ -31,13 +31,20 @@ export type AgentErrorDescriptor = {
   source?:
     | 'acknowledgement'
     | 'api'
+    /** A copy of a thread that could not be made. `message` says why. */
+    | 'fork'
     | 'network'
     | 'provider'
-    | 'stream_recovery';
+    | 'stream_recovery'
+    /** A message that never started a run. `message` says why. */
+    | 'unsent';
   status?: number;
 };
 
 const STRUCTURED_ERROR_PREFIX = 'agent-error:';
+/** How Electron reports a fork the Desktop app refused. */
+const DESKTOP_FORK_ERROR_PREFIX_PATTERN =
+  /^Error invoking remote method 'desktop:studio:forkThread': (?:[A-Za-z]*Error: )?/;
 
 const CONFIG_PATTERNS: Array<{
   match: RegExp;
@@ -53,6 +60,15 @@ const CONFIG_PATTERNS: Array<{
   isRetryable?: boolean;
 }> = [
   {
+    match: /\bcomputer running this turn stopped answering\b/i,
+    reason: AgentFailureReason.CONNECTION_INTERRUPTED,
+    title: 'Computer stopped answering',
+    summary: 'The computer running this turn went offline before it finished.',
+    recovery:
+      'Check that Genfeed Desktop is open there, then send the message again.',
+    isConfigurationError: false,
+  },
+  {
     match: /\bthis approval expired\b/i,
     reason: AgentFailureReason.ACTION_NOT_ALLOWED,
     title: 'Approval expired',
@@ -60,6 +76,18 @@ const CONFIG_PATTERNS: Array<{
       'The approval window for this action has ended. The action was not run.',
     recovery:
       'Ask the agent to prepare this action again, then approve the new proposal.',
+    isConfigurationError: false,
+  },
+  {
+    // Workflow action admission. Keep first: action ids can contain words
+    // ("timeout") that the rules below read as a network failure.
+    match:
+      /\bAction \S+ (?:is not available in this workflow|cannot start workflow |can only run a workflow version of this organization|may only act for the workflow's own organization|requires a registered system workflow)/i,
+    reason: AgentFailureReason.ACTION_NOT_ALLOWED,
+    title: 'Step not allowed',
+    summary: 'This workflow has a step that workspace workflows cannot run.',
+    recovery: 'Remove that step from the workflow, then run it again.',
+    includeRawDetail: true,
     isConfigurationError: false,
   },
   {
@@ -75,9 +103,10 @@ const CONFIG_PATTERNS: Array<{
   {
     match: /insufficient credits|not enough credits/i,
     reason: AgentFailureReason.INSUFFICIENT_CREDITS,
-    title: 'Not enough credits',
-    summary: 'This run needs more credits than your workspace currently has.',
-    recovery: 'Add credits or switch to a lower-cost model, then retry.',
+    title: 'Not enough usage left',
+    summary: 'This run needs more usage than your workspace has left.',
+    recovery:
+      'Add usage, wait for your limit to reset, or switch to a lower-cost model, then retry.',
   },
   {
     // Anchor bare 429 to status-code context — token counts / ids must not match.
@@ -265,10 +294,21 @@ function extractSafeContext(text: string): string | null {
   );
 }
 
+/** True for a fork the Desktop app refused, as Electron words it. */
+export function isDesktopForkError(raw: string): boolean {
+  return DESKTOP_FORK_ERROR_PREFIX_PATTERN.test(raw);
+}
+
 function parseStructuredError(
   raw: string | AgentErrorDescriptor | null | undefined,
 ): AgentErrorDescriptor | undefined {
   if (raw && typeof raw === 'object') return raw;
+  if (typeof raw === 'string' && isDesktopForkError(raw)) {
+    return {
+      message: raw.replace(DESKTOP_FORK_ERROR_PREFIX_PATTERN, ''),
+      source: 'fork',
+    };
+  }
   if (typeof raw !== 'string' || !raw.startsWith(STRUCTURED_ERROR_PREFIX)) {
     return undefined;
   }
@@ -279,6 +319,29 @@ function parseStructuredError(
   } catch {
     return undefined;
   }
+}
+
+/**
+ * True for an error about something that never became a run: a message that was
+ * not sent, or a fork that was not made. It says nothing about the thread's own
+ * run, and the server does not know it.
+ */
+export function isAgentErrorWithoutRun(
+  raw: string | null | undefined,
+): boolean {
+  const source = parseStructuredError(raw)?.source;
+  return source === 'fork' || source === 'unsent';
+}
+
+/**
+ * The error a reloaded thread shows. The server only reports failed runs, so a
+ * notice about something that never ran stays until the member acts on it.
+ */
+export function resolveReloadedAgentError(
+  shown: string | null,
+  reported: string | null,
+): string | null {
+  return reported ?? (isAgentErrorWithoutRun(shown) ? shown : null);
 }
 
 export function serializeAgentError(error: unknown): string {
@@ -311,6 +374,30 @@ export function formatAgentError(
   const structured = parseStructuredError(raw);
   if (structured?.source) {
     const source = structured.source;
+    if (source === 'unsent') {
+      return {
+        detail: null,
+        isConfigurationError: false,
+        isRetryable: false,
+        recovery: '',
+        summary: structured.message ?? '',
+        reason: AgentFailureReason.UNKNOWN,
+        title: 'Message not sent',
+      };
+    }
+    if (source === 'fork') {
+      return {
+        detail: null,
+        isConfigurationError: false,
+        isRetryable: false,
+        recovery: 'The original conversation was not changed.',
+        summary:
+          scrubSecrets(structured.message ?? '') ||
+          'Genfeed could not make a copy of this conversation.',
+        reason: AgentFailureReason.UNKNOWN,
+        title: 'Fork failed',
+      };
+    }
     if (source === 'acknowledgement') {
       return {
         detail: null,

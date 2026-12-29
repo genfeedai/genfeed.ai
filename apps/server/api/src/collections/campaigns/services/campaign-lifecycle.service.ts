@@ -1,3 +1,4 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import {
   campaignItemOutcome,
   canApplyContentCampaignLifecycle,
@@ -146,6 +147,7 @@ export class CampaignLifecycleService {
     userId: string,
   ): Promise<ICampaignLifecycleItemOutcome> {
     try {
+      assertPlatformAvailable(post.platform);
       if (action === ContentCampaignLifecycleAction.START) {
         return await this.startPost(campaign, post, userId);
       }

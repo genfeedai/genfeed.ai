@@ -1,4 +1,5 @@
 {
+  "emptyTrash": "La papelera está vacía",
   "emptyOpenPlayground": "Abrir el Playground",
   "browser": {
     "assetTypeTabs": {
@@ -18,6 +19,7 @@
       "tags": "Tags",
       "type": "Tipo"
     },
+    "openVideoWithSound": "Abrir {label} para reproducirlo con sonido",
     "toolbar": {
       "activeFilterCount": "{count, plural, one {# filtro aplicado} other {# filtros aplicados}}",
       "canvas": "Lienzo",
@@ -60,8 +62,6 @@
     "assetName": "Nombre del recurso",
     "copyPrompt": "Copiar el prompt",
     "created": "Creado",
-    "credits": "Créditos",
-    "creditsReserved": "{count} (en curso)",
     "deletedReference": "Referencia eliminada",
     "description": "Descripción",
     "descriptionFailed": "No se pudo guardar la descripción. Inténtalo de nuevo.",
@@ -77,6 +77,7 @@
     "modelUnavailable": "No se pudo cargar este modelo 3D.",
     "openPreview": "Abrir la vista previa a tamaño completo",
     "origin": "Origen",
+    "originallyFrom": "Que a su vez se creó a partir de",
     "prompt": "Prompt",
     "provider": "Proveedor",
     "renameFailed": "No se pudo cambiar el nombre de este recurso. Inténtalo de nuevo.",
@@ -136,6 +137,7 @@
     "moveSelected": "{count, plural, one {Mover # recurso seleccionado a otra marca} other {Mover # recursos seleccionados a otra marca}}",
     "moved": "{count, plural, one {# recurso movido} other {# recursos movidos}} a {destination}",
     "noMatch": "Ninguna marca coincide.",
+    "noTargets": "No hay ninguna marca a la que puedas mover recursos.",
     "overLimit": "Selecciona hasta {limit} recursos para moverlos juntos a otra marca",
     "partial": "{moved} movidos a {destination}. {refused} se quedaron donde estaban: una publicación los usa, siguen en curso o no puedes editarlos.",
     "searchLabel": "Buscar marcas",
@@ -147,7 +149,6 @@
     "apply": "{count, plural, =0 {Nada que archivar} one {Archivar # imagen} other {Archivar # imágenes}}",
     "applyFailed": "No se archivó nada. Inténtalo de nuevo.",
     "cancel": "Cancelar",
-    "credits": "{credits, plural, =0 {Sin créditos usados} one {# crédito usado} other {# créditos usados}}",
     "description": "Revisa las carpetas sugeridas antes de mover nada. Haz clic en una imagen para dejarla fuera o cambia el nombre de una carpeta.",
     "empty": "Todas las imágenes importadas ya están en una carpeta.",
     "existingFolder": "Carpeta existente",
@@ -160,7 +161,7 @@
     "skipped": "{count, plural, one {# imagen se quedó donde estaba.} other {# imágenes se quedaron donde estaban.}}",
     "suggestFailed": "No se pudieron sugerir carpetas. Revisa tus créditos e inténtalo de nuevo.",
     "title": "Ordenar imágenes importadas",
-    "tooltip": "Sugiere una carpeta para cada imagen sin archivar. Las imágenes no leídas antes cuestan créditos.",
+    "tooltip": "Sugiere una carpeta para cada imagen sin archivar. Las imágenes no leídas antes cuentan para tu uso.",
     "undo": "Deshacer",
     "undoFailed": "No se pudo deshacer el orden. Mueve las imágenes a mano.",
     "undone": "{count, plural, one {# imagen devuelta a sin archivar} other {# imágenes devueltas a sin archivar}}",
@@ -260,8 +261,8 @@
       "audioUrl": "URL de audio",
       "videoUrl": "URL de vídeo",
       "transcriptUrl": "URL del archivo de subtítulos (opcional)",
-      "generateTranscript": "Generar transcripción (1 crédito)",
-      "generateTranscriptHint": "Usa un crédito cuando la página no tiene subtítulos. Las fuentes desactivadas fallan en lugar de generar.",
+      "generateTranscript": "Generar transcripción",
+      "generateTranscriptHint": "Si la página no tiene subtítulos, cuesta 1 crédito por cada {seconds} segundos, hasta {minutes} minutos. Las fuentes desactivadas fallan en lugar de generar.",
       "sourceType": "Tipo de fuente",
       "titleLabel": "Título",
       "titlePlaceholder": "Página de precios",
@@ -359,7 +360,9 @@
     }
   },
   "imported": {
-    "label": "Importado"
+    "label": "Importado",
+    "emptyTitle": "Aún no hay importaciones",
+    "emptyDescription": "Los archivos que subas y las publicaciones que importes aparecerán aquí."
   },
   "assetDeepLink": {
     "opening": "Abriendo tu recurso…",
@@ -378,17 +381,13 @@
     "elements": {
       "actions": {
         "edit": "Editar",
-        "editFor": "Editar {name}",
-        "remove": "Quitar",
-        "removeFor": "Quitar {name}"
+        "remove": "Quitar"
       },
       "columns": {
-        "files": "Archivos de referencia",
-        "name": "Nombre",
         "type": "Tipo"
       },
       "create": {
-        "description": "Una ubicación, un estilo o un accesorio reutilizable. Menciónalo con su @identificador en el Studio o con el agente, y su descripción y sus archivos acompañan a la generación.",
+        "description": "Una ubicación, un estilo o un accesorio reutilizable, guardado para esta marca con su descripción y sus archivos de referencia.",
         "save": "Crear elemento",
         "title": "Elemento nuevo"
       },
@@ -396,7 +395,6 @@
         "save": "Guardar cambios",
         "title": "Editar elemento"
       },
-      "empty": "Crea aquí una ubicación, un estilo o un accesorio y reutilízalo con @identificador en el Studio o con el agente.",
       "errors": {
         "createFailed": "No se pudo crear el elemento. Comprueba que el identificador sea único en esta marca e inténtalo de nuevo.",
         "invalidHandle": "El identificador debe tener de 2 a 32 caracteres: letras minúsculas, números, guiones o guiones bajos.",
@@ -406,7 +404,7 @@
       },
       "fields": {
         "description": "Descripción",
-        "descriptionPlaceholder": "Lo que cada generación debería saber al respecto",
+        "descriptionPlaceholder": "Lo que conviene recordar al respecto",
         "handle": "Identificador",
         "handleHelp": "Se comparte con los personajes de esta marca, así que debe ser único.",
         "handlePlaceholder": "loft-studio",
@@ -418,13 +416,11 @@
         "add": "Añadir desde la Biblioteca",
         "cover": "Portada",
         "count": "{count} de {max} imágenes. Vinculadas, nunca copiadas. La primera es la portada.",
-        "empty": "Aún no hay archivos.",
         "galleryTitle": "Añadir archivos de referencia",
         "imageAlt": "Archivo de referencia {position} de {name}",
         "limit": "Un elemento puede tener hasta {max} archivos. Quita uno para añadir otro.",
         "moveDown": "Bajar el archivo {position}",
         "moveUp": "Subir el archivo {position}",
-        "more": "+{count}",
         "remove": "Quitar el archivo {position}",
         "title": "Archivos de referencia"
       },
@@ -441,8 +437,13 @@
         "PROP": "Accesorio",
         "STYLE": "Estilo"
       },
-      "removed": "{name} quitado.",
-      "title": "Elementos"
+      "removed": "{name} quitado."
+    },
+    "list": {
+      "empty": "Crea un personaje o guarda las ubicaciones, los estilos y los accesorios que esta marca reutiliza. Usa cada uno con su @identificador.",
+      "emptyTitle": "Aún no hay referencias",
+      "loadFailed": "No se pudieron cargar las referencias",
+      "noMatches": "Ninguna referencia coincide"
     }
   },
   "overview": {
@@ -845,5 +846,11 @@
     "thumbnails": "Miniaturas de vista previa",
     "showAsset": "Ver {name}",
     "navigation": "Vista previa. Usa las flechas izquierda y derecha para navegar."
+  },
+  "shareVoice": {
+    "action": "Compartir con todas las marcas",
+    "badge": "Todas las marcas",
+    "success": "{name} ya está disponible para todas las marcas.",
+    "error": "No se pudo compartir esta voz."
   }
 }

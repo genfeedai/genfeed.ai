@@ -1,4 +1,5 @@
 'use client';
+import { useAnalyticsToolbar } from '@contexts/analytics/analytics-context';
 import {
   ButtonSize,
   ButtonVariant,
@@ -21,6 +22,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
+import { useMemo } from 'react';
 import AnalyticsReportingFilters from '@/features/analytics/components/AnalyticsReportingFilters';
 import OrganicSearchPanel from '@/features/analytics/organic-search/OrganicSearchPanel';
 import AnalyticsOverviewAlerts from './analytics-overview-alerts';
@@ -103,6 +105,14 @@ export default function AnalyticsOverview({
     getLocalSnapshot,
   } = useAnalyticsOverview({ scope });
 
+  // The reporting filters live in the analytics page header, not in the content.
+  const reportingFilters = useMemo(
+    () =>
+      scope !== PageScope.SUPERADMIN ? <AnalyticsReportingFilters /> : null,
+    [scope],
+  );
+  useAnalyticsToolbar(reportingFilters);
+
   const isEmptyOverview =
     scope !== PageScope.SUPERADMIN && dashboardState === 'empty';
 
@@ -113,7 +123,6 @@ export default function AnalyticsOverview({
   if (isEmptyOverview && !isLoading) {
     return (
       <>
-        <AnalyticsReportingFilters />
         <EmptyState
           surface="card"
           icon={ChartColumn}
@@ -144,7 +153,6 @@ export default function AnalyticsOverview({
       />
 
       <div className={cn(BLOCK_STACK_CLASS, showAgentDashboard && 'hidden')}>
-        {scope !== PageScope.SUPERADMIN ? <AnalyticsReportingFilters /> : null}
         {scope !== PageScope.SUPERADMIN && !isLoading ? (
           <p className="text-sm text-muted-foreground" aria-live="polite">
             {reporting('coverage', {
@@ -175,7 +183,10 @@ export default function AnalyticsOverview({
 
         {primaryKpiItems.length > 0 && (
           <KPISection
-            gridCols={{ desktop: 4, mobile: 1 }}
+            gridCols={{
+              desktop: scope === PageScope.SUPERADMIN ? 3 : 4,
+              mobile: 1,
+            }}
             className="mb-0 bg-background"
             isLoading={isLoading}
             items={primaryKpiItems}

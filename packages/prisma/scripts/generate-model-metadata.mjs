@@ -32,6 +32,10 @@ const PRISMA_ENUM_BLOCKS_PATTERN = /^enum\s+(\w+)\s*\{/gm;
 const PRISMA_MODEL_BLOCKS_PATTERN = /^model\s+(\w+)\s*\{([\s\S]*?)^\}/gm;
 const PRISMA_FIELD_LINE_PATTERN = /^(\w+)\s+([A-Za-z0-9_]+)\s*(\[\]|\?)?/;
 const PRISMA_RELATION_FIELDS_PATTERN = /@relation\([^)]*fields:\s*\[([^\]]+)\]/;
+const PRISMA_RELATION_REFERENCES_PATTERN =
+  /@relation\([^)]*references:\s*\[([^\]]+)\]/;
+const BRAND_COLUMN_PATTERN = /brandIds?$/i;
+const PRISMA_TABLE_NAME_PATTERN = /^\s*@@map\("([^"]+)"\)/m;
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SCHEMA = resolve(HERE, '../prisma/schema.prisma');
@@ -77,6 +81,20 @@ export interface ModelFieldMeta {
 }
 
 /**
+ * Where a relation field points: \`[model, cardinality, key?, reference?]\`.
+ * \`key\` is the foreign key scalar on the side that holds one; \`reference\` is
+ * the related column it matches, when that is not \`id\`.
+ */
+export type RelationFieldMeta = readonly [
+  model: string,
+  cardinality: 'list' | 'optional' | 'required',
+  key?: string,
+  reference?: string,
+];
+
+export type BrandColumnKind = 'list' | 'optional' | 'required';
+
+/**
  * Complete model metadata map.
  * Key = PascalCase model name matching Prisma.ModelName.
  */
@@ -100,9 +118,17 @@ function build() {
     [...schema.matchAll(PRISMA_ENUM_BLOCKS_PATTERN)].map((m) => m[1]),
   );
 
+  const modelNames = new Set(
+    [...schema.matchAll(PRISMA_MODEL_BLOCKS_PATTERN)].map((m) => m[1]),
+  );
+  const relations = {};
+  const brandColumns = {};
+  const tableNames = {};
+
   const models = {};
   for (const m of schema.matchAll(PRISMA_MODEL_BLOCKS_PATTERN)) {
     const [, name, body] = m;
+    tableNames[name] = body.match(PRISMA_TABLE_NAME_PATTERN)?.[1] ?? name;
     const allFields = new Set();
     const listFields = new Set();
     const enumFields = {};
@@ -121,6 +147,14 @@ function build() {
       const fm = line.match(PRISMA_FIELD_LINE_PATTERN);
       if (!fm) continue;
       const [, fname, baseType, suffix] = fm;
+      if (modelNames.has(baseType)) {
+        relations[name] ??= {};
+        relations[name][fname] = relationMeta(line, fname, baseType, suffix);
+      } else if (BRAND_COLUMN_PATTERN.test(fname)) {
+        brandColumns[name] ??= {};
+        brandColumns[name][fname] =
+          suffix === '[]' ? 'list' : suffix === '?' ? 'optional' : 'required';
+      }
       if (suffix === '[]') {
         listFields.add(fname);
         continue;
@@ -180,7 +214,56 @@ function build() {
   return `${HEADER}export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
 ${entries}
 };
+
+/** Model -> relation field -> where it points. */
+export const PRISMA_RELATION_METADATA: Readonly<
+  Record<string, Readonly<Record<string, RelationFieldMeta>>>
+> = ${JSON.stringify(sortKeys(relations))};
+
+/** Model -> scalar column naming one brand, or a list of brands. */
+export const PRISMA_BRAND_COLUMNS: Readonly<
+  Record<string, Readonly<Record<string, BrandColumnKind>>>
+> = ${JSON.stringify(sortKeys(brandColumns))};
+
+/** Model -> database table, as raw SQL names it. */
+export const PRISMA_TABLE_NAMES: Readonly<Record<string, string>> =
+  ${JSON.stringify(sortKeys(tableNames))};
 ${FOOTER}`;
+}
+
+/**
+ * `[model, cardinality]`, followed by the scalar on this model that holds the
+ * related record and, when it is not `id`, the column it matches. The side of a
+ * relation that holds no foreign key has neither.
+ */
+function relationMeta(line, fieldName, model, suffix) {
+  const cardinality =
+    suffix === '[]' ? 'list' : suffix === '?' ? 'optional' : 'required';
+  const fields = splitList(line.match(PRISMA_RELATION_FIELDS_PATTERN)?.[1]);
+  if (fields.length === 0) {
+    return [model, cardinality];
+  }
+  const references = splitList(
+    line.match(PRISMA_RELATION_REFERENCES_PATTERN)?.[1],
+  );
+  const conventional = fields.indexOf(`${fieldName}Id`);
+  const position =
+    conventional >= 0 ? conventional : Math.max(references.indexOf('id'), 0);
+  return references[position] === 'id'
+    ? [model, cardinality, fields[position]]
+    : [model, cardinality, fields[position], references[position]];
+}
+
+function splitList(value) {
+  return value ? value.split(',').map((entry) => entry.trim()) : [];
+}
+
+function sortKeys(record) {
+  return Object.fromEntries(
+    Object.keys(record)
+      .sort()
+      .map((key) => [key, record[key]]),
+  );
 }
 
 const next = build();

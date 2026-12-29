@@ -9,6 +9,7 @@ import {
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import { EnvironmentService } from '@services/core/environment.service';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { useCallback, useEffect, useRef } from 'react';
@@ -297,7 +298,7 @@ export function useCloudWorkflow({
     } catch (error) {
       logger.error('Manual save failed', { error });
       notificationsService.error(
-        error instanceof Error ? error.message : 'Could not save workflow',
+        getJsonApiErrorMessage(error, 'Could not save workflow'),
       );
     }
   }, [brandId, getService, notificationsService]);

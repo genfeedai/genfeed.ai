@@ -4,7 +4,7 @@ import { useOnboarding } from '@contexts/onboarding/onboarding-context';
 import { useCurrentUser } from '@contexts/user/user-context/user-context';
 import {
   APP_ROUTES,
-  getConnectorsLandingPath,
+  getSettingsLandingPath,
 } from '@genfeedai/contracts/constants';
 import type { OnboardingAccessMode } from '@genfeedai/contracts/interfaces';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
@@ -165,7 +165,7 @@ export default function ProvidersContent() {
     setPendingMode('byok');
     await persistAccessMode('byok');
     await handleStepComplete('providers');
-    push(getConnectorsLandingPath('api-keys'));
+    push(getSettingsLandingPath('organization/api-keys'));
   };
 
   const handleCloudContinue = async () => {
@@ -190,7 +190,7 @@ export default function ProvidersContent() {
 
       <p className="mb-10 max-w-2xl text-lg text-muted-foreground">
         {accessSurface === 'saas'
-          ? 'Use Genfeed Cloud for hosted generation, or bring your own provider keys with a Scale plan.'
+          ? 'Use Genfeed Cloud for hosted generation, or bring your own provider keys with a Pro plan or higher.'
           : 'Genfeed uses the server-configured providers by default. Add your own provider API keys only if you want to override hosted access, or switch to Genfeed Cloud if you want the managed path instead.'}
       </p>
 

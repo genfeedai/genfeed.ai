@@ -163,6 +163,7 @@ describe('BrandDetail', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Error! Invalid brand ID.',
     );
+    expect(screen.getByRole('main', { name: 'Profile' })).toBeInTheDocument();
 
     mocks.brandDetail = createBrandDetailState({ isLoading: true });
     rerender(<BrandDetail />);

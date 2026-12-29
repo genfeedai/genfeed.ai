@@ -80,7 +80,7 @@ export const MCP_OPERATOR_TOOLS: SourceTool[] = [
   {
     creditCost: 0,
     description:
-      'Platform operators: change any organization. credit_grant adds credits (amount, reason, optional expiresInDays), member_add adds a person without sending email (email, roleKey admin or member), brand_create makes a brand (label), brand_update edits kit fields, brand_os_approve applies kit fields and approves the brand’s Brand OS draft. The first call changes nothing and returns a preview; call again with the same arguments and confirmed true to apply it. A repeat of a confirmed call never applies twice. Every change is logged with the acting operator.',
+      'Platform operators: change any organization. credit_grant adds credits (amount, reason, optional expiresInDays), member_add adds a person without sending email (email, roleKey admin or member, brandIds for a member), brand_create makes a brand (label), brand_update edits kit fields, brand_os_approve applies kit fields and approves the brand’s Brand OS draft. The first call changes nothing and returns a preview; call again with the same arguments and confirmed true to apply it. A repeat of a confirmed call never applies twice. Every change is logged with the acting operator.',
     name: 'manage_operator',
     parameters: {
       properties: {
@@ -97,6 +97,12 @@ export const MCP_OPERATOR_TOOLS: SourceTool[] = [
           description:
             'With brand_update and brand_os_approve: the brand to change.',
           type: 'string',
+        },
+        brandIds: {
+          description:
+            'With member_add: brands to assign. Required on Cloud for a member who has none.',
+          items: { type: 'string' },
+          type: 'array',
         },
         confirmed: {
           description:

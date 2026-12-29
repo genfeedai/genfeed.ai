@@ -1,5 +1,6 @@
 import type { ICostReportSummary } from '@genfeedai/contracts/interfaces/billing';
 import { describe, expect, it, vi } from 'vitest';
+import playwrightConfig from '../../playwright/configs/playwright.config';
 import { buildExecutionJsonApiResource } from '../../playwright/e2e/fixtures/api-mocks.fixture';
 import {
   buildEmptyElementsAggregatePayload,
@@ -19,6 +20,16 @@ const ELEMENT_COLLECTION_KEYS = [
 ] as const;
 
 describe('Playwright API mocks', () => {
+  it('keeps the live API unreachable for the mocked browser', () => {
+    const mockedProject = playwrightConfig.projects?.find(
+      (project) => project.name === 'app-core',
+    );
+
+    expect(mockedProject?.use?.launchOptions?.args).toContain(
+      '--host-resolver-rules=MAP api.genfeed.ai ~NOTFOUND',
+    );
+  });
+
   it.each(['/v1', ''])(
     'returns an empty link report through %s without changing link collections',
     (prefix) => {
@@ -35,6 +46,35 @@ describe('Playwright API mocks', () => {
       });
       expect(buildUnhandledApiMockBody(`${base}/links`)).toMatchObject({
         data: [],
+      });
+    },
+  );
+
+  it.each(['/v1', ''])(
+    'returns the billing account a plain member reads through %s',
+    (prefix) => {
+      expect(
+        buildUnhandledApiMockBody(`${prefix}/billing-accounts/current`),
+      ).toMatchObject({
+        data: {
+          type: 'billing-account',
+          attributes: {
+            callerRole: null,
+            capabilities: { canCheckout: false, canOpenPortal: false },
+            kind: 'organization',
+          },
+        },
+      });
+    },
+  );
+
+  it.each(['/v1', ''])(
+    'returns an empty chat account overview through %s',
+    (prefix) => {
+      expect(buildUnhandledApiMockBody(`${prefix}/bot-account-links`)).toEqual({
+        connectableAccounts: [],
+        links: [],
+        startablePlatforms: [],
       });
     },
   );

@@ -1,7 +1,7 @@
 import { MetaAdsService } from '@api/services/integrations/meta-ads/services/meta-ads.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import type { HttpService } from '@nestjs/axios';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { of, throwError } from 'rxjs';
 import { MetaAdsAdapter } from './meta-ads.adapter';
 
@@ -60,6 +60,7 @@ function fixture(currency = 'USD', fail?: 'refresh' | 'write' | 'currency') {
     },
   };
   return {
+    rows,
     writes,
     warnings,
     adapter: new MetaAdsAdapter(
@@ -144,6 +145,61 @@ describe('Meta edits', () => {
       name: 'Changed',
       creative: { body: 'Original' },
     });
+  });
+  it('refuses an ad set edit reviewed against an older budget or end date', async () => {
+    const { adapter, rows, writes } = fixture();
+    Object.assign(rows['2'], { end_time: '2027-02-01T00:00:00+0000' });
+    await expect(
+      adapter.updateAdSet(ctx, '2', {
+        expected: { lifetimeBudget: 0.5 },
+        lifetimeBudget: 2,
+      }),
+    ).rejects.toBeInstanceOf(ConflictException);
+    await expect(
+      adapter.updateAdSet(ctx, '2', {
+        endTime: '2027-03-01T00:00:00Z',
+        expected: { endTime: null },
+      }),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(writes).toEqual([]);
+  });
+  it('saves an ad set edit whose reviewed values still hold, however Meta writes the date', async () => {
+    const { adapter, rows, writes } = fixture();
+    Object.assign(rows['2'], { end_time: '2027-02-01T00:00:00+0000' });
+    await adapter.updateAdSet(ctx, '2', {
+      endTime: '2027-03-01T00:00:00Z',
+      expected: { endTime: '2027-02-01T01:00:00+0100', lifetimeBudget: 0.75 },
+      lifetimeBudget: 2,
+    });
+    expect(writes).toMatchObject([
+      { end_time: '2027-03-01T00:00:00Z', lifetime_budget: 200 },
+    ]);
+    expect(writes[0]).not.toHaveProperty('expected');
+  });
+  it('settles a repeated ad set or ad edit from what Meta already holds', async () => {
+    const { adapter, writes } = fixture();
+    const budget = { expected: { lifetimeBudget: 0.75 }, lifetimeBudget: 2 };
+    const name = { expected: { name: 'Original' }, name: 'New' };
+    await adapter.updateAdSet(ctx, '2', budget);
+    await adapter.updateAd(ctx, '3', name);
+    expect(await adapter.updateAdSet(ctx, '2', budget)).toMatchObject({
+      campaignId: '1',
+      lifetimeBudget: 2,
+    });
+    expect(await adapter.updateAd(ctx, '3', name)).toMatchObject({
+      adSetId: '2',
+      name: 'New',
+    });
+    expect(writes).toHaveLength(2);
+  });
+  it('still pauses an item whose reviewed name is already saved', async () => {
+    const { adapter, writes } = fixture();
+    await adapter.updateAd(ctx, '3', {
+      expected: { name: 'Draft' },
+      name: 'Original',
+      status: 'PAUSED',
+    });
+    expect(writes).toMatchObject([{ status: 'PAUSED' }]);
   });
   it('rejects a wrong account, wrong level, invalid budgets and activation before a write', async () => {
     const { adapter, writes } = fixture();

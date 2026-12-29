@@ -1,4 +1,8 @@
-import { useGalleryModal } from '@genfeedai/contexts/providers/global-modals/global-modals.hooks';
+import { useBrand } from '@contexts/user/brand-context/brand-context';
+import {
+  useGalleryModal,
+  useUploadModal,
+} from '@genfeedai/contexts/providers/global-modals/global-modals.hooks';
 import { IngredientCategory } from '@genfeedai/contracts';
 import { MAX_CHARACTER_REFERENCES } from '@genfeedai/contracts/constants';
 import type { CharacterReferenceItem } from '@genfeedai/contracts/interfaces';
@@ -18,7 +22,9 @@ export function useCharacterReferences({
   onChanged,
 }: UseCharacterReferencesOptions): CharacterReferencesControls {
   const translate = useTranslations('common.settings.characters');
+  const { brandId } = useBrand();
   const { openGallery } = useGalleryModal();
+  const { openUpload } = useUploadModal();
   const getPersonasService = useAuthedService((token: string) =>
     PersonasService.getInstance(token),
   );
@@ -29,7 +35,8 @@ export function useCharacterReferences({
   const [isBusy, setIsBusy] = useState(false);
   const isBusyRef = useRef(false);
   const referenceIds = character.referenceIngredientIds;
-  const isFull = referenceIds.length >= MAX_CHARACTER_REFERENCES;
+  const remaining = MAX_CHARACTER_REFERENCES - referenceIds.length;
+  const isFull = remaining <= 0;
 
   const run = useCallback(
     async (
@@ -88,46 +95,56 @@ export function useCharacterReferences({
     [character.id, referenceIds.length, run],
   );
 
-  const add = useCallback(() => {
-    const remaining = MAX_CHARACTER_REFERENCES - referenceIds.length;
-    if (remaining <= 0) {
-      notificationsService.warning(
-        translate('references.limit', { max: MAX_CHARACTER_REFERENCES }),
+  const addPictures = useCallback(
+    (ingredientIds: string[]) => {
+      const added = ingredientIds.filter((id) => !referenceIds.includes(id));
+      if (added.length === 0) {
+        return;
+      }
+      if (added.length > remaining) {
+        notificationsService.warning(
+          translate('references.limit', { max: MAX_CHARACTER_REFERENCES }),
+        );
+        return;
+      }
+      void run(
+        (service) => service.addReferences(character.id, added),
+        'addFailed',
       );
-      return;
-    }
+    },
+    [
+      character.id,
+      notificationsService,
+      referenceIds,
+      remaining,
+      run,
+      translate,
+    ],
+  );
+
+  const add = useCallback(() => {
     openGallery({
       category: IngredientCategory.IMAGE,
       maxSelectableItems: remaining,
-      onSelect: (items) => {
-        const selected = items
-          .filter((item) => !item.isDeleted)
-          .map((item) => item.id)
-          .filter((id) => !referenceIds.includes(id));
-        if (selected.length === 0) {
-          return;
-        }
-        if (selected.length > remaining) {
-          notificationsService.warning(
-            translate('references.limit', { max: MAX_CHARACTER_REFERENCES }),
-          );
-          return;
-        }
-        void run(
-          (service) => service.addReferences(character.id, selected),
-          'addFailed',
-        );
-      },
+      onSelect: (items) =>
+        addPictures(
+          items.filter((item) => !item.isDeleted).map((item) => item.id),
+        ),
       title: translate('references.galleryTitle'),
     });
-  }, [
-    character.id,
-    notificationsService,
-    openGallery,
-    referenceIds,
-    run,
-    translate,
-  ]);
+  }, [addPictures, openGallery, remaining, translate]);
 
-  return { add, isBusy, isFull, move, referenceIds, remove };
+  // The files land in the brand's Library first, like any other upload.
+  const upload = useCallback(() => {
+    openUpload({
+      category: IngredientCategory.IMAGE,
+      isMultiple: true,
+      maxFiles: remaining,
+      onComplete: (uploaded) => addPictures(uploaded.map((item) => item.id)),
+      parentId: brandId,
+      parentModel: 'Brand',
+    });
+  }, [addPictures, brandId, openUpload, remaining]);
+
+  return { add, isBusy, isFull, move, referenceIds, remove, upload };
 }

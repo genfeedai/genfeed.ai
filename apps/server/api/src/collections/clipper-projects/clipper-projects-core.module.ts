@@ -30,6 +30,7 @@ import { ClipperHighlightDetector } from '@api/collections/clipper-projects/serv
 import { ClipperIdentityResolutionService } from '@api/collections/clipper-projects/services/clipper-identity-resolution.service';
 import { ClipperLibraryLinkService } from '@api/collections/clipper-projects/services/clipper-library-link.service';
 import { ClipperProjectIngestionService } from '@api/collections/clipper-projects/services/clipper-project-ingestion.service';
+import { ClipperYoutubeOwnershipService } from '@api/collections/clipper-projects/services/clipper-youtube-ownership.service';
 import { HighlightRewriteService } from '@api/collections/clipper-projects/services/highlight-rewrite.service';
 import { HookClipApprovalService } from '@api/collections/clipper-projects/services/hook-clipper-approval.service';
 import { RawCutClipService } from '@api/collections/clipper-projects/services/raw-cut-clip.service';
@@ -45,6 +46,7 @@ import { FilesClientModule } from '@api/services/files-microservice/client/files
 import { FileQueueModule } from '@api/services/files-microservice/queue/file-queue.module';
 import { ContentHarnessModule } from '@api/services/harness/harness.module';
 import { OpenRouterModule } from '@api/services/integrations/openrouter/openrouter.module';
+import { YoutubeModule } from '@api/services/integrations/youtube/youtube.module';
 import { PublicClipperToolStoreModule } from '@api/services/public-clipper-tool/public-clipper-tool-store.module';
 import { UploadsModule } from '@api/services/uploads/uploads.module';
 import { WhisperModule } from '@api/services/whisper/whisper.module';
@@ -94,6 +96,7 @@ import { Module } from '@nestjs/common';
     UploadsModule,
     WorkflowsModule,
     WhisperModule,
+    YoutubeModule,
   ],
   providers: [
     PodcastRecapService,
@@ -112,6 +115,7 @@ import { Module } from '@nestjs/common';
     ClipperIdentityResolutionService,
     ClipperLibraryLinkService,
     ClipperProjectIngestionService,
+    ClipperYoutubeOwnershipService,
     HighlightRewriteService,
     HookClipApprovalService,
     RawCutClipCompletionService,

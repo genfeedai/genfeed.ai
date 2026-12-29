@@ -702,4 +702,76 @@ describe('WorkflowNodeClaimService (#2359)', () => {
       }),
     );
   });
+
+  it('reports the earliest lease still held by a worker in the run', async () => {
+    const earliest = new Date('2030-01-01T00:00:00.000Z');
+    const updatedAt = new Date('2029-12-31T00:00:00.000Z');
+    const claims = new WorkflowNodeClaimService(
+      {
+        workflowNodeClaim: {
+          findMany: async () => [
+            {
+              leaseExpiresAt: new Date('2030-01-01T00:05:00.000Z'),
+              nodeId: 'draft',
+              updatedAt,
+            },
+            { leaseExpiresAt: earliest, nodeId: 'publish', updatedAt },
+            // Suspended on a provider callback: its continuation resumes it.
+            {
+              leaseExpiresAt: new Date('2029-01-01T00:00:00.000Z'),
+              nodeId: 'render',
+              updatedAt,
+            },
+          ],
+        },
+        workflowNodeContinuation: {
+          findMany: async () => [{ nodeId: 'render' }],
+        },
+      } as never,
+      logger as never,
+    );
+    const run = { executionId: 'exec-1', organizationId: 'org-1' };
+
+    await expect(claims.findHeldClaimExpiry(run)).resolves.toEqual(earliest);
+    await expect(
+      claims.findHeldClaimExpiry({
+        ...run,
+        liveAt: new Date('2030-01-01T00:05:00.000Z'),
+      }),
+    ).resolves.toBeNull();
+  });
+
+  it('gives back only a claim this worker still holds (#14337)', async () => {
+    const lease = {
+      executionId: 'exec-1',
+      leaseOwnerId: 'owner-1',
+      nodeId: 'agent-run',
+      organizationId: 'org-1',
+    };
+    let held = [{ ...lease, status: 'running' }];
+    const claims = new WorkflowNodeClaimService(
+      {
+        workflowNodeClaim: {
+          deleteMany: async ({ where }: { where: Record<string, string> }) => {
+            const kept = held.filter((claim) =>
+              Object.entries(where).some(
+                ([key, value]) => claim[key as keyof typeof claim] !== value,
+              ),
+            );
+            const count = held.length - kept.length;
+            held = kept;
+            return { count };
+          },
+        },
+      } as never,
+      logger as never,
+    );
+
+    await expect(
+      claims.release({ ...lease, leaseOwnerId: 'owner-2' }),
+    ).rejects.toThrow();
+    expect(held).toHaveLength(1);
+    await claims.release(lease);
+    expect(held).toHaveLength(0);
+  });
 });

@@ -34,13 +34,11 @@ export async function createWorkflowMediaCostIntent(
   // Lip-sync holds its own output credits on the platform key (Replicate or
   // HeyGen); a customer key charges nothing.
   const isSelfFundedLipSync = input.actionId === 'lipSync';
-  // Upscale holds its own output credits on the platform Replicate key.
-  const isSelfFundedUpscale = input.actionId === 'upscale';
+  // Upscale and reframe hold their own output credits on the platform Replicate key.
+  const isSelfFundedTransform = ['reframe', 'upscale'].includes(input.actionId);
   const isDirectPlatformMedia =
     input.provider === 'replicate' &&
-    ['imageGen', 'videoGen', 'motionControl', 'reframe'].includes(
-      input.actionId,
-    );
+    ['imageGen', 'videoGen', 'motionControl'].includes(input.actionId);
   const isByok = input.isByok ?? false;
   const model = modelKey
     ? await transaction.model.findFirst({
@@ -70,7 +68,7 @@ export async function createWorkflowMediaCostIntent(
       costEvidence: 'pending',
       pricingSnapshot: {
         isByok:
-          isDirectPlatformMedia || isSelfFundedLipSync || isSelfFundedUpscale
+          isDirectPlatformMedia || isSelfFundedLipSync || isSelfFundedTransform
             ? isByok
             : null,
         billingDisposition:

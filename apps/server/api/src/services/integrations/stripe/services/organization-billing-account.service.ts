@@ -35,7 +35,7 @@ type BillingAccountProjection = {
 
 type BillingAccountProvisionInput = BillingAccountProjection & {
   billingAccountId: string;
-  billingEmail: string;
+  billingEmail: string | undefined;
   organizationId: string;
   organizationLabel: string;
   userId: string;

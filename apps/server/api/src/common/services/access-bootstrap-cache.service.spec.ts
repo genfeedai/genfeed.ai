@@ -1,3 +1,8 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import {
   type AccessBootstrapCachePayload,
   AccessBootstrapCacheService,
@@ -51,13 +56,12 @@ describe('AccessBootstrapCacheService', () => {
     sets = new Map();
     strings = new Map();
 
-    // An in-memory Redis: string keys with their TTL, sets, and a glob SCAN
-    // that pages two keys at a time.
+    // An in-memory Redis: string keys with their TTL, and sets. It has no SCAN:
+    // nothing may walk the keyspace.
     const reachable = <T>(result: () => T) =>
       isRedisDown
         ? Promise.reject(new Error('Redis down'))
         : Promise.resolve(result());
-    const allKeys = () => [...strings.keys(), ...sets.keys()];
     const publisher = {
       expire: (key: string, ttl: number) =>
         reachable(() => {
@@ -74,19 +78,6 @@ describe('AccessBootstrapCacheService', () => {
           set.members.add(member);
           sets.set(key, set);
           return 1;
-        }),
-      scan: (cursor: string, _match: 'MATCH', pattern: string) =>
-        reachable(() => {
-          const matcher = new RegExp(
-            `^${pattern
-              .split('*')
-              .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
-              .join('.*')}$`,
-          );
-          const matched = allKeys().filter((key) => matcher.test(key));
-          const start = Number(cursor);
-          const next = start + 2 < matched.length ? String(start + 2) : '0';
-          return [next, matched.slice(start, start + 2)];
         }),
       setex: (key: string, ttl: number, value: string) =>
         reachable(() => {
@@ -115,7 +106,7 @@ describe('AccessBootstrapCacheService', () => {
     service = new AccessBootstrapCacheService(redis, logger);
   });
 
-  it('stores a snapshot for 30 seconds and indexes it under the user for an hour', async () => {
+  it('stores a snapshot for 30 seconds and indexes it for an hour', async () => {
     const payload = makePayload();
 
     await service.set('user-1', 'org-1', payload);
@@ -124,10 +115,12 @@ describe('AccessBootstrapCacheService', () => {
       ttl: 30,
       value: JSON.stringify(payload),
     });
-    expect(sets.get('access-bootstrap:keys:user-1')).toEqual({
+    const index = {
       members: new Set(['access-bootstrap:user-1:org-1']),
       ttl: 3_600,
-    });
+    };
+    expect(sets.get('access-bootstrap:keys:user-1')).toEqual(index);
+    expect(sets.get('access-bootstrap:org-keys:org-1')).toEqual(index);
   });
 
   it('reads back the snapshot of that user and organization only', async () => {
@@ -146,10 +139,9 @@ describe('AccessBootstrapCacheService', () => {
 
     await service.invalidateForUser('user-1');
 
-    expect(allKeysSorted()).toEqual([
-      'access-bootstrap:keys:user-2',
-      'access-bootstrap:user-2:org-1',
-    ]);
+    expect([...strings.keys()]).toEqual(['access-bootstrap:user-2:org-1']);
+    expect(sets.has('access-bootstrap:keys:user-1')).toBe(false);
+    expect(sets.has('access-bootstrap:keys:user-2')).toBe(true);
   });
 
   it('drops the empty index of a user without snapshots', async () => {
@@ -160,7 +152,7 @@ describe('AccessBootstrapCacheService', () => {
     expect(sets.size).toBe(0);
   });
 
-  it('drops every user snapshot of an organization across scan pages', async () => {
+  it('drops every user snapshot of an organization and its index', async () => {
     await service.set('user-1', 'org-1', makePayload('org-1'));
     await service.set('user-2', 'org-1', makePayload('org-1'));
     await service.set('user-3', 'org-1', makePayload('org-1'));
@@ -169,6 +161,7 @@ describe('AccessBootstrapCacheService', () => {
     await service.invalidateForOrganization('org-1');
 
     expect([...strings.keys()]).toEqual(['access-bootstrap:user-1:org-2']);
+    expect(sets.has('access-bootstrap:org-keys:org-1')).toBe(false);
   });
 
   it('leaves the cache alone when an organization has no snapshots', async () => {
@@ -178,6 +171,36 @@ describe('AccessBootstrapCacheService', () => {
 
     expect([...strings.keys()]).toEqual(['access-bootstrap:user-1:org-2']);
   });
+
+  it.each(OUTSIDE_CALLERS)(
+    'never shares a snapshot between the app and %s',
+    async (_name, caller) => {
+      const [[, appCaller]] = IN_APP_CALLERS;
+      const payload = makePayload();
+
+      await runWithActionOrigin(appCaller, () =>
+        service.set('user-1', 'org-1', payload),
+      );
+      const readOutside = () =>
+        runWithActionOrigin(caller, () => service.get('user-1', 'org-1'));
+      await expect(readOutside()).resolves.toBeNull();
+
+      const outsidePayload = {
+        ...payload,
+        access: { ...payload.access, creditsBalance: 1 },
+      };
+      await runWithActionOrigin(caller, () =>
+        service.set('user-1', 'org-1', outsidePayload),
+      );
+      await expect(readOutside()).resolves.toEqual(outsidePayload);
+      await expect(
+        runWithActionOrigin(appCaller, () => service.get('user-1', 'org-1')),
+      ).resolves.toEqual(payload);
+
+      await service.invalidateForOrganization('org-1');
+      expect(strings.size).toBe(0);
+    },
+  );
 
   it('works as a cache miss without Redis', async () => {
     isRedisConfigured = false;
@@ -227,8 +250,4 @@ describe('AccessBootstrapCacheService', () => {
       expect(errors).toEqual([logged]);
     },
   );
-
-  function allKeysSorted() {
-    return [...strings.keys(), ...sets.keys()].sort();
-  }
 });

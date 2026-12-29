@@ -45,7 +45,6 @@ export const PLATFORM_FEATURE_SETTING_BOUNDS = {
   generationMaxTokens: { min: 1, max: 128000 },
   typedDecisionTimeoutMs: { min: 1, max: 60000 },
   trainingCreditsCost: { min: 0, max: 1000000 },
-  customModelCreditsCost: { min: 0, max: 1000000 },
   replicateTargetFps: { min: 1, max: 120 },
   confidence: { max: 1, min: 0 },
   mediaPerceptionFrameCount: { max: 24, min: 1 },
@@ -72,7 +71,6 @@ export const DEFAULT_PLATFORM_FEATURE_SETTINGS: Readonly<IPlatformFeatureSetting
     generationMaxTokens: 4000,
     typedDecisionTimeoutMs: 800,
     trainingCreditsCost: 500,
-    customModelCreditsCost: 5,
     replicateModelHardware: 'gpu-t4',
     replicateModelVisibility: 'private',
     replicateTrainerModel:
@@ -104,6 +102,7 @@ export const DEFAULT_PLATFORM_FEATURE_SETTINGS: Readonly<IPlatformFeatureSetting
     // and a key whose row is missing or unpriced leaves the analysis unavailable.
     brandVisionDetectModelKey: BRAND_VISION_DETECT_MODEL_KEY,
     brandVisionOcrModelKey: BRAND_VISION_OCR_MODEL_KEY,
+    xMentionCredentialId: null,
     isBrandVisualAnalysisEnabled: false,
     isEmailVerificationRequired: false,
     isMediaPerceptionEnabled: true,
@@ -336,12 +335,6 @@ export function parsePlatformFeatureSettings(
       defaults.trainingCreditsCost,
       false,
     ),
-    customModelCreditsCost: pickNumber(
-      row.customModelCreditsCost,
-      bounds.customModelCreditsCost,
-      defaults.customModelCreditsCost,
-      false,
-    ),
     replicateModelHardware: pickRuntimeString(
       row.replicateModelHardware,
       defaults.replicateModelHardware,
@@ -467,6 +460,8 @@ export function parsePlatformFeatureSettings(
       row.brandVisionOcrModelKey,
       defaults.brandVisionOcrModelKey,
     ),
+    xMentionCredentialId:
+      pickRuntimeString(row.xMentionCredentialId, '') || null,
     isBrandVisualAnalysisEnabled: pickBoolean(
       row.isBrandVisualAnalysisEnabled,
       defaults.isBrandVisualAnalysisEnabled,

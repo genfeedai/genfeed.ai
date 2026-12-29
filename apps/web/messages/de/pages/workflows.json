@@ -1,4 +1,5 @@
 {
+  "stepPrice": "{count, plural, one {{amount} Credit} other {{amount} Credits}}",
   "actionInspector": {
     "account": "Konto",
     "accounts": "Konten",
@@ -7,6 +8,7 @@
     "minScore": "Mindestscore",
     "minScorePlaceholder": "Unterhalb dieses Scores zurückhalten",
     "model": "Modell",
+    "unsupportedResolution": "Dieses Modell unterstützt {size} nicht. Wähle {choices}.",
     "noStrategy": "Keine Strategie",
     "notices": {
       "namePlaceholder": "Schreibe {placeholder}, um die kommentierende Person mit Namen zu begrüßen.",
@@ -129,7 +131,7 @@
       "imageAlt": "Beispielausgabe von {name}",
       "videoLabel": "Beispielausgabe-Video von {name}"
     },
-    "noMatches": "Kein Workflow passt zu diesen Filtern.",
+    "noMatches": "Keine Vorlage passt zu Ihrer Suche oder Ihren Filtern.",
     "retry": "Wiederholen",
     "schedule": "Zeitplan",
     "scheduled": "Geplant",
@@ -173,12 +175,7 @@
     "previous": "Vorheriges Bild",
     "resultAlt": "Generiertes Ergebnis {index}"
   },
-  "status": {
-    "creditEstimate": "{credits} Credits",
-    "estimatedCost": "Geschätzte Workflow-Kosten in Credits",
-    "running": "Läuft",
-    "viewCostBreakdown": "Kostenaufschlüsselung ansehen"
-  },
+  "status": {},
   "videoQa": {
     "connectVideo": "Verbinden Sie ein Video zur Prüfung",
     "contactSheet": "Kontaktbogen rendern",

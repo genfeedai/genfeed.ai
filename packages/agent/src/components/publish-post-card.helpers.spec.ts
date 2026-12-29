@@ -20,19 +20,19 @@ describe('publish-post-card.helpers', () => {
     );
   });
 
-  it('blocks a YouTube image target with a target-specific capability reason', () => {
+  it('blocks a Beehiiv image target with a target-specific capability reason', () => {
     const blockers = resolveLiveTargetBlockers({
       caption: 'Launch clip',
-      credentialId: 'cred-youtube',
+      credentialId: 'cred-beehiiv',
       media: [{ id: 'ingredient-1', kind: 'image' }],
-      platform: 'youtube',
+      platform: 'beehiiv',
       publishMode: 'publish_now',
-      settings: { madeForKids: false, privacyStatus: 'private' },
+      settings: {},
       visibility: PostVisibility.PUBLIC,
     });
 
     expect(blockers.map((blocker) => blocker.message)).toEqual(
-      expect.arrayContaining(['YouTube does not support image media.']),
+      expect.arrayContaining(['Beehiiv does not support image media.']),
     );
   });
 
@@ -65,7 +65,7 @@ describe('publish-post-card.helpers', () => {
           {
             code: 'channel_target.unsupported_media_kind',
             field: 'media.0.kind',
-            message: 'YouTube does not support image media.',
+            message: 'Beehiiv does not support image media.',
             severity: 'error',
           },
         ],
@@ -94,7 +94,7 @@ describe('publish-post-card.helpers', () => {
       }),
     );
     expect(target?.blockers[0]?.message).toBe(
-      'YouTube does not support image media.',
+      'Beehiiv does not support image media.',
     );
   });
 });

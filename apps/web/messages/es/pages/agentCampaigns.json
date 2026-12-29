@@ -9,8 +9,7 @@
     "programOverview": "Resumen del programa",
     "agentsRunning": "Agentes en ejecución",
     "contentProduced": "Contenido producido",
-    "creditsUsed": "Créditos usados",
-    "creditsAllocated": "Créditos asignados"
+    "budgetUsed": "Presupuesto usado"
   },
   "newPage": {
     "newProgram": "Nuevo programa",
@@ -20,8 +19,7 @@
   },
   "list": {
     "activePrograms": "Programas activos",
-    "totalCreditsUsed": "Total de créditos usados",
-    "creditsAllocated": "Créditos asignados",
+    "budgetUsed": "Presupuesto usado",
     "nextOrchestration": "Próxima orquestación",
     "programs": "Programas",
     "newProgram": "Nuevo programa",

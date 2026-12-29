@@ -1,7 +1,8 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { PostStatus } from '@genfeedai/contracts';
+import { TargetExecutionState } from '@genfeedai/contracts';
 import {
   type ClockTime,
   clockTimeMinutes,
@@ -15,20 +16,18 @@ import type { Prisma } from '@genfeedai/prisma';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
-const OCCUPYING_POST_STATUSES: string[] = [
-  PostStatus.DRAFT,
-  PostStatus.PENDING,
-  PostStatus.PRIVATE,
-  PostStatus.PROCESSING,
-  PostStatus.PUBLIC,
-  PostStatus.SCHEDULED,
-  PostStatus.UNLISTED,
-];
-
 type CredentialRow = {
   brandId: string | null;
   id: string;
+  platform: string;
   postingTimes: Prisma.JsonValue;
+};
+
+export type CredentialSchedulingContext = {
+  occupiedInstants: Date[];
+  preferredTimes: ClockTime[];
+  /** The brand's own timezone, or null when it has not set one. */
+  timezone: string | null;
 };
 
 @Traced()
@@ -99,36 +98,46 @@ export class CredentialPostingTimesService {
     credentialId: string,
     after?: string,
   ): Promise<NextPostingSlot> {
-    const credential = await this.requireCredential(
-      organizationId,
-      credentialId,
-    );
-    const preferredTimes = normalizePostingTimes(credential.postingTimes);
-    if (preferredTimes.length === 0) {
-      return { found: false };
-    }
-
     const afterDate = after ? new Date(after) : new Date();
     if (Number.isNaN(afterDate.getTime())) {
       throw new BadRequestException('after must be a valid ISO-8601 instant.');
     }
 
+    const { occupiedInstants, preferredTimes, timezone } =
+      await this.getSchedulingContext(organizationId, credentialId, afterDate);
+    return findNextFreeSlot({
+      after: afterDate,
+      occupiedInstants,
+      preferredTimes,
+      timezone: timezone ?? 'UTC',
+    });
+  }
+
+  /** What an account already has planned, and when its owner likes to post. */
+  async getSchedulingContext(
+    organizationId: string,
+    credentialId: string,
+    after: Date,
+  ): Promise<CredentialSchedulingContext> {
+    const credential = await this.requireCredential(
+      organizationId,
+      credentialId,
+    );
     const [timezone, occupiedInstants] = await Promise.all([
       this.resolveBrandTimezone(organizationId, credential.brandId),
       this.listOccupiedInstants({
-        after: afterDate,
+        after,
         brandId: credential.brandId,
         credentialId: credential.id,
         organizationId,
       }),
     ]);
 
-    return findNextFreeSlot({
-      after: afterDate,
+    return {
       occupiedInstants,
-      preferredTimes,
+      preferredTimes: normalizePostingTimes(credential.postingTimes),
       timezone,
-    });
+    };
   }
 
   private async requireCredential(
@@ -139,6 +148,7 @@ export class CredentialPostingTimesService {
       select: {
         brandId: true,
         id: true,
+        platform: true,
         postingTimes: true,
       },
       where: scopedWhere(organizationId, { id: credentialId }),
@@ -146,6 +156,7 @@ export class CredentialPostingTimesService {
     if (!credential) {
       throw new NotFoundException('Credential', credentialId);
     }
+    assertPlatformAvailable(credential.platform);
     return credential;
   }
 
@@ -169,9 +180,9 @@ export class CredentialPostingTimesService {
   private async resolveBrandTimezone(
     organizationId: string,
     brandId: string | null,
-  ): Promise<string> {
+  ): Promise<string | null> {
     if (!brandId) {
-      return 'UTC';
+      return null;
     }
 
     const brand = await this.prisma.brand.findFirst({
@@ -179,20 +190,20 @@ export class CredentialPostingTimesService {
       where: scopedWhere(organizationId, { id: brandId }),
     });
     if (!brand?.agentConfig || typeof brand.agentConfig !== 'object') {
-      return 'UTC';
+      return null;
     }
     if (Array.isArray(brand.agentConfig)) {
-      return 'UTC';
+      return null;
     }
 
     const schedule = (brand.agentConfig as Record<string, unknown>).schedule;
     if (!schedule || typeof schedule !== 'object' || Array.isArray(schedule)) {
-      return 'UTC';
+      return null;
     }
     const timezone = (schedule as Record<string, unknown>).timezone;
-    return resolvePostingTimezone(
-      typeof timezone === 'string' ? timezone : undefined,
-    );
+    return typeof timezone === 'string' && timezone.trim()
+      ? resolvePostingTimezone(timezone)
+      : null;
   }
 
   private async listOccupiedInstants(input: {
@@ -213,7 +224,14 @@ export class CredentialPostingTimesService {
       where: scopedWhere(input.organizationId, {
         credentialId: input.credentialId,
         ...(input.brandId ? { brandId: input.brandId } : {}),
-        status: { in: OCCUPYING_POST_STATUSES },
+        // Paused posts and dated drafts still reserve their time.
+        targetExecutionState: {
+          notIn: [
+            TargetExecutionState.FAILED,
+            TargetExecutionState.CANCELLED,
+            TargetExecutionState.SKIPPED,
+          ],
+        },
         OR: [
           { scheduledDate: { gte: windowStart, lte: windowEnd } },
           { publishedAt: { gte: windowStart, lte: windowEnd } },

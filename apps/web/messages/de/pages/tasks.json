@@ -4,7 +4,8 @@
       "details": "Details",
       "activity": "Aktivität",
       "records": "Datensätze"
-    }
+    },
+    "untitledOutput": "Unbenanntes Asset"
   },
   "status": {
     "backlog": "Backlog",
@@ -116,7 +117,6 @@
     },
     "statusLabel": "Status",
     "priorityLabel": "Priorität",
-    "backToTasks": "Zurück zu den Aufgaben",
     "fallbackTitle": "Aufgabe"
   }
 }

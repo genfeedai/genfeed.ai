@@ -1,5 +1,11 @@
 'use client';
 
+import { Platform } from '@genfeedai/contracts';
+import {
+  getCaptionCeiling,
+  X_CAPTION_LIMITS,
+} from '@genfeedai/contracts/api-types/contracts/channel-caption.contract';
+import { measurePlatformText } from '@genfeedai/contracts/api-types/contracts/platform-text-length.contract';
 import {
   EMPTY_PAGE_TOTALS,
   ITEMS_PER_PAGE,
@@ -10,6 +16,7 @@ import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import SearchField from '@ui/content/search-field/SearchField';
 import AdminPageShell from '@ui/layout/admin-page-shell/AdminPageShell';
+import HeaderTabs from '@ui/layout/container/header-tabs';
 import AutoPagination from '@ui/navigation/pagination/auto-pagination/AutoPagination';
 import { Megaphone } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
@@ -22,6 +29,7 @@ import type {
   AnnouncementsPageAction as PageAction,
   AnnouncementsPageState as PageState,
 } from '@/features/admin/props/announcements.props';
+import { useIsDesktopNavigation } from '@/hooks/ui/use-is-desktop-navigation/use-is-desktop-navigation';
 import AnnouncementComposeForm from './announcement-compose-form';
 import AnnouncementHistoryList from './announcement-history-list';
 
@@ -32,8 +40,6 @@ const INITIAL_FORM: AnnouncementComposeFormState = {
   tweetText: '',
   twitterEnabled: false,
 };
-
-const TWEET_MAX_CHARS = 280;
 
 function pageReducer(state: PageState, action: PageAction): PageState {
   switch (action.type) {
@@ -97,6 +103,7 @@ export default function AnnouncementsPage({
   const currentPage = Number(useSearchParams().get('page')) || 1;
   const searchT = useTranslations('common.adminSearch');
   const translate = useTranslations('pages.adminPlatform.announcements');
+  const translateTotal = useTranslations('ui.listTotals');
   const { search, setSearch } = useAdminSearchParam();
 
   const notificationsService = NotificationsService.getInstance();
@@ -193,22 +200,30 @@ export default function AnnouncementsPage({
     try {
       const service = await getAnnouncementsService();
 
-      await service.broadcast({
+      const announcement = await service.broadcast({
         body: form.body.trim(),
-        channels: {
-          discord: form.discordEnabled,
-          twitter: form.twitterEnabled,
-        },
+        channels: [
+          ...(form.discordEnabled ? (['discord'] as const) : []),
+          ...(form.twitterEnabled ? (['twitter'] as const) : []),
+        ],
         discordChannelId: form.discordEnabled
           ? form.discordChannelId.trim()
           : undefined,
         tweetText: form.tweetText.trim() || undefined,
       });
 
-      notificationsService.success(translate('notifications.published'));
+      if (announcement.discordStatus === 'failed') {
+        notificationsService.error(translate('notifications.discordFailed'));
+      } else if (announcement.discordStatus === 'unknown') {
+        notificationsService.warning(translate('notifications.discordUnknown'));
+      } else {
+        notificationsService.success(translate('notifications.published'));
+      }
       dispatch({ type: 'SUBMIT_SUCCESS' });
 
-      logger.info('Announcement broadcast successful');
+      logger.info('Announcement broadcast finished', {
+        discordStatus: announcement.discordStatus,
+      });
     } catch (error) {
       logger.error('Failed to broadcast announcement', error);
       notificationsService.error(translate('notifications.publishFailed'));
@@ -217,8 +232,19 @@ export default function AnnouncementsPage({
     }
   }
 
-  const tweetCharCount = form.tweetText.length;
-  const tweetOverLimit = tweetCharCount > TWEET_MAX_CHARS;
+  const tweetCharCount = measurePlatformText(form.tweetText, Platform.TWITTER);
+  const tweetOverLimit = tweetCharCount > getCaptionCeiling(X_CAPTION_LIMITS);
+
+  // On a phone the title takes the whole header row, so the tabs sit under it.
+  const isDesktopNavigation = useIsDesktopNavigation();
+  const tabs = {
+    activeTab,
+    onTabChange: handleTabChange,
+    tabs: [
+      { id: 'compose', label: translate('tabs.compose') },
+      { id: 'history', label: translate('tabs.history') },
+    ],
+  };
 
   return (
     <AdminPageShell
@@ -234,15 +260,10 @@ export default function AnnouncementsPage({
           />
         ) : undefined
       }
-      tabs={{
-        activeTab,
-        onTabChange: handleTabChange,
-        tabs: [
-          { id: 'compose', label: translate('tabs.compose') },
-          { id: 'history', label: translate('tabs.history') },
-        ],
-      }}
+      tabs={isDesktopNavigation ? tabs : undefined}
     >
+      {isDesktopNavigation ? null : <HeaderTabs {...tabs} className="mb-4" />}
+
       {activeTab === 'compose' && (
         <AnnouncementComposeForm
           form={form}
@@ -263,7 +284,9 @@ export default function AnnouncementsPage({
           <div className="mt-4">
             <AutoPagination
               showTotal
-              totalLabel="announcements"
+              totalLabel={translateTotal('announcements', {
+                count: pageTotals.totalDocs,
+              })}
               totals={pageTotals}
             />
           </div>

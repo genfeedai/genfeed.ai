@@ -27,6 +27,7 @@ const makeCredential = (
 const makeOrganization = (): OrganizationDocument =>
   ({
     id: objectId(),
+    slug: 'acme',
   }) as unknown as OrganizationDocument;
 
 describe('QuotaService', () => {
@@ -254,7 +255,7 @@ describe('QuotaService', () => {
       },
     );
 
-    it('answers a never-paid publish with 402 and the plans link', async () => {
+    it('answers a never-paid publish with 402 and the plans link of its organization', async () => {
       mockQuotaTiers.resolve.mockResolvedValueOnce('trial');
       mockOrganizationsService.findOne.mockResolvedValueOnce(
         makeOrganization(),
@@ -271,7 +272,10 @@ describe('QuotaService', () => {
       );
       expect((error as HttpException).getResponse()).toMatchObject({
         code: 'publishing_payment_required',
-        meta: { upgradeUrl: 'https://app.genfeed.ai/onboarding/plans' },
+        meta: {
+          upgradeUrl:
+            'https://app.genfeed.ai/onboarding/plans?organization=acme',
+        },
       });
     });
 

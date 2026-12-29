@@ -7,12 +7,14 @@ import { MetaLine } from './meta-line';
 vi.unmock('@genfeedai/helpers/formatting/cn/cn.util');
 
 describe('MetaLine', () => {
-  it('joins items with a dot', () => {
+  it('renders items as spaced spans without separator punctuation', () => {
     render(<MetaLine data-testid="line" items={['Image', 'Draft']} />);
+    const line = screen.getByTestId('line');
 
-    expect(screen.getByTestId('line')).toHaveTextContent('Image · Draft', {
-      normalizeWhitespace: false,
-    });
+    expect(line).toHaveClass('inline-flex', 'gap-x-2.5');
+    expect(screen.getByText('Image')).toBeInTheDocument();
+    expect(screen.getByText('Draft')).toBeInTheDocument();
+    expect(line.textContent).not.toContain('·');
   });
 
   it('drops empty items and keeps zero', () => {
@@ -22,14 +24,11 @@ describe('MetaLine', () => {
         items={['Image', false, null, undefined, '', '  ', 0, true]}
       />,
     );
+    const line = screen.getByTestId('line');
 
-    expect(screen.getByTestId('line').textContent).toBe('Image · 0');
-  });
-
-  it('hides the separator from screen readers', () => {
-    render(<MetaLine items={['a', 'b']} />);
-
-    expect(screen.getByText('·')).toHaveAttribute('aria-hidden', 'true');
+    expect(line.children).toHaveLength(2);
+    expect(line.children[0]).toHaveTextContent('Image');
+    expect(line.children[1]).toHaveTextContent('0');
   });
 
   it('renders nothing when every item is empty', () => {
@@ -66,10 +65,10 @@ describe('MetaLine', () => {
       'text-2xs',
       'text-foreground',
       'mt-1',
-      'block',
       'min-w-0',
-      'truncate',
+      'overflow-hidden',
     );
+    expect(line.firstElementChild).toHaveClass('truncate');
   });
 
   it('leaves size and colour to the parent when inline', () => {

@@ -83,18 +83,14 @@
     "seats": "Plätze",
     "api": "API",
     "bringYourOwnKeys": "Eigene Schlüssel verwenden",
-    "subscription": "Abonnement",
     "currentPlan": "Aktueller Tarif",
     "openBillingPortal": "Abrechnungsportal öffnen",
     "currentPeriodEnds": "Der aktuelle Zeitraum endet am",
     "noActiveSubscriptionSubscribeTo": "Kein aktives Abonnement. Abonnieren Sie, um alle Funktionen freizuschalten.",
     "billingAccount": "Abrechnungskonto",
     "billingIdentityIsStaleCheckout": "Die Abrechnungsidentität ist veraltet. Der Checkout ist gesperrt, bis die Zuordnung repariert ist.",
-    "available": "Verfügbar",
-    "held": "Reserviert",
-    "settled": "Abgerechnet",
     "fundedOrganizations": "Finanzierte Organisationen",
-    "used": "verbraucht"
+    "shareOfUsage": "{percent} % der Nutzung"
   },
   "brands": {
     "brand": "Marke",
@@ -111,12 +107,6 @@
     "addBrand": "Marke hinzufügen",
     "noBrandsYet": "Noch keine Marken",
     "noMatchingBrands": "Keine Marken passen zu deiner Suche."
-  },
-  "scenes": {
-    "label": "Bezeichnung",
-    "key": "Schlüssel",
-    "scenes": "Szenen",
-    "noScenesFound": "Keine Szenen gefunden"
   },
   "modelsLayout": {
     "models": "Modelle",

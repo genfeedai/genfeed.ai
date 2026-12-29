@@ -1,8 +1,13 @@
 import {
+  hiddenYoutubeWhere,
+  isYoutubeHiddenFrom,
+} from '@api/action-origin/youtube-app-only.policy';
+import {
   type BrandAccessActor,
   BrandAccessService,
 } from '@api/authorization/brand-access/brand-access.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { scopedWhere } from '@api/tenancy/scoped-where';
 import { ANALYTICS_DAILY_BRIEF_NOTIFICATION_TOPIC } from '@genfeedai/contracts/interfaces';
 import { Traced } from '@libs/tracing/traced';
 import {
@@ -40,10 +45,19 @@ export class DailyCoachService {
         brief: null,
       };
     const { day } = localClock(now, pref.timezone);
-    const brief =
+    const stored =
       pref.lastDay === day && pref.hit && pref.flop && pref.nextPost
         ? { hit: pref.hit, flop: pref.flop, nextPost: pref.nextPost }
         : null;
+    // The stored brief was written from every platform. A caller outside the
+    // Genfeed app gets one built again without YouTube.
+    const brief =
+      stored && isYoutubeHiddenFrom()
+        ? await this.summarize(
+            { brandId, organizationId: actor.organizationId },
+            now,
+          )
+        : stored;
     return {
       isEnabled: true,
       localTime: pref.localTime,
@@ -136,10 +150,9 @@ export class DailyCoachService {
   }
   async summarize({ organizationId, brandId }: Scope, now: Date) {
     const posts = await this.prisma.postAnalytics.findMany({
-      where: {
-        organizationId,
+      where: scopedWhere(organizationId, {
         brandId,
-        isDeleted: false,
+        ...hiddenYoutubeWhere('YOUTUBE'),
         post: {
           is: {
             organizationId,
@@ -149,7 +162,7 @@ export class DailyCoachService {
             publishedAt: { gte: new Date(now.getTime() - 86400000), lte: now },
           },
         },
-      },
+      }),
       orderBy: [{ date: 'desc' }, { postId: 'asc' }],
       distinct: ['postId'],
       take: 250,

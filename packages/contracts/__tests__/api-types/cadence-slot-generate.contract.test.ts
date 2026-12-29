@@ -92,4 +92,14 @@ describe('buildCadenceSlotGeneratePrompt', () => {
     expect(trimmed).toHaveLength(MAX_SCHEDULED_CAMPAIGN_ITEMS);
     expect(trimmed[0]?.content).toHaveLength(MAX_SCHEDULED_ITEM_CHARS + 3);
   });
+
+  it('gives a text post room past 280 characters and no number to aim for', () => {
+    const prompt = buildCadenceSlotGeneratePrompt({
+      ...baseInput(),
+      format: PostCategory.TEXT,
+    });
+
+    expect(prompt.user).not.toContain('280');
+    expect(prompt.maxTokens).toBe(700);
+  });
 });

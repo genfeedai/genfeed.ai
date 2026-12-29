@@ -3,7 +3,13 @@
 import '@testing-library/jest-dom/vitest';
 import { API_KEY_SCOPE_PRESETS } from '@genfeedai/contracts/constants';
 import { getMcpSupportedScopes } from '@genfeedai/helpers/integrations/mcp-resource.helper';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import OAuthConsentPage from './page';
@@ -320,7 +326,10 @@ describe('OAuthConsentPage', () => {
     expect(lastDecisionBody()).toMatchObject({ brandId: 'brand-2' });
   });
 
-  it('offers no Brand Kit choice, whichever brand or organization is picked', async () => {
+  it('offers no Brand Kit choice when the client asks for it, whichever brand is picked', async () => {
+    useSearchParamsMock.mockReturnValue(
+      oauthParams({ scope: 'brands:read brand-kit:write' }),
+    );
     findOrganizationBrandsMock.mockResolvedValue([
       { id: 'brand-1', label: 'First brand' },
     ]);
@@ -329,7 +338,9 @@ describe('OAuthConsentPage', () => {
     fireEvent.change(screen.getByLabelText('Brand'), {
       target: { value: 'brand-1' },
     });
-    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('checkbox', { name: 'Brand kit' }),
+    ).not.toBeInTheDocument();
   });
 
   it('shows the sole organization and grants it without another step', async () => {
@@ -460,7 +471,7 @@ describe('OAuthConsentPage', () => {
     expect(screen.queryByLabelText('Access level')).not.toBeInTheDocument();
   });
 
-  it('always lists the same tiles and greys out what the access level does not grant', async () => {
+  it('groups every permission into what the client gets, what can be added and what is left out', async () => {
     useSearchParamsMock.mockReturnValue(
       oauthParams({ scope: 'videos:read posts:draft' }),
     );
@@ -471,10 +482,108 @@ describe('OAuthConsentPage', () => {
     expect(screen.getByText('Drafts').closest('li')).not.toHaveAttribute(
       'aria-disabled',
     );
+    // Not requested, so it is offered unticked rather than granted.
+    expect(
+      screen.getByRole('checkbox', { name: 'Scheduling' }),
+    ).not.toBeChecked();
+    const granted = screen.getByRole('region', {
+      name: 'Claude will have access to',
+    });
+    expect(
+      within(granted)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Videos', 'Drafts']);
+    expect(
+      within(screen.getByRole('region', { name: 'Optional' })).getByRole(
+        'checkbox',
+        { name: 'Scheduling' },
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Not included' })).toBeNull();
+
+    fireEvent.change(screen.getByLabelText('Access level'), {
+      target: { value: 'read' },
+    });
+    expect(
+      within(screen.getByRole('region', { name: 'Not included' })).getByText(
+        'Drafts',
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByText('Scheduling').closest('li')).toHaveAttribute(
       'aria-disabled',
       'true',
     );
+  });
+
+  describe('a client that still sends the permission list it first learned', () => {
+    const oldRequest = API_KEY_SCOPE_PRESETS.mcp.join(' ');
+
+    async function renderConsent(overrides: Record<string, string> = {}) {
+      useSearchParamsMock.mockReturnValue(
+        oauthParams({ scope: oldRequest, ...overrides }),
+      );
+      mockDecisionResponse();
+      render(<OAuthConsentPage />);
+      await screen.findByText('First workspace');
+    }
+
+    async function authorizedScopes(): Promise<string[]> {
+      fireEvent.click(screen.getByRole('button', { name: 'Authorize' }));
+      await waitFor(() => expect(redirectMock).toHaveBeenCalled());
+      return String(lastDecisionBody().scope).split(' ');
+    }
+
+    it('offers workflows unticked and adds nothing on its own', async () => {
+      await renderConsent();
+      expect(
+        screen.getByRole('checkbox', { name: 'Workflows' }),
+      ).not.toBeChecked();
+      expect(screen.getByText(/Claude did not ask for/)).toBeInTheDocument();
+      // What it asked for is not a choice here.
+      expect(screen.queryByRole('checkbox', { name: 'Videos' })).toBeNull();
+      expect(await authorizedScopes()).toEqual([...API_KEY_SCOPE_PRESETS.mcp]);
+    });
+
+    it('adds only the permission the user ticks', async () => {
+      await renderConsent();
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Workflows' }));
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Knowledge' }));
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Knowledge' }));
+      expect(screen.getByRole('checkbox', { name: 'Workflows' })).toBeChecked();
+      expect(await authorizedScopes()).toEqual([
+        ...API_KEY_SCOPE_PRESETS.mcp,
+        'workflows:read',
+        'workflows:write',
+      ]);
+    });
+
+    it('keeps an added permission inside the chosen access level', async () => {
+      await renderConsent();
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Workflows' }));
+      fireEvent.change(screen.getByLabelText('Access level'), {
+        target: { value: 'read' },
+      });
+      const scopes = await authorizedScopes();
+      expect(scopes).toContain('workflows:read');
+      expect(scopes.filter((scope) => !scope.endsWith(':read'))).toEqual([]);
+    });
+
+    it('falls back to the request when the chosen level goes away with the added permission', async () => {
+      await renderConsent({ scope: 'posts:draft' });
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Workflows' }));
+      fireEvent.change(screen.getByLabelText('Access level'), {
+        target: { value: 'read' },
+      });
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Workflows' }));
+      expect(await authorizedScopes()).toEqual(['posts:draft']);
+    });
+
+    it('offers nothing the Claude connector cannot grant', async () => {
+      await renderConsent({ resource: 'https://mcp.genfeed.ai/mcp/claude' });
+      expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+      expect(screen.queryByText(/did not ask for/)).toBeNull();
+    });
   });
 
   it.each(getMcpSupportedScopes('standard'))(
@@ -542,7 +651,10 @@ describe('OAuthConsentPage', () => {
     );
     expect(
       screen.getByRole('link', { name: /Connect all tools/ }),
-    ).toHaveAttribute('href', '/first/~/agent?connectors=agents');
+    ).toHaveAttribute(
+      'href',
+      '/first/~/agent?settings=organization%2Fagent-connections',
+    );
   });
 
   it.each([
@@ -656,7 +768,10 @@ describe('OAuthConsentPage', () => {
 
     expect(
       screen.getByRole('link', { name: /Connect all tools/ }),
-    ).toHaveAttribute('href', '/second/~/agent?connectors=agents');
+    ).toHaveAttribute(
+      'href',
+      '/second/~/agent?settings=organization%2Fagent-connections',
+    );
   });
 
   it('shows human-readable scope labels', async () => {
@@ -668,13 +783,13 @@ describe('OAuthConsentPage', () => {
     await screen.findByText('First workspace');
   });
 
-  it.each<[string, string | null, boolean]>([
-    ['https://mcp.genfeed.ai/mcp', null, true],
-    ['https://mcp.genfeed.ai/mcp', 'videos:read', false],
-    ['https://mcp.genfeed.ai/mcp/claude', null, false],
+  it.each<[string, string | null, 'granted' | 'offered' | 'unavailable']>([
+    ['https://mcp.genfeed.ai/mcp', null, 'granted'],
+    ['https://mcp.genfeed.ai/mcp', 'videos:read', 'offered'],
+    ['https://mcp.genfeed.ai/mcp/claude', null, 'unavailable'],
   ])(
-    'greys out ad account access unless it is granted (%s, %s)',
-    async (resource, scope, expected) => {
+    'never shows ad account access as granted unless it is (%s, %s)',
+    async (resource, scope, state) => {
       const params = oauthParams({ resource });
       if (scope === null) {
         params.delete('scope');
@@ -687,10 +802,12 @@ describe('OAuthConsentPage', () => {
       await screen.findByText('First workspace');
 
       const tile = screen.getByText('Ads').closest('li');
-      if (expected) {
-        expect(tile).not.toHaveAttribute('aria-disabled');
+      expect(tile?.hasAttribute('aria-disabled')).toBe(state === 'unavailable');
+      const checkbox = screen.queryByRole('checkbox', { name: 'Ads' });
+      if (state === 'offered') {
+        expect(checkbox).not.toBeChecked();
       } else {
-        expect(tile).toHaveAttribute('aria-disabled', 'true');
+        expect(checkbox).toBeNull();
       }
     },
   );

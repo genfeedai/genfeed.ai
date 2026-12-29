@@ -1,3 +1,4 @@
+import { BrandAccessModule } from '@api/authorization/brand-access/brand-access.module';
 import { EvaluationReadModule } from '@api/collections/evaluations/evaluation-read.module';
 import { PlatformSettingsModule } from '@api/collections/platform-settings/platform-settings.module';
 import {
@@ -33,6 +34,7 @@ import { ContentMentionsController } from '@api/collections/posts/controllers/co
 import { PostsAccountGenerationRetryController } from '@api/collections/posts/controllers/operations/posts-account-generation-retry.controller';
 import { PostsGenerationController } from '@api/collections/posts/controllers/operations/posts-generation.controller';
 import { PostsLinkPreviewController } from '@api/collections/posts/controllers/operations/posts-link-preview.controller';
+import { PostsLiveCheckController } from '@api/collections/posts/controllers/operations/posts-live-check.controller';
 import { PostsOperationsController } from '@api/collections/posts/controllers/operations/posts-operations.controller';
 import { PostsPlatformEditController } from '@api/collections/posts/controllers/operations/posts-platform-edit.controller';
 import { PostsRemovalController } from '@api/collections/posts/controllers/operations/posts-removal.controller';
@@ -66,6 +68,7 @@ import { ByokModule } from '@api/services/byok/byok.module';
 import { BeehiivModule } from '@api/services/integrations/beehiiv/beehiiv.module';
 import { DevtoModule } from '@api/services/integrations/devto/devto.module';
 import { DiscordModule } from '@api/services/integrations/discord/discord.module';
+import { FacebookModule } from '@api/services/integrations/facebook/facebook.module';
 import { GhostModule } from '@api/services/integrations/ghost/ghost.module';
 import { GoogleBusinessModule } from '@api/services/integrations/google-business/google-business.module';
 import { LinkedInModule } from '@api/services/integrations/linkedin/linkedin.module';
@@ -100,6 +103,7 @@ import { Module } from '@nestjs/common';
     PostsThreadDraftController,
     PostsTranslationController,
     PostsOperationsController,
+    PostsLiveCheckController,
     PostsPlatformEditController,
     PostsRemovalController,
     PostsRetryController,
@@ -119,6 +123,7 @@ import { Module } from '@nestjs/common';
     BeehiivModule,
     DevtoModule,
     DiscordModule,
+    FacebookModule,
     GhostModule,
     GoogleBusinessModule,
     LinkedInModule,
@@ -142,6 +147,7 @@ import { Module } from '@nestjs/common';
     ApiKeysModule,
     PostsCoreModule,
     TurboRunModule,
+    BrandAccessModule,
     BrandsCoreModule,
     ByokModule,
     ContentIntelligenceModule,

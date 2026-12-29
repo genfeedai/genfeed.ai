@@ -4,6 +4,7 @@ import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { Page, Route } from '@playwright/test';
 import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
 import { test as base, expect } from '../../fixtures/auth.fixture';
+import { chooseFilterOption } from '../../utils/filter-menu';
 import { assertNoErrorBoundaryFallback } from '../../utils/route-assertions';
 
 const test = base.extend<{ browserErrors: string[] }>({
@@ -168,7 +169,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await page.keyboard.press('Enter');
       await expect(retry).toBeDisabled();
       await expect(retry).toHaveAttribute('aria-busy', 'true');
-      await expect(retry).toHaveText('Retry History', { useInnerText: true });
+      await expect(retry).toHaveText('Retry history', { useInnerText: true });
       await expect(retry).toBeVisible();
       await expect(
         page.getByRole('status').filter({ hasText: 'Retrying history…' }),
@@ -247,13 +248,16 @@ for (const colorScheme of ['light', 'dark'] as const) {
         'Composer remains usable after history recovery',
       );
       await expect(page.getByPlaceholder('Search generations')).toHaveCount(0);
-      const typeFilter = page.getByRole('combobox', {
-        name: 'Type',
+      // The sidebar's thread list has its own Filters button, so stay in the
+      // page header. With no filter on, the button carries no active count.
+      const headerControls = page.getByTestId('page-header-controls');
+      const inactiveFilters = headerControls.getByRole('button', {
+        name: 'Filters',
         exact: true,
       });
-      await expect(typeFilter).toHaveText('All types');
-      await typeFilter.click();
-      await page.getByRole('option', { name: 'Avatar', exact: true }).click();
+      await chooseFilterOption(page, 'Type', /^Avatar$/, headerControls);
+      await page.keyboard.press('Escape');
+      await expect(inactiveFilters).toHaveCount(0);
       await expect(
         page.getByRole('heading', { name: /No .* generations match/ }),
       ).toBeVisible();
@@ -264,7 +268,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
         .getByRole('button', { name: 'Clear filters', exact: true })
         .first()
         .click();
-      await expect(typeFilter).toHaveText('All types');
+      await expect(inactiveFilters).toBeVisible();
       await expect(restoredCard).toBeVisible();
       await expect(composer).toHaveText(
         'Composer remains usable after history recovery',

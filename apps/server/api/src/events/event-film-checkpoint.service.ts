@@ -39,7 +39,7 @@ export class EventFilmCheckpointService {
       update: {},
     });
     if (item.failureKind) throw new Error('Film step failed');
-    while (!item.completedAt) {
+    for (let isRetry = false; !item.completedAt; isRetry = true) {
       const where = { id: item.id };
       try {
         const result = await produce(item, async (predictionId) => {
@@ -68,8 +68,9 @@ export class EventFilmCheckpointService {
         const reason = classifyEventFailure(
           error instanceof Error ? error.message : String(error),
         );
-        const failureKind =
-          reason === 'photo' || item.attempts >= 1 ? reason : null;
+        // Only a refused photo is final. Anything else may be an outage, so the
+        // step stays open and the film tries it again later.
+        const failureKind = reason === 'photo' ? reason : null;
         item = await this.prisma.eventFilmItem.update({
           where: { ...where, completedAt: null },
           data: {
@@ -83,7 +84,7 @@ export class EventFilmCheckpointService {
                 : null,
           },
         });
-        if (failureKind) throw error;
+        if (failureKind || isRetry) throw error;
       }
     }
     const index = order.film.items.findIndex((row) => row.id === item.id);

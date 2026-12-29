@@ -1,5 +1,13 @@
+import { withStoredBrandLimit } from '@api/collections/workflow-executions/services/run-brand-limit.util';
 import type { WorkflowExecutionJobData } from '@api/collections/workflows/services/workflow-execution-queue.service';
-import { buildRevokedWorkflowActorMessage } from '@api/collections/workflows/services/workflow-resume-actor.util';
+import {
+  buildLostWorkflowBrandMessage,
+  buildRevokedWorkflowActorMessage,
+} from '@api/collections/workflows/services/workflow-resume-actor.util';
+import { ScheduledRunActorUnavailableError } from '@api/collections/workflows/utils/scheduled-run-actor.util';
+import { buildDelayPauseOutput } from '@api/collections/workflows/utils/workflow-delay-pause.util';
+import { ModuleSwitchedOffException } from '@api/common/organization-modules/module-access-denial.util';
+import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { getActionOriginContext } from '@api/index';
 import { ActionOrigin, WorkflowExecutionStatus } from '@genfeedai/contracts';
 import {
@@ -8,13 +16,15 @@ import {
   WORKFLOW_EXECUTION_QUEUE,
 } from '@genfeedai/contracts/queue';
 import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
+import { getFullBrandLimit } from '@libs/prisma/brand-limit.context';
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { WorkflowExecutionProcessor } from '@workers/processors/api/collections/workflows/services/workflow-execution.processor';
-import { UnrecoverableError } from 'bullmq';
+import { DelayedError, UnrecoverableError } from 'bullmq';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 function createMockExecutorService() {
   return {
+    findHeldClaimExpiry: vi.fn().mockResolvedValue(null),
     continueExistingExecution: vi.fn().mockResolvedValue({
       executionId: 'exec-1',
       nodeResults: [],
@@ -98,6 +108,23 @@ function createMockSystemWorkflowRunner() {
   };
 }
 
+/** Stands in for the executions table and its unique idempotency key. */
+function createKeyedExecutions() {
+  const ids: string[] = [];
+  const byKey = new Map<string, string>();
+  return {
+    ids,
+    start(key?: string) {
+      const existing = key ? byKey.get(key) : undefined;
+      if (existing) return existing;
+      const executionId = `exec-${ids.length + 1}`;
+      ids.push(executionId);
+      if (key) byKey.set(key, executionId);
+      return executionId;
+    },
+  };
+}
+
 function createMockWorkflowExecutions() {
   return {
     cancelExecution: vi.fn().mockResolvedValue(true),
@@ -115,6 +142,7 @@ function createMockJob(
     name: data.type,
     queueName: WORKFLOW_EXECUTION_QUEUE,
     opts: { attempts: 1 },
+    timestamp: 1_800_000_000_000,
     updateData: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   };
@@ -190,7 +218,6 @@ describe('WorkflowExecutionProcessor', () => {
         mockSystemWorkflowRunner.runWithStoredWorkflowModule,
       ).toHaveBeenCalledWith(delayResumeData, expect.any(Function));
       expect(mockExecutor.resumeAfterDelay).not.toHaveBeenCalled();
-      expect(mockQueue.queueDelayedResume).not.toHaveBeenCalled();
     });
 
     it('checks static module ownership on a legacy job before resuming its existing execution', async () => {
@@ -331,6 +358,8 @@ describe('WorkflowExecutionProcessor', () => {
             failedCanonicalId: 'visual-code.execute',
             failedJobId: 'system-workflow-motion-execution',
           },
+          idempotencyKey:
+            'queued-system-failure:workflow-execution:system-workflow-motion-execution:1800000000000',
           organizationId: 'org-1',
           userId: 'user-1',
           source: 'workflow-failure:visual-code.execute',
@@ -353,6 +382,63 @@ describe('WorkflowExecutionProcessor', () => {
   });
 
   describe('process - system workflow jobs', () => {
+    describe('the brands of whoever queued the run', () => {
+      const limits: Record<string, ReturnType<typeof getFullBrandLimit>> = {};
+      const failingRun = (
+        limit: Parameters<typeof withStoredBrandLimit>[1],
+      ) => {
+        mockSystemWorkflowRunner.startWorkflow.mockImplementationOnce(
+          async () => {
+            limits.run = getFullBrandLimit();
+            throw new Error('Brand gone');
+          },
+        );
+        mockSystemWorkflowRunner.runWorkflow.mockImplementationOnce(
+          async () => {
+            limits.compensation = getFullBrandLimit();
+          },
+        );
+        return processor.process(
+          createMockJob(
+            withStoredBrandLimit<WorkflowExecutionJobData>(
+              {
+                systemRun: {
+                  failureWorkflow: { canonicalId: 'settle' },
+                  input: {
+                    actionType: 'test',
+                    canonicalId: 'test',
+                    organizationId: 'org-1',
+                    source: 'web',
+                  },
+                },
+                type: 'system-run',
+              },
+              limit,
+            ),
+          ) as never,
+        );
+      };
+
+      it('hold the run in the worker, not what settles its failure', async () => {
+        const limit = {
+          brandIds: ['brand-1'],
+          heldByUserId: 'user-1',
+          sharedCharactersIn: 'org-1',
+        };
+
+        await expect(failingRun(limit)).rejects.toThrow('Brand gone');
+
+        expect(limits.run).toMatchObject(limit);
+        expect(limits.compensation).toBeUndefined();
+      });
+
+      it('do not limit a run queued by someone with every brand', async () => {
+        await expect(failingRun(undefined)).rejects.toThrow('Brand gone');
+
+        expect(limits.run).toBeUndefined();
+      });
+    });
+
     describe('expiry before pickup (#5634)', () => {
       const input = {
         actionType: 'agent.autopilot.proactive',
@@ -500,12 +586,21 @@ describe('WorkflowExecutionProcessor', () => {
           type: 'system-run',
         });
 
-      it('skips a run the module gate refuses, with its classification and no compensation', async () => {
+      const switchedOff = () => new ModuleSwitchedOffException('messages');
+
+      it.each([
+        [
+          'needs a subscription',
+          'ORGANIZATION_MODULE_SUBSCRIPTION_REQUIRED',
+          denied,
+        ],
+        ['is switched off', 'ORGANIZATION_MODULE_SWITCHED_OFF', switchedOff],
+      ])('skips a run whose module %s', async (_why, denialCode, refusal) => {
         mockSystemWorkflowRunner.runWithRegisteredWorkflowModule.mockRejectedValueOnce(
-          denied(),
+          refusal(),
         );
 
-        const result = await processor.process(systemJob() as never);
+        const result = await processor.process(systemJob(false) as never);
 
         expect(result).toEqual({
           executionId: 'exec-pending',
@@ -518,13 +613,54 @@ describe('WorkflowExecutionProcessor', () => {
         expect(mockLogger.warn).toHaveBeenCalledWith(
           expect.stringContaining('skipped module-denied'),
           expect.objectContaining({
-            denialCode: 'ORGANIZATION_MODULE_SUBSCRIPTION_REQUIRED',
+            denialCode,
             moduleId: 'messages',
             organizationId: 'org-1',
           }),
         );
         expect(mockSystemWorkflowRunner.runWorkflow).not.toHaveBeenCalled();
         expect(mockSystemWorkflowRunner.startWorkflow).not.toHaveBeenCalled();
+      });
+
+      it('still settles the record of a refused run that has a failure workflow', async () => {
+        mockSystemWorkflowRunner.runWithRegisteredWorkflowModule.mockRejectedValueOnce(
+          switchedOff(),
+        );
+
+        await expect(
+          processor.process(systemJob() as never),
+        ).rejects.toBeInstanceOf(UnrecoverableError);
+
+        expect(mockSystemWorkflowRunner.runWorkflow).toHaveBeenCalledWith(
+          expect.objectContaining({ canonicalId: 'failed-message' }),
+        );
+      });
+
+      it('fails a queued run when something else is missing', async () => {
+        mockSystemWorkflowRunner.runWithRegisteredWorkflowModule.mockRejectedValueOnce(
+          new NotFoundException('Workflow', 'wf-1'),
+        );
+
+        await expect(
+          processor.process(systemJob(false) as never),
+        ).rejects.toThrow("Workflow with identifier 'wf-1' not found");
+        expect(mockWorkflowExecutions.cancelExecution).not.toHaveBeenCalled();
+      });
+
+      it('skips a follow-up run that nobody may run, without a retry', async () => {
+        mockSystemWorkflowRunner.startWorkflow.mockRejectedValueOnce(
+          new ScheduledRunActorUnavailableError('org-1'),
+        );
+
+        const result = await processor.process(
+          createMockJob({ systemRun: { input }, type: 'system-run' }) as never,
+        );
+
+        expect(result).toEqual({ status: WorkflowExecutionStatus.CANCELLED });
+        expect(mockLogger.warn).toHaveBeenCalledWith(
+          expect.stringContaining('without an eligible actor'),
+          expect.objectContaining({ organizationId: 'org-1' }),
+        );
       });
 
       it('still retries a 503 when module access cannot be verified', async () => {
@@ -599,27 +735,33 @@ describe('WorkflowExecutionProcessor', () => {
         workflowId: 'wf-1',
       });
 
-      it('records the executor refusal as a skipped run instead of an unrecoverable failure', async () => {
-        mockExecutor.continueExistingExecution.mockResolvedValueOnce(
-          failedWith(buildRevokedWorkflowActorMessage('exec-pending')),
-        );
+      it.each([
+        buildRevokedWorkflowActorMessage('exec-pending'),
+        buildLostWorkflowBrandMessage('exec-pending'),
+      ])(
+        'records a refusal as a skipped run instead of an unrecoverable failure: %s',
+        async (refusal) => {
+          mockExecutor.continueExistingExecution.mockResolvedValueOnce(
+            failedWith(refusal),
+          );
 
-        await expect(
-          processor.process(revokedJob() as never),
-        ).resolves.toMatchObject({
-          executionId: 'exec-pending',
-          status: WorkflowExecutionStatus.FAILED,
-        });
-        expect(mockLogger.warn).toHaveBeenCalledWith(
-          expect.stringContaining('recorded actor lost organization access'),
-          expect.objectContaining({
-            canonicalId: 'analytics-sync',
+          await expect(
+            processor.process(revokedJob() as never),
+          ).resolves.toMatchObject({
             executionId: 'exec-pending',
-            organizationId: 'org-1',
-          }),
-        );
-        expect(mockSystemWorkflowRunner.runWorkflow).not.toHaveBeenCalled();
-      });
+            status: WorkflowExecutionStatus.FAILED,
+          });
+          expect(mockLogger.warn).toHaveBeenCalledWith(
+            expect.stringContaining('recorded actor lost access'),
+            expect.objectContaining({
+              canonicalId: 'analytics-sync',
+              executionId: 'exec-pending',
+              organizationId: 'org-1',
+            }),
+          );
+          expect(mockSystemWorkflowRunner.runWorkflow).not.toHaveBeenCalled();
+        },
+      );
 
       it('still fails an ordinary executor failure terminally with compensation', async () => {
         mockExecutor.continueExistingExecution.mockResolvedValueOnce(
@@ -631,67 +773,6 @@ describe('WorkflowExecutionProcessor', () => {
         ).rejects.toBeInstanceOf(UnrecoverableError);
         expect(mockSystemWorkflowRunner.runWorkflow).toHaveBeenCalled();
       });
-    });
-
-    it.each([
-      WORKFLOW_EXECUTION_QUEUE,
-      WORKFLOW_BACKGROUND_QUEUE,
-      PLATFORM_SYSTEM_WORKFLOW_QUEUE,
-    ])('schedules the first system-workflow delay on %s', async (queueName) => {
-      const delayData = {
-        delayNodeId: 'delay-1',
-        executionId: 'exec-system',
-        workflowId: 'wf-system',
-        organizationId: 'org-1',
-        userId: 'user-1',
-        remainingNodeIds: ['next'],
-        triggerEvent: {
-          type: 'manual',
-          platform: 'manual',
-          data: {},
-          organizationId: 'org-1',
-          userId: 'user-1',
-        },
-        nodeOutputCache: { 'delay-1': { delayMs: 5000 } },
-      };
-      mockSystemWorkflowRunner.startWorkflow.mockResolvedValueOnce({
-        execution: {
-          _delayJobData: delayData,
-          executionId: 'exec-system',
-          nodeResults: [],
-          startedAt: new Date(),
-          status: WorkflowExecutionStatus.RUNNING,
-          totalCreditsUsed: 0,
-          workflowId: 'wf-system',
-        },
-        provenance: {
-          executionId: 'exec-system',
-          workflowId: 'wf-system',
-          workflowLabel: 'System workflow',
-        },
-        userId: 'user-1',
-      });
-      await processor.process(
-        createMockJob(
-          {
-            type: 'system-run',
-            systemRun: {
-              input: {
-                actionType: 'clipper.factory',
-                canonicalId: 'clipper.factory',
-                organizationId: 'org-1',
-                source: 'clipper-analysis-completion',
-              },
-            },
-          },
-          { queueName },
-        ) as never,
-      );
-      expect(mockQueue.queueDelayedResume).toHaveBeenCalledWith(
-        delayData,
-        5000,
-        queueName,
-      );
     });
 
     it('resolves the queued canonical identity through the system workflow runner', async () => {
@@ -714,9 +795,11 @@ describe('WorkflowExecutionProcessor', () => {
         status: WorkflowExecutionStatus.COMPLETED,
         workflowId: 'wf-system',
       });
-      expect(mockSystemWorkflowRunner.startWorkflow).toHaveBeenCalledWith(
-        input,
-      );
+      expect(mockSystemWorkflowRunner.startWorkflow).toHaveBeenCalledWith({
+        ...input,
+        idempotencyKey:
+          'queued-system-run:workflow-execution:job-1:1800000000000',
+      });
     });
 
     it('accepts a durable review-gate pause without projecting failure', async () => {
@@ -884,6 +967,8 @@ describe('WorkflowExecutionProcessor', () => {
           failedCanonicalId: 'clipper.continuity',
           failedJobId: 'job-1',
         },
+        idempotencyKey:
+          'queued-system-failure:workflow-execution:job-1:1800000000000',
         organizationId: 'org-1',
         source: 'workflow-failure:clipper.continuity',
         userId: 'user-1',
@@ -1406,6 +1491,9 @@ describe('WorkflowExecutionProcessor', () => {
 
       expect(mockExecutor.handleTriggerEvent).toHaveBeenCalledWith(
         job.data.triggerEvent,
+        {
+          idempotencyKeyPrefix: `queued-trigger:${WORKFLOW_EXECUTION_QUEUE}:job-1:1800000000000`,
+        },
       );
       expect(result).toEqual(
         expect.objectContaining({
@@ -1477,27 +1565,6 @@ describe('WorkflowExecutionProcessor', () => {
       );
     });
 
-    it('persists priorExecutionIds after the first trigger attempt', async () => {
-      const job = createMockJob({
-        triggerEvent: {
-          data: {},
-          organizationId: 'org-1',
-          platform: 'twitter',
-          type: 'mentionTrigger',
-          userId: 'user-1',
-        },
-        type: 'trigger',
-      });
-
-      await processor.process(job as never);
-
-      expect(job.updateData).toHaveBeenCalledWith(
-        expect.objectContaining({
-          priorExecutionIds: ['exec-1'],
-        }),
-      );
-    });
-
     it('falls through to handleTriggerEvent on retry without priorExecutionIds', async () => {
       const job = createMockJob(
         {
@@ -1541,15 +1608,8 @@ describe('WorkflowExecutionProcessor', () => {
       expect(mockExecutor.continueExistingExecution).not.toHaveBeenCalled();
     });
 
-    it('schedules delay resume jobs when continuing prior executions on retry', async () => {
-      const delayJobData = {
-        delayNodeId: 'delay-1',
-        executionId: 'exec-1',
-        nodeOutputCache: {
-          'delay-1': { delayMs: 60000, resumeAt: new Date().toISOString() },
-        },
-        organizationId: 'org-1',
-        remainingNodeIds: ['action-1'],
+    describe('redelivery of one queued job (#14153)', () => {
+      const triggerData = {
         triggerEvent: {
           data: {},
           organizationId: 'org-1',
@@ -1557,144 +1617,346 @@ describe('WorkflowExecutionProcessor', () => {
           type: 'mentionTrigger',
           userId: 'user-1',
         },
-        userId: 'user-1',
-        workflowId: 'wf-1',
+        type: 'trigger' as const,
       };
 
-      mockExecutor.continueExistingExecution.mockResolvedValueOnce({
-        _delayJobData: delayJobData,
-        executionId: 'exec-1',
-        nodeResults: [],
-        startedAt: new Date(),
-        status: WorkflowExecutionStatus.RUNNING,
-        totalCreditsUsed: 0,
-        workflowId: 'wf-1',
+      function useKeyedTrigger() {
+        const executions = createKeyedExecutions();
+        const run = async (
+          _event: unknown,
+          options?: { idempotencyKeyPrefix?: string },
+          workflowIds = ['wf-1', 'wf-2'],
+        ) =>
+          workflowIds.map((workflowId) => ({
+            executionId: executions.start(
+              options?.idempotencyKeyPrefix &&
+                `${options.idempotencyKeyPrefix}:${workflowId}`,
+            ),
+            status: WorkflowExecutionStatus.COMPLETED,
+            workflowId,
+          }));
+        mockExecutor.handleTriggerEvent.mockImplementation(run);
+        return { executions, run };
+      }
+
+      it('keeps one execution per workflow when the worker crashed mid-run', async () => {
+        const { executions, run } = useKeyedTrigger();
+        mockExecutor.handleTriggerEvent.mockImplementationOnce(
+          async (event: unknown, options?: object) => {
+            await run(event, options, ['wf-1']);
+            throw new Error('worker lost');
+          },
+        );
+        const job = createMockJob(triggerData);
+
+        await expect(processor.process(job as never)).rejects.toThrow(
+          'worker lost',
+        );
+        await processor.process(job as never);
+
+        expect(executions.ids).toEqual(['exec-1', 'exec-2']);
       });
 
-      const job = createMockJob(
-        {
-          priorExecutionIds: ['exec-1'],
-          triggerEvent: delayJobData.triggerEvent,
-          type: 'trigger',
-        },
-        { attemptsMade: 1 },
-      );
+      it('reuses the executions when a stalled job is delivered again with no attempt made', async () => {
+        const { executions } = useKeyedTrigger();
 
-      await processor.process(job as never);
+        await processor.process(createMockJob(triggerData) as never);
+        await processor.process(createMockJob(triggerData) as never);
 
-      expect(mockQueue.queueDelayedResume).toHaveBeenCalledWith(
-        delayJobData,
-        expect.any(Number),
-        WORKFLOW_EXECUTION_QUEUE,
-      );
-      expect(mockExecutor.handleTriggerEvent).not.toHaveBeenCalled();
-    });
-
-    it('should detect and schedule delay resume jobs', async () => {
-      const delayJobData = {
-        delayNodeId: 'delay-1',
-        executionId: 'exec-1',
-        nodeOutputCache: {
-          'delay-1': { delayMs: 60000, resumeAt: new Date().toISOString() },
-        },
-        organizationId: 'org-1',
-        remainingNodeIds: ['action-1'],
-        triggerEvent: {
-          data: {},
-          organizationId: 'org-1',
-          platform: 'twitter',
-          type: 'mentionTrigger',
-          userId: 'user-1',
-        },
-        userId: 'user-1',
-        workflowId: 'wf-1',
-      };
-
-      mockExecutor.handleTriggerEvent.mockResolvedValue([
-        {
-          _delayJobData: delayJobData,
-          executionId: 'exec-1',
-          nodeResults: [],
-          startedAt: new Date(),
-          status: WorkflowExecutionStatus.RUNNING,
-          totalCreditsUsed: 0,
-          workflowId: 'wf-1',
-        },
-      ]);
-
-      const job = createMockJob({
-        triggerEvent: {
-          data: {},
-          organizationId: 'org-1',
-          platform: 'twitter',
-          type: 'mentionTrigger',
-          userId: 'user-1',
-        },
-        type: 'trigger',
+        expect(executions.ids).toEqual(['exec-1', 'exec-2']);
       });
 
-      await processor.process(job as never);
+      it.each([
+        ['another job', { id: 'job-2' }],
+        ['a reused job id', { timestamp: 1_800_000_000_001 }],
+      ])('starts new executions for %s', async (_label, overrides) => {
+        const { executions } = useKeyedTrigger();
 
-      expect(mockQueue.queueDelayedResume).toHaveBeenCalledWith(
-        delayJobData,
-        60000,
-        WORKFLOW_EXECUTION_QUEUE,
-      );
+        await processor.process(createMockJob(triggerData) as never);
+        await processor.process(createMockJob(triggerData, overrides) as never);
+
+        expect(executions.ids).toHaveLength(4);
+      });
+
+      it('continues the recorded executions of a job queued before the deploy', async () => {
+        const { executions } = useKeyedTrigger();
+        const job = createMockJob({
+          ...triggerData,
+          priorExecutionIds: ['exec-legacy'],
+        });
+
+        const result = await processor.process(job as never);
+
+        expect(executions.ids).toEqual([]);
+        expect(result).toEqual(
+          expect.objectContaining({ priorExecutionIds: ['exec-legacy'] }),
+        );
+      });
+
+      it('keeps one execution for a redelivered system run', async () => {
+        const executions = createKeyedExecutions();
+        mockSystemWorkflowRunner.startWorkflow.mockImplementation(
+          async (input: { idempotencyKey?: string }) => {
+            const executionId = executions.start(input.idempotencyKey);
+            return {
+              execution: {
+                executionId,
+                status: WorkflowExecutionStatus.COMPLETED,
+              },
+              provenance: {
+                executionId,
+                workflowId: 'wf-system',
+                workflowLabel: 'System workflow',
+              },
+              userId: 'user-1',
+            };
+          },
+        );
+        const data: WorkflowExecutionJobData = {
+          systemRun: {
+            input: {
+              actionType: 'publish',
+              canonicalId: 'publish',
+              organizationId: 'org-1',
+              source: 'scheduler',
+            },
+          },
+          type: 'system-run',
+        };
+
+        await processor.process(createMockJob(data) as never);
+        await processor.process(createMockJob(data) as never);
+
+        expect(executions.ids).toEqual(['exec-1']);
+      });
+
+      it('runs terminal failure compensation once when the failed job is delivered again', async () => {
+        const executions = createKeyedExecutions();
+        mockSystemWorkflowRunner.startWorkflow.mockRejectedValue(
+          new Error('publish failed'),
+        );
+        mockSystemWorkflowRunner.runWorkflow.mockImplementation(
+          async (input: { idempotencyKey?: string }) => {
+            executions.start(input.idempotencyKey);
+            return {};
+          },
+        );
+        const data: WorkflowExecutionJobData = {
+          systemRun: {
+            failureWorkflow: { canonicalId: 'publish-failed', inputValues: {} },
+            input: {
+              actionType: 'publish',
+              canonicalId: 'publish',
+              organizationId: 'org-1',
+              source: 'scheduler',
+            },
+          },
+          type: 'system-run',
+        };
+
+        for (let delivery = 0; delivery < 2; delivery += 1) {
+          await expect(
+            processor.process(createMockJob(data) as never),
+          ).rejects.toThrow('publish failed');
+        }
+
+        expect(executions.ids).toEqual(['exec-1']);
+      });
     });
   });
 
-  describe('process - delay resume jobs', () => {
+  describe('process - a run held by a dead worker (#14153)', () => {
+    const leaseExpiry = () => new Date(Date.now() + 20 * 60_000);
+    const running = {
+      executionId: 'exec-1',
+      nodeResults: [],
+      startedAt: new Date(),
+      status: WorkflowExecutionStatus.RUNNING,
+      totalCreditsUsed: 0,
+      workflowId: 'wf-1',
+    };
+    const triggerEvent = {
+      data: {},
+      organizationId: 'org-1',
+      platform: 'twitter',
+      type: 'mentionTrigger',
+      userId: 'user-1',
+    };
+    const systemRun = {
+      input: {
+        canonicalId: 'system.test',
+        organizationId: 'org-1',
+        userId: 'user-1',
+      },
+    };
+
+    /** A job that remembers its stored data and where it was delayed to. */
+    function createDelayableJob(data: object) {
+      const delayedTo: number[] = [];
+      const job = createMockJob(data as WorkflowExecutionJobData, {
+        moveToDelayed: async (timestamp: number) => {
+          delayedTo.push(timestamp);
+        },
+        updateData: async (next: WorkflowExecutionJobData) => {
+          job.data = next;
+        },
+      });
+      return { delayedTo, job };
+    }
+
+    it('keeps a trigger job until the claim expires, then continues only its own runs', async () => {
+      const expiry = leaseExpiry();
+      mockExecutor.handleTriggerEvent.mockResolvedValueOnce([running]);
+      mockExecutor.findHeldClaimExpiry.mockResolvedValueOnce(expiry);
+      const { delayedTo, job } = createDelayableJob({
+        triggerEvent,
+        type: 'trigger',
+      });
+
+      await expect(
+        processor.process(job as never, 'token'),
+      ).rejects.toBeInstanceOf(DelayedError);
+      expect(delayedTo[0]).toBeGreaterThanOrEqual(expiry.getTime());
+
+      const second = await processor.process(job as never, 'token');
+
+      expect(second).toMatchObject({
+        results: [{ executionId: 'exec-1', status: 'COMPLETED' }],
+      });
+      expect(mockExecutor.handleTriggerEvent).toHaveBeenCalledTimes(1);
+    });
+
+    it('ends a trigger job quietly when its module refused and nothing ran', async () => {
+      mockQueue.runWithQueuedOrganizationModule.mockResolvedValueOnce(
+        undefined,
+      );
+      const { delayedTo, job } = createDelayableJob({
+        triggerEvent,
+        type: 'trigger',
+      });
+
+      await expect(
+        processor.process(job as never, 'token'),
+      ).resolves.toBeUndefined();
+      expect(delayedTo).toEqual([]);
+    });
+
+    it('keeps a delay-resume job until the claim expires', async () => {
+      const expiry = leaseExpiry();
+      mockExecutor.resumeAfterDelay.mockResolvedValueOnce(running);
+      mockExecutor.findHeldClaimExpiry.mockResolvedValueOnce(expiry);
+      const { delayedTo, job } = createDelayableJob({
+        delayResumeData: {
+          delayNodeId: 'delay-1',
+          executionId: 'exec-1',
+          nodeOutputCache: {},
+          organizationId: 'org-1',
+          remainingNodeIds: ['publish'],
+          triggerEvent,
+          userId: 'user-1',
+          workflowId: 'wf-1',
+        },
+        type: 'delay-resume',
+      });
+
+      await expect(
+        processor.process(job as never, 'token'),
+      ).rejects.toBeInstanceOf(DelayedError);
+      expect(delayedTo[0]).toBeGreaterThanOrEqual(expiry.getTime());
+    });
+
+    it('keeps a system run until the claim expires', async () => {
+      const expiry = leaseExpiry();
+      mockSystemWorkflowRunner.startWorkflow.mockResolvedValueOnce({
+        execution: running,
+        provenance: {
+          executionId: 'exec-1',
+          workflowId: 'wf-1',
+          workflowLabel: 'System workflow',
+        },
+        userId: 'user-1',
+      });
+      mockExecutor.findHeldClaimExpiry.mockResolvedValueOnce(expiry);
+      const { delayedTo, job } = createDelayableJob({
+        systemRun,
+        type: 'system-run',
+      });
+
+      await expect(
+        processor.process(job as never, 'token'),
+      ).rejects.toBeInstanceOf(DelayedError);
+      expect(delayedTo[0]).toBeGreaterThanOrEqual(expiry.getTime());
+    });
+
+    it('continues a system run that was recorded as running while its claim was held', async () => {
+      mockExecutor.findHeldClaimExpiry.mockResolvedValueOnce(
+        new Date(Date.now() - 1_000),
+      );
+      const { job } = createDelayableJob({
+        systemRun: {
+          ...systemRun,
+          priorExecution: {
+            executionId: 'exec-1',
+            status: WorkflowExecutionStatus.RUNNING,
+            userId: 'user-1',
+            workflowId: 'wf-1',
+            workflowLabel: 'System workflow',
+          },
+        },
+        type: 'system-run',
+      });
+
+      await expect(
+        processor.process(job as never, 'token'),
+      ).resolves.toMatchObject({
+        executionId: 'exec-1',
+        status: WorkflowExecutionStatus.COMPLETED,
+      });
+    });
+
+    it('completes the job when a running run holds no claim', async () => {
+      mockExecutor.handleTriggerEvent.mockResolvedValueOnce([running]);
+      const { delayedTo, job } = createDelayableJob({
+        triggerEvent,
+        type: 'trigger',
+      });
+
+      await expect(
+        processor.process(job as never, 'token'),
+      ).resolves.toMatchObject({
+        results: [{ executionId: 'exec-1', status: 'RUNNING' }],
+      });
+      expect(delayedTo).toEqual([]);
+    });
+  });
+
+  describe('the queue a paused run resumes on (#14345)', () => {
     it.each([
       WORKFLOW_EXECUTION_QUEUE,
       WORKFLOW_BACKGROUND_QUEUE,
       PLATFORM_SYSTEM_WORKFLOW_QUEUE,
-    ])('keeps successive delays on %s', async (queueName) => {
-      const nextDelay = {
-        delayNodeId: 'delay-2',
-        executionId: 'exec-1',
-        nodeOutputCache: {
-          'delay-2': { delayMs: 45_000 },
-        },
+    ])('is %s for a run worked from it', async (queueName) => {
+      const event = {
+        data: {},
         organizationId: 'org-1',
-        remainingNodeIds: ['publish'],
-        triggerEvent: {
-          data: {},
-          organizationId: 'org-1',
-          platform: 'manual',
-          type: 'manual',
-          userId: 'user-1',
-        },
+        platform: 'manual',
+        type: 'manual',
         userId: 'user-1',
-        workflowId: 'wf-1',
       };
-      mockExecutor.resumeAfterDelay.mockResolvedValueOnce({
-        _delayJobData: nextDelay,
-        executionId: 'exec-1',
-        nodeResults: [],
-        startedAt: new Date(),
-        status: WorkflowExecutionStatus.RUNNING,
-        totalCreditsUsed: 0,
-        workflowId: 'wf-1',
+      let paused: unknown;
+      mockExecutor.handleTriggerEvent.mockImplementation(async () => {
+        paused = buildDelayPauseOutput({ delayMs: 5 });
+        return [];
       });
 
       await processor.process(
         createMockJob(
-          {
-            delayResumeData: {
-              ...nextDelay,
-              delayNodeId: 'delay-1',
-            },
-            type: 'delay-resume',
-          },
+          { triggerEvent: event, type: 'trigger' },
           { queueName },
         ) as never,
       );
 
-      expect(mockQueue.queueDelayedResume).toHaveBeenCalledWith(
-        nextDelay,
-        45_000,
-        queueName,
-      );
+      expect(paused).toMatchObject({ resume: { queueName } });
     });
   });
 
@@ -1810,61 +2072,6 @@ describe('WorkflowExecutionProcessor', () => {
 
       await expect(processor.process(job as never)).rejects.toThrow(
         'Unknown workflow execution job type',
-      );
-    });
-  });
-
-  describe('delay calculation', () => {
-    it('should calculate delay from delayMs in node output cache', async () => {
-      const futureTime = new Date(Date.now() + 300000).toISOString();
-      const delayJobData = {
-        delayNodeId: 'delay-1',
-        executionId: 'exec-1',
-        nodeOutputCache: {
-          'delay-1': { delayMs: 300000, resumeAt: futureTime },
-        },
-        organizationId: 'org-1',
-        remainingNodeIds: ['action-1'],
-        triggerEvent: {
-          data: {},
-          organizationId: 'org-1',
-          platform: 'twitter',
-          type: 'mentionTrigger',
-          userId: 'user-1',
-        },
-        userId: 'user-1',
-        workflowId: 'wf-1',
-      };
-
-      mockExecutor.handleTriggerEvent.mockResolvedValue([
-        {
-          _delayJobData: delayJobData,
-          executionId: 'exec-1',
-          nodeResults: [],
-          startedAt: new Date(),
-          status: WorkflowExecutionStatus.RUNNING,
-          totalCreditsUsed: 0,
-          workflowId: 'wf-1',
-        },
-      ]);
-
-      const job = createMockJob({
-        triggerEvent: {
-          data: {},
-          organizationId: 'org-1',
-          platform: 'twitter',
-          type: 'mentionTrigger',
-          userId: 'user-1',
-        },
-        type: 'trigger',
-      });
-
-      await processor.process(job as never);
-
-      expect(mockQueue.queueDelayedResume).toHaveBeenCalledWith(
-        delayJobData,
-        300000,
-        WORKFLOW_EXECUTION_QUEUE,
       );
     });
   });

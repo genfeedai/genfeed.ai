@@ -1,17 +1,23 @@
 {
   "board": {
     "bulk": {
+      "cancel": "Annuler les publications",
       "clearSelection": "Effacer la sélection",
-      "delete": "Supprimer",
       "scheduleNextSlot": "Planifier au prochain créneau",
       "scheduleNextSlotError": "Impossible de planifier cette publication au prochain créneau disponible",
-      "selectedCount": "{count, plural, one {# sélectionné} other {# sélectionnés}}"
+      "selectedCount": "{count, plural, one {# sélectionné} other {# sélectionnés}}",
+      "cancelKeep": "{count, plural, one {Garder la publication} other {Garder les publications}}",
+      "cancelConfirm": "{count, plural, one {Annuler la publication} other {Annuler # publications}}",
+      "cancelTitle": "{count, plural, one {Annuler cette publication ?} other {Annuler # publications ?}}",
+      "cancelMessage": "{count, plural, one {Elle ne sera pas publiée. Vous pourrez la rouvrir plus tard.} other {Elles ne seront pas publiées. Vous pourrez les rouvrir plus tard.}}"
     },
     "columns": {
+      "attention": "Besoin de vous",
+      "cancelled": "Annulé",
       "draft": "Brouillon",
-      "failed": "Échec",
+      "other": "Autre",
       "published": "Publié",
-      "review": "En attente de relecture",
+      "review": "Relecture",
       "reviewLink": "Ouvrir la file de relecture",
       "scheduled": "Planifié"
     },
@@ -19,7 +25,49 @@
     "dropBlocked": "Cette publication ne peut pas être déplacée pour le moment",
     "dropMissingSchedule": "Cette publication n’a pas de date planifiée vers laquelle la déplacer",
     "dropRefused": "Cette colonne ne peut pas être modifiée en faisant glisser une carte",
-    "loadError": "Impossible de charger le tableau des publications"
+    "loadError": "Impossible de charger le tableau",
+    "empty": {
+      "attention": "Rien ne vous attend",
+      "draft": "Aucun brouillon",
+      "review": "Rien à relire",
+      "scheduled": "Rien de planifié",
+      "published": "Rien de publié pour l’instant"
+    },
+    "reasons": {
+      "failed": "Échec",
+      "failedWith": "Échec : {message}",
+      "fixConnection": "Échec : reconnectez {platform}",
+      "fixContent": "Échec : modifiez le texte ou les médias",
+      "fixCredits": "Échec : ajoutez des crédits",
+      "fixDuplicate": "Échec : déjà publié",
+      "fixManual": "Échec : publiez-le vous-même sur {platform}",
+      "fixParent": "Échec : corrigez la première publication",
+      "fixQuota": "Échec : limite de {platform} atteinte"
+    },
+    "statuses": {
+      "approved": "Approuvé",
+      "archived": "Archivé",
+      "partiallyPublished": "Publié en partie",
+      "paused": "En pause",
+      "pending": "En attente",
+      "private": "Privé",
+      "processing": "En cours de traitement",
+      "proposed": "Proposé",
+      "publishing": "Publication en cours",
+      "queued": "En file d’attente",
+      "readyForReview": "En attente d’approbation",
+      "unlisted": "Non répertorié"
+    },
+    "saveError": "Impossible d’enregistrer cette modification",
+    "loading": "Chargement des publications",
+    "noChannel": "Pas encore de canal",
+    "channelIssue": "Vérifier {channels}",
+    "openPost": "Ouvrir {title}",
+    "selectPost": "Sélectionner {title}",
+    "dropNeedsDate": "Choisissez d’abord une nouvelle date pour cette publication",
+    "dropNeedsReview": "Cette publication attend une validation. Validez-la d’abord",
+    "channelFailed": "{channel} : échec",
+    "channelCheck": "{channel} : à vérifier"
   },
   "composer": {
     "account": "Compte de publication",
@@ -36,6 +84,7 @@
     "title": "Nouvelle publication"
   },
   "desk": {
+    "backToIssues": "Retour aux éditions",
     "loadErrorDescription": "Un problème est survenu pendant le chargement. Rien n’a été modifié.",
     "loadErrorTitle": "Impossible de charger ce contenu",
     "missingDescription": "Il a peut-être été supprimé, ou il appartient à une autre organisation ou marque.",
@@ -68,6 +117,21 @@
     },
     "loadingLabel": "Chargement de la publication",
     "needsYou": {
+      "missedTitle": "Cette publication n’est pas sortie sur {channel}",
+      "stoppedTitle": "Cette publication ne sortira pas sur {channel}",
+      "wasDue": "Elle était prévue le {date}.",
+      "scheduledFor": "Elle est prévue le {date}.",
+      "waitingForCopy": "La conversion de la vidéo est en cours.",
+      "unconfirmed": "L’heure prévue est passée et la plateforme n’a pas confirmé la publication.",
+      "makeDraft": "Créer une publication",
+      "pricedDraft": "Créer une publication · {credits, plural, one {# crédit} other {# crédits}}",
+      "convertAndPost": "Convertir et publier maintenant",
+      "postNow": "Publier maintenant",
+      "deletePost": "Supprimer la publication",
+      "priceError": "Le tarif est indisponible. Rouvrez la publication pour réessayer.",
+      "checkError": "La vérification de la vidéo a échoué. Rouvrez la publication pour réessayer.",
+      "draftError": "Le brouillon n’a pas pu être créé. Vérifiez le tarif et réessayez.",
+      "openPost": "Ouvrir la publication",
       "failedAction": "Relancer la publication",
       "failedDescription": "La publication de ce contenu a échoué.",
       "failedTargetDescription": "La publication sur {platform} a échoué.",
@@ -168,6 +232,7 @@
     "platformEdit": {
       "ariaLabel": "Modifier sur le réseau",
       "title": "Modifier sur {platform}",
+      "videoLocked": "{platform} ne permet pas aux applications de modifier le texte d'une vidéo publiée. Modifiez-le sur {platform}, ou supprimez la vidéo et publiez-la à nouveau.",
       "hint": "La modification part d'abord vers le réseau. Genfeed garde le même texte une fois que le réseau l'a accepté.",
       "edit": "Modifier la publication",
       "titleLabel": "Titre",
@@ -248,8 +313,6 @@
         "kKey": "k",
         "rKey": "r"
       },
-      "nextAt": "Prochaine à {time}",
-      "noMedia": "Aucun média",
       "open": "Ouvrir la publication",
       "openVariations": "Ouvrir les variantes de la publication",
       "outcome": {
@@ -257,7 +320,6 @@
         "pending": "{count, plural, one {# en attente} other {# en attente}}",
         "published": "{count, plural, one {# publiée} other {# publiées}}"
       },
-      "overflow": "+{count}",
       "segments": {
         "all": "Toutes",
         "draft": "Brouillon",

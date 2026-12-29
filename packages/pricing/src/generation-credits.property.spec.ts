@@ -285,28 +285,6 @@ describe('image generation credit properties', () => {
       ),
     );
   });
-
-  it('charges at least one credit for a request with no catalog row', () => {
-    fc.assert(
-      fc.property(
-        fc.constantFrom('fal', 'replicate', 'openai', null),
-        fc.boolean(),
-        outputsArbitrary,
-        (imageProvider, isBatchSupported, outputs) => {
-          const quote = calculateImageGenerationCredits({
-            imageProvider,
-            isBatchSupported,
-            modelKey: MODEL_KEY,
-            outputs,
-            pricing: null,
-          });
-
-          expect(quote.unitCredits).toBeGreaterThanOrEqual(1);
-          expect(quote.credits).toBeGreaterThanOrEqual(quote.unitCredits);
-        },
-      ),
-    );
-  });
 });
 
 describe('video generation credit properties', () => {

@@ -14,9 +14,9 @@ import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { useQuery } from '@tanstack/react-query';
-import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
+import { useRefreshApprovalsCount } from '@/components/shell/use-approvals-count';
 import type {
   ReviewInboxApprovalsState,
   ReviewInboxQuestionAnswer,
@@ -54,12 +54,11 @@ export function useReviewInboxApprovals(
   const collectionScope = useCollectionScope();
   const { brandId, organizationId } = collectionScope;
   const isScopeReady = isCollectionFetchReady(collectionScope);
-  const highlightedItemId = useSearchParams().get('approval');
+  const refreshApprovalsCount = useRefreshApprovalsCount();
   const [sourceFilters, setSourceFilters] = useState<ReviewInboxItemSource[]>(
     [],
   );
-  const [decidingItemId, setDecidingItemId] = useState<string | null>(null);
-  const [isBulkDeciding, setIsBulkDeciding] = useState(false);
+  const [answeringItemId, setAnsweringItemId] = useState<string | null>(null);
 
   const {
     data: rawItems,
@@ -91,13 +90,12 @@ export function useReviewInboxApprovals(
   );
 
   const refresh = useCallback(async () => {
+    refreshApprovalsCount();
     await refetch();
-  }, [refetch]);
+  }, [refetch, refreshApprovalsCount]);
 
   const onDecide = useCallback(
     async (item: IReviewInboxItem, decision: ReviewInboxDecision) => {
-      if (decidingItemId || isBulkDeciding) return;
-      setDecidingItemId(item.id);
       try {
         const service = await getReviewInboxService();
         await service.decide({ decision, itemId: item.id });
@@ -114,25 +112,21 @@ export function useReviewInboxApprovals(
           getJsonApiErrorMessage(decisionError, translate('decisionFailed')),
         );
       } finally {
-        setDecidingItemId(null);
         // Resolved or raced elsewhere, the row's truth is the server's.
-        await refetch();
+        await refresh();
       }
     },
-    [
-      decidingItemId,
-      getReviewInboxService,
-      isBulkDeciding,
-      notifications,
-      refetch,
-      translate,
-    ],
+    [getReviewInboxService, notifications, refresh, translate],
   );
 
   const onAnswer = useCallback(
-    async (item: IReviewInboxItem, answer: ReviewInboxQuestionAnswer) => {
-      if (decidingItemId || isBulkDeciding || !item.question) return;
-      setDecidingItemId(item.id);
+    async (
+      item: IReviewInboxItem,
+      answer: ReviewInboxQuestionAnswer,
+      onSettled?: () => void,
+    ) => {
+      if (answeringItemId || !item.question) return;
+      setAnsweringItemId(item.id);
       try {
         const service = await getReviewInboxService();
         await service.answerQuestion({
@@ -140,6 +134,7 @@ export function useReviewInboxApprovals(
           requestId: item.question.requestId,
           threadId: item.question.threadId,
         });
+        onSettled?.();
         notifications.success(translate('questionAnswered'));
       } catch (answerError: unknown) {
         logger.error('Review inbox answer failed', answerError);
@@ -150,19 +145,12 @@ export function useReviewInboxApprovals(
           ),
         );
       } finally {
-        setDecidingItemId(null);
         // Answered or raced elsewhere, the row's truth is the server's.
-        await refetch();
+        await refresh();
+        setAnsweringItemId(null);
       }
     },
-    [
-      decidingItemId,
-      getReviewInboxService,
-      isBulkDeciding,
-      notifications,
-      refetch,
-      translate,
-    ],
+    [answeringItemId, getReviewInboxService, notifications, refresh, translate],
   );
 
   const onDecideMany = useCallback(
@@ -170,8 +158,7 @@ export function useReviewInboxApprovals(
       selected: readonly IReviewInboxItem[],
       decision: ReviewInboxDecision,
     ) => {
-      if (decidingItemId || isBulkDeciding || selected.length === 0) return;
-      setIsBulkDeciding(true);
+      if (selected.length === 0) return;
       try {
         const service = await getReviewInboxService();
         // The owning service still fences each decision; failures come back
@@ -202,30 +189,15 @@ export function useReviewInboxApprovals(
           getJsonApiErrorMessage(serviceError, translate('decisionFailed')),
         );
       } finally {
-        setIsBulkDeciding(false);
-        await refetch();
+        await refresh();
       }
     },
-    [
-      decidingItemId,
-      getReviewInboxService,
-      isBulkDeciding,
-      notifications,
-      refetch,
-      translate,
-    ],
+    [getReviewInboxService, notifications, refresh, translate],
   );
 
   return {
-    decidingItemId,
+    answeringItemId,
     error: error instanceof Error ? error : null,
-    highlightedItemId,
-    isHighlightedItemMissing:
-      Boolean(highlightedItemId) &&
-      !isLoading &&
-      !error &&
-      !data.some((item) => item.id === highlightedItemId),
-    isBulkDeciding,
     isLoading,
     items,
     onAnswer,

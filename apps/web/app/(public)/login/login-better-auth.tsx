@@ -1,5 +1,6 @@
 'use client';
 
+import { resetSignedOutMessageClaim } from '@genfeedai/agent/stores/signed-out-message.store';
 import { getSession, signIn } from '@genfeedai/auth-client';
 import { resolveAuthContinuation } from '@genfeedai/auth-client/callback';
 import { ButtonVariant } from '@genfeedai/contracts';
@@ -14,7 +15,7 @@ import { Form } from '@ui/primitives/form';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import Spinner from '@ui/primitives/spinner';
-import { KeyRound, Mail, Sparkles } from 'lucide-react';
+import { KeyRound, Mail } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -242,6 +243,7 @@ export default function LoginBetterAuth({
 
   // use-effect-audit: ignore synchronize the native sign-in handoff and unsubscribe from desktop session changes
   useEffect(() => {
+    resetSignedOutMessageClaim(callbackURL);
     if (!isDesktop) {
       if (
         mobileGoogle &&
@@ -281,7 +283,13 @@ export default function LoginBetterAuth({
       unsubscribeSession();
       unsubscribeProgress?.();
     };
-  }, [isDesktop, mobileGoogle, isActionsDisabled, isGoogleSignInAvailable]);
+  }, [
+    callbackURL,
+    isDesktop,
+    mobileGoogle,
+    isActionsDisabled,
+    isGoogleSignInAvailable,
+  ]);
 
   async function handleDesktopLogin() {
     const bridge = getDesktopBridge();
@@ -774,7 +782,7 @@ export default function LoginBetterAuth({
                   withWrapper={false}
                 >
                   <Link href={magicLinkHref} {...lockedLinkProps}>
-                    <Sparkles className="size-4" aria-hidden="true" />
+                    <Mail className="size-4" aria-hidden="true" />
                     <span>{translate('loginForm.magicLink')}</span>
                   </Link>
                 </Button>

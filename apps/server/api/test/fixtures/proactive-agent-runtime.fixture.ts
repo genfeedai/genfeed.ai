@@ -5,6 +5,7 @@ import { AgentStrategiesService } from '@api/collections/agent-strategies/servic
 import { AgentStrategyAutopilotPerformanceService } from '@api/collections/agent-strategies/services/agent-strategy-autopilot-performance.service';
 import { AgentStrategyOpportunitiesService } from '@api/collections/agent-strategies/services/agent-strategy-opportunities.service';
 import { AgentStrategyReportsService } from '@api/collections/agent-strategies/services/agent-strategy-reports.service';
+import { AgentStrategySpendService } from '@api/collections/agent-strategies/services/agent-strategy-spend.service';
 import { AnalyticsSyncService } from '@api/collections/content-performance/services/analytics-sync.service';
 import { ContentPerformanceService } from '@api/collections/content-performance/services/content-performance.service';
 import { PostsService } from '@api/collections/posts/services/posts.service';
@@ -78,7 +79,10 @@ import {
   PrismaClient,
   toPrismaJson,
 } from '@genfeedai/prisma';
-import { WorkflowEngine } from '@genfeedai/workflows/engine';
+import {
+  type ActionAdmission,
+  WorkflowEngine,
+} from '@genfeedai/workflows/engine';
 import { createMediaUrlExtension } from '@libs/prisma/media-url.extension';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PlatformWorkflowSchedulesService } from '@workers/scheduling/platform-workflow-schedules.service';
@@ -145,7 +149,18 @@ export class ProactiveAgentRuntimeFixture {
   readonly generated = vi.fn();
   readonly graphRuns = vi.fn();
   readonly published = vi.fn();
-  readonly engine = new WorkflowEngine({ maxConcurrency: 1 });
+  private admitAction: ActionAdmission = async () => undefined;
+  readonly engine = Object.assign(
+    new WorkflowEngine({
+      maxConcurrency: 1,
+      admitAction: (request) => this.admitAction(request),
+    }),
+    {
+      useActionAdmission: (admission: ActionAdmission) => {
+        this.admitAction = admission;
+      },
+    },
+  );
   readonly converter = new WorkflowEngineConverterService();
   readonly workers: Worker[] = [];
   readonly queues: Queue<WorkflowExecutionJobData>[] = [];
@@ -157,6 +172,7 @@ export class ProactiveAgentRuntimeFixture {
   readonly strategies: AgentStrategiesService;
   readonly reports: AgentStrategyReportsService;
   readonly performance: AgentStrategyAutopilotPerformanceService;
+  private readonly spend: AgentStrategySpendService;
   readonly analytics: AnalyticsSyncService;
   readonly executions: WorkflowExecutionsService;
   readonly runner: SystemWorkflowRunnerService;
@@ -231,12 +247,16 @@ export class ProactiveAgentRuntimeFixture {
       this.prisma as never,
       this.logger as never,
     );
+    this.spend = new AgentStrategySpendService(this.prisma as never, {
+      get: (key) => (key === 'DATABASE_URL' ? this.databaseUrl : undefined),
+    });
     this.executions = new WorkflowExecutionsService(
       this.prisma as never,
       this.logger as never,
       { emitExecutionOutcome: vi.fn() } as never,
       this.activity as never,
       this.strategies,
+      this.spend,
     );
     this.queueService = new WorkflowExecutionQueueService(
       this.queues[0],
@@ -387,6 +407,7 @@ export class ProactiveAgentRuntimeFixture {
         this.logger as never,
       ),
       new ContentPerformanceService(this.prisma as never, this.logger as never),
+      this.spend,
     );
     this.analytics = new AnalyticsSyncService(
       this.prisma as never,
@@ -398,12 +419,13 @@ export class ProactiveAgentRuntimeFixture {
       this.performance,
       this.runner,
       this.credits as never,
-      { findOneSelect: async () => ({}) } as never,
       {} as never,
       this.cache,
       this.logger as never,
       { get: (key) => (key === 'DATABASE_URL' ? this.databaseUrl : undefined) },
       new AgentAutopilotScheduleService(this.prisma as never, {} as never),
+      { distributionBrandIds: async () => undefined } as never,
+      this.spend,
     );
     this.schedules = new PlatformWorkflowSchedulesService(
       this.prisma as never,
@@ -413,6 +435,8 @@ export class ProactiveAgentRuntimeFixture {
       {} as never,
       {} as never,
       { canStartWork: vi.fn() } as never,
+      {} as never,
+      {} as never,
     );
 
     const delivery = {
@@ -746,12 +770,13 @@ export class ProactiveAgentRuntimeFixture {
       this.performance,
       this.runner,
       this.credits as never,
-      { findOneSelect: async () => ({}) } as never,
       {} as never,
       this.cache,
       this.logger as never,
       { get: (key) => (key === 'DATABASE_URL' ? this.databaseUrl : undefined) },
       new AgentAutopilotScheduleService(this.prisma as never, {} as never),
+      { distributionBrandIds: async () => undefined } as never,
+      this.spend,
     );
     return this.autopilot;
   }

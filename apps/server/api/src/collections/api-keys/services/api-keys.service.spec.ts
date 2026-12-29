@@ -12,7 +12,9 @@ import {
   CONNECT_GENFEED_VERIFICATION_METADATA_KEY,
   MCP_ACTIVE_ORGANIZATION_METADATA_KEY,
   MCP_CAN_SWITCH_ORGANIZATIONS_METADATA_KEY,
+  MCP_MODULE_SCOPES,
 } from '@genfeedai/contracts/constants';
+import { getMcpSupportedScopes } from '@genfeedai/helpers/integrations/mcp-resource.helper';
 import {
   BadRequestException,
   InternalServerErrorException,
@@ -325,6 +327,94 @@ describe('ApiKeysService', () => {
       );
     });
 
+    describe('connector permissions', () => {
+      const standardSession = {
+        kind: 'mcp-oauth-session',
+        mcpAccessMode: 'standard',
+        resource: 'https://mcp.genfeed.ai/mcp',
+      };
+
+      function issue(
+        service: ApiKeysValidationHarness,
+        scopes: readonly string[],
+        metadata: Record<string, unknown>,
+        origin?: ActionOrigin.CLI | ActionOrigin.MCP | ActionOrigin.UI,
+      ) {
+        return service.createWithKey(
+          {
+            category: ApiKeyCategory.GENFEEDAI,
+            label: 'k',
+            metadata,
+            organizationId: 'org-1',
+            scopes: [...scopes],
+            userId: 'user-1',
+          },
+          origin,
+        );
+      }
+
+      it('stores every permission the standard endpoint offers', async () => {
+        const service = createValidationHarness();
+        const scopes = getMcpSupportedScopes('standard');
+        expect(scopes).toEqual(expect.arrayContaining([...MCP_MODULE_SCOPES]));
+
+        await issue(service, scopes, standardSession, ActionOrigin.MCP);
+
+        expect(service.create).toHaveBeenCalledWith(
+          expect.objectContaining({ scopes }),
+        );
+      });
+
+      it.each([
+        ['an untrusted caller', standardSession, undefined],
+        ['the app', standardSession, ActionOrigin.UI],
+        ['the CLI', standardSession, ActionOrigin.CLI],
+        ['a plain key', {}, ActionOrigin.MCP],
+        [
+          'the Claude connector endpoint',
+          {
+            ...standardSession,
+            mcpAccessMode: 'claude',
+            resource: 'https://mcp.genfeed.ai/mcp/claude',
+          },
+          ActionOrigin.MCP,
+        ],
+        [
+          'the admin endpoint',
+          {
+            ...standardSession,
+            mcpAccessMode: 'admin',
+            resource: 'https://mcp.genfeed.ai/mcp/admin',
+          },
+          ActionOrigin.MCP,
+        ],
+      ] as const)(
+        'refuses module permissions for %s',
+        async (_name, metadata, origin) => {
+          for (const scope of MCP_MODULE_SCOPES) {
+            const service = createValidationHarness();
+            await expect(
+              issue(service, ['videos:read', scope], metadata, origin),
+            ).rejects.toThrow(scope);
+            expect(service.create).not.toHaveBeenCalled();
+          }
+        },
+      );
+
+      it('still refuses an unknown scope on a standard session', async () => {
+        const service = createValidationHarness();
+        await expect(
+          issue(
+            service,
+            ['workflows:read', 'made-up:scope'],
+            standardSession,
+            ActionOrigin.MCP,
+          ),
+        ).rejects.toThrow(/: made-up:scope$/);
+        expect(service.create).not.toHaveBeenCalled();
+      });
+    });
+
     it('keeps the last 4 characters of the key it returns, never the key itself', async () => {
       const service = createValidationHarness();
 
@@ -463,6 +553,25 @@ describe('ApiKeysService', () => {
   });
 
   describe('findByKey revocation', () => {
+    it('does not authenticate a cached Desktop credential after revocation', async () => {
+      const { service } = createHarness();
+      const revoked = {
+        id: 'desktop',
+        organizationId: 'org',
+        userId: 'owner',
+        metadata: { kind: 'desktop-session' },
+      };
+      Object.defineProperty(service, 'redisService', {
+        value: {
+          getPublisher: () => ({ get: async () => JSON.stringify(revoked) }),
+        },
+      });
+      Object.defineProperty(service, 'delegate', {
+        value: { findMany: async () => [] },
+      });
+      await expect(service.findByKey('gf_test_plain')).resolves.toBeNull();
+    });
+
     it('only looks up keys that are not revoked', async () => {
       const service = Object.create(
         ApiKeysService.prototype,
@@ -1113,47 +1222,6 @@ describe('MCP organization switching', () => {
           sessionKey({ [MCP_ACTIVE_ORGANIZATION_METADATA_KEY]: 'org-2' }),
         ),
       ).resolves.toBe('org-1');
-    });
-  });
-
-  describe('switchActiveOrganization', () => {
-    it('records the organization on the session without moving the key', async () => {
-      const { delegate, service } = createSwitchHarness();
-
-      await expect(
-        service.switchActiveOrganization(sessionKey(), 'org-2'),
-      ).resolves.toBe(true);
-      expect(delegate.update).toHaveBeenCalledWith({
-        data: {
-          metadata: expect.objectContaining({
-            [MCP_ACTIVE_ORGANIZATION_METADATA_KEY]: 'org-2',
-            kind: 'mcp-oauth-session',
-          }),
-        },
-        where: { id: 'key-1', organizationId: 'org-1' },
-      });
-    });
-
-    it('refuses an organization the user is not an active member of', async () => {
-      const { delegate, service } = createSwitchHarness(false);
-
-      await expect(
-        service.switchActiveOrganization(sessionKey(), 'org-9'),
-      ).resolves.toBe(false);
-      expect(delegate.update).not.toHaveBeenCalled();
-    });
-
-    it('refuses a session that was not approved for switching', async () => {
-      const { delegate, prisma, service } = createSwitchHarness();
-
-      await expect(
-        service.switchActiveOrganization(
-          sessionKey({ [MCP_CAN_SWITCH_ORGANIZATIONS_METADATA_KEY]: false }),
-          'org-2',
-        ),
-      ).resolves.toBe(false);
-      expect(prisma.organization.findFirst).not.toHaveBeenCalled();
-      expect(delegate.update).not.toHaveBeenCalled();
     });
   });
 });

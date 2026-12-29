@@ -313,7 +313,7 @@ for (const viewport of [
  * overlaps another. Needs a public video post on the profile, so each case
  * stands down where there is none.
  */
-for (const handle of ['genfeedai', 'vitaedotai', 'easyrenderai']) {
+for (const handle of ['genfeedai', 'easyrenderai']) {
   for (const viewport of [
     { height: 844, name: 'phone', width: 390 },
     { height: 900, name: 'desktop', width: 1440 },
@@ -390,7 +390,7 @@ for (const handle of ['genfeedai', 'vitaedotai', 'easyrenderai']) {
 test.describe('Creator profile: video hover', () => {
   test.use({ viewport: { height: 900, width: 1440 } });
 
-  for (const handle of ['genfeedai', 'vitaedotai', 'easyrenderai']) {
+  for (const handle of ['genfeedai', 'easyrenderai']) {
     test(`@${handle} plays a video on hover and offers sound`, async ({
       page,
     }) => {
@@ -475,11 +475,22 @@ test.describe('Creator profile: posts', () => {
     );
     expect(new Set(hrefs).size).toBe(hrefs.length);
 
-    const [first, second] = await Promise.all([
-      cards.nth(0).boundingBox(),
-      cards.nth(1).boundingBox(),
-    ]);
-    expect(Math.abs((first?.y ?? 0) - (second?.y ?? 1))).toBeLessThan(2);
+    // A landscape video takes both columns and waits for them to line up, so the
+    // newest two posts need not share a row: the other cards fill both halves.
+    const half = 390 / 2;
+    await expect
+      .poll(async () => {
+        const boxes = await cards.evaluateAll((links) =>
+          links.map((link) => {
+            const { width, x } = link.getBoundingClientRect();
+            return { width, x };
+          }),
+        );
+        const singles = boxes.filter(({ width }) => width < half);
+        return new Set(singles.map(({ x }) => (x < half ? 'left' : 'right')))
+          .size;
+      })
+      .toBe(2);
   });
 
   test('lists every article at /articles', async ({ page }) => {
@@ -497,8 +508,12 @@ test.describe('Creator profile: posts', () => {
     await expect(
       page.getByRole('navigation', { name: 'Breadcrumb' }),
     ).toBeVisible();
+    // The brand may have no public article here; the page then says so.
     await expect(
-      page.locator('a[href^="/@genfeedai/articles/"]').first(),
+      page
+        .locator('a[href^="/@genfeedai/articles/"]')
+        .or(page.getByText('Nothing to show here', { exact: true }))
+        .first(),
     ).toBeVisible();
   });
 

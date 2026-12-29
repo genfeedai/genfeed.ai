@@ -39,6 +39,7 @@ export class SocketManager {
   >();
   private onConnectHandler?: () => void;
   private onConnectErrorHandler?: () => void;
+  private onConfirmedHandler?: () => void;
   private onDisconnectHandler?: (reason: string) => void;
   private onReconnectAttemptHandler?: () => void;
   private manualReconnectAttempt = 0;
@@ -143,10 +144,15 @@ export class SocketManager {
 
     try {
       const token = await this.resolveToken();
+      // Signed out or replaced while the token was on its way.
+      if (!this.resolveToken) {
+        return;
+      }
       if (token) {
         SocketService.getInstance(token);
         SocketManager.instanceToken = token;
         this.currentToken = token;
+        this.connectIfIdle();
       }
       this.consecutiveTokenRefreshFailures = 0;
       this.scheduleTokenRefresh();
@@ -178,9 +184,14 @@ export class SocketManager {
 
   private setupConnectionStateHandlers(): void {
     this.onConnectHandler = () => {
-      this.manualReconnectAttempt = 0;
       this.clearManualReconnectTimer();
       this.setConnectionState('connected');
+    };
+    // The gateway checks the token after `connect`, so only its own
+    // confirmation ends the backoff. Otherwise a refused token retries at 1s
+    // forever.
+    this.onConfirmedHandler = () => {
+      this.manualReconnectAttempt = 0;
     };
     this.onConnectErrorHandler = () => {
       this.setConnectionState(
@@ -193,8 +204,13 @@ export class SocketManager {
         this.socketService.socket.active,
       );
 
-      if (disposition.expected || disposition.recovery === 'none') {
+      if (disposition.expected) {
         this.setConnectionState('offline');
+        return;
+      }
+
+      if (disposition.recovery === 'none') {
+        this.recoverFromRejection();
         return;
       }
 
@@ -209,6 +225,7 @@ export class SocketManager {
     };
 
     this.socketService.socket.on('connect', this.onConnectHandler);
+    this.socketService.socket.on('connected', this.onConfirmedHandler);
     this.socketService.socket.on('connect_error', this.onConnectErrorHandler);
     this.socketService.socket.on('disconnect', this.onDisconnectHandler);
     this.socketService.socket.io.on(
@@ -234,21 +251,43 @@ export class SocketManager {
   }
 
   /**
-   * `io server disconnect` disables Socket.IO auto-reconnect. Immediate
-   * `connect()` turns an auth/JWKS failure into a tight loop. Back off the
-   * same way the manager does for transport loss.
+   * `io server disconnect` disables Socket.IO auto-reconnect, and the token it
+   * refused (usually one that expired while the computer slept) can never
+   * succeed. Ask for a fresh one and connect with it, with a backoff so an
+   * auth/JWKS outage does not become a tight loop.
    */
+  private recoverFromRejection(): void {
+    if (!this.resolveToken) {
+      this.setConnectionState('offline');
+      return;
+    }
+
+    this.setConnectionState('reconnecting');
+    this.scheduleTokenRefresh(this.nextReconnectDelayMs());
+  }
+
+  private connectIfIdle(): void {
+    const { socket } = this.socketService;
+    if (!socket.connected && !socket.active) {
+      this.socketService.connect();
+    }
+  }
+
+  private nextReconnectDelayMs(): number {
+    const delayMs = Math.min(1_000 * 2 ** this.manualReconnectAttempt, 30_000);
+    this.manualReconnectAttempt += 1;
+    return delayMs;
+  }
+
   private scheduleManualReconnect(): void {
     if (this.manualReconnectTimer) {
       return;
     }
 
-    const delayMs = Math.min(1_000 * 2 ** this.manualReconnectAttempt, 30_000);
-    this.manualReconnectAttempt += 1;
     this.manualReconnectTimer = setTimeout(() => {
       this.manualReconnectTimer = null;
       this.socketService.connect();
-    }, delayMs);
+    }, this.nextReconnectDelayMs());
   }
 
   /**
@@ -345,6 +384,11 @@ export class SocketManager {
     if (this.onConnectHandler) {
       this.socketService.off('connect', this.onConnectHandler);
       this.onConnectHandler = undefined;
+    }
+
+    if (this.onConfirmedHandler) {
+      this.socketService.off('connected', this.onConfirmedHandler);
+      this.onConfirmedHandler = undefined;
     }
 
     if (this.onConnectErrorHandler) {

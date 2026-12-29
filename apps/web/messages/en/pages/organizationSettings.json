@@ -83,18 +83,14 @@
     "seats": "Seats",
     "api": "API",
     "bringYourOwnKeys": "Bring your own keys",
-    "subscription": "Subscription",
     "currentPlan": "Current Plan",
     "openBillingPortal": "Open Billing Portal",
     "currentPeriodEnds": "Current period ends",
     "noActiveSubscriptionSubscribeTo": "No active subscription. Subscribe to unlock all features.",
     "billingAccount": "Billing account",
     "billingIdentityIsStaleCheckout": "Billing identity is stale. Checkout is blocked until the mapping is repaired.",
-    "available": "Available",
-    "held": "Held",
-    "settled": "Settled",
     "fundedOrganizations": "Funded organizations",
-    "used": "used"
+    "shareOfUsage": "{percent}% of usage"
   },
   "brands": {
     "brand": "Brand",
@@ -111,12 +107,6 @@
     "addBrand": "Add Brand",
     "noBrandsYet": "No brands yet",
     "noMatchingBrands": "No brands match your search."
-  },
-  "scenes": {
-    "label": "Label",
-    "key": "Key",
-    "scenes": "Scenes",
-    "noScenesFound": "No scenes found"
   },
   "modelsLayout": {
     "models": "Models",

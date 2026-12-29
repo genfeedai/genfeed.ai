@@ -1,9 +1,12 @@
 'use client';
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import {
   ButtonVariant,
   CardGap,
   CardPadding,
   ComponentSize,
+  ContentRunStatus,
+  formatEnumLabel,
 } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type {
@@ -36,9 +39,9 @@ import {
   CirclePlay,
   Clock,
   FileText,
+  Play,
   RefreshCw,
   Send,
-  Sparkles,
   TriangleAlert,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -73,10 +76,6 @@ const METRIC_FORMATTER_STANDARD = new Intl.NumberFormat('en-US', {
   maximumFractionDigits: 1,
   notation: 'standard',
 });
-
-function getRunId(run: ContentRunRecord): string {
-  return run.id;
-}
 
 function formatDateTime(
   value: Date | string | undefined,
@@ -294,14 +293,14 @@ function VariantsSection({ variants }: { variants?: ContentRunVariant[] }) {
       {variants.map((variant) => (
         <Panel as="article" key={variant.id} className="p-4">
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <Badge variant="secondary">{variant.format ?? variant.type}</Badge>
+            <Badge variant="secondary">
+              {formatEnumLabel(variant.format ?? variant.type)}
+            </Badge>
             <PlatformBadge
               platform={variant.platform}
               size={ComponentSize.SM}
             />
-            {variant.status ? (
-              <Badge variant="secondary">{variant.status}</Badge>
-            ) : null}
+            {variant.status ? <Badge status={variant.status} /> : null}
           </div>
           <h3 className="text-sm font-medium">{variant.angle ?? variant.id}</h3>
           {variant.hypothesis ? (
@@ -428,7 +427,9 @@ function RecommendationsSection({
       ).map(({ item: recommendation, key }) => (
         <Panel as="article" key={key} className="p-4">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="secondary">{recommendation.type}</Badge>
+            <Badge variant="secondary">
+              {formatEnumLabel(recommendation.type)}
+            </Badge>
             {typeof recommendation.confidence === 'number' ? (
               <Badge variant="secondary">
                 {formatPercent(recommendation.confidence * 100)}
@@ -530,7 +531,7 @@ function NavigationPanel({
             withWrapper={false}
           >
             <span className="flex items-center gap-2">
-              <Sparkles className="size-4" />
+              <Play className="size-4" />
 
               {translate('createRemixPack')}
             </span>
@@ -582,6 +583,10 @@ export default function ContentRunDetailPage({
     service: (token: string) => ContentRunsService.getInstance(token),
   });
   const run = runQuery.data ?? null;
+  useRegisterBreadcrumbLeaf(
+    runId,
+    run?.brief?.angle?.trim() || run?.brief?.hypothesis,
+  );
 
   const handleCreateRemixPack = async () => {
     setIsRemixing(true);
@@ -607,7 +612,7 @@ export default function ContentRunDetailPage({
   // it only when nothing was loaded.
   if (!run && runQuery.isPending) {
     return (
-      <Container>
+      <Container label={translate('contentRun')}>
         <Card padding={CardPadding.XL}>
           <div className="text-sm text-foreground/60">
             {translate('loadingContentRun')}
@@ -619,62 +624,54 @@ export default function ContentRunDetailPage({
 
   if (!run) {
     return (
-      <Container>
+      <Container label={translate('contentRun')}>
         <Alert variant="destructive">{translate('contentRunCouldNotBe')}</Alert>
       </Container>
     );
   }
 
   return (
-    <Container>
+    <Container label={getBriefTitle(run.brief, translate('untitledRun'))}>
       <div className="flex flex-col gap-6">
         <header>
           <Card padding={CardPadding.LG} gap={CardGap.NONE}>
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="secondary">{run.status ?? 'unknown'}</Badge>
-              <Badge variant="secondary">
-                {run.skillSlug ?? 'content-run'}
-              </Badge>
+              <Badge status={run.status ?? ContentRunStatus.PENDING} />
+              {run.skillSlug ? (
+                <Badge variant="secondary">
+                  {formatEnumLabel(run.skillSlug)}
+                </Badge>
+              ) : null}
               {run.source ? (
-                <Badge variant="secondary">{run.source}</Badge>
+                <Badge variant="secondary">{formatEnumLabel(run.source)}</Badge>
               ) : null}
             </div>
-            <div className="mt-4 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+            <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-3">
               <div>
-                <h2 className="text-2xl font-semibold">
-                  {getBriefTitle(run.brief, translate('untitledRun'))}
-                </h2>
-                <p className="mt-2 text-sm text-foreground/60">
-                  {getRunId(run)}
-                </p>
+                <dt className="text-xs text-muted-foreground">
+                  {translate('created')}
+                </dt>
+                <dd className="mt-1 text-foreground/80">
+                  {formatDateTime(run.createdAt, translate('notSet'))}
+                </dd>
               </div>
-              <dl className="grid gap-3 text-sm sm:grid-cols-3">
-                <div>
-                  <dt className="text-xs text-muted-foreground">
-                    {translate('created')}
-                  </dt>
-                  <dd className="mt-1 text-foreground/80">
-                    {formatDateTime(run.createdAt, translate('notSet'))}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-muted-foreground">
-                    {translate('credits')}
-                  </dt>
-                  <dd className="mt-1 text-foreground/80">
-                    {formatMetric(run.creditsUsed)}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-muted-foreground">
-                    {translate('duration')}
-                  </dt>
-                  <dd className="mt-1 text-foreground/80">
-                    {run.duration ? `${run.duration}ms` : '-'}
-                  </dd>
-                </div>
-              </dl>
-            </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">
+                  {translate('credits')}
+                </dt>
+                <dd className="mt-1 text-foreground/80">
+                  {formatMetric(run.creditsUsed)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">
+                  {translate('duration')}
+                </dt>
+                <dd className="mt-1 text-foreground/80">
+                  {run.duration ? `${run.duration}ms` : '-'}
+                </dd>
+              </div>
+            </dl>
           </Card>
         </header>
 
@@ -689,7 +686,7 @@ export default function ContentRunDetailPage({
 
             <Section
               title={translate('remixVariants')}
-              icon={<Sparkles className="size-4" />}
+              icon={<Play className="size-4" />}
             >
               <VariantsSection variants={run.variants} />
             </Section>

@@ -28,6 +28,7 @@ import { useGeometryRunGuard } from '../../controls/useGeometryRunGuard';
 import { useNodeImage } from '../../controls/useNodeImage';
 import { useCanGenerate } from '../../hooks/useCanGenerate';
 import { useNodeExecution } from '../../hooks/useNodeExecution';
+import { useWorkflowUIConfig } from '../../provider/WorkflowUIProvider';
 import { useUIStore } from '../../stores/uiStore';
 import { useWorkflowStore } from '../../stores/workflow';
 import { BaseNode } from '../BaseNode';
@@ -115,6 +116,7 @@ function MotionControlNodeComponent(props: NodeProps) {
   const hasAttemptedRun = useGeometryEditorStore(
     (state) => state.hasAttemptedRun,
   );
+  const { StepPrice } = useWorkflowUIConfig();
   const { handleGenerate, handleStop } = useNodeExecution(id);
   const { canGenerate } = useCanGenerate({
     nodeId: id,
@@ -175,30 +177,33 @@ function MotionControlNodeComponent(props: NodeProps) {
             icon={<Square className="size-4 fill-current" />}
             onClick={handleStop}
             size={ButtonSize.SM}
-            textTransform="none"
             variant={ButtonVariant.DESTRUCTIVE}
             withWrapper={false}
           >
             {translate('motion.generating')}
           </Button>
         ) : (
-          <Button
-            disabled={!canGenerate}
-            icon={<Play className="size-4 fill-current" />}
-            onClick={handleGenerateChecked}
-            size={ButtonSize.SM}
-            textTransform="none"
-            variant={
-              canGenerate ? ButtonVariant.DEFAULT : ButtonVariant.SECONDARY
-            }
-            withWrapper={false}
-          >
-            {translate('motion.generate')}
-          </Button>
+          <>
+            {StepPrice && <StepPrice nodeId={id} />}
+            <Button
+              disabled={!canGenerate}
+              icon={<Play className="size-4 fill-current" />}
+              onClick={handleGenerateChecked}
+              size={ButtonSize.SM}
+              variant={
+                canGenerate ? ButtonVariant.DEFAULT : ButtonVariant.SECONDARY
+              }
+              withWrapper={false}
+            >
+              {translate('motion.generate')}
+            </Button>
+          </>
         )}
       </>
     ),
     [
+      StepPrice,
+      id,
       nodeData.outputVideo,
       isProcessing,
       handleGenerateChecked,

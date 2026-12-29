@@ -10,9 +10,22 @@ import {
   PostStatus,
   TargetExecutionState,
 } from '@genfeedai/contracts';
-import { Prisma } from '@genfeedai/prisma';
+import { CredentialPlatform, Prisma } from '@genfeedai/prisma';
 import { expect, it } from 'vitest';
 
+const channel = {
+  brandId: 'brand',
+  externalId: 'channel',
+  id: 'credential',
+  organizationId: 'org',
+  platform: CredentialPlatform.YOUTUBE,
+};
+const sameChannel = {
+  brandId: 'brand',
+  externalId: 'channel',
+  organizationId: 'org',
+  platform: CredentialPlatform.YOUTUBE,
+};
 const legacy = [
   { source: null },
   { source: { not: 'extension' } },
@@ -28,12 +41,10 @@ it('preserves the exact pre-pagination analytics capture fence', () =>
   expect(extensionPublicationAnalyticsDiscoveryFilter()).toEqual({
     OR: [...legacy, { isAnalyticsEnabled: true }],
   }));
-it('includes owned published YouTube posts while preserving credential and capture scope', () =>
-  expect(
-    publicYoutubeInboxPostFilter({ id: 'credential', brandId: 'brand' }),
-  ).toEqual({
+it('includes owned published YouTube posts of the same account while preserving capture scope', () =>
+  expect(publicYoutubeInboxPostFilter(channel)).toEqual({
     brandId: 'brand',
-    credentialId: 'credential',
+    credential: sameChannel,
     externalId: { not: null },
     platform: Platform.YOUTUBE,
     AND: [
@@ -56,9 +67,9 @@ it('includes owned published YouTube posts while preserving credential and captu
       },
     ],
   }));
-it('keeps optional brand undefined without changing the credential predicate', () =>
+it('matches only its own rows when the credential has no brand', () =>
   expect(
-    publicYoutubeInboxPostFilter({ id: 'credential', brandId: null }),
+    publicYoutubeInboxPostFilter({ ...channel, brandId: null }),
   ).toMatchObject({
     brandId: undefined,
     credentialId: 'credential',
@@ -86,11 +97,15 @@ it('orders by publish time with nulls last so lifecycle rows keep newest-first',
     { publicationDate: { nulls: 'last', sort: 'desc' } },
     { createdAt: 'desc' },
   ]));
-it('scopes owned public inbox posts to the credential and accepts lifecycle-published rows', () =>
+it("scopes owned public inbox posts to an unidentified credential's own rows and accepts lifecycle-published rows", () =>
   expect(
-    ownedPublicInboxPostFilter(Platform.TWITTER, 'credential', null),
+    ownedPublicInboxPostFilter(Platform.TWITTER, {
+      ...channel,
+      externalId: null,
+      platform: CredentialPlatform.TWITTER,
+    }),
   ).toEqual({
-    brandId: undefined,
+    brandId: 'brand',
     credentialId: 'credential',
     externalId: { not: null },
     platform: Platform.TWITTER,

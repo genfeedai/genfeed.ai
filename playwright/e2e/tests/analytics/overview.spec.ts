@@ -680,9 +680,7 @@ test.describe('Analytics Overview', () => {
       await analyticsPage.navigateToTrends();
       await expect(authenticatedPage).toHaveURL(/discovery\/trends/);
       await analyticsPage.waitForPageLoad();
-      await expect(
-        analyticsPage.sectionHeading('Social Media Trends'),
-      ).toBeVisible();
+      await expect(analyticsPage.sectionHeading('Trends')).toBeVisible();
       await assertNoErrorBoundaryFallback(
         authenticatedPage,
         brandPath(APP_ROUTES.DISCOVERY.TRENDS),
@@ -702,9 +700,7 @@ test.describe('Analytics Overview', () => {
         .poll(() => new URL(authenticatedPage.url()).pathname)
         .toBe(route);
       await analyticsPage.waitForPageLoad();
-      await expect(
-        analyticsPage.sectionHeading('Organization Analytics'),
-      ).toBeVisible();
+      await expect(analyticsPage.breadcrumbLeaf('Overview')).toBeVisible();
       const orgMetrics = authenticatedPage.getByRole('region', {
         name: 'Organization metrics',
       });
@@ -725,9 +721,7 @@ test.describe('Analytics Overview', () => {
       await analyticsPage.gotoSection('trends');
 
       await expect(authenticatedPage).toHaveURL(/trends/);
-      await expect(
-        analyticsPage.sectionHeading('Social Media Trends'),
-      ).toBeVisible();
+      await expect(analyticsPage.sectionHeading('Trends')).toBeVisible();
       await assertNoErrorBoundaryFallback(authenticatedPage, route);
     });
 

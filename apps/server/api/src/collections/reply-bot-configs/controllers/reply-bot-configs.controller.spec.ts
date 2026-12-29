@@ -3,6 +3,11 @@ vi.mock('@api/helpers/utils/response/response.util', () => ({
   serializeSingle: vi.fn((_req, _serializer, data) => data),
 }));
 
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { ReplyBotConfigsController } from '@api/collections/reply-bot-configs/controllers/reply-bot-configs.controller';
 import { ReplyBotConfigsService } from '@api/collections/reply-bot-configs/services/reply-bot-configs.service';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -10,6 +15,7 @@ import { AuthorReplyLoopService } from '@api/services/reply-bot/author-reply-loo
 import { ReplyBotOrchestratorService } from '@api/services/reply-bot/reply-bot-orchestrator.service';
 import { ReplyPostWatchService } from '@api/services/reply-bot/reply-post-watch.service';
 import { ReplyTargetDiscoveryService } from '@api/services/reply-bot/reply-target-discovery.service';
+import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Test, TestingModule } from '@nestjs/testing';
 
@@ -52,6 +58,18 @@ describe('ReplyBotConfigsController', () => {
     discover: vi.fn(),
   };
 
+  const mockAuthorReplyLoopService = { ensureAuthorResponder: vi.fn() };
+  const mockReplyPostWatchService = { schedulePostWatch: vi.fn() };
+  const mockPrisma = {
+    brand: {
+      findFirst: vi.fn(async ({ where }: { where: Record<string, unknown> }) =>
+        where.id === 'brand-123' && where.organizationId === 'org-123'
+          ? { id: 'brand-123' }
+          : null,
+      ),
+    },
+  };
+
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [ReplyBotConfigsController],
@@ -70,11 +88,15 @@ describe('ReplyBotConfigsController', () => {
         },
         {
           provide: AuthorReplyLoopService,
-          useValue: {},
+          useValue: mockAuthorReplyLoopService,
         },
         {
           provide: ReplyPostWatchService,
-          useValue: {},
+          useValue: mockReplyPostWatchService,
+        },
+        {
+          provide: PrismaService,
+          useValue: mockPrisma,
         },
         {
           provide: ReplyTargetDiscoveryService,
@@ -100,6 +122,74 @@ describe('ReplyBotConfigsController', () => {
 
   it('should be defined', () => {
     expect(controller).toBeDefined();
+  });
+
+  describe('YouTube stays inside the Genfeed app', () => {
+    it.each(OUTSIDE_CALLERS)(
+      'leaves YouTube reply bots out of the list for %s',
+      (_name, context) => {
+        const query = runWithActionOrigin(context, () =>
+          controller.buildFindAllQuery(mockUser, {} as never),
+        );
+
+        // a bot with no stored platform stays in the list
+        expect(JSON.stringify(query.where.OR)).toContain('youtube');
+        expect(query.where.OR).toHaveLength(2);
+        expect(query.where.organizationId).toBe('org-123');
+      },
+    );
+
+    it.each(IN_APP_CALLERS)(
+      'lists every reply bot, YouTube included, for %s',
+      (_name, context) => {
+        const query = runWithActionOrigin(context, () =>
+          controller.buildFindAllQuery(mockUser, {} as never),
+        );
+
+        expect(query.where).not.toHaveProperty('OR');
+      },
+    );
+  });
+
+  describe('brand named in the request body', () => {
+    const calls = [
+      [
+        'ensureAuthorResponder',
+        (brandId: string) =>
+          controller.ensureAuthorResponder(mockUser, { brandId } as never),
+        mockAuthorReplyLoopService.ensureAuthorResponder,
+      ],
+      [
+        'schedulePostWatch',
+        (brandId: string) =>
+          controller.schedulePostWatch(mockUser, {
+            brandId,
+            externalPostId: 'post-1',
+          } as never),
+        mockReplyPostWatchService.schedulePostWatch,
+      ],
+    ] as const;
+
+    it.each(calls)('%s serves an own brand', async (_name, call, service) => {
+      await call('brand-123');
+
+      expect(service).toHaveBeenCalledWith(
+        expect.objectContaining({
+          brandId: 'brand-123',
+          organizationId: 'org-123',
+        }),
+      );
+    });
+
+    it.each(calls)(
+      "%s refuses a brand that is not the organization's",
+      async (_name, call, service) => {
+        await expect(call('brand-elsewhere')).rejects.toThrow(
+          "Brand with identifier 'brand-elsewhere' not found",
+        );
+        expect(service).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe('testReplyGeneration', () => {

@@ -66,11 +66,15 @@ export class BrandedTextActionsService {
       actor: request.actor,
       brandId: request.brandId,
       defaultsUserId: request.defaultsUserId,
+      pickedModel: request.pickedModel,
       contentType: 'post',
       gate,
       task: 'rewriting',
       generation: {
-        maxTokens: outputTokens(maxCharacters),
+        // Sized by the draft, so an open ceiling does not become the budget.
+        maxTokens: outputTokens(
+          Math.min(maxCharacters, Math.max(4_000, request.text.length * 2)),
+        ),
         temperature: request.mode === 'proofread' ? 0.2 : 0.7,
       },
       label:
@@ -80,6 +84,7 @@ export class BrandedTextActionsService {
       platform: capability.platform,
       prompt: buildTextActionPrompt({
         hasBrandVoice: true,
+        isLengthOpen: capability.caption.extendedMaxLength !== undefined,
         maxCharacters,
         mode: request.mode,
         platformLabel: capability.label,
@@ -138,6 +143,7 @@ export class BrandedTextActionsService {
       actor: request.actor,
       brandId: request.brandId,
       defaultsUserId: request.defaultsUserId,
+      pickedModel: request.pickedModel,
       contentType: 'reply',
       gate,
       task: 'copywriting',

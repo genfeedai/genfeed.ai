@@ -11,7 +11,7 @@ import { expect, test } from '../../fixtures/auth.fixture';
 import { buildProtectedAppBootstrapPayload } from '../../utils/api-interceptor';
 import {
   mockGenerationQuote,
-  selectAdvancedModel,
+  pickSpecificModel,
 } from '../../utils/generation-setup';
 import { expectNoErrorOverlay } from '../../utils/route-assertions';
 
@@ -238,9 +238,10 @@ for (const { model, editing } of [
         page.getByRole('group', { name: `Editing target: ${sourceId}` }),
       ).toBeVisible();
     }
-    // Explicit model selection lives in Advanced; Auto delegates routing.
-    await selectAdvancedModel(page, flux ? 'FLUX.3' : 'Ideogram');
-    await page.keyboard.press('Escape');
+    await pickSpecificModel(
+      page,
+      flux ? (editing ? 'FLUX.3 Edit' : 'FLUX.3') : 'Ideogram 4.5',
+    );
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
     if (flux) {

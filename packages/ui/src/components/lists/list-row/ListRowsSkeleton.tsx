@@ -51,5 +51,3 @@ export function ListRowsSkeleton({
     </div>
   );
 }
-
-export default ListRowsSkeleton;

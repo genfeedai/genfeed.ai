@@ -282,6 +282,76 @@ describe('HealthController', () => {
     });
   });
 
+  describe('dependencies', () => {
+    const buildController = async (
+      checkDependencies: () => Promise<boolean>,
+    ): Promise<HealthController> => {
+      const module = await Test.createTestingModule({
+        controllers: [HealthController],
+        providers: [
+          {
+            provide: HEALTH_CONTRIBUTOR,
+            useValue: { checkDependencies, getHealthDetails: () => ({}) },
+          },
+        ],
+      }).compile();
+
+      return module.get(HealthController);
+    };
+
+    it('answers ok when the data stores respond', async () => {
+      const healthy = await buildController(async () => true);
+
+      await expect(healthy.dependencies()).resolves.toHaveProperty(
+        'status',
+        'ok',
+      );
+    });
+
+    it.each([
+      ['reports a data store down', async () => false],
+      [
+        'fails',
+        async () => {
+          throw new Error('connection refused');
+        },
+      ],
+    ])('answers 503 when the check %s', async (_case, check) => {
+      const down = await buildController(check);
+
+      await expect(down.dependencies()).rejects.toThrow(
+        ServiceUnavailableException,
+      );
+    });
+
+    it('answers 503 when a data store hangs', async () => {
+      vi.useFakeTimers();
+      const hung = await buildController(() => new Promise<boolean>(() => {}));
+
+      const rejected = expect(hung.dependencies()).rejects.toThrow(
+        ServiceUnavailableException,
+      );
+      await vi.advanceTimersByTimeAsync(1_500);
+
+      await rejected;
+    });
+
+    it('sees an outage once the cached result expires', async () => {
+      vi.useFakeTimers();
+      let isHealthy = true;
+      const store = await buildController(async () => isHealthy);
+      await store.dependencies();
+      isHealthy = false;
+
+      await expect(store.dependencies()).resolves.toBeDefined();
+      await vi.advanceTimersByTimeAsync(10_000);
+
+      await expect(store.dependencies()).rejects.toThrow(
+        ServiceUnavailableException,
+      );
+    });
+  });
+
   describe('live', () => {
     it('should return alive status', () => {
       const result = controller.live();

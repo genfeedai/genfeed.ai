@@ -19,7 +19,10 @@ import { quoteModelBillablePricing } from '@genfeedai/pricing';
 import type { Prisma } from '@genfeedai/prisma';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+// Exercise the real decimal implementation used for fractional output seconds.
+vi.unmock('@genfeedai/prisma');
 
 type Row = Record<string, unknown>;
 
@@ -389,6 +392,44 @@ const request = (
 });
 
 describe('GenerationQuoteGroupService', () => {
+  it('settles once at the measured seconds and releases unused funding', async () => {
+    const key = 'bytedance/seedance-2.5';
+    const when = { resolution: '720p', model_variant: 'non_video_in' };
+    const state = world(
+      {
+        key,
+        rateVersion: 'v1',
+        reviewedPricing: {
+          currency: 'USD',
+          reviewStatus: 'approved',
+          version: 'v1',
+          sourceUrl: 'https://replicate.com/bytedance/seedance-2.5',
+          verifiedAt: '2026-09-01T00:00:00.000Z',
+          rates: [
+            {
+              unit: 'second',
+              component: 'output',
+              isPerOutput: true,
+              unitPriceUsd: 0.2312,
+              when,
+            },
+          ],
+        },
+      },
+      3,
+      { modelKey: key, duration: 5, selectors: when },
+    );
+    state.recordComplete(0);
+    Object.assign(state.hold.metadata.completedArtifacts[0], {
+      reportedUnits: 3,
+    });
+    await state.service.settleGroup('hold-1', 'org-1');
+    await state.service.settleGroup('hold-1', 'org-1');
+    expect(state.ledger).toEqual([
+      expect.objectContaining({ amount: 70, kind: 'settle' }),
+    ]);
+  });
+
   describe('native provider completion', () => {
     it('settles once from the actual adapter quantities, keeping only hashed provider ids', async () => {
       const state = nativeWorld();
@@ -676,6 +717,48 @@ describe('GenerationQuoteGroupService', () => {
       expect(several.ledger[0]?.metadata).not.toHaveProperty('assetId');
     });
 
+    it('settles one successful Klein prediction against its full reference set', async () => {
+      const key = 'black-forest-labs/flux-2-klein-4b';
+      const state = world(
+        {
+          key,
+          rateVersion: 'rate',
+          reviewedPricing: {
+            currency: 'USD',
+            reviewStatus: 'approved',
+            sourceUrl: `https://replicate.com/${key}`,
+            verifiedAt: '2026-09-29T00:00:00.000Z',
+            version: 'rate',
+            rates: [
+              {
+                component: 'input',
+                unit: 'input-megapixel',
+                unitPriceUsd: 0.001,
+                isPerOutput: true,
+                when: {},
+              },
+              {
+                component: 'output',
+                unit: 'megapixel',
+                unitPriceUsd: 0.001,
+                isPerOutput: true,
+                when: { output_megapixels: '1' },
+              },
+            ],
+          },
+        },
+        3,
+        {
+          modelKey: key,
+          inputMegapixels: 20,
+          selectors: { output_megapixels: '1' },
+        },
+      );
+      expect(state.hold.amount).toBe(7);
+      state.recordComplete(0);
+      await state.service.settleGroup('hold-1', 'org-1');
+      expect(state.ledger).toMatchObject([{ amount: 3, kind: 'settle' }]);
+    });
     it('settles against the frozen quote, never a later model row', async () => {
       const state = world();
       const frozen = structuredClone(state.hold.metadata.modelQuote);

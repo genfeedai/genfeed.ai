@@ -49,6 +49,7 @@ export function useGlobalModalsState() {
       confirmLabel?: string;
       cancelLabel?: string;
       isError?: boolean;
+      onClose?: () => void;
       onConfirm: () => void | Promise<void>;
     }>
   >([]);

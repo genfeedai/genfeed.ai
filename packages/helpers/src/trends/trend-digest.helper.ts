@@ -1,4 +1,3 @@
-import { CDN_BASE_URL } from '../media/cdn/cdn.helper';
 /**
  * Trend digest builder — pure render/format helpers shared by:
  *  - the per-user trend summary workflow
@@ -15,7 +14,10 @@ import {
   escapeSystemEmailHtml,
   sanitizeSystemEmailUrl,
 } from '../email/system-email.helper';
-import { buildEmailStatRow } from '../email/system-email-blocks.helper';
+import {
+  buildEmailPlatformLogo,
+  buildEmailStatRow,
+} from '../email/system-email-blocks.helper';
 
 const TRAILING_ZERO_DECIMAL_PATTERN = /\.0$/;
 
@@ -102,17 +104,6 @@ function platformLabel(platform: string): string {
   return PLATFORM_LABELS[platform.toLowerCase()] ?? platform;
 }
 
-/** Logo tiles live in the Genfeed CDN. */
-const PLATFORM_LOGO_FILES: Record<string, string> = {
-  instagram: 'instagram',
-  linkedin: 'linkedin',
-  pinterest: 'pinterest',
-  reddit: 'reddit',
-  tiktok: 'tiktok',
-  twitter: 'x',
-  youtube: 'youtube',
-};
-
 /** Each platform's own colour, used as the top edge of its cards. */
 const PLATFORM_ACCENTS: Record<string, string> = {
   instagram: '#DD2A7B',
@@ -138,12 +129,7 @@ function platformBadgeHtml(
   appUrl: string,
   size: number,
 ): string {
-  const file = PLATFORM_LOGO_FILES[platform.toLowerCase()];
-  const base = safeUrl(appUrl);
-  const logo =
-    file && base
-      ? `<img src="${escapeTrendHtml(`${CDN_BASE_URL}/assets/email/platforms/${file}.png`)}" alt="" width="${size}" height="${size}" style="border:0;border-radius:${Math.round(size / 4)}px;display:inline-block;height:${size}px;margin-right:8px;vertical-align:middle;width:${size}px;">`
-      : '';
+  const logo = safeUrl(appUrl) ? buildEmailPlatformLogo(platform, size) : '';
   return `${logo}<span style="vertical-align:middle;">${escapeTrendHtml(platformLabel(platform))}</span>`;
 }
 

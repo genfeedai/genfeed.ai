@@ -1,4 +1,6 @@
 import type { NativeThemeColors } from '@genfeedai/ui/semantic/mobile';
+import { useRouter } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import {
   Alert,
   Pressable,
@@ -8,14 +10,22 @@ import {
   View,
 } from 'react-native';
 import { AppearanceSelector } from '@/components/AppearanceSelector';
-import { LegalLinks } from '@/components/LegalLinks';
 import { borderRadius } from '@/constants';
 import { useMobileAuth } from '@/contexts/auth-context';
+import { useMobileTheme } from '@/contexts/theme-context';
 import { useThemedStyles } from '@/hooks/use-themed-styles';
 import { ApiRequestError } from '@/services/api/base-http.service';
 import { mobileSettingsService } from '@/services/api/settings.service';
 
+const pages = [
+  ['Notifications', '/notifications'],
+  ['Privacy Policy', '/legal/privacy'],
+  ['Terms of Service', '/legal/terms'],
+] as const;
+
 export default function Settings() {
+  const router = useRouter();
+  const { colors } = useMobileTheme();
   const { user, signOut, getToken } = useMobileAuth();
   const styles = useThemedStyles(createStyles);
 
@@ -26,7 +36,7 @@ export default function Settings() {
       await mobileSettingsService.requestAccountDeletion(token);
       Alert.alert(
         'Deletion requested',
-        'Your account is still active until the request is processed.',
+        'The Genfeed team has your request. Your account stays active until they delete it. Changed your mind? Email privacy@genfeed.ai.',
       );
     } catch (error) {
       if (error instanceof ApiRequestError && error.status === 409) {
@@ -50,7 +60,21 @@ export default function Settings() {
         <AppearanceSelector description="Sync appearance across your devices." />
       </View>
       <View style={styles.section}>
-        <LegalLinks />
+        {pages.map(([label, path]) => (
+          <Pressable
+            key={path}
+            accessibilityRole="button"
+            onPress={() => router.push(path)}
+            style={styles.row}
+          >
+            <Text style={styles.label}>{label}</Text>
+            <SymbolView
+              name="chevron.right"
+              size={14}
+              tintColor={colors.textMuted}
+            />
+          </Pressable>
+        ))}
       </View>
       <Pressable
         accessibilityRole="button"
@@ -64,7 +88,7 @@ export default function Settings() {
         onPress={() =>
           Alert.alert(
             'Delete your account?',
-            'This requests permanent deletion of your account and personal data. Shared workspace content stays with your team.',
+            'This asks the Genfeed team to permanently delete your account and personal data. Shared workspace content stays with your team.',
             [
               { text: 'Cancel', style: 'cancel' },
               {

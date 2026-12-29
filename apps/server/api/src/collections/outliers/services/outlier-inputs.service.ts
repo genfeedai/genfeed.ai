@@ -1,3 +1,4 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import { mapPostCategoryToContentType } from '@api/collections/content-performance/utils/content-performance-category.util';
 import { latestOutlierAnalyticsIds } from '@api/collections/outliers/services/outlier-latest-analytics.query';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
@@ -18,6 +19,7 @@ import {
   isReplyPost,
   isReplyPublication,
 } from '@genfeedai/helpers';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
@@ -64,6 +66,7 @@ export class OutlierInputsService {
       const platform =
         credential && fromPrismaCredentialPlatform(credential.platform);
       if (!platform) throw new NotFoundException('Outlier account');
+      assertPlatformAvailable(platform);
       return {
         organizationId,
         brandId,
@@ -215,8 +218,10 @@ export class OutlierInputsService {
     const prismaPlatform = toPrismaCredentialPlatform(platform);
     if (!prismaPlatform) throw new NotFoundException('Outlier account');
     for (let skip = 0; ; skip += 200) {
-      const latest = await this.prisma.$queryRaw<Array<{ id: string }>>(
-        latestOutlierAnalyticsIds(scope, prismaPlatform, skip),
+      const latest = await runHandledRawSql('checked-records', () =>
+        this.prisma.$queryRaw<Array<{ id: string }>>(
+          latestOutlierAnalyticsIds(scope, prismaPlatform, skip),
+        ),
       );
       if (!latest.length) break;
       const rows = await this.prisma.postAnalytics.findMany({

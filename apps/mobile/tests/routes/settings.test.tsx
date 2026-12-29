@@ -3,6 +3,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useRouter } from 'expo-router';
 import { Alert } from 'react-native';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useMobileAuth } from '@/contexts/auth-context';
+import { ApiRequestError } from '@/services/api/base-http.service';
 import { mobileSettingsService } from '@/services/api/settings.service';
 
 const { setPreferenceMock, useMobileThemeMock } = vi.hoisted(() => ({
@@ -49,20 +51,57 @@ describe('mobile Settings', () => {
     request.mockRestore();
   });
 
+  it.each([
+    ['accepted', undefined, 'Deletion requested'],
+    [
+      'refused until ownership moves',
+      new ApiRequestError(409, 'Conflict', null),
+      'Transfer ownership first',
+    ],
+    ['not sent', new Error('offline'), 'Couldn’t request deletion'],
+  ])('says so when the request is %s', async (_name, failure, title) => {
+    const request = vi.spyOn(mobileSettingsService, 'requestAccountDeletion');
+    if (failure) request.mockRejectedValue(failure);
+    else request.mockResolvedValue(undefined);
+    vi.mocked(useMobileAuth).mockReturnValueOnce({
+      ...useMobileAuth(),
+      getToken: async () => 'token',
+    });
+    render(<Settings />);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete account' }));
+    vi.mocked(Alert.alert)
+      .mock.calls.at(-1)?.[2]
+      ?.find((button) => button.style === 'destructive')
+      ?.onPress?.();
+    await waitFor(() =>
+      expect(Alert.alert).toHaveBeenLastCalledWith(title, expect.any(String)),
+    );
+    expect(request).toHaveBeenCalledWith('token');
+    request.mockRestore();
+  });
+
   it('keeps the account, legal pages and sign out, and leaves the rest to the web', () => {
     const push = vi.fn();
     vi.mocked(useRouter).mockReturnValue({ ...useRouter(), push });
     render(<Settings />);
-    for (const [label, path] of [
+    expect(screen.queryAllByRole('link')).toHaveLength(0);
+    expect(
+      screen.getAllByRole('button').map((button) => button.textContent),
+    ).toEqual([
+      'Notifications',
+      'Privacy Policy',
+      'Terms of Service',
+      'Sign out',
+      'Delete account',
+    ]);
+    for (const [label, route] of [
+      ['Notifications', '/notifications'],
       ['Privacy Policy', '/legal/privacy'],
       ['Terms of Service', '/legal/terms'],
     ] as const) {
-      fireEvent.click(screen.getByRole('link', { name: label }));
-      expect(push).toHaveBeenLastCalledWith(path);
+      fireEvent.click(screen.getByRole('button', { name: label }));
+      expect(push).toHaveBeenLastCalledWith(route);
     }
-    expect(
-      screen.getAllByRole('button').map((button) => button.textContent),
-    ).toEqual(['Sign out', 'Delete account']);
   });
 
   it('offers accessible System, Light, and Dark appearance controls', () => {

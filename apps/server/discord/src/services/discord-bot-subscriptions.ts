@@ -1,7 +1,11 @@
 import { IntegrationPlatform } from '@genfeedai/contracts';
 import {
+  type DiscordSendResult,
   type DiscordSendToChannelEvent,
+  type DiscordSendToChannelResultEvent,
+  INTEGRATION_EVENTS,
   type IntegrationEvent,
+  isIntegrationEvent,
   REDIS_EVENTS,
 } from '@genfeedai/integrations';
 import type { RedisService } from '@libs/redis/redis.service';
@@ -14,11 +18,7 @@ interface SubscriptionLogger {
 
 interface DiscordBotSubscriptionHandlers {
   handleIntegrationEvent(event: string, data: IntegrationEvent): Promise<void>;
-  sendToChannel(
-    orgId: string,
-    channelId: string,
-    message: string,
-  ): Promise<unknown>;
+  sendToChannel(event: DiscordSendToChannelEvent): Promise<DiscordSendResult>;
 }
 
 function isDiscordSendToChannelEvent(
@@ -30,20 +30,11 @@ function isDiscordSendToChannelEvent(
     'orgId' in data &&
     'channelId' in data &&
     'message' in data &&
+    'requestId' in data &&
     typeof (data as DiscordSendToChannelEvent).orgId === 'string' &&
     typeof (data as DiscordSendToChannelEvent).channelId === 'string' &&
-    typeof (data as DiscordSendToChannelEvent).message === 'string'
-  );
-}
-
-function isIntegrationEvent(data: unknown): data is IntegrationEvent {
-  return (
-    typeof data === 'object' &&
-    data !== null &&
-    'integrationId' in data &&
-    'platform' in data &&
-    typeof (data as IntegrationEvent).integrationId === 'string' &&
-    typeof (data as IntegrationEvent).platform === 'string'
+    typeof (data as DiscordSendToChannelEvent).message === 'string' &&
+    typeof (data as DiscordSendToChannelEvent).requestId === 'string'
   );
 }
 
@@ -53,11 +44,6 @@ function isIntegrationEvent(data: unknown): data is IntegrationEvent {
 export class DiscordBotSubscriptions {
   private channelEventSubscribed = false;
   private redisSubscribed = false;
-  private readonly integrationEvents = [
-    REDIS_EVENTS.INTEGRATION_CREATED,
-    REDIS_EVENTS.INTEGRATION_UPDATED,
-    REDIS_EVENTS.INTEGRATION_DELETED,
-  ] as const;
 
   constructor(
     private readonly redisService: RedisService,
@@ -76,9 +62,7 @@ export class DiscordBotSubscriptions {
     }
 
     const results = await Promise.allSettled(
-      this.integrationEvents.map((event) =>
-        this.redisService.unsubscribe(event),
-      ),
+      INTEGRATION_EVENTS.map((event) => this.redisService.unsubscribe(event)),
     );
 
     for (const result of results) {
@@ -104,14 +88,12 @@ export class DiscordBotSubscriptions {
         if (!isDiscordSendToChannelEvent(data)) {
           return;
         }
-        this.handlers
-          .sendToChannel(data.orgId, data.channelId, data.message)
-          .catch((error) =>
-            this.logger.error(
-              'Failed to handle discord:send-to-channel event',
-              error,
-            ),
-          );
+        this.sendAndReport(data).catch((error) =>
+          this.logger.error(
+            'Failed to handle discord:send-to-channel event',
+            error,
+          ),
+        );
       },
     );
 
@@ -119,12 +101,24 @@ export class DiscordBotSubscriptions {
     this.logger.log('Subscribed to Discord send-to-channel Redis event');
   }
 
+  /** Tells the API what became of the message, so it can record it. */
+  private async sendAndReport(event: DiscordSendToChannelEvent): Promise<void> {
+    const result = await this.handlers.sendToChannel(event);
+    await this.redisService.publish(
+      REDIS_EVENTS.DISCORD_SEND_TO_CHANNEL_RESULT,
+      {
+        ...result,
+        requestId: event.requestId,
+      } satisfies DiscordSendToChannelResultEvent,
+    );
+  }
+
   private async subscribeToIntegrationEvents(): Promise<void> {
     if (this.redisSubscribed) {
       return;
     }
 
-    for (const event of this.integrationEvents) {
+    for (const event of INTEGRATION_EVENTS) {
       await this.redisService.subscribe(event, (data: unknown) => {
         if (
           !isIntegrationEvent(data) ||

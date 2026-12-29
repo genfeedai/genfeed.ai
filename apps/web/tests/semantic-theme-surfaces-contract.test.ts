@@ -64,7 +64,6 @@ const ICONIC_STATUS_SOURCES = [
   'app/(protected)/[orgSlug]/[brandSlug]/automation/agents/AgentHubPage.tsx',
   'app/(protected)/[orgSlug]/[brandSlug]/automation/runs/WorkflowExecutionCard.tsx',
   'app/(protected)/[orgSlug]/[brandSlug]/workspace/workspace-dashboard.tsx',
-  'src/features/workflows/components/editor/CloudCreditsIndicator.tsx',
 ] as const;
 
 const TASK_STATUS_SOURCES = [

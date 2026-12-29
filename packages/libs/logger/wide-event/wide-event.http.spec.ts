@@ -14,6 +14,7 @@ describe('createWideEventMiddleware', () => {
   let server: Server;
   let baseUrl: string;
   let events: WideEventRecord[];
+  let errors: string[];
   let isSlowReaderEntered = false;
 
   /** Resolves once the response has been sent and the event had its chance to emit. */
@@ -32,6 +33,7 @@ describe('createWideEventMiddleware', () => {
     // Pin the baseline sample so ordinary successes are kept.
     vi.spyOn(Math, 'random').mockReturnValue(0);
     events = [];
+    errors = [];
     isSlowReaderEntered = false;
     const app = express();
     app.use(
@@ -39,10 +41,21 @@ describe('createWideEventMiddleware', () => {
         describeRequest: (req: Request) => ({
           user: { id: req.header('x-test-user') },
         }),
+        // What the API does for its webhook routes.
+        classifySecurityEvent: (req) =>
+          req.path.startsWith('/v1/webhooks/')
+            ? 'webhook_signature_invalid'
+            : undefined,
         identity: { service: 'api', version: '1.2.3' },
         redactPath: (path) =>
           path.replace(/\/click\/[^/]+/, '/click/[redacted]'),
-        sink: { wideEvent: (event) => events.push(event) },
+        sink: {
+          error: (message) => {
+            errors.push(message);
+            throw new Error('logger failed');
+          },
+          wideEvent: (event) => events.push(event),
+        },
       }),
     );
     app.get('/v1/denied', (_req, res) => {
@@ -55,6 +68,10 @@ describe('createWideEventMiddleware', () => {
       markSecurityEvent('outbound_destination_blocked');
       res.status(400).json({ error: 'blocked' });
     });
+    for (const provider of ['acme', 'other'])
+      app.post(`/v1/webhooks/${provider}`, (_req, res) => {
+        res.status(401).json({ error: 'signature' });
+      });
     app.get('/v1/health', (_req, res) => {
       res.json({ status: 'ok' });
     });
@@ -135,6 +152,35 @@ describe('createWideEventMiddleware', () => {
       security_event: 'outbound_destination_blocked',
       status_code: 400,
     });
+  });
+
+  it('reports a webhook that keeps refusing signed deliveries once, and never for unsigned probes', async () => {
+    const deliver = async (
+      provider: string,
+      isSigned: boolean,
+      times: number,
+    ) => {
+      for (let i = 0; i < times; i += 1)
+        await request(`/v1/webhooks/${provider}`, {
+          headers: isSigned ? { 'x-hub-signature-256': 'sha256=bad' } : {},
+          method: 'POST',
+        });
+    };
+    const report = (provider: string) =>
+      `Signed webhook deliveries keep being rejected: /v1/webhooks/${provider}`;
+
+    // The sink's error() throws, and every event is still emitted.
+    await deliver('acme', true, 3);
+    expect(errors).toEqual([report('acme')]);
+    expect(events).toHaveLength(3);
+
+    // Enough to spend the log budget for this address.
+    await deliver('other', false, 40);
+    expect(errors).toEqual([report('acme')]);
+    expect(events.length).toBeLessThan(43);
+
+    await deliver('other', true, 5);
+    expect(errors).toEqual([report('acme'), report('other')]);
   });
 
   it('never records query strings, which can carry tokens', async () => {

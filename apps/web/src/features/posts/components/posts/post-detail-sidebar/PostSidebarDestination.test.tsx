@@ -12,7 +12,7 @@ import PostSidebarDestination from '@/features/posts/components/posts/post-detai
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
 
-  return { useTranslations: translateFromCatalog };
+  return { useLocale: () => 'en', useTranslations: translateFromCatalog };
 });
 
 vi.mock('@hooks/navigation/use-org-url', () => ({
@@ -45,7 +45,7 @@ describe('PostSidebarDestination account links', () => {
     const destination = screen.getByTestId('post-destination');
     expect(
       within(destination).getByRole('link', { name: 'Genfeed.ai' }),
-    ).toHaveAttribute('href', '/acme/main/settings/profile');
+    ).toHaveAttribute('href', '/acme/main/agent?settings=brand%2Fprofile');
 
     const handle = within(destination).getByRole('link', {
       name: '@GenfeedAI',
@@ -70,6 +70,27 @@ describe('PostSidebarDestination account links', () => {
 });
 
 describe('PostSidebarDestination status', () => {
+  it('says a published post is gone from its network', () => {
+    render(
+      <PostSidebarDestination
+        credential={credential}
+        isPublished
+        post={
+          {
+            ...post,
+            removedFromPlatformAt: '2026-12-24T12:00:00.000Z',
+            status: PostStatus.PUBLIC,
+            targetExecutionState: TargetExecutionState.PUBLISHED,
+          } as IPost
+        }
+      />,
+    );
+
+    expect(
+      within(screen.getByTestId('post-destination')).getByText('Deleted'),
+    ).toBeInTheDocument();
+  });
+
   it('says a scheduled post is still converting its video', () => {
     render(
       <PostSidebarDestination
@@ -95,14 +116,14 @@ describe('PostSidebarDestination channel picker', () => {
     status: PostStatus.DRAFT,
   } as Partial<IPost> as IPost;
   const linkedin = {
-    externalHandle: 'vitaeai',
-    externalName: 'Vitae',
+    externalHandle: 'northwindai',
+    externalName: 'Northwind',
     id: 'cred-li',
     platform: CredentialPlatform.LINKEDIN,
   } as Partial<ICredential> as ICredential;
   const genfeed = {
-    externalHandle: 'vitae',
-    externalName: 'Vitae',
+    externalHandle: 'northwind',
+    externalName: 'Northwind',
     id: 'cred-gf',
     platform: CredentialPlatform.GENFEED,
   } as Partial<ICredential> as ICredential;
@@ -124,7 +145,9 @@ describe('PostSidebarDestination channel picker', () => {
     expect(within(picker).getAllByRole('radio')).toHaveLength(2);
 
     await userEvent.click(
-      within(picker).getByRole('radio', { name: '@vitae, Genfeed profile' }),
+      within(picker).getByRole('radio', {
+        name: '@northwind, Genfeed profile',
+      }),
     );
 
     expect(onSelectChannel).toHaveBeenCalledWith('cred-gf');
@@ -142,7 +165,7 @@ describe('PostSidebarDestination channel picker', () => {
     );
 
     expect(screen.queryByTestId('post-channel-picker')).not.toBeInTheDocument();
-    expect(screen.getByText('@vitaeai')).toBeInTheDocument();
+    expect(screen.getByText('@northwindai')).toBeInTheDocument();
   });
 
   it('shows no picker when no account is connected or the post is published', () => {

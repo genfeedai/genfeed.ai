@@ -126,11 +126,22 @@ describe('ThreadCommentDeliveryService', () => {
     expect(publishThreadChildren).not.toHaveBeenCalled();
   });
 
-  it('only looks for delayed comments behind a live parent, never a provider draft', async () => {
+  it('looks for delayed comments and refused ones behind a live parent, never a provider draft', async () => {
     await createService(mocks).publishDueThreadComments();
 
     const where = mocks.prisma.post.findMany.mock.calls[0]?.[0]?.where;
-    expect(where.threadDelayMinutes).toEqual({ gt: 0 });
+    expect(where.AND).toContainEqual({
+      OR: [
+        {
+          scheduledDate: { lte: expect.any(Date) },
+          threadDelayMinutes: { gt: 0 },
+        },
+        {
+          OR: [{ threadDelayMinutes: null }, { threadDelayMinutes: 0 }],
+          retryCount: { gt: 0 },
+        },
+      ],
+    });
     expect(where.parentId).toEqual({ not: null });
     expect(where.parent.is.externalId).toEqual({ not: null });
     expect(where.parent.is).toMatchObject(PUBLISHED_AND_LIVE_WHERE);

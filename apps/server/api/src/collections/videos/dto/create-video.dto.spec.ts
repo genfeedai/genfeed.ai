@@ -28,6 +28,16 @@ async function referencesErrorsFor(referenceCount: number) {
 }
 
 describe('CreateVideoDto', () => {
+  it('preserves the selected aspect ratio through request validation and refuses numbers', async () => {
+    const pipe = new ValidationPipe();
+    await expect(
+      resolvedRequest(pipe, { aspectRatio: '21:9' }),
+    ).resolves.toMatchObject({ aspectRatio: '21:9' });
+    await expect(
+      resolvedRequest(pipe, { aspectRatio: 21 }),
+    ).rejects.toMatchObject({ status: 400 });
+  });
+
   it('keeps referenceUse through whitelist stripping and rejects other values', async () => {
     const kept = await resolvedRequest(new ValidationPipe(), {
       referenceUse: 'identity',

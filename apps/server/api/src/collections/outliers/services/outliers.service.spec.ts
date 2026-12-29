@@ -1,3 +1,9 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import type { OutlierConfigurationService } from '@api/collections/outliers/services/outlier-configuration.service';
 import type { OutlierInputsService } from '@api/collections/outliers/services/outlier-inputs.service';
 import { OutliersService } from '@api/collections/outliers/services/outliers.service';
@@ -510,4 +516,92 @@ describe('outlier history read authorization', () => {
       take: 10,
     });
   });
+});
+
+describe('YouTube is available only in the Genfeed app (outliers)', () => {
+  function rankedHarness() {
+    const snapshotFind = vi.fn().mockResolvedValue([{ id: 'snapshot' }]);
+    const performanceFind = vi.fn().mockResolvedValue([]);
+    const prisma = {
+      outlierBaselineSnapshot: {
+        count: vi.fn().mockResolvedValue(0),
+        findMany: snapshotFind,
+      },
+      outlierPostPerformance: {
+        count: vi.fn().mockResolvedValue(0),
+        findMany: performanceFind,
+      },
+    };
+    const service = new OutliersService(
+      asPrismaService(prisma),
+      {
+        authorize: vi.fn().mockResolvedValue(scope),
+      } as unknown as OutlierInputsService,
+      {} as OutlierConfigurationService,
+    );
+    return { performanceFind, service, snapshotFind };
+  }
+
+  it.each(OUTSIDE_CALLERS)(
+    'ranks the organization without YouTube for %s',
+    async (_caller, context) => {
+      const h = rankedHarness();
+
+      await runWithActionOrigin(context, () =>
+        h.service.listLatestPerformances('org', {}),
+      );
+
+      expect(h.snapshotFind.mock.calls[0][0].where.platform).toEqual({
+        not: 'youtube',
+      });
+      expect(h.performanceFind.mock.calls[0][0].where.platform).toEqual({
+        not: 'youtube',
+      });
+    },
+  );
+
+  it.each(IN_APP_CALLERS)(
+    'ranks every platform for %s',
+    async (_caller, context) => {
+      const h = rankedHarness();
+
+      await runWithActionOrigin(context, () =>
+        h.service.listLatestPerformances('org', {}),
+      );
+
+      expect(h.snapshotFind.mock.calls[0][0].where).not.toHaveProperty(
+        'platform',
+      );
+      expect(h.performanceFind.mock.calls[0][0].where).not.toHaveProperty(
+        'platform',
+      );
+    },
+  );
+
+  it.each(OUTSIDE_CALLERS)(
+    'refuses an explicit YouTube ranking for %s',
+    async (_caller, context) => {
+      const h = rankedHarness();
+
+      await expect(
+        runWithActionOrigin(context, () =>
+          h.service.listLatestPerformances('org', { platform: 'youtube' }),
+        ),
+      ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+      expect(h.snapshotFind).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(OUTSIDE_CALLERS)(
+    'refuses an explicit YouTube snapshot list for %s',
+    async (_caller, context) => {
+      const h = rankedHarness();
+
+      await expect(
+        runWithActionOrigin(context, () =>
+          h.service.list(scope, { platform: 'youtube' }),
+        ),
+      ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+    },
+  );
 });

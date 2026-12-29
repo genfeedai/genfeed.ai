@@ -9,12 +9,18 @@ import {
 } from './schema-builders';
 
 const REQUEST = closedObjectSchema(
-  { limit: NUMBER_SCHEMA, organizationId: STRING_SCHEMA },
+  {
+    // Set when YouTube terms keep its data out of model prompts.
+    isYoutubeExcluded: BOOLEAN_SCHEMA,
+    limit: NUMBER_SCHEMA,
+    organizationId: STRING_SCHEMA,
+  },
   ['limit', 'organizationId'],
 );
 const PLAN = closedObjectSchema(
   {
     existingIds: arraySchema(STRING_SCHEMA),
+    isYoutubeExcluded: BOOLEAN_SCHEMA,
     missingCount: NUMBER_SCHEMA,
     organizationId: STRING_SCHEMA,
   },

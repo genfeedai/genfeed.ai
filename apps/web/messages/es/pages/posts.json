@@ -1,17 +1,23 @@
 {
   "board": {
     "bulk": {
+      "cancel": "Cancelar publicaciones",
       "clearSelection": "Quitar la selección",
-      "delete": "Eliminar",
       "scheduleNextSlot": "Programar en el próximo hueco",
       "scheduleNextSlotError": "No se pudo programar esa publicación en el próximo hueco disponible",
-      "selectedCount": "{count, plural, one {# seleccionado} other {# seleccionados}}"
+      "selectedCount": "{count, plural, one {# seleccionado} other {# seleccionados}}",
+      "cancelKeep": "{count, plural, one {Conservar la publicación} other {Conservar las publicaciones}}",
+      "cancelConfirm": "{count, plural, one {Cancelar publicación} other {Cancelar # publicaciones}}",
+      "cancelTitle": "{count, plural, one {¿Cancelar esta publicación?} other {¿Cancelar # publicaciones?}}",
+      "cancelMessage": "{count, plural, one {No se publicará. Puedes volver a abrirla más tarde.} other {No se publicarán. Puedes volver a abrirlas más tarde.}}"
     },
     "columns": {
+      "attention": "Te necesita",
+      "cancelled": "Cancelada",
       "draft": "Borrador",
-      "failed": "Fallida",
+      "other": "Otras",
       "published": "Publicada",
-      "review": "Pendiente de revisión",
+      "review": "Revisión",
       "reviewLink": "Abrir la cola de revisión",
       "scheduled": "Programada"
     },
@@ -19,7 +25,49 @@
     "dropBlocked": "Esa publicación no se puede mover ahora mismo",
     "dropMissingSchedule": "Esa publicación no tiene una fecha programada a la que moverla",
     "dropRefused": "Esa columna no se puede cambiar arrastrando una tarjeta",
-    "loadError": "No pudimos cargar el tablero de publicaciones"
+    "loadError": "No pudimos cargar el tablero",
+    "empty": {
+      "attention": "Nada te necesita",
+      "draft": "Sin borradores",
+      "review": "Nada que revisar",
+      "scheduled": "Nada programado",
+      "published": "Nada publicado todavía"
+    },
+    "reasons": {
+      "failed": "Error",
+      "failedWith": "Error: {message}",
+      "fixConnection": "Error: vuelve a conectar {platform}",
+      "fixContent": "Error: edita el texto o los archivos",
+      "fixCredits": "Error: añade créditos",
+      "fixDuplicate": "Error: ya se publicó",
+      "fixManual": "Error: publícala tú en {platform}",
+      "fixParent": "Error: corrige la primera publicación",
+      "fixQuota": "Error: límite de {platform} alcanzado"
+    },
+    "statuses": {
+      "approved": "Aprobada",
+      "archived": "Archivada",
+      "partiallyPublished": "Publicada en parte",
+      "paused": "En pausa",
+      "pending": "Pendiente",
+      "private": "Privada",
+      "processing": "Procesando",
+      "proposed": "Propuesta",
+      "publishing": "Publicando",
+      "queued": "En cola",
+      "readyForReview": "Pendiente de aprobación",
+      "unlisted": "No listada"
+    },
+    "saveError": "No pudimos guardar ese cambio",
+    "loading": "Cargando publicaciones",
+    "noChannel": "Sin canal todavía",
+    "channelIssue": "Revisar {channels}",
+    "openPost": "Abrir {title}",
+    "selectPost": "Seleccionar {title}",
+    "dropNeedsDate": "Elige primero una fecha nueva para esa publicación",
+    "dropNeedsReview": "Esa publicación está pendiente de aprobación. Apruébala primero",
+    "channelFailed": "{channel}: ha fallado",
+    "channelCheck": "{channel}: necesita revisión"
   },
   "composer": {
     "account": "Cuenta de publicación",
@@ -36,6 +84,7 @@
     "title": "Publicación nueva"
   },
   "desk": {
+    "backToIssues": "Volver a las ediciones",
     "loadErrorDescription": "Algo salió mal al cargarlo. No se cambió nada.",
     "loadErrorTitle": "No se pudo cargar este contenido",
     "missingDescription": "Puede que se haya eliminado o que pertenezca a otra organización o marca.",
@@ -68,6 +117,21 @@
     },
     "loadingLabel": "Cargando la publicación",
     "needsYou": {
+      "missedTitle": "Esta publicación no se publicó en {channel}",
+      "stoppedTitle": "Esta publicación no se publicará en {channel}",
+      "wasDue": "Estaba programada para el {date}.",
+      "scheduledFor": "Está programada para el {date}.",
+      "waitingForCopy": "El vídeo se está convirtiendo.",
+      "unconfirmed": "La hora programada ha pasado sin que el canal confirme la publicación.",
+      "makeDraft": "Crear otra publicación",
+      "pricedDraft": "Crear otra publicación · {credits, plural, one {# crédito} other {# créditos}}",
+      "convertAndPost": "Convertir y publicar ahora",
+      "postNow": "Publicar ahora",
+      "deletePost": "Eliminar publicación",
+      "priceError": "No se pudo obtener el precio. Vuelve a abrir la publicación para intentarlo de nuevo.",
+      "checkError": "No se pudo comprobar el vídeo. Vuelve a abrir la publicación para intentarlo de nuevo.",
+      "draftError": "No se pudo crear el borrador. Comprueba el precio e inténtalo de nuevo.",
+      "openPost": "Abrir publicación",
       "failedAction": "Reintentar la publicación",
       "failedDescription": "Esta publicación no se pudo publicar.",
       "failedTargetDescription": "La publicación en {platform} falló.",
@@ -168,6 +232,7 @@
     "platformEdit": {
       "ariaLabel": "Editar en la red",
       "title": "Editar en {platform}",
+      "videoLocked": "{platform} no permite que las aplicaciones cambien el texto de un vídeo publicado. Edítalo en {platform}, o elimínalo y publícalo de nuevo.",
       "hint": "El cambio se envía primero a la red. Genfeed guarda el mismo texto cuando la red lo acepta.",
       "edit": "Editar publicación",
       "titleLabel": "Título",
@@ -248,8 +313,6 @@
         "kKey": "k",
         "rKey": "r"
       },
-      "nextAt": "Siguiente a las {time}",
-      "noMedia": "Sin medios",
       "open": "Abrir la publicación",
       "openVariations": "Abrir las variantes de la publicación",
       "outcome": {
@@ -257,7 +320,6 @@
         "pending": "{count, plural, one {# pendiente} other {# pendientes}}",
         "published": "{count, plural, one {# publicada} other {# publicadas}}"
       },
-      "overflow": "+{count}",
       "segments": {
         "all": "Todas",
         "draft": "Borrador",

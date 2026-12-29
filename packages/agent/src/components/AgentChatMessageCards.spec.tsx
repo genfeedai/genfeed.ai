@@ -8,6 +8,7 @@ import type { KnowledgeReceipt } from '@genfeedai/contracts/interfaces';
 import { testId } from '@genfeedai/helpers/testing/test-id.helper';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import * as navigation from 'next/navigation';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@genfeedai/contexts/user/brand-context/brand-context', () => ({
@@ -100,7 +101,9 @@ describe('ContentPreviewCard', () => {
         screen.getByRole('link', { name: 'View receipt' }),
       ).toHaveAttribute(
         'href',
-        expect.stringContaining('/settings/agent/receipts?receiptId=receipt-1'),
+        expect.stringContaining(
+          'receiptId=receipt-1&settings=brand%2Fagent%2Freceipts',
+        ),
       );
     },
   );
@@ -476,6 +479,43 @@ describe('ContentPreviewCard', () => {
     );
   });
 
+  it('neither polls nor gives up on an asset while the tab is hidden', async () => {
+    vi.useFakeTimers();
+    const visibility = vi
+      .spyOn(document, 'visibilityState', 'get')
+      .mockReturnValue('hidden');
+    const getGeneratedAsset = vi
+      .fn()
+      .mockRejectedValue(new Error('still unavailable'));
+
+    render(
+      <ContentPreviewCard
+        action={{
+          assetId: 'image-hidden',
+          assetKind: 'image',
+          id: 'image-hidden-card',
+          status: 'processing',
+          type: 'content_preview_card',
+          title: 'Draft preview',
+        }}
+        apiService={{ getGeneratedAsset }}
+      />,
+    );
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
+    });
+    expect(getGeneratedAsset).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    visibility.mockReturnValue('visible');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2_000);
+    });
+    expect(getGeneratedAsset).toHaveBeenCalledTimes(1);
+    visibility.mockRestore();
+  });
+
   it('keeps reconciling a healthy long-running video beyond the image horizon', async () => {
     vi.useFakeTimers();
     const getGeneratedAsset = vi
@@ -588,6 +628,100 @@ describe('ContentPreviewCard', () => {
       type: 'content_preview_card',
     };
 
+    it('opens the details of a finished image over the conversation', async () => {
+      const push = vi.fn();
+      vi.spyOn(navigation, 'useRouter').mockReturnValue({
+        push,
+      } as unknown as ReturnType<typeof navigation.useRouter>);
+      render(<ContentPreviewCard action={imageResult} />);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Details' }));
+
+      expect(push).toHaveBeenCalledWith(`/?result=media%3A${IMAGE_ID}`, {
+        scroll: false,
+      });
+    });
+
+    it.each([
+      ['voice', 'https://cdn.test/voice.mp3'],
+      ['music', 'https://cdn.test/music.mp3'],
+    ] as const)(
+      'opens the details of finished %s, once its sound is there',
+      async (assetKind, url) => {
+        const push = vi.fn();
+        vi.spyOn(navigation, 'useRouter').mockReturnValue({
+          push,
+        } as unknown as ReturnType<typeof navigation.useRouter>);
+        const action: AgentUiActionOf<'content_preview_card'> = {
+          assetId: 'audio-1',
+          assetKind,
+          audio: [],
+          id: 'audio-result',
+          status: 'processing',
+          title: 'Audio result',
+          type: 'content_preview_card',
+        };
+        const { rerender } = render(<ContentPreviewCard action={action} />);
+        expect(screen.queryByRole('button', { name: 'Details' })).toBeNull();
+
+        rerender(
+          <ContentPreviewCard
+            action={{ ...action, audio: [url], status: 'completed' }}
+          />,
+        );
+        await userEvent.click(screen.getByRole('button', { name: 'Details' }));
+
+        expect(push).toHaveBeenCalledWith('/?result=media%3Aaudio-1', {
+          scroll: false,
+        });
+        // The follow-ups continue a picture or a video.
+        expect(screen.queryByRole('button', { name: 'Use this' })).toBeNull();
+      },
+    );
+
+    it.each([
+      ['social_post', 1],
+      ['article', 0],
+      ['newsletter', 0],
+    ] as const)(
+      'offers post details for a saved %s: %i',
+      async (contentFormat, count) => {
+        const push = vi.fn();
+        vi.spyOn(navigation, 'useRouter').mockReturnValue({
+          push,
+        } as unknown as ReturnType<typeof navigation.useRouter>);
+        render(
+          <ContentPreviewCard
+            action={{
+              contentFormat,
+              id: 'saved-post-post-1',
+              textContent: 'Hello',
+              title: 'Draft saved',
+              type: 'content_preview_card',
+            }}
+          />,
+        );
+
+        const details = screen.queryAllByRole('button', { name: 'Details' });
+        expect(details).toHaveLength(count);
+        for (const button of details) {
+          await userEvent.click(button);
+          expect(push).toHaveBeenCalledWith('/?result=post%3Apost-1', {
+            scroll: false,
+          });
+        }
+      },
+    );
+
+    it.each(['processing', 'failed'])(
+      'offers no details while the image is %s',
+      (status) => {
+        render(<ContentPreviewCard action={{ ...imageResult, status }} />);
+
+        expect(screen.queryByRole('button', { name: 'Details' })).toBeNull();
+      },
+    );
+
     it('keeps review disabled for a processing asset with a placeholder image', () => {
       render(
         <ContentPreviewCard
@@ -595,7 +729,7 @@ describe('ContentPreviewCard', () => {
           onUiAction={vi.fn()}
         />,
       );
-      expect(screen.queryByRole('button', { name: 'Schedule' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Use this' })).toBeNull();
     });
 
     it('drops the previous preview when a variation switches to a new asset', async () => {
@@ -643,7 +777,7 @@ describe('ContentPreviewCard', () => {
       expect(screen.getByRole('button', { name: 'Use this' })).toBeEnabled();
     });
 
-    it('offers the five follow-ups under a finished image and sends one in the conversation', async () => {
+    it('offers the follow-ups under a finished image and sends one in the conversation', async () => {
       const user = userEvent.setup();
       const onUiAction = vi.fn();
       render(
@@ -655,12 +789,11 @@ describe('ContentPreviewCard', () => {
         'Make variations',
         'Animate',
         'Save draft',
-        'Schedule',
       ]) {
         expect(screen.getByRole('button', { name: label })).toBeEnabled();
       }
 
-      await user.click(screen.getByRole('button', { name: 'Schedule' }));
+      await user.click(screen.getByRole('button', { name: 'Use this' }));
 
       expect(onUiAction).toHaveBeenCalledWith('send_prompt', {
         prompt: expect.stringContaining('approval card'),
@@ -702,7 +835,7 @@ describe('ContentPreviewCard', () => {
         />,
       );
 
-      expect(screen.queryByRole('button', { name: 'Schedule' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Use this' })).toBeNull();
     });
 
     it('offers nothing under a written draft', () => {
@@ -718,7 +851,7 @@ describe('ContentPreviewCard', () => {
         />,
       );
 
-      expect(screen.queryByRole('button', { name: 'Schedule' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Use this' })).toBeNull();
     });
   });
 });

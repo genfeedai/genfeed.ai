@@ -5,6 +5,7 @@ import { getIngredientDisplayLabel } from '@genfeedai/utils/media/ingredient-typ
 import { getLibraryAssetTypeLabel } from '@genfeedai/utils/media/library-asset-type.util';
 import { Badge } from '@ui/primitives/badge';
 import { FileText } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import type { IngredientTileProps } from '@/props/content/ingredient.props';
 import IngredientTileFrame from './IngredientTileFrame';
 import { TYPE_BADGE_CLASS } from './ingredient-tile-kind.util';
@@ -15,7 +16,8 @@ import { TYPE_BADGE_CLASS } from './ingredient-tile-kind.util';
  */
 export default function IngredientTextTile(props: IngredientTileProps) {
   const { ingredient } = props;
-  const label = getIngredientDisplayLabel(ingredient);
+  const translate = useTranslations('ui.assetLabel');
+  const label = getIngredientDisplayLabel(ingredient) || translate('untitled');
   const snippet =
     ingredient.text?.trim() ||
     ingredient.metadataDescription?.trim() ||
@@ -33,11 +35,9 @@ export default function IngredientTextTile(props: IngredientTileProps) {
             {getLibraryAssetTypeLabel(ingredient.category) ?? 'Text'}
           </Badge>
         </div>
-        {label ? (
-          <p className="line-clamp-2 text-sm font-medium leading-snug text-foreground">
-            {label}
-          </p>
-        ) : null}
+        <p className="line-clamp-2 text-sm font-medium leading-snug text-foreground">
+          {label}
+        </p>
         {snippet ? (
           <p className="line-clamp-6 whitespace-pre-line text-xs leading-relaxed text-muted-foreground">
             {snippet}

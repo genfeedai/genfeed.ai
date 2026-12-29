@@ -20,6 +20,8 @@ export const channelTargetAttributes = createEntityAttributes([
   'isConvertingVideo',
   'executionState',
   'isProviderDraft',
+  'removedFromPlatformAt',
+  'analyticsFailureCount',
   'source',
   'analytics',
   'externalProviderId',

@@ -1,9 +1,11 @@
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { Page } from '@playwright/test';
 import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { brandPath, currentRoute } from '../../utils/app-chrome';
+import { chooseFilterOption } from '../../utils/filter-menu';
 
-const ROUTE = brandPath('/settings/knowledge');
+const ROUTE = brandPath(APP_ROUTES.SETTINGS.KNOWLEDGE);
 const RAW_ERROR =
   'Request to https://api.replicate.com/v1/models/nateraw/bge-large-en-v1.5/predictions failed with status 404 Not Found';
 
@@ -117,7 +119,7 @@ test.describe('Knowledge sub bar', () => {
   test('keeps a failed capture to a badge and explains it in the sidebar', async ({
     authenticatedPage: page,
   }) => {
-    await page.goto(`${ROUTE}?status=failed`);
+    await page.goto(`${ROUTE}&status=failed`);
 
     const table = page.getByRole('table');
     await expect(table.getByText('Voice notes')).toBeVisible();
@@ -140,17 +142,13 @@ test.describe('Knowledge sub bar', () => {
   }) => {
     await page.goto(ROUTE);
 
-    await page.getByRole('button', { name: /^Filters/ }).click();
-    const type = page.getByRole('menuitem', { name: /^Type/ });
-    await type.click();
-    // The Filters button sits at the right edge, so the submenu opens to the
-    // left. Radix only follows a pointer into a submenu that is heading the
-    // same way it opens, and learns the heading from moves inside the menu. A
-    // person drifts left along the row; a single jump from the Filters button
-    // reads as rightwards and closes the submenu.
-    await type.hover({ position: { x: 150, y: 16 } });
-    await type.hover({ position: { x: 20, y: 16 } });
-    await page.getByRole('menuitemradio', { name: 'Document' }).click();
+    // The agent page behind the Settings window has its own thread Filters.
+    await chooseFilterOption(
+      page,
+      'Type',
+      /^Document$/,
+      page.getByTestId('settings-modal-page'),
+    );
 
     await expect.poll(() => currentRoute(page)).toContain('type=document');
     const table = page.getByRole('table');

@@ -114,9 +114,7 @@ export default function AvatarTwinProgress({
         } catch (error: unknown) {
           logger.error('Avatar twin delete failed', error);
           setRemoveError(
-            error instanceof Error && error.message
-              ? error.message
-              : translate('remove.error'),
+            getJsonApiErrorMessage(error, translate('remove.error')),
           );
         } finally {
           setIsRemoving(false);

@@ -31,6 +31,9 @@ describe('Meta API contract defaults', () => {
       ]),
     );
   });
+  it('does not ask for live video while Facebook Live is not offered', () => {
+    expect(FACEBOOK_OAUTH_SCOPES).not.toContain('publish_video');
+  });
   it('needs no Facebook Page permission for Instagram Unified Login', () => {
     expect([...INSTAGRAM_UNIFIED_LOGIN_PERMISSIONS].sort()).toEqual([
       'instagram_basic',

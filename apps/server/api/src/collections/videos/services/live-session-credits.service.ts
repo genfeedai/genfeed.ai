@@ -18,6 +18,7 @@ import {
   createInsufficientCreditsException,
   rethrowReservationFailure,
 } from '@api/helpers/utils/credits/insufficient-credits.util';
+import { createPricingUnavailableException } from '@api/helpers/utils/credits/pricing-unavailable.util';
 import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
@@ -63,11 +64,15 @@ export class LiveSessionCreditsService {
       params.dto.ceilingSeconds,
     );
     const modelKey = params.dto.model;
-    const { requiredCredits, resolvedModelDoc } = await this.quoteCredits({
+    const quote = await this.quoteCredits({
       durationSeconds: ceilingSeconds,
       modelKey,
       resolution: params.dto.resolution,
     });
+    if (!quote) {
+      throw createPricingUnavailableException(modelKey, 'no price is set');
+    }
+    const { model, requiredCredits } = quote;
     // #5294 no backend call establishes the live streaming session with a
     // provider — the session row here is a credit ceiling/reservation shell,
     // so there is nowhere to thread an org's BYOK key. A bypass here would
@@ -93,9 +98,7 @@ export class LiveSessionCreditsService {
       description: 'Live session',
       modelKey,
       source: ActivitySource.VIDEO_GENERATION,
-      ...(resolvedModelDoc
-        ? { pricingMetadata: buildPricingAuditStamp(resolvedModelDoc) }
-        : {}),
+      pricingMetadata: buildPricingAuditStamp(model),
     };
 
     const ceilingEndsAt = new Date(now.getTime() + ceilingSeconds * 1000);
@@ -183,11 +186,18 @@ export class LiveSessionCreditsService {
       now,
       startedAt: session.startedAt,
     });
-    const { requiredCredits: settledCredits } = await this.quoteCredits({
+    const quote = await this.quoteCredits({
       durationSeconds: elapsedSeconds,
       modelKey: session.modelKey,
       resolution: session.resolution,
     });
+    // A model can lose its price while a session is open. The session still has
+    // to close, so it pays the elapsed share of what was held when it opened.
+    const settledCredits =
+      quote?.requiredCredits ??
+      Math.ceil(
+        (session.reservedCredits * elapsedSeconds) / session.ceilingSeconds,
+      );
 
     if (session.reservationId && !session.isByokBypass) {
       await this.settleHeldReservation({
@@ -259,24 +269,26 @@ export class LiveSessionCreditsService {
     return session;
   }
 
+  /** `null` when the model has no catalog row, or a row without a rate. */
   private async quoteCredits(params: {
     durationSeconds: number;
     modelKey: string;
     resolution?: string | null;
   }) {
-    const resolvedModelDoc = await this.modelsService.findOne({
+    const model = await this.modelsService.findOne({
       key: baseModelKey(params.modelKey),
     });
+    if (!model) return null;
     const { credits: requiredCredits } = calculateVideoGenerationCredits({
       duration: params.durationSeconds,
       isBatchSupported:
         MODEL_OUTPUT_CAPABILITIES[params.modelKey]?.isBatchSupported ?? false,
       modelKey: params.modelKey,
       outputs: 1,
-      pricing: resolvedModelDoc,
+      pricing: model,
       resolution: params.resolution ?? undefined,
     });
-    return { requiredCredits, resolvedModelDoc };
+    return requiredCredits > 0 ? { model, requiredCredits } : null;
   }
 
   private async reserveCeiling(params: {

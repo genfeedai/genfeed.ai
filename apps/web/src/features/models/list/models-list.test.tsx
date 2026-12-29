@@ -227,6 +227,28 @@ describe('ModelsList', () => {
     expect(mockOpenModal).not.toHaveBeenCalled();
   });
 
+  it("lists a customer's catalog, the models it turned off included", async () => {
+    renderModelsList(PageScope.ORGANIZATION, undefined, {
+      customerOrganizationId: 'customer-1',
+    });
+
+    const customerQuery = {
+      includeDisabled: true,
+      includeRetired: false,
+      isActive: true,
+      organizationId: 'customer-1',
+    };
+    await waitFor(() => {
+      expect(mockFindAllPage).toHaveBeenCalledWith(
+        expect.objectContaining(customerQuery),
+        expect.anything(),
+      );
+      expect(mockFindAllPages).toHaveBeenCalledWith(
+        expect.objectContaining(customerQuery),
+      );
+    });
+  });
+
   it('requests only active models outside the admin scope', async () => {
     renderModelsList();
 
@@ -508,7 +530,7 @@ describe('ModelsList', () => {
       await screen.findByRole('menuitemradio', { name: /^Video/ }),
     );
 
-    expect(mockReplace).toHaveBeenCalledWith('/models?type=video', {
+    expect(mockReplace).toHaveBeenCalledWith('/models?modelCategory=video', {
       scroll: false,
     });
   });
@@ -527,6 +549,21 @@ describe('ModelsList', () => {
     expect(screen.getAllByRole('button', { name: 'Refresh' })).toHaveLength(1);
     expect(screen.queryByText('Model catalog')).not.toBeInTheDocument();
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+  });
+
+  it('shows the admin period control in the shared topbar, above the list', async () => {
+    renderModelsList(PageScope.SUPERADMIN, undefined, {
+      beforeList: <div data-testid="usage-attention" />,
+      dateRange: <button type="button">Last 30 days</button>,
+    });
+    await screen.findByText('Flux Dev');
+
+    expect(screen.getByTestId('section-topbar')).toContainElement(
+      screen.getByRole('button', { name: 'Last 30 days' }),
+    );
+    expect(screen.getByTestId('section-topbar')).not.toContainElement(
+      screen.getByTestId('usage-attention'),
+    );
   });
 
   it('preserves other filters and scope while changing categories from the nested menu', async () => {
@@ -604,5 +641,10 @@ describe('ModelsList', () => {
     );
     renderModelsList();
     expect(await screen.findByText('61 models')).toBeVisible();
+  });
+
+  it('counts a single model in the singular', async () => {
+    renderModelsList();
+    expect(await screen.findByText('1 model')).toBeVisible();
   });
 });

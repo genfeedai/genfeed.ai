@@ -6,7 +6,11 @@ import { AGENT_EXTERNAL_RUNTIME_KEYS } from '@genfeedai/contracts/constants/agen
 import { DESKTOP_CLI_AGENT_RUNTIMES } from '../cli-agent-runtime.constants';
 import { AcpSessionManager } from './acp-session-manager';
 
-function createMockAcpSpawner(options?: { protocolVersion?: number }): {
+function createMockAcpSpawner(options?: {
+  loadResult?: Record<string, unknown>;
+  newResult?: Record<string, unknown>;
+  protocolVersion?: number;
+}): {
   spawnCount: () => number;
   spawnProcess: (
     command: string,
@@ -78,7 +82,7 @@ function createMockAcpSpawner(options?: { protocolVersion?: number }): {
               `${JSON.stringify({
                 id: msg.id,
                 jsonrpc: '2.0',
-                result: {
+                result: options?.loadResult ?? {
                   sessionId: msg.params?.sessionId ?? `warm-sess-${sessionNum}`,
                 },
               })}\n`,
@@ -88,7 +92,7 @@ function createMockAcpSpawner(options?: { protocolVersion?: number }): {
               `${JSON.stringify({
                 id: msg.id,
                 jsonrpc: '2.0',
-                result: {
+                result: options?.newResult ?? {
                   configOptions: [
                     {
                       currentValue: 'medium',
@@ -468,4 +472,114 @@ describe('AcpSessionManager', () => {
     expect(brandChanged.session.wasResumed).toBe(false);
     manager.disposeAll();
   });
+
+  const flatModels = [
+    { name: 'Flash', value: 'flash' },
+    { description: 'Slower, deeper', name: 'Pro', value: 'pro' },
+  ];
+  const flatEffort = [
+    { name: 'Low', value: 'low' },
+    { name: 'High', value: 'high' },
+  ];
+  const describeOptions = (isGrouped: boolean, model: string) => ({
+    configOptions: [
+      {
+        category: 'model',
+        currentValue: model,
+        id: 'model-choice',
+        name: 'Model',
+        options: isGrouped
+          ? [
+              { group: 'fast', name: 'Fast', options: [flatModels[0]] },
+              { group: 'deep', name: 'Deep', options: [flatModels[1]] },
+            ]
+          : flatModels,
+      },
+      {
+        currentValue: 'high',
+        id: 'effort',
+        name: 'Effort',
+        options: isGrouped
+          ? [{ group: 'all', name: 'All', options: flatEffort }]
+          : flatEffort,
+      },
+    ],
+  });
+  const expectedChoices = {
+    configOptions: [
+      {
+        currentValue: 'high',
+        id: 'effort',
+        label: 'Effort',
+        options: [
+          { label: 'Low', value: 'low' },
+          { label: 'High', value: 'high' },
+        ],
+      },
+    ],
+    models: [
+      { id: 'flash', label: 'Flash' },
+      { description: 'Slower, deeper', id: 'pro', label: 'Pro' },
+    ],
+  };
+  const runtimeKey = AGENT_EXTERNAL_RUNTIME_KEYS.ANTIGRAVITY_CLI;
+
+  it.each([
+    ['flat', false],
+    ['grouped', true],
+  ] as const)(
+    'exposes every %s choice of a new and a restored session',
+    async (_shape, isGrouped) => {
+      const spawner = createMockAcpSpawner({
+        loadResult: describeOptions(isGrouped, 'pro'),
+        newResult: {
+          ...describeOptions(isGrouped, 'flash'),
+          sessionId: 'sess-new',
+        },
+      });
+      const target = {
+        environment: {},
+        killProcessTree: (child: ChildProcess) => {
+          child.kill();
+        },
+        runtime: DESKTOP_CLI_AGENT_RUNTIMES[runtimeKey],
+        runtimeKey,
+        spawnProcess: spawner.spawnProcess,
+        workspaceDir: '/tmp/genfeed-agent',
+      };
+      const restore = {
+        ...target,
+        mcpServers: [],
+        resumeSessionId: 'sess-old',
+        systemPrompt: 'Base prompt',
+        threadId: 'thread-restored',
+      };
+
+      const freshManager = new AcpSessionManager();
+      expect(await freshManager.probeCapabilities(target)).toMatchObject({
+        ...expectedChoices,
+        defaultModelId: 'flash',
+      });
+      const { session } = await freshManager.acquireSession(restore);
+      expect(session).toMatchObject({
+        defaultModelId: 'flash',
+        modelConfigId: 'model-choice',
+        modelId: 'pro',
+        sessionId: 'sess-old',
+        wasResumed: true,
+      });
+      // The override a restored session was left on is not the runtime default.
+      expect(freshManager.getCachedCapabilities(runtimeKey)).toMatchObject({
+        defaultModelId: 'flash',
+      });
+      freshManager.disposeAll();
+
+      const restartedManager = new AcpSessionManager();
+      await restartedManager.acquireSession(restore);
+      const restored = restartedManager.getCachedCapabilities(runtimeKey);
+      expect(restored).toMatchObject(expectedChoices);
+      expect(restored).not.toHaveProperty('defaultModelId');
+      restartedManager.disposeAll();
+    },
+  );
 });

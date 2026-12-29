@@ -432,4 +432,56 @@ describe('WorkflowExecutionController', () => {
       ).rejects.toMatchObject({ status: 400 });
     });
   });
+
+  describe('getCreditsEstimate', () => {
+    it('prices the run for the calling user and the scopes of their API key', async () => {
+      mockWorkflowRunControlService.validateCredits.mockImplementation(
+        async (input) => ({ pricedFor: input }),
+      );
+
+      const result = await controller.getCreditsEstimate(
+        workflowId,
+        { nodeIds: ['image-1'], runId: 'run-1' },
+        {
+          ...mockUser,
+          apiKeyId: 'key-1',
+          scopes: ['workflows:read'],
+        } as unknown as User,
+      );
+
+      expect(result.data).toEqual({
+        pricedFor: {
+          actorScopes: ['workflows:read'],
+          actorUserId: mockUser.userId,
+          apiKeyId: 'key-1',
+          nodeIds: ['image-1'],
+          organizationId: mockUser.organizationId,
+          runId: 'run-1',
+          workflowId,
+        },
+      });
+    });
+
+    it('prices the inputs a run is about to start with', async () => {
+      mockWorkflowRunControlService.validateCredits.mockImplementation(
+        async (input) => ({ pricedFor: input }),
+      );
+
+      const result = await controller.getCreditsEstimateForInputs(
+        workflowId,
+        { inputValues: { count: 2 }, selectedNodeIds: ['image-1'] },
+        mockUser,
+      );
+
+      expect(result.data).toMatchObject({
+        pricedFor: {
+          actorUserId: mockUser.userId,
+          inputValues: { count: 2 },
+          nodeIds: ['image-1'],
+          organizationId: mockUser.organizationId,
+          workflowId,
+        },
+      });
+    });
+  });
 });

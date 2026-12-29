@@ -85,7 +85,7 @@ function ContextSidebarCloseControl() {
       <button
         type="button"
         aria-expanded={contextSidebar?.isOpen}
-        onClick={contextSidebar?.toggle}
+        onClick={contextSidebar?.collapse}
       >
         Collapse sidebar
       </button>
@@ -107,7 +107,7 @@ function ContextSidebarHost({ children }: { readonly children: ReactNode }) {
 const mocks = vi.hoisted(() => ({
   emptyState: vi.fn(),
   advancedMode: {
-    value: { isAdvancedMode: true, isLoaded: true, setAdvancedMode: vi.fn() },
+    value: { isAdvancedMode: true, isLoaded: true },
   },
   failedRecoveryHook: vi.fn(),
   retryFailed: vi.fn(),
@@ -243,6 +243,7 @@ const characterMentionMocks = vi.hoisted(() => ({
       text,
     }: {
       existingReferenceIds: string[];
+      modelLimit?: { label: string; maxReferences: number };
       text: string;
     }) => ({
       notices: [],
@@ -940,7 +941,6 @@ describe('StudioPlaygroundWorkspace', () => {
     mocks.advancedMode.value = {
       isAdvancedMode: true,
       isLoaded: true,
-      setAdvancedMode: vi.fn(),
     };
     mocks.findByIds.mockResolvedValue([]);
     mocks.findOne.mockReset().mockResolvedValue(null);
@@ -1287,16 +1287,18 @@ describe('StudioPlaygroundWorkspace', () => {
     });
     render(<StudioPlaygroundWorkspace />);
 
-    const leading = screen.getByTestId('section-topbar-leading');
     expect(
       screen.queryByPlaceholderText('searchPlaceholder'),
     ).not.toBeInTheDocument();
+    // The row under the title is for search; filters sit on the title row.
     expect(
-      within(leading).getByRole('combobox', { name: 'filters.type' }),
-    ).toHaveTextContent('filters.allTypes');
+      screen.queryByTestId('section-topbar-leading'),
+    ).not.toBeInTheDocument();
     expect(
-      within(leading).getByRole('combobox', { name: 'filters.sort' }),
-    ).toHaveTextContent('filters.newest');
+      within(screen.getByTestId('section-topbar-actions')).getByRole('button', {
+        name: 'menu',
+      }),
+    ).toBeVisible();
     expect(screen.queryByTestId('section-topbar-tabs')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'All' })).toBeNull();
     expect(mocks.gallery).toHaveBeenCalledWith({
@@ -1326,12 +1328,14 @@ describe('StudioPlaygroundWorkspace', () => {
     render(<StudioPlaygroundWorkspace />);
     const composer = mocks.composer.mock.calls.at(-1)?.[0];
     act(() => composer.onPromptChange('Keep this draft'));
+    await userEvent.click(screen.getByRole('button', { name: 'menu' }));
+    screen.getByRole('menuitem', { name: /filters\.type/ }).focus();
+    await userEvent.keyboard('{ArrowRight}');
     await userEvent.click(
-      screen.getByRole('combobox', { name: 'filters.type' }),
+      await screen.findByRole('menuitemradio', { name: 'Avatar' }),
     );
-    await userEvent.click(
-      await screen.findByRole('option', { name: 'Avatar' }),
-    );
+    await userEvent.keyboard('{Escape}');
+    await userEvent.keyboard('{Escape}');
     expect(
       screen.getByRole('heading', { name: 'filters.noMatch' }),
     ).toBeVisible();
@@ -1339,11 +1343,11 @@ describe('StudioPlaygroundWorkspace', () => {
       screen.queryByTestId('studio-playground-empty-state'),
     ).not.toBeInTheDocument();
     await userEvent.click(
-      screen.getAllByRole('button', { name: 'filters.clear' })[0],
+      screen.getByRole('button', { name: 'filters.clear' }),
     );
     expect(
-      screen.getByRole('combobox', { name: 'filters.type' }),
-    ).toHaveTextContent('filters.allTypes');
+      screen.queryByRole('heading', { name: 'filters.noMatch' }),
+    ).not.toBeInTheDocument();
     expect(mocks.composer.mock.calls.at(-1)?.[0].prompt).toBe(
       'Keep this draft',
     );
@@ -1358,16 +1362,20 @@ describe('StudioPlaygroundWorkspace', () => {
     );
   });
 
-  it('floats the composer over the gallery like the Agent dock', () => {
+  it('docks the composer below the gallery, which fades out above it', () => {
     render(<StudioPlaygroundWorkspace />);
 
     const container = screen
       .getByTestId('studio-composer')
       .closest('[data-layout-mode]');
 
-    expect(container).toHaveAttribute('data-layout-mode', 'surface-fixed');
+    // A footer with its own height: no image can sit behind it.
+    expect(container).toHaveAttribute('data-layout-mode', 'inflow');
     expect(container).toHaveAttribute('data-max-width', '5xl');
-    expect(container).not.toHaveClass('bg-background');
+    expect(container?.previousElementSibling?.firstElementChild).toHaveClass(
+      'overflow-auto',
+      'scroll-fade-bottom',
+    );
     expect(container).toHaveStyle({ zIndex: '40' });
     expect(container?.querySelector('[data-composer-top-fade]')).toBeNull();
   });
@@ -1566,6 +1574,46 @@ describe('StudioPlaygroundWorkspace', () => {
         videoReferenceIds: [],
       },
       { originalText: 'Use this composition' },
+    );
+  });
+
+  it('sends only the character pictures the selected model takes', () => {
+    const pictures = ['anna-1', 'anna-2', 'anna-3'];
+    characterMentionMocks.resolveSubmit.mockImplementationOnce(
+      ({ modelLimit, text }) => ({
+        notices: [],
+        referenceIds: pictures.slice(0, modelLimit?.maxReferences),
+        text,
+      }),
+    );
+    mocks.models.value = {
+      isLoadingModels: false,
+      models: [
+        {
+          category: ModelCategory.IMAGE,
+          key: 'portrait-one',
+          label: 'Portrait One',
+          maxOutputs: 1,
+          maxReferences: 2,
+        },
+      ],
+    } as unknown as typeof mocks.models.value;
+    mocks.settings.mockReturnValue({
+      settings: {
+        ...getDefaultStudioPlaygroundSettings('image'),
+        modelKey: 'portrait-one',
+      },
+    });
+    render(<StudioPlaygroundWorkspace />);
+    act(() =>
+      mocks.composer.mock.calls.at(-1)?.[0].onPromptChange('@anna walking'),
+    );
+    act(() => mocks.composer.mock.calls.at(-1)?.[0].onSubmit());
+
+    expect(mocks.submit).toHaveBeenCalledWith(
+      '@anna walking',
+      expect.objectContaining({ imageReferenceIds: ['anna-1', 'anna-2'] }),
+      expect.anything(),
     );
   });
 
@@ -2705,7 +2753,6 @@ describe('StudioPlaygroundWorkspace', () => {
         mocks.advancedMode.value = {
           isAdvancedMode,
           isLoaded: true,
-          setAdvancedMode: vi.fn(),
         };
         start('image', AUTO_MODEL_OPTION_VALUE);
         render(<StudioPlaygroundWorkspace />);
@@ -2779,7 +2826,6 @@ describe('StudioPlaygroundWorkspace', () => {
     mocks.advancedMode.value = {
       isAdvancedMode: false,
       isLoaded: true,
-      setAdvancedMode: vi.fn(),
     };
     mocks.settings.mockReturnValue({
       resetSettings: vi.fn(),
@@ -2802,7 +2848,6 @@ describe('StudioPlaygroundWorkspace', () => {
     mocks.advancedMode.value = {
       isAdvancedMode: false,
       isLoaded: true,
-      setAdvancedMode: vi.fn(),
     };
     mocks.settings.mockReturnValue({
       resetSettings: vi.fn(),
@@ -2829,7 +2874,6 @@ describe('StudioPlaygroundWorkspace', () => {
     mocks.advancedMode.value = {
       isAdvancedMode: false,
       isLoaded: true,
-      setAdvancedMode: vi.fn(),
     };
     mocks.settings.mockReturnValue({
       resetSettings: vi.fn(),
@@ -2887,7 +2931,6 @@ describe('StudioPlaygroundWorkspace', () => {
     mocks.advancedMode.value = {
       isAdvancedMode: false,
       isLoaded: true,
-      setAdvancedMode: vi.fn(),
     };
     mocks.settings.mockReturnValue({
       resetSettings: vi.fn(),
@@ -2910,7 +2953,6 @@ describe('StudioPlaygroundWorkspace', () => {
     mocks.advancedMode.value = {
       isAdvancedMode: false,
       isLoaded: true,
-      setAdvancedMode: vi.fn(),
     };
     mocks.settings.mockReturnValue({
       resetSettings: vi.fn(),
@@ -2944,7 +2986,6 @@ describe('StudioPlaygroundWorkspace', () => {
     mocks.advancedMode.value = {
       isAdvancedMode: false,
       isLoaded: true,
-      setAdvancedMode: vi.fn(),
     };
     mocks.handoff.value = {
       isLoading: false,

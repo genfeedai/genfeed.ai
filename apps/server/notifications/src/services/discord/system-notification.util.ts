@@ -3,6 +3,7 @@ import {
   type SystemEvent,
 } from '@libs/interfaces/system-event.interface';
 import { BadRequestException } from '@nestjs/common';
+import { resolveMinorUnitScale } from '@notifications/services/discord/currency-minor-unit.util';
 
 const SYSTEM_EVENT_KEY_PATTERN = /^[a-zA-Z0-9_./-]{1,200}$/;
 const SERVICE_CODE_PATTERN = /^[a-z]{3}$/;
@@ -80,6 +81,7 @@ export function validateSystemEvent(event: unknown): SystemEvent {
 
 const titles: Record<SystemEvent['type'], string> = {
   'user.created': 'New signup',
+  'user.deletion_requested': 'Account deletion requested',
   'subscription.created': 'Subscription created',
   'subscription.updated': 'Subscription updated',
   'subscription.canceled': 'Subscription canceled',
@@ -102,17 +104,12 @@ export function discordMessage(event: SystemEvent) {
     fields.push({ name: 'Customer', value: event.data.customerId });
   if (event.data.amountMinor !== undefined && event.data.currency) {
     const currency = event.data.currency.toUpperCase();
-    const digits =
-      new Intl.NumberFormat('en', {
-        style: 'currency',
-        currency,
-      }).resolvedOptions().maximumFractionDigits ?? 2;
     fields.push({
       name: event.type === 'payment.failed' ? 'Amount due' : 'Amount collected',
       value: new Intl.NumberFormat('en', {
         style: 'currency',
         currency,
-      }).format(event.data.amountMinor / 10 ** digits),
+      }).format(event.data.amountMinor / resolveMinorUnitScale(currency)),
     });
   }
   if (event.data.credits !== undefined)
@@ -130,12 +127,13 @@ export function discordMessage(event: SystemEvent) {
           : free
             ? 'Free redemption — no payment collected'
             : titles[event.type],
-        color:
-          event.type === 'payment.failed'
-            ? 0xef4444
-            : free
-              ? 0x94a3b8
-              : 0x22c55e,
+        color: ['payment.failed', 'user.deletion_requested'].includes(
+          event.type,
+        )
+          ? 0xef4444
+          : free
+            ? 0x94a3b8
+            : 0x22c55e,
         fields,
         timestamp: event.occurredAt,
         footer: { text: event.id },

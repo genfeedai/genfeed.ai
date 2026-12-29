@@ -1,3 +1,6 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
 import { ContentRunRecommendationsService } from '@api/collections/content-runs/services/content-run-recommendations.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { ContentOptimizationService } from '@api/services/content-optimization/content-optimization.service';
@@ -275,4 +278,26 @@ describe('ContentRunRecommendationsService', () => {
     );
     expect(contentRun.update).not.toHaveBeenCalled();
   });
+
+  it.each(OUTSIDE_CALLERS)(
+    'refuses %s the analysis of a run with YouTube results',
+    async (_name, caller) => {
+      contentRun.findFirst.mockResolvedValue({
+        brandId: 'brand-1',
+        config: runConfig,
+        createdAt,
+        id: 'run-1',
+        organizationId: 'org-1',
+        status: ContentRunStatus.COMPLETED,
+      });
+      contentPerformance.findMany.mockResolvedValue([
+        { contentRunId: 'run-1', platform: 'youtube', variantId: 'variant-a' },
+      ]);
+
+      await expect(
+        runWithActionOrigin(caller, () => service.analyzeRun('org-1', 'run-1')),
+      ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+      expect(contentRun.update).not.toHaveBeenCalled();
+    },
+  );
 });

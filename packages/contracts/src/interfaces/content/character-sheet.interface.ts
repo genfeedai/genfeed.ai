@@ -35,6 +35,8 @@ export interface BrandCharacterListItem {
   owningBrandName?: string | null;
   /** Every live reference image of the character, primary first. */
   referenceIngredientIds: string[];
+  /** The Library voice saved with the character. */
+  voiceIngredientId?: string | null;
 }
 
 /**
@@ -60,6 +62,45 @@ export interface CharacterReferenceUsageCharacter {
 export interface CharacterReferenceUsage {
   characters: CharacterReferenceUsageCharacter[];
   ingredientId: string;
+}
+
+/** What still uses a character, for the warning before it is deleted. */
+export interface CharacterUsage {
+  connectedAccountCount: number;
+  /** Other organizations that can use the character. */
+  grantedOrganizationNames: string[];
+  hasVoice: boolean;
+  isAutopilotEnabled: boolean;
+  /**
+   * Something in a brand the caller cannot open uses it as well. The counts
+   * leave that out, and only an owner or admin can merge the character away.
+   */
+  isUsedInOtherBrands: boolean;
+  /** Library assets made with the character. */
+  mediaCount: number;
+  pictureCount: number;
+  postCount: number;
+  /** Posts waiting to go out. */
+  scheduledPostCount: number;
+  trainingCount: number;
+}
+
+/** What merging a duplicate into a character does, before it is done. */
+export interface CharacterMergePreview {
+  /** Brands that gain the kept character; `null` when that is every brand. */
+  addedBrandNames: string[] | null;
+  /** The duplicate's autopilot is on and the kept character's is off. */
+  isAutopilotStopping: boolean;
+  /** The kept character has no voice and takes the duplicate's. */
+  isVoiceMoving: boolean;
+  /** Duplicate's pictures that do not fit; they stay in the Library. */
+  leftOutIngredientIds: string[];
+  /** Organizations the kept character is shared with; they see the added pictures. */
+  organizationNamesGainingPictures: string[];
+  /** The kept character's pictures after the merge, in order. */
+  referenceIngredientIds: string[];
+  /** What uses the duplicate today and moves over. */
+  usage: CharacterUsage;
 }
 
 export interface BrandCharacterCandidate {

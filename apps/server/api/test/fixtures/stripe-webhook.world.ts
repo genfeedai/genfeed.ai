@@ -1,5 +1,6 @@
 import type { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import type { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
+import type { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
 import type { UsersService } from '@api/collections/users/services/users.service';
 import type { AccessBootstrapCacheService } from '@api/common/services/access-bootstrap-cache.service';
 import type { RequestContextCacheService } from '@api/common/services/request-context-cache.service';
@@ -373,6 +374,9 @@ export function stripeWebhookWorld() {
       configService,
       logger,
       {} as StripeService,
+      {
+        getFeatureSettings: async () => ({ flags: {} }),
+      } as unknown as PlatformSettingsService,
     ),
     creditsUtils as unknown as CreditsUtilsService,
     organizationSettings as unknown as OrganizationSettingsService,

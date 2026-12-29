@@ -14,6 +14,7 @@ import Container from '@ui/layout/container/Container';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
+import type { RunsViewProps } from '@/features/automation/props/runs-page.props';
 import { useWorkflowExecutions } from '@/hooks/data/workflow-executions/use-workflow-executions';
 import { useTableSort } from '@/hooks/ui/use-table-sort/use-table-sort';
 import RunHistoryList from './RunHistoryList';
@@ -23,8 +24,9 @@ import RunStatsStrip from './RunStatsStrip';
 // API cannot order by.
 const RUN_SORT_KEYS = ['status', 'durationMs', 'createdAt'];
 
-export default function MissionControl() {
-  const translate = useTranslations('common.automation.workflowExecutions');
+export default function MissionControl({ controls }: RunsViewProps) {
+  const translatePage = useTranslations('pages.automation.runsPage');
+  const translate = useTranslations('pages.automation.workflowExecutions');
   const collectionScope = useCollectionScope();
   const isReady = isCollectionFetchReady(collectionScope);
   const brandParams = toBrandListParams(collectionScope);
@@ -64,7 +66,7 @@ export default function MissionControl() {
 
   return (
     <Container
-      label="Runs"
+      label={translatePage('title')}
       titleVisibility="sr-only"
       leading={
         <SearchField
@@ -74,6 +76,7 @@ export default function MissionControl() {
         />
       }
       refresh={<ButtonRefresh onClick={refresh} isRefreshing={isRefreshing} />}
+      right={controls}
     >
       <div className="flex flex-col gap-6">
         {isError && executions.length > 0 ? (
@@ -101,6 +104,7 @@ export default function MissionControl() {
               pageTotals={pageTotals}
               isLoading={isLoading}
               isPaginated
+              label={translate('recentRuns')}
               onClearFilter={searchQuery ? () => setSearchQuery('') : undefined}
               onSortChange={onSortChange}
               sortDirection={sortDirection}

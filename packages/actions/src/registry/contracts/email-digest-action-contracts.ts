@@ -7,6 +7,7 @@ import {
   INTEGER_SCHEMA,
   JSON_DOCUMENT_SCHEMA,
   NUMBER_SCHEMA,
+  nullableSchema,
   STRING_SCHEMA,
 } from './schema-builders';
 
@@ -14,6 +15,7 @@ const REQUEST = closedObjectSchema(
   {
     brandId: STRING_SCHEMA,
     endDate: STRING_SCHEMA,
+    isYoutubeExcluded: BOOLEAN_SCHEMA,
     organizationId: STRING_SCHEMA,
     recipientEmails: arraySchema(STRING_SCHEMA),
     startDate: STRING_SCHEMA,
@@ -117,7 +119,28 @@ const SUMMARY = closedObjectSchema(
     'worstPerformers',
   ],
 );
+/** Expert Path "What won" / "Record next" sections, read by `render`. */
+const EXPERT = closedObjectSchema(
+  {
+    corpusUrl: STRING_SCHEMA,
+    isExpert: BOOLEAN_SCHEMA,
+    patternText: nullableSchema(STRING_SCHEMA),
+    recordNextPrompt: STRING_SCHEMA,
+    winners: arraySchema(
+      closedObjectSchema(
+        {
+          content: STRING_SCHEMA,
+          engagementRate: NUMBER_SCHEMA,
+          platform: STRING_SCHEMA,
+        },
+        ['content', 'engagementRate', 'platform'],
+      ),
+    ),
+  },
+  ['corpusUrl', 'isExpert', 'patternText', 'recordNextPrompt', 'winners'],
+);
 const PREPARED_PROPERTIES = {
+  expert: EXPERT,
   options: REQUEST,
   organizationName: STRING_SCHEMA,
   destinationUrl: STRING_SCHEMA,
@@ -128,6 +151,7 @@ const PREPARED = closedObjectSchema(PREPARED_PROPERTIES, [
   'organizationName',
   'destinationUrl',
   'summary',
+  'expert',
 ]);
 const STATE = closedObjectSchema(
   { ...PREPARED_PROPERTIES, recipientUserIds: arraySchema(STRING_SCHEMA) },
@@ -137,6 +161,7 @@ const STATE = closedObjectSchema(
     'destinationUrl',
     'recipientUserIds',
     'summary',
+    'expert',
   ],
 );
 const DELIVERY = closedObjectSchema(
@@ -148,6 +173,7 @@ const DELIVERY = closedObjectSchema(
     endDate: STRING_SCHEMA,
     destinationUrl: STRING_SCHEMA,
     html: STRING_SCHEMA,
+    isYoutubeExcluded: BOOLEAN_SCHEMA,
     subject: STRING_SCHEMA,
   },
   [

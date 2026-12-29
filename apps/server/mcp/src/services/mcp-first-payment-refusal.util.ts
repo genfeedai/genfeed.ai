@@ -33,8 +33,10 @@ export async function firstPaymentRefusal(
       account.success && isRecord(account.data)
         ? account.data.profile
         : undefined;
-    return isRecord(profile) && profile.needsFirstPayment === true
-      ? firstPaymentRequiredToolResult()
+    return isRecord(profile) &&
+      profile.needsFirstPayment === true &&
+      typeof profile.organizationSlug === 'string'
+      ? firstPaymentRequiredToolResult(profile.organizationSlug)
       : null;
   } catch (error: unknown) {
     logger.warn('Could not check the first payment for a refused tool', error);

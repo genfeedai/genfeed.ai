@@ -24,7 +24,7 @@ export const MCP_ADS_RESEARCH_TOOLS: SourceTool[] = [
         },
         keyword: {
           description:
-            'Keyword to match against saved public ads (2 to 120 characters; competitor domain or AR advertiser ID for Google/YouTube).',
+            'Keyword to match against saved public ads (2 to 120 characters; competitor domain or AR advertiser ID for Google).',
           maxLength: 120,
           minLength: 2,
           type: 'string',

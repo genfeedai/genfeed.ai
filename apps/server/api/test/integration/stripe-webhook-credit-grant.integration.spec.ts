@@ -21,14 +21,9 @@
  *     keyed on a `referenceId`/`referenceType` persisted on the credit
  *     transaction row.
  *
- * The Postgres-level MONTHLY path already persisted this reference via
- * `CreditsUtilsService#addOrganizationCreditsWithExpiration`. The YEARLY
- * path did not — `resetOrganizationCredits` had no mechanism to persist a
- * reference, making the pre-check dead code for YEARLY organizations, so a
- * replayed `invoice.paid` past the Redis TTL would double (or triple, ...)
- * a yearly organization's credit balance. Both `resetOrganizationCredits`
- * (via a new optional `options` param) and this spec's YEARLY scenario cover
- * that gap.
+ * Monthly and yearly plans share one path: every paid period resets the plan
+ * credits through `CreditsUtilsService#resetOrganizationCredits`, which
+ * persists that reference on its RESET row.
  */
 
 // Allow skipping this file when the Prisma DB is not available
@@ -58,6 +53,7 @@ import { BillingAccountsService } from '@api/collections/billing-accounts/servic
 import { CreditBalanceService } from '@api/collections/credits/services/credit-balance.service';
 import { CreditTransactionsService } from '@api/collections/credits/services/credit-transactions.service';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
+import { planEndMetadata } from '@api/collections/credits/services/plan-credit-share.util';
 import { SeatRetentionService } from '@api/collections/members/services/seat-retention.service';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
@@ -217,33 +213,53 @@ const buildSubscriptionsServiceStub = (
   ),
 });
 
+const resolveScaleGrantCredits = (
+  plan: string | null | undefined,
+  stripePriceId?: string | null,
+): number | null => {
+  if (
+    plan === SubscriptionPlan.MONTHLY &&
+    stripePriceId === SCALE_MONTHLY_PRICE_ID
+  ) {
+    return TIER_INCLUDED_MONTHLY_CREDITS.scale;
+  }
+  if (
+    plan === SubscriptionPlan.YEARLY &&
+    stripePriceId === SCALE_YEARLY_PRICE_ID
+  ) {
+    return TIER_INCLUDED_MONTHLY_CREDITS.scale * 12;
+  }
+  return null;
+};
+
+// The weekly usage limit is off here, so a grant is the whole paid period,
+// stamped with the period's end like the real service.
 const buildCreditGrantServiceStub = () =>
   ({
     logUnresolvedGrant: vi.fn(),
-    resolveTierFromPriceId: vi.fn(() => null),
-    resolvePlanCredits: vi.fn(
-      async (
-        plan: string | null | undefined,
-        stripePriceId?: string | null,
-      ): Promise<number | null> => {
-        if (
-          plan === SubscriptionPlan.MONTHLY &&
-          stripePriceId === SCALE_MONTHLY_PRICE_ID
-        ) {
-          return TIER_INCLUDED_MONTHLY_CREDITS.scale;
+    resolvePlanGrant: vi.fn(
+      async ({
+        period,
+        plan,
+        stripePriceId,
+      }: Parameters<SubscriptionCreditGrantService['resolvePlanGrant']>[0]) => {
+        const credits = resolveScaleGrantCredits(plan, stripePriceId);
+        if (!credits) {
+          return null;
         }
-        if (
-          plan === SubscriptionPlan.YEARLY &&
-          stripePriceId === SCALE_YEARLY_PRICE_ID
-        ) {
-          return TIER_INCLUDED_MONTHLY_CREDITS.scale * 12;
-        }
-        return null;
+        return {
+          credits,
+          metadata:
+            period && period.end > period.start
+              ? planEndMetadata(period.end)
+              : {},
+        };
       },
     ),
+    resolveTierFromPriceId: vi.fn(() => null),
   }) satisfies Pick<
     SubscriptionCreditGrantService,
-    'logUnresolvedGrant' | 'resolvePlanCredits' | 'resolveTierFromPriceId'
+    'logUnresolvedGrant' | 'resolvePlanGrant' | 'resolveTierFromPriceId'
   >;
 
 const buildInvoicePaidEventPayload = (params: {
@@ -338,7 +354,10 @@ describe('Stripe webhook subscription credit grant (#1398 real-backend E2E)', ()
         { provide: LifecycleEmailService, useValue: {} },
         { provide: StripeCheckoutWebhookHandler, useValue: {} },
         { provide: StripeCustomerWebhookHandler, useValue: {} },
-        { provide: StripePaymentWebhookHandler, useValue: {} },
+        {
+          provide: StripePaymentWebhookHandler,
+          useValue: { applyEarlierReversals: async () => undefined },
+        },
         {
           provide: SUBSCRIPTIONS_SERVICE,
           useValue: buildSubscriptionsServiceStub(subscriptionsById),
@@ -744,7 +763,7 @@ describe('Stripe webhook subscription credit grant (#1398 real-backend E2E)', ()
       },
     });
     expect(transactions).toHaveLength(1);
-    expect(transactions[0]?.category).toBe(CreditTransactionCategory.ADD);
+    expect(transactions[0]?.category).toBe(CreditTransactionCategory.RESET);
 
     const balance = await prisma.creditBalance.findFirst({
       where: { isDeleted: false, organizationId },

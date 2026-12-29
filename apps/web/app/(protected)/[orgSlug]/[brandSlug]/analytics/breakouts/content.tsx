@@ -54,6 +54,7 @@ function ScopedBreakoutResponses({
   strategyId,
 }: BreakoutResponsesContentProps) {
   const t = useTranslations('pages.analytics.breakouts');
+  const translateTotal = useTranslations('ui.listTotals');
   const locale = useLocale();
   const [page, setPage] = useState(1);
   const refresh = useOptionalAnalyticsContext()?.refreshTrigger ?? 0;
@@ -125,9 +126,15 @@ function ScopedBreakoutResponses({
       {isLoading ? (
         <BreakoutResponsesSkeleton label={t('loading')} />
       ) : error ? (
-        <Text as="p" color="destructive" role="alert">
-          {error}
-        </Text>
+        <div role="alert">
+          <EmptyState
+            title={error}
+            action={{
+              label: t('retry'),
+              onClick: () => void listQuery.refetch(),
+            }}
+          />
+        </div>
       ) : currentResult?.docs.length === 0 ? (
         <EmptyState title={t('empty')} />
       ) : (
@@ -209,7 +216,9 @@ function ScopedBreakoutResponses({
             setPage(nextPage);
           }}
           totalItems={currentResult.total}
-          totalLabel={t('totalLabel')}
+          totalLabel={translateTotal('responses', {
+            count: currentResult.total,
+          })}
           totalPages={Math.max(1, currentResult.pages)}
         />
       )}
@@ -219,9 +228,15 @@ function ScopedBreakoutResponses({
             {t('closeDetails')}
           </Button>
           {detailError ? (
-            <Text as="p" color="destructive" role="alert">
-              {detailError}
-            </Text>
+            <div role="alert">
+              <EmptyState
+                title={detailError}
+                action={{
+                  label: t('retry'),
+                  onClick: () => void detailQuery.refetch(),
+                }}
+              />
+            </div>
           ) : currentDetail ? (
             <BreakoutResponseDetail response={currentDetail} />
           ) : (

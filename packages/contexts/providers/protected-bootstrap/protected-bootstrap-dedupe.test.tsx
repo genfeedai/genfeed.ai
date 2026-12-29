@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 'use client';
 
-import { BrandProvider } from '@genfeedai/contexts/user/brand-context/brand-context';
+import { BrandProvider } from '@genfeedai/contexts/user/brand-context/brand-provider';
 import { UserProvider } from '@genfeedai/contexts/user/user-context/user-context';
 import { AccessStateProvider } from '@providers/access-state/access-state.provider';
 import {
@@ -9,9 +9,8 @@ import {
   clearClientProtectedBootstrapCache,
 } from '@providers/protected-bootstrap/client-protected-bootstrap';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, waitFor } from '@testing-library/react';
-import type { ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, render, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const useAuthIdentityMock = vi.hoisted(() => vi.fn());
 const getBootstrapMock = vi.hoisted(() => vi.fn());
@@ -89,18 +88,12 @@ vi.mock('@genfeedai/config/license', () => ({
   hasOrganizationBillingHint: vi.fn(() => true),
 }));
 
-function createWrapper() {
-  const queryClient = new QueryClient({
+function createQueryClient() {
+  return new QueryClient({
     defaultOptions: {
       queries: { gcTime: 0, retry: false, staleTime: 0 },
     },
   });
-
-  return function Wrapper({ children }: { children: ReactNode }) {
-    return (
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-    );
-  };
 }
 
 describe('protected bootstrap cache keys', () => {
@@ -113,6 +106,10 @@ describe('protected bootstrap cache keys', () => {
       currentUser: { id: 'user_1' },
       settings: null,
     });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('builds one key per user and organization scope', () => {
@@ -138,10 +135,10 @@ describe('protected bootstrap cache keys', () => {
       userId: 'user_1',
     });
 
-    const Wrapper = createWrapper();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
 
     render(
-      <Wrapper>
+      <QueryClientProvider client={createQueryClient()}>
         <UserProvider>
           <BrandProvider>
             <AccessStateProvider>
@@ -149,11 +146,12 @@ describe('protected bootstrap cache keys', () => {
             </AccessStateProvider>
           </BrandProvider>
         </UserProvider>
-      </Wrapper>,
+      </QueryClientProvider>,
     );
 
     await waitFor(() => expect(getBootstrapMock).toHaveBeenCalled());
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    // Time for a second request, if one of the providers made its own.
+    await act(() => vi.advanceTimersByTimeAsync(50));
 
     expect(getBootstrapMock).toHaveBeenCalledTimes(1);
   });

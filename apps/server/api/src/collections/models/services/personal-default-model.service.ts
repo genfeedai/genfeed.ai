@@ -1,6 +1,7 @@
 import { ModelRegistrationService } from '@api/collections/models/services/model-registration.service';
 import { RetiredModelException } from '@api/helpers/exceptions/retired-model/retired-model.exception';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { isSavedChoice } from '@genfeedai/contracts/constants';
 import type { Setting } from '@genfeedai/prisma';
 import { Traced } from '@libs/tracing/traced';
 import {
@@ -54,6 +55,9 @@ export class PersonalDefaultModelService {
     });
     const key = setting?.[field]?.trim();
     if (!key) return undefined;
+    // A result such as HD names no model yet: the caller turns it into one this
+    // organization can use.
+    if (isSavedChoice(key)) return key;
 
     try {
       await this.modelRegistrationService.validateModelForOrg(

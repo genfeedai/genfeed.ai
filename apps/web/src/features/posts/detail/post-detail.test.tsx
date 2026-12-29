@@ -4,6 +4,10 @@ import {
   useContextSidebar,
 } from '@contexts/ui/context-sidebar-context';
 import {
+  BreadcrumbLeafProvider,
+  useBreadcrumbLeaf,
+} from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
+import {
   PageScope,
   Platform,
   PostCategory,
@@ -51,8 +55,9 @@ vi.mock(
   }),
 );
 
-vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
-  useConnectorsModalHref: () => (section: string) => `?connectors=${section}`,
+vi.mock('@genfeedai/hooks/navigation/use-settings-href', () => ({
+  useSettingsModalHref: () => (pageId: string) =>
+    `?settings=${encodeURIComponent(pageId)}`,
 }));
 
 vi.mock('@hooks/navigation/use-org-url', () => ({
@@ -226,6 +231,7 @@ function buildHookData(overrides: Record<string, unknown> = {}) {
     handleContentSave: vi.fn(),
     handleDeleteChild: vi.fn(),
     handleDeletePost: vi.fn(),
+    handleAnswerLiveCheck: vi.fn(),
     handleEditOnPlatform: vi.fn(),
     handleDragEnd: vi.fn(),
     handleDragStart: vi.fn(),
@@ -294,12 +300,41 @@ function SidebarProbe() {
   );
 }
 
+function RegisteredTitle() {
+  const title = useBreadcrumbLeaf();
+  return (
+    <output data-testid="registered-title">{title?.label ?? 'Post'}</output>
+  );
+}
+
 describe('PostDetail', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockFailedTargets.mockReturnValue([]);
     mockUsePostDetail.mockReturnValue(buildHookData());
   });
+
+  it.each([
+    ['My title', 'My caption', 'My title'],
+    ['  ', '<p>My caption</p>', 'My caption'],
+    ['', '<p></p>', 'Post'],
+  ])(
+    'publishes the title or plain post text for %j',
+    (label, description, expected) => {
+      mockUsePostDetail.mockReturnValue(
+        buildHookData({ post: buildPost({ label, description }) }),
+      );
+      render(
+        <BreadcrumbLeafProvider>
+          <PostDetail postId="post-1" scope={PageScope.PUBLISHING} />
+          <RegisteredTitle />
+        </BreadcrumbLeafProvider>,
+      );
+      expect(screen.getByTestId('registered-title')).toHaveTextContent(
+        expected,
+      );
+    },
+  );
 
   it('passes the text from the inline composer to the reply handler', async () => {
     const user = userEvent.setup();
@@ -967,12 +1002,12 @@ describe('PostDetail standalone composer', () => {
     expect(patch).toHaveBeenCalledWith('post-1', { isHiddenFromProfile: true });
   });
 
-  it('opens the Connectors modal from the sidebar connect-a-channel link', () => {
+  it('opens the Settings modal from the sidebar connect-a-channel link', () => {
     render(<PostDetail postId="post-1" scope={PageScope.PUBLISHING} />);
 
     expect(
       screen.getByRole('link', { name: 'Connect a channel' }),
-    ).toHaveAttribute('href', '?connectors=socials');
+    ).toHaveAttribute('href', '?settings=brand%2Faccounts');
   });
 
   it('does not hand the sidebar a published page for a draft', () => {

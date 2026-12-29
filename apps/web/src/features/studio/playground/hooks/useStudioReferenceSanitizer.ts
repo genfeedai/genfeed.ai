@@ -62,22 +62,24 @@ export function useStudioReferenceSanitizer({
     if (type !== 'video' || pendingRestoredUploadIds) {
       return;
     }
-    const selectedCrunModel = models.find(
-      (model) => model.key === settings.modelKey && model.provider === 'crun',
+    if (isLoadingModels) return;
+    const selectedModel = models.find(
+      (model) => model.key === settings.modelKey,
     );
-    const videoControls = selectedCrunModel?.inputControls;
+    const videoControls =
+      selectedModel?.provider === 'crun'
+        ? selectedModel.inputControls
+        : undefined;
     if (
       settings.modelKey?.startsWith('crun/') &&
-      (isLoadingModels ||
-        !selectedCrunModel ||
-        videoControls?.mediaKind !== 'video')
+      videoControls?.mediaKind !== 'video'
     ) {
       return;
     }
     const unsupportedRoles = new Set<StudioPlaygroundReferenceRole>();
     const supportsInterpolation = resolveSupportsInterpolation(
       settings.modelKey,
-      videoControls,
+      selectedModel,
     );
     const hasStartFrame =
       contentReferences.some((reference) => reference.role === 'startFrame') ||
@@ -90,7 +92,7 @@ export function useStudioReferenceSanitizer({
       if (
         !(videoControls?.mediaKind === 'video'
           ? videoControls.videoRules?.referenceMode === 'start-end'
-          : hasEndFrame(settings.modelKey))
+          : (selectedModel?.hasEndFrame ?? hasEndFrame(settings.modelKey)))
       ) {
         unsupportedRoles.add('endFrame');
       } else if (supportsInterpolation && !hasStartFrame) {

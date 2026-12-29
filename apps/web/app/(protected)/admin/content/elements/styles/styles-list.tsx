@@ -258,7 +258,9 @@ function StylesListContent({
       <div className="mt-4">
         <AutoPagination
           showTotal
-          totalLabel={elementCopy.plural}
+          totalLabel={elementCopy.totalLabel(
+            stylesQuery.data?.totals.totalDocs ?? 0,
+          )}
           totals={stylesQuery.data?.totals ?? EMPTY_PAGE_TOTALS}
         />
       </div>

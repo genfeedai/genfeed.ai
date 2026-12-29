@@ -1,10 +1,13 @@
-import { spawn } from 'node:child_process';
 import { SecurityUtil } from '@files/helpers/utils/security/security.util';
 import {
   analyzeBeatGrid,
   type BeatGridOptions,
 } from '@files/services/ffmpeg/helpers/beat-grid.helper';
 import { guardFfmpegArgs } from '@files/services/ffmpeg/helpers/ffmpeg-input-guard.helper';
+import {
+  MediaProcessTimeoutError,
+  runMediaProcess,
+} from '@files/services/ffmpeg/helpers/media-process.helper';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Injectable } from '@nestjs/common';
 
@@ -84,32 +87,26 @@ export class FFmpegBeatDetectionService {
       'f32le',
       'pipe:1',
     ]);
-    return new Promise((resolve, reject) => {
-      const decoder = spawn('ffmpeg', args);
-      const chunks: Buffer[] = [];
-      let stderr = '';
-      decoder.stdout?.on('data', (data: Buffer) => chunks.push(data));
-      decoder.stderr?.on('data', (data: Buffer) => {
-        stderr += data.toString();
-      });
-      decoder.on('error', (error: Error) =>
-        reject(new Error(`ffmpeg not available: ${error.message}`)),
-      );
-      decoder.on('close', (code: number | null) => {
-        if (code !== 0) {
-          reject(new Error(`Audio decode failed with code ${code}: ${stderr}`));
-          return;
-        }
-        const bytes = Buffer.concat(chunks);
-        // Copy to an aligned buffer: Buffer slices share a pooled ArrayBuffer.
-        const samples = new Float32Array(
-          Math.floor(bytes.length / FLOAT_BYTES),
-        );
-        for (let index = 0; index < samples.length; index++) {
-          samples[index] = bytes.readFloatLE(index * FLOAT_BYTES);
-        }
-        resolve(samples);
-      });
+    const chunks: Buffer[] = [];
+    const { code, stderr } = await runMediaProcess({
+      args,
+      command: 'ffmpeg',
+      isProgressWatched: true,
+      onStdout: (data) => chunks.push(data),
+    }).catch((error: Error) => {
+      throw error instanceof MediaProcessTimeoutError
+        ? error
+        : new Error(`ffmpeg not available: ${error.message}`);
     });
+    if (code !== 0) {
+      throw new Error(`Audio decode failed with code ${code}: ${stderr}`);
+    }
+    const bytes = Buffer.concat(chunks);
+    // Copy to an aligned buffer: Buffer slices share a pooled ArrayBuffer.
+    const samples = new Float32Array(Math.floor(bytes.length / FLOAT_BYTES));
+    for (let index = 0; index < samples.length; index++) {
+      samples[index] = bytes.readFloatLE(index * FLOAT_BYTES);
+    }
+    return samples;
   }
 }

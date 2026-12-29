@@ -5,10 +5,7 @@ import messages from '@app-i18n/page-scopes/connect';
 import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
 import { BrandsService } from '@genfeedai/services/social/brands.service';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
-import {
-  buildSocialConnections,
-  getAccountConnectionStatus,
-} from '@ui/modals/brands/brand/ModalBrand.types';
+import { buildSocialConnections } from '@ui/modals/brands/brand/ModalBrand.types';
 import { type ReactElement, useMemo } from 'react';
 import BrandDetailSocialMediaCard from '@/features/brands/components/sidebar/BrandDetailSocialMediaCard';
 import { useConnectAccountDialog } from './use-connect-account-dialog';
@@ -31,14 +28,6 @@ export default function ConnectAccountDialogHost(): ReactElement | null {
   });
   const brand = brandQuery.data ?? null;
   const connections = useMemo(() => buildSocialConnections(brand), [brand]);
-  const connectedPlatformsCount = useMemo(
-    () =>
-      connections.filter(
-        (connection) => getAccountConnectionStatus(connection) === 'connected',
-      ).length,
-    [connections],
-  );
-
   if (!isOpen || !brand) {
     return null;
   }
@@ -47,7 +36,6 @@ export default function ConnectAccountDialogHost(): ReactElement | null {
     <AppPageIntlProvider pages={messages}>
       <BrandDetailSocialMediaCard
         brandId={brand.id}
-        connectedPlatformsCount={connectedPlatformsCount}
         connections={connections}
         isConnectAccountModalOpen
         onConnectAccountModalOpenChange={(isDialogOpen) => {

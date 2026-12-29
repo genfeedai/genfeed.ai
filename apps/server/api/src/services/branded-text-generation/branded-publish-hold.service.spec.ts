@@ -1,3 +1,4 @@
+import { BRAND_POLICY_TEXT_TOO_LONG_DETAIL } from '@api/services/brand-publish-policy/brand-policy-check.constants';
 import type {
   BrandPolicyDraftFacts,
   BrandPostCapScope,
@@ -131,6 +132,39 @@ describe('BrandedPublishHoldService', () => {
     });
     expect(JSON.stringify(error.getResponse())).not.toContain('private text');
   });
+
+  it('says a draft is too long for the check instead of asking to try again', () => {
+    const error = new BrandedPublishHoldException({
+      brandId: 'brand-1',
+      reason: 'policy_violation',
+      violations: [
+        {
+          detail: BRAND_POLICY_TEXT_TOO_LONG_DETAIL,
+          rule: 'policy_judge_unavailable',
+        },
+      ],
+    });
+
+    expect(error.message).toContain('too long for the brand Policy check');
+  });
+
+  it.each([
+    ['policy_judge_unavailable', 'the brand Policy check is unavailable'],
+    ['member_approval_required', 'a person to approve every post'],
+    ['video_always_reviewed', 'it breaks the brand Policy'],
+  ] as const)(
+    'carries the reason in its message, where a failed run reads it: %s',
+    (rule, reason) => {
+      const error = new BrandedPublishHoldException({
+        brandId: 'brand-1',
+        reason: 'policy_violation',
+        violations: [{ detail: 'Rule detail', rule }],
+      });
+
+      expect(error.message).toContain(reason);
+      expect(error.getResponse()).toMatchObject({ detail: error.message });
+    },
+  );
 
   it('preserves a proven Policy violation when another check is unavailable', () => {
     const error = new BrandedPublishHoldException({
@@ -538,6 +572,37 @@ describe('BrandedPublishHoldService', () => {
         undefined,
       );
     });
+
+    it.each([
+      { isConfirmedInConversation: true },
+      { isConfirmedInConversation: true, isMemberApproved: true },
+    ])(
+      'says the check is unavailable when that alone still holds a confirmed video: %o',
+      async (confirmation) => {
+        const policy = makePolicy({
+          format: 'video',
+          judgeViolations: [
+            { detail: 'Not checked.', rule: 'policy_judge_unavailable' },
+          ],
+        });
+        const { service } = makeService({ policy });
+
+        const error = await service
+          .assertPostPublishable({
+            ...scope,
+            ...confirmation,
+            isHumanApproval: false,
+            isPolicyBound: true,
+          })
+          .catch((caught: unknown) => caught);
+
+        expect(error).toBeInstanceOf(BrandedPublishHoldException);
+        expect(
+          (error as BrandedPublishHoldException).getResponse(),
+        ).toMatchObject({ code: 'brand_policy_check_unavailable' });
+        expect((error as Error).message).not.toContain('breaks the brand');
+      },
+    );
 
     it('records a tone guardrail finding on the post without holding it (#12523)', async () => {
       const guardrail = {

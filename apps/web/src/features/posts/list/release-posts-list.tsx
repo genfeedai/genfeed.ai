@@ -14,6 +14,7 @@ import {
   parsePublishingPostsViewMode,
 } from '@genfeedai/contracts/constants';
 import type { IReleaseGroup } from '@genfeedai/contracts/interfaces';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import {
   getPublishingPostHref,
   normalizePostsPlatform,
@@ -37,15 +38,13 @@ import { InlineMessage } from '@ui/primitives/inline-message';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
-import ReleaseBoard from '@/features/posts/board/release-board';
 import AccountGrid from '@/features/posts/grid/account-grid';
 import { usePublishingPostsViewPreference } from '@/features/posts/hooks/use-publishing-posts-view-preference/use-publishing-posts-view-preference';
 import PublishingContentIdentity from '@/features/posts/library/publishing-content-identity';
 import PublishingViewToggle from '@/features/posts/library/publishing-view-toggle';
 import { useRailKeys } from '@/features/posts/rail/hooks/use-rail-keys';
 import ReleaseRailAccounts from '@/features/posts/rail/release-rail-accounts';
-import { ReleaseRailActions } from '@/features/posts/rail/release-rail-row';
+import ReleaseRailActions from '@/features/posts/rail/release-rail-actions';
 import {
   releaseContentPreview,
   releaseDisplayTitle,
@@ -56,6 +55,7 @@ import {
 import {
   RELEASE_CAMPAIGN_ACTION,
   RELEASE_RESCHEDULE_ACTION,
+  RELEASE_RESUME_ACTION,
   targetManualPostAction,
   targetRescheduleAction,
   targetRetryAction,
@@ -63,6 +63,7 @@ import {
 import ReleaseDetailDrawer from '@/features/posts/release/release-detail-drawer';
 import { createReleaseMutationRunner } from '@/features/posts/release/release-mutation-runner';
 import { useReleasePendingActions } from '@/features/posts/release/use-release-pending-actions';
+import CampaignContentBoard from './campaign-content-board';
 import CapturedPostsList from './captured-posts-list';
 import {
   CAPTURED_POSTS_SORT_OPTIONS,
@@ -126,9 +127,10 @@ export default function ReleasePostsList({
 
   const translate = useTranslations('pages.posts.list');
   const translateRail = useTranslations('pages.posts.list.rail');
+  const translateTotal = useTranslations('ui.listTotals');
   const { brandId, isReady, organizationId } = useCollectionScope();
   const { href } = useOrgUrl();
-  const connectorsHref = useConnectorsModalHref();
+  const settingsModalHref = useSettingsModalHref();
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -244,6 +246,26 @@ export default function ReleasePostsList({
     [pathname, router, searchParamsString],
   );
 
+  const applyRelease = useCallback(
+    (updated: IReleaseGroup) => {
+      queryClient.setQueryData(queryKey, (current: typeof data) => {
+        if (!current) {
+          return current;
+        }
+        return {
+          ...current,
+          releases: current.releases.map((release) =>
+            release.id === updated.id ? updated : release,
+          ),
+        };
+      });
+      // The release may no longer match the active filters (a refused quote
+      // closed as posted leaves the failed list), and the counts moved.
+      void queryClient.invalidateQueries({ queryKey });
+    },
+    [queryClient, queryKey],
+  );
+
   /**
    * Same apply-or-surface-the-failure path the calendar page uses — only
    * `onSuccess` differs, since this list keeps its releases in the
@@ -255,31 +277,15 @@ export default function ReleasePostsList({
         getReleaseGroupsService,
         inFlightReleaseIds,
         notificationsService,
-        onSuccess: (updated) => {
-          queryClient.setQueryData(queryKey, (current: typeof data) => {
-            if (!current) {
-              return current;
-            }
-            return {
-              ...current,
-              releases: current.releases.map((release) =>
-                release.id === updated.id ? updated : release,
-              ),
-            };
-          });
-          // The release may no longer match the active filters (a refused quote
-          // closed as posted leaves the failed list), and the counts moved.
-          void queryClient.invalidateQueries({ queryKey });
-        },
+        onSuccess: applyRelease,
         setDrawerError,
         setPendingAction,
       }),
     [
+      applyRelease,
       getReleaseGroupsService,
       inFlightReleaseIds,
       notificationsService,
-      queryClient,
-      queryKey,
       setPendingAction,
     ],
   );
@@ -350,6 +356,15 @@ export default function ReleasePostsList({
     },
     [runMutation, selectedReleaseId],
   );
+
+  const handleResumeRelease = useCallback(() => {
+    if (!selectedReleaseId) {
+      return;
+    }
+    void runMutation(RELEASE_RESUME_ACTION, selectedReleaseId, (service) =>
+      service.resume(selectedReleaseId),
+    );
+  }, [runMutation, selectedReleaseId]);
 
   const handleRescheduleTarget = useCallback(
     (targetId: string, scheduledDate: string) => {
@@ -660,12 +675,22 @@ export default function ReleasePostsList({
         />
       ) : null}
       {viewMode === 'board' ? (
-        <ReleaseBoard
-          browserTimezone={browserTimezone}
+        <CampaignContentBoard
+          brandId={brandId}
+          campaignId={campaignId}
+          hasError={Boolean(error)}
           isLoading={isLoading}
-          loadError={Boolean(error)}
-          onRefetch={() => void refetch()}
+          onOpenRelease={selectRelease}
+          onRefetch={refetch}
+          onReleaseChanged={applyRelease}
+          onReleaseRemoved={(releaseId) => {
+            if (releaseId === selectedReleaseId) {
+              closeDrawer();
+            }
+          }}
+          organizationId={organizationId}
           releases={data.releases}
+          sortBySchedule={!searchParams?.has('sort')}
         />
       ) : error && data.releases.length === 0 ? (
         <ErrorFallback
@@ -678,7 +703,7 @@ export default function ReleasePostsList({
           browserTimezone={browserTimezone}
           isLoading={isLoading}
           onSelectRelease={selectRelease}
-          reconnectHref={connectorsHref('socials')}
+          reconnectHref={settingsModalHref('brand/accounts')}
           releases={data.releases}
           selectedCredentialIds={credentialIds ?? []}
         />
@@ -782,7 +807,7 @@ export default function ReleasePostsList({
         <Pagination
           currentPage={currentPage}
           totalItems={data.pagination.total}
-          totalLabel="posts"
+          totalLabel={translateTotal('posts', { count: data.pagination.total })}
           onPageChange={handlePageChange}
           totalPages={data.pagination.totalPages}
         />
@@ -796,10 +821,11 @@ export default function ReleasePostsList({
         onCompleteManualPost={handleCompleteManualPost}
         onRescheduleRelease={handleRescheduleRelease}
         onRescheduleTarget={handleRescheduleTarget}
+        onResumeRelease={handleResumeRelease}
         onRetryTarget={handleRetryTarget}
         onSkipManualPost={handleSkipManualPost}
         pendingAction={pendingAction}
-        reconnectHref={connectorsHref('socials')}
+        reconnectHref={settingsModalHref('brand/accounts')}
         release={selectedRelease}
       />
     </div>

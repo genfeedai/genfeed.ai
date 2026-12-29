@@ -2,6 +2,7 @@ import {
   EMAIL_BATCH_LIMIT,
   type IEmailBatchDeliveryRequest,
   type IEmailBatchDeliveryResponse,
+  type IEmailDeliveryRequest,
 } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
@@ -9,18 +10,6 @@ import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@notifications/config/config.service';
 import { NotificationRuntimeSettingsService } from '@notifications/services/runtime-settings/notification-runtime-settings.service';
 import { type ErrorResponse, Resend } from 'resend';
-
-export interface ResendEmailPayload {
-  readonly to: string;
-  readonly subject: string;
-  readonly html: string;
-  readonly text?: string;
-  readonly from?: string;
-  readonly fromName?: string;
-  readonly headers?: Record<string, string>;
-  readonly replyTo?: string;
-  readonly idempotencyKey?: string;
-}
 
 export interface ResendEmailDeliveryErrorOptions {
   readonly providerCode: ErrorResponse['name'] | null;
@@ -71,6 +60,13 @@ const RESEND_RETRYABILITY_OVERRIDES: Partial<
 };
 
 const RETRYABLE_RESEND_STATUS_CODES = new Set([408, 425, 429]);
+
+/**
+ * The SDK sets no deadline of its own. One delivery, settings lookup included,
+ * stays under the 10s the API waits for it, so a stalled provider is answered
+ * as unconfirmed before that.
+ */
+const RESEND_REQUEST_TIMEOUT_MS = 8_000;
 
 export const RESEND_DEFAULT_FROM = 'Genfeed <no-reply@send.genfeed.ai>';
 export const RESEND_DEVELOPMENT_FROM = 'Genfeed <beth.t@example.com>';
@@ -142,7 +138,7 @@ export class ResendService {
   }
 
   private emailOptions(
-    payload: ResendEmailPayload,
+    payload: IEmailDeliveryRequest,
     settings: Awaited<ReturnType<NotificationRuntimeSettingsService['get']>>,
   ) {
     return {
@@ -155,6 +151,18 @@ export class ResendService {
         payload.from ? undefined : payload.fromName,
       ),
       ...(payload.headers ? { headers: payload.headers } : {}),
+      ...(payload.attachments
+        ? {
+            attachments: payload.attachments.map(
+              ({ content, contentId, contentType, filename }) => ({
+                content,
+                contentId,
+                contentType,
+                filename,
+              }),
+            ),
+          }
+        : {}),
       html: payload.html,
       replyTo: payload.replyTo || (settings.emailReplyToAddress ?? undefined),
       subject: payload.subject
@@ -185,10 +193,15 @@ export class ResendService {
       return { results: messages.map(() => unavailable) };
     try {
       const resend = new Resend(this.configService.get('RESEND_API_KEY') || '');
+      const signal = AbortSignal.timeout(RESEND_REQUEST_TIMEOUT_MS);
       const settings = await this.runtimeSettings.get();
       const { data, error } = await resend.batch.send(
         messages.map((message) => this.emailOptions(message, settings)),
-        { batchValidation: 'permissive', idempotencyKey },
+        {
+          batchValidation: 'permissive',
+          idempotencyKey,
+          signal,
+        },
       );
       if (error) throw ResendEmailDeliveryError.fromResponse(error);
 
@@ -245,7 +258,7 @@ export class ResendService {
     }
   }
 
-  async sendEmail(payload: ResendEmailPayload): Promise<string | null> {
+  async sendEmail(payload: IEmailDeliveryRequest): Promise<string | null> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     if (!this.configService.isResendEnabled()) {
@@ -255,11 +268,15 @@ export class ResendService {
 
     try {
       const resend = new Resend(this.configService.get('RESEND_API_KEY') || '');
+      const signal = AbortSignal.timeout(RESEND_REQUEST_TIMEOUT_MS);
       const response = await resend.emails.send(
         this.emailOptions(payload, await this.runtimeSettings.get()),
-        payload.idempotencyKey
-          ? { idempotencyKey: payload.idempotencyKey }
-          : undefined,
+        {
+          ...(payload.idempotencyKey
+            ? { idempotencyKey: payload.idempotencyKey }
+            : {}),
+          signal,
+        },
       );
 
       if (response.error) {

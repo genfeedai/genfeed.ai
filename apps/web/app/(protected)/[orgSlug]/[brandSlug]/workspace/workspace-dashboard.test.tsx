@@ -174,7 +174,6 @@ function makeTask(overrides: Partial<Task> = {}): Task {
 
 // Every app is on offer, so no entry point is hidden.
 vi.mock('@/components/shell/use-available-rail-apps', () => ({
-  useHasAppsBeyondDashboard: () => true,
   useIsAppAvailable: () => true,
   useIsHrefAvailable: () => () => true,
 }));
@@ -227,11 +226,13 @@ describe('workspace dashboard sections', () => {
     },
   );
 
-  it('renders agent cards with live, queued, completed, and view-all states', () => {
+  it('renders agent cards with waiting, pending, and failed states', () => {
     const { container } = render(
       <DashboardAgentCards
         activeExecutions={[
-          makeExecution(),
+          makeExecution({
+            metadata: { pendingApproval: { nodeId: 'finalCheck' } },
+          }),
           makeExecution({
             id: 'run-2',
             status: WorkflowExecutionStatus.PENDING,
@@ -259,8 +260,8 @@ describe('workspace dashboard sections', () => {
     );
 
     expect(screen.getByTestId('dashboard-agents')).toBeVisible();
-    expect(screen.getByText('Live now')).toBeVisible();
-    expect(screen.getByText('Queued')).toBeVisible();
+    expect(screen.getByText('Waiting for approval')).toBeVisible();
+    expect(screen.getByText('Pending')).toBeVisible();
     expect(screen.getByText('Failed')).toBeVisible();
     expect(screen.getByText('View all')).toHaveAttribute(
       'href',
@@ -309,7 +310,8 @@ describe('workspace dashboard sections', () => {
     expect(
       within(cards[0]).getByRole('link', { name: 'Open Writer Agent Run' }),
     ).toHaveAttribute('href', '/demo/FUDNEWS/automation/runs/run-1');
-    expect(cards[0]).toHaveTextContent('40% done · 12 credits');
+    expect(cards[0]).toHaveTextContent('40% done');
+    expect(cards[0]).not.toHaveTextContent(/credits/);
     expect(cards[1]).not.toHaveTextContent(/Prisma|secret/);
     expect(cards[1]).toHaveTextContent('The result could not be saved.');
     // The label appears once — the old nested box repeated it.

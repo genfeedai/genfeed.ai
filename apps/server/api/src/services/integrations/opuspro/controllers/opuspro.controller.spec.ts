@@ -1,6 +1,8 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { OpusProController } from '@api/services/integrations/opuspro/controllers/opuspro.controller';
 import { OpusProService } from '@api/services/integrations/opuspro/services/opuspro.service';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import { testId } from '@helpers/testing/test-id.helper';
 import { LoggerService } from '@libs/logger/logger.service';
 import { HttpStatus } from '@nestjs/common';
@@ -16,7 +18,6 @@ describe('OpusProController', () => {
     generateVideo: ReturnType<typeof vi.fn>;
     getAccountInfo: ReturnType<typeof vi.fn>;
     getTemplates: ReturnType<typeof vi.fn>;
-    getVideoStatus: ReturnType<typeof vi.fn>;
   };
   let loggerService: {
     error: ReturnType<typeof vi.fn>;
@@ -36,7 +37,6 @@ describe('OpusProController', () => {
       generateVideo: vi.fn(),
       getAccountInfo: vi.fn(),
       getTemplates: vi.fn(),
-      getVideoStatus: vi.fn(),
     };
     loggerService = { error: vi.fn(), log: vi.fn() };
 
@@ -45,6 +45,10 @@ describe('OpusProController', () => {
       providers: [
         { provide: OpusProService, useValue: opusProService },
         { provide: LoggerService, useValue: loggerService },
+        {
+          provide: GenerationKindAccessService,
+          useValue: generationKindsWithOff(),
+        },
       ],
     }).compile();
 
@@ -151,42 +155,6 @@ describe('OpusProController', () => {
 
       await expect(
         controller.generateVideo(mockUser, { templateId: 'tpl-err' }),
-      ).rejects.toMatchObject({ status: HttpStatus.INTERNAL_SERVER_ERROR });
-    });
-  });
-
-  describe('getVideoStatus', () => {
-    it('should return video-status with all fields', async () => {
-      opusProService.getVideoStatus.mockResolvedValue({
-        progress: 100,
-        status: 'completed',
-        videoUrl: 'https://cdn/v.mp4',
-      });
-
-      const result = await controller.getVideoStatus(mockUser, 'vid-abc');
-
-      expect(result.data.type).toBe('video-status');
-      expect(result.data.attributes.status).toBe('completed');
-      expect(result.data.attributes.videoUrl).toBe('https://cdn/v.mp4');
-      expect(result.data.attributes.provider).toBe('opuspro');
-    });
-
-    it('should pass videoId parameter to service', async () => {
-      opusProService.getVideoStatus.mockResolvedValue({ status: 'pending' });
-
-      await controller.getVideoStatus(mockUser, 'vid-xyz');
-
-      expect(opusProService.getVideoStatus).toHaveBeenCalledWith(
-        'vid-xyz',
-        expect.any(String),
-      );
-    });
-
-    it('should throw HttpException on service error', async () => {
-      opusProService.getVideoStatus.mockRejectedValue(new Error('not found'));
-
-      await expect(
-        controller.getVideoStatus(mockUser, 'bad-id'),
       ).rejects.toMatchObject({ status: HttpStatus.INTERNAL_SERVER_ERROR });
     });
   });

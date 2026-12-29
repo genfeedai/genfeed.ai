@@ -135,6 +135,7 @@ vi.mock('next/link', () => ({
 }));
 
 vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(),
   usePathname: () => '/',
   useParams: () => ({
     brandSlug: 'brand-1',
@@ -184,9 +185,9 @@ describe('TopbarCreditsStatus', () => {
       segments: [{ balance: 42, provider: 'genfeed' }],
     });
     renderPill(<TopbarCreditsStatus />);
-    expect(await screen.findByRole('link')).toHaveTextContent(
-      '42 credits left',
-    );
+    const link = await screen.findByRole('link');
+    expect(link).toHaveTextContent('Usage running low');
+    expect(link).not.toHaveTextContent(/\d/);
     expect(mockUseSubscription).not.toHaveBeenCalled();
   });
 
@@ -197,7 +198,7 @@ describe('TopbarCreditsStatus', () => {
     expect(screen.queryByRole('link')).toBeNull();
   });
 
-  it('shows one Top up link with the balance when it runs low', () => {
+  it('shows one Top up link without a credit total when usage runs low', () => {
     mockUseSubscription.mockReturnValue({
       creditsBreakdown: { total: 250 },
     });
@@ -205,10 +206,49 @@ describe('TopbarCreditsStatus', () => {
     renderPill(<TopbarCreditsStatus />);
 
     const link = screen.getByRole('link');
-    expect(link).toHaveTextContent('250 credits left');
+    expect(link).toHaveTextContent('Usage running low');
+    expect(link).not.toHaveTextContent(/\d/);
     expect(link).toHaveTextContent('Top up');
-    expect(link).toHaveAttribute('href', '/test-org/~/settings/credits');
+    expect(link).toHaveAttribute(
+      'href',
+      expect.stringContaining('settings=organization%2Fcredits'),
+    );
     expect(screen.getAllByRole('link')).toHaveLength(1);
+  });
+
+  function weeklyPlan(percentUsed: number, total: number, extraUsageUsd = 0) {
+    return {
+      creditsBreakdown: {
+        total,
+        usage: {
+          extraUsageUsd,
+          included: {
+            percentUsed,
+            period: 'week',
+            resetsAt: '2026-11-23T08:27:00.000Z',
+          },
+        },
+      },
+    };
+  }
+
+  it('names a reached weekly limit even while the low-balance flag is off', () => {
+    accessState.isLowBalanceWarningEnabled = false;
+    mockUseSubscription.mockReturnValue(weeklyPlan(100, 0));
+
+    renderPill(<TopbarCreditsStatus />);
+
+    expect(screen.getByRole('link')).toHaveTextContent('Weekly limit reached');
+  });
+
+  it('stays quiet early in the week and when extra usage covers the limit', () => {
+    mockUseSubscription.mockReturnValue(weeklyPlan(40, 250));
+    const { rerender } = renderPill(<TopbarCreditsStatus />);
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+
+    mockUseSubscription.mockReturnValue(weeklyPlan(100, 5000, 50));
+    rerender(<TopbarCreditsStatus />);
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
   it('shows nothing while the balance is above the server threshold', () => {
@@ -224,7 +264,7 @@ describe('TopbarCreditsStatus', () => {
       creditsBreakdown: { total: 40 },
     });
     rerender(<TopbarCreditsStatus />);
-    expect(screen.getByRole('link')).toHaveTextContent('40 credits left');
+    expect(screen.getByRole('link')).toHaveTextContent('Usage running low');
   });
 
   it('shows no ordinary low warning without a server threshold, but still the empty state', () => {
@@ -240,7 +280,7 @@ describe('TopbarCreditsStatus', () => {
       creditsBreakdown: { total: 0 },
     });
     rerender(<TopbarCreditsStatus />);
-    expect(screen.getByRole('link')).toHaveTextContent('Out of credits');
+    expect(screen.getByRole('link')).toHaveTextContent('No usage left');
   });
 
   it('shows the empty state from the topbar GEN wallet when the breakdown is missing', async () => {
@@ -254,7 +294,7 @@ describe('TopbarCreditsStatus', () => {
     renderPill(<TopbarCreditsStatus />);
 
     await waitFor(() => {
-      expect(screen.getByRole('link')).toHaveTextContent('Out of credits');
+      expect(screen.getByRole('link')).toHaveTextContent('No usage left');
     });
   });
 
@@ -267,10 +307,13 @@ describe('TopbarCreditsStatus', () => {
     renderPill(<TopbarCreditsStatus />);
 
     const link = screen.getByRole('link');
-    expect(link).toHaveTextContent('Not enough credits');
-    expect(link).toHaveTextContent('5 credits left');
+    expect(link).toHaveTextContent('Not enough usage left');
+    expect(link).not.toHaveTextContent(/\d/);
     expect(link).toHaveTextContent('Buy credits');
-    expect(link).toHaveAttribute('href', '/test-org/~/settings/credits');
+    expect(link).toHaveAttribute(
+      'href',
+      expect.stringContaining('settings=organization%2Fcredits'),
+    );
     expect(screen.getAllByRole('link')).toHaveLength(1);
   });
 
@@ -283,7 +326,7 @@ describe('TopbarCreditsStatus', () => {
 
     renderPill(<TopbarCreditsStatus />);
 
-    expect(screen.getByRole('link')).toHaveTextContent('Not enough credits');
+    expect(screen.getByRole('link')).toHaveTextContent('Not enough usage left');
   });
 
   it('hides the ordinary balance warnings when the flag is off', () => {

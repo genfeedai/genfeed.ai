@@ -41,20 +41,6 @@ vi.mock('@hooks/navigation/use-org-url', () => ({
 
 const route = vi.hoisted(() => ({ pathname: '/acme/~/workspace/overview' }));
 
-const connectors = vi.hoisted(() => ({
-  open: vi.fn(),
-  section: null as string | null,
-}));
-
-vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
-  useConnectorsModal: () => ({
-    close: vi.fn(),
-    open: connectors.open,
-    section: connectors.section,
-    select: vi.fn(),
-  }),
-}));
-
 const settings = vi.hoisted(() => ({
   open: vi.fn(),
   pageId: null as string | null,
@@ -69,7 +55,12 @@ vi.mock('@/features/settings/modal/use-settings-modal', () => ({
   }),
 }));
 
+vi.mock('@/components/topbars/credits-bar/AccountCredits', () => ({
+  default: () => null,
+}));
+
 vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(),
   usePathname: () => route.pathname,
 }));
 
@@ -107,6 +98,7 @@ vi.mock('@ui/primitives/tooltip', () => ({
   TooltipTrigger: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
 
+import { SidebarCloseContext } from '@/components/shell/app-sidebar/sidebar-close.context';
 import RailAccount from './RailAccount';
 
 describe('RailAccount', () => {
@@ -114,10 +106,8 @@ describe('RailAccount', () => {
     orgScope.brandSlug = '';
     orgScope.orgSlug = 'acme';
     route.pathname = '/acme/~/workspace/overview';
-    connectors.open.mockReset();
     settings.open.mockReset();
     settings.pageId = null;
-    connectors.section = null;
     auth.isSignedIn = true;
     auth.user = {
       fullName: 'Vincent Tellier',
@@ -137,17 +127,26 @@ describe('RailAccount', () => {
     expect(screen.queryByText('vincent@genfeed.ai')).not.toBeInTheDocument();
   });
 
+  it('names the account in the sidebar row, before the icon buttons', () => {
+    render(<RailAccount orientation="row" />);
+
+    const account = screen.getByRole('button', {
+      name: 'Vincent Tellier, Open account menu',
+    });
+    expect(account).toHaveTextContent('Vincent Tellier');
+    expect(
+      account.compareDocumentPosition(screen.getByTestId('app-rail-settings')) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it('turns every link off during onboarding and keeps only the account menu', () => {
     render(<RailAccount isOnboarding />);
 
-    for (const testId of ['app-rail-connectors', 'app-rail-settings']) {
-      const link = screen.getByTestId(testId);
-      expect(link).toHaveAttribute('aria-disabled', 'true');
-      expect(link).not.toHaveAttribute('href');
-    }
-    fireEvent.click(screen.getByTestId('app-rail-connectors'));
-    expect(connectors.open).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByTestId('app-rail-settings'));
+    const link = screen.getByTestId('app-rail-settings');
+    expect(link).toHaveAttribute('aria-disabled', 'true');
+    expect(link).not.toHaveAttribute('href');
+    fireEvent.click(link);
     expect(settings.open).not.toHaveBeenCalled();
     expect(
       screen.getByRole('button', { name: 'Open account menu' }),
@@ -166,6 +165,12 @@ describe('RailAccount', () => {
     ).toEqual(['Sign out']);
   });
 
+  it('has one door to settings: no button of its own for connections', () => {
+    render(<RailAccount />);
+
+    expect(screen.queryByRole('button', { name: 'Connectors' })).toBeNull();
+  });
+
   it('leaves the Apps page to the More menu', () => {
     render(<RailAccount />);
 
@@ -175,35 +180,6 @@ describe('RailAccount', () => {
     expect(
       screen.queryByRole('button', { name: 'Apps' }),
     ).not.toBeInTheDocument();
-  });
-
-  it('opens the Connectors modal on Agents from the rail and marks it pressed while it is open', () => {
-    const { rerender } = render(<RailAccount />);
-
-    const button = screen.getByRole('button', { name: 'Connectors' });
-    expect(screen.queryByRole('link', { name: 'Connectors' })).toBeNull();
-    expect(button).toHaveAttribute('aria-pressed', 'false');
-
-    fireEvent.click(button);
-    expect(connectors.open).toHaveBeenCalledWith('agents');
-
-    connectors.section = 'webhooks';
-    rerender(<RailAccount />);
-
-    expect(screen.getByRole('button', { name: 'Connectors' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-  });
-
-  it('opens the Connectors modal on the brand Socials once a brand is selected', () => {
-    orgScope.brandSlug = 'moonrise';
-    route.pathname = '/acme/moonrise/agent/t1';
-    render(<RailAccount />);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Connectors' }));
-
-    expect(connectors.open).toHaveBeenCalledWith('socials');
   });
 
   it('opens the Settings modal on the organization General page and marks it pressed while it is open', () => {
@@ -233,6 +209,19 @@ describe('RailAccount', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
 
     expect(settings.open).toHaveBeenCalledWith('personal/personal');
+  });
+
+  it('closes the phone drawer when Settings opens over it', () => {
+    const onClose = vi.fn();
+    render(
+      <SidebarCloseContext.Provider value={onClose}>
+        <RailAccount />
+      </SidebarCloseContext.Provider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
   it('drops the avatar when signed out', () => {

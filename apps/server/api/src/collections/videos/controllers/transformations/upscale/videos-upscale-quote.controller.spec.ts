@@ -19,11 +19,14 @@ const request = {
 function controllerPricing(prices: Record<string, number>) {
   const quoteService = {
     quote: async (
-      organizationId: string,
+      caller: { allowedBrandIds?: string[]; organizationId: string },
       videoId: string,
       options: { model: string; targetFps: number; targetResolution: string },
     ) => {
-      const key = `${organizationId}/${videoId}/${options.model}/${options.targetResolution}@${options.targetFps}`;
+      const limit = caller.allowedBrandIds
+        ? `[${caller.allowedBrandIds.join()}]`
+        : '';
+      const key = `${caller.organizationId}${limit}/${videoId}/${options.model}/${options.targetResolution}@${options.targetFps}`;
       const price = prices[key];
       if (price === undefined) {
         throw new Error(`no price for ${key}`);
@@ -61,6 +64,19 @@ describe('VideosUpscaleQuoteController', () => {
       });
     },
   );
+
+  it('quotes within the brand limit of the calling key', async () => {
+    const response = await controllerPricing({
+      [`org-1[brand-1]/video-1/${MODEL}/1080p@30`]: 41,
+    }).findUpscaleQuote(
+      request,
+      { ...user, allowedBrandIds: ['brand-1'] } as unknown as User,
+      'video-1',
+      { model: MODEL },
+    );
+
+    expect(response.data).toMatchObject({ attributes: { credits: 41 } });
+  });
 
   it('refuses a caller with no organization', async () => {
     await expect(

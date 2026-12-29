@@ -130,7 +130,7 @@ describe('shared topbar balances', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByRole('link')).toHaveTextContent('Out of credits');
+      expect(screen.getByRole('link')).toHaveTextContent('No usage left');
     });
 
     // Both mount on every protected page and share one wallet request.

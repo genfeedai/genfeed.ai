@@ -1,18 +1,21 @@
+import { AnalyticsBatch } from '@api/analytics/analytics-batch';
 import {
   asYoutubeRequestAuth,
   type YoutubeRequestAuth,
 } from '@api/services/integrations/youtube/services/modules/youtube-api-auth.util';
 import { YoutubeAuthService } from '@api/services/integrations/youtube/services/modules/youtube-auth.service';
+import { lazyYoutubeClient } from '@api/services/integrations/youtube/utils/youtube-client.util';
 import {
   getYoutubeErrorCode,
   readSafeYoutubeProviderReason,
 } from '@api/services/integrations/youtube/utils/youtube-error.util';
+import { YoutubeChannelMissingError } from '@api/services/integrations/youtube/utils/youtube-oauth-verify.util';
 import type { IYouTubeVideoStats } from '@genfeedai/contracts/interfaces';
 import {
   captureLearningMetrics,
   type LearningMetrics,
 } from '@genfeedai/contracts/interfaces/analytics/content-learning.interface';
-import { youtube, type youtube_v3 } from '@googleapis/youtube';
+import { readRecordOrNull } from '@genfeedai/utils/data/extract.util';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
@@ -25,14 +28,12 @@ const ISO8601_DURATION_PATTERN = /PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/;
 @Injectable()
 export class YoutubeAnalyticsService {
   private readonly constructorName = this.constructor.name;
-  private readonly youtubeAPI: youtube_v3.Youtube;
+  private readonly youtubeAPI = lazyYoutubeClient({ version: 'v3' });
 
   constructor(
     private readonly authService: YoutubeAuthService,
     private readonly loggerService: LoggerService,
-  ) {
-    this.youtubeAPI = youtube({ version: 'v3' });
-  }
+  ) {}
 
   async getChannelDetails(
     organizationId: string,
@@ -72,7 +73,7 @@ export class YoutubeAnalyticsService {
         );
       }
 
-      const response = await this.youtubeAPI.channels.list({
+      const response = await (await this.youtubeAPI()).channels.list({
         auth,
         maxResults: 50,
         mine: true,
@@ -80,7 +81,7 @@ export class YoutubeAnalyticsService {
       });
 
       if (!response.data.items || response.data.items.length === 0) {
-        throw new Error('No channel found for the authenticated user');
+        throw new YoutubeChannelMissingError();
       }
 
       if (response.data.items.length > 1) {
@@ -131,6 +132,12 @@ export class YoutubeAnalyticsService {
 
       return channelDetails;
     } catch (error: unknown) {
+      if (error instanceof YoutubeChannelMissingError) {
+        // The account simply has no channel: a state the user resolves on
+        // YouTube, not a provider fault to open an error group for.
+        this.loggerService.warn(`${url} found no channel`, { organizationId });
+        throw error;
+      }
       const httpStatus = getYoutubeErrorCode(error);
       const providerReason = readSafeYoutubeProviderReason(error);
       this.loggerService.error(`${url} failed`, {
@@ -138,6 +145,40 @@ export class YoutubeAnalyticsService {
         ...(providerReason ? { providerReason } : {}),
       });
       throw error;
+    }
+  }
+
+  /**
+   * Whether the login still opens the channel it was connected to. An owner can
+   * list their own private videos, so a video missing for them is gone.
+   */
+  async isAccountReadable(
+    organizationId: string,
+    brandId: string,
+    credentialId: string,
+  ): Promise<boolean> {
+    try {
+      const [connectedId, channel] = await Promise.all([
+        this.authService.getConnectedChannelId(
+          organizationId,
+          brandId,
+          credentialId,
+        ),
+        this.getChannelDetails(
+          organizationId,
+          brandId,
+          undefined,
+          credentialId,
+        ),
+      ]);
+      return (
+        connectedId !== undefined &&
+        readRecordOrNull(channel)?.id === connectedId
+      );
+    } catch {
+      // getChannelDetails logged the reason. A channel that cannot be read
+      // proves nothing about its videos.
+      return false;
     }
   }
 
@@ -168,15 +209,12 @@ export class YoutubeAnalyticsService {
     videoIds: string[],
     credentialId: string,
   ): Promise<
-    Map<string, IYouTubeVideoStats & { learningMetrics?: LearningMetrics }>
+    AnalyticsBatch<IYouTubeVideoStats & { learningMetrics?: LearningMetrics }>
   > {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     if (videoIds.length === 0) {
-      return new Map<
-        string,
-        IYouTubeVideoStats & { learningMetrics?: LearningMetrics }
-      >();
+      return new AnalyticsBatch();
     }
 
     if (videoIds.length > 50) {
@@ -192,16 +230,21 @@ export class YoutubeAnalyticsService {
         ),
       );
 
-      const videoData = await this.youtubeAPI.videos.list({
+      const videoData = await (await this.youtubeAPI()).videos.list({
         auth,
         id: videoIds,
         part: ['id', 'statistics', 'contentDetails', 'snippet'],
       });
 
-      const results = new Map<
-        string,
+      const results = new AnalyticsBatch<
         IYouTubeVideoStats & { learningMetrics?: LearningMetrics }
       >();
+      // YouTube leaves a video out of the list when it does not exist or this
+      // login may not see it.
+      const listedIds = new Set(videoData.data.items?.map((item) => item.id));
+      for (const id of videoIds) {
+        if (!listedIds.has(id)) results.missingIds.add(id);
+      }
 
       for (const item of videoData.data.items || []) {
         if (!item?.id || !item?.statistics) {

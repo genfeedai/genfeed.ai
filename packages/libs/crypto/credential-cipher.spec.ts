@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { createCipheriv, createHash, randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
@@ -42,6 +43,58 @@ describe('credential-cipher', () => {
 
   it('round-trips through the GCM envelope', () => {
     const ciphertext = encryptWithKey(KEY, 'super-secret-token');
+    expect(isEncryptedValue(ciphertext)).toBe(true);
+    expect(decryptWithKey(KEY, ciphertext)).toBe('super-secret-token');
+  });
+
+  // V8 compiles a pattern unoptimized once a process holds a lot of compiled
+  // patterns; a repeated group over the value then overflows the stack. A new
+  // process with the flag makes that state certain.
+  it.each([
+    ['GCM', 'aes-256-gcm'],
+    ['legacy CBC', 'aes-256-cbc'],
+  ])(
+    'decrypts a multi-megabyte %s value without regex optimization',
+    (_name, algorithm) => {
+      const script = `
+      import { createCipheriv } from 'node:crypto';
+      import { decryptWithKey, deriveEncryptionKey, encryptWithKey } from ${JSON.stringify(
+        new URL('./credential-cipher.ts', import.meta.url).href,
+      )};
+      const key = deriveEncryptionKey('test-secret');
+      const value = 'x'.repeat(2_000_000);
+      const iv = Buffer.alloc(16, 1);
+      const cipher = createCipheriv('aes-256-cbc', key, iv);
+      const stored = ${JSON.stringify(algorithm)} === 'aes-256-gcm'
+        ? encryptWithKey(key, value)
+        : iv.toString('hex') + ':' + Buffer.concat([cipher.update(value), cipher.final()]).toString('hex');
+      process.stdout.write(String(decryptWithKey(key, stored) === value));
+    `;
+      expect(
+        execFileSync(
+          process.execPath,
+          ['--no-regexp-optimization', '--input-type=module', '--eval', script],
+          { encoding: 'utf8' },
+        ),
+      ).toBe('true');
+    },
+  );
+
+  it.each([
+    ['odd-length payload', `${'a'.repeat(32)}:abc:${'b'.repeat(32)}`],
+    ['empty payload', `${'a'.repeat(32)}::${'b'.repeat(32)}`],
+    ['non-hex payload', `${'a'.repeat(32)}:zz:${'b'.repeat(32)}`],
+    ['short IV', `${'a'.repeat(30)}:ab:${'b'.repeat(32)}`],
+    ['short auth tag', `${'a'.repeat(32)}:ab:${'b'.repeat(30)}`],
+    ['extra segment', `${'a'.repeat(32)}:ab:${'b'.repeat(32)}:ab`],
+    ['trailing newline', `${'a'.repeat(32)}:ab:${'b'.repeat(32)}\n`],
+  ])('treats a value with %s as plaintext', (_name, value) => {
+    expect(isEncryptedValue(value)).toBe(false);
+    expect(decryptWithKey(KEY, value)).toBe(value);
+  });
+
+  it('accepts an upper-case envelope', () => {
+    const ciphertext = encryptWithKey(KEY, 'super-secret-token').toUpperCase();
     expect(isEncryptedValue(ciphertext)).toBe(true);
     expect(decryptWithKey(KEY, ciphertext)).toBe('super-secret-token');
   });

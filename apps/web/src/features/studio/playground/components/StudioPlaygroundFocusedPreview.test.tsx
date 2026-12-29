@@ -87,6 +87,14 @@ describe('focused Playground iteration', () => {
     state.orgId = 'org-1';
     state.pending = false;
   });
+  it('aligns the title left beside its buttons on phones', () => {
+    renderPreview();
+    const titleId = screen.getByRole('dialog').getAttribute('aria-labelledby');
+    const header = document.getElementById(titleId ?? '')?.parentElement;
+
+    expect(header).toHaveClass('text-left');
+    expect(header).not.toHaveClass('text-center');
+  });
   it('separates persisted relationships from recent fallback and selects without mutating a draft', async () => {
     const { onSelect } = renderPreview();
     expect(
@@ -131,7 +139,9 @@ describe('focused Playground iteration', () => {
         <div>Inspector</div>
       </StudioPlaygroundFocusedPreview>,
     );
-    expect(screen.getByRole('button', { name: 'Image legacy' })).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Untitled asset' }),
+    ).toBeVisible();
     const name = `${originalText.slice(0, 99)}…`;
     await userEvent.click(screen.getByRole('button', { name }));
     expect(onSelect).toHaveBeenCalledExactlyOnceWith(recorded);
@@ -162,12 +172,14 @@ describe('focused Playground iteration', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
-  it('keeps the close button in one row with previous and next', () => {
+  it('keeps previous and next out of the header, which holds only the title and Close', () => {
     renderPreview();
     const close = screen.getByRole('button', { name: 'Close' });
     const next = screen.getByRole('button', { name: 'Next asset' });
-    expect(close.parentElement).toBe(next.parentElement);
-    expect(next.nextElementSibling).toBe(close);
+    const toolbar = screen.getByTestId('studio-focused-preview-toolbar');
+    expect(close.parentElement?.querySelectorAll('button')).toHaveLength(1);
+    expect(close.parentElement).not.toContainElement(next);
+    expect(toolbar).toContainElement(next);
   });
   it('leaves Escape to a text editor before closing', async () => {
     const onClose = vi.fn();

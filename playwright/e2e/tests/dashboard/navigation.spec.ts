@@ -99,17 +99,6 @@ test.describe('Dashboard Navigation', () => {
       await expect(authenticatedPage).toHaveURL(/\/editor/);
     });
 
-    test('should navigate to Settings', async ({ authenticatedPage }) => {
-      const dashboardPage = new DashboardPage(authenticatedPage);
-
-      await dashboardPage.goto();
-      test.skip(authenticatedPage.url().includes('/login'), AUTH_SKIP_MSG);
-      await dashboardPage.waitForPageLoad();
-
-      await dashboardPage.navigateToSettings();
-      await expect(authenticatedPage).toHaveURL(/settings/);
-    });
-
     test('should highlight active navigation item', async ({
       authenticatedPage,
     }) => {

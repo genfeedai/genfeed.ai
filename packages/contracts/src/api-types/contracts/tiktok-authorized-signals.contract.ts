@@ -64,7 +64,7 @@ const fieldAvailabilitySchema = z.record(
   tiktokAuthorizedSignalStatusSchema,
 );
 
-const profileValueSchema = z
+export const tiktokProfileValueSchema = z
   .object({
     avatarUrl: z.string().url().optional(),
     bioDescription: z.string().optional(),
@@ -75,7 +75,7 @@ const profileValueSchema = z
   })
   .strict();
 
-const statisticsValueSchema = z
+export const tiktokStatisticsValueSchema = z
   .object({
     followerCount: nonNegativeIntegerSchema.optional(),
     followingCount: nonNegativeIntegerSchema.optional(),
@@ -99,7 +99,7 @@ export const tiktokOwnedVideoSignalSchema = z
   })
   .strict();
 
-const publicVideosValueSchema = z
+export const tiktokPublicVideosValueSchema = z
   .object({
     hasMore: z.boolean(),
     videos: z.array(tiktokOwnedVideoSignalSchema).max(20),
@@ -158,7 +158,7 @@ const profileEvidenceSchema = z
     ...evidenceMetadataShape,
     key: z.literal('profile-completeness-signal'),
     provenance: z.literal(socialWarmupProvenanceSchema.enum.platform_verified),
-    value: profileValueSchema.optional(),
+    value: tiktokProfileValueSchema.optional(),
   })
   .strict();
 
@@ -167,7 +167,7 @@ const statisticsEvidenceSchema = z
     ...evidenceMetadataShape,
     key: z.literal('profile-statistics-snapshot'),
     provenance: z.literal(socialWarmupProvenanceSchema.enum.platform_verified),
-    value: statisticsValueSchema.optional(),
+    value: tiktokStatisticsValueSchema.optional(),
   })
   .strict();
 
@@ -176,7 +176,7 @@ const publicVideosEvidenceSchema = z
     ...evidenceMetadataShape,
     key: z.literal('public-videos-snapshot'),
     provenance: z.literal(socialWarmupProvenanceSchema.enum.platform_verified),
-    value: publicVideosValueSchema.optional(),
+    value: tiktokPublicVideosValueSchema.optional(),
   })
   .strict();
 

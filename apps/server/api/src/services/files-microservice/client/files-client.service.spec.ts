@@ -1,6 +1,8 @@
 import { Readable } from 'node:stream';
 import { FILES_REQUEST_TIMEOUT_MS } from '@api/services/files-microservice/client/files-request-retry.util';
 import { FileInputType } from '@genfeedai/contracts';
+import { LABEL_LOCK_PROCESS_TIMEOUT_MS } from '@genfeedai/contracts/constants';
+import { verifyFilesUploadToken } from '@libs/auth/files-upload-token';
 import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import type { HttpService } from '@nestjs/axios';
@@ -148,6 +150,32 @@ describe('FilesClientService', () => {
         'text-overlay',
         (s) =>
           s.textOverlay({ text: 'Kling', videoUrl: 'https://cdn.test/a.mp4' }),
+      ],
+      [
+        'trim',
+        (s) =>
+          s.trimVideo({ startTime: 5, videoUrl: 'https://cdn.test/a.mp4' }),
+      ],
+      [
+        'label-composite',
+        (s) =>
+          s.labelComposite({
+            labelUrl: 'https://cdn.test/label.png',
+            markerUrl: 'https://cdn.test/marker.png',
+            shape: 'can',
+            videoUrl: 'https://cdn.test/a.mp4',
+          }),
+      ],
+      [
+        'orbit-blockout',
+        (s) =>
+          s.orbitBlockout({
+            characters: 1,
+            durationSeconds: 8,
+            height: 1280,
+            move: 'snap',
+            width: 720,
+          }),
       ],
       [
         'video-qa',
@@ -773,7 +801,7 @@ describe('FilesClientService', () => {
         }),
       ).rejects.toThrowError('502');
       expect(loggerService.error).toHaveBeenCalledWith(
-        'Failed to overlay audio',
+        'Failed to run audio-overlay',
         expect.any(Error),
       );
     });
@@ -816,6 +844,40 @@ describe('FilesClientService', () => {
       expect(loggerService.error).toHaveBeenCalledWith(
         'Failed to run text-overlay',
         expect.any(Error),
+      );
+    });
+  });
+
+  describe('labelComposite', () => {
+    it('posts the clip, label, marker and shape with the label-lock timeout', async () => {
+      const { post, service } = createHarness();
+      post.mockReturnValue(
+        of({ data: { publicUrl: 'https://cdn/l.mp4', s3Key: 'k' } }),
+      );
+      const params = {
+        labelUrl: 'https://cdn/label.png',
+        markerUrl: 'https://cdn/marker.png',
+        outputKey: 'ingredient-1.mp4',
+        shape: 'box' as const,
+        videoUrl: 'https://cdn/a.mp4',
+      };
+
+      await expect(service.labelComposite(params)).resolves.toEqual({
+        publicUrl: 'https://cdn/l.mp4',
+        s3Key: 'k',
+      });
+      expect(post).toHaveBeenCalledWith(
+        `${BASE}/v1/files/processing/label-composite`,
+        params,
+        expect.objectContaining({
+          timeout: FILES_REQUEST_TIMEOUT_MS.LABEL_COMPOSITE,
+        }),
+      );
+    });
+
+    it('waits longer than one label-lock run', () => {
+      expect(FILES_REQUEST_TIMEOUT_MS.LABEL_COMPOSITE).toBeGreaterThan(
+        LABEL_LOCK_PROCESS_TIMEOUT_MS,
       );
     });
   });
@@ -1139,6 +1201,39 @@ describe('FilesClientService', () => {
       });
       expect(post).not.toHaveBeenCalled();
     });
+
+    it.each([
+      ['the declared size', 4096, 4096],
+      ['the category cap when no size was declared', undefined, 1000],
+    ])(
+      'signs a self-hosted upload URL for %s',
+      async (_label, contentLength, maxBytes) => {
+        const { service } = createHarness(BASE, true, 'files-key');
+        isSelfHostedDeployment.mockReturnValue(true);
+
+        const { uploadUrl } = await service.getPresignedUploadUrl(
+          'key-1',
+          'musics',
+          'audio/mpeg',
+          1000,
+          contentLength,
+        );
+        const url = new URL(uploadUrl);
+
+        expect(`${url.origin}${url.pathname}`).toBe(`${BASE}/v1/files/upload`);
+        expect(
+          verifyFilesUploadToken(
+            url.searchParams.get('uploadToken') ?? '',
+            'files-key',
+          ),
+        ).toEqual({
+          contentType: 'audio/mpeg',
+          key: 'key-1',
+          maxBytes,
+          type: 'musics',
+        });
+      },
+    );
 
     it('preserves the cloud public URL until authorized delivery is activated', async () => {
       const { post, service } = createHarness(BASE, false);

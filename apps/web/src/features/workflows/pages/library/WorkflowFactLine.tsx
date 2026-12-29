@@ -14,7 +14,7 @@ export default function WorkflowFactLine({
   workflow,
   className,
 }: WorkflowFactLineProps) {
-  const translate = useTranslations('common.automation.workflows.library');
+  const translate = useTranslations('pages.automation.workflows.library');
   const cadence = describeCadence(workflow.schedule);
 
   return (

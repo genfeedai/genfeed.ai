@@ -2,7 +2,7 @@
   "aspectRatio": "16:9",
   "allowedModels": [
     "bytedance/seedance-2.5",
-    "google/veo-3.1"
+    "minimax/h3"
   ],
   "description": "A 10 second clip that shows what the product does.",
   "cover": "https://cdn.genfeed.ai/assets/cards/presets/b2b-product-explainer-clip.webp",

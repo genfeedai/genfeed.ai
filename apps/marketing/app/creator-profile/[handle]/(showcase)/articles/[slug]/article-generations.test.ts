@@ -95,6 +95,8 @@ describe('splitArticleBody compare blocks', () => {
 });
 
 describe('toArticleGenerationBlocks', () => {
+  const article = { handle: 'shayla', slug: 'bear-sheet' };
+
   /** A generated asset as the public API returns it. */
   function generated(
     id: string,
@@ -133,7 +135,9 @@ describe('toArticleGenerationBlocks', () => {
   );
 
   it('keeps what the block renders, with the catalog model label', () => {
-    expect(toArticleGenerationBlocks([image], { 'flux-2': 'Flux 2' })).toEqual({
+    expect(
+      toArticleGenerationBlocks([image], { 'flux-2': 'Flux 2' }, article),
+    ).toEqual({
       'ing-1': {
         description: 'A bear sheet for the cast.',
         height: 1024,
@@ -143,7 +147,7 @@ describe('toArticleGenerationBlocks', () => {
         modelKey: 'flux-2',
         modelLabel: 'Flux 2',
         prompt: 'A friendly bear, character sheet',
-        url: 'https://cdn.test/ing-1.jpg',
+        url: '/@shayla/articles/bear-sheet/media/ing-1',
         width: 1024,
       },
     });
@@ -153,6 +157,7 @@ describe('toArticleGenerationBlocks', () => {
     const blocks = toArticleGenerationBlocks(
       [generated('ing-3', 'READY', { description: 'Default Description' })],
       {},
+      article,
     );
 
     expect(blocks['ing-3']?.description).toBeNull();
@@ -161,7 +166,7 @@ describe('toArticleGenerationBlocks', () => {
   it('leaves out an asset that has no deliverable URL yet', () => {
     const pending = generated('ing-2', 'PENDING');
 
-    expect(toArticleGenerationBlocks([pending], {})).toEqual({});
+    expect(toArticleGenerationBlocks([pending], {}, article)).toEqual({});
   });
 });
 

@@ -11,7 +11,12 @@
   "perHour": "Pro Stunde",
   "perDay": "Pro Tag",
   "gapS": "Abstand (s)",
-  "rosterSummary": "{count, plural, one {# offene Unterhaltung {scope}{platform} wird aufgenommen.} other {# offene Unterhaltungen {scope}{platform} werden aufgenommen.}}",
+  "rosterSummary": "{count, plural, one {# geeignete Unterhaltung auf {platform} {scope}.} other {# geeignete Unterhaltungen auf {platform} {scope}.}}",
+  "cappedRoster": "{count} von {total} geeigneten Unterhaltungen auf {platform} {scope}. Nur die {count} zuletzt aktiven werden aufgenommen.",
+  "checking": "Geeignete Unterhaltungen werden geprüft…",
+  "confirmTitle": "„{name}“ erstellen?",
+  "deliveryNote": "Der Versand beginnt erst beim Start der Sequenz. Berechtigungen, Zeitfenster und Plattformregeln können die Zustellung verhindern.",
+  "audienceChanged": "Die Zielgruppe hat sich geändert. Es wurde kein Entwurf erstellt. Prüfen und bestätigen Sie die Zielgruppe erneut.",
   "createDrip": "Sequenz erstellen",
   "replyDrips": "Antwortsequenzen",
   "noReplyDripsYetSync": "Noch keine Antwortsequenzen. Synchronisieren Sie die Nachrichten, damit offene Unterhaltungen aufgenommen werden können, und erstellen Sie oben eine.",
@@ -25,5 +30,19 @@
   "scopeOrganization": "in der gesamten Organisation",
   "scopeBrand": "für diese Marke",
   "publicReply": "Öffentliche Antwort",
-  "directMessage": "Direktnachricht"
+  "directMessage": "Direktnachricht",
+  "status": {
+    "cancelled": "Abgebrochen",
+    "completed": "Abgeschlossen",
+    "draft": "Entwurf",
+    "failed": "Fehlgeschlagen",
+    "paused": "Pausiert",
+    "running": "Läuft"
+  },
+  "transition": {
+    "cancel": "Abbrechen",
+    "pause": "Pausieren",
+    "resume": "Fortsetzen",
+    "start": "Starten"
+  }
 }

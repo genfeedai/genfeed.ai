@@ -13,7 +13,6 @@ import {
 import {
   ArrowLeft,
   Bell,
-  LayoutGrid,
   PanelRight,
   Search,
   Settings,
@@ -179,17 +178,6 @@ export default function OnboardingTopbar({
         ) : null}
 
         <Button
-          ariaLabel={t('conversation.appsLabel')}
-          className={cn(TOPBAR_BUTTON_CLASS, 'hidden md:inline-flex')}
-          isDisabled
-          size={ButtonSize.ICON}
-          variant={ButtonVariant.GHOST}
-          withWrapper={false}
-        >
-          <LayoutGrid aria-hidden="true" className="size-4" />
-        </Button>
-
-        <Button
           ariaLabel={t('conversation.notificationsLabel')}
           className={cn(TOPBAR_BUTTON_CLASS, 'hidden md:inline-flex')}
           isDisabled
@@ -211,7 +199,7 @@ export default function OnboardingTopbar({
           <PanelRight aria-hidden="true" className="size-4" />
         </Button>
 
-        <span className="ml-1 md:hidden">
+        <span className="ml-1">
           <OnboardingAccountMenu />
         </span>
       </div>

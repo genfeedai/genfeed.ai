@@ -142,6 +142,7 @@ describe('buildRunActivityEntries', () => {
       executions,
       [],
       translate,
+      () => 'Waiting for approval',
       (id) => `/agent/${id}`,
       (id) => `/runs/${id}`,
     );
@@ -151,6 +152,9 @@ describe('buildRunActivityEntries', () => {
     expect(
       entries.find((entry) => entry.id === 'execution-execution-1')?.href,
     ).toBe('/runs/execution-1');
+    expect(
+      entries.find((entry) => entry.id === 'execution-execution-1')?.title,
+    ).toBe('activityExecution:{"status":"Waiting for approval"}');
   });
 
   it('names the posts each run created from their execution lineage', () => {
@@ -210,6 +214,7 @@ describe('buildRunActivityEntries', () => {
       executions,
       posts,
       translate,
+      () => 'Waiting for approval',
       (id) => `/agent/${id}`,
       (id) => `/runs/${id}`,
     );
@@ -220,10 +225,10 @@ describe('buildRunActivityEntries', () => {
       titles: 'First, Second, Third',
     })}`;
     expect(entries[0].description).toBe(
-      `activityRunGenerated:${JSON.stringify({ count: 4, credits: 3 })} · ${postsLine}`,
+      `activityRunGenerated:${JSON.stringify({ count: 4 })} · ${postsLine}`,
     );
     expect(entries[1].description).toBe(
-      `activityRunGenerated:${JSON.stringify({ count: 0, credits: 1 })}`,
+      `activityRunGenerated:${JSON.stringify({ count: 0 })}`,
     );
     expect(
       entries.find((entry) => entry.id === 'execution-execution-1')

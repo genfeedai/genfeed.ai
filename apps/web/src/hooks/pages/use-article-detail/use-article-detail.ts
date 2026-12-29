@@ -17,6 +17,7 @@ import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-serv
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { useQueryClient } from '@tanstack/react-query';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ArticleFormState } from '@/props/content/article-editor.props';
 
@@ -91,6 +92,7 @@ function isSameForm(left: ArticleFormState, right: ArticleFormState): boolean {
 export function useArticleDetail({
   articleId,
 }: UseArticleDetailOptions): UseArticleDetailReturn {
+  const translate = useTranslations('common.articleDetail');
   const router = useRouter();
   const { href } = useOrgUrl();
   const pathname = usePathname();
@@ -117,7 +119,7 @@ export function useArticleDetail({
   const article = resolvedId ? (articleQuery.data ?? null) : null;
   const isLoading = Boolean(resolvedId) && articleQuery.isPending;
   const articleError = resolvedId ? articleQuery.error : null;
-  const error = articleError && !article ? 'Failed to load article' : null;
+  const error = articleError && !article ? translate('loadFailed') : null;
 
   // use-effect-audit: ignore reports a load failure to the logger and notifications
   useEffect(() => {
@@ -125,8 +127,8 @@ export function useArticleDetail({
       return;
     }
     logger.error('Failed to fetch article', articleError);
-    notificationsService.error('Failed to load article');
-  }, [articleError, notificationsService]);
+    notificationsService.error(translate('loadFailed'));
+  }, [articleError, notificationsService, translate]);
 
   // The form is seeded from the article: at once from a cached copy, again
   // when another article opens, and from a fresh read only while the form is
@@ -222,19 +224,19 @@ export function useArticleDetail({
         const updated = await service.patch(resolvedId, payload);
         writeArticle(resolvedId, updated);
         initialFormRef.current = { ...form };
-        notificationsService.success('Article saved');
+        notificationsService.success(translate('toast.saved'));
       } else {
         const created = await service.post({
           ...payload,
           organizationId,
         });
         initialFormRef.current = { ...form };
-        notificationsService.success('Article created');
+        notificationsService.success(translate('toast.created'));
         router.push(href(createArtifactEditorRoute('article', created.id)));
       }
     } catch (err) {
       logger.error('Failed to save article', err);
-      notificationsService.error('Failed to save article');
+      notificationsService.error(translate('toast.saveFailed'));
     } finally {
       setIsSaving(false);
     }
@@ -247,6 +249,7 @@ export function useArticleDetail({
     notificationsService,
     organizationId,
     router,
+    translate,
     writeArticle,
   ]);
 
@@ -260,12 +263,18 @@ export function useArticleDetail({
       const updated = await service.publish(resolvedId);
       writeArticle(resolvedId, updated);
       setForm((prev) => ({ ...prev, status: ArticleStatus.PUBLISHED }));
-      notificationsService.success('Article published');
+      notificationsService.success(translate('toast.published'));
     } catch (err) {
       logger.error('Failed to publish article', err);
-      notificationsService.error('Failed to publish article');
+      notificationsService.error(translate('toast.publishFailed'));
     }
-  }, [resolvedId, getArticlesService, notificationsService, writeArticle]);
+  }, [
+    resolvedId,
+    getArticlesService,
+    notificationsService,
+    translate,
+    writeArticle,
+  ]);
 
   /** A connected-blog delivery also marks the article published server-side. */
   const handleArticleDelivered = useCallback(() => {
@@ -284,16 +293,24 @@ export function useArticleDetail({
         const updated = await service.patch(resolvedId, { externalUrl });
         writeArticle(resolvedId, updated);
         notificationsService.success(
-          externalUrl ? 'Live link saved' : 'Live link removed',
+          externalUrl
+            ? translate('toast.liveLinkSaved')
+            : translate('toast.liveLinkRemoved'),
         );
       } catch (err) {
         logger.error('Failed to save article live link', err);
-        notificationsService.error('Failed to save the live link');
+        notificationsService.error(translate('toast.liveLinkFailed'));
       } finally {
         setIsSavingExternalUrl(false);
       }
     },
-    [resolvedId, getArticlesService, notificationsService, writeArticle],
+    [
+      resolvedId,
+      getArticlesService,
+      notificationsService,
+      translate,
+      writeArticle,
+    ],
   );
 
   const handleSaveAccess = useCallback(
@@ -309,17 +326,23 @@ export function useArticleDetail({
         writeArticle(resolvedId, updated);
         notificationsService.success(
           access.accessLevel === 'paid'
-            ? 'Readers now pay for the full article'
-            : 'Everyone can read the full article',
+            ? translate('toast.accessPaid')
+            : translate('toast.accessPublic'),
         );
       } catch (err) {
         logger.error('Failed to save article access', err);
-        notificationsService.error('Failed to save who can read the article');
+        notificationsService.error(translate('toast.accessFailed'));
       } finally {
         setIsSavingAccess(false);
       }
     },
-    [resolvedId, getArticlesService, notificationsService, writeArticle],
+    [
+      resolvedId,
+      getArticlesService,
+      notificationsService,
+      translate,
+      writeArticle,
+    ],
   );
 
   const handleArchive = useCallback(async () => {
@@ -332,12 +355,18 @@ export function useArticleDetail({
       const updated = await service.archive(resolvedId);
       writeArticle(resolvedId, updated);
       setForm((prev) => ({ ...prev, status: ArticleStatus.ARCHIVED }));
-      notificationsService.success('Article archived');
+      notificationsService.success(translate('toast.archived'));
     } catch (err) {
       logger.error('Failed to archive article', err);
-      notificationsService.error('Failed to archive article');
+      notificationsService.error(translate('toast.archiveFailed'));
     }
-  }, [resolvedId, getArticlesService, notificationsService, writeArticle]);
+  }, [
+    resolvedId,
+    getArticlesService,
+    notificationsService,
+    translate,
+    writeArticle,
+  ]);
 
   const handleDelete = useCallback(async () => {
     if (!resolvedId) {
@@ -350,11 +379,11 @@ export function useArticleDetail({
       queryClient.removeQueries({
         queryKey: articleDetailQueryKey(resolvedId),
       });
-      notificationsService.success('Article deleted');
+      notificationsService.success(translate('toast.deleted'));
       router.push(href(APP_ROUTES.PUBLISHING.ROOT));
     } catch (err) {
       logger.error('Failed to delete article', err);
-      notificationsService.error('Failed to delete article');
+      notificationsService.error(translate('toast.deleteFailed'));
     }
   }, [
     resolvedId,
@@ -363,6 +392,7 @@ export function useArticleDetail({
     notificationsService,
     queryClient,
     router,
+    translate,
   ]);
 
   const handleScoreSeo = useCallback(async () => {
@@ -376,10 +406,10 @@ export function useArticleDetail({
       const service = await getArticlesService();
       const updated = await service.scoreSeo(resolvedId);
       writeArticle(resolvedId, updated);
-      notificationsService.success('SEO score updated');
+      notificationsService.success(translate('toast.seoScored'));
     } catch (err) {
       logger.error('Failed to score article SEO', err);
-      notificationsService.error('Failed to score SEO');
+      notificationsService.error(translate('toast.seoFailed'));
     } finally {
       setIsScoringSeo(false);
     }
@@ -389,6 +419,7 @@ export function useArticleDetail({
     isDirty,
     getArticlesService,
     notificationsService,
+    translate,
     writeArticle,
   ]);
 

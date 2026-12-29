@@ -4,6 +4,11 @@ vi.mock('@libs/utils/encryption/encryption.util', () => ({
   },
 }));
 
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { SocialWarmupEnrollmentsService } from '@api/collections/social-warmup-enrollments/services/social-warmup-enrollments.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
@@ -814,4 +819,38 @@ describe('YoutubeAuthorizedSignalsService', () => {
       }),
     );
   });
+
+  it.each(OUTSIDE_CALLERS)(
+    'refuses a refresh, cached or not, for %s',
+    async (_name, caller) => {
+      for (const force of [false, true]) {
+        await expect(
+          runWithActionOrigin(caller, () =>
+            service.refresh({
+              credentialId: credential.id,
+              force,
+              organizationId: 'org-1',
+            }),
+          ),
+        ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+      }
+      expect(httpService.get).not.toHaveBeenCalled();
+      expect(cacheService.set).not.toHaveBeenCalled();
+      expect(credentialsService.mergeWarmupSignals).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(IN_APP_CALLERS)(
+    'refreshes the signals for %s',
+    async (_name, caller) => {
+      const snapshot = await runWithActionOrigin(caller, () =>
+        service.refresh({
+          credentialId: credential.id,
+          force: true,
+          organizationId: 'org-1',
+        }),
+      );
+      expect(snapshot.state).toBe('full');
+    },
+  );
 });

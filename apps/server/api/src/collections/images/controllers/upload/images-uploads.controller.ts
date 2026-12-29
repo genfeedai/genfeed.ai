@@ -21,6 +21,7 @@ import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
+import { UnclaimedAgentAccess } from '@api/helpers/guards/api-key/unclaimed-agent-access.decorator';
 import { InputValidationUtil } from '@api/helpers/utils/input-validation/input-validation.util';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
 import { WebSocketPaths } from '@api/helpers/utils/websocket/websocket.util';
@@ -195,6 +196,7 @@ export class ImagesUploadsController {
   @RateLimit(RateLimitPresets.upload)
   @Post('upload')
   @RequiredScopes(ApiKeyScope.IMAGES_CREATE)
+  @UnclaimedAgentAccess()
   @UseInterceptors(
     FileInterceptor('file', {
       limits: {

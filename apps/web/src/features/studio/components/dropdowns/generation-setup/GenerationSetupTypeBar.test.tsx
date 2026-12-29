@@ -121,30 +121,6 @@ describe('GenerationSetupTypeBar', () => {
     expect(screen.queryByText(/coming soon/i)).toBeNull();
   });
 
-  it('is one mode button that names the current mode and switches to the other', () => {
-    const onChange = vi.fn();
-    const { rerender } = render(
-      <GenerationSetupTypeBar
-        {...buildProps({ advancedMode: { isEnabled: false, onChange } })}
-      />,
-    );
-
-    const auto = screen.getByRole('button', { name: 'Setup mode: Auto' });
-    expect(auto).toHaveTextContent('Auto');
-    fireEvent.click(auto);
-    expect(onChange).toHaveBeenLastCalledWith(true);
-
-    rerender(
-      <GenerationSetupTypeBar
-        {...buildProps({ advancedMode: { isEnabled: true, onChange } })}
-      />,
-    );
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Setup mode: Advanced' }),
-    );
-    expect(onChange).toHaveBeenLastCalledWith(false);
-  });
-
   it('keeps the type chip but locks it when the surface offers one type', () => {
     render(
       <GenerationSetupTypeBar
@@ -157,30 +133,23 @@ describe('GenerationSetupTypeBar', () => {
     ).toBeDisabled();
   });
 
-  it('offers Draft as a mode of Video, shown in the trigger and priced in the menu', () => {
+  it('offers Draft as a mode of Video, shown in the trigger', () => {
     const onChange = vi.fn();
     const { rerender } = render(
       <GenerationSetupTypeBar
-        {...buildProps(
-          { videoDraft: { credits: 84, isEnabled: false, onChange } },
-          'video',
-        )}
+        {...buildProps({ videoDraft: { isEnabled: false, onChange } }, 'video')}
       />,
     );
 
     openTypeMenu();
     const draft = screen.getByRole('menuitemcheckbox', { name: /Draft/ });
     expect(draft).not.toBeChecked();
-    expect(draft).toHaveTextContent('84');
     fireEvent.click(draft);
     expect(onChange).toHaveBeenCalledWith(true);
 
     rerender(
       <GenerationSetupTypeBar
-        {...buildProps(
-          { videoDraft: { credits: 84, isEnabled: true, onChange } },
-          'video',
-        )}
+        {...buildProps({ videoDraft: { isEnabled: true, onChange } }, 'video')}
       />,
     );
     expect(
@@ -192,7 +161,7 @@ describe('GenerationSetupTypeBar', () => {
     render(
       <GenerationSetupTypeBar
         {...buildProps(
-          { videoDraft: { credits: 84, isEnabled: false, onChange: vi.fn() } },
+          { videoDraft: { isEnabled: false, onChange: vi.fn() } },
           'image',
         )}
       />,

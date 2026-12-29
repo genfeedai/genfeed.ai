@@ -82,7 +82,7 @@ export interface HomeOpeningCopy {
  */
 export interface HomeCopy {
   agentFamilies: Readonly<Record<string, string>>;
-  agents: { title: string; body: string };
+  agents: { title: string; body: string; appOnlyNote: string };
   asks: {
     body: string;
     cta: string;
@@ -105,7 +105,14 @@ export interface HomeCopy {
     /** The agent and sign-up labels the other pages' two-action rows borrow. */
     connectAgent: string;
     signUp: string;
-    /** The homepage's one call to action; takes the first payment, already formatted. */
+    /** The quieter hero button that copies the connect prompt for an agent. */
+    copyPrompt: {
+      copied: string;
+      errorMessage: string;
+      label: string;
+      successMessage: string;
+    };
+    /** The homepage's main call to action; takes the first payment, already formatted. */
     start: (price: string) => string;
     title: string;
     /** `title` without its last word, which the headline swaps for an agent's name. */

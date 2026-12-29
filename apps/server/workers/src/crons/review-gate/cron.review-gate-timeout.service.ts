@@ -33,16 +33,30 @@ export class CronReviewGateTimeoutService implements OnModuleInit {
   onModuleInit(): void {
     this.systemWorkflowRunner.registerAction(
       REVIEW_GATE_TIMEOUT_ACTION_IDS.DISCOVER,
-      async () => ({ items: await this.findTimedOutGates(Date.now()) }),
+      async ({ context }) => {
+        // A maintenance step: only the registered sweep runs it.
+        if (context.organizationId !== SYSTEM_MAINTENANCE_PRINCIPAL_ID) {
+          throw new Error(
+            `${REVIEW_GATE_TIMEOUT_ACTION_IDS.DISCOVER} runs for the maintenance sweep only`,
+          );
+        }
+        return { items: await this.findTimedOutGates(Date.now()) };
+      },
     );
     this.systemWorkflowRunner.registerAction(
       REVIEW_GATE_TIMEOUT_ACTION_IDS.RESOLVE,
-      ({ input }) => {
+      ({ context, input }) => {
         const request = input.request as ReviewGateTimeoutRequest;
+        // The sweep starts each resolution as the gate's own organization.
+        if (request.organizationId !== context.organizationId) {
+          throw new Error(
+            `${REVIEW_GATE_TIMEOUT_ACTION_IDS.RESOLVE} may only act for the workflow's own organization`,
+          );
+        }
         return this.executorService.resolveTimedOutReviewGate(
           request.workflowId,
           request.executionId,
-          request.organizationId,
+          context.organizationId,
           request.nodeId,
         );
       },

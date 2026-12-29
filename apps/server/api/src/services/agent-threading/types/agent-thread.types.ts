@@ -96,6 +96,8 @@ export interface AgentThreadActiveRun {
   completedAt?: string;
   /** Failure text of the run's execution, when no thread event carried one. */
   error?: string;
+  /** What a run on a member's computer wrote so far. Added on read. */
+  liveText?: string;
 }
 
 export interface AgentThreadLatestPlan {

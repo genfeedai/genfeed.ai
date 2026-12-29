@@ -1,3 +1,4 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import type {
   ResolvedPostVariationSource,
   SourcePostVariationRequest,
@@ -72,6 +73,7 @@ export class PostVariationSourceGuard implements CanActivate {
         select: { description: true, id: true, platform: true, url: true },
         where: scopedWhere(organizationId, { brandId, id: postId }),
       });
+      assertPlatformAvailable(post?.platform);
       return this.requireContent(post, 'owned-post');
     }
 
@@ -129,6 +131,8 @@ export class PostVariationSourceGuard implements CanActivate {
     if (!reference) {
       throw new NotFoundException('Source post');
     }
+
+    assertPlatformAvailable(reference.platform);
 
     const data = this.asRecord(reference.data);
     const text =

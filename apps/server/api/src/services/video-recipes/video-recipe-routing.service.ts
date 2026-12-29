@@ -193,6 +193,7 @@ export class VideoRecipeRoutingService {
         candidates: ordered.map(([, key]) => key),
         category: step.category,
         eligibleModelKeys: eligible.map((model) => model.key),
+        hasImageInput: step.minReferences > 0,
         organizationId,
       });
     } catch (error: unknown) {
@@ -206,7 +207,8 @@ export class VideoRecipeRoutingService {
 
     const source: VideoRecipeRoutingSource =
       resolution.source === 'candidate'
-        ? (ordered.find(([, key]) => key === resolution.key)?.[0] ?? 'pin')
+        ? (ordered.find(([, saved]) => saved === resolution.candidate)?.[0] ??
+          'pin')
         : resolution.source === 'registry-best'
           ? 'registry-best'
           : 'registry-default';

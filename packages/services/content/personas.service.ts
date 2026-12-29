@@ -6,8 +6,10 @@ import type {
   CharacterGrantInput,
   CharacterGrantItem,
   CharacterImageInspection,
+  CharacterMergePreview,
   CharacterReferenceItem,
   CharacterReferenceUsage,
+  CharacterUsage,
   ComposeCharacterSheetPromptInput,
   ComposeCharacterSheetPromptResult,
   CreatePersonaFromSheetInput,
@@ -35,6 +37,7 @@ export class Persona {
   owningBrandName?: string | null;
   /** Ordered reference images; index 0 is the primary (`avatarIngredientId`). */
   referenceIngredientIds?: string[];
+  voiceIngredientId?: string | null;
 
   constructor(partial: Partial<Persona>) {
     Object.assign(this, partial);
@@ -58,6 +61,7 @@ function toCharacterListItems(rows: Persona[]): BrandCharacterListItem[] {
     referenceIngredientIds:
       row.referenceIngredientIds ??
       (row.avatarIngredientId ? [row.avatarIngredientId] : []),
+    voiceIngredientId: row.voiceIngredientId,
   }));
 }
 
@@ -74,12 +78,27 @@ export class PersonasService extends BaseService<
     return BaseService.getDataServiceInstance(PersonasService, token);
   }
 
-  /** One character page with metadata from the same response. */
+  /**
+   * One character page with metadata from the same response. A blank search
+   * lists every character.
+   */
   async listCharactersPage(
-    query: { allBrands?: boolean; limit?: number; page?: number } = {},
+    {
+      search,
+      ...query
+    }: {
+      allBrands?: boolean;
+      limit?: number;
+      page?: number;
+      search?: string;
+    } = {},
     signal?: AbortSignal,
   ): Promise<IPaginatedResponse<BrandCharacterListItem>> {
-    const page = await this.findAllPage(query, signal);
+    const text = search?.trim();
+    const page = await this.findAllPage(
+      text ? { ...query, search: text } : query,
+      signal,
+    );
     return { ...page, items: toCharacterListItems(page.items) };
   }
 
@@ -101,14 +120,22 @@ export class PersonasService extends BaseService<
 
   /**
    * Every character the active brand can use, across all server pages. The
-   * Library character filter can narrow the read to one brand.
+   * Library character filter can narrow the read to one brand, and the
+   * organization page widens it to every brand.
    */
   async listAllCharacters(
-    options: { brandId?: string; signal?: AbortSignal } = {},
+    options: {
+      allBrands?: boolean;
+      brandId?: string;
+      signal?: AbortSignal;
+    } = {},
   ): Promise<BrandCharacterListItem[]> {
     return toCharacterListItems(
       await this.findAllPages(
-        options.brandId ? { brandId: options.brandId } : {},
+        {
+          ...(options.allBrands ? { allBrands: true } : {}),
+          ...(options.brandId ? { brandId: options.brandId } : {}),
+        },
         options.signal,
       ),
     );
@@ -229,6 +256,33 @@ export class PersonasService extends BaseService<
     }
 
     return usage;
+  }
+
+  /** What still uses a character, read before it is deleted. */
+  async getUsage(id: string, signal?: AbortSignal): Promise<CharacterUsage> {
+    const response = await this.instance.get<{ data: CharacterUsage }>(
+      `/${id}/usage`,
+      { signal },
+    );
+    return response.data.data;
+  }
+
+  /** What merging `duplicateId` into the character would do. */
+  async previewMerge(
+    id: string,
+    duplicateId: string,
+    signal?: AbortSignal,
+  ): Promise<CharacterMergePreview> {
+    const response = await this.instance.get<{ data: CharacterMergePreview }>(
+      `/${id}/merge`,
+      { params: { duplicateId }, signal },
+    );
+    return response.data.data;
+  }
+
+  /** Moves everything from `duplicateId` to the character and deletes the duplicate. */
+  async mergeInto(id: string, duplicateId: string): Promise<void> {
+    await this.instance.post(`/${id}/merge`, { duplicateId });
   }
 
   async inspectImage(assetId: string): Promise<CharacterImageInspection> {

@@ -5,6 +5,7 @@ import {
   ButtonVariant,
   CardGap,
   CardPadding,
+  formatPlatformLabel,
 } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { formatCompactNumber } from '@helpers/formatting/format/format.helper';
@@ -40,7 +41,7 @@ import { SELECTED_CARD_CLASS } from '@ui/styles/selected-card';
 import DateText from '@ui/time/DateText';
 import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
-import { Bookmark, ExternalLink, Sparkles } from 'lucide-react';
+import { Bookmark, ExternalLink, Repeat2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
 import SocialMediaPlayer from '@/components/analytics/trends/social-media-player';
@@ -85,7 +86,7 @@ function DeskPaidAdCard({
   | 'savedMutating'
 >) {
   const remixSurface = useOptionalDiscoveryRemix();
-  const translateCard = useTranslations('common.trends.card');
+  const translateCard = useTranslations('pages.discoveryTrends.card');
   const ad = item.raw.kind === 'ad' ? item.raw.ad : null;
 
   const handleRemix = useCallback(() => {
@@ -155,7 +156,11 @@ function DeskPaidAdCard({
   return (
     <AdsMediaTile
       body={item.text}
-      eyebrow={ad.accountName || ad.sourceLabel || ad.platform}
+      eyebrow={
+        ad.accountName ||
+        ad.sourceLabel ||
+        (formatPlatformLabel(ad.platform) ?? ad.platform)
+      }
       isSelected={isCursored || isSelected}
       media={
         previewUrl
@@ -177,7 +182,7 @@ function DeskPaidAdCard({
         item.remixSelector ? (
           <Button
             className="w-full"
-            icon={<Sparkles className="size-3.5" />}
+            icon={<Repeat2 className="size-3.5" />}
             label={translateCard('actions.remix')}
             onClick={handleRemix}
             size={ButtonSize.SM}
@@ -194,7 +199,7 @@ function DeskPaidAdCard({
           >
             <Button
               className="w-full"
-              icon={<Sparkles className="size-3.5" />}
+              icon={<Repeat2 className="size-3.5" />}
               isDisabled
               label={translateCard('actions.remix')}
               size={ButtonSize.SM}
@@ -253,7 +258,7 @@ function DeskLightCard({
   onToggleSelect,
 }: DeskLightCardProps) {
   const remixSurface = useOptionalDiscoveryRemix();
-  const translateCard = useTranslations('common.trends.card');
+  const translateCard = useTranslations('pages.discoveryTrends.card');
   const [hasMediaFailed, setHasMediaFailed] = useState(false);
 
   const safeSourceUrl = getSafeExternalUrl(item.sourceUrl);
@@ -287,7 +292,9 @@ function DeskLightCard({
 
   const label =
     item.title || item.text || item.trendTopic || translateCard('untitled');
-  const handle = item.authorHandle ? `@${item.authorHandle}` : item.platform;
+  const handle = item.authorHandle
+    ? `@${item.authorHandle}`
+    : formatPlatformLabel(item.platform);
   const author = (
     <ConnectedAccountAvatar
       account={{
@@ -502,7 +509,7 @@ function DeskLightCard({
           item.remixSelector ? (
             <Button
               className="w-full"
-              icon={<Sparkles className="size-3.5" />}
+              icon={<Repeat2 className="size-3.5" />}
               label={translateCard('actions.remix')}
               onClick={handleRemix}
               size={ButtonSize.SM}
@@ -513,7 +520,7 @@ function DeskLightCard({
             <SimpleTooltip label={translateCard('actions.remixUnavailable')}>
               <Button
                 className="w-full"
-                icon={<Sparkles className="size-3.5" />}
+                icon={<Repeat2 className="size-3.5" />}
                 isDisabled
                 label={translateCard('actions.remix')}
                 size={ButtonSize.SM}
@@ -595,7 +602,9 @@ export default function DeskLightTableView({
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {openedVideo?.title || openedVideo?.text || openedVideo?.platform}
+              {openedVideo?.title ||
+                openedVideo?.text ||
+                formatPlatformLabel(openedVideo?.platform)}
             </DialogTitle>
           </DialogHeader>
           <DialogBody>
@@ -607,7 +616,10 @@ export default function DeskLightTableView({
                 sourceUrl={openedVideo.sourceUrl}
                 thumbnailUrl={openedVideo.thumbnailUrl}
                 title={
-                  openedVideo.title || openedVideo.text || openedVideo.platform
+                  openedVideo.title ||
+                  openedVideo.text ||
+                  formatPlatformLabel(openedVideo.platform) ||
+                  undefined
                 }
                 sourcePostId={
                   openedVideo.kind === 'source_post' ? openedVideo.id : null

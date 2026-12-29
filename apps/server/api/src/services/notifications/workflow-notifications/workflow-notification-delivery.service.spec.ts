@@ -5,9 +5,16 @@ import {
 import { formatAgentError } from '@genfeedai/agent/server';
 import { WorkflowNotificationDeliveryService } from './workflow-notification-delivery.service';
 
+const runtime = vi.hoisted(() => ({ cloud: false }));
+vi.mock('@genfeedai/config', async (original) => ({
+  ...(await original<typeof import('@genfeedai/config')>()),
+  isCloudDeployment: () => runtime.cloud,
+}));
+
 describe('WorkflowNotificationDeliveryService', () => {
   it('marks delivery complete only after Resend returns its message id', async () => {
     const prisma = {
+      organizationSetting: { findUnique: vi.fn().mockResolvedValue(null) },
       notificationDelivery: {
         findUnique: vi.fn().mockResolvedValue({
           attemptCount: 1,
@@ -70,6 +77,7 @@ describe('WorkflowNotificationDeliveryService', () => {
 
   it('skips delivery when the owner disabled the topic', async () => {
     const prisma = {
+      organizationSetting: { findUnique: vi.fn().mockResolvedValue(null) },
       notificationDelivery: {
         findUnique: vi.fn().mockResolvedValue({
           channel: 'email',
@@ -109,6 +117,7 @@ describe('WorkflowNotificationDeliveryService', () => {
 
   it('retries a transient notifications gateway failure', async () => {
     const prisma = {
+      organizationSetting: { findUnique: vi.fn().mockResolvedValue(null) },
       notificationDelivery: {
         findUnique: vi.fn().mockResolvedValue({
           attemptCount: 1,
@@ -166,6 +175,7 @@ describe('WorkflowNotificationDeliveryService', () => {
 
   it('marks a transient delivery failure final after retry exhaustion', async () => {
     const prisma = {
+      organizationSetting: { findUnique: vi.fn().mockResolvedValue(null) },
       notificationDelivery: {
         findUnique: vi.fn().mockResolvedValue({
           attemptCount: 5,
@@ -223,6 +233,7 @@ describe('WorkflowNotificationDeliveryService', () => {
 
   it('does not resend a stale claim after the retry ceiling', async () => {
     const prisma = {
+      organizationSetting: { findUnique: vi.fn().mockResolvedValue(null) },
       notificationDelivery: {
         findUnique: vi.fn().mockResolvedValue({
           attemptCount: 6,
@@ -277,6 +288,7 @@ describe('WorkflowNotificationDeliveryService', () => {
 
   it('continues a recovery sweep when one queue publish fails', async () => {
     const prisma = {
+      organizationSetting: { findUnique: vi.fn().mockResolvedValue(null) },
       notificationDelivery: {
         findMany: vi
           .fn()
@@ -331,6 +343,7 @@ describe('agent failure delivery', () => {
       agentStrategy: {
         findFirst: vi.fn().mockResolvedValue({ id: 'strategy' }),
       },
+      organizationSetting: { findUnique: vi.fn().mockResolvedValue(null) },
       notificationDelivery: {
         findUnique: vi.fn().mockResolvedValue({
           channel: 'email',
@@ -385,7 +398,7 @@ describe('agent failure delivery', () => {
     expect(notifications.deliverEmail).toHaveBeenCalledWith(
       expect.objectContaining({
         subject: 'Agent run failed: <Daily>',
-        text: expect.stringContaining('Not enough credits'),
+        text: expect.stringContaining('Not enough usage left'),
         idempotencyKey: 'stable-key',
       }),
     );
@@ -481,6 +494,7 @@ describe('agent completion and review notifications', () => {
     eventKey = 'workflow-execution-completed',
   ) {
     const prisma = {
+      organizationSetting: { findUnique: vi.fn().mockResolvedValue(null) },
       notificationDelivery: {
         findUnique: vi.fn().mockResolvedValue({
           channel: 'email',
@@ -608,6 +622,39 @@ describe('agent completion and review notifications', () => {
       expect(notifications.deliverEmail).toHaveBeenCalledOnce();
     },
   );
+
+  it('limits a hosted member with no assigned brand to brandless strategies', async () => {
+    const { service, prisma } = setup(completion);
+    prisma.member.findFirst.mockResolvedValue({
+      id: 'selected-member',
+      role: { key: 'member' },
+      brands: [],
+    });
+    runtime.cloud = true;
+    try {
+      await service.deliver('delivery');
+    } finally {
+      runtime.cloud = false;
+    }
+    expect(prisma.agentStrategy.findFirst.mock.calls[0][0].where.OR).toEqual([
+      { brandId: null },
+      {
+        brand: {
+          is: {
+            organizationId: 'org',
+            isDeleted: false,
+            members: {
+              some: {
+                id: 'selected-member',
+                organizationId: 'org',
+                isDeleted: false,
+              },
+            },
+          },
+        },
+      },
+    ]);
+  });
 
   it.each([
     {
@@ -829,6 +876,7 @@ describe('agent messaging report delivery', () => {
       summary: 'Two drafts ready.',
     };
     const prisma = {
+      organizationSetting: { findUnique: vi.fn().mockResolvedValue(null) },
       notificationDelivery: {
         updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         findUnique: vi.fn().mockResolvedValue({
@@ -928,6 +976,7 @@ describe('agent messaging report delivery', () => {
 describe('scoped agent report action', () => {
   it('refuses missing, cross-organization or wrong-channel deliveries before claiming', async () => {
     const prisma = {
+      organizationSetting: { findUnique: vi.fn().mockResolvedValue(null) },
       notificationDelivery: {
         findFirst: vi.fn().mockResolvedValue(null),
         updateMany: vi.fn(),
@@ -962,6 +1011,7 @@ describe('scoped agent report action', () => {
   });
   it('returns the persisted status after delivery instead of claiming success', async () => {
     const prisma = {
+      organizationSetting: { findUnique: vi.fn().mockResolvedValue(null) },
       notificationDelivery: {
         findFirst: vi
           .fn()
@@ -996,6 +1046,7 @@ describe('channel message delivery (#5197)', () => {
   };
   function setup(row: Record<string, unknown> = {}) {
     const prisma = {
+      organizationSetting: { findUnique: vi.fn().mockResolvedValue(null) },
       notificationDelivery: {
         findUnique: vi.fn().mockResolvedValue({
           attemptCount: 1,
@@ -1164,6 +1215,7 @@ describe('channel message delivery (#5197)', () => {
             .fn()
             .mockResolvedValue(options.isMember === false ? null : { id: 'm' }),
         },
+        organizationSetting: { findUnique: vi.fn().mockResolvedValue(null) },
         notificationDelivery: {
           findUnique: vi.fn().mockResolvedValue(collaborationDelivery),
           updateMany: vi.fn().mockResolvedValue({ count: 1 }),
@@ -1269,6 +1321,7 @@ describe('channel message delivery (#5197)', () => {
       };
       const prisma = {
         member: { findFirst: vi.fn().mockResolvedValue({ id: 'm' }) },
+        organizationSetting: { findUnique: vi.fn().mockResolvedValue(null) },
         notificationDelivery: {
           findUnique: vi.fn().mockResolvedValue(delivery),
           updateMany: vi.fn().mockResolvedValue({ count: 1 }),
@@ -1355,6 +1408,162 @@ describe('channel message delivery (#5197)', () => {
       },
     );
 
+    describe('about a connected account', () => {
+      const payload = {
+        credentialId: 'cred-1',
+        event: 'channel_disconnected',
+        kind: 'alert_email',
+        label: '@genfeedai',
+        summary: 'X ended the connection to Genfeed.',
+        version: 1,
+      };
+
+      const owner = { brands: [], role: { key: 'owner' } };
+
+      async function send(
+        credential: unknown,
+        alert: unknown = payload,
+        member: unknown = owner,
+      ) {
+        const { notifications, prisma } = setupAlert({
+          payload: alert,
+          topic: 'integration.status',
+        });
+        prisma.member.findFirst.mockResolvedValue(member as never);
+        const findFirst = vi.fn(() =>
+          credential instanceof Error
+            ? Promise.reject(credential)
+            : Promise.resolve(credential),
+        );
+        const service = new WorkflowNotificationDeliveryService(
+          {
+            ...prisma,
+            credential: { findFirst },
+            post: {
+              findFirst: vi.fn().mockResolvedValue({
+                brand: { id: 'brand-1', slug: 'genfeed', isDeleted: false },
+                organization: { slug: 'acme' },
+              }),
+            },
+          } as never,
+          notifications as never,
+          { enqueue: vi.fn() } as never,
+          { warn: vi.fn() } as never,
+          undefined,
+          { get: () => 'https://app.genfeed.ai' } as never,
+          undefined,
+          undefined,
+          {
+            avatarUrl: () => 'https://api.genfeed.ai/v1/email-media/avatar',
+          } as never,
+        );
+        await service.deliver('delivery-1');
+        return {
+          email: notifications.deliverEmail.mock.calls[0][0],
+          findFirst,
+        };
+      }
+
+      const credential = {
+        brand: { slug: 'genfeed' },
+        brandId: 'brand-1',
+        externalAvatar: 'https://cdn.genfeed.ai/ingredients/social-avatars/a',
+        externalHandle: 'genfeedai',
+        externalName: 'GenfeedAI',
+        id: 'cred-1',
+        label: null,
+        organization: { slug: 'acme' },
+        platform: 'TWITTER',
+      };
+      const reconnect =
+        'https://app.genfeed.ai/acme/genfeed/publishing/overview?settings=brand%2Faccounts';
+
+      it('shows its picture, network and handle, and links to reconnect it', async () => {
+        const { email, findFirst } = await send(credential);
+
+        expect(findFirst).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: { id: 'cred-1', isDeleted: false, organizationId: 'org-1' },
+          }),
+        );
+        expect(email.subject).toBe('X account disconnected: @genfeedai');
+        expect(email.html).toContain(
+          'src="https://api.genfeed.ai/v1/email-media/avatar"',
+        );
+        expect(email.html).toContain('/assets/email/platforms/x.png');
+        expect(email.html).toContain('GenfeedAI');
+        expect(email.html).toContain('@genfeedai');
+        expect(email.html).toContain(`href="${reconnect}"`);
+        expect(email.html).toContain('Reconnect X');
+        expect(email.text).toContain(reconnect);
+      });
+
+      it('still names the account and sends when it was deleted since', async () => {
+        const { email } = await send(null);
+
+        expect(email.subject).toBe('Channel disconnected: @genfeedai');
+        expect(email.html).toContain('@genfeedai</p>');
+        expect(email.html).not.toContain('Reconnect');
+      });
+
+      it('still sends the plain alert when the account cannot be read', async () => {
+        const { email } = await send(new Error('database unavailable'));
+
+        expect(email.subject).toBe('Channel disconnected: @genfeedai');
+      });
+
+      it('shows the account to a member of its brand only', async () => {
+        const memberOf = (id: string) => ({
+          brands: [{ id }],
+          role: { key: 'member' },
+        });
+        const allowed = await send(credential, payload, memberOf('brand-1'));
+        const moved = await send(credential, payload, memberOf('brand-2'));
+
+        expect(allowed.email.html).toContain('/v1/email-media/avatar');
+        expect(moved.email.html).not.toContain('/v1/email-media/avatar');
+        expect(moved.email.html).not.toContain('Reconnect X');
+        expect(moved.email.subject).toBe('Channel disconnected: @genfeedai');
+      });
+
+      it('keeps the post link after disconnect only while the brand is accessible', async () => {
+        const failed = {
+          ...payload,
+          event: 'post_failed',
+          postId: 'post-1',
+          headline: 'This post won’t go out on X',
+          label: 'Weekly batch',
+        };
+        const { email } = await send(null, failed);
+        expect(email.subject).toContain(failed.headline);
+        expect(email.text).toContain('/acme/genfeed/publishing/posts/post-1');
+        const moved = await send(null, failed, {
+          brands: [{ id: 'brand-2' }],
+          role: { key: 'member' },
+        });
+        expect(moved.email.text).not.toContain('publishing/posts');
+      });
+
+      it('shows the account and the post, without a reconnect button, for a failed post', async () => {
+        const { email } = await send(credential, {
+          ...payload,
+          event: 'post_failed',
+          postId: 'post-1',
+          label: 'Shipped the weekly batch',
+        });
+
+        expect(email.html).toContain('/v1/email-media/avatar');
+        expect(email.html).toContain('Shipped the weekly batch');
+        expect(email.html).toContain(
+          'href="https://app.genfeed.ai/acme/genfeed/publishing/posts/post-1"',
+        );
+        expect(email.text).toContain(
+          'https://app.genfeed.ai/acme/genfeed/publishing/posts/post-1',
+        );
+        expect(email.html).not.toContain('Reconnect X');
+      });
+    });
+
     it('sends nothing to an owner who turned the email off', async () => {
       const { notifications, prisma, service } = setupAlert({
         payload: {
@@ -1393,5 +1602,150 @@ describe('channel message delivery (#5197)', () => {
         }),
       );
     });
+  });
+});
+
+describe("the organization's notification switches", () => {
+  const OFF = {
+    isNotificationsEmailEnabled: false,
+    isNotificationsTelegramEnabled: false,
+  };
+  const channelMessage = (channel: string) => ({
+    destination: 'someone',
+    message: { action: 'send', payload: {}, type: channel },
+    user: null,
+    userId: null,
+  });
+
+  function setup(
+    settings: Partial<typeof OFF> | null,
+    row: Record<string, unknown>,
+  ) {
+    const saved: Array<Record<string, unknown>> = [];
+    const sent: string[] = [];
+    const send = (channel: string) => async () => {
+      sent.push(channel);
+      return { messageId: 'provider-1', status: 'delivered' };
+    };
+    const prisma = {
+      member: { findFirst: async () => ({ id: 'member-1' }) },
+      notificationDelivery: {
+        findUnique: async () => ({
+          attemptCount: 1,
+          idempotencyKey: 'key-1',
+          message: null,
+          organizationId: 'org-1',
+          user: { email: 'member@example.test', isDeleted: false },
+          userId: 'member-1',
+          ...row,
+        }),
+        updateMany: async ({ data }: { data: Record<string, unknown> }) => {
+          saved.push(data);
+          return { count: 1 };
+        },
+      },
+      notificationPreference: { findFirst: async () => ({ isEnabled: true }) },
+      organizationSetting: {
+        findUnique: async () =>
+          settings && {
+            isNotificationsEmailEnabled: true,
+            isNotificationsTelegramEnabled: true,
+            ...settings,
+          },
+      },
+    };
+    const service = new WorkflowNotificationDeliveryService(
+      prisma as never,
+      {
+        deliverChannelMessage: send('message'),
+        deliverEmail: send('email'),
+      } as never,
+      { enqueue: async () => undefined } as never,
+      { warn: () => undefined } as never,
+      undefined,
+      undefined,
+      { deliver: send('report') } as never,
+      { deliver: send('push') } as never,
+    );
+    return { outcome: () => saved.at(-1), sent, service };
+  }
+
+  const workflowEmail = {
+    channel: 'email',
+    event: {
+      payload: {
+        error: null,
+        executionId: 'execution-1',
+        status: 'completed',
+        trigger: 'agent',
+        version: 1,
+        workflowId: 'workflow-1',
+        workflowLabel: 'Daily Posts',
+      },
+      sourceType: 'workflow_execution',
+    },
+    topic: 'workflow.status',
+  };
+  const trendSummary = (channel: string) => ({
+    ...channelMessage(channel),
+    channel,
+    event: { payload: {}, sourceType: 'trend_summary' },
+    topic: 'trends.summary',
+  });
+  const agentReport = {
+    channel: 'telegram',
+    event: { payload: {}, sourceType: 'agent_run' },
+    topic: 'agent.status',
+  };
+
+  it.each([
+    ['a workflow email', workflowEmail, 'email'],
+    ['a trend summary email', trendSummary('email'), 'email'],
+    ['a trend summary on Telegram', trendSummary('telegram'), 'telegram'],
+    ['an agent report on Telegram', agentReport, 'telegram'],
+  ])('holds back %s only while its channel is off', async (_, row, channel) => {
+    const held = setup(OFF, row);
+    await held.service.deliver('delivery-1');
+    expect(held.sent).toEqual([]);
+    expect(held.outcome()).toMatchObject({
+      lastError: `organization_${channel}_disabled`,
+      status: 'skipped',
+    });
+
+    const otherChannelOff =
+      channel === 'email'
+        ? { isNotificationsTelegramEnabled: false }
+        : { isNotificationsEmailEnabled: false };
+    for (const settings of [otherChannelOff, null]) {
+      const open = setup(settings, row);
+      await open.service.deliver('delivery-1');
+      expect(open.sent).toHaveLength(1);
+    }
+  });
+
+  it.each([
+    [
+      'an invitation, which shares its topic with optional emails',
+      {
+        ...channelMessage('email'),
+        channel: 'email',
+        event: { payload: {}, sourceType: 'invitation' },
+        topic: 'lifecycle.onboarding',
+      },
+    ],
+    [
+      'a Telegram step a customer put in a workflow',
+      {
+        ...channelMessage('telegram'),
+        channel: 'telegram',
+        event: { payload: {}, sourceType: 'workflow_node' },
+        topic: 'workflow.status',
+      },
+    ],
+    ['a push notification', { ...workflowEmail, channel: 'push' }],
+  ])('always delivers %s', async (_, row) => {
+    const { sent, service } = setup(OFF, row);
+    await service.deliver('delivery-1');
+    expect(sent).toHaveLength(1);
   });
 });

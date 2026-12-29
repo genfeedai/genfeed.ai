@@ -6,14 +6,9 @@ import {
   type ServerCredentialStore,
 } from '@api/server.dependencies';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
+import { createChannelDisconnectedActivity } from '@api/services/activity-recording/channel-disconnected-activity.util';
 import { isThreadsRefreshRejectedError } from '@api/services/integrations/threads/services/threads-refresh-error.util';
-import type { AlertEmailNotificationPayload } from '@api/services/notifications/workflow-notifications/workflow-notification.constants';
-import {
-  ActivityKey,
-  ActivitySource,
-  CredentialPlatform,
-  OAuthGrantType,
-} from '@genfeedai/contracts';
+import { CredentialPlatform, OAuthGrantType } from '@genfeedai/contracts';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
@@ -152,25 +147,12 @@ export class ThreadsTokenRefreshService {
     }
 
     const reason = (error as Error)?.message ?? 'Token refresh failed';
-    const handle =
-      credential.externalHandle ?? credential.externalName ?? 'Threads account';
-    const alertPayload: AlertEmailNotificationPayload = {
-      event: 'channel_disconnected',
-      kind: 'alert_email',
-      label: handle,
-      summary: `Threads refused to renew the connection (${reason}). Posts scheduled on this account will fail until you reconnect it.`,
-      version: 1,
-    };
-
-    await this.activityRecorder.record({
-      alert: { payload: alertPayload },
-      brandId,
-      key: ActivityKey.SOCIAL_INTEGRATION_DISCONNECTED,
-      organizationId,
-      source: ActivitySource.SOCIAL_INTEGRATION,
-      userId: credential.userId ?? undefined,
-      value: `Threads integration disconnected: ${reason}`,
-    });
+    await this.activityRecorder.record(
+      createChannelDisconnectedActivity(
+        { ...credential, brandId, organizationId },
+        reason,
+      ),
+    );
 
     return null;
   }

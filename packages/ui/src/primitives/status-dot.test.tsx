@@ -27,15 +27,12 @@ describe('StatusDot', () => {
     expect(container.firstElementChild).toHaveClass(expectedClass);
   });
 
-  it('pulses only when asked and honours reduced motion', () => {
+  it('renders a static dot without pulse animation', () => {
     const { container, rerender } = render(<StatusDot />);
     expect(container.firstElementChild).not.toHaveClass('animate-pulse');
 
     rerender(<StatusDot isPulsing />);
-    expect(container.firstElementChild).toHaveClass(
-      'animate-pulse',
-      'motion-reduce:animate-none',
-    );
+    expect(container.firstElementChild).not.toHaveClass('animate-pulse');
   });
 
   it('draws a thin caret instead of a dot', () => {

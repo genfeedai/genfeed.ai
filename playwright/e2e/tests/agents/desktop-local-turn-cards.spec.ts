@@ -143,13 +143,7 @@ async function mockVersionAssets(page: Page): Promise<void> {
   });
 }
 
-const FOLLOW_UPS = [
-  'Use this',
-  'Make variations',
-  'Animate',
-  'Save draft',
-  'Schedule',
-];
+const FOLLOW_UPS = ['Use this', 'Make variations', 'Animate', 'Save draft'];
 
 async function fulfillJson(route: Route, body: unknown): Promise<void> {
   await route.fulfill({
@@ -202,6 +196,8 @@ async function installDesktopBridge(page: Page): Promise<void> {
     Object.defineProperty(window, 'genfeedDesktop', {
       configurable: true,
       value: tolerant({
+        // An installed Desktop without its own browser: `tolerant` would fake one.
+        browser: undefined,
         studio: tolerant({
           listDecisions: async () => [],
           listDelegations: async () => [],
@@ -332,7 +328,7 @@ test.describe('Cards on a local runtime turn', () => {
     await expect(page.getByRole('button', { name: 'Start' })).toBeVisible();
   });
 
-  test('a finished image from a local turn carries the five follow-ups', async ({
+  test('a finished image from a local turn carries the four follow-ups', async ({
     authenticatedPage: page,
   }) => {
     await page.setViewportSize({ height: 900, width: 1440 });
@@ -346,7 +342,7 @@ test.describe('Cards on a local runtime turn', () => {
       await expect(page.getByRole('button', { name: label })).toBeVisible();
     }
 
-    await page.getByRole('button', { name: 'Schedule' }).click();
+    await page.getByRole('button', { name: 'Use this' }).click();
     // The button speaks for the person: its prompt lands in the conversation,
     // and it asks for the approval card before anything is scheduled.
     await expect(
@@ -368,7 +364,7 @@ test.describe('Cards on a local runtime turn', () => {
     await expect(card).toBeVisible();
     await expect(card.getByText('What worked · last 30 days')).toBeVisible();
     await expect(card.getByText('Three-step skincare reel')).toBeVisible();
-    await expect(card.getByText('48K')).toBeVisible();
+    await expect(card.getByText('48.2k')).toBeVisible();
 
     await card
       .getByTestId('what-worked-item')

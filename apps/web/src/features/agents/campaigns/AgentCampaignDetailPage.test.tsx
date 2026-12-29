@@ -105,15 +105,18 @@ vi.mock('@ui/layout/container/Container', () => ({
   default: ({
     children,
     label,
+    overflow,
     right,
   }: {
     children: ReactNode;
     label: string;
+    overflow?: ReactNode;
     right?: ReactNode;
   }) => (
     <section>
       <h1>{label}</h1>
-      {right}
+      <div data-testid="header-menu">{overflow}</div>
+      <div data-testid="header-controls">{right}</div>
       {children}
     </section>
   ),
@@ -137,24 +140,21 @@ vi.mock('@ui/primitives/button', () => ({
   ),
 }));
 
-// Flattened like the other collection-actions consumers: the real Radix
-// dropdown needs pointer events jsdom does not implement.
-vi.mock('@ui/collection/CollectionItemActions', () => ({
+// Flattened: the real Radix dropdown needs pointer events jsdom does not
+// implement.
+vi.mock('@ui/layout/subbar-overflow-menu/SubbarOverflowMenu', () => ({
   default: ({
-    primary,
-    overflow,
+    actions,
   }: {
-    primary?: ReactNode;
-    overflow: Array<{ id: string; label: string; onSelect?: () => void }>;
+    actions: Array<{ id: string; label: string; onSelect?: () => void }>;
   }) => (
-    <div data-testid="header-actions">
-      {primary}
-      {overflow.map((action) => (
+    <>
+      {actions.map((action) => (
         <button key={action.id} onClick={action.onSelect} type="button">
           {action.label}
         </button>
       ))}
-    </div>
+    </>
   ),
 }));
 
@@ -162,10 +162,6 @@ vi.mock('@ui/buttons/refresh/button-refresh/ButtonRefresh', () => ({
   default: ({ onClick }: { onClick?: () => void }) => (
     <button onClick={onClick}>Refresh</button>
   ),
-}));
-
-vi.mock('@ui/primitives/badge', () => ({
-  Badge: ({ children }: { children: ReactNode }) => <span>{children}</span>,
 }));
 
 vi.mock('@ui/kpi/kpi-section/KPISection', () => ({
@@ -197,7 +193,7 @@ describe('AgentCampaignDetailPage', () => {
       organizationId: 'org-123',
     };
     getByIdMock.mockResolvedValue({
-      agents: ['agent-1', 'agent-2'],
+      agents: ['agent-1', 'agent-2', 'missing'],
       brandId: 'brand-123',
       brief: 'Launch content push',
       contentQuota: null,
@@ -225,23 +221,27 @@ describe('AgentCampaignDetailPage', () => {
     expect(screen.getByText('Agents Running')).toBeInTheDocument();
     expect(screen.getByText('Script Writer')).toBeInTheDocument();
     expect(screen.getByText('Short Creator')).toBeInTheDocument();
-    expect(screen.getByText('agent-1')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Script Writer' })).toHaveAttribute(
+      'href',
+      '/acme/demo/automation/agents/agent-1',
+    );
+    expect(screen.queryByText('agent-1')).toBeNull();
+    expect(screen.getByText('Unavailable agent').closest('a')).toBeNull();
 
     expect(
       screen.queryByRole('button', { name: 'Back to Programs' }),
     ).not.toBeInTheDocument();
   });
 
-  it('shows exactly one primary action — Pause — for a running program, with Complete in overflow', async () => {
+  it('shows exactly one primary action — Pause — for a running program, with Complete in the header menu', async () => {
     render(<AgentCampaignDetailPage />, { wrapper: queryClientWrapper() });
 
     await waitFor(() => {
       expect(screen.getByText('Spring Launch')).toBeInTheDocument();
     });
 
-    const actions = screen.getByTestId('header-actions');
-    expect(actions).toHaveTextContent('Pause');
-    expect(actions).toHaveTextContent('Complete');
+    expect(screen.getByTestId('header-controls')).toHaveTextContent(/^Pause$/);
+    expect(screen.getByTestId('header-menu')).toHaveTextContent(/^Complete$/);
     expect(screen.queryByText('Start')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
@@ -266,7 +266,7 @@ describe('AgentCampaignDetailPage', () => {
       expect(screen.getByText('Autumn Pause')).toBeInTheDocument();
     });
 
-    expect(screen.getByTestId('header-actions')).toHaveTextContent('Resume');
+    expect(screen.getByTestId('header-controls')).toHaveTextContent(/^Resume$/);
     expect(
       screen.getByRole('heading', { name: 'Needs you' }),
     ).toBeInTheDocument();
@@ -388,7 +388,8 @@ describe('AgentCampaignDetailPage', () => {
       expect(screen.getByText('Wrapped Up')).toBeInTheDocument();
     });
 
-    expect(screen.getByTestId('header-actions')).toBeEmptyDOMElement();
+    expect(screen.getByTestId('header-controls')).toBeEmptyDOMElement();
+    expect(screen.getByTestId('header-menu')).toBeEmptyDOMElement();
     expect(
       screen.queryByRole('heading', { name: 'Needs you' }),
     ).not.toBeInTheDocument();
@@ -407,6 +408,19 @@ describe('AgentCampaignDetailPage', () => {
     expect(factLine).not.toHaveTextContent('Ends');
   });
 
+  it('states the status once, in the facts above the overview', async () => {
+    render(<AgentCampaignDetailPage />, { wrapper: queryClientWrapper() });
+
+    expect(await screen.findByText('Spring Launch')).toBeInTheDocument();
+
+    expect(screen.getAllByText(/^active$/i)).toHaveLength(1);
+    expect(
+      screen
+        .getByTestId('record-fact-line')
+        .compareDocumentPosition(screen.getByText('Program Overview')),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
   it('does not render a Program from another selected brand', async () => {
     getByIdMock.mockResolvedValue({
       agents: ['agent-1'],
@@ -421,8 +435,13 @@ describe('AgentCampaignDetailPage', () => {
     render(<AgentCampaignDetailPage />, { wrapper: queryClientWrapper() });
 
     await waitFor(() => {
-      expect(screen.getByText('Program Not Found')).toBeInTheDocument();
+      expect(
+        screen.getByRole('heading', { level: 2, name: 'Program Not Found' }),
+      ).toBeInTheDocument();
     });
+    expect(
+      screen.getByRole('button', { name: 'Back to Programs' }),
+    ).toBeInTheDocument();
     expect(screen.queryByText('Other Brand Program')).not.toBeInTheDocument();
     expect(getStatusMock).not.toHaveBeenCalled();
   });

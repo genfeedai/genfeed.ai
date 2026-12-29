@@ -223,6 +223,8 @@ function setup() {
       findFirst: vi.fn().mockResolvedValue(mirror),
       update: vi.fn().mockResolvedValue(mirror),
     },
+    // The version carries no saved brand limit.
+    workflowVersion: { findFirst: vi.fn().mockResolvedValue(null) },
     agentStrategy: {
       findFirst: vi.fn(async ({ where }) =>
         where.organizationId !== 'org' && where.organizationId !== undefined
@@ -315,6 +317,7 @@ function setup() {
       recordInTransaction: vi.fn().mockResolvedValue(null),
     } as never,
     strategies,
+    {} as never,
   );
   const queue = {
     queueSystemWorkflow: vi
@@ -350,12 +353,19 @@ function setup() {
     } as never,
     runner,
     { getOrganizationCreditsBalance: vi.fn().mockResolvedValue(1000) } as never,
-    { findOneSelect: vi.fn().mockResolvedValue({}) } as never,
     {} as never,
     {} as never,
     logger as never,
     { get: () => undefined },
     new AgentAutopilotScheduleService(prisma as never, {} as never),
+    { distributionBrandIds: async () => undefined } as never,
+    {
+      readRemainingCredits: async () => 100,
+      startWithinLimits: async (request: {
+        requestedCredits?: number;
+        start: (creditBudget: number | undefined) => Promise<unknown>;
+      }) => request.start(request.requestedCredits),
+    } as never,
   );
   const dispatch = () =>
     autopilot.dispatchProactiveStrategy({

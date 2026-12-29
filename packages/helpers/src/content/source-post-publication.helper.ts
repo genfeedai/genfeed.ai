@@ -1,3 +1,4 @@
+import type { SourcePostKind } from '@genfeedai/contracts';
 import { readRecordOrNull } from '@genfeedai/contracts/constants/type-guards.constant';
 
 /**
@@ -59,6 +60,38 @@ export function classifySourcePostPublication(
   return input.text?.trimStart().startsWith('@') ? 'reply' : 'unknown';
 }
 
+/** Platform ids a collected item names, stored on `SourcePost.raw`. */
+export function readSourcePostReferences(raw: unknown): {
+  conversationExternalId: string | null;
+  inReplyToExternalId: string | null;
+  quotedExternalId: string | null;
+} {
+  const record = readRecordOrNull(raw);
+  return {
+    conversationExternalId: readId(record?.conversationId),
+    inReplyToExternalId: readId(record?.inReplyToPostId),
+    quotedExternalId: readId(record?.quotedPostId),
+  };
+}
+
+/** The stored kind of a collected item; null when it cannot be told. */
+export function toSourcePostKind(
+  input: SourcePostPublicationInput,
+): `${SourcePostKind}` | null {
+  switch (classifySourcePostPublication(input)) {
+    case 'reply':
+      return 'REPLY';
+    case 'thread_segment':
+      return 'THREAD_SEGMENT';
+    case 'post':
+      return readSourcePostReferences(input.raw).quotedExternalId
+        ? 'QUOTE'
+        : 'POST';
+    default:
+      return null;
+  }
+}
+
 /**
  * A reply or thread segment, never a standalone post. Unknown is not a reply
  * here: callers that act automatically must also refuse `unknown`.
@@ -67,14 +100,18 @@ export function isReplyPublication(kind: SourcePostPublicationKind): boolean {
   return kind === 'reply' || kind === 'thread_segment';
 }
 
+/** A Genfeed post row that holds a reply the browser extension captured. */
+export function isCapturedReply(targetSettings: unknown): boolean {
+  const capture = readRecordOrNull(
+    readRecordOrNull(targetSettings)?.extensionCapture,
+  );
+  return capture?.publicationKind === 'reply';
+}
+
 /**
  * A Genfeed post that is a reply: a thread child (`parentId`) or a reply the
  * browser extension captured (`targetSettings.extensionCapture`).
  */
 export function isReplyPost(post: PostPublicationInput): boolean {
-  if (post.parentId) return true;
-  const capture = readRecordOrNull(
-    readRecordOrNull(post.targetSettings)?.extensionCapture,
-  );
-  return capture?.publicationKind === 'reply';
+  return Boolean(post.parentId) || isCapturedReply(post.targetSettings);
 }

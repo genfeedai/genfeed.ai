@@ -1,3 +1,4 @@
+import { CredentialPlatform } from '@genfeedai/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@files/helpers/utils/security/security.util', () => ({
@@ -199,6 +200,27 @@ describe('FFmpegTransformService', () => {
     });
   });
 
+  describe('trimVideoToDuration', () => {
+    it('reports encoding progress to the caller', async () => {
+      const progress = { percent: 50 };
+      mockCore.executeFFmpeg.mockImplementation(
+        async (_args: string[], report?: (value: unknown) => void) =>
+          report?.(progress),
+      );
+      const received: unknown[] = [];
+
+      await service.trimVideoToDuration(
+        '/in/video.mp4',
+        '/out/clip.mp4',
+        15,
+        59,
+        (value) => received.push(value),
+      );
+
+      expect(received).toEqual([progress]);
+    });
+  });
+
   describe('compressVideo', () => {
     it('should return output path on success', async () => {
       const result = await service.compressVideo(
@@ -269,6 +291,21 @@ describe('FFmpegTransformService', () => {
       expect(readOption('-vf')).toBe(
         "scale=w='min(iw,1920)':h=ih:force_original_aspect_ratio=decrease:force_divisible_by=2",
       );
+    });
+
+    it('encodes progressive square-pixel X copies with closed GOP and AAC LC', async () => {
+      await service.convertForChannel('/in/video.mov', '/out/copy.mp4', {
+        audioBitrate: 128000,
+        platform: CredentialPlatform.TWITTER,
+        maxHeight: 1280,
+        maxWidth: 1024,
+      });
+      expect(readOption('-vf')).toContain('yadif=deint=interlaced');
+      expect(readOption('-vf')).toContain('setsar=1');
+      expect(readOption('-x264-params')).toBe('open-gop=0');
+      expect(readOption('-profile:a')).toBe('aac_low');
+      expect(readOption('-pix_fmt')).toBe('yuv420p');
+      expect(readOption('-ac')).toBe('2');
     });
 
     it('never trims or crops the content', async () => {
@@ -361,6 +398,24 @@ describe('FFmpegTransformService', () => {
       expect(filter).toContain('force_original_aspect_ratio=increase');
       expect(filter).toContain('force_original_aspect_ratio=decrease');
       expect(filter).toContain('overlay=(W-w)/2:(H-h)/2');
+    });
+
+    it('should blur the raw-cut background at a quarter of the output size', async () => {
+      await service.convertToPortrait(
+        '/in/video.mp4',
+        '/out/portrait.mp4',
+        { height: 1920, width: 1080 },
+        undefined,
+        'contain-blur',
+      );
+
+      const args = mockCore.executeFFmpeg.mock.calls[0][0] as string[];
+      const background =
+        args[args.indexOf('-filter_complex') + 1].split('[bg];')[0];
+      const [beforeBlur, afterBlur] = background.split('boxblur=');
+      expect(beforeBlur).toContain('crop=270:480');
+      expect(beforeBlur).not.toContain('1080');
+      expect(afterBlur).toContain('scale=1080:1920');
     });
 
     it('should pass progress callback to executeFFmpeg', async () => {

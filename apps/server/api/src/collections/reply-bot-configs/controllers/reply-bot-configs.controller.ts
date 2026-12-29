@@ -1,4 +1,5 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { assertOrganizationBrand } from '@api/authorization/brand-access/assert-organization-brand.util';
 import {
   AuthorReplyDraftDto,
   AuthorReplyInboxQueryDto,
@@ -30,9 +31,11 @@ import { serializeSingle } from '@api/helpers/utils/response/response.util';
 import { handleQuerySort } from '@api/helpers/utils/sort/sort.util';
 import { AuthorReplyLoopService } from '@api/services/reply-bot/author-reply-loop.service';
 import { ReplyBotOrchestratorService } from '@api/services/reply-bot/reply-bot-orchestrator.service';
+import { replyBotConfigNotOnYoutubeWhere } from '@api/services/reply-bot/reply-bot-youtube-visibility.util';
 import { ReplyPostWatchService } from '@api/services/reply-bot/reply-post-watch.service';
 import { ReplyTargetDiscoveryService } from '@api/services/reply-bot/reply-target-discovery.service';
 import { BaseCRUDController } from '@api/shared/controllers/base-crud/base-crud.controller';
+import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ApiKeyScope } from '@genfeedai/contracts';
 import { REPLY_BOT_FEATURE_FLAG } from '@genfeedai/contracts/constants';
 import { ReplyBotConfigSerializer } from '@genfeedai/serializers';
@@ -70,6 +73,7 @@ export class ReplyBotConfigsController extends BaseCRUDController<
     private readonly authorReplyLoopService: AuthorReplyLoopService,
     private readonly replyPostWatchService: ReplyPostWatchService,
     private readonly replyTargetDiscoveryService: ReplyTargetDiscoveryService,
+    private readonly prisma: PrismaService,
   ) {
     super(
       loggerService,
@@ -104,7 +108,7 @@ export class ReplyBotConfigsController extends BaseCRUDController<
 
     return {
       orderBy: handleQuerySort(query.sort),
-      where: match,
+      where: { ...match, ...replyBotConfigNotOnYoutubeWhere() },
     };
   }
 
@@ -137,10 +141,15 @@ export class ReplyBotConfigsController extends BaseCRUDController<
   @ApiOperation({
     summary: 'Enable/upsert X author-reply (comment_responder) for a brand',
   })
-  ensureAuthorResponder(
+  async ensureAuthorResponder(
     @CurrentUser() user: User,
     @Body() body: EnsureAuthorResponderDto,
   ) {
+    await assertOrganizationBrand(
+      this.prisma,
+      user.organizationId,
+      body.brandId,
+    );
     return this.authorReplyLoopService.ensureAuthorResponder({
       brandId: body.brandId,
       credentialId: body.credentialId,
@@ -224,10 +233,15 @@ export class ReplyBotConfigsController extends BaseCRUDController<
   @ApiOperation({
     summary: 'Schedule delayed watches for replies under a post (24h series)',
   })
-  schedulePostWatch(
+  async schedulePostWatch(
     @CurrentUser() user: User,
     @Body() body: SchedulePostWatchDto,
   ) {
+    await assertOrganizationBrand(
+      this.prisma,
+      user.organizationId,
+      body.brandId,
+    );
     return this.replyPostWatchService.schedulePostWatch({
       brandId: body.brandId,
       organizationId: user.organizationId,

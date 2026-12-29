@@ -44,7 +44,7 @@ export function ScheduleCadenceFields({
   onChange,
   value,
 }: ScheduleCadenceFieldsProps) {
-  const translate = useTranslations('common.automation.workflows.schedule');
+  const translate = useTranslations('pages.automation.workflows.schedule');
   const { cronExpression, isCustomCadence, timezone } = value;
 
   const cadenceSelectValue = isCustomCadence

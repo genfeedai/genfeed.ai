@@ -2,13 +2,19 @@ import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import type { VideoUpscaleModelOption } from '@genfeedai/hooks/ui/ingredient/use-enhance-upscale/use-enhance-upscale';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import MasonryConfirmBridge from '@ui/masonry/shared/MasonryConfirmBridge';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next-intl', () => ({
   useLocale: () => 'en',
   useTranslations: () => (key: string, values?: Record<string, unknown>) =>
     values?.cost !== undefined ? `${key}:${values.cost}` : key,
 }));
+
+const access = vi.hoisted(() => ({ creditsBalance: 10_000 }));
+vi.mock(
+  '@genfeedai/contexts/providers/access-state/access-state.provider',
+  () => ({ useAccessState: () => ({ accessState: access }) }),
+);
 
 vi.mock('@ui/modals/ingredients/VideoUpscaleConfirmControls', () => ({
   default: () => <div data-testid="upscale-controls" />,
@@ -46,6 +52,10 @@ const modelOptions: VideoUpscaleModelOption[] = [
 const sourceVideo = { id: 'video-1' } as IIngredient;
 
 describe('MasonryConfirmBridge', () => {
+  beforeEach(() => {
+    access.creditsBalance = 10_000;
+  });
+
   const defaultProps = {
     clearUpscaleConfirm: vi.fn(),
     executeUpscale: vi.fn().mockResolvedValue(undefined),
@@ -58,7 +68,7 @@ describe('MasonryConfirmBridge', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('shows the upscale price on the action and starts with the selection', async () => {
+  it('starts an ordinary upscale from a plain action, with no price on it', async () => {
     const executeUpscale = vi.fn().mockResolvedValue(undefined);
     const clearUpscaleConfirm = vi.fn();
     render(
@@ -77,11 +87,10 @@ describe('MasonryConfirmBridge', () => {
     expect(screen.getByRole('dialog', { name: 'dialogLabel' })).toBeVisible();
     expect(screen.getByTestId('upscale-controls')).toBeInTheDocument();
     expect(screen.queryByTestId('extend-controls')).not.toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'confirmAction:100' }),
-    ).toBeEnabled();
+    expect(screen.queryByText(/large|notEnough/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'confirmAction' })).toBeEnabled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'confirmAction:100' }));
+    fireEvent.click(screen.getByRole('button', { name: 'confirmAction' }));
 
     await waitFor(() =>
       expect(executeUpscale).toHaveBeenCalledWith({
@@ -92,6 +101,29 @@ describe('MasonryConfirmBridge', () => {
       }),
     );
     expect(clearUpscaleConfirm).toHaveBeenCalledTimes(1);
+  });
+
+  it('warns before an upscale that takes a large share of what is left', () => {
+    access.creditsBalance = 200;
+    const pending = {
+      cost: 100,
+      ingredient: null,
+      modelKey: 'topaz',
+      videoModelOptions: modelOptions,
+    };
+    const { rerender } = render(
+      <MasonryConfirmBridge {...defaultProps} upscaleConfirmData={pending} />,
+    );
+    expect(screen.getByText('large')).toBeVisible();
+
+    access.creditsBalance = 50;
+    rerender(
+      <MasonryConfirmBridge
+        {...defaultProps}
+        upscaleConfirmData={{ ...pending }}
+      />,
+    );
+    expect(screen.getByText('notEnough')).toBeVisible();
   });
 
   it('holds the upscale action back until the price is quoted', () => {
@@ -109,9 +141,7 @@ describe('MasonryConfirmBridge', () => {
       />,
     );
 
-    const action = screen.getByRole('button', {
-      name: 'confirmActionUnpriced',
-    });
+    const action = screen.getByRole('button', { name: 'confirmAction' });
     expect(action).toBeDisabled();
 
     fireEvent.click(action);
@@ -134,7 +164,7 @@ describe('MasonryConfirmBridge', () => {
     expect(screen.getByTestId('extend-controls')).toBeInTheDocument();
     expect(screen.queryByTestId('upscale-controls')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'confirmAction:40' }));
+    fireEvent.click(screen.getByRole('button', { name: 'confirmAction' }));
 
     await waitFor(() =>
       expect(executeExtend).toHaveBeenCalledWith({

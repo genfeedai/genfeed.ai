@@ -3,7 +3,7 @@
  * Used by FileQueueService for type-safe job processing
  */
 
-import type { JobState, PostVisibility } from '../..';
+import type { CredentialPlatform, JobState, PostVisibility } from '../..';
 import type {
   IEditorRenderCorrelation,
   IEditorRenderJobParams,
@@ -21,15 +21,13 @@ export interface IFileProcessingJob {
     | IEditorFileProcessingParams
     | IEditorRenderJobParams
     | IFileProcessingParams;
-  url?: string;
-  filePath?: string;
-  delay?: number;
   websocketUrl?: string;
   s3Bucket?: string;
 }
 
 /** What one channel accepts, as the settings of a video re-encode. */
 export interface IChannelVideoTarget {
+  platform?: CredentialPlatform;
   /** Bits per second. */
   audioBitrate: number;
   /** Set only when the source frame rate is outside the channel's range. */
@@ -50,22 +48,12 @@ export interface IFileProcessingParams {
   width?: number;
   height?: number;
   fps?: number;
-  watermarkText?: string;
-  frames?: IFrameInput[];
-  musicId?: string;
-  isDeleteOutputEnabled?: boolean;
   [key: string]: unknown;
 }
 
 export type IEditorFileProcessingParams = IEditorRenderJobParams & {
   editorRender: IEditorRenderCorrelation;
 };
-
-export interface IFrameInput {
-  url: string;
-  duration?: number;
-  order?: number;
-}
 
 export interface IJobResponse {
   jobId: string;

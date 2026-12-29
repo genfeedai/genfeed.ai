@@ -188,7 +188,7 @@ These achieve similar results within the OSS scope.
 
 ### "Can I publish to YouTube?"
 
-**Response:** Social publishing is Cloud-only. In OSS, use the `output` node to export your video, then manually upload to YouTube.
+**Response:** Yes, but only in the Genfeed app. YouTube publishing does not work through outside agents, MCP, the CLI or the API. Social publishing is also Cloud-only: in OSS, use the `output` node to export your video, then upload it to YouTube yourself.
 
 ### "Can I fetch RSS feeds?"
 

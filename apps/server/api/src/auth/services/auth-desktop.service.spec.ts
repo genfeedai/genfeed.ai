@@ -3,6 +3,7 @@ import type { BetterAuthService } from '@api/auth/better-auth/better-auth.servic
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import type { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { DESKTOP_SESSION_API_KEY_KIND } from '@genfeedai/contracts/constants';
 import { testId } from '@helpers/testing/test-id.helper';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -32,7 +33,8 @@ vi.mock('@libs/logger/logger.service', () => ({
   LoggerService: class LoggerService {},
 }));
 
-vi.mock('@genfeedai/contracts', () => ({
+vi.mock('@genfeedai/contracts', async (original) => ({
+  ...(await original<typeof import('@genfeedai/contracts')>()),
   ActionOrigin: {
     UI: 'ui',
   },
@@ -128,6 +130,7 @@ function buildService(options: BuildServiceOptions = {}) {
       issuedSessionTokens.add(token);
       return {
         cookie: desktopCookie,
+        sessionId: `session-${sessionSequence}`,
         token,
       };
     }),
@@ -155,6 +158,7 @@ function buildService(options: BuildServiceOptions = {}) {
   };
   const prisma = asPrismaService({
     $transaction: vi.fn(runTransaction),
+    session: { update: vi.fn().mockResolvedValue({}) },
     desktopAuthCode: {
       create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
         const record = {
@@ -235,6 +239,11 @@ describe('AuthDesktopService', () => {
     mockGetIsSuperAdmin.mockReturnValue(false);
   });
 
+  it('refuses sign-out without an authenticated API key', async () => {
+    const { service } = buildService();
+    await expect(service.signOut(makeUser())).rejects.toThrow('Desktop');
+  });
+
   it('stores the browser auth code without creating credentials early', async () => {
     const { apiKeysService, betterAuthService, service } = buildService();
 
@@ -246,7 +255,8 @@ describe('AuthDesktopService', () => {
   });
 
   it('returns the API token and signed Better Auth session after a valid exchange', async () => {
-    const { apiKeysService, betterAuthService, service } = buildService();
+    const { apiKeysService, betterAuthService, prisma, service } =
+      buildService();
     const authorization = await createAuthorization(service);
 
     const result = await service.exchangeCode({
@@ -255,6 +265,10 @@ describe('AuthDesktopService', () => {
       state,
     });
 
+    expect(prisma.session.update).toHaveBeenCalledWith({
+      where: { id: 'session-1', userId },
+      data: { desktopApiKeyId: 'desktop-key-1' },
+    });
     expect(result.token).toBe('gf_desktop_key');
     expect(result.session).toEqual(desktopCookie);
     expect(betterAuthService.createDesktopSessionCookie).toHaveBeenCalledWith(
@@ -263,7 +277,10 @@ describe('AuthDesktopService', () => {
     expect(apiKeysService.createWithKey).toHaveBeenCalledWith(
       expect.objectContaining({
         expiresAt: expect.any(String),
-        metadata: { kind: 'desktop-session' },
+        // Brand access recognises the Desktop sign-in by this kind.
+        metadata: {
+          kind: DESKTOP_SESSION_API_KEY_KIND,
+        },
         organizationId,
         scopes: expect.arrayContaining(['IMAGES_DELETE']),
         userId,
@@ -369,8 +386,8 @@ describe('AuthDesktopService', () => {
     );
   });
 
-  it('allows exactly one concurrent exchange to mint credentials', async () => {
-    const { apiKeysService, betterAuthService, service } = buildService();
+  it('leaves one live session and key after concurrent exchanges', async () => {
+    const { apiKeysService, issuedSessionTokens, service } = buildService();
     const authorization = await createAuthorization(service);
     const exchange = {
       code: authorization.code,
@@ -390,9 +407,42 @@ describe('AuthDesktopService', () => {
       results.filter((result) => result.status === 'rejected'),
     ).toHaveLength(1);
     expect(apiKeysService.createWithKey).toHaveBeenCalledTimes(1);
-    expect(betterAuthService.createDesktopSessionCookie).toHaveBeenCalledTimes(
-      1,
+    expect(issuedSessionTokens.size).toBe(1);
+  });
+
+  it('creates the Better Auth session while no transaction is open', async () => {
+    const { betterAuthService, prisma, service } = buildService();
+    const authorization = await createAuthorization(service);
+    const runTransaction = vi
+      .mocked(prisma.$transaction)
+      .getMockImplementation();
+    let openTransactions = 0;
+    vi.mocked(prisma.$transaction).mockImplementation(async (...args) => {
+      openTransactions += 1;
+      try {
+        return await runTransaction?.(...args);
+      } finally {
+        openTransactions -= 1;
+      }
+    });
+    const createSession = vi
+      .mocked(betterAuthService.createDesktopSessionCookie)
+      .getMockImplementation();
+    let openWhenSessionCreated: number | undefined;
+    vi.mocked(betterAuthService.createDesktopSessionCookie).mockImplementation(
+      async (id) => {
+        openWhenSessionCreated = openTransactions;
+        return (await createSession?.(id)) ?? null;
+      },
     );
+
+    await service.exchangeCode({
+      code: authorization.code,
+      codeVerifier,
+      state,
+    });
+
+    expect(openWhenSessionCreated).toBe(0);
   });
 
   it('revokes the Better Auth session when API-key creation fails', async () => {
@@ -420,7 +470,7 @@ describe('AuthDesktopService', () => {
     );
     expect(issuedSessionTokens.size).toBe(0);
     expect(logger.warn).toHaveBeenCalledWith(
-      'Revoked Better Auth desktop session after API key creation failed',
+      'Revoked Better Auth desktop session after a failed code exchange',
       expect.objectContaining({ userId }),
     );
   });

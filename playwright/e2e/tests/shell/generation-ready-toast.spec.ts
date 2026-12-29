@@ -1,7 +1,7 @@
 import { ActionOrigin, ActivityKey } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { expect, test } from '../../fixtures/auth.fixture';
-import { brandPath } from '../../utils/app-chrome';
+import { brandPath, openMainMenu } from '../../utils/app-chrome';
 import { assertRouteRenders } from '../../utils/route-assertions';
 
 /**
@@ -81,8 +81,10 @@ test.describe('Shell — generation ready toast', () => {
       response.url().includes('/activities'),
     );
     await assertRouteRenders(page, brandPath(APP_ROUTES.WORKSPACE.OVERVIEW));
-    const libraryDot = page.getByTestId('app-rail-badge-library');
-    await expect(libraryDot).toHaveCount(0);
+    // A finished generation adds its news to the Library row's name.
+    await openMainMenu(page);
+    const library = page.getByTestId('app-sidebar-page-library');
+    await expect(library).toHaveAccessibleName('Library');
 
     // The running generation is the baseline; its finish is the news.
     await firstRead;
@@ -93,10 +95,11 @@ test.describe('Shell — generation ready toast', () => {
     await expect(toast).toContainText('Image ready');
     await expect(toast).toContainText('Started over MCP');
     await expect(toast.getByRole('button', { name: 'Open' })).toBeVisible();
-    await expect(libraryDot).toHaveCount(1);
+    await expect(library).toHaveAccessibleName(/^Library, .+/);
 
     await toast.getByRole('button', { name: 'Open' }).click();
     await expect(page).toHaveURL(/\/library\/assets/);
-    await expect(libraryDot).toHaveCount(0);
+    await openMainMenu(page);
+    await expect(library).toHaveAccessibleName('Library');
   });
 });

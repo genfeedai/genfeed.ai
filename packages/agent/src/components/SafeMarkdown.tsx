@@ -1,4 +1,5 @@
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
+import { Blockquote } from '@ui/primitives/blockquote';
 import { Code } from '@ui/primitives/code';
 import { memo, type ReactElement, type ReactNode, useMemo } from 'react';
 import ReactMarkdown, { type Components } from 'react-markdown';
@@ -224,6 +225,14 @@ const SAFE_MARKDOWN_COMPONENTS: Components = {
     <li className="leading-6 text-foreground pl-0.5 [&_p]:my-1 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0">
       {children}
     </li>
+  ),
+  blockquote: ({ children }): ReactElement => (
+    <Blockquote
+      className="my-2 border-l-2 border-border pl-3 first:mt-0 last:mb-0 [&_p]:text-inherit"
+      variant="subtle"
+    >
+      {children}
+    </Blockquote>
   ),
   strong: ({ children }): ReactElement => (
     <strong className="font-semibold text-foreground">{children}</strong>

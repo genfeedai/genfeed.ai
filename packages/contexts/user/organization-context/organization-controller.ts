@@ -1,7 +1,5 @@
-import {
-  getOrgSwitchHref,
-  ROUTED_ORGANIZATION_STORAGE_KEY,
-} from '@genfeedai/contracts/constants';
+import { ROUTED_ORGANIZATION_STORAGE_KEY } from '@genfeedai/contracts/constants';
+import { ConfirmationSteps } from './confirmation-steps';
 import {
   isCancelledMembershipRead,
   isClientErrorStatus,
@@ -31,10 +29,6 @@ export type RoutedOrganizationStatus =
   | 'unauthorized'
   | 'unscoped';
 
-interface RoutedOrganizationSwitchFailure {
-  kind: 'activation';
-}
-
 export interface RoutedOrganizationState {
   confirmedOrganizationId: string | null;
   confirmedOrganizationSlug: string | null;
@@ -51,11 +45,6 @@ export interface RoutedOrganizationState {
    */
   provisionalOrganizationId: string | null;
   status: RoutedOrganizationStatus;
-  /**
-   * Set when the API refused a switch and the previous organization is back.
-   * A new object for every failure, so a consumer can tell one from the last.
-   */
-  switchFailure: RoutedOrganizationSwitchFailure | null;
 }
 
 const INITIAL_ORGANIZATION_STATE: RoutedOrganizationState = {
@@ -65,7 +54,6 @@ const INITIAL_ORGANIZATION_STATE: RoutedOrganizationState = {
   pendingOrganizationId: null,
   provisionalOrganizationId: null,
   status: 'loading',
-  switchFailure: null,
 };
 
 export type RoutedOrganizationMismatchReason =
@@ -94,17 +82,23 @@ export const ROUTE_CONFIRMATION_TIMEOUT_MS = 20_000;
 const MAX_REFUSAL_RECOVERIES = 3;
 const REFUSAL_RECOVERY_WINDOW_MS = 60_000;
 
-class RouteConfirmationTimeoutError extends Error {
-  constructor() {
+export class RouteConfirmationTimeoutError extends Error {
+  constructor(
+    readonly progress: ReturnType<ConfirmationSteps['snapshot']> | null,
+  ) {
     super('Route confirmation timed out');
     this.name = 'RouteConfirmationTimeoutError';
   }
 }
 
-export function withConfirmationBound<T>(task: Promise<T>): Promise<T> {
+export function withConfirmationBound<T>(
+  task: Promise<T>,
+  steps?: ConfirmationSteps,
+): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(
-      () => reject(new RouteConfirmationTimeoutError()),
+      () =>
+        reject(new RouteConfirmationTimeoutError(steps?.snapshot() ?? null)),
       ROUTE_CONFIRMATION_TIMEOUT_MS,
     );
     task.then(
@@ -184,7 +178,8 @@ export class OrganizationController {
   private readonly listeners = new Set<() => void>();
   private generation = 0;
   private queue: Promise<void> = Promise.resolve();
-  private pathname = '';
+  private createHref: (organizationSlug: string) => string = (slug) =>
+    `/${slug}`;
   private routeSlug: string | undefined;
   private getMembershipService: GetMembershipService | null = null;
   private lastInputs: OrganizationReconciliationInputs | null = null;
@@ -230,11 +225,11 @@ export class OrganizationController {
    * message from another tab). Cheap and silent: call it on every render.
    */
   public setLatest(latest: {
+    createHref: (organizationSlug: string) => string;
     getMembershipService: GetMembershipService;
-    pathname: string;
     routeSlug: string | undefined;
   }): void {
-    this.pathname = latest.pathname;
+    this.createHref = latest.createHref;
     this.routeSlug = latest.routeSlug;
     this.getMembershipService = latest.getMembershipService;
   }
@@ -445,7 +440,6 @@ export class OrganizationController {
         confirmedOrganizationSlug: switched.slug,
         pendingOrganizationId: null,
         status: 'matched',
-        switchFailure: null,
       }));
       return;
     }
@@ -462,9 +456,11 @@ export class OrganizationController {
     }));
 
     const reconcile = async (): Promise<void> => {
+      const steps = new ConfirmationSteps();
       try {
         await withConfirmationBound(
-          this.confirmRoute(generation, routeSlug, getMembershipService),
+          this.confirmRoute(generation, routeSlug, getMembershipService, steps),
+          steps,
         );
       } catch (error) {
         this.failReconciliation(generation, routeSlug, error);
@@ -482,6 +478,7 @@ export class OrganizationController {
     generation: number,
     routeSlug: string,
     getMembershipService: GetMembershipService,
+    steps: ConfirmationSteps,
   ): Promise<void> {
     // A restart (for instance the session identity resolving) can queue this
     // behind a reconciliation that is still running: do not start work that
@@ -489,12 +486,16 @@ export class OrganizationController {
     if (!this.isCurrentGeneration(generation, routeSlug)) {
       return;
     }
+    steps.enter('device-wipe');
     await this.payPendingWipe();
     if (!this.isCurrentGeneration(generation, routeSlug)) {
       return;
     }
+    steps.enter('clear-caches');
     await this.invalidateTenantState();
+    steps.enter('session-token');
     const initialService = await getMembershipService();
+    steps.enter('membership-read');
     const readMembership = membershipReader(initialService);
     let organizations = await readOrganizations(readMembership);
     const target = organizations.find(
@@ -505,6 +506,7 @@ export class OrganizationController {
       if (this.isCurrentGeneration(generation, routeSlug)) {
         // The organization is gone or the member was removed: the copy of it
         // on this device goes too, and nothing held for it is ever sent.
+        steps.enter('device-wipe');
         await this.exitProvisional({ wipe: true });
         if (!this.isCurrentGeneration(generation, routeSlug)) {
           return;
@@ -516,7 +518,6 @@ export class OrganizationController {
           organizations,
           pendingOrganizationId: null,
           status: 'unauthorized',
-          switchFailure: null,
         });
       }
       return;
@@ -529,11 +530,13 @@ export class OrganizationController {
     ) {
       // The slug now names another organization than the copy was kept for:
       // nothing of the copy may stay, and the shell remounts for this one.
+      steps.enter('device-wipe');
       await this.exitProvisional({ wipe: true });
       // A provider that unmounted during the wipe no longer owns the gate.
       if (!this.isCurrentGeneration(generation, routeSlug)) {
         return;
       }
+      steps.enter('clear-caches');
       await this.invalidateTenantState();
     }
 
@@ -549,7 +552,6 @@ export class OrganizationController {
           organizations,
           pendingOrganizationId: null,
           status: 'switching',
-          switchFailure: null,
         });
       }
 
@@ -559,6 +561,7 @@ export class OrganizationController {
       if (!this.isCurrentGeneration(generation, routeSlug)) {
         return;
       }
+      steps.enter('activate');
       await initialService.switchOrganization(target.id);
       // The session has moved whatever becomes of this reconciliation: a tab
       // that is not told keeps sending the organization it left.
@@ -568,7 +571,9 @@ export class OrganizationController {
       if (!this.isCurrentGeneration(generation, routeSlug)) {
         return;
       }
+      steps.enter('clear-caches');
       await this.invalidateTenantState();
+      steps.enter('read-after-activate');
       organizations = await readOrganizationsAfterActivation(
         initialService,
         () => getMembershipService({ forceRefresh: true }),
@@ -591,7 +596,6 @@ export class OrganizationController {
         organizations,
         pendingOrganizationId: null,
         status: 'matched',
-        switchFailure: null,
       });
     }
   }
@@ -632,6 +636,7 @@ export class OrganizationController {
 
   public async switchOrganization(
     organizationId: string,
+    onRefused?: () => void,
   ): Promise<string | null> {
     const getMembershipService = this.membership();
     const target = this.state.organizations.find(
@@ -669,10 +674,10 @@ export class OrganizationController {
       confirmedOrganizationSlug: null,
       pendingOrganizationId: target.id,
       status: 'switching',
-      switchFailure: null,
     }));
 
     const progress: SwitchProgress = { isActivated: false, switchedSlug: null };
+    const steps = new ConfirmationSteps();
     const switchTask = this.queue
       .catch(() => undefined)
       .then(async () => {
@@ -683,10 +688,12 @@ export class OrganizationController {
               target,
               getMembershipService,
               progress,
+              steps,
             ),
+            steps,
           );
         } catch (error) {
-          this.failSwitch(generation, error, progress, previous);
+          this.failSwitch(generation, error, progress, previous, onRefused);
         }
       });
 
@@ -700,16 +707,19 @@ export class OrganizationController {
     target: RoutedOrganizationSummary,
     getMembershipService: GetMembershipService,
     progress: SwitchProgress,
+    steps: ConfirmationSteps,
   ): Promise<void> {
     // Everything of the previous organization goes now, not after the
     // activate call: the old data must not outlive the click.
     if (this.generation !== generation) {
       return;
     }
+    steps.enter('clear-caches');
     await this.invalidateTenantState();
     if (this.generation !== generation) {
       return;
     }
+    steps.enter('session-token');
     const service = await getMembershipService();
     if (this.generation !== generation) {
       return;
@@ -717,12 +727,14 @@ export class OrganizationController {
 
     // Membership is already in memory and activate refuses a non-member,
     // so there is no list read before it.
+    steps.enter('activate');
     await service.switchOrganization(target.id);
     progress.isActivated = true;
     // Told now, not once confirmed: the session has moved even if this switch
     // is overtaken or its verification fails.
     this.ports.broadcastChange();
 
+    steps.enter('read-after-activate');
     const confirmedOrganizations = await readOrganizationsAfterActivation(
       service,
       () => getMembershipService({ forceRefresh: true }),
@@ -738,6 +750,7 @@ export class OrganizationController {
     if (this.generation !== generation) {
       return;
     }
+    steps.enter('clear-caches');
     await this.invalidateTenantState();
     if (this.generation !== generation) {
       return;
@@ -772,7 +785,6 @@ export class OrganizationController {
       organizations: confirmedOrganizations,
       pendingOrganizationId: confirmedTarget.id,
       status: 'switching',
-      switchFailure: null,
     });
     progress.switchedSlug = confirmedTarget.slug;
   }
@@ -782,6 +794,7 @@ export class OrganizationController {
     error: unknown,
     progress: SwitchProgress,
     previous: PreviousOrganization | null,
+    onRefused?: () => void,
   ): void {
     if (this.generation !== generation) {
       return;
@@ -801,8 +814,8 @@ export class OrganizationController {
         organizations: previous.organizations,
         pendingOrganizationId: null,
         status: 'matched',
-        switchFailure: { kind: 'activation' },
       });
+      onRefused?.();
       return;
     }
     this.releaseRequestOrganization();
@@ -931,14 +944,11 @@ export class OrganizationController {
         organizations,
         pendingOrganizationId: null,
         status: 'matched',
-        switchFailure: null,
       });
       return;
     }
 
-    this.ports.navigate(
-      getOrgSwitchHref(activeOrganization.slug, this.pathname),
-    );
+    this.ports.navigate(this.createHref(activeOrganization.slug));
   }
 
   private async synchronizeActiveOrganization(

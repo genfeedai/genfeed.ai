@@ -54,6 +54,69 @@ function fixture() {
   };
 }
 
+describe('listing the brands an actor can work in', () => {
+  function listFixture(member: unknown) {
+    const brands = [
+      { id: 'brand-a', label: 'Alpha', organizationId: 'org-a', slug: 'alpha' },
+      { id: 'brand-b', label: 'Beta', organizationId: 'org-a', slug: 'beta' },
+      {
+        id: 'brand-c',
+        label: 'Other org',
+        organizationId: 'org-b',
+        slug: 'other',
+      },
+    ];
+    return new BrandAccessService(
+      asPrismaService({
+        brand: {
+          findMany: async ({ where }: Prisma.BrandFindManyArgs) => {
+            const [scope] = (where?.AND ?? []) as Prisma.BrandWhereInput[];
+            const allowed =
+              typeof scope.id === 'object' ? scope.id?.in : undefined;
+            return brands
+              .filter(
+                (brand) =>
+                  brand.organizationId === where?.organizationId &&
+                  (!Array.isArray(allowed) || allowed.includes(brand.id)),
+              )
+              .map(({ id, label, slug }) => ({ id, label, slug }));
+          },
+        },
+        member: { findFirst: async () => member },
+      }),
+    );
+  }
+
+  beforeEach(() => {
+    runtime.cloud = true;
+  });
+
+  it('gives an ordinary member only their assigned brands', async () => {
+    const service = listFixture({
+      brands: [{ id: 'brand-b' }],
+      role: { key: MemberRole.USER },
+    });
+    expect(await service.listAccessible(actor)).toEqual([
+      { id: 'brand-b', label: 'Beta', slug: 'beta' },
+    ]);
+  });
+
+  it('gives an owner every brand of that organization only', async () => {
+    const service = listFixture({
+      brands: [],
+      role: { key: MemberRole.OWNER },
+    });
+    expect(await service.listAccessible(actor)).toEqual([
+      { id: 'brand-a', label: 'Alpha', slug: 'alpha' },
+      { id: 'brand-b', label: 'Beta', slug: 'beta' },
+    ]);
+  });
+
+  it('gives someone outside the organization none', async () => {
+    expect(await listFixture(null).listAccessible(actor)).toEqual([]);
+  });
+});
+
 describe('live Cloud member brand policy', () => {
   beforeEach(() => {
     runtime.cloud = true;
@@ -204,6 +267,21 @@ describe('live Cloud member brand policy', () => {
       await f.service.assert(keyActor, 'brand-b');
     });
 
+    it('reaches brands in the acting organization when it is a Desktop sign-in', async () => {
+      const f = fixture();
+      f.member.role.key = MemberRole.OWNER;
+      f.findKey.mockResolvedValue({
+        scopes: ['admin'],
+        metadata: { kind: 'desktop-session' },
+        issuedOrganizationId: 'org-home',
+      });
+      await f.service.assert(keyActor, 'brand-b');
+      f.findMember.mockResolvedValue(null);
+      await expect(f.service.assert(keyActor, 'brand-b')).rejects.toThrow(
+        'Brand access denied',
+      );
+    });
+
     it('is denied when the key is not a switchable MCP session', async () => {
       const f = fixture();
       f.member.role.key = MemberRole.OWNER;
@@ -250,6 +328,7 @@ describe('live Cloud member brand policy', () => {
       mcpAccessMode: 'claude',
       resource: `${resource}/claude`,
     });
+    const desktopSession = { kind: 'desktop-session' };
 
     it('resolves the live role for the selected Brand Kit grant without lifting the key role', async () => {
       const f = fixture();
@@ -387,6 +466,8 @@ describe('live Cloud member brand policy', () => {
       [MemberRole.ADMIN, 'standard', session()],
       [MemberRole.OWNER, 'Claude connector', claudeSession],
       [MemberRole.ADMIN, 'Claude connector', claudeSession],
+      [MemberRole.OWNER, 'Desktop', desktopSession],
+      [MemberRole.ADMIN, 'Desktop', desktopSession],
     ])(
       'lists every brand to an %s on a %s session without the admin scope, with the role still capped',
       async (role, _endpoint, metadata) => {
@@ -407,22 +488,45 @@ describe('live Cloud member brand policy', () => {
       },
     );
 
-    it.each([
-      MemberRole.CREATOR,
-      MemberRole.ANALYTICS,
-      MemberRole.USER,
-      MemberRole.SUPPORT,
-    ])('keeps a %s to the brands assigned to them', async (role) => {
+    it.each(
+      [
+        MemberRole.CREATOR,
+        MemberRole.ANALYTICS,
+        MemberRole.USER,
+        MemberRole.SUPPORT,
+      ].flatMap((role) => [
+        [role, 'Claude connector', claudeSession] as const,
+        [role, 'Desktop', desktopSession] as const,
+      ]),
+    )(
+      'keeps a %s to the brands assigned to them on a %s session',
+      async (role, _client, metadata) => {
+        const f = fixture();
+        f.member.role.key = role;
+        f.findKey.mockResolvedValue({ scopes: ['read', 'write'], metadata });
+        expect((await f.service.resolve(keyActor)).brandIds).toEqual([
+          'brand-a',
+        ]);
+        await expect(f.service.assert(keyActor, 'brand-b')).rejects.toThrow(
+          'Brand access denied',
+        );
+      },
+    );
+
+    it("keeps a Desktop key's own brand limit and gives it no Brand Kit grant", async () => {
       const f = fixture();
-      f.member.role.key = role;
+      f.member.role.key = MemberRole.OWNER;
+      const scopes = ['brands:read', 'brand-kit:write'];
       f.findKey.mockResolvedValue({
-        scopes: ['read', 'write'],
-        metadata: claudeSession,
+        metadata: { ...desktopSession, allowedBrandIds: ['brand-a'] },
+        scopes,
       });
-      expect((await f.service.resolve(keyActor)).brandIds).toEqual(['brand-a']);
-      await expect(f.service.assert(keyActor, 'brand-b')).rejects.toThrow(
-        'Brand access denied',
-      );
+      expect(await f.service.resolve({ ...keyActor, scopes })).toMatchObject({
+        brandIds: ['brand-a'],
+        brandKitGrantBrandId: undefined,
+        hasBrandKitGrantAllBrands: false,
+        role: MemberRole.USER,
+      });
     });
 
     it('drops the wider view the moment the member is demoted', async () => {
@@ -616,5 +720,170 @@ describe('system brand principal', () => {
     await expect(
       f.service.predicate({ ...system, apiKeyId: 'key-1', isApiKey: true }),
     ).rejects.toThrow(ForbiddenException);
+  });
+});
+
+describe('the brands a member may publish to and see analytics for', () => {
+  const keyActor = {
+    ...actor,
+    isApiKey: true,
+    apiKeyId: 'key-a',
+    scopes: ['read', 'write'],
+  };
+
+  beforeEach(() => {
+    runtime.cloud = true;
+  });
+
+  it('keeps an owner on every brand through a key whose scopes cap the role', async () => {
+    const f = fixture();
+    f.member.role.key = MemberRole.OWNER;
+    f.member.brands = [];
+    expect((await f.service.resolve(keyActor)).role).toBe(MemberRole.USER);
+    expect(await f.service.distributionBrandIds(keyActor)).toBeUndefined();
+    await f.service.assertDistribution(keyActor, 'brand-b');
+  });
+
+  it('refuses a member without a brand, also through their key', async () => {
+    const f = fixture();
+    f.member.brands = [];
+    f.findKey.mockResolvedValue({ metadata: {}, scopes: ['read', 'write'] });
+    for (const caller of [actor, keyActor]) {
+      await expect(f.service.assignedBrandLimit(caller)).rejects.toThrow(
+        'No brand is assigned to you. Ask an owner or admin for access.',
+      );
+    }
+  });
+
+  it.each([MemberRole.OWNER, MemberRole.ADMIN])(
+    'never refuses an %s, in an organization without a brand too',
+    async (role) => {
+      const f = fixture();
+      f.member.role.key = role;
+      f.member.brands = [];
+      expect(await f.service.assignedBrandLimit(actor)).toBeUndefined();
+    },
+  );
+
+  it('refuses a limited key that shares no brand with its member', async () => {
+    const f = fixture();
+    f.member.brands = [{ id: 'brand-a' }];
+    f.findKey.mockResolvedValue({
+      metadata: { allowedBrandIds: ['brand-b'] },
+      scopes: ['read', 'write'],
+    });
+    await expect(f.service.assignedBrandLimit(keyActor)).rejects.toThrow(
+      'No brand is assigned to you',
+    );
+  });
+
+  it("keeps a limited key to its own brands within its owner's reach", async () => {
+    const f = fixture();
+    f.member.role.key = MemberRole.OWNER;
+    f.findKey.mockResolvedValue({
+      metadata: { allowedBrandIds: ['brand-a'] },
+      scopes: ['read', 'write'],
+    });
+    expect(await f.service.distributionBrandIds(keyActor)).toEqual(['brand-a']);
+    await expect(
+      f.service.assertDistribution(keyActor, 'brand-b'),
+    ).rejects.toThrow(ForbiddenException);
+  });
+
+  it('adds shared characters for a member and for a limited key', async () => {
+    const f = fixture();
+    f.member.brands = [{ id: 'brand-a' }];
+    const member = {
+      brandIds: ['brand-a'],
+      heldByUserId: actor.userId,
+      sharedCharactersIn: 'org-a',
+    };
+    expect(await f.service.assignedBrandLimit(actor)).toEqual(member);
+
+    f.findKey.mockResolvedValue({ metadata: {}, scopes: ['read', 'write'] });
+    expect(await f.service.assignedBrandLimit(keyActor)).toEqual(member);
+
+    f.findKey.mockResolvedValue({
+      metadata: { allowedBrandIds: ['brand-a'] },
+      scopes: ['read', 'write'],
+    });
+    expect(await f.service.assignedBrandLimit(keyActor)).toEqual(member);
+
+    // Shared with a brand the key names and its member lacks is not reached.
+    f.findKey.mockResolvedValue({
+      metadata: { allowedBrandIds: ['brand-a', 'brand-b'] },
+      scopes: ['read', 'write'],
+    });
+    expect(await f.service.assignedBrandLimit(keyActor)).toEqual(member);
+  });
+
+  it('ignores assignments when self-hosted', async () => {
+    runtime.cloud = false;
+    const f = fixture();
+    f.member.brands = [];
+    expect(await f.service.distributionBrandIds(actor)).toBeUndefined();
+    await f.service.assertDistribution(actor, 'brand-b');
+    expect(f.findMember).not.toHaveBeenCalled();
+  });
+});
+
+describe('listing the members who do not see a brand', () => {
+  const people = [
+    { brands: [], role: MemberRole.OWNER, userId: 'owner' },
+    { brands: [], role: MemberRole.ADMIN, userId: 'admin' },
+    { brands: ['brand-a'], role: MemberRole.USER, userId: 'assigned' },
+    { brands: ['brand-b'], role: MemberRole.USER, userId: 'elsewhere' },
+    { brands: [], role: MemberRole.ANALYTICS, userId: 'unassigned' },
+    {
+      brands: ['brand-deleted'],
+      role: MemberRole.USER,
+      userId: 'was-assigned',
+    },
+  ];
+  const crowd = Array.from({ length: 1200 }, (_, index) => ({
+    brands: ['brand-b'],
+    role: MemberRole.USER,
+    userId: `crowd-${String(index).padStart(4, '0')}`,
+  }));
+  const service = new BrandAccessService(
+    asPrismaService({
+      member: {
+        findMany: async ({ take, where }: Prisma.MemberFindManyArgs) => {
+          const role = where?.role as { is: { key: { notIn: string[] } } };
+          const brands = where?.brands as { none: { id: string } };
+          const after = (where?.id as { gt: string } | undefined)?.gt ?? '';
+          return (where?.organizationId === 'org-a' ? people : crowd)
+            .filter(
+              (person) =>
+                person.userId > after &&
+                !role.is.key.notIn.includes(person.role) &&
+                !person.brands.includes(brands.none.id),
+            )
+            .slice(0, take)
+            .map(({ userId }) => ({ id: userId, userId }));
+        },
+      },
+    }),
+  );
+
+  it('names the members with other brands and those with none', async () => {
+    runtime.cloud = true;
+    expect(await service.membersOutsideBrand('org-a', 'brand-a')).toEqual([
+      'elsewhere',
+      'unassigned',
+      'was-assigned',
+    ]);
+  });
+
+  it('names every one of them in a large organization', async () => {
+    runtime.cloud = true;
+    expect(await service.membersOutsideBrand('org-large', 'brand-a')).toEqual(
+      crowd.map(({ userId }) => userId),
+    );
+  });
+
+  it('names nobody when self-hosted, where assignments are ignored', async () => {
+    runtime.cloud = false;
+    expect(await service.membersOutsideBrand('org-a', 'brand-a')).toEqual([]);
   });
 });

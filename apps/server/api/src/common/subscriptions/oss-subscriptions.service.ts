@@ -77,7 +77,7 @@ export class OssSubscriptionsService implements ISubscriptionsService {
 
   async createForOrganization(
     _organization: unknown,
-    _billingEmail: string,
+    _billingEmail: string | undefined,
     _userId: string,
   ): Promise<ISubscriptionOssReadModel> {
     return organizationBillingUnavailable();

@@ -6,7 +6,6 @@ import { type ApiKey } from '@api/collections/api-keys/schemas/api-key.schema';
 import { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
 import { McpConnectionVerificationService } from '@api/collections/api-keys/services/mcp-connection-verification.service';
 import type { BaseQueryDto } from '@api/helpers/dto/base-query.dto';
-import { ApiAccessGuard } from '@api/helpers/guards/api-access/api-access.guard';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import {
@@ -107,8 +106,6 @@ describe('ApiKeysController', () => {
       ],
     })
       .overrideGuard(RolesGuard)
-      .useValue({ canActivate: () => true })
-      .overrideGuard(ApiAccessGuard)
       .useValue({ canActivate: () => true })
       .compile();
 

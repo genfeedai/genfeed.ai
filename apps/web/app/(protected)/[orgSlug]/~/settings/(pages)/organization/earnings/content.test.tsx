@@ -134,6 +134,9 @@ describe('SettingsEarningsPage', () => {
 
     expect(await screen.findByText('Tip from Ada')).toBeInTheDocument();
     expect(screen.getByText('Keep going')).toBeInTheDocument();
+    expect(
+      screen.getByText('Earned credits in your balance'),
+    ).toBeInTheDocument();
     expect(screen.getByText('40 credits')).toBeInTheDocument();
     expect(screen.getByText('165 credits')).toBeInTheDocument();
     expect(screen.getByText('Tips · 3 payments')).toBeInTheDocument();
@@ -142,6 +145,17 @@ describe('SettingsEarningsPage', () => {
     expect(
       screen.getByText('Your team has not paid any creator yet.'),
     ).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
+  });
+
+  it('leaves out the wallet balance when the member sees only some brands', async () => {
+    getEarningsMock.mockResolvedValue({ ...EARNINGS, earnedBalance: null });
+    renderPage();
+
+    expect(await screen.findByText('165 credits')).toBeInTheDocument();
+    expect(
+      screen.queryByText('Earned credits in your balance'),
+    ).not.toBeInTheDocument();
   });
 
   it('lets the creator price a public profile and the reader cancel a subscription', async () => {

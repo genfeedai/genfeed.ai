@@ -1,5 +1,6 @@
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
+import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 /**
  * Videos Relationships Controller
  * Handles video relationship operations:
@@ -44,6 +45,7 @@ export class VideosRelationshipsController {
   @RequiredScopes(ApiKeyScope.VIDEOS_READ)
   async findChildren(
     @Req() request: Request,
+    @CurrentUser() user: User,
     @Param('videoId') videoId: string,
     @Query() query: VideosQueryDto,
   ) {
@@ -57,6 +59,7 @@ export class VideosRelationshipsController {
       where: {
         isDeleted,
         parentId: videoId,
+        ...brandRestrictionWhere(user),
       },
       orderBy: handleQuerySort(query.sort),
     };
@@ -88,6 +91,7 @@ export class VideosRelationshipsController {
         isDeleted,
         organizationId: user.organizationId,
         userId: user.userId ?? user.id,
+        ...brandRestrictionWhere(user),
       },
       orderBy: handleQuerySort(query.sort),
     };

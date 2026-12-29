@@ -1,12 +1,13 @@
 'use client';
 
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import { ButtonVariant } from '@genfeedai/contracts';
 import type { CreativeAppAgentContext } from '@genfeedai/contracts/interfaces';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import AgentOutputShell from '@ui/layout/agent-output-layout/AgentOutputShell';
 import Container from '@ui/layout/container/Container';
-import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
+import { EmptyState } from '@ui/primitives/empty-state';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -45,6 +46,7 @@ export function LegacyStoryboardRunPage({
     submitForReview,
     vary,
   } = useStoryboardRun(runId);
+  useRegisterBreadcrumbLeaf(runId, run?.sourceSnapshot.title);
   const pipeline = run?.scenePipeline;
   const editorSeed = getStoryboardEditorSeed({
     isReady: pipeline?.state === 'ready',
@@ -79,14 +81,14 @@ export function LegacyStoryboardRunPage({
     return (
       <Container label={translate('title')}>
         {status === 'error' ? (
-          <div className="flex flex-col items-start gap-3">
-            <Alert variant="destructive">
-              {error ?? translate('loadFailed')}
-            </Alert>
-            <Button
-              label={translate('retry')}
-              onClick={() => void refresh()}
-              variant={ButtonVariant.SECONDARY}
+          <div role="alert">
+            <EmptyState
+              surface="card"
+              title={error ?? translate('loadFailed')}
+              action={{
+                label: translate('retry'),
+                onClick: () => void refresh(),
+              }}
             />
           </div>
         ) : (
@@ -222,14 +224,16 @@ export default function StoryboardRunPage({
       <Container label={translate('runs.title')} moduleChrome>
         <div className="mx-auto max-w-5xl space-y-3">
           {error ? (
-            <>
-              <InlineMessage tone="error">{error}</InlineMessage>
-              <Button
-                label={translate('runPage.retryLoad')}
-                variant={ButtonVariant.SECONDARY}
-                onClick={refresh}
+            <div role="alert">
+              <EmptyState
+                surface="card"
+                title={error}
+                action={{
+                  label: translate('runPage.retryLoad'),
+                  onClick: refresh,
+                }}
               />
-            </>
+            </div>
           ) : (
             <InlineMessage tone="muted">
               {translate('runPage.loadingDraft')}

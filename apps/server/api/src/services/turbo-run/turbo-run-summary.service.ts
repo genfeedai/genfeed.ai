@@ -1,3 +1,11 @@
+import {
+  hiddenYoutubeWhere,
+  withoutHiddenYoutube,
+} from '@api/action-origin/youtube-app-only.policy';
+import {
+  POST_STATUS_SELECT,
+  projectPostState,
+} from '@api/collections/posts/services/post-document-projection.util';
 import { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
 import {
   resolveTurboRunItems,
@@ -56,6 +64,14 @@ interface ReviewerMemberRecord {
   };
 }
 
+function isPublished(status: PostStatus | undefined): boolean {
+  return (
+    status === PostStatus.PUBLIC ||
+    status === PostStatus.PRIVATE ||
+    status === PostStatus.UNLISTED
+  );
+}
+
 @Traced()
 @Injectable()
 export class TurboRunSummaryService {
@@ -85,20 +101,19 @@ export class TurboRunSummaryService {
 
     return turboRuns.map((turboRun) => {
       const turboRunConfig = (turboRun.config ?? {}) as TurboRunConfig;
-      const turboRunItems = turboRunItemsById.get(turboRun.id) ?? [];
+      const turboRunItems = withoutHiddenYoutube(
+        turboRunItemsById.get(turboRun.id) ?? [],
+        (item) =>
+          (item.postId && linkedPostMap.get(item.postId)?.platform) ||
+          item.platform,
+      );
       const pendingCount = this.countPendingItems(turboRunItems);
 
       return {
         brandId: turboRun.brandId ?? '',
         completedAt: turboRunConfig.completedAt,
         completedCount: turboRunConfig.completedCount ?? 0,
-        contentMix: {
-          carouselPercent: turboRunConfig.contentMix?.carouselPercent ?? 10,
-          imagePercent: turboRunConfig.contentMix?.imagePercent ?? 60,
-          reelPercent: turboRunConfig.contentMix?.reelPercent ?? 5,
-          storyPercent: turboRunConfig.contentMix?.storyPercent ?? 0,
-          videoPercent: turboRunConfig.contentMix?.videoPercent ?? 25,
-        },
+        contentMix: this.resolveContentMix(turboRunConfig),
         createdAt: turboRun.createdAt.toISOString(),
         failedCount: turboRunConfig.failedCount ?? 0,
         id: turboRun.id,
@@ -131,11 +146,9 @@ export class TurboRunSummaryService {
             publishApproval =
               this.publishApprovalsService.toPublicInterface(approval);
           }
-          const status = linkedPost?.status?.toLowerCase();
-          const publishedStatus =
-            status === PostStatus.PUBLIC ||
-            status === PostStatus.PRIVATE ||
-            status === PostStatus.UNLISTED;
+          const status = linkedPost
+            ? projectPostState(linkedPost).status
+            : undefined;
           const analytics = item.postId
             ? analyticsMap.get(item.postId)
             : undefined;
@@ -174,8 +187,7 @@ export class TurboRunSummaryService {
             postPromptUsed: linkedPost?.promptUsed ?? undefined,
             postPublishedAt: receipt?.publishedAt?.toISOString(),
             postRetryCount: linkedPost?.retryCount,
-            postStatus:
-              receipt || !publishedStatus ? linkedPost?.status : undefined,
+            postStatus: receipt || !isPublished(status) ? status : undefined,
             postTotalComments: analytics?.totalComments,
             postTotalLikes: analytics?.totalLikes,
             postTotalSaves: analytics?.totalSaves,
@@ -191,6 +203,7 @@ export class TurboRunSummaryService {
             ),
             reviewedAt: item.reviewedAt,
             reviewFeedback: item.reviewFeedback,
+            rejectionReason: item.rejectionReason,
             publishApproval,
             scheduledDate: item.scheduledDate,
             sourceActionId: item.sourceActionId,
@@ -212,7 +225,10 @@ export class TurboRunSummaryService {
           };
         }),
         pendingCount,
-        platforms: turboRunConfig.platforms ?? [],
+        platforms: withoutHiddenYoutube(
+          turboRunConfig.platforms ?? [],
+          (platform) => platform,
+        ),
         status: fromPrismaTurboRunStatus(String(turboRun.status)),
         totalCount: turboRunConfig.totalCount ?? turboRunItems.length,
       };
@@ -232,19 +248,18 @@ export class TurboRunSummaryService {
       postIds.length > 0
         ? await this.prisma.post.findMany({
             select: {
-              externalId: true,
+              ...POST_STATUS_SELECT,
               generationId: true,
               id: true,
               lastAttemptAt: true,
+              platform: true,
               promptUsed: true,
-              publishedAt: true,
               retryCount: true,
               reviewDecision: true,
               reviewedAt: true,
               reviewFeedback: true,
               reviewVersionPinId: true,
               publishApproval: true,
-              status: true,
               url: true,
             },
             where: {
@@ -271,6 +286,7 @@ export class TurboRunSummaryService {
               organizationId: { in: organizationIds },
               postId: { in: postIds },
               isDeleted: false,
+              AND: [hiddenYoutubeWhere('YOUTUBE')],
             },
           })
         : [];
@@ -297,6 +313,18 @@ export class TurboRunSummaryService {
           .flatMap((item) => (item.postId ? [item.postId] : [])),
       ),
     ];
+  }
+
+  private resolveContentMix({
+    contentMix,
+  }: TurboRunConfig): ITurboRunSummary['contentMix'] {
+    return {
+      carouselPercent: contentMix?.carouselPercent ?? 10,
+      imagePercent: contentMix?.imagePercent ?? 60,
+      reelPercent: contentMix?.reelPercent ?? 5,
+      storyPercent: contentMix?.storyPercent ?? 0,
+      videoPercent: contentMix?.videoPercent ?? 25,
+    };
   }
 
   private countPendingItems(turboRunItems: TurboRunItemFull[]): number {
@@ -384,6 +412,7 @@ export class TurboRunSummaryService {
     return (item.reviewEvents ?? []).map((event) => ({
       decision: event.decision,
       feedback: event.feedback,
+      rejectionReason: event.rejectionReason,
       reviewedAt: event.reviewedAt,
       reviewer: event.reviewerId
         ? this.toReviewEventReviewer(

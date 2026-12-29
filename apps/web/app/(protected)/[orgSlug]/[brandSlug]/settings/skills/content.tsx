@@ -6,7 +6,7 @@ import {
   getBrandOrganizationSlug,
 } from '@contexts/user/brand-context/brand-context.helpers';
 import { useRoutedOrganization } from '@genfeedai/contexts/user/organization-context/organization-context';
-import { ModalEnum } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant, ModalEnum } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
   EMPTY_PAGE_TOTALS,
@@ -49,6 +49,7 @@ import { useBrandEnabledSkills } from '@/hooks/data/skills/use-brand-enabled-ski
 import { useDebounce } from '@/hooks/utils/use-debounce/use-debounce';
 import SkillDetailPanel from './skill-detail-panel';
 import { prepareSkillDraftPatch } from './skill-draft-patch';
+import { skillsFilterQuery } from './skill-filter-options';
 import SkillAgentAction, { SkillSearch } from './skill-filters';
 import SkillImportForm, {
   type SkillImportFormLabels,
@@ -66,7 +67,8 @@ const SkillTerminalDialog = dynamic(() => import('./skill-terminal-dialog'), {
 const PATH_SEPARATOR_CHAR_PATTERN = /[\\/?#]/;
 
 export default function BrandSettingsSkillsPage() {
-  const translate = useTranslations('common.settings.skills');
+  const translate = useTranslations('pages.settings.skills');
+  const translateTotal = useTranslations('ui.listTotals');
   const params = useRouteParams<{ brandSlug: string; orgSlug: string }>();
   const { push, replace } = useRouter();
   const pathname = usePathname();
@@ -180,24 +182,26 @@ export default function BrandSettingsSkillsPage() {
   );
 
   const debouncedSearchQuery = useDebounce(searchQuery, 300);
-  const pageQuery = useMemo(
-    () => ({
-      limit: ITEMS_PER_PAGE,
-      modality: modalityFilter === 'all' ? undefined : modalityFilter,
-      page: currentPage,
-      runsOn: runsOnFilter === 'all' ? undefined : runsOnFilter,
-      search: debouncedSearchQuery,
-      source: sourceFilter === 'all' ? undefined : sourceFilter,
-      stage: stageFilter === 'all' ? undefined : stageFilter,
-    }),
+  const filterQuery = useMemo(
+    () =>
+      skillsFilterQuery({
+        modalityFilter,
+        runsOnFilter,
+        search: debouncedSearchQuery,
+        sourceFilter,
+        stageFilter,
+      }),
     [
-      currentPage,
       debouncedSearchQuery,
       modalityFilter,
       runsOnFilter,
       sourceFilter,
       stageFilter,
     ],
+  );
+  const pageQuery = useMemo(
+    () => ({ ...filterQuery, limit: ITEMS_PER_PAGE, page: currentPage }),
+    [currentPage, filterQuery],
   );
   const pageQueryRef = useRef(pageQuery);
   pageQueryRef.current = pageQuery;
@@ -275,13 +279,7 @@ export default function BrandSettingsSkillsPage() {
     };
   }, [refreshCatalog]);
 
-  const filterSignature = JSON.stringify([
-    debouncedSearchQuery,
-    modalityFilter,
-    runsOnFilter,
-    sourceFilter,
-    stageFilter,
-  ]);
+  const filterSignature = JSON.stringify(filterQuery);
   const previousFilterSignatureRef = useRef(filterSignature);
   // use-effect-audit: ignore a new search, source, modality or stage drops the page param from the route
   useEffect(() => {
@@ -792,6 +790,15 @@ export default function BrandSettingsSkillsPage() {
     );
   }
 
+  const isCatalogBusy =
+    isLoading || isTogglingSkill || pendingSlugs.size > 0 || isPending;
+  const updateImportFields = (
+    fields: Partial<typeof initialState.importFields>,
+  ) => {
+    if (!lifecycleRef.current.pendingId && !lifecycleRef.current.importSent)
+      dispatch({ type: 'IMPORT_FIELDS', fields });
+  };
+
   if (catalogScopeKeyRef.current !== scopeKey)
     return <Loading isFullSize={false} />;
 
@@ -826,6 +833,29 @@ export default function BrandSettingsSkillsPage() {
       refresh={<ButtonRefresh onClick={() => void refreshCatalog()} />}
       right={
         <SubbarControls
+          secondaryActions={
+            <Button
+              size={ButtonSize.SM}
+              variant={ButtonVariant.SECONDARY}
+              label={translate('import.action')}
+              isDisabled={
+                isCatalogBusy ||
+                state.isImporting ||
+                state.isImportLocked ||
+                Boolean(selectedSkillId)
+              }
+              onClick={() => {
+                if (
+                  isScopeMatch &&
+                  !lifecycleRef.current.pendingId &&
+                  !lifecycleRef.current.selectedId &&
+                  !lifecycleRef.current.importSent &&
+                  !Object.values(ModalEnum).some((modal) => isModalOpen(modal))
+                )
+                  dispatch({ type: 'IMPORT_OPEN' });
+              }}
+            />
+          }
           primaryAction={
             <SkillAgentAction agentHref={href(APP_ROUTES.AGENT.ROOT)} />
           }
@@ -839,93 +869,47 @@ export default function BrandSettingsSkillsPage() {
         </Alert>
       ) : null}
 
-      <InsetSurface className="mb-4" density="compact">
-        <div className="grid gap-3">
-          <Button
-            label={translate('import.action')}
-            isDisabled={
-              isLoading ||
-              isTogglingSkill ||
-              pendingSlugs.size > 0 ||
-              isPending ||
-              state.isImporting ||
-              state.isImportLocked ||
-              Boolean(selectedSkillId)
-            }
-            onClick={() => {
-              if (
-                isScopeMatch &&
-                !lifecycleRef.current.pendingId &&
-                !lifecycleRef.current.selectedId &&
-                !lifecycleRef.current.importSent &&
-                !Object.values(ModalEnum).some((modal) => isModalOpen(modal))
-              )
-                dispatch({ type: 'IMPORT_OPEN' });
-            }}
-          />
-          {state.isImportOpen && !selectedSkillId ? (
-            <section
-              aria-label={translate('import.title')}
-              className="grid gap-3"
-            >
-              <p className="text-sm text-muted-foreground">
-                {translate('import.description')}
-              </p>
-              <SkillImportForm
-                {...state.importFields}
-                labels={importLabels}
-                error={state.importError ?? undefined}
-                isDisabled={
-                  state.isImportLocked ||
-                  isPending ||
-                  isLoading ||
-                  isTogglingSkill ||
-                  pendingSlugs.size > 0
-                }
-                isSubmitting={state.isImporting}
-                scopeKey={scopeKey}
-                resetKey={state.importResetKey}
-                onFilesChange={(files) => {
-                  if (
-                    !lifecycleRef.current.pendingId &&
-                    !lifecycleRef.current.importSent
-                  )
-                    dispatch({ type: 'IMPORT_FIELDS', fields: { files } });
-                }}
-                onSlugChange={(slug) => {
-                  if (
-                    !lifecycleRef.current.pendingId &&
-                    !lifecycleRef.current.importSent
-                  )
-                    dispatch({ type: 'IMPORT_FIELDS', fields: { slug } });
-                }}
-                onSourceUrlChange={(sourceUrl) => {
-                  if (
-                    !lifecycleRef.current.pendingId &&
-                    !lifecycleRef.current.importSent
-                  )
-                    dispatch({ type: 'IMPORT_FIELDS', fields: { sourceUrl } });
-                }}
-                onChecksumChange={(checksum) => {
-                  if (
-                    !lifecycleRef.current.pendingId &&
-                    !lifecycleRef.current.importSent
-                  )
-                    dispatch({ type: 'IMPORT_FIELDS', fields: { checksum } });
-                }}
-                onImport={handleImportSkill}
+      {(state.isImportOpen || state.isImportLocked) && !selectedSkillId ? (
+        <InsetSurface className="mb-4" density="compact">
+          <div className="grid gap-3">
+            {state.isImportOpen ? (
+              <section
+                aria-label={translate('import.title')}
+                className="grid gap-3"
+              >
+                <p className="text-sm text-muted-foreground">
+                  {translate('import.description')}
+                </p>
+                <SkillImportForm
+                  {...state.importFields}
+                  labels={importLabels}
+                  error={state.importError ?? undefined}
+                  isDisabled={state.isImportLocked || isCatalogBusy}
+                  isSubmitting={state.isImporting}
+                  scopeKey={scopeKey}
+                  resetKey={state.importResetKey}
+                  onFilesChange={(files) => updateImportFields({ files })}
+                  onSlugChange={(slug) => updateImportFields({ slug })}
+                  onSourceUrlChange={(sourceUrl) =>
+                    updateImportFields({ sourceUrl })
+                  }
+                  onChecksumChange={(checksum) =>
+                    updateImportFields({ checksum })
+                  }
+                  onImport={handleImportSkill}
+                />
+              </section>
+            ) : null}
+            {state.isImportLocked ? (
+              <Button
+                label={translate('import.reset')}
+                isDisabled={state.isImporting || isPending}
+                onClick={() => void refreshCatalog()}
               />
-            </section>
-          ) : null}
-          {state.isImportLocked && !selectedSkillId ? (
-            <Button
-              label={translate('import.reset')}
-              isDisabled={state.isImporting || isPending}
-              onClick={() => void refreshCatalog()}
-            />
-          ) : null}
-        </div>
-      </InsetSurface>
+            ) : null}
+          </div>
+        </InsetSurface>
+      ) : null}
 
       <InsetSurface className="mb-4" density="compact">
         <Switch
@@ -940,6 +924,7 @@ export default function BrandSettingsSkillsPage() {
 
       <SkillsTable
         enabledSlugs={enabledSlugs}
+        isFiltered={Object.values(filterQuery).some((value) => value?.trim())}
         isLoading={isLoading || isPageLoading}
         pendingSlugs={pendingSlugs}
         onSkillSelect={handleSkillSelect}
@@ -947,7 +932,11 @@ export default function BrandSettingsSkillsPage() {
         skills={skills}
       />
       <div className="mt-4">
-        <AutoPagination showTotal totalLabel="skills" totals={pageTotals} />
+        <AutoPagination
+          showTotal
+          totalLabel={translateTotal('skills', { count: pageTotals.totalDocs })}
+          totals={pageTotals}
+        />
       </div>
 
       <SkillDetailPanel

@@ -73,7 +73,7 @@ describe('PatternMatcherService', () => {
     expect(cacheService.getOrSet).toHaveBeenCalledWith(
       cacheKey,
       expect.any(Function),
-      { ttl: 3600 },
+      { brandId, ttl: 3600 },
     );
   });
 

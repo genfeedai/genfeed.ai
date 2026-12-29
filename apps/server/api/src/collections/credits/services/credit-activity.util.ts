@@ -2,6 +2,7 @@ import {
   getActionOriginContext,
   runWithActionOrigin,
 } from '@api/action-origin/action-origin.context';
+import { readGeneratedAssetId } from '@api/collections/credits/utils/generated-asset-id.util';
 import {
   type RecordingClient,
   recordActivityInTransaction,
@@ -17,34 +18,6 @@ import { isRecord } from '@genfeedai/utils/data/extract.util';
 
 export type CreditActivityClient = RecordingClient &
   Pick<Prisma.TransactionClient, 'brand'>;
-
-const GENERATION_REFERENCE_TYPES: readonly string[] = [
-  'agent-media:generation',
-  'agent-media:voice-generation',
-];
-
-/** The asset a ledger row itself names, or null when it names none. */
-export function readGeneratedAssetId(
-  transaction: Pick<
-    CreditTransaction,
-    'metadata' | 'referenceId' | 'referenceType'
-  >,
-): string | null {
-  const metadata =
-    transaction.metadata !== null &&
-    typeof transaction.metadata === 'object' &&
-    !Array.isArray(transaction.metadata)
-      ? transaction.metadata
-      : {};
-  if (typeof metadata.assetId === 'string' && metadata.assetId.trim()) {
-    return metadata.assetId.trim();
-  }
-  return transaction.referenceId &&
-    transaction.referenceType &&
-    GENERATION_REFERENCE_TYPES.includes(transaction.referenceType)
-    ? transaction.referenceId
-    : null;
-}
 
 /**
  * A clip that ran past its hold is charged twice: the hold, then the overrun.

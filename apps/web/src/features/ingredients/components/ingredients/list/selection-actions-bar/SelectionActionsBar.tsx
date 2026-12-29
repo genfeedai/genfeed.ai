@@ -3,7 +3,7 @@
 import { ButtonVariant } from '@genfeedai/contracts';
 import SelectionToolbar from '@ui/lists/selection-toolbar/SelectionToolbar';
 import { Button } from '@ui/primitives/button';
-import { Download, Film, Trash2 } from 'lucide-react';
+import { ArchiveRestore, Download, Film, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import PromptBarDivider from '@/components/prompt-bars/components/divider/PromptBarDivider';
 import type { SelectionActionsBarProps } from '@/props/content/ingredient.props';
@@ -16,6 +16,7 @@ export default function SelectionActionsBar({
   moveAction,
   onClear,
   onBulkDelete,
+  onBulkRestore,
   onDownload,
   onMerge,
   onPublishCampaign,
@@ -94,14 +95,27 @@ export default function SelectionActionsBar({
 
       {hasConstructiveActions && <PromptBarDivider />}
 
-      <Button
-        ariaLabel="Delete selection"
-        label={<Trash2 />}
-        variant={ButtonVariant.DESTRUCTIVE}
-        onClick={onBulkDelete}
-        isDisabled={isMerging || count === 0}
-        tooltip={`Delete ${count} selected`}
-      />
+      {onBulkRestore ? (
+        <Button
+          label={
+            <>
+              <ArchiveRestore /> {translate('restore')}
+            </>
+          }
+          variant={ButtonVariant.SECONDARY}
+          onClick={onBulkRestore}
+          isDisabled={isMerging || count === 0}
+        />
+      ) : (
+        <Button
+          ariaLabel="Delete selection"
+          label={<Trash2 />}
+          variant={ButtonVariant.DESTRUCTIVE}
+          onClick={onBulkDelete}
+          isDisabled={isMerging || count === 0}
+          tooltip={`Delete ${count} selected`}
+        />
+      )}
     </SelectionToolbar>
   );
 }

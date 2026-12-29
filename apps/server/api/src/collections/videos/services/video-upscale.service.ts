@@ -10,6 +10,7 @@ import { VideoEditDto } from '@api/collections/videos/dto/video-edit.dto';
 import { VideosService } from '@api/collections/videos/services/videos.service';
 import { assertSupportedVideoUpscaleOptions } from '@api/collections/videos/utils/video-upscale-options.util';
 import type { RequestWithSelectedModel } from '@api/helpers/guards/models/request-with-selected-model.interface';
+import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import { returnNotFound } from '@api/helpers/utils/response/response.util';
 import { WebSocketPaths } from '@api/helpers/utils/websocket/websocket.util';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
@@ -20,6 +21,7 @@ import { NotificationsPublisherService } from '@api/services/notifications/publi
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
 import { RouterService } from '@api/services/router/router.service';
 import { FailedGenerationService } from '@api/shared/services/failed-generation/failed-generation.service';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import {
   ActivityEntityModel,
@@ -61,6 +63,7 @@ export class VideoUpscaleService {
   private readonly constructorName = String(this.constructor.name);
 
   constructor(
+    private readonly generationKinds: GenerationKindAccessService,
     private readonly activityRecorder: ActivityRecorderService,
     private readonly configService: ConfigService,
     private readonly failedGenerationService: FailedGenerationService,
@@ -83,12 +86,17 @@ export class VideoUpscaleService {
     videoEditDto: VideoEditDto,
   ): Promise<UpscaledVideo> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
+    await this.generationKinds.assertGenerationKindAllowed(
+      user.organizationId,
+      'video',
+    );
 
     const video = await this.videosService.findOne({
       category: IngredientCategory.VIDEO,
       id: videoId,
       isDeleted: false,
       organizationId: user.organizationId,
+      ...brandRestrictionWhere(user),
     });
 
     if (!video) {
@@ -275,14 +283,7 @@ export class VideoUpscaleService {
         );
       if (outputIngredientId && !failureHandled) {
         try {
-          await this.failedGenerationService.handleFailedVideoGeneration(
-            this.videosService,
-            outputIngredientId,
-            user.organizationId,
-            WebSocketPaths.video(outputIngredientId),
-            user.id,
-            getUserRoomName(user.id),
-          );
+          await this.failUpscale(outputIngredientId, user);
         } catch {
           // Preserve the dispatch failure returned to the caller.
         }
@@ -395,14 +396,25 @@ export class VideoUpscaleService {
       }
       return false;
     }
-    await this.failedGenerationService.handleFailedVideoGeneration(
+    await this.failUpscale(ingredientId, user);
+    return true;
+  }
+
+  private failUpscale(ingredientId: string, user: User): Promise<void> {
+    return this.failedGenerationService.handleFailedVideoGeneration(
       this.videosService,
       ingredientId,
       user.organizationId,
       WebSocketPaths.video(ingredientId),
       user.id,
       getUserRoomName(user.id),
+      {
+        key: ActivityKey.VIDEO_UPSCALE_FAILED,
+        organizationId: user.organizationId,
+        source: ActivitySource.VIDEO_UPSCALE,
+        userId: user.userId ?? user.id,
+        value: JSON.stringify({ ingredientId }),
+      },
     );
-    return true;
   }
 }

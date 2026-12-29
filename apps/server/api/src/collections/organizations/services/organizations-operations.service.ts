@@ -14,19 +14,10 @@ import { resolveOrganizationCreatorRole } from '@api/collections/roles/utils/res
 import { SkillLibraryService } from '@api/collections/skills/services/skill-library.service';
 import { UsersService } from '@api/collections/users/services/users.service';
 import { UserAccessCacheService } from '@api/common/services/user-access-cache.service';
-import { PlanLimitExceededException } from '@api/exceptions/business-logic.exception';
-import {
-  getIsSuperAdmin,
-  getSubscriptionTier,
-} from '@api/helpers/utils/auth/auth.util';
+import { getIsSuperAdmin } from '@api/helpers/utils/auth/auth.util';
 import { CacheService } from '@api/services/cache/cache.service';
 import { generateLabel } from '@api/shared/utils/label/label.util';
-import { isCloudDeployment } from '@genfeedai/config';
 import type { OrganizationOption } from '@genfeedai/contracts/interfaces';
-import {
-  getOrganizationLimitForTier,
-  getUpgradeTierForLimit,
-} from '@genfeedai/pricing';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { Traced } from '@libs/tracing/traced';
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
@@ -51,6 +42,9 @@ export interface OrganizationSelectionResult {
 export interface CreatedOrganizationResult extends OrganizationSelectionResult {
   organization: { id: string; label: string; slug: string };
 }
+
+/** What a creation stored so far, for a failure to take back. */
+type CreatedRows = { brandId?: string; memberId?: string };
 
 @Traced()
 @Injectable()
@@ -130,7 +124,7 @@ export class OrganizationsOperationsService {
     const logoUrls =
       await this.organizationLogoService.resolveLogoUrls(organizationIds);
 
-    return Promise.all(
+    const options = await Promise.all(
       organizations
         .filter(
           (organization): organization is NonNullable<typeof organization> =>
@@ -139,28 +133,53 @@ export class OrganizationsOperationsService {
         .map(async (organization) => {
           // Each organization comes from the user's own active memberships
           // (findActiveForUserAccess), so scope the lookup to that org.
-          const brand = await runWithTenantContext(
-            { organizationId: organization.id.toString() },
+          const organizationId = organization.id.toString();
+          const [brand, brands] = await runWithTenantContext(
+            { organizationId },
             () =>
-              this.brandsService.findOne({
-                isDeleted: false,
-                organizationId: organization.id,
-              }),
+              Promise.all([
+                this.brandsService.findOne({
+                  isDeleted: false,
+                  organizationId,
+                }),
+                this.brandsService.brandAccessService.listAccessible({
+                  apiKeyId: user.apiKeyId,
+                  isApiKey: user.isApiKey,
+                  organizationId,
+                  scopes: user.scopes,
+                  userId,
+                }),
+              ]),
           );
 
           return {
             brand: brand
               ? { id: brand.id.toString(), label: brand.label }
               : null,
-            id: organization.id.toString(),
-            isActive: user.organizationId === organization.id.toString(),
+            brands,
+            id: organizationId,
+            isActive: user.organizationId === organizationId,
             isOwner: this.isOrganizationOwner(organization, userId),
             label: organization.label,
-            logoUrl: logoUrls.get(organization.id.toString()) ?? null,
+            logoUrl: logoUrls.get(organizationId) ?? null,
             slug: organization.slug ?? '',
           };
         }),
     );
+    const brandLogoUrls =
+      await this.organizationLogoService.resolveBrandLogoUrls(
+        new Map(
+          options.map(({ brands, id }) => [id, brands.map(({ id }) => id)]),
+        ),
+      );
+
+    return options.map((option) => ({
+      ...option,
+      brands: option.brands.map((brand) => ({
+        ...brand,
+        logoUrl: brandLogoUrls.get(brand.id) ?? null,
+      })),
+    }));
   }
 
   async createOrganization(
@@ -217,7 +236,12 @@ export class OrganizationsOperationsService {
     label: string,
   ): Promise<CreatedOrganizationResult> {
     // The limit is read before the first write, inside the claim.
-    await this.assertOrganizationCreationAllowed(user, userId);
+    if (!getIsSuperAdmin(user)) {
+      await this.billingAccountsService.assertOrganizationCreationAllowed({
+        billingAccountId: input.billingAccountId,
+        userId,
+      });
+    }
 
     const userDocument = await this.usersService.findOneSelect(
       { id: userId },
@@ -244,7 +268,7 @@ export class OrganizationsOperationsService {
     // span several services with no shared transaction, so a failure
     // soft-deletes what this call created instead of leaving a live
     // half-created organization that counts against the plan limit.
-    const created: { memberId?: string } = {};
+    const created: CreatedRows = {};
     let brand: Awaited<ReturnType<typeof this.provisionOrganization>>;
     try {
       brand = await runWithTenantContext({ organizationId }, () =>
@@ -290,11 +314,11 @@ export class OrganizationsOperationsService {
     };
   }
 
-  /** Compensation: soft-delete the membership and the organization. */
+  /** Compensation: soft-delete the membership, the organization and its brand. */
   private async rollbackOrganization(
     organizationId: string,
     userId: string,
-    created: { memberId?: string },
+    created: CreatedRows,
   ): Promise<void> {
     await runWithTenantContext({ organizationId }, async () => {
       if (created.memberId) {
@@ -302,11 +326,18 @@ export class OrganizationsOperationsService {
       }
     });
     await this.organizationsService.remove(organizationId);
+    const { brandId } = created;
+    if (brandId) {
+      // `removeInOrganization` keeps the last brand of a live organization.
+      await runWithTenantContext({ organizationId }, () =>
+        this.brandsService.patch(brandId, { isDeleted: true }),
+      );
+    }
     await this.userAccessCacheService.invalidateAll(userId);
   }
 
   private async provisionOrganization(params: {
-    created: { memberId?: string };
+    created: CreatedRows;
     input: CreateOrganizationOperationInput;
     label: string;
     organization: OrganizationDocument;
@@ -333,6 +364,8 @@ export class OrganizationsOperationsService {
       slug: generateLabel('brand'),
       userId,
     } as unknown as Parameters<BrandsService['create']>[0]);
+
+    created.brandId = brand.id.toString();
 
     const role = await resolveOrganizationCreatorRole(this.rolesService);
     const member = await this.membersService.create({
@@ -440,41 +473,6 @@ export class OrganizationsOperationsService {
         label: organization?.label ?? '',
       },
     };
-  }
-
-  private async assertOrganizationCreationAllowed(
-    user: User,
-    userId: string,
-  ): Promise<void> {
-    if (!isCloudDeployment() || getIsSuperAdmin(user)) {
-      return;
-    }
-
-    const settings = user.organizationId
-      ? await this.organizationSettingsService.findOne({
-          organizationId: user.organizationId,
-        })
-      : null;
-    const tier = settings?.subscriptionTier ?? getSubscriptionTier(user);
-    const organizationLimit = getOrganizationLimitForTier(tier);
-    if (organizationLimit === null) {
-      return;
-    }
-
-    const organizationCount = await this.organizationsService.count({
-      isDeleted: false,
-      userId,
-    });
-    if (organizationCount < organizationLimit) {
-      return;
-    }
-
-    throw new PlanLimitExceededException({
-      currentCount: organizationCount,
-      limit: organizationLimit,
-      resource: 'organizations',
-      upgradeTier: getUpgradeTierForLimit('organizations', tier),
-    });
   }
 
   private isOrganizationOwner(

@@ -1,8 +1,19 @@
 import { associateProviderVariant } from '@api/collections/models/utils/associate-provider-variant.util';
+import { MEDIA_OFFER_INPUTS } from '@api/collections/models/utils/media-offer-input.util';
 import { BEATAPI_VIDEO_INPUTS } from '@api/seeds/fixtures/beatapi-rate-schemas';
+import kling45Input from '@api/services/prompt-builder/builders/replicate/fixtures/kling-v4.5-preview.input.json';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { MODEL_PROVIDER_ASSOCIATIONS } from '@genfeedai/contracts/constants';
-import { toPrismaJson } from '@genfeedai/prisma';
+import {
+  HEYGEN_VIDEO_OFFER,
+  KLING_45_OFFER,
+  LYRIA_PRO_OFFER,
+  MODEL_PROVIDER_ASSOCIATIONS,
+  REVIEWED_MEDIA_OFFERS,
+  STANDBY_OFFERS,
+} from '@genfeedai/contracts/constants';
+import { type Prisma, toPrismaJson } from '@genfeedai/prisma';
+import { platformTenantProof } from '@libs/prisma/platform-scope';
+import { z } from 'zod';
 
 const mediaUrl = { type: 'string', format: 'uri', pattern: '^https://' };
 
@@ -268,7 +279,78 @@ export const FAL_SYNC_LIPSYNC_V2_INPUT_SCHEMA = {
   required: ['video_url', 'audio_url'],
 };
 
+/**
+ * GPT Image 2.6 on Replicate, text only (schema read 2026-12-28). The prompt is
+ * not required: a price is quoted before the prompt is composed.
+ */
+export const REPLICATE_GPT_IMAGE_2_6_INPUT_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    prompt: { type: 'string', minLength: 1 },
+    aspect_ratio: {
+      type: 'string',
+      enum: ['1:1', '3:2', '2:3', '4:3', '3:4', '16:9', '9:16'],
+    },
+    quality: { type: 'string', enum: ['low', 'medium', 'high'] },
+    number_of_images: { type: 'integer', const: 1 },
+    output_format: { type: 'string', const: 'png' },
+  },
+  required: ['aspect_ratio', 'quality'],
+};
+
+export const MEDIA_OFFER_REGISTRATIONS = [
+  ...REVIEWED_MEDIA_OFFERS.map((offer) => {
+    return {
+      key: offer.executionModelKey,
+      endpoint: offer.endpoint,
+      provider: offer.provider,
+      label: offer.executionModelKey,
+      category: 'video',
+      schemaFamily:
+        offer.provider === 'replicate' ? 'replicate-video-v1' : 'video-text-v1',
+      schema: z.toJSONSchema(
+        MEDIA_OFFER_INPUTS[offer.endpoint],
+      ) as Prisma.InputJsonObject,
+    };
+  }),
+  {
+    key: LYRIA_PRO_OFFER.executionModelKey,
+    endpoint: LYRIA_PRO_OFFER.endpoint,
+    provider: LYRIA_PRO_OFFER.provider,
+    label: 'Lyria 3 Pro',
+    category: 'music',
+    schemaFamily: 'replicate-music-v1',
+    // Only the composed prompt is common to both music adapters.
+    schema: {
+      type: 'object',
+      properties: { prompt: { type: 'string', minLength: 1 } },
+      required: ['prompt'],
+      additionalProperties: false,
+    },
+  },
+];
+
 const PROVIDER_REGISTRATIONS = [
+  ...MEDIA_OFFER_REGISTRATIONS,
+  ...STANDBY_OFFERS.map((offer) => ({
+    category: 'image',
+    provider: offer.provider,
+    key: offer.executionModelKey,
+    endpoint: offer.endpoint,
+    label: offer.executionModelKey,
+    schemaFamily: 'replicate-image-v1',
+    schema: REPLICATE_GPT_IMAGE_2_6_INPUT_SCHEMA,
+  })),
+  {
+    category: 'video',
+    provider: KLING_45_OFFER.provider,
+    key: KLING_45_OFFER.executionModelKey,
+    endpoint: KLING_45_OFFER.endpoint,
+    label: 'Kling 4.5 Preview · Replicate',
+    schemaFamily: 'replicate-video-v1',
+    schema: kling45Input,
+  },
   {
     category: 'video',
     provider: 'beatapi',
@@ -448,6 +530,9 @@ export async function seedProviderOfferRegistrations(
     await prisma.model.create({
       data: {
         key: registration.key,
+        ...(registration.key === KLING_45_OFFER.executionModelKey
+          ? { hasSpeech: true, hasAudioToggle: false, maxReferences: 1 }
+          : {}),
         endpoint: registration.endpoint,
         label: registration.label,
         category: registration.category,
@@ -488,7 +573,13 @@ export async function seedProviderOfferAssociations(
           endpoint: association.endpoint,
         },
       });
-      if (!model || !source) return 0;
+      if (
+        !model ||
+        !source ||
+        model.lifecycle === 'RETIRED' ||
+        source.lifecycle === 'RETIRED'
+      )
+        return 0;
       let changed = 0;
       for (const executionModelId of [model.id, source.id]) {
         if (
@@ -499,12 +590,50 @@ export async function seedProviderOfferAssociations(
           }))
         ) {
           await tx.modelProviderOffer.create({
-            data: { modelId: model.id, executionModelId },
+            data: {
+              modelId: model.id,
+              executionModelId,
+              // Prefer the alternate on a price tie. Preserve operator edits on reseed.
+              ...(association.modelKey === LYRIA_PRO_OFFER.modelKey &&
+              executionModelId === model.id
+                ? { priority: 1 }
+                : {}),
+            },
           });
           changed++;
         }
       }
       if (!source.isProviderVariant) {
+        // The uncurated direct HeyGen catalog placeholder starts private and
+        // inactive. Promote it once, only after the shipped contract is ready.
+        // Never undo a retired, rejected, operator-reviewed or disabled offer.
+        if (
+          source.key === HEYGEN_VIDEO_OFFER.executionModelKey &&
+          source.reviewedProviderContractVersion
+        ) {
+          await tx.model.updateMany({
+            where: {
+              AND: platformTenantProof(),
+              id: source.id,
+              operatorOverriddenFields: { isEmpty: true },
+              organizationId: null,
+              isDeleted: false,
+              isProviderVariant: false,
+              isPublic: false,
+              isActive: false,
+              isDiscovered: false,
+              isLegacy: false,
+              lifecycle: 'AVAILABLE',
+              reviewStatus: 'approved',
+              reviewedBy: null,
+              reviewedAt: null,
+              cost: 0,
+              reviewedProviderContractVersion:
+                source.reviewedProviderContractVersion,
+            },
+            data: { isActive: true },
+          });
+        }
         await associateProviderVariant(tx, model, source);
         changed++;
       }

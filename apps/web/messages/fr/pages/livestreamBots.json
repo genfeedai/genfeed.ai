@@ -8,10 +8,6 @@
     "transcriptAssistedContextEnabled": "Contexte assisté par transcription activé",
     "livestreamContextSource": "Source de contexte du livestream",
     "chooseContextSource": "Choisir une source de contexte",
-    "restreamOauthCredential": "Identifiant OAuth Restream",
-    "selectConnectedRestreamAccount": "Sélectionner le compte Restream connecté",
-    "restreamCredentialId": "ID d’identifiant Restream",
-    "connectRestreamForThisBrand": "Connecter Restream pour cette marque",
     "primaryLinkLabel": "Libellé du lien principal",
     "primaryLinkUrl": "URL du lien principal",
     "saveBotConfiguration": "Enregistrer la configuration du bot"
@@ -31,15 +27,13 @@
   },
   "platformTargets": {
     "youtubeLive": "YouTube Live",
-    "primaryDeliveryTargetForThe": "Destination principale de diffusion pour l’émission.",
+    "youtubeSendNowOnly": "Les messages ne partent sur YouTube que lorsque vous cliquez sur Envoyer maintenant. Les messages programmés sont publiés uniquement sur Twitch.",
     "youtubeChannelId": "ID de la chaîne YouTube",
-    "youtubeCredentialId": "ID d’identifiant YouTube",
     "resolvedLiveChatId": "ID du chat en direct résolu",
     "lastYoutubeDelivery": "Dernière diffusion YouTube :",
     "twitch": "Twitch",
     "secondaryDeliveryTargetForSimultaneous": "Destination secondaire de diffusion pour les streams simultanés.",
     "twitchBroadcasterId": "ID du diffuseur Twitch",
-    "twitchCredentialId": "ID d’identifiant Twitch",
     "twitchSenderId": "ID de l’expéditeur Twitch",
     "lastTwitchDelivery": "Dernière diffusion Twitch :",
     "noneYet": "Aucune pour l’instant"

@@ -571,12 +571,9 @@ describe('ClipChainVideoTemplate', () => {
       expect(CLIP_CHAIN_VIDEO_TEMPLATE.metadata.creditEstimate).toBe(
         expectedCredits,
       );
+      // Per segment: the clip, one QA pass and one frame. Plus one stitch.
       expect(expectedCredits).toBe(
-        DEFAULT_CLIP_CHAIN_SEGMENT_COUNT * DEFAULT_CREDIT_COSTS.videoGen +
-          DEFAULT_CLIP_CHAIN_SEGMENT_COUNT * DEFAULT_CREDIT_COSTS.videoQa +
-          DEFAULT_CLIP_CHAIN_SEGMENT_COUNT *
-            DEFAULT_CREDIT_COSTS.videoFrameExtract +
-          DEFAULT_CREDIT_COSTS.videoStitch,
+        DEFAULT_CLIP_CHAIN_SEGMENT_COUNT * (10 + 1 + 2) + 1,
       );
     });
   });
@@ -938,6 +935,21 @@ describe('ClipChainVideoTemplate', () => {
   });
 
   describe('buildClipChainVideoTemplate', () => {
+    it.each([undefined, 'veo-3.1', 'google/veo-3.1', 'new-provider/new-model'])(
+      'keeps the existing default or the supplied video key %s on every clip',
+      (model) => {
+        const template = buildClipChainVideoTemplate({
+          videoConfig: { model },
+        });
+        const clips = template.nodes.filter((node) =>
+          isActionNode(node, 'videoGen'),
+        );
+        expect(clips.map((clip) => actionParameters(clip).model)).toEqual(
+          Array(DEFAULT_CLIP_CHAIN_SEGMENT_COUNT).fill(model ?? 'minimax/h3'),
+        );
+      },
+    );
+
     it('rejects fewer than 2 segments', () => {
       expect(() => buildClipChainVideoTemplate({ segmentCount: 1 })).toThrow(
         'at least 2',

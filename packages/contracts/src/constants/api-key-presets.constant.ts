@@ -74,6 +74,9 @@ export const CONNECT_GENFEED_VERIFICATION_METADATA_KEY = 'connectGenfeed';
 /** API-key `metadata.kind` of the session key minted by the MCP OAuth token exchange. */
 export const MCP_OAUTH_SESSION_KIND = 'mcp-oauth-session';
 
+/** API-key `metadata.kind` of the session key Genfeed Desktop signs in with. */
+export const DESKTOP_SESSION_API_KEY_KIND = 'desktop-session';
+
 /** API-key `metadata.kind` of a partner key minted by a platform admin. */
 export const PARTNER_API_KEY_KIND = 'partner';
 
@@ -83,6 +86,13 @@ export const PARTNER_API_KEY_KIND = 'partner';
  * `/admin/*` operator routes, and today only to read.
  */
 export const OPERATOR_API_KEY_KIND = 'operator';
+
+/**
+ * API-key `metadata.kind` of the key an agent gets when it opens a workspace
+ * itself (#6760). Nobody has signed in for that workspace yet, so the key
+ * reaches only the routes marked `@UnclaimedAgentAccess()`.
+ */
+export const AGENT_SIGNUP_API_KEY_KIND = 'agent-signup';
 
 /** Operator-key metadata field: what the key may do. Only `read` exists. */
 export const OPERATOR_API_KEY_ACCESS_METADATA_KEY = 'operatorAccess';
@@ -96,6 +106,11 @@ function asMetadataRecord(metadata: unknown): Record<string, unknown> {
 /** Whether a key's metadata marks it as an operator key. */
 export function isOperatorApiKey(metadata: unknown): boolean {
   return asMetadataRecord(metadata).kind === OPERATOR_API_KEY_KIND;
+}
+
+/** Whether a key belongs to a workspace an agent opened and nobody claimed. */
+export function isAgentSignupApiKey(metadata: unknown): boolean {
+  return asMetadataRecord(metadata).kind === AGENT_SIGNUP_API_KEY_KIND;
 }
 
 /**

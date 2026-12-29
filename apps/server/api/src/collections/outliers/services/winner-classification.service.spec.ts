@@ -1,3 +1,9 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import type { OutlierConfigurationService } from '@api/collections/outliers/services/outlier-configuration.service';
 import { WinnerClassificationService } from '@api/collections/outliers/services/winner-classification.service';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -269,4 +275,44 @@ describe('WinnerClassificationService (#5502)', () => {
       tier: 'breakout',
     });
   });
+});
+
+describe('YouTube is available only in the Genfeed app (winners)', () => {
+  const query = { brandId: 'brand-a', organizationId: 'org-a' };
+
+  it.each(OUTSIDE_CALLERS)(
+    'leaves YouTube out of the latest-row lookup for %s',
+    async (_caller, context) => {
+      const { queryRaw, service } = createService([]);
+
+      await runWithActionOrigin(context, () => service.findWinners(query, NOW));
+
+      expect(queryRaw.mock.calls[0][0].sql).toContain(`<> 'youtube'`);
+    },
+  );
+
+  it.each(IN_APP_CALLERS)(
+    'keeps YouTube in the latest-row lookup for %s',
+    async (_caller, context) => {
+      const { queryRaw, service } = createService([]);
+
+      await runWithActionOrigin(context, () => service.findWinners(query, NOW));
+
+      expect(queryRaw.mock.calls[0][0].sql).not.toContain(`'youtube'`);
+    },
+  );
+
+  it.each(OUTSIDE_CALLERS)(
+    'refuses an explicit YouTube winners request for %s',
+    async (_caller, context) => {
+      const { queryRaw, service } = createService([]);
+
+      await expect(
+        runWithActionOrigin(context, () =>
+          service.findWinners({ ...query, platform: 'youtube' }, NOW),
+        ),
+      ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+      expect(queryRaw).not.toHaveBeenCalled();
+    },
+  );
 });

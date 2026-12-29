@@ -116,6 +116,15 @@ export class StripeSubscriptionWebhookHandler {
         ...(subscriptionData.currentPeriodStart
           ? { periodStart: subscriptionData.currentPeriodStart }
           : {}),
+        ...(subscriptionData.currentPeriodStart &&
+        subscriptionData.currentPeriodEnd
+          ? {
+              servicePeriod: {
+                end: subscriptionData.currentPeriodEnd,
+                start: subscriptionData.currentPeriodStart,
+              },
+            }
+          : {}),
         stripeSubscriptionId: subscription.id,
         subscription: {
           ...existingSubscription,

@@ -3,6 +3,10 @@ import { FileQueueService } from '@api/services/files-microservice/queue/file-qu
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
 import { MediaUrlService } from '@api/services/media-urls/media-url.service';
+import {
+  type TranscriptSegment,
+  toTranscriptSegment,
+} from '@api/services/whisper/transcript-segment.util';
 import { FileInputType } from '@genfeedai/contracts';
 import { MAX_FILE_SIZE } from '@genfeedai/contracts/constants';
 import type { SpeechWord } from '@genfeedai/contracts/interfaces';
@@ -16,11 +20,6 @@ import { downloadBounded } from '@libs/security/bounded-download';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { Injectable } from '@nestjs/common';
-
-type UploadedAudioFile = {
-  buffer: Buffer;
-  originalname?: string;
-};
 
 type AudioConversionResult = {
   error?: string;
@@ -216,27 +215,6 @@ export class WhisperService {
     });
   }
 
-  public async transcribeAudio(file: UploadedAudioFile): Promise<string> {
-    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-
-    try {
-      const result = await this.replicateService.transcribeAudio({
-        audio: {
-          data: file.buffer,
-          filename: file.originalname || 'audio.mp3',
-          type: FileInputType.BUFFER,
-        },
-      });
-
-      this.loggerService.log(`${url} success`);
-
-      return result.text;
-    } catch (error: unknown) {
-      this.loggerService.error(`${url} failed`, error);
-      throw error;
-    }
-  }
-
   public async transcribeUrl(
     audioUrl: string,
     language = 'en',
@@ -245,12 +223,7 @@ export class WhisperService {
     srt: string;
     language: string;
     duration: number;
-    segments: Array<{
-      start: number;
-      end: number;
-      text: string;
-      words?: Array<{ start: number; end: number; word: string }>;
-    }>;
+    segments: TranscriptSegment[];
   }> {
     const methodName = `${this.constructorName}.transcribeUrl`;
     this.loggerService.log(`${methodName} Transcribing from URL`);
@@ -268,7 +241,7 @@ export class WhisperService {
         language,
       });
 
-      const segments = result.segments || [];
+      const segments = (result.segments ?? []).map(toTranscriptSegment);
       const srt = this.formatTranscriptionToSrt(result);
 
       this.loggerService.log(

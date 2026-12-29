@@ -10,6 +10,7 @@ import type { ArticleCreateFn } from '@api/collections/articles/services/article
 import type { TagsService } from '@api/collections/tags/services/tags.service';
 import type { TemplatesService } from '@api/collections/templates/services/templates.service';
 import type { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
+import { actionContractFor } from '@api/shared/testing/action-contract.fixture';
 import { runtimeSettingsMock } from '@api-test/helpers/runtime-settings.mock';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import { ArticleCategory, TagCategory } from '@genfeedai/contracts';
@@ -138,6 +139,28 @@ describe('ArticlesContentService generated tags', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it.each([
+    ['null tags', null],
+    ['a non-string tag', ['Growth', 7, null]],
+  ])('keeps drafts with %s within the contract', async (_label, tags) => {
+    const { service } = makeService({
+      generationResponse: {
+        articles: [{ content: 'Body', label: 'Draft', tags: tags as never }],
+      },
+    });
+    const context = await service.prepareGeneration(
+      { count: 1, prompt: 'Launch' } as GenerateArticlesDto,
+      userId,
+      organizationId,
+      brandId,
+      modelConfig,
+    );
+
+    actionContractFor('article.generation.generate-drafts').validateOutput(
+      await service.generateDrafts(context),
+    );
   });
 
   it('resolves generated tag labels to ids and passes them to the create payload', async () => {

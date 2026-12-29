@@ -9,6 +9,23 @@ import {
 } from './redact-sensitive-value.helper';
 
 describe('redactSensitiveValue', () => {
+  it('removes Desktop install keys and remote control credentials from log context', () => {
+    expect(
+      redactSensitiveValue({
+        installKey: 'installation',
+        credential: 'opaque',
+        credentialHash: 'digest',
+      }),
+    ).toEqual({
+      installKey: REDACTED_VALUE,
+      credential: REDACTED_VALUE,
+      credentialHash: REDACTED_VALUE,
+    });
+    expect(
+      redactSensitiveString('credential=opaque installKey=installation'),
+    ).not.toMatch(/opaque|installation/);
+  });
+
   it('redacts sensitive keys and credentials embedded in strings', () => {
     expect(
       redactSensitiveValue({
@@ -115,6 +132,34 @@ describe('redactSensitiveValue', () => {
     ).toBe(
       `HTTP POST https://api.telegram.org/bot${REDACTED_VALUE}/sendMessage → 500`,
     );
+  });
+
+  it.each([
+    ['/v1/email-performance/click/', '?x=1'],
+    ['/v1/email-media/', ''],
+    ['/v1/public/events/films/', '/checkout'],
+    ['/v1/public/events/orders/', '/images/image-1/regenerate'],
+    ['/v1/public/events/checkout-sessions/', ''],
+    ['/v1/public/newsletter/c/', ''],
+    ['/v1/public/newsletter/confirm/', ''],
+    ['/v1/public/newsletter/unsubscribe/', '#top'],
+    ['/v1/public/youtube-clipper/', '/preview'],
+  ])('redacts the key of a %s request URL', (before, after) => {
+    for (const origin of ['', 'https://api.test']) {
+      expect(
+        redactSensitiveString(`${origin}${before}ab.C-d_9%3D${after}`),
+      ).toBe(`${origin}${before}${REDACTED_VALUE}${after}`);
+    }
+  });
+
+  it.each([
+    '/v1/public/events/films/preview',
+    '/v1/public/events/orders/resend',
+    '/v1/public/events/christmas/checkout',
+    '/v1/public/newsletter/issues/issue-1',
+    '/v1/users/me',
+  ])('keeps %s, which carries no key', (path) => {
+    expect(redactSensitiveString(path)).toBe(path);
   });
 
   it('preserves non-sensitive scalar values and array structure', () => {
@@ -257,6 +302,17 @@ describe('redactTokenShapes', () => {
       ),
     ).toBe(
       `bot ${REDACTED_VALUE}, ${REDACTED_VALUE}, ${REDACTED_VALUE}, Bearer ${REDACTED_VALUE}`,
+    );
+  });
+
+  it('hides the address of a workflow webhook, in a URL or on its own', () => {
+    const webhookId = `${'wh_'}${'Ab3-_xYz'.repeat(3).slice(0, 22)}`;
+
+    expect(
+      redactTokenShapes(`/v1/webhooks/${webhookId}?a=1 and ${webhookId}`),
+    ).toBe(`/v1/webhooks/wh_${REDACTED_VALUE}?a=1 and wh_${REDACTED_VALUE}`);
+    expect(redactTokenShapes('column wh_retry_count')).toBe(
+      'column wh_retry_count',
     );
   });
 

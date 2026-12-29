@@ -6,7 +6,10 @@ import {
   type BrandRemixRunConfig,
   brandRemixRunConfigSchema,
 } from '@genfeedai/contracts/api-types/contracts/brand-remix-run.contract';
-import { sourcePostVariationCredits } from '@genfeedai/contracts/constants';
+import {
+  MODEL_KEYS,
+  sourcePostVariationCredits,
+} from '@genfeedai/contracts/constants';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const instant = '2026-09-24T12:00:00.000Z';
@@ -89,7 +92,12 @@ describe('BrandRemixGenerationService exact quotes', () => {
   };
   const runs = { get: vi.fn(), start: vi.fn() };
   const imageCredits = { quoteCredits: vi.fn() };
-  const models = { validateModelForOrg: vi.fn() };
+  const models = {
+    listCallableGenerationModels: vi.fn(),
+    validateModelForOrg: vi.fn(),
+  };
+  const mediaTaskModel = { savedDefault: vi.fn() };
+  const router = { selectModel: vi.fn() };
   const prisma = {
     ingredient: { findMany: vi.fn() },
     asset: { findMany: vi.fn() },
@@ -147,6 +155,13 @@ describe('BrandRemixGenerationService exact quotes', () => {
       isActive: true,
       isDeleted: false,
     });
+    models.listCallableGenerationModels.mockResolvedValue(
+      ['crun/image', 'image-model', 'saved-model', 'routed-model'].map(
+        (key) => ({ key, label: key, type: 'image' }),
+      ),
+    );
+    mediaTaskModel.savedDefault.mockResolvedValue(undefined);
+    router.selectModel.mockResolvedValue({ selectedModel: 'routed-model' });
     runs.get.mockImplementation(async () => ({ ...config, id: 'run-1' }));
     runs.start.mockResolvedValue({ id: 'run-1', phase: 'generating' });
     prisma.ingredient.findMany.mockResolvedValue([]);
@@ -160,6 +175,8 @@ describe('BrandRemixGenerationService exact quotes', () => {
       models as never,
       prisma as never,
       textTaskModel,
+      mediaTaskModel as never,
+      router as never,
       runtime,
     );
   });
@@ -241,7 +258,93 @@ describe('BrandRemixGenerationService exact quotes', () => {
     expect(runs.start.mock.calls[0]?.[3].creditsConfig.isByokBypass).toBe(true);
   });
 
-  it.each(['missing model', 'retired successor', 'wrong category', 'inactive'])(
+  describe('when no image model is named', () => {
+    const image = { category: ModelCategory.IMAGE, isActive: true };
+    const quoteWithoutModel = () =>
+      service.quote('org-1', 'run-1', user as never, { expectedRevision: 1 });
+
+    beforeEach(() => {
+      models.validateModelForOrg.mockImplementation(async (key: string) => ({
+        ...image,
+        key,
+      }));
+      // Like the real services: nothing outside the eligible set comes back.
+      mediaTaskModel.savedDefault.mockImplementation(
+        async (_task, scope: { eligibleModelKeys: string[] }) =>
+          scope.eligibleModelKeys.find((key) => key === saved),
+      );
+      router.selectModel.mockImplementation(
+        async (options: { eligibleModelKeys: string[] }) => ({
+          selectedModel: options.eligibleModelKeys.at(-1),
+        }),
+      );
+      saved = undefined;
+    });
+    let saved: string | undefined;
+
+    it('quotes the saved default', async () => {
+      saved = 'saved-model';
+      await quoteWithoutModel();
+      expect(config.generationQuote?.model).toBe('saved-model');
+    });
+
+    it('lets the router choose when nothing is saved', async () => {
+      await quoteWithoutModel();
+      expect(config.generationQuote?.model).toBe('routed-model');
+    });
+
+    it('passes over a saved default that cannot run a remix quote', async () => {
+      saved = 'crun/image';
+      await quoteWithoutModel();
+      expect(config.generationQuote?.model).toBe('routed-model');
+    });
+
+    it('runs the quoted model after the saved default changes', async () => {
+      saved = 'saved-model';
+      await quoteWithoutModel();
+      saved = 'image-model';
+      await execute();
+      expect(runs.start.mock.calls[0]?.[3].creditsConfig.modelKey).toBe(
+        'saved-model',
+      );
+    });
+
+    it('stops with a reason when no enabled model can run it', async () => {
+      models.listCallableGenerationModels.mockResolvedValue([
+        { key: 'crun/image', label: 'crun', type: 'image' },
+      ]);
+      await expect(quoteWithoutModel()).rejects.toThrow(
+        'No enabled image model can make this remix.',
+      );
+      expect(persistence.compareAndSwapExactConfig).not.toHaveBeenCalled();
+    });
+
+    it('leaves out models that cannot take the reference images', async () => {
+      config.draft.references = ['ref-1', 'ref-2'].map((assetId) => ({
+        assetId,
+        role: 'product',
+        source: 'explicit',
+      }));
+      prisma.ingredient.findMany.mockResolvedValue(
+        ['ref-1', 'ref-2'].map((id) => ({
+          id,
+          status: 'GENERATED',
+          updatedAt: new Date(instant),
+        })),
+      );
+      models.listCallableGenerationModels.mockResolvedValue(
+        [MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_PRO, 'image-model'].map(
+          (key) => ({ key, label: key, type: 'image' }),
+        ),
+      );
+      await quoteWithoutModel();
+      expect(config.generationQuote?.model).toBe(
+        MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_PRO,
+      );
+    });
+  });
+
+  it.each(['retired successor', 'wrong category', 'inactive'])(
     'rejects %s without saving or dispatching',
     async (failure) => {
       if (failure === 'retired successor')
@@ -265,7 +368,7 @@ describe('BrandRemixGenerationService exact quotes', () => {
       await expect(
         service.quote('org-1', 'run-1', user as never, {
           expectedRevision: 1,
-          ...(failure === 'missing model' ? {} : { model: 'image-model' }),
+          model: 'image-model',
         }),
       ).rejects.toThrow();
       expect(persistence.compareAndSwapExactConfig).not.toHaveBeenCalled();

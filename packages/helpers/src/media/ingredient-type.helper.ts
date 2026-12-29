@@ -152,6 +152,7 @@ export function getIngredientExtension(ingredient: IIngredient): string {
   return 'bin';
 }
 
+/** The asset's own name, or an empty string: callers supply the untitled copy. */
 export function getIngredientDisplayLabel(
   ingredient: IIngredient | null | undefined,
 ): string {
@@ -160,5 +161,5 @@ export function getIngredientDisplayLabel(
   }
 
   const metadata = ingredient.metadata as IMetadata | undefined;
-  return ingredient.metadataLabel ?? metadata?.label ?? ingredient.id;
+  return ingredient.metadataLabel?.trim() || metadata?.label?.trim() || '';
 }

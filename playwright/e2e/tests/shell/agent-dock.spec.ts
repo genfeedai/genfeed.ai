@@ -7,13 +7,13 @@ import {
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { expectNoErrorOverlay } from '../../utils/route-assertions';
+import { openSidePanelTab, sidePanelToggle } from '../../utils/side-panel';
 
 /**
- * Product-page agent chrome is the Agent tab of the right-hand side panel. The
- * panel sits beside the page, under the one top bar; the topbar toggle and
- * ⌘J / Ctrl+J open and close it. `/agent` is the conversation itself, so the
- * panel closes and the topbar toggle is hidden there. The panel stays a side
- * panel down to `md`; only on phones is the agent a bottom sheet.
+ * On product pages the agent is the Chat tab of the side panel. The panel is a
+ * full-height column beside the page; ⌘J / Ctrl+J opens Chat in it and closes
+ * it again. `/agent` is the conversation itself, so the panel does not offer
+ * Chat there. The panel stays a column down to `md`; on phones it is a drawer.
  *
  * @module agent-dock.spec
  */
@@ -22,9 +22,7 @@ async function openLibrary(page: Page): Promise<void> {
   await page.goto(brandPath(APP_ROUTES.LIBRARY.IMAGES), {
     waitUntil: 'domcontentloaded',
   });
-  await expect(page.getByTestId('topbar-agent-dock-toggle')).toBeVisible();
-  // The topbar renders before the lazy shell registers the dock shortcuts.
-  await expect(page.getByTestId('topbar-agent-dock-toggle')).toBeEnabled();
+  await expect(sidePanelToggle(page)).toBeEnabled();
 }
 
 test.describe('Agent dock', () => {
@@ -46,34 +44,28 @@ test.describe('Agent dock', () => {
       await page.addInitScript(() => window.localStorage.clear());
       await openLibrary(page);
 
-      const dock = page.getByRole('region', { name: 'Agent' });
-      const toggle = page.getByTestId('topbar-agent-dock-toggle');
+      const dock = page.getByRole('tabpanel', { name: 'Chat' });
+      const toggle = sidePanelToggle(page);
       await expect(dock).toHaveCount(0);
-      await expect(toggle).toHaveAccessibleName('Open agent');
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
 
       await page.keyboard.press(shortcut);
 
       await expect(dock).toBeVisible();
-      await expect(toggle).toHaveAccessibleName('Close agent');
       await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-      await expect(page.getByTestId('workspace-panel-title')).toHaveText(
-        'Chat',
-      );
       // The conversation and its composer render in the panel. (The mocked
       // agent stream is offline in E2E, so the composer is disabled and cannot
       // take focus; the unit tests cover focusing it.)
       await expect(
         dock.getByRole('textbox', { name: 'Conversation prompt' }),
       ).toBeVisible();
-      // The panel shares the shell's one panel with the page: it sits beside
-      // the page, starts with the page header and ends with the canvas, and
-      // the top bar spans above both.
+      // The panel is a column of its own beside the page: it starts at the top
+      // of the window, level with the top bar, and ends with the canvas.
       const canvas = page.getByRole('region', {
         name: 'Primary workspace canvas',
       });
-      const [canvasBox, headerBox, panelBox, topbarBox] = await Promise.all([
+      const [canvasBox, panelBox, topbarBox] = await Promise.all([
         canvas.boundingBox(),
-        page.getByTestId('page-header').boundingBox(),
         page.locator('#workspace-context-inspector').boundingBox(),
         page.getByTestId('app-topbar-shell').boundingBox(),
       ]);
@@ -81,7 +73,7 @@ test.describe('Agent dock', () => {
         (canvasBox?.x ?? 0) + (canvasBox?.width ?? 0) - 1,
       );
       expect(
-        Math.abs((panelBox?.y ?? 0) - (headerBox?.y ?? 0)),
+        Math.abs((panelBox?.y ?? 0) - (topbarBox?.y ?? 0)),
       ).toBeLessThanOrEqual(1);
       expect(
         Math.abs(
@@ -90,16 +82,11 @@ test.describe('Agent dock', () => {
             ((canvasBox?.y ?? 0) + (canvasBox?.height ?? 0)),
         ),
       ).toBeLessThanOrEqual(1);
-      expect(
-        (topbarBox?.y ?? 0) + (topbarBox?.height ?? 0),
-      ).toBeLessThanOrEqual((panelBox?.y ?? 0) + 1);
-      expect(
-        (topbarBox?.x ?? 0) + (topbarBox?.width ?? 0),
-      ).toBeGreaterThanOrEqual((panelBox?.x ?? 0) + (panelBox?.width ?? 0) - 1);
+      expect((panelBox?.x ?? 0) + (panelBox?.width ?? 0)).toBe(1440);
 
       await page.keyboard.press(shortcut);
       await expect(dock).toHaveCount(0);
-      await expect(toggle).toHaveAccessibleName('Open agent');
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
       await expectNoErrorOverlay(page);
     });
   }
@@ -109,14 +96,14 @@ test.describe('Agent dock', () => {
   }) => {
     await page.setViewportSize({ height: 900, width: 1440 });
     await openLibrary(page);
-    const dock = page.getByRole('region', { name: 'Agent' });
-    const toggle = page.getByTestId('topbar-agent-dock-toggle');
+    const dock = page.getByRole('tabpanel', { name: 'Chat' });
+    const toggle = sidePanelToggle(page);
     await page.keyboard.press('Meta+j');
     await expect(dock).toBeVisible();
 
     await page.reload({ waitUntil: 'domcontentloaded' });
 
-    await expect(toggle).toBeEnabled();
+    await expect(sidePanelToggle(page)).toBeEnabled();
     await expect(dock).toBeVisible();
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
 
@@ -124,28 +111,31 @@ test.describe('Agent dock', () => {
     await expect(dock).toHaveCount(0);
     await page.reload({ waitUntil: 'domcontentloaded' });
 
-    await expect(toggle).toBeEnabled();
+    await expect(sidePanelToggle(page)).toBeEnabled();
     await expect(dock).toHaveCount(0);
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await expectNoErrorOverlay(page);
   });
 
-  test('hands off to the full conversation and closes on /agent', async ({
+  test('hands off to the full conversation and leaves the panel on /agent', async ({
     authenticatedPage: page,
   }) => {
     await page.setViewportSize({ height: 900, width: 1440 });
     await openLibrary(page);
-    await page.getByTestId('topbar-agent-dock-toggle').click();
+    await openSidePanelTab(page, 'Chat');
 
-    const dock = page.getByRole('region', { name: 'Agent' });
-    await page.getByTestId('workspace-panel-full-page').click();
+    const dock = page.getByTestId('agent-dock');
+    await expect(dock).toBeVisible();
+    await page.getByTestId('side-panel-chat-full-page').click();
 
     await expect(page).toHaveURL(/\/agent(\/|$)/);
+    // Wait for the page itself: before it renders, no dock proves nothing.
+    await expect(page.getByTestId('agent-conversation-page')).toBeVisible();
     await expect(dock).toHaveCount(0);
-    await expect(page.getByTestId('topbar-agent-dock-toggle')).toHaveCount(0);
-
-    await openLibrary(page);
-    await expect(dock).toHaveCount(0);
+    await expect(sidePanelToggle(page)).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
   });
 
   test('stays a side panel at a narrow desktop width', async ({
@@ -154,11 +144,13 @@ test.describe('Agent dock', () => {
     await page.setViewportSize({ height: 900, width: 1024 });
     await openLibrary(page);
 
-    await page.getByTestId('topbar-agent-dock-toggle').click();
+    await openSidePanelTab(page, 'Chat');
 
-    const dock = page.getByRole('region', { name: 'Agent' });
+    const dock = page.getByRole('tabpanel', { name: 'Chat' });
     await expect(dock).toBeVisible();
-    await expect(page.getByRole('dialog', { name: 'Agent' })).toHaveCount(0);
+    await expect(page.getByRole('dialog', { name: 'Side Panel' })).toHaveCount(
+      0,
+    );
     const panel = page.locator('#workspace-context-inspector');
     await expect(panel).toBeVisible();
     const box = await panel.boundingBox();
@@ -166,19 +158,15 @@ test.describe('Agent dock', () => {
     await expectNoErrorOverlay(page);
   });
 
-  test('opens as a bottom sheet on mobile', async ({
-    authenticatedPage: page,
-  }) => {
+  test('opens in the drawer on mobile', async ({ authenticatedPage: page }) => {
     await page.setViewportSize({ height: 844, width: 390 });
     await openLibrary(page);
 
-    await page.getByTestId('topbar-agent-dock-toggle').click();
+    await openSidePanelTab(page, 'Chat');
 
-    const sheet = page.getByRole('dialog', { name: 'Agent' });
+    const sheet = page.getByRole('dialog', { name: 'Side Panel' });
     await expect(sheet).toBeVisible();
-    await expect(sheet.getByTestId('workspace-panel-header')).toHaveCount(1);
-    // No close control in the sheet: Escape (or a tap outside) dismisses it.
-    await expect(sheet.getByTestId('workspace-panel-close')).toHaveCount(0);
+    await expect(sheet.getByRole('tab', { name: 'Chat' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(sheet).toHaveCount(0);
   });

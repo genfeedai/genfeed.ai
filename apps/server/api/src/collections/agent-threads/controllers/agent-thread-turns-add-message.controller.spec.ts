@@ -51,6 +51,8 @@ function buildController(accessLevel: AgentThreadAccessLevel) {
     {} as UsersService,
     createMockLogger(),
     {} as never,
+    {} as never,
+    {} as never,
   );
 }
 

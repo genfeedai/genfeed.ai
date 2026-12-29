@@ -7,6 +7,7 @@ describe('pickAgentThreadMetadata', () => {
       pickAgentThreadMetadata({
         isPinned: true,
         memoryEntryIds: ['m1'],
+        modelChoices: { image: { choiceId: 'hd', modelKey: '' } },
         requestedModel: 'model',
         runtimeKey: 'claude-code',
         systemPrompt: 'Be brief',
@@ -15,6 +16,7 @@ describe('pickAgentThreadMetadata', () => {
     ).toEqual({
       isPinned: true,
       memoryEntryIds: ['m1'],
+      modelChoices: { image: { choiceId: 'hd', modelKey: '' } },
       requestedModel: 'model',
       runtimeKey: 'claude-code',
       systemPrompt: 'Be brief',

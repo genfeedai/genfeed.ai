@@ -45,6 +45,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { MODEL_KEYS } from '@genfeedai/contracts/constants/model-keys.constant';
 
 const ENV_ASSIGNMENT_PATTERN = /^\s*([A-Z0-9_]+)\s*=\s*(.*)$/;
 const EDGE_QUOTES_PATTERN = /^["']|["']$/g;
@@ -67,7 +68,7 @@ const logger = {
  * the current version, and these clips are regenerated deliberately, never on a
  * schedule that a stale pin would silently break.
  */
-const MODEL = 'bytedance/seedance-2.5';
+const MODEL = MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDANCE_2_5;
 
 /**
  * Shared tail of every prompt. The overlay and the card chrome do the talking,

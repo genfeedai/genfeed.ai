@@ -18,6 +18,7 @@ describe('X activity webhook Messages admission', () => {
   const prisma = { credential: { findFirst: vi.fn() } };
   const processor = { enqueue: vi.fn() };
   const access = { canStartWork: vi.fn() };
+  const xMentions = { recordDelivery: vi.fn() };
   let service: XActivityWebhookService;
 
   beforeEach(() => {
@@ -36,6 +37,7 @@ describe('X activity webhook Messages admission', () => {
       prisma as never,
       processor as never,
       access as never,
+      xMentions as never,
     );
   });
 
@@ -76,6 +78,73 @@ describe('X activity webhook Messages admission', () => {
         source: 'xaa',
       }),
     );
+  });
+
+  it('counts a delivered mention and never queues it as a reply', async () => {
+    await expect(
+      service.handleEventPayload({
+        ...PAYLOAD,
+        data: { event_type: 'post.mention.create', payload: { id: '1' } },
+      }),
+    ).resolves.toEqual({ enqueued: 0, ignored: 1, mode: 'live' });
+    expect(xMentions.recordDelivery).toHaveBeenCalledOnce();
+    expect(processor.enqueue).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { enqueued: 1, ignored: 0, isStarted: true },
+    { enqueued: 0, ignored: 1, isStarted: false },
+  ])(
+    'reports whether a mention started work: $isStarted',
+    async ({ isStarted, ...counts }) => {
+      const mention = { data: { event_type: 'post.mention.create' } };
+      const handler = vi.fn().mockResolvedValue(isStarted);
+      xMentions.recordDelivery.mockResolvedValue(true);
+      service.bindMentionHandler(handler);
+      await expect(service.handleEventPayload(mention)).resolves.toEqual({
+        ...counts,
+        mode: 'live',
+      });
+      expect(handler).toHaveBeenCalledExactlyOnceWith(mention);
+    },
+  );
+
+  it('starts nothing for a mention over the monthly limit', async () => {
+    const handler = vi.fn().mockResolvedValue(true);
+    xMentions.recordDelivery.mockResolvedValue(false);
+    service.bindMentionHandler(handler);
+    await expect(
+      service.handleEventPayload({
+        data: { event_type: 'post.mention.create' },
+      }),
+    ).resolves.toEqual({ enqueued: 0, ignored: 1, mode: 'live' });
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('fails the delivery when the mention could not be handled', async () => {
+    const error = new Error('Database unavailable');
+    xMentions.recordDelivery.mockResolvedValue(true);
+    service.bindMentionHandler(() => Promise.reject(error));
+    await expect(
+      service.handleEventPayload({
+        data: { event_type: 'post.mention.create' },
+      }),
+    ).rejects.toBe(error);
+  });
+
+  it('does not count a reply delivery as a mention', async () => {
+    await service.handleEventPayload(PAYLOAD);
+    expect(xMentions.recordDelivery).not.toHaveBeenCalled();
+  });
+
+  it('fails the delivery when the mention could not be counted', async () => {
+    const error = new Error('Database unavailable');
+    xMentions.recordDelivery.mockRejectedValue(error);
+    await expect(
+      service.handleEventPayload({
+        data: { event_type: 'post.mention.create' },
+      }),
+    ).rejects.toBe(error);
   });
 
   it('rechecks access between candidates and ignores later work after revocation', async () => {
@@ -173,5 +242,39 @@ describe('X activity webhook Messages admission', () => {
         mode: 'disabled',
       });
     });
+  });
+});
+
+describe('X activity webhook challenge handshake', () => {
+  const secret = 'consumer-secret';
+  const config = {
+    get: (key: string) =>
+      key === 'X_ACTIVITY_WEBHOOK_ENABLED' ? 'true' : secret,
+  };
+  const service = new XActivityWebhookService(
+    config as never,
+    { log: vi.fn(), warn: vi.fn() } as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+  );
+
+  it('signs the challenge token X sends', () => {
+    const token = Buffer.from('fake challenge ?>~ token').toString('base64');
+
+    expect(service.handleCrcChallenge(token)).toEqual({
+      response_token: `sha256=${createHmac('sha256', secret)
+        .update(token)
+        .digest('base64')}`,
+    });
+  });
+
+  it('signs challenge tokens only, never an event body', () => {
+    const event = JSON.stringify(PAYLOAD);
+
+    expect(() => service.handleCrcChallenge(event)).toThrow(
+      'crc_token is not a challenge token',
+    );
   });
 });

@@ -57,7 +57,6 @@ export class TurboRewriteCreditsGuard implements CanActivate {
     };
     const result = await this.creditsGuard.admit(admission, {
       description: 'Turbo rewrite (text model)',
-      isBodyModelIgnored: true,
       isReservationDeferred: true,
       modelKey,
       source: ActivitySource.POST_ENHANCEMENT,

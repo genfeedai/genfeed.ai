@@ -1,4 +1,9 @@
 import { isDeepStrictEqual } from 'node:util';
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { StoryboardRunStoreService } from '@api/collections/content-runs/services/storyboard-run-store.service';
 import type { StoryboardNativeRunConfig } from '@genfeedai/contracts/api-types/contracts/storyboard-run.contract';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -216,5 +221,46 @@ describe('Storyboard compare-and-swap storage', () => {
       }),
     ).rejects.toThrow('another run');
     expect(row.config).toEqual(config);
+  });
+
+  describe('a storyboard remixed from YouTube', () => {
+    const youtubeConfig = {
+      ...config,
+      sourceSnapshot: {
+        capturedAt: '2026-09-30T12:00:00.000Z',
+        evidence: [],
+        metrics: {},
+        pattern: {},
+        platform: 'youtube',
+        selector: { kind: 'source_post', sourcePostId: 'source-post-1' },
+        sourceId: 'source-post-1',
+        title: 'Source video',
+      },
+    };
+
+    it.each(OUTSIDE_CALLERS)('is refused to %s', (_caller, origin) =>
+      runWithActionOrigin(origin, async () => {
+        const { store } = setup(youtubeConfig);
+
+        await expect(
+          store.read('org-1', 'brand-1', 'run-1'),
+        ).rejects.toMatchObject({
+          response: { code: 'youtube_app_only' },
+          status: 403,
+        });
+      }),
+    );
+
+    it.each(IN_APP_CALLERS)('opens for %s', (_caller, origin) =>
+      runWithActionOrigin(origin, async () => {
+        const { store } = setup(youtubeConfig);
+
+        await expect(
+          store.read('org-1', 'brand-1', 'run-1'),
+        ).resolves.toMatchObject({
+          config: { sourceSnapshot: { platform: 'youtube' } },
+        });
+      }),
+    );
   });
 });

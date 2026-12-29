@@ -8,6 +8,7 @@ import { MetadataService } from '@api/collections/metadata/services/metadata.ser
 import { PromptEntity } from '@api/collections/prompts/entities/prompt.entity';
 import { PromptsService } from '@api/collections/prompts/services/prompts.service';
 import type { RequestWithSelectedModel } from '@api/helpers/guards/models/request-with-selected-model.interface';
+import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import { WebSocketPaths } from '@api/helpers/utils/websocket/websocket.util';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
@@ -16,6 +17,7 @@ import { resolveIngredientProcessingUrl } from '@api/services/media-urls/process
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
 import { FailedGenerationService } from '@api/shared/services/failed-generation/failed-generation.service';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import { PopulatePatterns } from '@api/shared/utils/populate/populate.util';
 import {
@@ -50,6 +52,7 @@ const LEGACY_CONTROLLER_NAME = 'ImagesTransformationsController';
 @Injectable()
 export class ImageReframeService {
   constructor(
+    private readonly generationKinds: GenerationKindAccessService,
     private readonly activityRecorder: ActivityRecorderService,
     private readonly configService: ConfigService,
     private readonly failedGenerationService: FailedGenerationService,
@@ -90,6 +93,10 @@ export class ImageReframeService {
   ): Promise<IngredientDocument> {
     let url = `${LEGACY_CONTROLLER_NAME} reframeImage`;
     this.loggerService.log(url, { body: createImageDto, params: { imageId } });
+    await this.generationKinds.assertGenerationKindAllowed(
+      user.organizationId,
+      'image',
+    );
 
     const parent = await this.imagesService.findOne(
       {
@@ -98,6 +105,7 @@ export class ImageReframeService {
         isDeleted: false,
         category: IngredientCategory.IMAGE,
         userId: user.userId ?? user.id,
+        ...brandRestrictionWhere(user),
       },
       [PopulatePatterns.metadataFull],
     );

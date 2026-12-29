@@ -13,7 +13,6 @@ import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.d
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
-import { PinterestCreatePinDto } from '@api/services/integrations/pinterest/dto/pinterest-create-pin.dto';
 import { PinterestService } from '@api/services/integrations/pinterest/services/pinterest.service';
 import { ApiKeyScope, CredentialPlatform } from '@genfeedai/contracts';
 import {
@@ -24,12 +23,9 @@ import { LoggerService } from '@libs/logger/logger.service';
 import {
   Body,
   Controller,
-  Get,
   HttpException,
   HttpStatus,
-  Param,
   Post,
-  Query,
   Req,
 } from '@nestjs/common';
 import type { Request } from 'express';
@@ -145,40 +141,5 @@ export class PinterestController {
     );
 
     return serializeSingle(request, CredentialSerializer, updatedCredential);
-  }
-
-  @Post('pins')
-  @RequiredScopes(ApiKeyScope.ADMIN)
-  async createPin(@Body() body: PinterestCreatePinDto) {
-    this.loggerService.log('Pinterest create pin');
-    const id = await this.pinterestService.createPin(
-      body.accessToken,
-      body.boardId,
-      body.imageUrl,
-      body.title,
-      body.description,
-      body.link,
-    );
-    return { data: { id } };
-  }
-
-  @Get('pins/:id/analytics')
-  async pinAnalytics(
-    @Query('accessToken') accessToken: string,
-    @Param('id') id: string,
-  ) {
-    this.loggerService.log('Pinterest pin analytics');
-    const data = await this.pinterestService.getPinAnalytics(accessToken, id);
-    return { data };
-  }
-
-  @Get('search')
-  async search(
-    @Query('accessToken') accessToken: string,
-    @Query('query') query: string,
-  ) {
-    this.loggerService.log('Pinterest search');
-    const data = await this.pinterestService.searchPins(accessToken, query);
-    return { data };
   }
 }

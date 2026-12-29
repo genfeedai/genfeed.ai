@@ -6,7 +6,9 @@ import {
   resolveOrganizationModulePresentationAccess,
 } from '@genfeedai/contracts/constants';
 import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
+import { useSettingsHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { useMountedRef } from '@hooks/utils/use-mounted-ref/use-mounted-ref';
+import BuyerOnly from '@ui/billing/buyer-only/BuyerOnly';
 import { Button } from '@ui/primitives/button';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -29,6 +31,7 @@ function OrganizationModulePreferenceBody({
   const { organizationId, settings, settingsLoading, refreshSettings } =
     useBrand();
   const { orgHref } = useOrgUrl();
+  const settingsHref = useSettingsHref();
   const t = useTranslations('common.settings.organizationModules');
   const { flags: platformFlags } = useFeatureFlagContext();
   const access = resolveOrganizationModulePresentationAccess(
@@ -101,16 +104,18 @@ function OrganizationModulePreferenceBody({
         >
           {t('retry')}
         </Button>
-      ) : isUnreleased ? null : (
+      ) : isUnreleased ? null : isSubscriptionRequired ? (
+        <BuyerOnly>
+          <Button asChild>
+            <Link href={settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}>
+              {t('manageSubscription')}
+            </Link>
+          </Button>
+        </BuyerOnly>
+      ) : (
         <Button asChild>
-          <Link
-            href={orgHref(
-              isSubscriptionRequired
-                ? APP_ROUTES.SETTINGS.SUBSCRIPTION
-                : APP_ROUTES.SETTINGS.GENERAL,
-            )}
-          >
-            {t(isSubscriptionRequired ? 'manageSubscription' : 'manageModules')}
+          <Link href={orgHref(APP_ROUTES.APPS.ORGANIZATION)}>
+            {t('manageModules')}
           </Link>
         </Button>
       )}

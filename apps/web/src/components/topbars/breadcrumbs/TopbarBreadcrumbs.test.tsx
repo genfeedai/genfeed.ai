@@ -40,10 +40,9 @@ vi.mock('@genfeedai/contexts/ui/sidebar-navigation-context', () => ({
   }),
 }));
 
-vi.mock('@genfeedai/hooks/navigation/use-org-url', () => ({
-  useOrgUrl: () => ({
-    href: (path: string) => `/acme/moonrise${path}`,
-  }),
+// The scope rule has its own test; the marker proves the crumbs go through it.
+vi.mock('@genfeedai/hooks/navigation/use-crumb-href', () => ({
+  useCrumbHref: () => (path: string) => `/acme/moonrise${path}`,
 }));
 
 describe('TopbarBreadcrumbs', () => {
@@ -56,10 +55,42 @@ describe('TopbarBreadcrumbs', () => {
     };
   });
 
+  it('keeps the complete title accessible when the visible text is shortened', () => {
+    const title = 'Winter collection launch for the new year';
+    mockNavigationState.breadcrumbPageLabel = title;
+    mockNavigationState.breadcrumbParentLabel = title;
+    mockNavigationState.breadcrumbParentHref = '/campaigns/one';
+    render(<TopbarBreadcrumbs />);
+    expect(screen.getByRole('link', { name: title })).toHaveAttribute(
+      'href',
+      '/acme/moonrise/campaigns/one',
+    );
+    expect(screen.getAllByText('Winter collection launch …')).toHaveLength(2);
+    expect(screen.getByText(title)).toHaveClass('sr-only');
+    expect(screen.getByText(title).parentElement).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  });
+
   it('returns null when there is no breadcrumb state', () => {
     const { container } = render(<TopbarBreadcrumbs />);
 
     expect(container.firstChild).toBeNull();
+  });
+
+  it('names a single-page section once, as the current page', () => {
+    mockNavigationState = {
+      activeGroupId: 'Messages',
+      activePageLabel: 'Messages',
+      breadcrumbRootHref: '/messages',
+      exitNestedGroup: mockExitNestedGroup,
+    };
+
+    render(<TopbarBreadcrumbs />);
+
+    expect(screen.getByRole('navigation').textContent).toBe('Messages');
+    expect(screen.queryByRole('link')).toBeNull();
   });
 
   it('renders group and page without a leading slash', () => {
@@ -145,25 +176,6 @@ describe('TopbarBreadcrumbs', () => {
     expect(screen.getByRole('link', { name: 'Runs' })).toHaveAttribute(
       'href',
       '/acme/moonrise/automation/runs',
-    );
-  });
-
-  it('links an admin parent outside any organization or brand', () => {
-    mockNavigationState = {
-      activeGroupId: 'Admin',
-      activePageLabel: 'Models',
-      breadcrumbPageLabel: 'Model Details',
-      breadcrumbParentHref: '/admin/automation/models',
-      breadcrumbParentLabel: 'Models',
-      breadcrumbRootLabel: 'Admin',
-      exitNestedGroup: mockExitNestedGroup,
-    };
-
-    render(<TopbarBreadcrumbs rootLabel="Admin" />);
-
-    expect(screen.getByRole('link', { name: 'Models' })).toHaveAttribute(
-      'href',
-      '/admin/automation/models',
     );
   });
 

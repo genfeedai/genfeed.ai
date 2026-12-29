@@ -3,7 +3,7 @@
 import type { PromptBarSuggestionItem } from '@genfeedai/props/prompt-bars/prompt-bar-suggestion-item.props';
 import CreativeAppStarterCards from '@ui/layout/creative-app-starter-cards/CreativeAppStarterCards';
 import { InlineMessage } from '@ui/primitives/inline-message';
-import { Sparkles } from 'lucide-react';
+import { Clapperboard } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ReactElement } from 'react';
 import type { StoryboardStarterCardsProps } from '@/features/studio/props/storyboard-presets.props';
@@ -48,7 +48,7 @@ export default function StoryboardStarterCards({
           seconds: storyboardProposalRuntime(proposal),
           shots: proposal.shots.length,
         })} · ${proposal.why}`,
-        icon: <Sparkles />,
+        icon: <Clapperboard />,
         id: String(index),
         label: proposal.title,
         prompt: proposal.brief,

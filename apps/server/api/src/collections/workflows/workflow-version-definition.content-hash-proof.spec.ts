@@ -80,9 +80,6 @@ function expectSameHash(label: string, input: WorkflowDefinitionInput): void {
  */
 const EXPECTED_SYSTEM_WORKFLOW_IDS: readonly string[] = [
   'admin.announcement.broadcast',
-  'ads.bulk-upload',
-  'ads.bulk-upload.create-ad-item',
-  'ads.bulk-upload.upload-media-item',
   'ads.google.sync-credential',
   'ads.meta.sync-credential',
   'ads.tiktok.sync-credential',
@@ -101,6 +98,7 @@ const EXPECTED_SYSTEM_WORKFLOW_IDS: readonly string[] = [
   'agent.autopilot.strategy',
   'agent.thread.input-response',
   'agent.thread.ui-action',
+  'agent.tool.ad_versions',
   'agent.tool.add_first_comment',
   'agent.tool.add_thread_posts',
   'agent.tool.ai_action',
@@ -253,6 +251,7 @@ const EXPECTED_SYSTEM_WORKFLOW_IDS: readonly string[] = [
   'agent.tool.skip_brand_interview_question',
   'agent.tool.spawn_content_agent',
   'agent.tool.star_asset',
+  'agent.tool.start_ad_versions',
   'agent.tool.start_brand_interview',
   'agent.tool.start_clip_analysis',
   'agent.tool.start_editor_render',
@@ -405,6 +404,7 @@ const EXPECTED_SYSTEM_WORKFLOW_IDS: readonly string[] = [
   'patterns.persist-candidate',
   'playground.video.extend.fabricated',
   'playground.video.extend.native',
+  'public-tool-upload.register',
   'public-youtube-clipper.create',
   'public-youtube-clipper.preview',
   'public-youtube-clipper.read',
@@ -477,7 +477,6 @@ const EXPECTED_SYSTEM_WORKFLOW_IDS: readonly string[] = [
   'workspace.task.execute-agent',
   'workspace.task.execute-agent-execution',
   'workspace.task.execute-facecam',
-  'youtube-source-to-library',
   'youtube-to-long-form-text',
   'youtube.comments.sweep',
   'youtube.status.reconcile',
@@ -493,8 +492,6 @@ const NON_CONTRIBUTING_REGISTERING_FILES: readonly string[] = [
   'collections/workflows/services/youtube-long-form-workflow.definitions.ts',
   // Declares registerWorkflow itself.
   'collections/workflows/system-workflow-runner.service.ts',
-  // Definitions come from Telegram recipe files loaded at runtime.
-  'services/telegram-bot/telegram-bot.service.ts',
   // The discovery helper's own source.
   'shared/testing/system-workflow-definition-discovery.ts',
 ];

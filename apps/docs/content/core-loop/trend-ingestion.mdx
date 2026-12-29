@@ -56,6 +56,7 @@ flowchart LR
 - When a trend expires or is refreshed by hand, it is marked historical, never deleted, so analysis can still look back.
 - Trends also feed the reference corpus that creation draws on, and the trend cache is cleared after each fetch so readers see the new result.
 - Provider coverage differs by platform: public fetchers cover TikTok, Instagram, YouTube, Reddit, and Pinterest, X has its own discovery path, and LinkedIn has its own. Not every platform has native API access in open source.
+- YouTube trends are available only in the Genfeed app. MCP, API key and other outside callers get the other platforms.
 
 ## Refresh evidence and ingestion health
 

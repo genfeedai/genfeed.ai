@@ -1,17 +1,17 @@
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import { runWithWideEvent } from './wide-event.context';
 import type { WideEventServiceIdentity } from './wide-event.interface';
-import {
-  finishWideEvent,
-  startWideEvent,
-  type WideEventSink,
-} from './wide-event.lifecycle';
+import { finishWideEvent, startWideEvent } from './wide-event.lifecycle';
 import { deriveSecurityEvent } from './wide-event.security';
 import {
   readHeader,
   resolveRequestId,
   resolveTraceContext,
 } from './wide-event.trace';
+import {
+  createWebhookRejectionMonitor,
+  type WideEventHttpSink,
+} from './wide-event.webhook-rejection';
 
 /** Health probes fire every few seconds and carry no business context. */
 const HEALTH_PATH_PATTERN = /^\/(?:v\d+\/)?health(?:\/|$)/;
@@ -21,7 +21,7 @@ const CLIENT_CLOSED_REQUEST = 499;
 
 export interface WideEventMiddlewareOptions {
   identity: WideEventServiceIdentity;
-  sink: WideEventSink;
+  sink: WideEventHttpSink;
   /** Business context that only the app knows (authenticated user, org, brand). */
   describeRequest?: (request: Request) => Record<string, unknown>;
   /** Strips secrets that ride in paths (for example tracking tokens). */
@@ -59,6 +59,7 @@ export function createWideEventMiddleware(
     redactPath = (path) => path,
     classifySecurityEvent,
   } = options;
+  const monitorWebhookRejection = createWebhookRejectionMonitor(sink);
 
   return (request: Request, response: Response, next: NextFunction): void => {
     if (HEALTH_PATH_PATTERN.test(request.path)) {
@@ -107,11 +108,21 @@ export function createWideEventMiddleware(
           securityEvent = deriveSecurityEvent(statusCode);
         }
       }
+      const route = readRoute(request) ?? started.event.route;
+      const finalSecurityEvent = started.event.security_event ?? securityEvent;
+      if (typeof finalSecurityEvent === 'string') {
+        try {
+          // Ahead of finishWideEvent, whose log budget can drop the event.
+          monitorWebhookRejection(request, finalSecurityEvent, route);
+        } catch {
+          // Monitoring must not stop the event from being emitted.
+        }
+      }
       finishWideEvent(sink, started, {
         ...context,
         security_event: securityEvent,
         client_aborted: isAborted ? true : undefined,
-        route: readRoute(request) ?? started.event.route,
+        route,
         status_code: statusCode,
       });
     };

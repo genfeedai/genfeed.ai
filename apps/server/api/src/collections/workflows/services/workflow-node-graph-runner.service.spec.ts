@@ -1,5 +1,9 @@
+import { WorkflowDelayResumeService } from '@api/collections/workflows/services/workflow-delay-resume.service';
 import { WorkflowExecutionGraphService } from '@api/collections/workflows/services/workflow-execution-graph.service';
-import type { TriggerEvent } from '@api/collections/workflows/services/workflow-executor.types';
+import type {
+  DelayResumeJobData,
+  TriggerEvent,
+} from '@api/collections/workflows/services/workflow-executor.types';
 import { WorkflowNodeClaimLeaseLostError } from '@api/collections/workflows/services/workflow-node-claim.service';
 import { WorkflowNodeGraphRunnerService } from '@api/collections/workflows/services/workflow-node-graph-runner.service';
 import { WorkflowFundingAdmissionClosedException } from '@api/exceptions/business-logic.exception';
@@ -9,12 +13,14 @@ import {
   type ExecutableWorkflow,
   type NodeExecutionResult,
 } from '@genfeedai/workflows/engine';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { getBrandLimit } from '@libs/prisma/brand-limit.context';
 import { ConflictException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('WorkflowNodeGraphRunnerService — lost-lease catch path (#4307)', () => {
   const engineAdapter = { executeNode: vi.fn(), executeWorkflow: vi.fn() };
-  const progressService = { trackNodeResult: vi.fn() };
+  const progressService = { emitEvent: vi.fn(), trackNodeResult: vi.fn() };
   const nodeProgressTracker = {
     injectTriggerNode: vi.fn(),
     trackNodeFailed: vi.fn(),
@@ -79,6 +85,40 @@ describe('WorkflowNodeGraphRunnerService — lost-lease catch path (#4307)', () 
       nodeClaimService as never,
       undefined,
     );
+  });
+
+  it('runs the nodes under the brands stored on the execution', async () => {
+    const limits: unknown[] = [];
+    engineAdapter.executeNode.mockImplementation(async () => {
+      limits.push(getBrandLimit());
+      return {
+        creditsUsed: 0,
+        nodeId: node.id,
+        output: 'published',
+        retryCount: 0,
+        startedAt: new Date(),
+        status: 'completed',
+      } satisfies NodeExecutionResult;
+    });
+    const limited = new WorkflowNodeGraphRunnerService(
+      engineAdapter as never,
+      new WorkflowExecutionGraphService(),
+      progressService as never,
+      nodeProgressTracker as never,
+      reviewGateService as never,
+      {
+        findOne: vi
+          .fn()
+          .mockResolvedValue({ metadata: { brandLimit: ['brand-a'] } }),
+      } as never,
+    );
+
+    await limited.executeNodeGraph(workflow, triggerEvent, 'execution-1', {
+      startedAt: new Date(),
+      workflowLabel: 'Publish',
+    });
+
+    expect(limits).toEqual([['brand-a']]);
   });
 
   it('reruns a selected locked node while preserving workflow inputs and upstream cached media', async () => {
@@ -1228,4 +1268,302 @@ describe('WorkflowNodeGraphRunnerService — lost-lease catch path (#4307)', () 
       ]);
     },
   );
+});
+
+describe('WorkflowNodeGraphRunnerService — re-entering a parked run (#14153)', () => {
+  const engineAdapter = { executeNode: vi.fn(), executeWorkflow: vi.fn() };
+  const progressService = {
+    emitEvent: vi.fn(),
+    trackNodeResult: vi.fn(),
+    updateExecutionEta: vi.fn(),
+  };
+  const nodeProgressTracker = {
+    injectTriggerNode: vi.fn(),
+    trackNodeCompleted: vi.fn(),
+    trackNodeFailed: vi.fn(),
+    trackNodeStarted: vi.fn(),
+  };
+  const reviewGateService = { pauseForReviewGate: vi.fn() };
+  const executionsService = { findOne: vi.fn() };
+  const triggerEvent: TriggerEvent = {
+    data: {},
+    organizationId: 'org-1',
+    platform: 'internal',
+    type: 'manual',
+    userId: 'user-1',
+  };
+  const publish = createExecutableActionNode({
+    actionId: 'publish',
+    id: 'publish',
+    label: 'Publish',
+  });
+  const barrier = (type: 'delay' | 'reviewGate'): ExecutableWorkflow => ({
+    edges: [{ id: 'barrier-publish', source: 'barrier', target: 'publish' }],
+    emitSharedEvents: false,
+    id: 'workflow-1',
+    lockedNodeIds: [],
+    nodes: [
+      { config: {}, id: 'barrier', inputs: [], label: 'Barrier', type },
+      publish,
+    ],
+    organizationId: 'org-1',
+    userId: 'user-1',
+    versionId: 'version-1',
+  });
+  const pausedDelay = (resumeAt: string) => ({
+    metadata: {},
+    nodeResults: [
+      {
+        nodeId: 'barrier',
+        output: { delayMs: 3_600_000, paused: true, resumeAt },
+        status: 'completed',
+      },
+    ],
+  });
+  const resumes: Array<{
+    data: DelayResumeJobData;
+    delayMs: number;
+    queueName?: string;
+  }> = [];
+  const queue = {
+    queueDelayedResume: async (
+      data: DelayResumeJobData,
+      delayMs: number,
+      queueName?: string,
+    ) => {
+      resumes.push({ data, delayMs, queueName });
+      return 'resume-job';
+    },
+  };
+  const run = (
+    graph: ExecutableWorkflow,
+    nodeOutputCache?: Record<string, unknown>,
+    nodeClaimService?: unknown,
+  ) =>
+    new WorkflowNodeGraphRunnerService(
+      engineAdapter as never,
+      new WorkflowExecutionGraphService(),
+      progressService as never,
+      nodeProgressTracker as never,
+      reviewGateService as never,
+      executionsService as never,
+      nodeClaimService as never,
+      undefined,
+      undefined,
+      new WorkflowDelayResumeService(queue, createMockLogger()),
+    ).executeNodeGraph(graph, triggerEvent, 'execution-1', {
+      nodeOutputCache,
+      startedAt: new Date(),
+      workflowLabel: 'Parked run',
+    });
+
+  beforeEach(() => {
+    resumes.length = 0;
+    vi.clearAllMocks();
+    engineAdapter.executeNode.mockImplementation(
+      async (current: ExecutableNode): Promise<NodeExecutionResult> => ({
+        creditsUsed: 0,
+        nodeId: current.id,
+        output: 'published',
+        retryCount: 0,
+        startedAt: new Date(),
+        status: 'completed',
+      }),
+    );
+    reviewGateService.pauseForReviewGate.mockResolvedValue(null);
+  });
+
+  it('stays parked on an unexpired delay and queues what is left of it', async () => {
+    const resumeAt = new Date(Date.now() + 600_000).toISOString();
+    executionsService.findOne.mockResolvedValue(pausedDelay(resumeAt));
+
+    const result = await run(barrier('delay'));
+
+    expect(engineAdapter.executeNode).not.toHaveBeenCalled();
+    expect(result.status).toBe('running');
+    expect(resumes).toHaveLength(1);
+    expect(resumes[0]?.data).toMatchObject({
+      delayNodeId: 'barrier',
+      executionId: 'execution-1',
+      nodeOutputCache: { barrier: { delayMs: 3_600_000, resumeAt } },
+      organizationId: 'org-1',
+      remainingNodeIds: ['publish'],
+      workflowId: 'workflow-1',
+    });
+    expect(resumes[0]?.delayMs).toBeGreaterThan(590_000);
+    expect(resumes[0]?.delayMs).toBeLessThanOrEqual(600_000);
+  });
+
+  it('waits after all when an earlier pass settled the delay but recorded no pause (#14345)', async () => {
+    const resumeAt = new Date(Date.now() + 600_000).toISOString();
+    executionsService.findOne.mockResolvedValue({
+      metadata: {},
+      nodeResults: [],
+    });
+    progressService.trackNodeResult.mockResolvedValue({ progress: 50 });
+
+    const result = await run(barrier('delay'), undefined, {
+      tryClaim: async () => ({
+        action: 'skip',
+        output: { delayMs: 3_600_000, resumeAt },
+        status: 'completed',
+      }),
+    });
+
+    expect(engineAdapter.executeNode).not.toHaveBeenCalled();
+    expect(result.status).toBe('running');
+    expect(resumes).toHaveLength(1);
+    expect(resumes[0]?.delayMs).toBeLessThanOrEqual(600_000);
+  });
+
+  it('continues past a delay that has elapsed', async () => {
+    executionsService.findOne.mockResolvedValue(
+      pausedDelay(new Date(Date.now() - 1_000).toISOString()),
+    );
+
+    const result = await run(barrier('delay'));
+
+    expect(result.status).toBe('completed');
+    expect(result.nodeResults.get('publish')?.output).toBe('published');
+  });
+
+  it('continues past the delay when the resume job itself runs the graph', async () => {
+    const resumeAt = new Date(Date.now() + 600_000).toISOString();
+    executionsService.findOne.mockResolvedValue(pausedDelay(resumeAt));
+
+    const result = await run(barrier('delay'), {
+      barrier: { delayMs: 3_600_000, paused: true, resumeAt },
+    });
+
+    expect(result.nodeResults.get('publish')?.output).toBe('published');
+  });
+
+  it('leaves a pending review gate parked without pausing it again', async () => {
+    executionsService.findOne.mockResolvedValue({
+      metadata: {
+        pendingApproval: {
+          nodeId: 'barrier',
+          requestedAt: '2026-01-02T00:00:00.000Z',
+        },
+      },
+      nodeResults: [],
+    });
+
+    const result = await run(barrier('reviewGate'));
+
+    expect(reviewGateService.pauseForReviewGate).not.toHaveBeenCalled();
+    expect(engineAdapter.executeNode).not.toHaveBeenCalled();
+    expect(result.status).toBe('running');
+  });
+
+  it('pauses again for a gate that was resolved and reopened', async () => {
+    executionsService.findOne.mockResolvedValue({
+      metadata: {
+        lastApproval: {
+          approvedAt: '2026-01-03T00:00:00.000Z',
+          nodeId: 'barrier',
+        },
+        pendingApproval: {
+          nodeId: 'barrier',
+          requestedAt: '2026-01-02T00:00:00.000Z',
+        },
+      },
+      nodeResults: [],
+    });
+    reviewGateService.pauseForReviewGate.mockResolvedValue({
+      nodeResults: new Map(),
+      runId: 'execution-1',
+      startedAt: new Date(),
+      status: 'running',
+      totalCreditsUsed: 0,
+      workflowId: 'workflow-1',
+    });
+
+    await run(barrier('reviewGate'));
+
+    expect(reviewGateService.pauseForReviewGate).toHaveBeenCalledTimes(1);
+  });
+
+  describe('a step that stops to wait (#14337)', () => {
+    const agentRun = createExecutableActionNode({
+      actionId: 'agentEventRun',
+      id: 'agent-run',
+      label: 'Run agent',
+    });
+    const waitingOutput = {
+      message: 'Waiting for credits',
+      reason: 'waiting_for_credits',
+      started: false,
+    };
+    const answer = (output: unknown) => async (current: ExecutableNode) => ({
+      creditsUsed: 0,
+      nodeId: current.id,
+      output: current.id === agentRun.id ? output : 'published',
+      retryCount: 0,
+      startedAt: new Date(),
+      status: 'completed' as const,
+    });
+
+    it('leaves the step and the run open, and runs nothing after it', async () => {
+      engineAdapter.executeNode.mockImplementation(answer(waitingOutput));
+      executionsService.findOne.mockResolvedValue({
+        metadata: {},
+        nodeResults: [],
+      });
+      const graph = barrier('delay');
+
+      const result = await run({
+        ...graph,
+        edges: [{ id: 'run-publish', source: agentRun.id, target: publish.id }],
+        nodes: [agentRun, publish],
+      });
+
+      expect(result.status).toBe('running');
+      expect(result.nodeResults.get(publish.id)).toBeUndefined();
+      expect(progressService.trackNodeResult).toHaveBeenCalledWith(
+        'execution-1',
+        agentRun.id,
+        'agentEventRun',
+        expect.objectContaining({ output: waitingOutput, status: 'RUNNING' }),
+        { currentPhase: 'Waiting for agent credits' },
+      );
+    });
+
+    it('runs the woken step even while a delay elsewhere parks the run', async () => {
+      engineAdapter.executeNode.mockImplementation(
+        answer({ reason: null, started: true }),
+      );
+      executionsService.findOne.mockResolvedValue(
+        pausedDelay(new Date(Date.now() + 600_000).toISOString()),
+      );
+      const graph = barrier('delay');
+
+      const result = await new WorkflowNodeGraphRunnerService(
+        engineAdapter as never,
+        new WorkflowExecutionGraphService(),
+        progressService as never,
+        nodeProgressTracker as never,
+        reviewGateService as never,
+        executionsService as never,
+        undefined,
+        undefined,
+        undefined,
+        new WorkflowDelayResumeService(queue, createMockLogger()),
+      ).executeNodeGraph(
+        { ...graph, nodes: [...graph.nodes, agentRun] },
+        triggerEvent,
+        'execution-1',
+        {
+          startedAt: new Date(),
+          wokenNodeId: agentRun.id,
+          workflowLabel: 'Parked run',
+        },
+      );
+
+      expect(
+        engineAdapter.executeNode.mock.calls.map(([node]) => node.id),
+      ).toEqual([agentRun.id]);
+      expect(result.status).toBe('running');
+    });
+  });
 });

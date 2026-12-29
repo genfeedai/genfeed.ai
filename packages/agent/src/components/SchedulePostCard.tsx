@@ -1,9 +1,16 @@
 import { useAgentUiActionRequest } from '@genfeedai/agent/hooks/use-agent-ui-action-request';
+import { useOpenAgentResult } from '@genfeedai/agent/hooks/use-open-agent-result';
 import type {
   AgentUiActionHandler,
   AgentUiActionOf,
 } from '@genfeedai/agent/models/agent-chat.model';
-import { ButtonVariant, CardGap, CardVariant } from '@genfeedai/contracts';
+import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
+import {
+  ButtonSize,
+  ButtonVariant,
+  CardGap,
+  CardVariant,
+} from '@genfeedai/contracts';
 import {
   fromDateTimeLocalInput,
   getBrowserTimezone,
@@ -12,9 +19,11 @@ import {
 } from '@genfeedai/helpers/formatting/timezone/timezone.helper';
 import { usePostingSets } from '@hooks/data/content/use-posting-sets/use-posting-sets';
 import { usePostingSignatures } from '@hooks/data/content/use-posting-signatures/use-posting-signatures';
+import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import Card from '@ui/card/Card';
 import AccountPicker from '@ui/display/connected-account/AccountPicker';
 import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
+import UsageCostNote from '@ui/feedback/usage-cost-note/UsageCostNote';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
@@ -30,9 +39,11 @@ import {
 import PostingSetPicker from '@ui/publisher/PostingSetPicker';
 import PostingSignaturePicker from '@ui/publisher/PostingSignaturePicker';
 import { Text } from '@ui/typography/text';
-import { Calendar, Clock, DollarSign } from 'lucide-react';
+import { Calendar, Clock } from 'lucide-react';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useCallback, useMemo, useState } from 'react';
+import { readScheduledPostId } from './post-result-card.helpers';
 import {
   readPublishTargetProposals,
   resolveLiveTargetBlockers,
@@ -75,7 +86,11 @@ export function SchedulePostCard({
   onSchedule,
   onUiAction,
 }: SchedulePostCardProps): ReactElement {
+  const creditsRemaining = useAgentChatStore((s) => s.creditsRemaining);
   const translate = useTranslations('agent.schedulePostCard');
+  const translateResult = useTranslations('agent.resultModal');
+  const openResult = useOpenAgentResult();
+  const { href } = useOrgUrl();
   const postingSetsTranslate = useTranslations('agent.postingSets');
   const browserTimezone = useMemo(() => getBrowserTimezone(), []);
   const targetProposals = useMemo(
@@ -358,13 +373,44 @@ export function SchedulePostCard({
       selectedTargets.length > 0
         ? selectedTargets.length
         : selectedPlatforms.size || 1;
+    const scheduledPostId = readScheduledPostId(action);
+    // A result without a time is one that still needs the user.
+    const isUnscheduled = !isScheduled && !action.scheduledAt;
+    const links = isUnscheduled
+      ? (action.ctas ?? []).filter((cta) => cta.href)
+      : [];
     return (
-      <Alert className="my-2" variant="success">
+      <Alert className="my-2" variant={isUnscheduled ? 'warning' : 'success'}>
         <AlertTitle>
           {action.title || translate('scheduled', { count })}
         </AlertTitle>
         {action.description ? (
           <AlertDescription>{action.description}</AlertDescription>
+        ) : null}
+        {scheduledPostId || links.length > 0 ? (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {scheduledPostId ? (
+              <Button
+                onClick={() =>
+                  openResult({ id: scheduledPostId, kind: 'post' })
+                }
+                size={ButtonSize.SM}
+                variant={ButtonVariant.SECONDARY}
+              >
+                {translateResult('details')}
+              </Button>
+            ) : null}
+            {links.map((cta) => (
+              <Button
+                asChild
+                key={cta.label}
+                size={ButtonSize.SM}
+                variant={ButtonVariant.SECONDARY}
+              >
+                <Link href={href(cta.href ?? '')}>{cta.label}</Link>
+              </Button>
+            ))}
+          </div>
         ) : null}
       </Alert>
     );
@@ -564,10 +610,11 @@ export function SchedulePostCard({
       )}
 
       {action.creditEstimate != null ? (
-        <div className="mb-3 flex items-center gap-1.5 text-xs text-muted-foreground">
-          <DollarSign className="size-3.5" />
-          <span>Estimated cost: {action.creditEstimate} credits</span>
-        </div>
+        <UsageCostNote
+          className="mb-3"
+          credits={action.creditEstimate}
+          remaining={creditsRemaining}
+        />
       ) : null}
 
       {validationError ? (

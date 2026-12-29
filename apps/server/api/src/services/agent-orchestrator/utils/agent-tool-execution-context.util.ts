@@ -1,7 +1,18 @@
 import type { ExecuteToolRoundParams } from '@api/services/agent-orchestrator/interfaces/agent-turn-round-runner.interface';
 import type { PreparedAgentToolCall } from '@api/services/agent-orchestrator/tools/agent-tool-confirmation.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
+import { hasBestQualityIntent } from '@api/services/agent-orchestrator/tools/agent-video-priority.util';
 import { hasGenerationHoldIntent } from '@api/services/agent-orchestrator/utils/agent-generation-hold-intent.util';
+
+/** The tools that start another agent. */
+const SUB_AGENT_TOOL_NAMES: ReadonlySet<string> = new Set([
+  'request_asset',
+  'spawn_content_agent',
+]);
+
+export function isSubAgentTool(toolName: string): boolean {
+  return SUB_AGENT_TOOL_NAMES.has(toolName);
+}
 
 /** What one tool call of a round may know about its turn. */
 export function buildToolExecutionContext(
@@ -28,10 +39,17 @@ export function buildToolExecutionContext(
       ? {
           creditBudget: Math.max(
             0,
-            context.creditBudget - params.state.totalCreditsUsed,
+            context.creditBudget -
+              params.state.totalCreditsUsed -
+              params.state.allocatedCredits,
           ),
+          turnModel: params.model,
         }
       : {}),
+    ...(context.isSubAgent ? { isSubAgent: true } : {}),
+    subAgentAskCount: params.state.toolCalls.filter((call) =>
+      isSubAgentTool(call.toolName),
+    ).length,
     brandId: policy.brandId,
     creditGovernance: policy.creditGovernance,
     generationModelOverride: policy.generationModelOverride,
@@ -52,6 +70,9 @@ export function buildToolExecutionContext(
     ...(confirmationContext ?? {}),
     ...(hasGenerationHoldIntent(currentOperatorMessage)
       ? { isGenerationReviewRequested: true }
+      : {}),
+    ...(hasBestQualityIntent(currentOperatorMessage)
+      ? { isBestQualityRequested: true }
       : {}),
     strategyId: context.strategyId,
     thinkingModel,

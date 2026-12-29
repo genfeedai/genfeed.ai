@@ -1,3 +1,4 @@
+import { withoutHiddenYoutube } from '@api/action-origin/youtube-app-only.policy';
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { RedisCacheInterceptor } from '@api/cache/redis/redis-cache.interceptor';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
@@ -22,6 +23,7 @@ import {
 } from '@api/endpoints/analytics/dto/leaderboard-query.dto';
 import { Cache } from '@api/helpers/decorators/cache/cache.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
+import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -31,7 +33,7 @@ import { InstagramService } from '@api/services/integrations/instagram/services/
 import { TiktokService } from '@api/services/integrations/tiktok/services/tiktok.service';
 import { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
 import { YoutubeService } from '@api/services/integrations/youtube/services/youtube.service';
-import { CredentialPlatform } from '@genfeedai/contracts';
+import { ApiKeyScope, CredentialPlatform } from '@genfeedai/contracts';
 import {
   AnalyticsEngagementSerializer,
   AnalyticsGrowthSerializer,
@@ -79,6 +81,7 @@ export class AnalyticsController {
   ) {}
 
   @Get('business')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @RolesDecorator('superadmin')
   @Cache({
     keyGenerator: (req) => buildAnalyticsCacheKey('business', req),
@@ -100,9 +103,7 @@ export class AnalyticsController {
   ): Promise<void> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
-    // The export carries per-post titles and refreshes metrics from the
-    // provider with the exporting organization's own stored credentials, so it
-    // is owned-organization only for every caller, superadmins included.
+    // Identifiable post titles stay in the caller's own organization, even for superadmins.
     const targetOrganizationId = resolveOwnedAnalyticsTenantScope(user, {
       query: { organizationId: query.organizationId },
     });
@@ -180,37 +181,27 @@ export class AnalyticsController {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.loggerService.log(url);
     try {
-      const safeFetchTrends = (
-        fetcher: () => Promise<unknown[]>,
-        label: string,
-      ): Promise<unknown[]> =>
-        fetcher().catch((err: unknown) => {
-          this.loggerService.error(`${url} ${label} failed`, err);
-          return [];
-        });
-
-      const [tiktokTrends, twitterTrends, youtubeTrends, instagramTrends] =
-        await Promise.all([
-          safeFetchTrends(() => this.tiktokService.getTrends(), 'tiktok'),
-          safeFetchTrends(() => this.twitterService.getTrends(), 'twitter'),
-          safeFetchTrends(() => this.youtubeService.getTrends(), 'youtube'),
-          safeFetchTrends(() => this.instagramService.getTrends(), 'instagram'),
-        ]);
-
-      const trends = [
-        ...tiktokTrends.map((trend) =>
-          appendAnalyticsPlatform(trend, 'tiktok'),
-        ),
-        ...twitterTrends.map((trend) =>
-          appendAnalyticsPlatform(trend, 'twitter'),
-        ),
-        ...youtubeTrends.map((trend) =>
-          appendAnalyticsPlatform(trend, 'youtube'),
-        ),
-        ...instagramTrends.map((trend) =>
-          appendAnalyticsPlatform(trend, 'instagram'),
-        ),
+      const sources: Array<[string, () => Promise<unknown[]>]> = [
+        ['tiktok', () => this.tiktokService.getTrends()],
+        ['twitter', () => this.twitterService.getTrends()],
+        ['youtube', () => this.youtubeService.getTrends()],
+        ['instagram', () => this.instagramService.getTrends()],
       ];
+      const trends = await Promise.all(
+        withoutHiddenYoutube(sources, ([platform]) => platform).map(
+          async ([platform, fetchTrends]) => {
+            try {
+              const items = await fetchTrends();
+              return items.map((trend) =>
+                appendAnalyticsPlatform(trend, platform),
+              );
+            } catch (error: unknown) {
+              this.loggerService.error(`${url} ${platform} failed`, error);
+              return [];
+            }
+          },
+        ),
+      ).then((lists) => lists.flat());
       return serializeSingle(req, AnalyticsTrendSerializer, trends);
     } catch (error: unknown) {
       this.loggerService.error(`${url} failed`, error);

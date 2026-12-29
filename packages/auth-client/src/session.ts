@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef } from 'react';
+import { createContext, use, useCallback, useEffect, useRef } from 'react';
 
 import {
   authClient,
@@ -42,6 +42,22 @@ interface BetterAuthSessionData {
   session?: unknown;
   user?: { id?: string | null } | null;
 }
+
+/**
+ * True around a page that is only for signed-out visitors. Shared components
+ * under it get the signed-out identity without a session or token request.
+ */
+export const SignedOutScopeContext = createContext(false);
+
+const SIGNED_OUT_IDENTITY: AuthIdentity = {
+  getToken: async () => null,
+  hasSessionReadFailed: false,
+  isLoaded: true,
+  isSignedIn: false,
+  orgId: null,
+  sessionId: null,
+  userId: null,
+};
 
 /** The token cache context for a session, shared by the hook and non-hook paths. */
 function toTokenContext(
@@ -116,6 +132,19 @@ export async function getSignedInBetterAuthToken(
  * keys on `userId`, which is the value that matters here.
  */
 export function useBetterAuthIdentity(): AuthIdentity {
+  // Subscribing to the session is what requests it, so the scope decides which
+  // hook runs. The scope never changes while a component is mounted.
+  const useIdentity = use(SignedOutScopeContext)
+    ? useSignedOutIdentity
+    : useSessionIdentity;
+  return useIdentity();
+}
+
+function useSignedOutIdentity(): AuthIdentity {
+  return SIGNED_OUT_IDENTITY;
+}
+
+function useSessionIdentity(): AuthIdentity {
   const { data, error, isPending } = authClient.useSession();
   const { organizationId, sessionId, userId } = toTokenContext(data);
   const tokenContextKey = getBetterAuthTokenContextKey({

@@ -1,5 +1,7 @@
 import { API_ENDPOINTS } from '@genfeedai/contracts/constants';
 import type {
+  NicheCaptionOpenings,
+  OutlierFormats,
   OutlierLibraryListParams,
   OutlierLibraryPostResponse,
 } from '@genfeedai/contracts/interfaces';
@@ -11,7 +13,9 @@ import {
 } from '@services/core/json-api';
 
 export interface OutlierLibraryPage {
+  captionOpenings: NicheCaptionOpenings | null;
   docs: OutlierLibraryPostResponse[];
+  formats: OutlierFormats;
   limit: number;
   page: number;
   total: number;
@@ -38,13 +42,21 @@ export class OutlierLibraryService extends HTTPBaseService {
     signal?: AbortSignal,
   ): Promise<OutlierLibraryPage> {
     // A list is sent as `niche=pets,food`: the API reads one comma list.
-    const { accountSize, niche, type, ...rest } = params;
-    const response = await this.instance.get<JsonApiResponseDocument>('', {
+    const { accountSize, niche, type, videoFormat, ...rest } = params;
+    const response = await this.instance.get<
+      JsonApiResponseDocument & {
+        meta: {
+          captionOpenings: NicheCaptionOpenings | null;
+          formats: OutlierFormats;
+        };
+      }
+    >('', {
       params: {
         ...rest,
         ...(accountSize?.length ? { accountSize: accountSize.join(',') } : {}),
         ...(niche?.length ? { niche: niche.join(',') } : {}),
         ...(type?.length ? { type: type.join(',') } : {}),
+        ...(videoFormat?.length ? { videoFormat: videoFormat.join(',') } : {}),
       },
       signal,
     });
@@ -53,7 +65,9 @@ export class OutlierLibraryService extends HTTPBaseService {
     );
     const pagination = response.data.links?.pagination;
     return {
+      captionOpenings: response.data.meta.captionOpenings,
       docs,
+      formats: response.data.meta.formats,
       limit: pagination?.limit ?? params.limit ?? 50,
       page: pagination?.page ?? params.page ?? 1,
       total: pagination?.total ?? docs.length,

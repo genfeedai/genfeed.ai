@@ -1,3 +1,4 @@
+import { hiddenYoutubeWhere } from '@api/action-origin/youtube-app-only.policy';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { DateRangeUtil } from '@api/helpers/utils/date-range/date-range.util';
 import { scopedWhere } from '@api/index';
@@ -193,6 +194,8 @@ export class CampaignPerformanceService {
       where: scopedWhere(organizationId, {
         brandId: campaign.brandId,
         campaignId: campaign.id,
+        // A post with no platform yet is not YouTube, so it stays counted.
+        OR: [{ platform: null }, hiddenYoutubeWhere('youtube')],
       }),
     });
     const postIds = posts.map((post) => post.id);
@@ -204,6 +207,7 @@ export class CampaignPerformanceService {
               brandId: campaign.brandId,
               date: { gte: range.startDate, lte: range.endDate },
               postId: { in: postIds },
+              ...hiddenYoutubeWhere('YOUTUBE'),
             }),
           });
 

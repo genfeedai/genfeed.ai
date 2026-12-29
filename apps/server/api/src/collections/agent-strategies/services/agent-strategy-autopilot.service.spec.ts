@@ -1,3 +1,8 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import type { AgentStrategyDocument } from '@api/collections/agent-strategies/schemas/agent-strategy.schema';
 import { AgentStrategyAutopilotService } from '@api/collections/agent-strategies/services/agent-strategy-autopilot.service';
 import type { CadenceDraftGenerator } from '@api/collections/agent-strategies/services/agent-strategy-autopilot.types';
@@ -14,6 +19,22 @@ import {
 } from '@genfeedai/contracts';
 import { createDefaultBrandPublishPolicy } from '@genfeedai/contracts/api-types/contracts/brand-publish-policy.contract';
 import { applyExpertPublishApprovalDefault } from '@genfeedai/contracts/constants';
+import { runWithBrandLimit } from '@libs/prisma/brand-limit.context';
+
+/** Ledger totals where nothing is held: committed equals spent. */
+function ledgerSpend(spent: { day?: number; week?: number; month?: number }) {
+  const period = (credits = 0) => ({
+    committedCredits: credits,
+    end: new Date('2027-01-01T00:00:00.000Z'),
+    spentCredits: credits,
+    start: new Date('2026-12-01T00:00:00.000Z'),
+  });
+  return {
+    day: period(spent.day),
+    month: period(spent.month),
+    week: period(spent.week),
+  };
+}
 
 describe('AgentStrategyAutopilotService', () => {
   // Distinct ids per entity: the autopilot helpers read the Prisma scalar `id`,
@@ -44,12 +65,9 @@ describe('AgentStrategyAutopilotService', () => {
       reserveTrendBudget: 125,
     },
     contentMix: {},
-    creditsUsedThisWeek: 0,
     dailyCreditBudget: 100,
-    dailyCreditsUsed: 0,
     goalProfile: 'reach_traffic',
     label: 'Autopilot',
-    monthToDateCreditsUsed: 0,
     opportunitySources: {
       eventTriggersEnabled: false,
       evergreenCadenceEnabled: false,
@@ -222,12 +240,14 @@ describe('AgentStrategyAutopilotService', () => {
       activitiesService as never,
     );
 
+    const spend = { readSpend: vi.fn().mockResolvedValue(ledgerSpend({})) };
     const performanceService = new AgentStrategyAutopilotPerformanceService(
       agentStrategiesService as never,
       reportsService as never,
       postsService as never,
       opportunitiesService as never,
       contentPerformanceService as never,
+      spend as never,
     );
     const planningService = new AgentStrategyAutopilotPlanningService(
       opportunitiesService as never,
@@ -237,6 +257,7 @@ describe('AgentStrategyAutopilotService', () => {
       newsRadar as never,
       moduleAccess as never,
       logger as never,
+      spend as never,
     );
     const executionService = new AgentStrategyAutopilotExecutionService(
       opportunitiesService as never,
@@ -280,6 +301,7 @@ describe('AgentStrategyAutopilotService', () => {
       postsService,
       reportsService,
       service,
+      spend,
     };
   }
 
@@ -350,6 +372,23 @@ describe('AgentStrategyAutopilotService', () => {
       }),
     );
   }
+
+  describe('report now for a brand-limited request', () => {
+    it('refuses a strategy that reports on every brand, and stores nothing', async () => {
+      const deps = createService();
+      deps.agentStrategiesService.findOneById.mockResolvedValue({
+        ...baseStrategy,
+        brandId: null,
+      });
+
+      await expect(
+        runWithBrandLimit(['brand-1'], () =>
+          deps.service.generateStrategyReport(strategyId, organizationId),
+        ),
+      ).rejects.toThrow('This report covers the whole organization');
+      expect(deps.reportsService.createReport).not.toHaveBeenCalled();
+    });
+  });
 
   describe('listStrategyOpportunities', () => {
     const page = {
@@ -567,10 +606,12 @@ describe('AgentStrategyAutopilotService', () => {
   it('returns early when monthly pacing budget is exhausted', async () => {
     const deps = createService();
 
+    // The stored copy of the total is stale; the ledger decides.
     deps.agentStrategiesService.findOneById.mockResolvedValue({
       ...baseStrategy,
-      monthToDateCreditsUsed: 500,
+      monthToDateCreditsUsed: 0,
     });
+    deps.spend.readSpend.mockResolvedValue(ledgerSpend({ month: 500 }));
     deps.opportunitiesService.listOpenByStrategy.mockResolvedValue([
       {
         id: opportunityId,
@@ -1257,7 +1298,7 @@ describe('AgentStrategyAutopilotService', () => {
     deps.contentGatewayService.processManualRequest.mockResolvedValue({
       posts: [
         {
-          description: `Hook line. ${'a'.repeat(300)}`,
+          description: `Hook line. ${'a'.repeat(25_000)}`,
           id: draftId,
           targetAttachments: [],
           targetSettings: { generation: { metadata: {} } },
@@ -1284,7 +1325,7 @@ describe('AgentStrategyAutopilotService', () => {
     expect(result.contentGenerated).toBe(1);
     expect(deps.optimizersService.optimizeContent).toHaveBeenCalledTimes(1);
     expect(deps.optimizersService.optimizeContent).toHaveBeenCalledWith(
-      expect.objectContaining({ maxLength: 280, platform: 'twitter' }),
+      expect.objectContaining({ maxLength: 25_000, platform: 'twitter' }),
       organizationId,
       userId,
     );
@@ -1302,7 +1343,7 @@ describe('AgentStrategyAutopilotService', () => {
     const deps = createService();
     queueOverLengthXDraft(deps);
     deps.optimizersService.optimizeContent.mockResolvedValue({
-      optimized: `Still long. ${'b'.repeat(300)}`,
+      optimized: `Still long. ${'b'.repeat(25_000)}`,
     });
 
     const result = await deps.service.executeQueuedRun({
@@ -1325,7 +1366,7 @@ describe('AgentStrategyAutopilotService', () => {
       expect.objectContaining({
         items: [
           expect.objectContaining({
-            caption: `Still long. ${'b'.repeat(300)}`,
+            caption: `Still long. ${'b'.repeat(25_000)}`,
             platform: 'twitter',
             postId: draftId,
           }),
@@ -1340,7 +1381,7 @@ describe('AgentStrategyAutopilotService', () => {
       'approved',
       expect.objectContaining({
         decisionReason: expect.stringContaining(
-          'the twitter limit is 280. Handed off to publishing inbox batch batch-1 to shorten',
+          'the twitter limit is 25000. Handed off to publishing inbox batch batch-1 to shorten',
         ),
       }),
     );
@@ -1664,13 +1705,13 @@ describe('AgentStrategyAutopilotService', () => {
           docs: [],
           hasNextPage: false,
         });
+        deps.spend.readSpend.mockResolvedValue(
+          ledgerSpend({ month: 500, week: 500 }),
+        );
         const status = await deps.performanceService.getCadenceStatus({
           ...baseStrategy,
           budgetPolicy: { monthlyCreditBudget },
-          creditsUsedThisWeek: 500,
           dailyCreditBudget: 500,
-          dailyCreditsUsed: 0,
-          monthToDateCreditsUsed: 500,
           publishingCeilingPerWeek: 14,
           weeklyCreditBudget: undefined,
         } as unknown as AgentStrategyDocument);
@@ -2121,6 +2162,29 @@ describe('AgentStrategyAutopilotService', () => {
     expect(deps.optimizersService.analyzeContent).not.toHaveBeenCalled();
   });
 
+  it('gives a weak stand-alone X draft no length to aim for in its rewrite', async () => {
+    const deps = createService();
+    queueStrongTextDraft(deps);
+    deps.optimizersService.analyzeContent.mockResolvedValueOnce({
+      overallScore: 65,
+      metadata: { hasCallToAction: true },
+    });
+    deps.optimizersService.optimizeContent.mockResolvedValue({
+      optimized: 'Revised winning content',
+    });
+
+    await deps.service.executeQueuedRun({
+      organizationId,
+      runId: 'run-1',
+      strategyId,
+      userId,
+    });
+
+    expect(
+      deps.optimizersService.optimizeContent.mock.calls[0]?.[0],
+    ).toMatchObject({ platform: 'twitter', maxLength: undefined });
+  });
+
   function queueCadenceThread(
     deps: ReturnType<typeof createService>,
     replies: string[],
@@ -2375,12 +2439,15 @@ describe('AgentStrategyAutopilotService', () => {
       vi.useRealTimers();
     });
 
-    it('still runs on day two after spending the first day in full', () => {
-      const pacing = createService().planningService.computeBudgetPacingState({
-        ...dailyOnly,
-        creditsUsedThisWeek: 500,
-        monthToDateCreditsUsed: 500,
-      } as never);
+    it('still runs on day two after spending the first day in full', async () => {
+      const deps = createService();
+      deps.spend.readSpend.mockResolvedValue(
+        ledgerSpend({ month: 500, week: 500 }),
+      );
+      const pacing = await deps.planningService.computeBudgetPacingState(
+        dailyOnly as never,
+        'run-1',
+      );
       expect(pacing).toMatchObject({
         expectedSpendToDate: 1000,
         monthBudget: 15_500,
@@ -2390,12 +2457,16 @@ describe('AgentStrategyAutopilotService', () => {
       });
     });
 
-    it('keeps explicit limits, including zero', () => {
-      const pacing = createService().planningService.computeBudgetPacingState({
-        ...dailyOnly,
-        budgetPolicy: { monthlyCreditBudget: 0 },
-        weeklyCreditBudget: 0,
-      } as never);
+    it('keeps explicit limits, including zero', async () => {
+      const pacing =
+        await createService().planningService.computeBudgetPacingState(
+          {
+            ...dailyOnly,
+            budgetPolicy: { monthlyCreditBudget: 0 },
+            weeklyCreditBudget: 0,
+          } as never,
+          'run-1',
+        );
       expect(pacing).toMatchObject({
         remainingMonthlyBudget: 0,
         remainingWeeklyBudget: 0,
@@ -2403,7 +2474,7 @@ describe('AgentStrategyAutopilotService', () => {
     });
   });
 
-  it("does not select yesterday's budget-blocked daily opportunity", () => {
+  it("does not select yesterday's budget-blocked daily opportunity", async () => {
     const deps = createService();
     const opportunity = {
       id: opportunityId,
@@ -2418,7 +2489,10 @@ describe('AgentStrategyAutopilotService', () => {
       deps.planningService.selectOpportunities(
         baseStrategy as never,
         [opportunity] as never,
-        deps.planningService.computeBudgetPacingState(baseStrategy as never),
+        await deps.planningService.computeBudgetPacingState(
+          baseStrategy as never,
+          'run-1',
+        ),
       ),
     ).toEqual([]);
   });
@@ -3061,5 +3135,45 @@ describe('AgentStrategyAutopilotService', () => {
           .filter((where) => where.postId !== undefined);
       expect(measurementWheres).toEqual([]);
     });
+  });
+
+  describe('YouTube trends stay in the Genfeed app', () => {
+    const plannedPlatforms = async () => {
+      const deps = createService();
+      deps.opportunitiesService.listOpenByStrategy.mockResolvedValue([]);
+      await deps.planningService.refreshOpportunities({
+        ...baseStrategy,
+        opportunitySources: {
+          ...baseStrategy.opportunitySources,
+          trendWatchersEnabled: true,
+        },
+        platforms: ['youtube', 'tiktok'],
+      } as never);
+      return [
+        ...deps.trendsService.getTrends.mock.calls.map((call) => call[2]),
+        ...deps.trendsService.fetchAndCachePlatformTrends.mock.calls.map(
+          ([platform]) => platform,
+        ),
+      ];
+    };
+
+    it.each(OUTSIDE_CALLERS)(
+      'plans from the other platforms for %s',
+      async (_name, caller) => {
+        const platforms = await runWithActionOrigin(caller, plannedPlatforms);
+        expect(platforms).toContain('tiktok');
+        expect(platforms).not.toContain('youtube');
+      },
+    );
+
+    it.each(IN_APP_CALLERS)(
+      'plans from YouTube too for %s',
+      async (_name, caller) => {
+        const platforms = await runWithActionOrigin(caller, plannedPlatforms);
+        expect(platforms).toEqual(
+          expect.arrayContaining(['tiktok', 'youtube']),
+        );
+      },
+    );
   });
 });

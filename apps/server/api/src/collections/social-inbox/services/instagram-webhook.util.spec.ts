@@ -1,4 +1,5 @@
 import {
+  extractInstagramCommentEvents,
   extractInstagramInboundMessageAccountIds,
   safeEqualStrings,
   verifyMetaWebhookSignature,
@@ -109,5 +110,70 @@ describe('extractInstagramInboundMessageAccountIds', () => {
       '1784',
       '9001',
     ]);
+  });
+});
+
+describe('extractInstagramCommentEvents', () => {
+  const comment = (value: Record<string, unknown>) => ({
+    entry: [{ changes: [{ field: 'comments', value }], id: '1784' }],
+    object: 'instagram',
+  });
+  const VALUE = {
+    from: { id: 'u1', username: 'ada' },
+    id: 'c1',
+    media: { id: 'm1', media_product_type: 'REELS' },
+    text: 'LINK please',
+  };
+
+  it('reads a top-level comment', () => {
+    expect(extractInstagramCommentEvents(comment(VALUE))).toEqual([
+      {
+        accountId: '1784',
+        commentId: 'c1',
+        fromId: 'u1',
+        fromUsername: 'ada',
+        mediaId: 'm1',
+        parentId: undefined,
+        text: 'LINK please',
+      },
+    ]);
+  });
+
+  it('carries the parent id of a reply to a comment', () => {
+    const [event] = extractInstagramCommentEvents(
+      comment({ ...VALUE, parent_id: 'c0' }),
+    );
+
+    expect(event?.parentId).toBe('c0');
+  });
+
+  it.each([
+    ['a missing commenter', { ...VALUE, from: undefined }],
+    ['a missing media id', { ...VALUE, media: {} }],
+    ['a missing comment id', { ...VALUE, id: undefined }],
+    ['non-text content', { ...VALUE, text: undefined }],
+  ])('drops a comment with %s', (_label, value) => {
+    expect(extractInstagramCommentEvents(comment(value))).toEqual([]);
+  });
+
+  it.each([
+    [
+      'another change field',
+      {
+        entry: [{ changes: [{ field: 'mentions', value: VALUE }], id: '1' }],
+        object: 'instagram',
+      },
+    ],
+    [
+      'a message delivery',
+      {
+        entry: [{ id: '1', messaging: [{ message: { mid: 'm' } }] }],
+        object: 'instagram',
+      },
+    ],
+    ['another object', { ...comment(VALUE), object: 'page' }],
+    ['a body that is not an object', 'nope'],
+  ])('ignores %s', (_label, payload) => {
+    expect(extractInstagramCommentEvents(payload)).toEqual([]);
   });
 });

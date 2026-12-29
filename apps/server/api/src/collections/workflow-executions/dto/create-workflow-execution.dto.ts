@@ -75,9 +75,10 @@ export class UpdateWorkflowExecutionDto {
 }
 
 export class WorkflowExecutionQueryDto extends BaseQueryDto {
-  @IsIn(['statistics'])
+  /** `list` leaves what each step read and produced out of the node results. */
+  @IsIn(['list', 'statistics'])
   @IsOptional()
-  readonly view?: 'statistics';
+  readonly view?: 'list' | 'statistics';
 
   @IsDateString()
   @IsOptional()
@@ -86,6 +87,22 @@ export class WorkflowExecutionQueryDto extends BaseQueryDto {
   @IsDateString()
   @IsOptional()
   readonly dayEnd?: string;
+
+  @IsDateString()
+  @IsOptional()
+  @ApiProperty({
+    description: 'Only executions created at or after this instant',
+    required: false,
+  })
+  readonly createdFrom?: string;
+
+  @IsDateString()
+  @IsOptional()
+  @ApiProperty({
+    description: 'Only executions created before this instant',
+    required: false,
+  })
+  readonly createdTo?: string;
 
   @IsEntityId()
   @IsOptional()

@@ -1,3 +1,4 @@
+import type { TwitterConversationReply } from '@api/services/integrations/twitter/services/twitter-tweet.types';
 import { CredentialPlatform } from '@genfeedai/contracts';
 import type {
   BreakoutExposureEvidence,
@@ -79,6 +80,30 @@ interface TwitterSearchTweet {
   text: string;
 }
 
+/** `GET /2/tweets/search/recent` for one `conversation_id`. */
+export interface TwitterConversationResponse {
+  data?: Array<{
+    author_id?: string;
+    created_at?: string;
+    id: string;
+    public_metrics?: {
+      like_count?: number;
+      reply_count?: number;
+      retweet_count?: number;
+    };
+    referenced_tweets?: Array<{ id: string; type: string }>;
+    text?: string;
+  }>;
+  includes?: {
+    users?: Array<{
+      id: string;
+      name?: string;
+      public_metrics?: { followers_count?: number };
+      username?: string;
+    }>;
+  };
+}
+
 export interface TwitterSearchResponse {
   data?: {
     data?: TwitterSearchTweet[];
@@ -119,6 +144,8 @@ interface TwitterAnalyticsTweet {
 
 export interface TwitterAnalyticsResponse {
   data?: TwitterAnalyticsTweet[];
+  /** Per-post problems X reports next to the posts it did return. */
+  errors?: unknown[];
   /** Authenticated account follower count from `users/me`, when available. */
   followersCount?: number;
   includes?: {
@@ -129,6 +156,8 @@ export interface TwitterAnalyticsResponse {
    * not run or failed; `null` means the account has no pinned post.
    */
   pinnedTweetId?: string | null;
+  /** Posts X said do not exist, set only when it also confirmed the login. */
+  missingTweetIds?: string[];
 }
 
 export interface TwitterAnalyticsResult {
@@ -180,6 +209,42 @@ export class TwitterResponseMapper {
         };
       })
       .sort((left, right) => right.engagement - left.engagement);
+  }
+
+  /** The replies of a conversation, without its root post. */
+  mapConversationReplies(
+    result: TwitterConversationResponse,
+    rootTweetId: string,
+  ): TwitterConversationReply[] {
+    const usersById = new Map(
+      (result.includes?.users ?? []).map((user) => [user.id, user]),
+    );
+
+    return (result.data ?? [])
+      .filter((tweet) => tweet.id !== rootTweetId)
+      .map((tweet) => {
+        const author = usersById.get(tweet.author_id ?? '');
+        const repliedTo = tweet.referenced_tweets?.find(
+          (ref) => ref.type === 'replied_to',
+        );
+        return {
+          authorFollowersCount: author?.public_metrics?.followers_count,
+          authorId: tweet.author_id,
+          authorName: author?.name,
+          authorUsername: author?.username,
+          createdAt: tweet.created_at ? new Date(tweet.created_at) : undefined,
+          id: tweet.id,
+          inReplyToId: repliedTo?.id ?? rootTweetId,
+          metrics: tweet.public_metrics
+            ? {
+                comments: tweet.public_metrics.reply_count ?? 0,
+                likes: tweet.public_metrics.like_count ?? 0,
+                shares: tweet.public_metrics.retweet_count ?? 0,
+              }
+            : undefined,
+          text: tweet.text ?? '',
+        };
+      });
   }
 
   mapUser(result: TwitterUserResponse): TwitterMappedUser | null {

@@ -1,9 +1,18 @@
+import {
+  hiddenYoutubeNullableWhere,
+  hiddenYoutubeSql,
+  hiddenYoutubeWhere,
+} from '@api/action-origin/youtube-app-only.policy';
+import { mergeWeightedAverages } from '@api/collections/content-performance/utils/weighted-averages.util';
 import { DateRangeUtil } from '@api/helpers/utils/date-range/date-range.util';
 import { SERVER_TOKENS, type ServerPrisma } from '@api/server.dependencies';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { SocialSourceType } from '@genfeedai/contracts';
+import { engagementExposure } from '@genfeedai/contracts/analytics';
 import type { SourcePostMetrics } from '@genfeedai/contracts/interfaces';
 import { Prisma } from '@genfeedai/prisma';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
+import { brandLimitSql } from '@libs/prisma/brand-limit.sql';
 import { Traced } from '@libs/tracing/traced';
 import { Inject, Injectable } from '@nestjs/common';
 
@@ -177,6 +186,7 @@ export class PerformanceSummaryService {
       brandId,
       date: { gte: startDate, lte: endDate },
       organizationId,
+      ...hiddenYoutubeWhere('YOUTUBE'),
     };
   }
 
@@ -189,8 +199,10 @@ export class PerformanceSummaryService {
       pa."isDeleted" = false
       AND pa."organizationId" = ${String(matchFilter.organizationId ?? '')}
       AND pa."brandId" = ${String(matchFilter.brandId ?? '')}
+      ${brandLimitSql('pa."brandId"')}
       AND pa."date" >= ${dateRange.gte ?? new Date(0)}
       AND pa."date" <= ${dateRange.lte ?? new Date()}
+      ${hiddenYoutubeSql('pa."platform"')}
     `;
   }
 
@@ -524,6 +536,8 @@ export class PerformanceSummaryService {
     const dateRange = (matchFilter.date ?? {}) as DateRangeFilter;
     return this.prisma.post.count({
       where: scopedWhere(organizationId, {
+        // A post without a platform stays in; only YouTube leaves the count.
+        AND: [hiddenYoutubeNullableWhere('youtube')],
         brandId: String(matchFilter.brandId ?? ''),
         OR: [
           { publishedAt: dateRange },
@@ -560,6 +574,7 @@ export class PerformanceSummaryService {
       take: IMPORTED_PERFORMANCE_LIMIT,
       where: scopedWhere(organizationId, {
         brandId,
+        ...hiddenYoutubeWhere('youtube'),
         publishedAt: {
           gte: dateRange.gte ?? new Date(0),
           lte: dateRange.lte ?? new Date(),
@@ -647,8 +662,9 @@ export class PerformanceSummaryService {
     matchFilter: Prisma.PostAnalyticsWhereInput,
     imported: ImportedPerformanceItem[] = [],
   ): Promise<PlatformEngagement[]> {
-    const rows = await this.prisma.$queryRaw<PlatformEngagementRow[]>(
-      Prisma.sql`
+    const rows = await runHandledRawSql('brand-filtered', () =>
+      this.prisma.$queryRaw<PlatformEngagementRow[]>(
+        Prisma.sql`
         SELECT
           pa."platform"::text AS platform,
           AVG(pa."engagementRate") AS avg_engagement_rate,
@@ -661,6 +677,7 @@ export class PerformanceSummaryService {
         ORDER BY avg_engagement_rate DESC
         LIMIT 20
       `,
+      ),
     );
 
     const genfeed = rows.map((row) => ({
@@ -685,8 +702,9 @@ export class PerformanceSummaryService {
     matchFilter: Prisma.PostAnalyticsWhereInput,
     imported: ImportedPerformanceItem[] = [],
   ): Promise<ContentTypeEngagement[]> {
-    const rows = await this.prisma.$queryRaw<ContentTypeEngagementRow[]>(
-      Prisma.sql`
+    const rows = await runHandledRawSql('brand-filtered', () =>
+      this.prisma.$queryRaw<ContentTypeEngagementRow[]>(
+        Prisma.sql`
         SELECT
           COALESCE(p."category"::text, 'unknown') AS category,
           AVG(pa."engagementRate") AS avg_engagement_rate,
@@ -699,6 +717,7 @@ export class PerformanceSummaryService {
         ORDER BY avg_engagement_rate DESC
         LIMIT 20
       `,
+      ),
     );
 
     const genfeed = rows.map((row) => ({
@@ -723,8 +742,9 @@ export class PerformanceSummaryService {
     matchFilter: Prisma.PostAnalyticsWhereInput,
     imported: ImportedPerformanceItem[] = [],
   ): Promise<PostingTimeAnalysis[]> {
-    const rows = await this.prisma.$queryRaw<PostingTimeAnalysisRow[]>(
-      Prisma.sql`
+    const rows = await runHandledRawSql('brand-filtered', () =>
+      this.prisma.$queryRaw<PostingTimeAnalysisRow[]>(
+        Prisma.sql`
         SELECT
           EXTRACT(HOUR FROM p."publicationDate")::int AS hour,
           AVG(pa."engagementRate") AS avg_engagement_rate,
@@ -738,6 +758,7 @@ export class PerformanceSummaryService {
         ORDER BY avg_engagement_rate DESC
         LIMIT 24
       `,
+      ),
     );
 
     const genfeed = rows.map((row) => ({
@@ -890,8 +911,13 @@ function toImportedPerformanceItem(
     readMetric(metrics, 'impressions') ||
     readMetric(metrics, 'reach');
   // Same formula PostAnalyticsService uses for Genfeed posts.
+  const exposure = engagementExposure({
+    impressions: readMetric(metrics, 'impressions'),
+    platform: row.platform,
+    views,
+  });
   const engagementRate =
-    views > 0 ? ((likes + comments + shares) / views) * 100 : 0;
+    exposure > 0 ? ((likes + comments + shares) / exposure) * 100 : 0;
   const text = (row.text ?? '').trim();
   const title = text.split(NEWLINE_PATTERN)[0]?.trim().slice(0, 120) ?? '';
   const publishedAt = row.publishedAt ? new Date(row.publishedAt) : null;
@@ -946,54 +972,4 @@ function buildDataset(
     confidence = 'medium';
   }
   return { confidence, genfeedPosts, importedPosts, totalPosts };
-}
-
-/**
- * Fold imported items into SQL-grouped averages: each bucket's average is
- * re-weighted by post count so one imported reel cannot outvote fifty
- * Genfeed posts, and buckets only imports have are added. Sorted by average
- * engagement descending, as the SQL queries are.
- */
-function mergeWeightedAverages<
-  G extends { avgEngagementRate: number; totalPosts: number },
-  R,
->(
-  genfeed: G[],
-  imported: ImportedPerformanceItem[],
-  readGenfeedKey: (row: G) => string,
-  readImportedKey: (item: ImportedPerformanceItem) => string,
-  build: (key: string, avgEngagementRate: number, totalPosts: number) => R,
-): R[] {
-  if (imported.length === 0) {
-    return genfeed.map((row) =>
-      build(readGenfeedKey(row), row.avgEngagementRate, row.totalPosts),
-    );
-  }
-  const buckets = new Map<string, { sum: number; count: number }>();
-  for (const row of genfeed) {
-    buckets.set(readGenfeedKey(row), {
-      count: row.totalPosts,
-      sum: row.avgEngagementRate * row.totalPosts,
-    });
-  }
-  for (const item of imported) {
-    const key = readImportedKey(item);
-    const bucket = buckets.get(key) ?? { count: 0, sum: 0 };
-    bucket.count += 1;
-    bucket.sum += item.engagementRate;
-    buckets.set(key, bucket);
-  }
-  return [...buckets.entries()]
-    .map(([key, bucket]) =>
-      build(
-        key,
-        bucket.count > 0 ? bucket.sum / bucket.count : 0,
-        bucket.count,
-      ),
-    )
-    .sort((a, b) => {
-      const left = (a as { avgEngagementRate: number }).avgEngagementRate;
-      const right = (b as { avgEngagementRate: number }).avgEngagementRate;
-      return right - left;
-    });
 }

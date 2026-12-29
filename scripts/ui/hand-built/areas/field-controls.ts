@@ -2,11 +2,12 @@ import type { HandBuiltArea } from '../core';
 import { scanRestyle } from '../restyle';
 
 /**
- * `SelectTrigger`, `Input`, `InputGroupInput` and `Textarea` own their colour,
- * border, radius, shadow, focus treatment and control height through `variant`
- * and `size`. Callers do not restyle them with `className`. Padding, font
- * family and weight stay with the caller (icon insets, monospace fields), and
- * so does a textarea's height, which follows its content.
+ * `SelectTrigger`, `Input`, `InputGroupInput` and `Textarea`, and the `Form*`
+ * wrappers that bind them to a form, own their colour, border, radius, shadow,
+ * focus treatment and control height through `variant` and `size`. Callers do
+ * not restyle them with `className`. Padding, font family and weight stay with
+ * the caller (icon insets, monospace fields), and so does a textarea's height,
+ * which follows its content.
  */
 const BARREL_PATHS = [
   '@ui/primitives',
@@ -35,15 +36,33 @@ const CONTROLS = [
     rule: 'input-restyle',
   },
   {
+    component: 'FormInput',
+    isSizeOwned: true,
+    module: 'input.form',
+    rule: 'input-restyle',
+  },
+  {
     component: 'InputGroupInput',
     isSizeOwned: true,
     module: 'input-group',
     rule: 'input-restyle',
   },
   {
+    component: 'FormInputGroupInput',
+    isSizeOwned: true,
+    module: 'input-group.form',
+    rule: 'input-restyle',
+  },
+  {
     component: 'Textarea',
     isSizeOwned: false,
     module: 'textarea',
+    rule: 'textarea-restyle',
+  },
+  {
+    component: 'FormTextarea',
+    isSizeOwned: false,
+    module: 'textarea.form',
     rule: 'textarea-restyle',
   },
 ] as const;

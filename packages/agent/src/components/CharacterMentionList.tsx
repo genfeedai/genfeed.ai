@@ -5,7 +5,7 @@ import type {
   CharacterMentionListProps,
 } from '@genfeedai/agent/types/mention.types';
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
-import { Badge } from '@ui/primitives/badge';
+import SharedCharacterBadge from '@ui/characters/SharedCharacterBadge';
 import {
   SuggestionEmpty,
   SuggestionItem,
@@ -72,12 +72,10 @@ export function CharacterMentionList({
             </span>
           </div>
           {item.isShared ? (
-            <Badge className="ml-auto shrink-0">
-              {translate('sharedBadge', {
-                brand: item.owningBrandName ?? '',
-                count: item.availableBrandCount ?? 0,
-              })}
-            </Badge>
+            <SharedCharacterBadge
+              character={item}
+              className="ml-auto shrink-0"
+            />
           ) : null}
         </SuggestionItem>
       ))}

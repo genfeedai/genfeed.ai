@@ -281,169 +281,70 @@ describe('ClientService (MCP) domain clients', () => {
     });
   });
 
-  describe('getVideoAnalytics', () => {
-    it('reads per-content aggregate metrics for a video id', async () => {
+  describe('listVideoPerformance', () => {
+    it('returns only video measurements and keeps an unreported metric unreported', async () => {
       (mockAxiosInstance.get as Mock).mockResolvedValue({
         data: {
-          data: {
-            attributes: {
-              averageWatchTime: 12,
-              comments: 3,
-              engagement: 8,
-              likes: 20,
-              shares: 4,
-              views: 100,
+          data: [
+            {
+              attributes: { contentType: 'video', likes: 0, views: null },
+              id: 'cp-1',
+              type: 'content-performance',
             },
-          },
+            {
+              attributes: { contentType: 'image', views: 7 },
+              id: 'cp-2',
+              type: 'content-performance',
+            },
+          ],
         },
       });
 
-      const result = await service.getVideoAnalytics('video-1', '30d');
+      const result = await service.listVideoPerformance();
 
-      expect(mockAxiosInstance.get).toHaveBeenCalledWith(
-        '/content-performance/aggregate/video-1',
-        { params: { timeRange: '30d' } },
-      );
-      expect(result).toEqual({
-        averageWatchTime: 12,
-        comments: 3,
-        engagement: 8,
-        likes: 20,
-        shares: 4,
-        timeRange: '30d',
-        videoId: 'video-1',
-        views: 100,
-      });
+      expect(result).toHaveLength(1);
+      expect(result[0]).toMatchObject({ id: 'cp-1', likes: 0, views: null });
     });
 
-    it('falls back to the org-wide listing when no video id is given', async () => {
-      (mockAxiosInstance.get as Mock).mockResolvedValue({
-        data: { data: {} },
-      });
-
-      const result = await service.getVideoAnalytics();
-
-      expect(mockAxiosInstance.get).toHaveBeenCalledWith(
-        '/content-performance',
-        { params: { timeRange: '7d' } },
-      );
-      expect(result.videoId).toBe('all');
-      expect(result.views).toBe(0);
-    });
-
-    it('degrades to zeroed analytics instead of throwing', async () => {
+    it('says the numbers are unavailable when the read fails', async () => {
       (mockAxiosInstance.get as Mock).mockRejectedValue(
         new Error('Network down'),
       );
 
-      const result = await service.getVideoAnalytics('video-1');
-
-      expect(result).toEqual({
-        averageWatchTime: 0,
-        comments: 0,
-        engagement: 0,
-        likes: 0,
-        shares: 0,
-        timeRange: '7d',
-        videoId: 'video-1',
-        views: 0,
-      });
+      await expect(service.listVideoPerformance()).rejects.toThrow(
+        'Video analytics are unavailable right now.',
+      );
       expect(mockLoggerService.error).toHaveBeenCalled();
     });
   });
 
-  describe('getOrganizationAnalytics', () => {
-    it('maps org analytics attributes onto the rollup shape', async () => {
-      (mockAxiosInstance.get as Mock).mockResolvedValue({
-        data: {
-          data: {
-            attributes: {
-              activeUsers: 5,
-              averageVideoLength: 42,
-              growthRate: 1.5,
-              topPerformingVideos: [{ id: 'v1' }],
-              totalEngagement: 900,
-              totalVideos: 12,
-              totalViews: 4000,
-            },
-          },
-        },
-      });
-
-      const result = await service.getOrganizationAnalytics();
-
-      expect(mockAxiosInstance.get).toHaveBeenCalledWith(
-        '/analytics/organizations',
-      );
-      expect(result.activeUsers).toBe(5);
-      expect(result.topPerformingVideos).toEqual([{ id: 'v1' }]);
-    });
-
-    it('degrades to an empty org rollup on failure', async () => {
-      (mockAxiosInstance.get as Mock).mockRejectedValue(new Error('boom'));
-
-      const result = await service.getOrganizationAnalytics();
-
-      expect(result).toEqual({
-        activeUsers: 0,
-        averageVideoLength: 0,
-        growthRate: 0,
-        topPerformingVideos: [],
-        totalEngagement: 0,
-        totalVideos: 0,
-        totalViews: 0,
-      });
-    });
-  });
-
   describe('clip projects', () => {
-    it('analyzes a clip project from a YouTube URL', async () => {
+    it('analyzes a clip project from a Library video', async () => {
       (mockAxiosInstance.post as Mock).mockResolvedValue({
         data: { data: { id: 'project-1', status: 'analyzing' } },
       });
 
       const result = await service.analyzeClipperProject({
+        assetId: 'asset-1',
+        brandId: 'brand-1',
         language: 'en',
         maxClips: 5,
         minViralityScore: 70,
         name: 'Launch keynote',
-        youtubeUrl: 'https://youtube.com/watch?v=abc',
       });
 
       expect(mockAxiosInstance.post).toHaveBeenCalledWith(
-        '/clipper-projects/analyze',
+        '/clipper-projects/from-ingredient',
         {
+          brandId: 'brand-1',
+          ingredientId: 'asset-1',
           language: 'en',
           maxClips: 5,
           minViralityScore: 70,
           name: 'Launch keynote',
-          youtubeUrl: 'https://youtube.com/watch?v=abc',
         },
       );
       expect(result).toEqual({ id: 'project-1', status: 'analyzing' });
-    });
-
-    it('creates a full clip project from YouTube with avatar and voice', async () => {
-      (mockAxiosInstance.post as Mock).mockResolvedValue({
-        data: { data: { id: 'project-2' } },
-      });
-
-      await service.createClipperProjectFromYoutube({
-        avatarId: 'avatar-1',
-        avatarProvider: 'heygen',
-        voiceId: 'voice-1',
-        youtubeUrl: 'https://youtube.com/watch?v=abc',
-      });
-
-      expect(mockAxiosInstance.post).toHaveBeenCalledWith(
-        '/clipper-projects/from-youtube',
-        expect.objectContaining({
-          avatarId: 'avatar-1',
-          avatarProvider: 'heygen',
-          voiceId: 'voice-1',
-          youtubeUrl: 'https://youtube.com/watch?v=abc',
-        }),
-      );
     });
 
     it('reads highlights for a project', async () => {

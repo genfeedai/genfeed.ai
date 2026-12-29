@@ -5,8 +5,10 @@ import type {
   AgentVersionTile,
 } from '@genfeedai/contracts/interfaces';
 import { testId } from '@helpers/testing/test-id.helper';
+import { toSeparateToolResult } from '@mcp/services/separate-tool-result.util';
 import { cardResource } from '@mcp/ui/card-app';
 import { buildCardView, withApprovalCard } from '@mcp/ui/card-data';
+import { SEPARATE_TOOLS_META_KEY } from '@mcp/ui/card-tool-calls';
 
 function hostCalls(method: string) {
   return vi
@@ -112,6 +114,95 @@ it('shows a meaningful loading card immediately and while waiting for the tool r
       .querySelector('[role="progressbar"]')
       ?.getAttribute('aria-valuenow'),
   ).toBe('0');
+});
+
+describe('generation summary', () => {
+  function showOptions(
+    samples: unknown[] = [],
+    modelKey = 'fal/kling/v4.5-preview/text-to-video',
+  ) {
+    message('ui/notifications/tool-result', {
+      structuredContent: {
+        genfeedCards: buildCardView(
+          'get_generation_options',
+          {
+            cost: {
+              balance: 678.87,
+              estimate: {
+                credits: 148,
+                modelKey,
+                status: 'estimated',
+              },
+            },
+            models: [
+              {
+                key: 'fal/kling/v4.5-preview/text-to-video',
+                label: 'Kling 4.5 Preview',
+                type: 'video',
+              },
+              { key: 'google/veo-3', label: 'Veo 3', type: 'video' },
+              { key: 'kwaivgi/kling-v4.0', label: 'Kling 4.0', type: 'video' },
+            ],
+            samples,
+          },
+          [],
+          { aspectRatio: '16:9', duration: 5, type: 'video' },
+        ),
+      },
+    });
+  }
+  const stage = () =>
+    document.querySelector('[data-testid="generation-stage"]');
+
+  it('plays an example the model made, with its maker beside it', () => {
+    showOptions([
+      { id: 's1', kind: 'video', url: 'https://cdn.genfeed.ai/s1.mp4' },
+    ]);
+    expect(stage()?.querySelector('video')).not.toBeNull();
+    expect(stage()?.textContent).toContain('Example');
+    expect(document.body.textContent).toContain('Kling 4.5 Preview');
+    expect(document.body.textContent).not.toContain('Read-only');
+  });
+
+  it('holds the frame with the cover, never called an example', async () => {
+    showOptions([
+      { id: 's1', kind: 'video', url: 'https://elsewhere.test/s1.mp4' },
+    ]);
+    expect(stage()?.querySelector('video')).toBeNull();
+    const cover = stage()?.querySelector('img');
+    expect(cover?.getAttribute('src')).toBe(
+      'https://cdn.genfeed.ai/assets/models/fal-kling-v4-5-preview-text-to-video.webp',
+    );
+    expect(stage()?.textContent).not.toContain('Example');
+
+    cover?.dispatchEvent(new Event('error'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(stage()?.querySelector('img')).toBeNull();
+    expect(stage()?.querySelector('svg')).not.toBeNull();
+
+    // Another model in the same card still gets to try its own cover.
+    showOptions([], 'kwaivgi/kling-v4.0');
+    await vi.advanceTimersByTimeAsync(50);
+    expect(stage()?.querySelector('img')?.getAttribute('src')).toBe(
+      'https://cdn.genfeed.ai/assets/models/kwaivgi-kling-v4-0.webp',
+    );
+  });
+
+  it('asks for the picked model in the conversation', async () => {
+    showOptions();
+    const button = (name: string) =>
+      [...document.querySelectorAll('button')].find(
+        (item) =>
+          item.textContent === name || item.getAttribute('aria-label') === name,
+      );
+    button('Change model')?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    button('Use Veo 3')?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(JSON.stringify(hostCalls('ui/message'))).toContain(
+      'Use Veo 3 (google/veo-3) for this video',
+    );
+  });
 });
 
 describe('brief action feedback', () => {
@@ -235,7 +326,10 @@ describe('brief action feedback', () => {
 });
 
 describe('brief as a prompt bar', () => {
-  function showBar(models: { label: string; value: string }[] = []) {
+  function showBar(
+    models: { label: string; value: string }[] = [],
+    meta: Record<string, unknown> = {},
+  ) {
     const view = buildCardView('propose_brief', {}, [
       {
         aspect: '9:16',
@@ -262,6 +356,7 @@ describe('brief as a prompt bar', () => {
             : [],
         },
       },
+      _meta: meta,
     });
   }
   const arrow = () =>
@@ -330,6 +425,27 @@ describe('brief as a prompt bar', () => {
     const prompt = JSON.stringify(hostCalls('ui/message')[0]?.params);
     expect(prompt).toContain('Generate one version of brief brief_ab12');
     expect(prompt).toContain('use model kling-3-pro for every version');
+  });
+
+  it('says what to reply, with the staged changes, where a card cannot send', async () => {
+    Element.prototype.hasPointerCapture = () => false;
+    Element.prototype.releasePointerCapture = () => undefined;
+    Element.prototype.scrollIntoView = () => undefined;
+    showBar([{ label: 'Kling 3.0 Pro', value: 'kling-3-pro' }], {
+      [SEPARATE_TOOLS_META_KEY]: true,
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    const hint = () =>
+      document.querySelector('[data-testid="reply-hint"]')?.textContent;
+    expect(arrow()).toBeNull();
+    expect(hint()).toContain('“Yes, make 3 versions with Genfeed”');
+    await pick('Model', 'Kling 3.0 Pro');
+    await pick('Aspect ratio', '16:9');
+    await pick('Versions', '1 version');
+    expect(hint()).toContain(
+      '“Yes, make one version with Genfeed, in 16:9, using Kling 3.0 Pro”',
+    );
+    expect(hostCalls('ui/message')).toHaveLength(0);
   });
 
   it('sends the request only when the arrow is pressed, and only once', async () => {
@@ -2556,6 +2672,13 @@ describe('follow-up feedback on a summary card', () => {
         title: 'Three-step skincare reel',
         views: 48_200,
       },
+      {
+        id: 'post-2',
+        platform: 'tiktok',
+        source: 'own',
+        title: 'Shelf restock',
+        views: 900,
+      },
     ],
     periodDays: 30,
     title: 'What worked',
@@ -2570,7 +2693,9 @@ describe('follow-up feedback on a summary card', () => {
   }
   const pick = () =>
     Array.from(
-      document.querySelectorAll<HTMLButtonElement>('article.post button'),
+      document.querySelectorAll<HTMLButtonElement>(
+        '[data-testid="listed-post"] button',
+      ),
     ).find((button) => /use as reference/i.test(button.textContent ?? ''));
 
   it('marks the chosen action as sending, then accepted, and locks it', async () => {
@@ -2590,7 +2715,9 @@ describe('follow-up feedback on a summary card', () => {
   it('keeps "Use as reference" available after "Analyze" was accepted', async () => {
     const analyze = () =>
       Array.from(
-        document.querySelectorAll<HTMLButtonElement>('article.post button'),
+        document.querySelectorAll<HTMLButtonElement>(
+          '[data-testid="listed-post"] button',
+        ),
       ).find((button) => /analyze/i.test(button.textContent ?? ''));
     showPicks();
     analyze()?.click();
@@ -2606,6 +2733,26 @@ describe('follow-up feedback on a summary card', () => {
     expect(JSON.stringify(hostCalls('ui/message')[1])).toContain(
       'as the reference',
     );
+  });
+
+  it('keeps the other posts as they were when one is picked', async () => {
+    const others = () => [
+      ...document
+        .querySelectorAll('[data-testid="listed-post"]')[1]
+        .querySelectorAll<HTMLButtonElement>('button'),
+    ];
+    showPicks();
+    pick()?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    reply(hostCalls('ui/message')[0]?.id, {});
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(pick()?.textContent).toBe('Use as reference · Accepted');
+    expect(others().map((button) => button.textContent)).toEqual([
+      'Use as reference',
+      'Analyze',
+    ]);
+    expect(others().some((button) => button.disabled)).toBe(false);
   });
 
   it('offers retry on the chosen action when the host refuses it', async () => {
@@ -2656,14 +2803,16 @@ describe('an outlier shown as a post', () => {
   });
 
   it('shows its cover, creator and numbers', () => {
-    const post = document.querySelector('article.post');
+    const post = document.querySelector('[data-testid="listed-post"]');
     expect(cover()).not.toBeNull();
     expect(post?.textContent).toContain('creator');
-    expect(post?.textContent).toContain('Outlier');
+    expect(post?.textContent).toContain('TikTok');
     expect(post?.textContent).not.toContain('Your Account');
     expect(post?.textContent).toContain('Morning routine');
-    expect(post?.textContent).toContain('Likes');
-    expect(post?.textContent).toContain('Unavailable');
+    expect(post?.textContent).toContain('8.4xtheir usual views');
+    expect(post?.textContent).toContain('910.0kviews');
+    expect(post?.textContent).toContain('61.0klikes');
+    expect(post?.textContent).not.toMatch(/unavailable|undefined|NaN/i);
     expect(post?.textContent).toContain('Analyze');
   });
 
@@ -2671,9 +2820,9 @@ describe('an outlier shown as a post', () => {
     cover()?.dispatchEvent(new Event('error'));
     await vi.advanceTimersByTimeAsync(0);
     expect(cover()).toBeNull();
-    expect(document.querySelector('article.post')?.textContent).toContain(
-      'Morning routine',
-    );
+    expect(
+      document.querySelector('[data-testid="listed-post"]')?.textContent,
+    ).toContain('Morning routine');
     expect(document.body.textContent).not.toContain('Unable to load');
     expect(document.body.textContent).not.toMatch(
       /media required|attach media/i,
@@ -2687,7 +2836,6 @@ describe('follow-ups on a finished result', () => {
     'Use this',
     'Animate',
     'Save draft',
-    'Schedule',
     'Make variations',
   ];
   const image = {
@@ -2706,7 +2854,7 @@ describe('follow-ups on a finished result', () => {
     ];
   }
 
-  it('shows the five follow-ups under a finished image', () => {
+  it('shows the follow-ups under a finished image', () => {
     result('generate', image);
 
     expect(followUpButtons().map((button) => button.textContent)).toEqual(
@@ -2724,7 +2872,6 @@ describe('follow-ups on a finished result', () => {
     expect(followUpButtons().map((button) => button.textContent)).toEqual([
       'Use this',
       'Save draft',
-      'Schedule',
       'Make variations',
     ]);
   });
@@ -2744,7 +2891,7 @@ describe('follow-ups on a finished result', () => {
     result('generate', image);
 
     followUpButtons()
-      .find((button) => button.textContent === 'Schedule')
+      .find((button) => button.textContent === 'Use this')
       ?.click();
     await vi.advanceTimersByTimeAsync(0);
 
@@ -2849,7 +2996,7 @@ describe('versions review', () => {
     );
     expect(picker().map((button) => button.textContent)).toEqual([
       'Version 1',
-      'Version 2 · Generating',
+      'Version 2 Generating',
     ]);
     expect(
       picker().map((button) => button.getAttribute('aria-pressed')),
@@ -2858,7 +3005,7 @@ describe('versions review', () => {
       [...document.querySelectorAll('[data-testid="follow-ups"] button')].map(
         (button) => button.textContent,
       ),
-    ).toEqual(['Use this', 'Save draft', 'Schedule', 'Make variations']);
+    ).toEqual(['Use this', 'Save draft', 'Make variations']);
     expect(document.body.textContent).toContain('2 versions');
     expect(document.body.textContent).toContain('Generate more');
   });
@@ -3133,6 +3280,7 @@ describe('the scheduling review card (#13003)', () => {
       isError: true,
       structuredContent: {
         approvalId: 'apr-review',
+        approvalStatus: 'PENDING',
         batch: {
           invalid: [],
           isApprovableHere: true,
@@ -3182,6 +3330,50 @@ describe('the scheduling review card (#13003)', () => {
       },
     });
   }
+
+  it.each([
+    ['ui/message', () => reviewResult(1)],
+    [
+      'ui/update-model-context',
+      () => toSeparateToolResult(reviewResult(1), 'schedule_post'),
+    ],
+  ])(
+    'tells the model the outcome of the review with %s',
+    async (method, shown) => {
+      message('ui/notifications/tool-result', shown());
+      [...document.querySelectorAll('button')]
+        .find((button) => button.textContent?.trim() === 'Reject')
+        ?.click();
+      await vi.advanceTimersByTimeAsync(0);
+      reply(hostCalls('tools/call').at(-1)?.id, { content: [] });
+      await vi.advanceTimersByTimeAsync(0);
+
+      const told = ['ui/message', 'ui/update-model-context'].flatMap((name) =>
+        hostCalls(name).map((call) => [name, JSON.stringify(call.params)]),
+      );
+      expect(told).toEqual([
+        [method, expect.stringContaining('Do not schedule these posts')],
+      ]);
+    },
+  );
+
+  it('drops the text that asks for an approval once the posts are rejected', async () => {
+    message('ui/notifications/tool-result', reviewResult(1));
+    expect(document.body.textContent).toContain(
+      'Nothing is scheduled until you approve',
+    );
+
+    [...document.querySelectorAll('button')]
+      .find((button) => button.textContent?.trim() === 'Reject')
+      ?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    reply(hostCalls('tools/call').at(-1)?.id, { content: [] });
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(document.body.textContent).toContain('Rejected');
+    expect(document.body.textContent).toContain('Caption 1');
+    expect(document.body.textContent).not.toContain('until you approve');
+  });
 
   it('keeps every post and the Approve of a full batch, past the usual card count', () => {
     message('ui/notifications/tool-result', reviewResult(50));
@@ -3523,5 +3715,155 @@ describe('media card prompt details and mixed grid alignment', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     await vi.advanceTimersByTimeAsync(0);
     expect(document.activeElement).toBe(videoPromptTrigger);
+  });
+});
+
+describe('cards where a card cannot send a message', () => {
+  const separate = { [SEPARATE_TOOLS_META_KEY]: true };
+  function show(view: unknown, _meta: Record<string, unknown> = separate) {
+    message('ui/notifications/tool-result', {
+      structuredContent: { genfeedCards: view },
+      _meta,
+    });
+  }
+  const labels = () =>
+    [...document.querySelectorAll('button')].map((node) => node.textContent);
+
+  function planBrief() {
+    return buildCardView('propose_brief', {}, [
+      {
+        brandRules: [],
+        briefId: 'brief_ab12',
+        format: 'video',
+        hook: 'Stop scrolling',
+        id: 'brief-brief_ab12',
+        scenes: [
+          { description: 'The clay', id: 's1', title: 'Clay' },
+          { description: 'The kiln', id: 's2', title: 'Kiln' },
+        ],
+        title: 'Brief',
+        type: 'brief_card',
+        versionCount: 1,
+      },
+    ]);
+  }
+
+  it('offers the shot plan and the edit of a brief as replies', async () => {
+    show(planBrief());
+    await vi.advanceTimersByTimeAsync(0);
+    expect(document.body.textContent).toContain(
+      '“Plan the shots with Genfeed”',
+    );
+    expect(document.body.textContent).toContain('“Change this Genfeed brief”');
+    expect(labels()).not.toContain('Plan the shots');
+    expect(labels()).not.toContain('Edit brief');
+  });
+
+  it('keeps the buttons on the other endpoints', async () => {
+    show(planBrief(), {});
+    await vi.advanceTimersByTimeAsync(0);
+    expect(labels()).toContain('Plan the shots');
+    expect(document.querySelector('[data-testid="reply-hint"]')).toBeNull();
+  });
+
+  it('names a brand to reply with instead of select buttons', async () => {
+    show({
+      cards: ['Acme', 'Beta'].map((title, index) => ({
+        actions: [
+          { brandId: `brand-${index}`, kind: 'select_brand', label: 'Select' },
+        ],
+        date: '',
+        description: '',
+        id: `brand-${index}`,
+        kind: 'summary',
+        platform: '',
+        status: '',
+        title,
+      })),
+      layout: 'cards',
+      title: 'Brands',
+      total: 2,
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(document.body.textContent).toContain('“Use the brand Acme”');
+    expect(labels()).not.toContain('Select');
+  });
+
+  it('tells which result a reply is about', async () => {
+    show({
+      cards: [
+        {
+          actions: [
+            { kind: 'follow_up', label: 'Use as reference', prompt: 'Use it' },
+          ],
+          date: '',
+          description: '',
+          id: 'post-1',
+          kind: 'summary',
+          platform: '',
+          status: '',
+          title: 'Night shift',
+        },
+      ],
+      layout: 'cards',
+      title: 'What worked',
+      total: 1,
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(document.body.textContent).toContain(
+      '“Genfeed: use as reference, Night shift”',
+    );
+    expect(labels()).not.toContain('Use as reference');
+  });
+
+  it('offers the next steps of a version, and more versions, as replies', async () => {
+    show(
+      buildCardView('show_versions', {}, [
+        {
+          briefId: 'brief_ab12',
+          id: 'versions-brief_ab12-r1',
+          rounds: 1,
+          title: 'Versions',
+          type: 'versions_card',
+          versions: [
+            {
+              assetId: 'ready-video',
+              assetKind: 'video',
+              id: 'v1',
+              label: 'Version 1',
+              round: 1,
+              status: 'ready',
+              url: 'https://cdn.genfeed.ai/version.mp4',
+            },
+          ],
+        },
+      ]),
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    expect(document.body.textContent).toContain(
+      '“Genfeed: use this, Version 1”',
+    );
+    expect(document.body.textContent).toContain('“Genfeed: generate more”');
+    expect(labels()).not.toContain('Use this');
+    expect(labels()).not.toContain('Generate more');
+  });
+
+  it('names a model to reply with instead of model buttons', async () => {
+    show(
+      buildCardView(
+        'get_generation_options',
+        {
+          models: [
+            { key: 'google/veo-3', label: 'Veo 3', type: 'video' },
+            { key: 'kwaivgi/kling-v4-flash', label: 'Kling 4', type: 'video' },
+          ],
+        },
+        [],
+        { type: 'video' },
+      ),
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    expect(document.body.textContent).toContain('“Genfeed: use Veo 3”');
+    expect(document.querySelector('button[aria-label="Use Veo 3"]')).toBeNull();
   });
 });

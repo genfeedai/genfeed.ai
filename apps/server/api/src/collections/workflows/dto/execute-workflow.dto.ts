@@ -1,4 +1,5 @@
 import { WorkflowActionContextDto } from '@api/collections/workflows/dto/workflow-action-context.dto';
+import { IsEntityId } from '@api/helpers/validation/entity-id.validator';
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
@@ -152,6 +153,14 @@ export class CreditEstimateQueryDto {
     type: [String],
   })
   readonly nodeIds?: string[];
+
+  @IsEntityId()
+  @IsOptional()
+  @ApiProperty({
+    description: 'Saved run whose inputs are priced, for running it again',
+    required: false,
+  })
+  readonly runId?: string;
 }
 
 /**

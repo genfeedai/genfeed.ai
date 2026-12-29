@@ -1,6 +1,7 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { CharacterAvailabilityDto } from '@api/collections/personas/dto/character-availability.dto';
+import { CharacterReferenceBrandDto } from '@api/collections/personas/dto/character-references.dto';
 import { ComposeCharacterSheetDto } from '@api/collections/personas/dto/compose-character-sheet.dto';
 import { CreatePersonaDto } from '@api/collections/personas/dto/create-persona.dto';
 import { CreatePersonaFromSheetDto } from '@api/collections/personas/dto/create-persona-from-sheet.dto';
@@ -16,6 +17,8 @@ import {
   isPersonaAvailableToBrand,
 } from '@api/collections/personas/utils/persona-availability.util';
 import { stripAvailabilityFields } from '@api/collections/personas/utils/persona-availability-fields.util';
+import { validatePersonaMemberIds } from '@api/collections/personas/utils/persona-member-ids.util';
+import { toPersonaReferenceScope } from '@api/collections/personas/utils/persona-reference-scope.util';
 import {
   buildPersonasFindAllQuery,
   resolveAllowedPersonaBrandIds,
@@ -36,7 +39,6 @@ import {
 } from '@api/helpers/utils/auth/api-key-route-scope-sets.util';
 import { getIsSuperAdmin } from '@api/helpers/utils/auth/auth.util';
 import { EntityIdUtil } from '@api/helpers/utils/entity-id/entity-id.util';
-import { InputValidationUtil } from '@api/helpers/utils/input-validation/input-validation.util';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
 import { isEntityId } from '@api/helpers/validation/entity-id.validator';
 import { BaseCRUDController } from '@api/shared/controllers/base-crud/base-crud.controller';
@@ -134,7 +136,8 @@ export class PersonasController extends BaseCRUDController<
     @CurrentUser() user: User,
     @Query('q') q?: string,
   ): Promise<AgentCharacterMentionsResponse> {
-    if (!resolveTenantReadScope(user).organizationId) {
+    const { brandId, organizationId } = resolveTenantReadScope(user);
+    if (!organizationId) {
       throw new BadRequestException({
         detail: 'Organization not found in metadata',
         title: 'Bad Request',
@@ -142,8 +145,8 @@ export class PersonasController extends BaseCRUDController<
     }
 
     const mentions = await this.personasService.listCharacterMentions({
-      brandId: resolveTenantReadScope(user).brandId,
-      organizationId: resolveTenantReadScope(user).organizationId,
+      brandId,
+      organizationId,
       q,
     });
 
@@ -305,6 +308,15 @@ export class PersonasController extends BaseCRUDController<
     return super.canUserModifyEntity(user, entity);
   }
 
+  private assertCanManageSharing(user: User, request?: Request): Promise<void> {
+    return this.personasService.assertCanManageSharing({
+      apiKeyContext: user,
+      isSuperAdmin: getIsSuperAdmin(user, request),
+      organizationId: user.organizationId,
+      userId: user.userId ?? user.id,
+    });
+  }
+
   /** Identity edits of a shared character are limited to owners and admins. */
   protected async assertPatchAllowed(
     user: User,
@@ -315,12 +327,7 @@ export class PersonasController extends BaseCRUDController<
     if (!hasSharedAvailability(existing)) {
       return;
     }
-    await this.personasService.assertCanManageSharing({
-      apiKeyContext: user,
-      isSuperAdmin: getIsSuperAdmin(user, request),
-      organizationId: user.organizationId,
-      userId: user.userId ?? user.id,
-    });
+    await this.assertCanManageSharing(user, request);
     const nextBrandId = (updateDto as Record<string, unknown>).brandId;
     if (nextBrandId !== undefined && nextBrandId !== existing.brandId) {
       throw new ValidationException(
@@ -364,9 +371,18 @@ export class PersonasController extends BaseCRUDController<
     @Req() request: Request,
     @CurrentUser() user: User,
     @Param('id') id: string,
+    @Query() query: CharacterReferenceBrandDto = {},
   ) {
-    await this.assertSharedPersonaEditable(request, user, id);
-    return super.remove(request, user, id);
+    // An MCP or API-key caller names the brand it acts in.
+    const actor = query.brandId ? { ...user, brandId: query.brandId } : user;
+    if (query.brandId) {
+      await this.referencesService.assertManageable({
+        ...toPersonaReferenceScope(request, actor),
+        personaId: EntityIdUtil.validate(id, 'personaId'),
+      });
+    }
+    await this.assertSharedPersonaEditable(request, actor, id);
+    return super.remove(request, actor, id);
   }
 
   /**
@@ -396,14 +412,8 @@ export class PersonasController extends BaseCRUDController<
       return;
     }
     await this.referencesService.setPrimary({
-      actor: {
-        apiKeyContext: user,
-        isSuperAdmin,
-        userId: user.userId ?? user.id,
-      },
-      brandId: user.brandId,
+      ...toPersonaReferenceScope(request, user),
       ingredientId,
-      organizationId: user.organizationId,
       personaId,
     });
   }
@@ -434,12 +444,7 @@ export class PersonasController extends BaseCRUDController<
     if (!isPersonaAvailableToBrand(persona, user.brandId)) {
       throw new NotFoundException('Persona', id);
     }
-    await this.personasService.assertCanManageSharing({
-      apiKeyContext: user,
-      isSuperAdmin: getIsSuperAdmin(user, request),
-      organizationId: user.organizationId,
-      userId: user.userId ?? user.id,
-    });
+    await this.assertCanManageSharing(user, request);
   }
 
   /**
@@ -459,20 +464,12 @@ export class PersonasController extends BaseCRUDController<
   ) {
     if (updateDto.memberIds) {
       await this.assertSharedPersonaEditable(request, user, id);
-      const organization = user.organizationId;
       const personaId = EntityIdUtil.validate(id, 'personaId');
-      const orgId = EntityIdUtil.validate(organization, 'organizationId');
-      // Member IDs are user IDs: opaque strings, including legacy Better
-      // Auth base62 IDs, so they are not held to the entity-id format.
-      if (updateDto.memberIds.length === 0) {
-        throw new ValidationException('memberIds array cannot be empty');
-      }
-      const memberIds = updateDto.memberIds.map((memberId, index) =>
-        InputValidationUtil.validateString(memberId, `memberIds[${index}]`, {
-          sanitize: false,
-        }),
+      const orgId = EntityIdUtil.validate(
+        user.organizationId,
+        'organizationId',
       );
-
+      const memberIds = validatePersonaMemberIds(updateDto.memberIds);
       // Applied directly here (not via the generic field patch) because
       // assignedMembers is a relation set, not a plain scalar update.
       await this.personasService.assignMembers(personaId, memberIds, orgId);

@@ -25,6 +25,10 @@ function projectTimelineMedia(media: readonly (TimelineMedia | undefined)[]) {
     const url = variant?.url ?? item.url;
     return url ? [url] : [];
   });
+  const compactVideoUrl = attached
+    .flatMap((item) => item.variants ?? [])
+    .filter(({ content_type, url }) => content_type === 'video/mp4' && url)
+    .sort((a, b) => (a.bit_rate ?? 0) - (b.bit_rate ?? 0))[0]?.url;
   const thumbnailUrl = attached[0]?.preview_image_url ?? attached[0]?.url;
 
   return {
@@ -33,8 +37,28 @@ function projectTimelineMedia(media: readonly (TimelineMedia | undefined)[]) {
       : attached.length > 0
         ? ('image' as const)
         : ('tweet' as const),
+    ...(compactVideoUrl ? { compactVideoUrl } : {}),
     mediaUrls,
     thumbnailUrl,
+  };
+}
+
+/** The thread a post is in, and the post it answers or quotes. */
+export function readTweetReferences(tweet: {
+  conversation_id?: string;
+  referenced_tweets?: ReadonlyArray<{ id: string; type: string }>;
+}): Pick<
+  TwitterTimelinePost,
+  'conversationId' | 'inReplyToPostId' | 'quotedPostId'
+> {
+  const idOf = (type: string) =>
+    tweet.referenced_tweets?.find((ref) => ref.type === type)?.id;
+  const inReplyToPostId = idOf('replied_to');
+  const quotedPostId = idOf('quoted');
+  return {
+    ...(tweet.conversation_id ? { conversationId: tweet.conversation_id } : {}),
+    ...(inReplyToPostId ? { inReplyToPostId } : {}),
+    ...(quotedPostId ? { quotedPostId } : {}),
   };
 }
 
@@ -93,6 +117,7 @@ export function mapTwitterTimeline(
       createdAt: tweet.created_at ? new Date(tweet.created_at) : undefined,
       id: tweet.id,
       inReplyToId: tweet.in_reply_to_user_id ?? null,
+      ...readTweetReferences(tweet),
       isRetweet,
       ...(tweet.lang ? { language: tweet.lang } : {}),
       metrics: tweet.public_metrics

@@ -11,6 +11,7 @@ import {
   ArticleStatus,
   CalendarSlotState,
   CredentialPlatform,
+  ModalEnum,
   PostCategory,
   ReleaseStatus,
   ReleaseTargetSource,
@@ -37,7 +38,7 @@ import {
   AppRouterContext,
   type AppRouterInstance,
 } from 'next/dist/shared/lib/app-router-context.shared-runtime';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeQueryClient } from '@/components/providers/query-client';
 import { usePostsLayoutSlots } from '@/features/posts/hooks/use-posts-layout-slots/use-posts-layout-slots';
@@ -47,6 +48,7 @@ import type {
   CalendarEventBadge,
   CalendarEventChannel,
   CalendarEventDrop,
+  CalendarToolbar,
   CalendarViewKey,
 } from '@/props/components/calendar.props';
 import { CALENDAR_SLOT_EVENT_COLOR } from './calendar-item-color.helper';
@@ -159,6 +161,14 @@ const calendarRenderProps: Array<{
 
 // The calendar page resolves the repurpose modal from the global-modals
 // provider, which this suite renders outside of.
+const isDesktopNavigationMock = vi.fn(() => true);
+vi.mock(
+  '@/hooks/ui/use-is-desktop-navigation/use-is-desktop-navigation',
+  () => ({
+    useIsDesktopNavigation: () => isDesktopNavigationMock(),
+  }),
+);
+
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
   return {
@@ -265,6 +275,7 @@ vi.mock(
       onEventOpen,
       renderEventPreview,
       onEventIntent,
+      onToolbarChange,
       onViewChange,
       preferredTimes,
       timezone,
@@ -285,6 +296,7 @@ vi.mock(
       onEventIntent?: (item: CalendarItemShape) => void;
       onEventOpen?: (item: CalendarItemShape) => void;
       renderEventPreview?: (item: CalendarItemShape) => ReactNode;
+      onToolbarChange: (toolbar: CalendarToolbar) => void;
       onViewChange?: (view: CalendarViewKey) => void;
       preferredTimes?: Array<{ hour: number; minute: number }>;
       timezone?: string;
@@ -307,6 +319,12 @@ vi.mock(
         preferredTimes: preferredTimes ?? [],
         timezone: timezone ?? 'UTC',
       });
+      useEffect(() => {
+        onToolbarChange({
+          navigation: <button type="button">Next period</button>,
+          viewMenu: <button type="button">Month view</button>,
+        });
+      }, [onToolbarChange]);
 
       return (
         <div>
@@ -505,7 +523,7 @@ function SubbarHost({ children }: { children: ReactNode }) {
   return (
     <PostsLayoutContext.Provider value={contextValue}>
       <div data-testid="subbar">
-        {slots.leadingNode}
+        <div data-testid="search-row">{slots.leadingNode}</div>
         {slots.filtersNode}
         {slots.viewToggleNode}
         {slots.scheduleActionsNode}
@@ -520,12 +538,13 @@ function renderCalendarPage(
   embedded = false,
   client: QueryClient = createTestQueryClient(),
   router: { prefetch: (href: string) => void } = { prefetch: vi.fn() },
+  campaignId?: string,
 ) {
   return render(
     <AppRouterContext.Provider value={router as unknown as AppRouterInstance}>
       <ContextSidebarProvider>
         <SubbarHost>
-          <ContentCalendarPage embedded={embedded} />
+          <ContentCalendarPage campaignId={campaignId} embedded={embedded} />
         </SubbarHost>
         <ContextSidebarOutlet />
       </ContextSidebarProvider>
@@ -760,7 +779,7 @@ describe('ContentCalendarPage', () => {
 
     expect(screen.getByTestId('drawer-release')).toHaveTextContent('release-1');
     expect(screen.getByTestId('reconnect-href')).toHaveTextContent(
-      '/acme-org/acme-creator/publishing/posts?connectors=socials',
+      '/acme-org/acme-creator/publishing/posts?settings=brand%2Faccounts',
     );
     // A one-off post has no series, so the drawer gets no series controls.
     expect(
@@ -826,12 +845,53 @@ describe('ContentCalendarPage', () => {
     await user.click(
       await screen.findByRole('menuitem', { name: 'New article' }),
     );
-    expect(articleModal.open).toHaveBeenCalledWith('modal-article');
+    expect(articleModal.open).toHaveBeenCalledWith(ModalEnum.ARTICLE);
     expect(articleModal.mount).toHaveBeenCalled();
     articleModal.onCreated?.('article-created');
     expect(pushMock).toHaveBeenCalledWith(
       '/acme-org/acme-creator/publishing/posts/article-created',
     );
+  });
+
+  it('moves New cadence into the "..." menu on a phone', async () => {
+    isDesktopNavigationMock.mockReturnValue(false);
+    const user = userEvent.setup();
+    await renderLoaded();
+
+    expect(
+      screen.queryByRole('button', { name: 'New cadence' }),
+    ).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'New cadence' }),
+    );
+    expect(
+      within(await screen.findByRole('dialog')).getByRole('heading', {
+        name: 'New cadence',
+      }),
+    ).toBeInTheDocument();
+    isDesktopNavigationMock.mockReturnValue(true);
+  });
+
+  it('keeps New cadence as a button in a campaign on a phone', async () => {
+    isDesktopNavigationMock.mockReturnValue(false);
+    renderCalendarPage(false, undefined, undefined, 'campaign-1');
+
+    expect(
+      await screen.findByRole('button', { name: 'New cadence' }),
+    ).toBeInTheDocument();
+    isDesktopNavigationMock.mockReturnValue(true);
+  });
+
+  it('leaves the "..." menu to the campaign shell inside a campaign', async () => {
+    renderCalendarPage(false, undefined, undefined, 'campaign-1');
+
+    expect(
+      await screen.findByRole('button', { name: 'New cadence' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'More actions' }),
+    ).not.toBeInTheDocument();
   });
 
   it('uses the parent article modal for the embedded publishing calendar', async () => {
@@ -842,7 +902,7 @@ describe('ContentCalendarPage', () => {
     await user.click(
       await screen.findByRole('menuitem', { name: 'New article' }),
     );
-    expect(articleModal.open).toHaveBeenCalledWith('modal-article');
+    expect(articleModal.open).toHaveBeenCalledWith(ModalEnum.ARTICLE);
   });
 
   it('mounts the calendar controls in the sub bar, not above the grid', async () => {
@@ -855,6 +915,19 @@ describe('ContentCalendarPage', () => {
     expect(
       within(subbar).getByRole('button', { name: 'Filter scheduled' }),
     ).toBeVisible();
+  });
+
+  it('keeps the period navigation after the view menu, off the search row', () => {
+    renderCalendarPage();
+
+    const subbar = within(screen.getByTestId('subbar'));
+    const viewMenu = subbar.getByRole('button', { name: 'Month view' });
+    const navigation = subbar.getByRole('button', { name: 'Next period' });
+    expect(screen.getByTestId('search-row')).toBeEmptyDOMElement();
+    expect(
+      viewMenu.compareDocumentPosition(navigation) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it('sends an article to its dedicated editor rather than the release drawer', async () => {

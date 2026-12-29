@@ -1,3 +1,7 @@
+import {
+  assertPlatformAvailable,
+  withoutHiddenYoutube,
+} from '@api/action-origin/youtube-app-only.policy';
 import { NOT_PROVIDER_DRAFT_WHERE } from '@api/collections/posts/services/post-provider-draft.filter';
 import {
   extensionPublicationAnalyticsAvailability,
@@ -27,6 +31,8 @@ import type {
   PublicationInsightsScope,
 } from '@genfeedai/contracts/interfaces/content/publication-insights.interface';
 import { type Post, type PostAnalytics, Prisma } from '@genfeedai/prisma';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
+import { brandLimitSql } from '@libs/prisma/brand-limit.sql';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { z } from 'zod';
 
@@ -140,6 +146,7 @@ function publicationWhere(
     throw new ForbiddenException(
       'Publication query brand must match its scope',
     );
+  assertPlatformAvailable(query.platform);
   const filters: Prisma.PostWhereInput[] = [];
   if (query.pageUrl) {
     if (!query.platform)
@@ -187,7 +194,9 @@ function publicationWhere(
     isDeleted: false,
     brand: { organizationId: scope.organizationId, isDeleted: false },
     targetExecutionState: TargetExecutionState.PUBLISHED,
-    platform: query.platform ?? { in: platformSchema.options },
+    platform: query.platform ?? {
+      in: withoutHiddenYoutube(platformSchema.options, (platform) => platform),
+    },
     ...(query.source ? { source: query.source } : {}),
     ...(query.credentialId ? { credentialId: { in: query.credentialId } } : {}),
     ...(query.externalId ? { externalId: query.externalId } : {}),
@@ -201,16 +210,18 @@ async function latestSamples(
   scope: PublicationInsightsScope,
 ): Promise<PostAnalytics[]> {
   if (!posts.length) return [];
-  return prisma.$queryRaw<PostAnalytics[]>(Prisma.sql`
+  return runHandledRawSql('brand-filtered', () =>
+    prisma.$queryRaw<PostAnalytics[]>(Prisma.sql`
     SELECT DISTINCT ON (pa."postId", pa.platform) pa.*
     FROM "post_analytics" pa
     JOIN "posts" p ON p.id=pa."postId"
       AND p."organizationId"=pa."organizationId" AND p."brandId"=pa."brandId"
       AND p."isDeleted"=false AND p.platform=lower(pa.platform::text)
     WHERE pa."organizationId"=${scope.organizationId} AND pa."brandId"=${scope.brandId}
-      AND pa."isDeleted"=false AND pa."postId" IN (${Prisma.join(posts.map((post) => post.id))})
+      AND pa."isDeleted"=false ${brandLimitSql('pa."brandId"')} AND pa."postId" IN (${Prisma.join(posts.map((post) => post.id))})
     ORDER BY pa."postId", pa.platform, pa.date DESC, pa."updatedAt" DESC, pa.id ASC
-  `);
+  `),
+  );
 }
 
 function metric(

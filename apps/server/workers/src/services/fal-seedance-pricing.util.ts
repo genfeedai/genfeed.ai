@@ -24,7 +24,6 @@ interface SeedanceTokenTerms {
   denominator: number;
   resolutionRates: Record<string, number>;
   audioRates?: boolean;
-  inputOnlyDiscount?: boolean;
   /** Published rates with video input, when they are not 0.6x the base. */
   videoInputRates?: Record<string, number>;
   verifiedAt?: string;
@@ -58,7 +57,8 @@ const TERMS: Readonly<Record<string, SeedanceTokenTerms>> = {
     base: 0.007,
     denominator: 1000,
     resolutionRates: { '480p': 0.007, '720p': 0.007 },
-    inputOnlyDiscount: true,
+    // With a reference clip, fal bills input and output tokens at $0.0042.
+    verifiedAt: '2026-12-23T00:00:00.000Z',
   },
   // The US page verifies only 480p/720p. Other schema choices remain unpriced.
   'bytedance/seedance-2.0/us': {
@@ -77,11 +77,11 @@ const TERMS: Readonly<Record<string, SeedanceTokenTerms>> = {
     resolutionRates: { '480p': 0.02568, '720p': 0.02568, '1080p': 0.02808 },
   },
   [SEEDANCE_2_6_FAMILY]: {
-    base: 0.0226,
+    base: 0.0234,
     denominator: 1000,
-    resolutionRates: { '720p': 0.0226, '1080p': 0.0248, '4k': 0.01 },
-    videoInputRates: { '720p': 0.0136, '1080p': 0.0148, '4k': 0.0062 },
-    verifiedAt: '2026-12-18T00:00:00.000Z',
+    resolutionRates: { '720p': 0.0234, '1080p': 0.0256, '4k': 0.0104 },
+    videoInputRates: { '720p': 0.014, '1080p': 0.0154, '4k': 0.0064 },
+    verifiedAt: '2026-12-28T00:00:00.000Z',
   },
   'fal-ai/bytedance/seedance/v1/pro': {
     base: 2.5,
@@ -126,13 +126,12 @@ export function observeFalSeedancePricing(
     return null;
 
   const reference = mode === 'reference-to-video';
-  const wholeDiscount = reference && !terms.inputOnlyDiscount;
   const rates: ReviewedProviderRate[] = [];
   for (const [resolution, tariff] of Object.entries(terms.resolutionRates)) {
     for (const generateAudio of terms.audioRates
       ? [false, true]
       : [undefined]) {
-      for (const hasVideoInput of wholeDiscount ? [false, true] : [undefined]) {
+      for (const hasVideoInput of reference ? [false, true] : [undefined]) {
         const when = {
           resolution,
           ...(generateAudio !== undefined
@@ -163,10 +162,7 @@ export function observeFalSeedancePricing(
           rates.push({
             component: 'reference-video',
             unit: 'input-video-token',
-            unitPriceUsd: multiplyDecimalPricing(
-              unitPrice,
-              terms.inputOnlyDiscount ? 0.6 : videoInputDiscount,
-            ),
+            unitPriceUsd: multiplyDecimalPricing(unitPrice, videoInputDiscount),
             when,
             isPerOutput: true,
           });
@@ -181,7 +177,7 @@ export function observeFalSeedancePricing(
     source: 'fal-seedance-token-tariff',
     sourceUrl: `https://fal.ai/models/${endpoint}`,
     verifiedAt: terms.verifiedAt ?? TERMS_VERIFIED_AT,
-    ...(wholeDiscount
+    ...(reference
       ? {
           variantRules: [
             {

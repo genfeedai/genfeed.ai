@@ -1,11 +1,11 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { BillingAccountsService } from '@api/collections/billing-accounts/services/billing-accounts.service';
 import { readIsNeverPaid } from '@api/collections/credits/services/never-paid-state.util';
-import { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
 import { CreateCheckoutSessionDto } from '@api/collections/subscriptions/dto/create-subscription.dto';
 import { UsersService } from '@api/collections/users/services/users.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -21,6 +21,7 @@ import {
 } from '@api/helpers/utils/response/response.util';
 import { BillingPortalQueryDto } from '@api/services/integrations/stripe/dto/billing-portal-query.dto';
 import { CreateCreditsCheckoutDto } from '@api/services/integrations/stripe/dto/create-credits-checkout.dto';
+import { CheckoutCustomerService } from '@api/services/integrations/stripe/services/checkout-customer.service';
 import {
   BillingAccountResolutionError,
   OrganizationBillingAccountService,
@@ -33,6 +34,7 @@ import {
 } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ApiKeyScope, BillingAccountMemberRole } from '@genfeedai/contracts';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import {
   type ISubscriptionsService,
   SUBSCRIPTIONS_SERVICE,
@@ -46,6 +48,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  ForbiddenException,
   Get,
   HttpException,
   Inject,
@@ -82,7 +85,7 @@ export class StripeController {
     private readonly subscriptionsService: ISubscriptionsService,
     private readonly usersService: UsersService,
     private readonly loggerService: LoggerService,
-    private readonly organizationsService: OrganizationsService,
+    private readonly checkoutCustomerService: CheckoutCustomerService,
     private readonly lifecycleEmailService: LifecycleEmailService,
     private readonly billingAccountService: OrganizationBillingAccountService,
     private readonly billingAccountsService: BillingAccountsService,
@@ -108,6 +111,21 @@ export class StripeController {
   }
 
   /**
+   * The payment is for the organization the session is on. When the page showed
+   * another one, the person would pay for the wrong organization.
+   */
+  private assertShownOrganization(
+    { organizationId }: CreateCheckoutSessionDto,
+    user: User,
+  ): void {
+    if (organizationId && organizationId !== user.organizationId) {
+      throw new ForbiddenException(
+        'You are working in another organization. Switch to the one you want to pay for and try again.',
+      );
+    }
+  }
+
+  /**
    * The $5 start is a first-payment offer: an organization that already paid,
    * or one where billing does not apply, buys credits at the normal rate.
    */
@@ -123,6 +141,7 @@ export class StripeController {
     });
   }
 
+  @WithoutBrandLimit('billing')
   @RateLimit(RateLimitPresets.checkout)
   @Post('checkout')
   @RequiredScopes(ApiKeyScope.ADMIN)
@@ -133,6 +152,8 @@ export class StripeController {
   ) {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.loggerService.log(url, { ...createCheckoutSessionDto });
+
+    this.assertShownOrganization(createCheckoutSessionDto, user);
 
     const origin = readRequestOrigin(
       request,
@@ -147,11 +168,10 @@ export class StripeController {
 
     try {
       const { offer, stripePriceId, quantity } = createCheckoutSessionDto;
-      const { emailAddresses } = user;
       const refusal = await this.refuseStarter(offer, user.organizationId);
       if (refusal) return refusal;
 
-      const email = emailAddresses?.[0]?.emailAddress;
+      const email = user.emailAddresses?.[0]?.emailAddress;
 
       if (!email) {
         return returnBadRequest({
@@ -171,70 +191,18 @@ export class StripeController {
         return returnNotFound('User', user.id);
       }
 
-      const [fetchedSubscription, organization] = await Promise.all([
-        this.subscriptionsService.findByOrganizationId(user.organizationId),
-        this.organizationsService.findOne({
-          id: user.organizationId,
-          isDeleted: false,
-        }),
-      ]);
-      let subscription = fetchedSubscription;
-      if (!organization) {
-        return returnNotFound('Organization', user.organizationId);
-      }
+      const userId = dbUser.id.toString();
 
-      await this.billingAccountsService.ensureForOrganization({
-        label: organization.label,
-        organizationId: user.organizationId,
-        userId: dbUser.id.toString(),
-      });
-      const domainAccount =
-        await this.billingAccountsService.resolveForOrganization(
-          user.organizationId,
-        );
-      await this.billingAccountsService.requireRole(
-        domainAccount.id,
-        dbUser.id.toString(),
-        BillingAccountMemberRole.ADMINISTRATOR,
-      );
-
-      const billingAccount =
-        await this.billingAccountService.resolveOrProvision({
-          billingAccountId: domainAccount.id,
+      const { canManageBilling, stripeCustomerId } =
+        await this.checkoutCustomerService.resolveCustomer({
           billingEmail: email,
           organizationId: user.organizationId,
-          organizationLabel: organization.label,
-          stripeCustomerId: subscription?.stripeCustomerId,
-          userId: dbUser.id.toString(),
+          userId,
         });
-
-      if (!subscription) {
-        subscription = await this.subscriptionsService.createForOrganization(
-          organization,
-          email,
-          dbUser.id.toString(),
-        );
-      }
-
       const redirectUrls = resolveCheckoutRedirects(
         createCheckoutSessionDto,
         getCheckoutRedirectBaseUrls(this.configService),
       );
-
-      const stripeCustomerId = billingAccount.stripeCustomerId;
-
-      if (subscription.customerId !== billingAccount.customerId) {
-        await this.subscriptionsService.patch(subscription.id, {
-          customerId: billingAccount.customerId,
-        });
-      }
-
-      if (!stripeCustomerId) {
-        return returnBadRequest({
-          message: 'Subscription is missing stripeCustomerId',
-          success: false,
-        });
-      }
 
       const result = await this.stripeService.createPaymentSession(
         stripeCustomerId,
@@ -242,7 +210,7 @@ export class StripeController {
         origin,
         quantity,
         redirectUrls,
-        { organizationId: user.organizationId },
+        { canManageBilling, organizationId: user.organizationId },
         offer,
       );
 
@@ -251,7 +219,7 @@ export class StripeController {
         checkoutUrl: result.url,
         organizationId: user.organizationId,
         source: 'organization-checkout',
-        userId: dbUser.id.toString(),
+        userId,
       });
 
       return serializeSingle(request, StripeUrlSerializer, result);
@@ -273,6 +241,7 @@ export class StripeController {
     }
   }
 
+  @WithoutBrandLimit('billing')
   @RateLimit(RateLimitPresets.checkout)
   @Post('credits/checkout')
   @RequiredScopes(
@@ -321,15 +290,16 @@ export class StripeController {
         emailAddresses: [{ emailAddress: email }],
       },
       {
-        cancelUrl: `${appUrl}/settings/credits`,
+        cancelUrl: `${appUrl}${APP_ROUTES.SETTINGS.CREDITS}`,
         quantity: dto.credits,
         stripePriceId,
-        successUrl: `${appUrl}/settings/credits?credits=success`,
+        successUrl: `${appUrl}${APP_ROUTES.SETTINGS.CREDITS}&credits=success`,
       },
       checkoutRequest,
     );
   }
 
+  @WithoutBrandLimit('billing')
   @Get('portal')
   async getBillingPortalUrl(
     @CurrentUser() user: User,

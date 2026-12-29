@@ -1,4 +1,9 @@
 import {
+  assertPlatformAvailable,
+  hiddenYoutubePostRowSql,
+  hiddenYoutubeSql,
+} from '@api/action-origin/youtube-app-only.policy';
+import {
   type AnalyticsPeriodSelection,
   analyticsPeriodEngagementSql,
   analyticsPeriodGrowthSeriesSql,
@@ -7,6 +12,7 @@ import {
   analyticsPeriodTotalsSql,
   analyticsPostPeriodSql,
   analyticsSelectionSql,
+  analyticsTopContentPageSql,
   sameTenant,
 } from '@api/endpoints/analytics/analytics-period-sql';
 import {
@@ -35,11 +41,27 @@ import type {
 import { Prisma } from '@genfeedai/prisma';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
+import { brandLimitSql } from '@libs/prisma/brand-limit.sql';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
 type PrismaSql = ReturnType<typeof Prisma.sql>;
 type PostAnalyticsTextColumn = 'brandId' | 'organizationId';
+
+interface PostPeriodScope {
+  brandId?: string;
+  endDate: Date;
+  organizationId?: string;
+  platform?: string;
+  startDate: Date;
+}
+
+type PostGains = {
+  comments?: number;
+  likes?: number;
+  views?: number;
+};
 
 export type { AnalyticsBestPostingTime } from '@api/endpoints/analytics/analytics-response.projection';
 
@@ -83,20 +105,25 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
     value?: string,
     alias?: 'pa',
   ): PrismaSql {
-    if (!value) {
-      return Prisma.empty;
+    const named = value
+      ? Prisma.sql`AND ${this.postAnalyticsTextColumn(column, alias)} = ${value}`
+      : Prisma.empty;
+    if (column !== 'brandId') {
+      return named;
     }
 
-    return Prisma.sql`AND ${this.postAnalyticsTextColumn(column, alias)} = ${value}`;
+    return Prisma.sql`${named} ${brandLimitSql(alias ? 'pa."brandId"' : '"brandId"')}`;
   }
 
   private postAnalyticsOptionalPlatformFilter(
-    platform?: CredentialPlatform,
+    platform?: string,
     alias?: 'pa',
   ): PrismaSql {
     if (!platform) {
       return Prisma.empty;
     }
+
+    assertPlatformAvailable(platform);
 
     // The column holds the Prisma label (`INSTAGRAM`); callers pass the domain
     // id (`instagram`). An unknown value keeps its raw text and matches nothing.
@@ -112,24 +139,6 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
         ${analyticsSelectionSql(selection)})`;
   }
 
-  private postAnalyticsTopContentSortExpression(
-    metric:
-      | AnalyticsMetric.VIEWS
-      | AnalyticsMetric.ENGAGEMENT
-      | AnalyticsMetric.LIKES,
-  ): PrismaSql {
-    switch (metric) {
-      case AnalyticsMetric.ENGAGEMENT:
-        return Prisma.raw(
-          '(pa."totalLikes" + pa."totalComments" + pa."totalShares" + pa."totalSaves") DESC',
-        );
-      case AnalyticsMetric.LIKES:
-        return Prisma.raw('pa."totalLikes" DESC');
-      default:
-        return Prisma.raw('pa.effective_views DESC NULLS LAST');
-    }
-  }
-
   @LogMethod({ level: 'log', logEnd: true, logError: true, logStart: true })
   public async getTimeSeriesData(
     startDate: string,
@@ -143,13 +152,15 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
     const end = new Date(endDate);
     end.setUTCHours(23, 59, 59, 999); // Include the entire end date (UTC)
 
-    const rawResults = await this.prisma.$queryRaw<RawAnalyticsRow[]>(
-      analyticsPeriodSeriesSql({
-        brandFilter: this.postAnalyticsOptionalTextFilter('brandId', brandId),
-        endDate: end,
-        orgFilter: Prisma.sql`${this.postAnalyticsOptionalTextFilter('organizationId', organizationId)} ${this.selectionFilter(selection)}`,
-        startDate: start,
-      }),
+    const rawResults = await runHandledRawSql('brand-filtered', () =>
+      this.prisma.$queryRaw<RawAnalyticsRow[]>(
+        analyticsPeriodSeriesSql({
+          brandFilter: this.postAnalyticsOptionalTextFilter('brandId', brandId),
+          endDate: end,
+          orgFilter: Prisma.sql`${this.postAnalyticsOptionalTextFilter('organizationId', organizationId)} ${this.selectionFilter(selection)}`,
+          startDate: start,
+        }),
+      ),
     );
 
     return analyticsResponseProjection.buildTimeSeries(rawResults, start, end);
@@ -216,14 +227,16 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
     orgFilter: PrismaSql,
     publishedFilter: PrismaSql,
   ): Promise<RawAnalyticsRow> {
-    const currentMetrics = await this.prisma.$queryRaw<RawAnalyticsRow[]>(
-      analyticsPeriodTotalsSql({
-        brandFilter,
-        publishedFilter,
-        endDate,
-        orgFilter,
-        startDate,
-      }),
+    const currentMetrics = await runHandledRawSql('brand-filtered', () =>
+      this.prisma.$queryRaw<RawAnalyticsRow[]>(
+        analyticsPeriodTotalsSql({
+          brandFilter,
+          publishedFilter,
+          endDate,
+          orgFilter,
+          startDate,
+        }),
+      ),
     );
     return this.withDerivedOverviewMetrics(currentMetrics[0]);
   }
@@ -235,14 +248,16 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
     orgFilter: PrismaSql,
     publishedFilter: PrismaSql,
   ): Promise<RawAnalyticsRow> {
-    const previousMetrics = await this.prisma.$queryRaw<RawAnalyticsRow[]>(
-      analyticsPeriodTotalsSql({
-        brandFilter,
-        publishedFilter,
-        endDate: previousEndDate,
-        orgFilter,
-        startDate: previousStartDate,
-      }),
+    const previousMetrics = await runHandledRawSql('brand-filtered', () =>
+      this.prisma.$queryRaw<RawAnalyticsRow[]>(
+        analyticsPeriodTotalsSql({
+          brandFilter,
+          publishedFilter,
+          endDate: previousEndDate,
+          orgFilter,
+          startDate: previousStartDate,
+        }),
+      ),
     );
 
     return this.withDerivedOverviewMetrics(previousMetrics[0]);
@@ -256,12 +271,13 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
     const totalSaves = Number(row?.total_saves ?? 0);
     const totalShares = Number(row?.total_shares ?? 0);
     const totalViews = Number(row?.total_views ?? 0);
+    const rateExposures = Number(row?.rate_exposures ?? 0);
     const totalEngagement =
       totalLikes + totalComments + totalShares + totalSaves;
 
     return {
       avg_engagement_rate:
-        totalViews > 0 ? (totalEngagement / totalViews) * 100 : 0,
+        rateExposures > 0 ? (totalEngagement / rateExposures) * 100 : 0,
       ...row,
       total_comments: totalComments,
       total_engagement: totalEngagement,
@@ -317,7 +333,9 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
 
     // Group by platform and publish hour (post_analytics.date is midnight UTC),
     // deduplicated to each post's latest in-window snapshot.
-    const results = await this.prisma.$queryRaw<RawAnalyticsRow[]>`
+    const results = await runHandledRawSql(
+      'brand-filtered',
+      () => this.prisma.$queryRaw<RawAnalyticsRow[]>`
       WITH latest_per_post AS (
         SELECT DISTINCT ON (pa."postId", pa."platform")
           pa."postId",
@@ -337,6 +355,7 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
           AND pa."date" >= ${startDate} AND pa."date" <= ${endDate}
           ${brandFilter}
           ${orgFilter}
+          ${hiddenYoutubeSql('pa."platform"')}
         ORDER BY pa."postId", pa."platform", pa."date" DESC
       ),
       hour_stats AS (
@@ -368,7 +387,8 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
       FROM ranked
       WHERE rn = 1
       ORDER BY platform ASC
-    `;
+    `,
+    );
 
     return analyticsResponseProjection.buildBestPostingTimes(results);
   }
@@ -389,7 +409,10 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
     platform?: CredentialPlatform,
     organizationId?: string,
     source?: 'extension',
-    selection: AnalyticsPeriodSelection = {},
+    selection: AnalyticsPeriodSelection & {
+      page?: number;
+      search?: string;
+    } = {},
   ): Promise<unknown[]> {
     // Enforce maximum limit to prevent excessive data fetching
     const safeLimit = Math.min(Math.max(1, limit), 100);
@@ -398,32 +421,17 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
       endDateStr,
     );
 
-    const sortExpr = this.postAnalyticsTopContentSortExpression(metric);
-    const brandFilter = this.postAnalyticsOptionalTextFilter(
-      'brandId',
-      brandId,
-    );
-    const platformFilter = this.postAnalyticsOptionalPlatformFilter(platform);
-    const orgFilter = Prisma.sql`${this.postAnalyticsOptionalTextFilter('organizationId', organizationId)} ${this.selectionFilter(selection)}`;
-
-    const results = await this.fetchTopContent(
+    const results = await this.fetchTopContent({
       startDate,
       endDate,
       safeLimit,
-      sortExpr,
-      brandFilter,
-      platformFilter,
-      orgFilter,
-      source,
-      organizationId
-        ? Prisma.sql`AND p."organizationId" = ${organizationId}
-        ${analyticsSelectionSql(selection)}
-        ${brandId ? Prisma.sql`AND p."brandId" = ${brandId}` : Prisma.empty}
-        ${platform ? Prisma.sql`AND p.platform = ${platform}` : Prisma.empty}`
-        : Prisma.sql`AND false`,
       metric,
-      Boolean(selection.postId),
-    );
+      brandId,
+      platform,
+      organizationId,
+      source,
+      selection,
+    });
 
     return analyticsResponseProjection.buildTopContent(
       results,
@@ -431,31 +439,97 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
     );
   }
 
-  private async fetchTopContent(
-    startDate: Date,
-    endDate: Date,
-    safeLimit: number,
-    sortExpr: PrismaSql,
-    brandFilter: PrismaSql,
-    platformFilter: PrismaSql,
-    orgFilter: PrismaSql,
-    source: 'extension' | undefined,
-    uncollectedScope: PrismaSql,
-    metric: AnalyticsMetric,
-    includeHistoricalUncollected: boolean,
-  ): Promise<RawAnalyticsRow[]> {
+  /** Read measured gains for the destinations already selected by the export. */
+  public async getPostPeriodGains(
+    scope: PostPeriodScope & {
+      organizationId: string;
+      destinations: ReadonlyMap<string, string>;
+    },
+  ): Promise<Map<string, PostGains>> {
+    const gains = new Map<string, PostGains>();
+    if (!scope.destinations.size) return gains;
+
+    const rows = await this.fetchTopContent({
+      ...scope,
+      safeLimit: scope.destinations.size,
+      metric: AnalyticsMetric.VIEWS,
+    });
+    for (const row of rows) {
+      const id = String(row.post_id);
+      if (scope.destinations.get(id) !== row.platform) continue;
+      gains.set(id, {
+        comments:
+          row.total_comments == null ? undefined : Number(row.total_comments),
+        likes: row.total_likes == null ? undefined : Number(row.total_likes),
+        views: row.total_views == null ? undefined : Number(row.total_views),
+      });
+    }
+    return gains;
+  }
+
+  private async fetchTopContent({
+    startDate,
+    endDate,
+    safeLimit,
+    metric,
+    brandId,
+    platform,
+    organizationId,
+    source,
+    selection = {},
+    destinations,
+  }: PostPeriodScope & {
+    safeLimit: number;
+    metric:
+      | AnalyticsMetric.VIEWS
+      | AnalyticsMetric.ENGAGEMENT
+      | AnalyticsMetric.LIKES;
+    source?: 'extension';
+    selection?: AnalyticsPeriodSelection & { page?: number; search?: string };
+    destinations?: ReadonlyMap<string, string>;
+  }): Promise<RawAnalyticsRow[]> {
+    const { previewLimit, resultPage } = analyticsTopContentPageSql(
+      metric,
+      safeLimit,
+      selection,
+    );
+    const brandFilter = this.postAnalyticsOptionalTextFilter(
+      'brandId',
+      brandId,
+    );
+    const platformFilter = this.postAnalyticsOptionalPlatformFilter(platform);
+    const orgFilter = Prisma.sql`${this.postAnalyticsOptionalTextFilter('organizationId', organizationId)} ${this.selectionFilter(selection)}`;
+    // Apply the export's pairs after resolving duplicate baselines, before ranking.
+    // The shared period query enforces assigned brands even without a named brand.
+    const destinationFilter = destinations
+      ? Prisma.sql`WHERE (g."postId", g.platform::text) IN (
+          SELECT * FROM unnest(${[...destinations.keys()]}::text[], ${[...destinations.values()]}::text[])
+        )`
+      : Prisma.empty;
+    // The export already has every post. Only the page needs placeholder rows.
+    const uncollectedScope =
+      organizationId && !destinations
+        ? Prisma.sql`AND p."organizationId" = ${organizationId}
+        ${analyticsSelectionSql(selection)}
+        ${brandId ? Prisma.sql`AND p."brandId" = ${brandId}` : Prisma.empty}
+        ${platform ? Prisma.sql`AND p.platform = ${platform}` : Prisma.empty}`
+        : Prisma.sql`AND false`;
+    const includeHistoricalUncollected = Boolean(selection.postId);
     const postJoin = source
       ? Prisma.sql`INNER JOIN "posts" p ON p.id = pa."postId" AND ${sameTenant('p', 'pa')} AND p."isDeleted" = false`
       : Prisma.sql`LEFT JOIN "posts" p ON p.id = pa."postId" AND ${sameTenant('p', 'pa')} AND p."isDeleted" = false`;
     const brandJoin = source
       ? Prisma.sql`INNER JOIN "brands" b ON b.id = pa."brandId" AND b."organizationId" = pa."organizationId" AND b."isDeleted" = false`
       : Prisma.sql`LEFT JOIN "brands" b ON b.id = pa."brandId" AND b."organizationId" = pa."organizationId" AND b."isDeleted" = false`;
-    const results = await this.prisma.$queryRaw<RawAnalyticsRow[]>`
+    const results = await runHandledRawSql(
+      'brand-filtered',
+      () => this.prisma.$queryRaw<RawAnalyticsRow[]>`
       ${analyticsPostPeriodSql({ startDate, endDate, brandFilter, orgFilter, platformFilter })},
       latest_snapshots AS (
         SELECT g.*, g."postId" AS id, g."totalViews" AS effective_views,
-          p."organizationId", p."brandId", 0 AS "engagementRate"
+          p."organizationId", p."brandId"
         FROM post_gains g INNER JOIN posts p ON p.id = g."postId" AND p."isDeleted" = false
+        ${destinationFilter}
       ),
       collected AS (SELECT
         pa.id,
@@ -469,9 +543,8 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
         pa."totalSaves" AS total_saves,
         pa."totalShares" AS total_shares,
         CASE
-          WHEN pa."engagementRate" > 0 THEN pa."engagementRate"
-          WHEN pa.effective_views > 0
-            THEN ((pa."totalLikes" + pa."totalComments" + pa."totalShares")::float / pa.effective_views) * 100
+          WHEN pa."rateExposures" > 0
+            THEN ((pa."totalLikes" + pa."totalComments" + pa."totalShares")::float / pa."rateExposures") * 100
           ELSE 0
         END AS engagement_rate,
         (pa."totalLikes" + pa."totalComments" + pa."totalShares" + pa."totalSaves") AS total_engagement,
@@ -495,9 +568,8 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
         AND i."isDeleted" = false
       WHERE true
         ${source ? Prisma.sql`AND p.source = ${source}` : Prisma.empty}
-      ORDER BY ${sortExpr}
-      LIMIT ${safeLimit})
-      SELECT * FROM collected
+      ${previewLimit}),
+      combined AS (SELECT * FROM collected
       UNION ALL
       SELECT p.id, p.id AS post_id, p.platform::text, p."publishedAt" AS date,
         NULL AS total_views, NULL AS total_impressions, 0 AS total_likes, 0 AS total_comments, 0 AS total_saves,
@@ -515,21 +587,18 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
         AND p."publishedAt" <= ${endDate}
         AND (p."publishedAt" >= ${startDate} OR ${includeHistoricalUncollected})
         ${uncollectedScope}
+        ${brandLimitSql('p."brandId"')}
+        ${hiddenYoutubePostRowSql('p')}
         AND NOT EXISTS (
           SELECT 1 FROM post_analytics uncollected
           WHERE uncollected."postId" = p.id AND uncollected."organizationId" = p."organizationId"
             AND uncollected."brandId" = p."brandId" AND uncollected."isDeleted" = false
             AND uncollected."date" >= ${startDate} AND uncollected."date" <= ${endDate}
         )
-      ORDER BY ${
-        metric === AnalyticsMetric.ENGAGEMENT
-          ? Prisma.sql`total_engagement`
-          : metric === AnalyticsMetric.LIKES
-            ? Prisma.sql`total_likes`
-            : Prisma.sql`total_views`
-      } DESC NULLS LAST, post_id
-      LIMIT ${safeLimit}
-    `;
+      )
+      ${resultPage}
+    `,
+    );
 
     return results;
   }
@@ -559,13 +628,15 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
     );
 
     // One cumulative snapshot per post per day: compute period gains, not raw snapshot sums.
-    const results = await this.prisma.$queryRaw<RawAnalyticsRow[]>(
-      analyticsPeriodPlatformComparisonSql({
-        brandFilter,
-        endDate,
-        orgFilter,
-        startDate,
-      }),
+    const results = await runHandledRawSql('brand-filtered', () =>
+      this.prisma.$queryRaw<RawAnalyticsRow[]>(
+        analyticsPeriodPlatformComparisonSql({
+          brandFilter,
+          endDate,
+          orgFilter,
+          startDate,
+        }),
+      ),
     );
 
     return analyticsResponseProjection.buildPlatformComparison(results);
@@ -625,13 +696,15 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
     brandFilter: PrismaSql,
     orgFilter: PrismaSql,
   ): Promise<RawAnalyticsRow[]> {
-    return this.prisma.$queryRaw<RawAnalyticsRow[]>(
-      analyticsPeriodGrowthSeriesSql({
-        brandFilter,
-        endDate,
-        orgFilter,
-        startDate,
-      }),
+    return runHandledRawSql('brand-filtered', () =>
+      this.prisma.$queryRaw<RawAnalyticsRow[]>(
+        analyticsPeriodGrowthSeriesSql({
+          brandFilter,
+          endDate,
+          orgFilter,
+          startDate,
+        }),
+      ),
     );
   }
 
@@ -641,13 +714,15 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
     brandFilter: PrismaSql,
     orgFilter: PrismaSql,
   ): Promise<RawAnalyticsRow> {
-    const previousResults = await this.prisma.$queryRaw<RawAnalyticsRow[]>(
-      analyticsPeriodTotalsSql({
-        brandFilter,
-        endDate: previousEndDate,
-        orgFilter,
-        startDate: previousStartDate,
-      }),
+    const previousResults = await runHandledRawSql('brand-filtered', () =>
+      this.prisma.$queryRaw<RawAnalyticsRow[]>(
+        analyticsPeriodTotalsSql({
+          brandFilter,
+          endDate: previousEndDate,
+          orgFilter,
+          startDate: previousStartDate,
+        }),
+      ),
     );
 
     return (
@@ -688,14 +763,16 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
       organizationId,
     );
 
-    const results = await this.prisma.$queryRaw<RawAnalyticsRow[]>(
-      analyticsPeriodEngagementSql({
-        brandFilter,
-        endDate,
-        orgFilter,
-        platformFilter,
-        startDate,
-      }),
+    const results = await runHandledRawSql('brand-filtered', () =>
+      this.prisma.$queryRaw<RawAnalyticsRow[]>(
+        analyticsPeriodEngagementSql({
+          brandFilter,
+          endDate,
+          orgFilter,
+          platformFilter,
+          startDate,
+        }),
+      ),
     );
 
     return analyticsResponseProjection.buildEngagementBreakdown(results[0]);
@@ -786,7 +863,7 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
       ? Prisma.sql`AND pa."postId" = ${postId}`
       : Prisma.empty;
 
-    return Prisma.sql`${outlierFilter} ${postFilter}`;
+    return Prisma.sql`${outlierFilter} ${postFilter} ${hiddenYoutubeSql('pa."platform"')}`;
   }
 
   private async fetchViralHookVideos(
@@ -798,7 +875,9 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
   ): Promise<RawAnalyticsRow[]> {
     // Deduplicate to each post and platform's latest snapshot in the window so
     // daily cumulative rows are never summed across days.
-    const videos = await this.prisma.$queryRaw<RawAnalyticsRow[]>`
+    const videos = await runHandledRawSql(
+      'brand-filtered',
+      () => this.prisma.$queryRaw<RawAnalyticsRow[]>`
       WITH latest_per_post AS (
         SELECT DISTINCT ON (pa."postId", pa."platform")
           pa."postId",
@@ -829,7 +908,8 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
       GROUP BY lp."postId", lp.description, lp.label
       ORDER BY total_engagement DESC
       LIMIT 50
-    `;
+    `,
+    );
 
     return videos;
   }
@@ -843,7 +923,9 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
   ): Promise<RawAnalyticsRow[]> {
     // One row per platform (no LIMIT: the hooks page shows every platform).
     // Deduplicate to each post's latest in-window snapshot before summing.
-    const topPlatformsRaw = await this.prisma.$queryRaw<RawAnalyticsRow[]>`
+    const topPlatformsRaw = await runHandledRawSql(
+      'brand-filtered',
+      () => this.prisma.$queryRaw<RawAnalyticsRow[]>`
       WITH latest_per_post AS (
         SELECT DISTINCT ON (pa."postId", pa."platform")
           pa."postId",
@@ -869,7 +951,8 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
       FROM latest_per_post pa
       GROUP BY pa."platform"
       ORDER BY total_engagement DESC
-    `;
+    `,
+    );
 
     return topPlatformsRaw;
   }

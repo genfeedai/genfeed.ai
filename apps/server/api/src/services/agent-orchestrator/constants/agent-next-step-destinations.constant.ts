@@ -1,6 +1,6 @@
 import {
   APP_ROUTES,
-  getConnectorsLandingPath,
+  getSettingsLandingPath,
 } from '@genfeedai/contracts/constants';
 
 export interface AgentNextStepDestination {
@@ -48,7 +48,7 @@ export const AGENT_NEXT_STEP_DESTINATIONS = {
   },
   connect_accounts: {
     ctaLabel: 'Open connections',
-    href: getConnectorsLandingPath('socials'),
+    href: getSettingsLandingPath('brand/accounts'),
     label: 'Connected accounts',
   },
   credits: {
@@ -83,7 +83,7 @@ export const AGENT_NEXT_STEP_DESTINATIONS = {
   },
   provider_keys: {
     ctaLabel: 'Open provider keys',
-    href: getConnectorsLandingPath('providers'),
+    href: getSettingsLandingPath('organization/integrations'),
     label: 'Provider API keys',
   },
   publishing_settings: {
@@ -98,7 +98,7 @@ export const AGENT_NEXT_STEP_DESTINATIONS = {
   },
   settings: {
     ctaLabel: 'Open settings',
-    href: APP_ROUTES.SETTINGS.ROOT,
+    href: APP_ROUTES.SETTINGS.GENERAL,
     label: 'Default settings',
   },
   studio: {

@@ -78,7 +78,7 @@ function applyBridgedPatch(
   }
   // Studio itself falls back to Auto here; the picker writes to the store
   // directly. So this Auto means "no pick" and leaves room for a saved default.
-  if (patch.modelKey === '') {
+  if (patch.modelKey === '' && !patch.modelChoice) {
     resetGenerationSetupField(scope, 'modelKey', defaults);
   }
 }

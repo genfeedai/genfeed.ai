@@ -1,13 +1,18 @@
 'use client';
 
+import { shouldShowCreditsNav } from '@genfeedai/config/license';
 import {
   isFlux3ImageModel,
   isMaiImageEditModel,
 } from '@genfeedai/contracts/constants';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
-import { canSubmitStudioGeneration } from '@genfeedai/services/core/desktop-runtime.service';
+import {
+  canSubmitStudioGeneration,
+  getDesktopCreditsVisibility,
+} from '@genfeedai/services/core/desktop-runtime.service';
 import { AUTO_MODEL_OPTION_VALUE } from '@ui/dropdowns/model-selector/model-selector.constants';
 import { useModelFavorites } from '@ui/dropdowns/model-selector/useModelFavorites';
+import UsageCostNote from '@ui/feedback/usage-cost-note/UsageCostNote';
 import PromptBarAttachedAssetsTray from '@ui/prompt-bars/components/attached-assets-tray/PromptBarAttachedAssetsTray';
 import PromptBarComposer from '@ui/prompt-bars/components/shell/PromptBarComposer';
 import PromptBarReferenceControls from '@ui/prompt-bars/components/toolbar/PromptBarReferenceControls';
@@ -17,7 +22,6 @@ import PromptBarToolbar from '@ui/prompt-bars/components/toolbar/PromptBarToolba
 import PromptEditor from '@ui/prompt-editor/PromptEditor';
 import { useTranslations } from 'next-intl';
 import type { ReactElement } from 'react';
-import { useCallback } from 'react';
 import GenerationSetupSectionChips from '@/features/studio/components/dropdowns/generation-setup/GenerationSetupSectionChips';
 import GenerationSetupTypeBar from '@/features/studio/components/dropdowns/generation-setup/GenerationSetupTypeBar';
 import PromptBarContextRow from '@/features/studio/components/prompt-bars/components/context-row/PromptBarContextRow';
@@ -68,6 +72,7 @@ export default function StudioPlaygroundComposer({
   crunEndFrameId,
   documentSeed,
   extraExtensions,
+  hasImageInput = false,
   isDragActive = false,
   isListening,
   isLoadingModels,
@@ -130,21 +135,12 @@ export default function StudioPlaygroundComposer({
     type,
   });
   const { favoriteModelKeys, onFavoriteToggle } = useModelFavorites();
-  // Advanced Mode only reveals manual model choice; Look, presets and
+  // The personal setting only reveals manual model choice; Look, presets and
   // references stay available either way.
-  const { isAdvancedMode, setAdvancedMode } = useAdvancedModePreference();
+  const { isAdvancedMode } = useAdvancedModePreference();
   const isModelChoiceVisible = capabilities.hasModelSelection && isAdvancedMode;
   // Auto: the user picks only the output type; routing picks the rest.
   const isAutoView = capabilities.hasModelSelection && !isAdvancedMode;
-  const handleAdvancedModeChange = useCallback(
-    (next: boolean) => {
-      void setAdvancedMode(next);
-      if (!next && settings.modelKey !== AUTO_MODEL_OPTION_VALUE) {
-        onSettingsChange({ modelKey: AUTO_MODEL_OPTION_VALUE });
-      }
-    },
-    [onSettingsChange, setAdvancedMode, settings.modelKey],
-  );
 
   const isPromptEmpty = prompt.trim().length === 0;
   const validation = resolveStudioComposerValidation({
@@ -172,6 +168,9 @@ export default function StudioPlaygroundComposer({
     type,
   });
   const { isDraftActive } = pricing;
+  const displayedEstimate = isDraftActive
+    ? pricing.draftEstimate
+    : pricing.estimate;
   const isSubmitBlocked =
     isPromptInvalid ||
     isCrunRestoreBlocked ||
@@ -237,6 +236,7 @@ export default function StudioPlaygroundComposer({
     editSourceLimit: validation.editSourceLimit,
     inputMediaKind: inputControls?.mediaKind,
     isAutoMode,
+    hasEndFrame: selectedModel?.hasEndFrame,
     isCrunStartEnd:
       inputControls?.mediaKind === 'video' &&
       inputControls.videoRules?.referenceMode === 'start-end',
@@ -340,6 +340,15 @@ export default function StudioPlaygroundComposer({
         value={prompt}
       />
 
+      {shouldShowCreditsNav(getDesktopCreditsVisibility(runtime)) &&
+      displayedEstimate.status === 'estimated' &&
+      displayedEstimate.billingMode !== 'byok' &&
+      displayedEstimate.maximumCredits !== undefined ? (
+        <UsageCostNote
+          credits={displayedEstimate.credits}
+          maximumCredits={displayedEstimate.maximumCredits}
+        />
+      ) : null}
       <StudioComposerImageControls
         droppedEditingControls={droppedEditingControls}
         editSourceLimit={validation.editSourceLimit}
@@ -382,12 +391,6 @@ export default function StudioPlaygroundComposer({
         trailingLabel={translateSetup('generationControls')}
         mode={
           <GenerationSetupTypeBar
-            // Every type keeps the Auto/Advanced button; Avatar just has no
-            // model to choose in Advanced.
-            advancedMode={{
-              isEnabled: isAdvancedMode,
-              onChange: handleAdvancedModeChange,
-            }}
             // Editing is a mode of Image, not a type of its own.
             imageEditing={{
               isEnabled: type === 'image-edit',
@@ -406,10 +409,6 @@ export default function StudioPlaygroundComposer({
             videoDraft={
               pricing.draftSettings
                 ? {
-                    credits:
-                      pricing.draftEstimate.status === 'estimated'
-                        ? pricing.draftEstimate.credits
-                        : null,
                     isEnabled: isDraftActive,
                     onChange: pricing.setIsDraftMode,
                   }
@@ -425,6 +424,7 @@ export default function StudioPlaygroundComposer({
               afterModel={identityFields}
               capabilities={capabilities}
               favoriteModelKeys={favoriteModelKeys}
+              hasImageInput={hasImageInput}
               inputControls={inputControls}
               isPresetsLoading={composerSetup.isPresetsLoading}
               lookOptions={composerSetup.lookOptions}
@@ -448,7 +448,6 @@ export default function StudioPlaygroundComposer({
               systemPresets={systemPresetOptions}
               reasons={composerSetup.reasons}
               setup={composerSetup.setupForComposer}
-              typeOptions={composerSetup.typeOptions}
             />
           ) : (
             identityFields
@@ -481,9 +480,7 @@ export default function StudioPlaygroundComposer({
               isStopAvailable && isPromptEmpty && !isSubmitting ? null : (
                 <StudioGenerationSummary
                   crunQuote={crunQuote}
-                  estimate={
-                    isDraftActive ? pricing.draftEstimate : pricing.estimate
-                  }
+                  estimate={displayedEstimate}
                   // Music Auto is one catalog default with a tariff, and an
                   // avatar quote resolves its Auto engine on the server, so
                   // both stay visible. Image and video Auto hide it, unless a

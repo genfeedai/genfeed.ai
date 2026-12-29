@@ -62,8 +62,12 @@ describe('WorkflowVideoEffectExecutorRegistrarService', () => {
       completed: [] as unknown[][],
       created: [] as unknown[],
       failed: [] as unknown[][],
+      blockouts: [] as unknown[],
+      labels: [] as unknown[],
       metadata: metadataTableWorld(),
+      required: [] as unknown[][],
       overlays: [] as unknown[],
+      trims: [] as unknown[],
       splits: [] as unknown[],
     };
     const helper = {
@@ -88,14 +92,26 @@ describe('WorkflowVideoEffectExecutorRegistrarService', () => {
         return typeof value === 'string' && value ? value : undefined;
       },
       patchMetadata: state.metadata.patch,
+      getRequiredBrandId: (node: { config: Record<string, unknown> }) => {
+        if (typeof node.config.brandId !== 'string')
+          throw new Error('Workflow media nodes require a brandId');
+        return node.config.brandId;
+      },
       readConfigString: (source: Record<string, unknown>, key: string) =>
         typeof source[key] === 'string' ? source[key] : undefined,
-      requireMediaAsset: async (id: string) => ({
-        brandId: id === 'other-brand-video' ? 'brand-2' : 'brand-1',
-        id,
-        storageKey: `key-${id}`,
-        storageType: 'videos',
-      }),
+      requireMediaAsset: async (
+        id: string,
+        _organizationId: string,
+        categories: string[],
+      ) => {
+        state.required.push([id, categories]);
+        return {
+          brandId: id.startsWith('other-brand') ? 'brand-2' : 'brand-1',
+          id,
+          storageKey: `key-${id}`,
+          storageType: 'videos',
+        };
+      },
       wrapEngineExecutor,
     } as unknown as WorkflowEngineExecutorHelperService;
     const done = {
@@ -105,6 +121,15 @@ describe('WorkflowVideoEffectExecutorRegistrarService', () => {
     };
     const files = {
       getPresignedDownloadUrl: async (id: string) => `https://cdn/${id}.mp4`,
+      orbitBlockout: async (params: unknown) => {
+        state.blockouts.push(params);
+        if (overrides.isFilesBroken) throw new Error('encoder failed');
+        return done;
+      },
+      labelComposite: async (params: unknown) => {
+        state.labels.push(params);
+        return done;
+      },
       splitScreen: async (params: unknown) => {
         state.splits.push(params);
         if (overrides.isFilesBroken) throw new Error('encoder failed');
@@ -112,6 +137,10 @@ describe('WorkflowVideoEffectExecutorRegistrarService', () => {
       },
       textOverlay: async (params: unknown) => {
         state.overlays.push(params);
+        return done;
+      },
+      trimVideo: async (params: unknown) => {
+        state.trims.push(params);
         return done;
       },
     };
@@ -200,7 +229,7 @@ describe('WorkflowVideoEffectExecutorRegistrarService', () => {
         {},
         new Map([['videos', ['clip-a', 'other-brand-video']]]),
       ),
-    ).rejects.toThrow('Every source video must belong to the brand');
+    ).rejects.toThrow('Every source must belong to the brand');
     expect(state.splits).toEqual([]);
   });
 
@@ -244,6 +273,42 @@ describe('WorkflowVideoEffectExecutorRegistrarService', () => {
     ]);
   });
 
+  it('cuts the opening off a video, with the start time from an input', async () => {
+    const { engine, state } = registerEffects();
+
+    const output = await run(
+      engine,
+      'process-trim',
+      { startTime: 1 },
+      new Map([
+        ['startTime', '5'],
+        ['video', 'clip-a'],
+      ]),
+    );
+
+    expect(state.trims).toEqual([
+      {
+        outputKey: 'out-1.mp4',
+        startTime: 5,
+        videoUrl: 'https://cdn/key-clip-a.mp4',
+      },
+    ]);
+    expect(output).toMatchObject({ videoUrl: 'https://api/videos/out-1' });
+  });
+
+  it.each([{ startTime: -1 }, { endTime: 3, startTime: 5 }])(
+    'refuses the empty or impossible range %j before it renders',
+    async (config) => {
+      const { engine, state } = registerEffects();
+
+      await expect(
+        run(engine, 'process-trim', config, new Map([['video', 'clip-a']])),
+      ).rejects.toThrow('process-trim needs a start time');
+      expect(state.created).toEqual([]);
+      expect(state.trims).toEqual([]);
+    },
+  );
+
   it('refuses a label without text or a position outside the frame', async () => {
     const { engine, state } = registerEffects();
 
@@ -259,5 +324,165 @@ describe('WorkflowVideoEffectExecutorRegistrarService', () => {
       ),
     ).rejects.toThrow('Action contract input validation');
     expect(state.overlays).toEqual([]);
+  });
+
+  const labelInputs = (overrides: Record<string, unknown> = {}) =>
+    new Map<string, unknown>(
+      Object.entries({
+        label: 'label-art',
+        marker: 'marker-art',
+        video: 'clip-a',
+        ...overrides,
+      }),
+    );
+
+  it('paints the label artwork over the marker on the clip', async () => {
+    const { engine, state } = registerEffects();
+
+    const result = await run(
+      engine,
+      'effect-label-composite',
+      { shape: 'box' },
+      labelInputs(),
+    );
+
+    expect(state.labels).toEqual([
+      {
+        labelUrl: 'https://cdn/key-label-art.mp4',
+        markerUrl: 'https://cdn/key-marker-art.mp4',
+        outputKey: 'out-1.mp4',
+        shape: 'box',
+        videoUrl: 'https://cdn/key-clip-a.mp4',
+      },
+    ]);
+    expect(state.required).toEqual([
+      ['clip-a', ['VIDEO']],
+      ['label-art', ['IMAGE']],
+      ['marker-art', ['IMAGE']],
+    ]);
+    expect(state.created).toEqual([
+      expect.objectContaining({
+        brandId: 'brand-1',
+        parentIngredientId: 'clip-a',
+        references: ['clip-a', 'label-art', 'marker-art'],
+      }),
+    ]);
+    expect(result).toEqual({
+      id: 'out-1',
+      status: 'GENERATED',
+      videoUrl: 'https://api/videos/out-1',
+    });
+  });
+
+  it('takes the shape from an input over the node setting', async () => {
+    const { engine, state } = registerEffects();
+
+    await run(
+      engine,
+      'effect-label-composite',
+      { shape: 'box' },
+      labelInputs({ shape: 'can' }),
+    );
+
+    expect(state.labels).toEqual([expect.objectContaining({ shape: 'can' })]);
+  });
+
+  it('refuses a composite without its artwork, marker or a known shape', async () => {
+    const { engine, state } = registerEffects();
+
+    await expect(
+      run(
+        engine,
+        'effect-label-composite',
+        { shape: 'can' },
+        labelInputs({ marker: undefined }),
+      ),
+    ).rejects.toThrow('needs the label artwork and its marker');
+    await expect(
+      run(engine, 'effect-label-composite', {}, labelInputs()),
+    ).rejects.toThrow('needs the product shape');
+    await expect(
+      run(engine, 'effect-label-composite', { shape: 'bottle' }, labelInputs()),
+    ).rejects.toThrow('Action contract input validation');
+    expect(state.labels).toEqual([]);
+  });
+
+  it('refuses label artwork from another brand', async () => {
+    const { engine, state } = registerEffects();
+
+    await expect(
+      run(
+        engine,
+        'effect-label-composite',
+        { shape: 'can' },
+        labelInputs({ label: 'other-brand-label' }),
+      ),
+    ).rejects.toThrow('Every source must belong to the brand');
+    expect(state.labels).toEqual([]);
+    expect(state.created).toEqual([]);
+  });
+
+  it('draws a blockout for the brand from the chosen cast size and move', async () => {
+    const { engine, state } = registerEffects();
+
+    const result = await run(
+      engine,
+      'orbitBlockout',
+      { brandId: 'brand-1', duration: 8, height: 1280, width: 720 },
+      new Map<string, unknown>([
+        ['characters', '2'],
+        ['move', 'cuts'],
+      ]),
+    );
+
+    expect(state.blockouts).toEqual([
+      {
+        characters: 2,
+        durationSeconds: 8,
+        height: 1280,
+        move: 'cuts',
+        outputKey: 'out-1.mp4',
+        width: 720,
+      },
+    ]);
+    expect(state.created).toEqual([
+      expect.objectContaining({ brandId: 'brand-1', category: 'VIDEO' }),
+    ]);
+    expect(result).toEqual({
+      id: 'out-1',
+      status: 'GENERATED',
+      videoUrl: 'https://api/videos/out-1',
+    });
+  });
+
+  it('refuses a blockout with a bad cast size, a bad move or no brand', async () => {
+    const { engine, state } = registerEffects();
+    const blockout = (
+      config: Record<string, unknown>,
+      inputs: [string, unknown][],
+    ) => run(engine, 'orbitBlockout', config, new Map(inputs));
+
+    await expect(
+      blockout({ brandId: 'brand-1' }, [['characters', '4']]),
+    ).rejects.toThrow('1 to 3 main characters');
+    await expect(
+      blockout({ brandId: 'brand-1' }, [['characters', 'many']]),
+    ).rejects.toThrow('1 to 3 main characters');
+    await expect(
+      blockout({ brandId: 'brand-1' }, [['move', 'spin']]),
+    ).rejects.toThrow('Action contract input validation');
+    await expect(blockout({}, [])).rejects.toThrow('require a brandId');
+    expect(state.blockouts).toEqual([]);
+    expect(state.created).toEqual([]);
+  });
+
+  it('marks the blockout failed when it cannot be drawn', async () => {
+    const { engine, state } = registerEffects({ isFilesBroken: true });
+
+    await expect(
+      run(engine, 'orbitBlockout', { brandId: 'brand-1' }, new Map()),
+    ).rejects.toThrow('encoder failed');
+    expect(state.failed).toEqual([['out-1', 'org-1']]);
+    expect(state.completed).toEqual([]);
   });
 });

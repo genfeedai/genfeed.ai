@@ -24,8 +24,8 @@
   "stepsLabel": "Projektschritte",
   "ideasDescription": "Beschreiben Sie ein Thema, generieren Sie Ideen und machen Sie daraus Inhalte.",
   "workflowDescription": "Führen Sie für jedes Bild oder Video, das Sie hinzufügen, einen gespeicherten Workflow aus.",
-  "workflowDisabled": "Aktivieren Sie die Automatisierung in den Organisationseinstellungen, um gespeicherte Workflows zu nutzen. Zum Ausführen ist ein kostenpflichtiges Abonnement erforderlich.",
-  "manageModules": "Organisationsmodule",
+  "workflowDisabled": "Aktivieren Sie die Automatisierung auf der Seite „Apps“, um gespeicherte Workflows zu nutzen. Zum Ausführen ist ein kostenpflichtiges Abonnement erforderlich.",
+  "manageModules": "Apps der Organisation",
   "ideasDisabled": "Ideenprojekte sind derzeit nicht verfügbar.",
   "workflow": "Workflow",
   "chooseWorkflow": "Workflow wählen",
@@ -80,8 +80,7 @@
   "getQuote": "Generierungskosten prüfen",
   "startWorkflow": "Workflow-Projekt starten",
   "quote": "Generierungsangebot",
-  "quoteTotal": "{credits} Credits für {count} Elemente. Nur nutzbare Ausgabe wird berechnet.",
-  "credits": "Credits",
+  "quoteTotal": "{count} Elemente. Nur nutzbare Ausgabe wird berechnet.",
   "byok": "(Ihr Anbieterschlüssel)",
   "quoteExpiry": "Das Angebot läuft am {date} ab",
   "acceptQuote": "Angebot annehmen und generieren",
@@ -109,5 +108,7 @@
     "needsBrandApproval": "Genehmigen Sie das Brand Kit, damit Ihr Agent Starter für diese Marke schreiben kann."
   },
   "search": "Turbo-Projekte suchen",
-  "emptySearch": "Kein Turbo-Projekt passt zu Ihrer Suche."
+  "emptySearch": "Kein Turbo-Projekt passt zu Ihrer Suche.",
+  "otherBrand": "Dieses Projekt gehört zu einer anderen Marke.",
+  "projectLoadFailed": "Das Projekt konnte nicht geladen werden."
 }

@@ -173,6 +173,48 @@ describe('TasksService tenant scoping', () => {
     expect(transaction.task.updateMany).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    { from: 'in_review', isApproved: true, review: 'approved', to: 'done' },
+    {
+      from: 'in_review',
+      isApproved: false,
+      review: 'dismissed',
+      to: 'cancelled',
+    },
+    { from: 'done', isApproved: false, review: 'dismissed', to: 'done' },
+    {
+      from: 'cancelled',
+      isApproved: true,
+      review: 'approved',
+      to: 'cancelled',
+    },
+  ])(
+    'records a review ($review) on a task in $from and leaves it $to',
+    async ({ from, isApproved, review, to }) => {
+      const row = { ...taskRow, reviewState: 'pending_approval', status: from };
+      task.findFirst.mockImplementation(async () => ({ ...row }));
+      task.update.mockImplementation(
+        async ({ data }: { data: Partial<typeof row> }) =>
+          Object.assign(row, data),
+      );
+
+      await service.closeReviewed('org-1', 'task-1', isApproved);
+
+      expect(row).toMatchObject({ reviewState: review, status: to });
+    },
+  );
+
+  it('does not record a review on a task outside the organization', async () => {
+    task.findFirst.mockImplementation(
+      async ({ where }: { where: { organizationId?: string } }) =>
+        where.organizationId === 'org-1' ? taskRow : null,
+    );
+
+    await service.closeReviewed('org-2', 'task-1', true);
+
+    expect(task.update).not.toHaveBeenCalled();
+  });
+
   it('looks up tasks by identifier within the organization only', async () => {
     await runWithTenantContext({ organizationId: 'org-1' }, () =>
       service.findByIdentifier('GENA-18', 'org-1'),

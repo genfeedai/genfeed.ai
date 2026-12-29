@@ -29,8 +29,7 @@
       "views": "Views",
       "engagement": "Engagement",
       "score": "Score"
-    },
-    "totalLabel": "videos"
+    }
   },
   "metricDefinitions": {
     "comments": "Comments recorded across the selected published content.",
@@ -224,7 +223,6 @@
     "window": "Window",
     "youtubeMultipleNote": "This multiple is calculated by Genfeed from YouTube view counts. It is not a metric provided by YouTube.",
     "postsLabel": "Outlier posts",
-    "postsTotalLabel": "posts",
     "loadError": "Unable to load outlier posts"
   },
   "accounts": {
@@ -311,7 +309,7 @@
   },
   "trends": {
     "page": {
-      "heading": "Social Media Trends",
+      "heading": "Trends",
       "trendingTopics": "Trending Topics",
       "trendingHashtags": "Trending Hashtags",
       "trendingSounds": "Trending Sounds",
@@ -341,7 +339,6 @@
     "detail": {
       "loadingTitle": "Loading trend…",
       "notFound": "Trend not found",
-      "error": "Error",
       "goBack": "Go Back",
       "trendingTopic": "Trending Topic",
       "trendMetrics": "Trend Metrics",
@@ -378,7 +375,9 @@
       "related": {
         "title": "Cross-Platform Trends",
         "description": "Similar trends on other platforms"
-      }
+      },
+      "loadError": "Could not load this trend.",
+      "retry": "Try again"
     },
     "corpusHealth": {
       "title": "Source health",
@@ -459,7 +458,6 @@
       "capacityUnchecked": "Remaining credits and posting slots have not been checked for a strategy.",
       "capacityHeld": "Capacity is held. {reason}",
       "remainingSlots": "Remaining posting slots: {value}",
-      "availableCredits": "Available organization credits: {value}",
       "snapshot": "Advisory snapshot from {capturedAt}. No credits or posting slots are reserved by this read.",
       "statusRead": "Status read: {readAt}",
       "states": {
@@ -509,9 +507,11 @@
         "policy_unreadable": "The agent budget or posting policy could not be verified."
       }
     },
-    "totalLabel": "responses"
+    "retry": "Try again"
   },
   "winners": {
+    "rankingScope": "Search covers the top 50 winners.",
+    "searchAllPosts": "Search all posts",
     "allPosts": "All posts",
     "columns": {
       "evidence": "Why it won",
@@ -719,7 +719,8 @@
     "totalEngagement": "Total Engagement"
   },
   "insights": {
-    "analyticsInsightsUnavailable": "Analytics insights unavailable"
+    "analyticsInsightsUnavailable": "Analytics insights unavailable",
+    "retry": "Try again"
   },
   "surface": {
     "visibleAnalyticsQuery": "Visible analytics query"

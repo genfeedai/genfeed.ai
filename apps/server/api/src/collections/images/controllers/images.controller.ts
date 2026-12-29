@@ -10,6 +10,7 @@ import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
+import { UnclaimedAgentAccess } from '@api/helpers/guards/api-key/unclaimed-agent-access.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
@@ -69,6 +70,7 @@ export class ImagesController {
 
   @Get()
   @RequiredScopes(ApiKeyScope.IMAGES_READ)
+  @UnclaimedAgentAccess()
   // Cache only the `latest=true` shorthand (formerly GET /images/latest): the
   // general image list is intentionally uncached to keep freshly generated
   // images visible immediately. The keyGenerator returns '' for non-latest
@@ -203,6 +205,7 @@ export class ImagesController {
   @TenantReadPolicy('selected')
   @Get(':imageId')
   @RequiredScopes(ApiKeyScope.IMAGES_READ)
+  @UnclaimedAgentAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findOne(
     @Req() request: Request,

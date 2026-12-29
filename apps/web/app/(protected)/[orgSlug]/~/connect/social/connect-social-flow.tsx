@@ -1,5 +1,6 @@
 'use client';
 
+import { CardGap, CardPadding } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { resolveOAuthServicePath } from '@genfeedai/helpers/oauth/oauth-connect-platforms';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
@@ -65,35 +66,32 @@ export default function ConnectSocialFlow() {
   }, [brandId, connectionId, getToken, orgHref, platform, translate]);
 
   return (
-    <div className="mx-auto flex max-w-xl flex-col gap-6 py-10">
-      <Card>
-        <div className="flex flex-col gap-4 p-6">
-          <h1 className="text-xl font-semibold">{translate('title')}</h1>
-          <p className="text-muted-foreground">{translate('description')}</p>
-          {platform ? (
-            <p className="flex items-center gap-2">
-              {translate('platformLabel')}:{' '}
-              <PlatformBadge platform={platform} />
-            </p>
-          ) : null}
-          {errorMessage ? (
-            <Alert variant="destructive" icon={false}>
-              <AlertTitle>{translate('failedTitle')}</AlertTitle>
-              <AlertDescription>{errorMessage}</AlertDescription>
-            </Alert>
-          ) : null}
-          <Button
-            disabled={isConnecting || !platform || !brandId}
-            onClick={() => {
-              void handleConnect();
-            }}
-          >
-            {isConnecting ? translate('connecting') : translate('authorize')}
-          </Button>
-          <p className="text-muted-foreground text-sm">
-            {translate('returnHint')}
+    <div className="mx-auto flex max-w-xl flex-col gap-6 px-4 py-10">
+      <Card gap={CardGap.LG} padding={CardPadding.XL}>
+        <h1 className="text-xl font-semibold">{translate('title')}</h1>
+        <p className="text-muted-foreground">{translate('description')}</p>
+        {platform ? (
+          <p className="flex items-center gap-2">
+            {translate('platformLabel')}: <PlatformBadge platform={platform} />
           </p>
-        </div>
+        ) : null}
+        {errorMessage ? (
+          <Alert variant="destructive" icon={false}>
+            <AlertTitle>{translate('failedTitle')}</AlertTitle>
+            <AlertDescription>{errorMessage}</AlertDescription>
+          </Alert>
+        ) : null}
+        <Button
+          disabled={isConnecting || !platform || !brandId}
+          onClick={() => {
+            void handleConnect();
+          }}
+        >
+          {isConnecting ? translate('connecting') : translate('authorize')}
+        </Button>
+        <p className="text-muted-foreground text-sm">
+          {translate('returnHint')}
+        </p>
       </Card>
     </div>
   );

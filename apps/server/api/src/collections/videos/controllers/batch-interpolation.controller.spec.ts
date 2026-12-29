@@ -3,6 +3,8 @@ import { GenerationBillingService } from '@api/collections/credits/services/gene
 import { PersonasService } from '@api/collections/personas/services/personas.service';
 import { BatchInterpolationBillingService } from '@api/collections/videos/services/batch-interpolation-billing.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import { personasServiceStub } from '@api/shared/testing/personas-service.stub';
 
 vi.mock('@api/helpers/utils/reference/reference.util', () => ({
@@ -273,6 +275,10 @@ describe('BatchInterpolationController', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [BatchInterpolationController],
       providers: [
+        {
+          provide: GenerationKindAccessService,
+          useValue: generationKindsWithOff(),
+        },
         BatchInterpolationBillingService,
         { provide: GenerationBillingService, useValue: generationBilling },
         { provide: CreditTransactionsService, useValue: transactions },
@@ -501,6 +507,53 @@ describe('BatchInterpolationController', () => {
         await controller.createBatchInterpolation(mockReq, mockDto, mockUser);
         expect(creditsUtilsService.reserveCredits).not.toHaveBeenCalled();
         expect(replicateService.generateTextToVideo).not.toHaveBeenCalled();
+      });
+
+      it('refuses a model with no price before creating anything', async () => {
+        modelsService.findOne.mockResolvedValue({ ...mockModel, cost: 0 });
+        const result = await controller.createBatchInterpolation(
+          mockReq,
+          mockDto,
+          mockUser,
+        );
+        expect(readBatchResponseFixture(result).jobs[0]).toMatchObject({
+          id: '',
+          status: 'failed',
+        });
+        expect(promptsService.create).not.toHaveBeenCalled();
+        expect(sharedService.createMediaDocuments).not.toHaveBeenCalled();
+        expect(creditsUtilsService.reserveCredits).not.toHaveBeenCalled();
+        expect(replicateService.generateTextToVideo).not.toHaveBeenCalled();
+      });
+
+      it('runs a model marked free without a hold', async () => {
+        modelsService.findOne.mockResolvedValue({
+          ...mockModel,
+          cost: 0,
+          isFree: true,
+        });
+        await controller.createBatchInterpolation(mockReq, mockDto, mockUser);
+        expect(creditsUtilsService.reserveCredits).not.toHaveBeenCalled();
+        expect(replicateService.generateTextToVideo).toHaveBeenCalled();
+      });
+
+      it('runs a model with no price on the organization own key', async () => {
+        modelsService.findOne.mockResolvedValue({ ...mockModel, cost: 0 });
+        const req = {
+          user: mockUser,
+          creditsConfig: {
+            amount: 5,
+            description: 'Batch',
+            isByokBypass: true,
+            provider: 'replicate',
+          },
+        } as CreditsGuardRequest;
+        await controller.createBatchInterpolation(req, mockDto, mockUser);
+        expect(replicateService.generateTextToVideo).toHaveBeenCalledWith(
+          mockDto.modelKey,
+          expect.anything(),
+          'org-replicate-key',
+        );
       });
 
       it('rejects unsupported BYOK providers without using platform billing', async () => {
@@ -1297,20 +1350,15 @@ describe('BatchInterpolationController', () => {
           ]),
         );
         // Tenant enforcement: an unscoped lookup finds nothing.
-        const findByActionValue = vi.fn(
-          async (
-            _action: string,
-            ingredientIdValue: string,
-            _userId: string,
-            lookupOrganizationId?: string,
-          ) =>
+        const findFailableGeneration = vi.fn(
+          async (ingredientIdValue: string, lookupOrganizationId: string) =>
             lookupOrganizationId === organizationId
               ? (processingActivities.get(ingredientIdValue) ?? null)
               : null,
         );
         const recorder = { record: vi.fn(), update: vi.fn() };
         const realFailureHandler = new FailedGenerationService(
-          { findByActionValue } as unknown as ActivitiesService,
+          { findFailableGeneration } as unknown as ActivitiesService,
           recorder as unknown as ActivityRecorderService,
           {
             emit: vi.fn(),

@@ -137,14 +137,6 @@ describe('StripeSubscriptionCreditReconcilerService', () => {
         },
       }),
       {
-        addOrganizationCreditsWithExpiration: async (
-          organizationId: string,
-          amount: number,
-          source: string,
-          _description: string,
-          _expiresAt: Date,
-          options: Omit<Grant, 'amount' | 'kind' | 'organizationId' | 'source'>,
-        ) => write({ ...options, amount, kind: 'add', organizationId, source }),
         getOrganizationCreditsBalance: async (organizationId: string) =>
           grants
             .filter((grant) => grant.organizationId === organizationId)
@@ -162,8 +154,19 @@ describe('StripeSubscriptionCreditReconcilerService', () => {
         logUnresolvedGrant: (_url: string, details: Row) => {
           unresolvedGrants.push(details);
         },
-        resolvePlanCredits: async (_plan: string, priceId: string) =>
-          priceId === 'price_pro' ? 5_900 : null,
+        resolvePlanGrant: async ({
+          period,
+          stripePriceId,
+        }: {
+          period?: { end: Date; start: Date };
+          stripePriceId?: string | null;
+        }) =>
+          stripePriceId === 'price_pro'
+            ? {
+                credits: 5_900,
+                metadata: period ? { usageWeek: period } : {},
+              }
+            : null,
       } as unknown as SubscriptionCreditGrantService,
       {
         hasSubscriptionCreditGrant: async (
@@ -202,7 +205,7 @@ describe('StripeSubscriptionCreditReconcilerService', () => {
         ...INITIAL,
         amount: 5_900,
         billingAccountId: 'ba_1',
-        kind: 'add',
+        kind: 'reset',
         metadata: {
           billingReason: 'subscription_create',
           periodEnd: periodEnd.toISOString(),
@@ -216,7 +219,7 @@ describe('StripeSubscriptionCreditReconcilerService', () => {
     ]);
     expect(activities).toEqual([
       {
-        key: ActivityKey.CREDITS_ADD,
+        key: ActivityKey.CREDITS_RESET,
         organizationId: 'org_1',
         source: ActivitySource.SUBSCRIPTION,
         userId: 'user_1',
@@ -297,6 +300,20 @@ describe('StripeSubscriptionCreditReconcilerService', () => {
     expect(outcomes()).toEqual(['allocated', 'existing_grant']);
   });
 
+  it('grants by the service period and keeps the weekly marker on the ledger row', async () => {
+    const servicePeriod = {
+      end: new Date('2026-09-01T00:00:00.000Z'),
+      start: new Date('2026-08-01T00:00:00.000Z'),
+    };
+    await service.reconcile(renewal('in_weekly', { servicePeriod }));
+
+    expect(grants).toHaveLength(1);
+    expect(grants[0]?.metadata).toMatchObject({
+      stripeSubscriptionId: 'sub_stripe_1',
+      usageWeek: servicePeriod,
+    });
+  });
+
   it('keys each recurring cycle grant by its invoice', async () => {
     await service.reconcile(renewal('in_cycle_1'));
     await service.reconcile(renewal('in_cycle_2'));
@@ -372,12 +389,9 @@ describe('StripeSubscriptionCreditReconcilerService', () => {
     expect(outcomes()).toEqual(['unique_constraint_race']);
   });
 
-  it.each([
-    [SubscriptionPlan.MONTHLY, 'add', ActivityKey.CREDITS_ADD],
-    [SubscriptionPlan.YEARLY, 'reset', ActivityKey.CREDITS_RESET],
-  ])(
-    'pins the %s ledger write to the verified billing account',
-    async (plan, kind, activity) => {
+  it.each([SubscriptionPlan.MONTHLY, SubscriptionPlan.YEARLY])(
+    'resets the %s plan credits on the verified billing account',
+    async (plan) => {
       await service.reconcile(
         renewal('in_cycle', { subscription: { ...monthly, plan } }),
       );
@@ -385,12 +399,14 @@ describe('StripeSubscriptionCreditReconcilerService', () => {
       expect(grants).toEqual([
         expect.objectContaining({
           billingAccountId: 'ba_1',
-          kind,
+          kind: 'reset',
           referenceId: 'stripe-invoice:in_cycle',
           source: plan,
         }),
       ]);
-      expect(activities.map(({ key }) => key)).toEqual([activity]);
+      expect(activities.map(({ key }) => key)).toEqual([
+        ActivityKey.CREDITS_RESET,
+      ]);
     },
   );
 

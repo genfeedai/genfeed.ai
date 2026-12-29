@@ -20,7 +20,7 @@ import {
   MAX_STALLED_JOB_IDS,
   STALLED_JOB_LOG_MESSAGE,
 } from '@workers/monitoring/queue-stall';
-import { Queue } from 'bullmq';
+import { type Job, Queue } from 'bullmq';
 import type Redis from 'ioredis';
 
 const METRIC_NAMESPACE = 'Genfeed/Queues';
@@ -37,7 +37,6 @@ const FILE_QUEUE_NAMES = [
   'editor-render',
   'file-processing',
   'image-processing',
-  'task-processing',
   'video-processing',
   'youtube-processing',
 ] as const;
@@ -172,6 +171,15 @@ export class QueueMetricsService implements OnModuleDestroy {
     );
   }
 
+  /**
+   * When a job became due. A scheduled job is created one interval ahead, so
+   * its creation time would count the hours it was not supposed to run yet.
+   * BullMQ resets `job.delay` once the job is due; `opts.delay` stays.
+   */
+  private waitingSince(job: Job | undefined): number | undefined {
+    return job && job.timestamp + (job.opts?.delay ?? 0);
+  }
+
   private async collectQueue(
     queue: Queue,
     redis: Redis,
@@ -200,8 +208,8 @@ export class QueueMetricsService implements OnModuleDestroy {
         ),
       ]);
     const oldestWaitingTimestamp = [
-      oldestWaitingJobs[0]?.timestamp,
-      oldestPrioritizedJobs[0]?.timestamp,
+      this.waitingSince(oldestWaitingJobs[0]),
+      this.waitingSince(oldestPrioritizedJobs[0]),
     ].reduce<number | undefined>(
       (oldest, timestamp) =>
         timestamp === undefined

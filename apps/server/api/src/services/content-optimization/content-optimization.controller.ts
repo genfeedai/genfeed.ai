@@ -2,6 +2,7 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
+import { OrganizationBrandGuard } from '@api/helpers/guards/organization-brand/organization-brand.guard';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { API_KEY_CONTENT_GENERATION_SCOPES } from '@api/helpers/utils/auth/api-key-route-scope-sets.util';
 import { AbTestSuggestionHarnessService } from '@api/services/content-optimization/ab-test-suggestion-harness.service';
@@ -9,7 +10,15 @@ import {
   type AnalyzePerformanceOptions,
   ContentOptimizationService,
 } from '@api/services/content-optimization/content-optimization.service';
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { IsOptional, IsString } from 'class-validator';
 
 export class AutoApplySuggestionDto {
@@ -45,6 +54,7 @@ export class ExecuteAbTestSuggestionDto {
 
 @OrganizationModule('analytics')
 @Controller('brands/:brandId/optimization')
+@UseGuards(OrganizationBrandGuard)
 export class ContentOptimizationController {
   constructor(
     private readonly contentOptimizationService: ContentOptimizationService,

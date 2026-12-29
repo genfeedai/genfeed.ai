@@ -1,5 +1,7 @@
 import { AdminRecapService } from '@api/services/admin-recap/admin-recap.service';
+import { XMentionSubscriptionService } from '@api/services/reply-bot/x-mention-subscription.service';
 import { Injectable } from '@nestjs/common';
+import { CronAgentSignupCleanupService } from '@workers/crons/agent-signup-cleanup/cron.agent-signup-cleanup.service';
 import { CronCredentialsService } from '@workers/crons/credentials/cron.credentials.service';
 import { CronCreditsService } from '@workers/crons/credits/cron.credits.service';
 import { CronLifecycleEmailsService } from '@workers/crons/lifecycle-emails/cron.lifecycle-emails.service';
@@ -16,10 +18,11 @@ import {
 import { PlatformSearchSchedulesService } from '@workers/scheduling/platform-search-schedules.service';
 import { DailyBriefScheduleService } from './daily-brief-schedule.service';
 
-/** Billing, credential, email, admin recap, social listening, notification-retention and queue-metrics tasks. */
+/** Billing, credential, email, admin recap, social listening, X mention subscription, notification-retention and queue-metrics tasks. */
 @Injectable()
 export class PlatformAccountTaskHandlers {
   constructor(
+    private readonly agentSignupCleanup: CronAgentSignupCleanupService,
     private readonly brief: DailyBriefScheduleService,
     private readonly credits: CronCreditsService,
     private readonly credentials: CronCredentialsService,
@@ -32,10 +35,13 @@ export class PlatformAccountTaskHandlers {
     private readonly search: PlatformSearchSchedulesService,
     private readonly history: ChannelHistoryService,
     private readonly listeningTopics: CronListeningTopicsService,
+    private readonly xMentions: XMentionSubscriptionService,
   ) {}
 
   createHandlers() {
     return {
+      [PLATFORM_SCHEDULED_TASKS.AGENT_SIGNUP_CLEANUP]: () =>
+        this.agentSignupCleanup.deleteUnpaidWorkspaces(),
       [PLATFORM_SCHEDULED_TASKS.ANALYTICS_DAILY_BRIEF]: () =>
         this.brief.sweep(),
       [PLATFORM_SCHEDULED_TASKS.ADMIN_WEEKLY_RECAP]: () =>
@@ -51,6 +57,10 @@ export class PlatformAccountTaskHandlers {
         this.credentials.refreshExpiringTokens(),
       [PLATFORM_SCHEDULED_TASKS.LIFETIME_DEAL_CREDIT_GRANT]: () =>
         this.credits.grantLifetimeDealCredits(),
+      [PLATFORM_SCHEDULED_TASKS.PROVIDER_BALANCE_CHECK]: () =>
+        this.credits.checkProviderBalances(),
+      [PLATFORM_SCHEDULED_TASKS.USAGE_WEEK_RESET]: () =>
+        this.credits.resetWeeklyUsage(),
       [PLATFORM_SCHEDULED_TASKS.LISTENING_TOPIC_COLLECTION]: () =>
         this.listeningTopics.collectDueTopics(),
       [PLATFORM_SCHEDULED_TASKS.NOTIFICATION_RETENTION]: () =>
@@ -63,6 +73,8 @@ export class PlatformAccountTaskHandlers {
         this.queueMetrics.publishQueueMetrics(),
       [PLATFORM_SCHEDULED_TASKS.REFERRAL_REWARD_SETTLEMENT]: () =>
         this.credits.settleReferralRewards(),
+      [PLATFORM_SCHEDULED_TASKS.X_MENTION_SUBSCRIPTION]: () =>
+        this.xMentions.reconcile(),
     } satisfies Partial<
       Record<
         (typeof PLATFORM_SCHEDULED_TASKS)[keyof typeof PLATFORM_SCHEDULED_TASKS],

@@ -303,15 +303,12 @@ export class EvaluationsController extends BaseCRUDController<
     @Param('evaluationId') evaluationId: string,
     @CurrentUser() user: User,
   ) {
-    const ownershipFilter = CollectionFilterUtil.buildOwnershipFilter(user, {
-      includeOrganization: true,
-      includeUser: true,
-    });
+    const ownershipFilter = CollectionFilterUtil.buildOwnershipFilter(user);
 
-    const evaluation = await this.evaluationsService.findOneSelect(
-      { id: evaluationId, ...ownershipFilter },
-      { id: true },
-    );
+    const evaluation = await this.evaluationsService.findOne({
+      id: evaluationId,
+      ...ownershipFilter,
+    });
 
     if (!evaluation) {
       return returnNotFound(this.constructorName, evaluationId);

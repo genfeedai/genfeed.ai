@@ -4,6 +4,7 @@ export type ModelBrandIconKey =
   | 'bfl'
   | 'bytedance'
   | 'deepseek'
+  | 'elevenlabs'
   | 'fal'
   | 'flux'
   | 'genfeed'
@@ -24,6 +25,7 @@ export type ModelBrandIconKey =
   | 'minimax'
   | 'moonshot'
   | 'openai'
+  | 'openrouter'
   | 'pruna'
   | 'qwen'
   | 'replicate'
@@ -51,6 +53,11 @@ export const MODEL_BRANDS: Record<string, ModelBrandConfig> = {
   bytedance: { color: '#00F0FF', iconKey: 'bytedance', label: 'ByteDance' },
   deepseek: { color: '#4F46E5', iconKey: 'deepseek', label: 'DeepSeek' },
   'deepseek-ai': { color: '#4F46E5', iconKey: 'deepseek', label: 'DeepSeek' },
+  elevenlabs: {
+    color: '#6B7280',
+    iconKey: 'elevenlabs',
+    label: 'ElevenLabs',
+  },
   'fal-ai': { color: '#06B6D4', iconKey: 'fal', label: 'Fal' },
   'genfeed-ai': { color: '#3B82F6', iconKey: 'genfeed', label: 'Genfeed' },
   google: { color: '#4285F4', iconKey: 'google', label: 'Google' },
@@ -79,6 +86,7 @@ export const MODEL_BRANDS: Record<string, ModelBrandConfig> = {
   minimax: { color: '#F97316', iconKey: 'minimax', label: 'MiniMax' },
   moonshotai: { color: '#16A34A', iconKey: 'moonshot', label: 'Moonshot' },
   openai: { color: '#10A37F', iconKey: 'openai', label: 'OpenAI' },
+  openrouter: { color: '#8B5CF6', iconKey: 'openrouter', label: 'OpenRouter' },
   prunaai: { color: '#10B981', iconKey: 'pruna', label: 'Pruna' },
   qwen: { color: '#6366F1', iconKey: 'qwen', label: 'Qwen' },
   replicate: { color: '#D97706', iconKey: 'replicate', label: 'Replicate' },
@@ -143,6 +151,40 @@ export function extractBrandFromKey(modelKey: string): string {
   }
 
   return BRAND_SLUG_ALIASES[modelKey] ?? modelKey;
+}
+
+/** Hosts that run other companies' models under their own key prefix. */
+const HOSTING_BRANDS: ReadonlySet<string> = new Set(['fal-ai', 'replicate']);
+
+/** How a hosted key names the family of a maker that has its own brand. */
+const MAKER_BY_FAMILY: ReadonlyArray<readonly [RegExp, string]> = [
+  [/^kling/, 'kwaivgi'],
+  [/^(flux|fast-flux)/, 'black-forest-labs'],
+  [/^(seedance|seedream)/, 'bytedance'],
+  [/^(gpt|sora)/, 'openai'],
+  [/^(gemini|imagen|lyria|nano-banana|veo)/, 'google'],
+  [/^(eleven-labs|elevenlabs)/, 'elevenlabs'],
+  [/^luma/, 'luma'],
+  [/^recraft/, 'recraft-ai'],
+  [/^runway/, 'runwayml'],
+  [/^topaz/, 'topazlabs'],
+  [/^ideogram/, 'ideogram-ai'],
+  [/^(wan|happywan)/, 'wan-video'],
+];
+
+/**
+ * The company that made a model, for its logo. `extractBrandFromKey` answers
+ * with the key's prefix, which for `fal/kling/…` is the host, not Kling.
+ */
+export function extractMakerFromKey(modelKey: string): string {
+  const brand = extractBrandFromKey(modelKey);
+  if (MODEL_BRANDS[brand] && !HOSTING_BRANDS.has(brand)) return brand;
+  const [, family = '', ...rest] = modelKey.split('/');
+  if (MODEL_BRANDS[family]) return family;
+  const maker = MAKER_BY_FAMILY.find(([pattern]) => pattern.test(family))?.[1];
+  if (maker) return maker;
+  // `fal/microsoft/…`: a maker without artwork still beats the host's logo.
+  return modelKey.startsWith('fal/') && rest.length ? family : brand;
 }
 
 export function getBrandConfig(brandSlug: string): ModelBrandConfig {

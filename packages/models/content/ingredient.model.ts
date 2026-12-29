@@ -121,8 +121,8 @@ export class Ingredient extends BaseIngredient {
     return this.metadata as IMetadata | undefined;
   }
 
-  public get metadataLabel(): string {
-    return this.metadataObj?.label ?? this.id.slice(0, 8);
+  public get metadataLabel(): string | undefined {
+    return this.metadataObj?.label || undefined;
   }
 
   public get metadataDescription(): string {

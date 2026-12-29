@@ -56,7 +56,11 @@ interface McpCardFactItem {
   avatarUrl?: string;
   /** Shows the avatar frame (initials when there is no picture), for brands and people. */
   hasAvatar?: boolean;
+  /** A colour the entry names, shown as a swatch. */
+  color?: string;
   label: string;
+  /** The brand slug of a model's maker, shown as its logo. */
+  maker?: string;
   /** The connected account behind a channel; the entry then shows it like the app does. */
   account?: McpCardAccount;
   /** A social platform; the entry then shows the platform badge. */
@@ -81,6 +85,8 @@ export interface McpCardMetric {
   value: string;
   /** The first metric of a card is shown large. */
   isPrimary?: boolean;
+  /** 0–100 when the figure is a share of a whole, drawn as a bar. */
+  progress?: number;
   /** A change over a period, shown as an arrow badge. */
   trend?: { direction: 'down' | 'flat' | 'up'; label: string };
 }
@@ -182,10 +188,64 @@ export interface McpCardScheduleReview {
   canLeaveOut: boolean;
 }
 
+/** A model on a generation card, with its maker's logo drawn from the key. */
+export interface McpCardModel {
+  key: string;
+  label: string;
+  /** The message that picks this model; built by the server. */
+  prompt: string;
+  /** What it makes: `image`, `video`… */
+  type: string;
+}
+
+/** What a quoted generation will make, drawn rather than listed. */
+export interface McpCardGeneration {
+  aspectRatio?: string;
+  durationSeconds?: number;
+  /** `image`, `video`, `voice`…; empty when the call named none. */
+  format: string;
+  /** The router chose the model, not the person. */
+  isAutoPick: boolean;
+  /** Whether prompt enhancement applies; absent when unknown. */
+  isEnhanced?: boolean;
+  /** Models of the same format to switch to. */
+  choices: McpCardModel[];
+  model?: Pick<McpCardModel, 'key' | 'label'>;
+  /** Public outputs the model already made. */
+  samples: McpCardMedia[];
+}
+
+/** Colour of a number that stands out, with the limits the app uses. */
+export type McpCardStatTone = 'info' | 'success';
+
+/** One row of a list: a post with its numbers, a news story, a post to review. */
+export interface McpCardPost {
+  account?: McpCardAccount;
+  /** What this row can start in the conversation. */
+  actions?: McpFollowUpAction[];
+  /** Its picture, or the video whose first frame stands for it. */
+  cover?: { kind: 'image' | 'video'; url: string };
+  /** ISO time it was posted. */
+  date?: string;
+  /** Short facts after the account: whose post it is, its source, its state. */
+  details?: string[];
+  id: string;
+  /** What the link opens, for a screen reader. */
+  linkLabel?: string;
+  /** How far it beat the creator's usual post ("8.4x"). */
+  multiple?: { tone?: McpCardStatTone; value: string };
+  /** The numbers the platform reported, already formatted. */
+  stats: { label: string; tone?: McpCardStatTone; value: string }[];
+  text: string;
+  url?: string;
+}
+
 export interface McpCard {
   id: string;
   title: string;
   description: string;
+  /** The description asks for an answer, so it goes once the person gave one. */
+  isOnlyWhilePending?: boolean;
   /** An article's full text, for the reader. */
   body?: string;
   /** The organization a job card was created in, so polling reads it from there. */
@@ -205,6 +265,8 @@ export interface McpCard {
   /** Brand logo or account avatar shown at the head of a summary card. */
   avatarUrl?: string;
   actions?: McpCardAction[];
+  /** A quoted generation; the card leads with it. */
+  generation?: McpCardGeneration;
   /** A brief card shown as a prompt bar; its arrow sends the request. */
   composer?: McpCardComposer;
   /** Shows the avatar frame (initials when there is no picture) without an action. */
@@ -215,6 +277,8 @@ export interface McpCard {
   promptFacts?: McpCardFact[];
   /** Headline figures of a summary card, above its facts. */
   metrics?: McpCardMetric[];
+  /** Posts, stories or review items of a summary card, one row each. */
+  posts?: McpCardPost[];
   /** Media kinds attached to a post (image, video, audio), in order. */
   attachments?: McpMediaKind[];
   author?: McpCardAuthor;

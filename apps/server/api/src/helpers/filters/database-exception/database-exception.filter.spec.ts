@@ -39,6 +39,7 @@ describe('DatabaseExceptionFilter', () => {
   let filter: FilterInstance;
   let written: { body?: unknown; status?: number };
   let host: ArgumentsHost;
+  let originalUrl: string;
 
   beforeAll(async () => {
     const module = await import(
@@ -51,6 +52,7 @@ describe('DatabaseExceptionFilter', () => {
   beforeEach(() => {
     sentry.captured.length = 0;
     written = {};
+    originalUrl = '/test';
     const response = {
       json: (body: unknown) => {
         written.body = body;
@@ -65,7 +67,7 @@ describe('DatabaseExceptionFilter', () => {
       switchToHttp: () => ({
         getRequest: () => ({
           method: 'GET',
-          originalUrl: '/test',
+          originalUrl,
           url: '/test',
         }),
         getResponse: () => response,
@@ -101,6 +103,20 @@ describe('DatabaseExceptionFilter', () => {
         ],
       },
       status: HttpStatus.CONFLICT,
+    });
+  });
+
+  it('redacts a key in the request address it answers with', () => {
+    originalUrl = '/v1/public/events/orders/kQzNwXyRtPbLmVcD';
+
+    filter.catch(prismaError('P2002'), host);
+
+    expect(written.body).toEqual({
+      errors: [
+        expect.objectContaining({
+          source: { pointer: '/v1/public/events/orders/[REDACTED]' },
+        }),
+      ],
     });
   });
 

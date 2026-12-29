@@ -75,10 +75,9 @@ export class ContentLearningAdminController {
     private readonly slotOutcomes: LearningPromptSlotOutcomeService,
     private readonly pilots: LearningPilotEnrollmentService,
   ) {}
-  @Get('accounts') async accounts(
-    @Req() request: Request,
-    @Query() query: LearningQueryDto,
-  ) {
+  @Get('accounts')
+  @RequiredScopes(ApiKeyScope.ADMIN)
+  async accounts(@Req() request: Request, @Query() query: LearningQueryDto) {
     return serializeCollection(
       request,
       ContentLearningAccountSerializer,
@@ -86,30 +85,27 @@ export class ContentLearningAdminController {
       await crossOrgUnsafe(() => this.reads.accountInventory(query)),
     );
   }
-  @Get('datasets') async datasetList(
-    @Req() request: Request,
-    @Query() query: LearningQueryDto,
-  ) {
+  @Get('datasets')
+  @RequiredScopes(ApiKeyScope.ADMIN)
+  async datasetList(@Req() request: Request, @Query() query: LearningQueryDto) {
     return serializeCollection(
       request,
       ContentLearningDatasetSerializer,
       await this.reads.datasetInventory(query),
     );
   }
-  @Get('runs') async runList(
-    @Req() request: Request,
-    @Query() query: LearningQueryDto,
-  ) {
+  @Get('runs')
+  @RequiredScopes(ApiKeyScope.ADMIN)
+  async runList(@Req() request: Request, @Query() query: LearningQueryDto) {
     return serializeCollection(
       request,
       ContentLearningRunSerializer,
       await this.reads.runInventory(query),
     );
   }
-  @Get('releases') async releaseList(
-    @Req() request: Request,
-    @Query() query: LearningQueryDto,
-  ) {
+  @Get('releases')
+  @RequiredScopes(ApiKeyScope.ADMIN)
+  async releaseList(@Req() request: Request, @Query() query: LearningQueryDto) {
     return serializeCollection(
       request,
       ContentLearningReleaseSerializer,
@@ -120,7 +116,9 @@ export class ContentLearningAdminController {
    * Which structured prompt slots go with better or worse measured outcomes on
    * one organization's published media posts. Read-only and correlational.
    */
-  @Get('prompt-slots') async promptSlots(
+  @Get('prompt-slots')
+  @RequiredScopes(ApiKeyScope.ADMIN)
+  async promptSlots(
     @Query() query: LearningPromptSlotOutcomeDto,
   ): Promise<{ data: LearningPromptSlotOutcomeReport }> {
     const organizations = resolveSlotOutcomeOrganizations(query);
@@ -339,10 +337,9 @@ export class ContentLearningAdminController {
       ),
     );
   }
-  @Get('health') async health(
-    @Req() request: Request,
-    @Query() query: LearningQueryDto,
-  ) {
+  @Get('health')
+  @RequiredScopes(ApiKeyScope.ADMIN)
+  async health(@Req() request: Request, @Query() query: LearningQueryDto) {
     return this.accounts(request, query);
   }
 }

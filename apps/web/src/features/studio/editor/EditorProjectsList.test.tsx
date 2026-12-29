@@ -1,6 +1,7 @@
 import { paginatedResponse } from '@app-tests/paginated-response';
 import '@testing-library/jest-dom/vitest';
 import { ITEMS_PER_PAGE } from '@genfeedai/contracts/constants';
+import type { AutoPaginationProps } from '@props/ui/navigation/pagination.props';
 import {
   fireEvent,
   render,
@@ -53,16 +54,14 @@ vi.mock('next/navigation', () => ({
 }));
 
 vi.mock('@ui/navigation/pagination/auto-pagination/AutoPagination', () => ({
-  default: ({
-    totals,
-  }: {
-    totals?: { totalDocs: number; totalPages: number };
-  }) => (
+  default: ({ totalLabel, totals }: AutoPaginationProps) => (
     <nav
       aria-label="pagination"
       data-total-docs={totals?.totalDocs}
       data-total-pages={totals?.totalPages}
-    />
+    >
+      {totalLabel}
+    </nav>
   ),
 }));
 
@@ -238,6 +237,25 @@ describe('EditorProjectsList', () => {
     render(<EditorProjectsList />);
 
     expect(mocks.publishContext).toHaveBeenLastCalledWith(null);
+  });
+
+  it('counts a single project in the singular', async () => {
+    mocks.findAll.mockResolvedValue(
+      paginatedResponse([
+        {
+          id: 'project-1',
+          name: 'Only cut',
+          status: 'draft',
+          tracks: [],
+          updatedAt: '2026-09-01T12:00:00Z',
+        },
+      ]),
+    );
+    render(<EditorProjectsList />);
+
+    expect(
+      await screen.findByRole('navigation', { name: 'pagination' }),
+    ).toHaveTextContent(/^project$/);
   });
 
   it('requests the server page from the URL and renders pagination', async () => {

@@ -1,15 +1,20 @@
-import { lockAgentStrategy } from '@api/collections/agent-strategies/services/agent-strategies.service';
+import { lockAgentStrategy } from '@api/collections/agent-strategies/services/agent-strategy-config-lock.util';
 import type { ProactiveDispatchOwnership } from '@api/collections/workflows/services/agent-autopilot-dispatch-lock.util';
 import { scopedWhere } from '@api/index';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
-import type { RecordingCommit } from '@api/services/activity-recording/activity-recording.types';
+import type {
+  ActivityAlertOptions,
+  RecordingCommit,
+} from '@api/services/activity-recording/activity-recording.types';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   ActivityKey,
   ActivitySource,
   AgentRunFrequency,
 } from '@genfeedai/contracts';
-import { type Prisma, toPrismaJson } from '@genfeedai/prisma';
+import type { AgentStrategyPauseReason } from '@genfeedai/contracts/interfaces';
+import { getAgentRunIntervalMinutes } from '@genfeedai/helpers/automation/schedule-occurrences.helper';
+import { Prisma, toPrismaJson } from '@genfeedai/prisma';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
@@ -21,13 +26,48 @@ type PausableAgentStrategy = {
   userId: string;
 };
 
+/**
+ * What a pause does, tells, and whom: the alert policy of its key, and the
+ * owner. A switched-off agent waits for somebody to turn it back on.
+ */
+const PAUSES: Record<
+  AgentStrategyPauseReason,
+  {
+    alert(label: string): ActivityAlertOptions;
+    isSwitchedOff: boolean;
+    key: ActivityKey;
+  }
+> = {
+  brand_access_lost: {
+    alert: (label) => ({
+      channels: ['in_app'],
+      isOwnerAlerted: true,
+      payload: {
+        failure: {
+          recovery:
+            'Give it back, then turn the agent back on: it stays off until you do.',
+          summary: 'The person it runs for lost access to its brand.',
+          title: `Agent paused: ${label}`,
+        },
+      },
+    }),
+    isSwitchedOff: true,
+    key: ActivityKey.AGENT_RUN_FAILED,
+  },
+  insufficient_credits: {
+    alert: () => ({}),
+    isSwitchedOff: false,
+    key: ActivityKey.AGENT_PAUSED_LOW_CREDITS,
+  },
+};
+
 function readConfig(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : {};
 }
 
-/** Owns when an agent runs next, including the pause while credits are low. */
+/** Owns when an agent runs next, including the pause until it can run again. */
 @Traced()
 @Injectable()
 export class AgentAutopilotScheduleService {
@@ -62,24 +102,23 @@ export class AgentAutopilotScheduleService {
     const minutes =
       retryInMinutes && retryInMinutes > 0
         ? retryInMinutes
-        : frequency === AgentRunFrequency.EVERY_6_HOURS
-          ? 6 * 60
-          : frequency === AgentRunFrequency.TWICE_DAILY
-            ? 12 * 60
-            : 24 * 60;
+        : getAgentRunIntervalMinutes(frequency);
     return new Date(Date.now() + minutes * 60 * 1000).toISOString();
   }
 
   /**
-   * Keeps the agent switched on and scheduled, so the next run after a top-up
-   * resumes by itself. The owner hears about it once per pause.
+   * Without credits the agent stays on and scheduled, so it resumes by itself
+   * after a top-up. Without its brand it is switched off, as a workflow schedule
+   * is. Whoever can fix it hears about it once per pause.
    */
-  async pauseForLowCredits(
+  async pause(
     strategy: PausableAgentStrategy,
+    pauseReason: AgentStrategyPauseReason,
     frequency: AgentRunFrequency | undefined,
     ownership?: ProactiveDispatchOwnership,
   ): Promise<void> {
-    const nextRunAt = this.resolveNextRunAt(frequency);
+    const { alert: buildAlert, isSwitchedOff, key } = PAUSES[pauseReason];
+    const nextRunAt = isSwitchedOff ? null : this.resolveNextRunAt(frequency);
     const pausedAt = new Date().toISOString();
     let isNewPause = false;
     let commit: RecordingCommit | undefined;
@@ -89,32 +128,30 @@ export class AgentAutopilotScheduleService {
       strategy.organizationId,
       (existingConfig, isActive) => {
         if (!isActive) return null;
-        isNewPause = !existingConfig.pauseReason;
-        return existingConfig.pauseReason
-          ? { ...existingConfig, nextRunAt }
-          : {
-              ...existingConfig,
-              nextRunAt,
-              pausedAt,
-              pauseReason: 'insufficient_credits',
-            };
+        isNewPause =
+          isSwitchedOff || existingConfig.pauseReason !== pauseReason;
+        return isNewPause
+          ? { ...existingConfig, nextRunAt, pausedAt, pauseReason }
+          : { ...existingConfig, nextRunAt };
       },
       ownership,
       async (transaction) => {
         if (!isNewPause) return;
+        const alert = buildAlert(strategy.label ?? 'Untitled agent');
         const recorded = await this.activityRecorder.recordInTransaction(
           transaction,
           {
             alert: {
-              deduplicationKey: `${ActivityKey.AGENT_PAUSED_LOW_CREDITS}/${strategy.id}/${pausedAt}`,
-              payload: { strategyId: strategy.id },
+              ...alert,
+              deduplicationKey: `${key}/${strategy.id}/${pausedAt}`,
+              payload: { ...alert.payload, strategyId: strategy.id },
               source: { id: strategy.id, type: 'agent_strategy' },
             },
             brandId: strategy.brandId ?? null,
             data: { strategyId: strategy.id },
             entityId: strategy.id,
             entityModel: 'AgentStrategy',
-            key: ActivityKey.AGENT_PAUSED_LOW_CREDITS,
+            key,
             organizationId: strategy.organizationId,
             source: ActivitySource.AGENT_RUN,
             userId: strategy.userId,
@@ -123,12 +160,13 @@ export class AgentAutopilotScheduleService {
         );
         commit = recorded.commit;
       },
+      isSwitchedOff,
     );
 
     if (commit) await this.activityRecorder.afterCommit(commit);
   }
 
-  async resumeAfterLowCredits(
+  async resume(
     strategyId: string,
     organizationId: string,
     ownership?: ProactiveDispatchOwnership,
@@ -155,6 +193,7 @@ export class AgentAutopilotScheduleService {
     ) => Record<string, unknown> | null,
     ownership?: ProactiveDispatchOwnership,
     afterUpdate?: (transaction: Prisma.TransactionClient) => Promise<void>,
+    isSwitchedOff = false,
   ): Promise<void> {
     await this.prisma.$transaction(async (transaction) => {
       await lockAgentStrategy(transaction, strategyId);
@@ -169,7 +208,13 @@ export class AgentAutopilotScheduleService {
       if (!config) return;
       await ownership?.verifyOwned();
       await transaction.agentStrategy.update({
-        data: { config: toPrismaJson(config) },
+        data: {
+          config: toPrismaJson(config),
+          // A strategy taken out of service keeps no actor.
+          ...(isSwitchedOff
+            ? { isActive: false, scheduleInitiatingActor: Prisma.DbNull }
+            : {}),
+        },
         where: scopedWhere(organizationId, { id: strategyId }),
       });
       await afterUpdate?.(transaction);

@@ -131,7 +131,7 @@ test.describe('Output-first onboarding', () => {
     await expect(page.getByText('Round 1 twitter draft')).toBeVisible();
   });
 
-  test('sits the rail under the top bar and sizes its icons like the app', async ({
+  test('shows the top bar without an app rail or an Apps button', async ({
     onboardingPage: page,
   }) => {
     await setupOnboardingFirstDraftsMocks(page);
@@ -140,40 +140,27 @@ test.describe('Output-first onboarding', () => {
     await expect(topbar.getByText('Agent', { exact: true })).toBeVisible();
     await expect(topbar.locator('[aria-current="step"]')).toHaveCount(0);
     await expect(topbar).toHaveCSS('height', '48px');
-    const rail = page.getByTestId('onboarding-rail');
-    await expect(rail).toBeVisible();
-    await expect(rail.getByTestId('app-rail-item-agent')).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
-    // The app's top bar is 48px and the rail starts beneath it.
-    const railBox = await rail.boundingBox();
-    expect(railBox?.y).toBe(48);
-    // Rail icons are 32px with a 4px gap, the shell's one size and gap.
-    const first = await rail
-      .getByTestId(/^app-rail-item-/)
-      .first()
-      .boundingBox();
-    const second = await rail
-      .getByTestId(/^app-rail-item-/)
-      .nth(1)
-      .boundingBox();
-    expect(first?.width).toBe(32);
-    expect((second?.y ?? 0) - ((first?.y ?? 0) + 32)).toBe(4);
+    await expect(page.getByTestId(/^app-rail-/)).toHaveCount(0);
+    await expect(topbar.getByRole('button', { name: 'Apps' })).toHaveCount(0);
   });
 
-  test('opens the account menu on the rail and offers Sign out', async ({
-    onboardingPage: page,
-  }) => {
-    await page
-      .getByTestId('onboarding-rail')
-      .getByRole('button', { name: 'Open account menu' })
-      .click();
-    await expect(
-      page.getByRole('menuitem', { name: 'Sign out' }),
-    ).toBeVisible();
-    await expect(page.getByText('Onboarding Error')).toHaveCount(0);
-  });
+  for (const viewport of [
+    { height: 900, width: 1440 },
+    { height: 844, width: 390 },
+  ])
+    test(`opens the account menu in the top bar and offers Sign out at ${viewport.width}px`, async ({
+      onboardingPage: page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await page
+        .getByTestId('onboarding-topbar')
+        .getByRole('button', { name: 'Open account menu' })
+        .click();
+      await expect(
+        page.getByRole('menuitem', { name: 'Sign out' }),
+      ).toBeInViewport();
+      await expect(page.getByText('Onboarding Error')).toHaveCount(0);
+    });
 
   test('keeps the impersonation banner and its Exit on the onboarding pages', async ({
     impersonatedOnboardingPage: page,

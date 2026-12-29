@@ -28,6 +28,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -243,6 +244,17 @@ function groupFails(root, files) {
   return false;
 }
 
+/**
+ * Writes a file the fix deleted, with any folder that went with it. Returns the
+ * undo, which takes those folders away again.
+ */
+export function putBackDeletedFile(absolute, content) {
+  const createdFolder = mkdirSync(path.dirname(absolute), { recursive: true });
+  writeFileSync(absolute, content);
+  return () =>
+    rmSync(createdFolder ?? absolute, { force: true, recursive: true });
+}
+
 function readArguments(argv) {
   const options = { base: '', title: process.env.PR_TITLE ?? '' };
   for (let index = 0; index < argv.length; index += 1) {
@@ -298,9 +310,18 @@ export function main(argv = process.argv.slice(2)) {
     const absolute = path.join(REPOSITORY_ROOT, entry.file);
     const saved = entry.status === 'D' ? undefined : readFileSync(absolute);
     let failed = false;
+    let removePutBackFile = () => {};
     try {
-      if (entry.status === 'A') rmSync(absolute, { force: true });
-      else writeFileSync(absolute, git(['show', `${base}:${entry.file}`]));
+      if (entry.status === 'A') {
+        rmSync(absolute, { force: true });
+      } else {
+        const original = git(['show', `${base}:${entry.file}`]);
+        if (entry.status === 'D') {
+          removePutBackFile = putBackDeletedFile(absolute, original);
+        } else {
+          writeFileSync(absolute, original);
+        }
+      }
       for (const [root, files] of groups) {
         if (groupFails(root, files)) {
           failed = true;
@@ -308,7 +329,7 @@ export function main(argv = process.argv.slice(2)) {
         }
       }
     } finally {
-      if (saved === undefined) rmSync(absolute, { force: true });
+      if (saved === undefined) removePutBackFile();
       else writeFileSync(absolute, saved);
     }
     console.log(

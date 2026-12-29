@@ -98,6 +98,38 @@ describe('HomeLoop', () => {
     );
   });
 
+  it('keeps working once the browser has translated the page', () => {
+    render(<HomeLoop />);
+
+    // Chrome's translation moves every text node into <font> elements.
+    const translate = (name: string) => {
+      const button = screen.getByRole('button', { name });
+      for (const node of [...button.childNodes]) {
+        if (node.nodeType !== Node.TEXT_NODE) continue;
+        const font = document.createElement('font');
+        node.replaceWith(font);
+        font.append(`${node.textContent} (translated)`);
+      }
+    };
+
+    translate('Write another');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Write another (translated)' }),
+    );
+    translate('Schedule');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Schedule (translated)' }),
+    );
+
+    expect(screen.getByTestId('home-publish-scene')).toHaveAttribute(
+      'data-phase',
+      'published',
+    );
+    expect(
+      screen.getByRole('button', { name: 'Write another' }),
+    ).toBeInTheDocument();
+  });
+
   describe('when it plays', () => {
     beforeEach(() => {
       vi.useFakeTimers();

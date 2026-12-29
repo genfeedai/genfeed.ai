@@ -66,8 +66,8 @@ uses your configured provider account and its billing terms.
 The brief below is for a fictional product, so you can run it without a brand of
 your own. In **Settings → Brands → Add Brand**, create a brand named "Trailhead
 Notebook" (onboarding creates a different default brand and has no name field).
-Open the **Agent** page from the left rail and give it the brief as written.
-If the brand picker in the Agent top bar does not switch brands, open the Agent
+Open the assistant at the top of the sidebar and give it the brief as written.
+If the brand picker in the top bar does not switch brands, open the Agent
 page from the brand's own workspace URL (`/<your-org>/trailhead-notebook/agent`;
 your org name comes from onboarding).
 

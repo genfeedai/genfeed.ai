@@ -28,6 +28,7 @@ describe('marketing tag manager', () => {
     '/es/christmas/film/key',
     '/fr/christmas/photos/key',
     '/@team/invite/key',
+    '/@team/articles/launch/preview',
   ])('omits the container and its noscript fallback on %s', (path) => {
     pathname.mockReturnValue(path);
     expect(

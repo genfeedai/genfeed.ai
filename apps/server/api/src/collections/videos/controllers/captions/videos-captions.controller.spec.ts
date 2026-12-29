@@ -173,7 +173,9 @@ describe('VideosCaptionsController', () => {
     Object.entries(where).every(([key, value]) =>
       key === 'OR'
         ? (value as RowWhere[]).some((branch) => matchesWhere(row, branch))
-        : row[key] === value,
+        : Array.isArray((value as { in?: unknown[] } | undefined)?.in)
+          ? (value as { in: unknown[] }).in.includes(row[key])
+          : row[key] === value,
     );
 
   const useVideoRows = () =>
@@ -335,6 +337,32 @@ describe('VideosCaptionsController', () => {
       expect(result).toHaveProperty('statusCode', 404);
       expect(captionsService.findAll).not.toHaveBeenCalled();
     });
+
+    it('returns not found to a key limited to another brand', async () => {
+      useVideoRows();
+      const limitedTo = (allowedBrandIds: string[]): User => ({
+        ...mockUser,
+        allowedBrandIds,
+      });
+
+      const hidden = await controller.getCaptions(
+        mockReq,
+        limitedTo([testId('brand', 2)]),
+        videoId,
+        new BaseQueryDto(),
+      );
+      expect(hidden).toHaveProperty('statusCode', 404);
+      expect(captionsService.findAll).not.toHaveBeenCalled();
+
+      mockServices.captionsService.findAll.mockResolvedValue({ docs: [] });
+      const own = await controller.getCaptions(
+        mockReq,
+        limitedTo([brandId]),
+        videoId,
+        new BaseQueryDto(),
+      );
+      expect(own).not.toHaveProperty('statusCode');
+    });
   });
 
   describe('createVideoWithCaptions', () => {
@@ -418,6 +446,21 @@ describe('VideosCaptionsController', () => {
       expect(mockServices.fileQueueService.processVideo).not.toHaveBeenCalled();
     });
 
+    it('returns not found to a key limited to another brand', async () => {
+      useVideoRows();
+
+      const hidden = await controller.createVideoWithCaptions(
+        mockReq,
+        { ...mockUser, allowedBrandIds: [testId('brand', 2)] },
+        videoId,
+        { caption: captionId },
+      );
+      expect(hidden).toHaveProperty('statusCode', 404);
+      expect(
+        mockServices.sharedService.createMediaDocuments,
+      ).not.toHaveBeenCalled();
+    });
+
     describe('caption lookup', () => {
       beforeEach(() => {
         useVideoRows();
@@ -461,11 +504,17 @@ describe('VideosCaptionsController', () => {
         mockServices.fileQueueService.waitForJob.mockResolvedValueOnce({
           outputPath: '/nonexistent-genfeed-test/captioned.mp4',
         });
-        mockServices.filesClientService.uploadToS3.mockResolvedValueOnce({
-          duration: 8,
-          publicUrl: 'https://cdn.example/videos/captioned.mp4',
-          s3Key: 'videos/captioned.mp4',
-        });
+        const sources: unknown[] = [];
+        mockServices.filesClientService.uploadToS3.mockImplementationOnce(
+          async (_id: string, _type: string, source: unknown) => {
+            sources.push(source);
+            return {
+              duration: 8,
+              publicUrl: 'https://cdn.example/videos/captioned.mp4',
+              s3Key: 'videos/captioned.mp4',
+            };
+          },
+        );
 
         await controller.createVideoWithCaptions(mockReq, mockUser, videoId, {
           caption: captionId,
@@ -477,6 +526,13 @@ describe('VideosCaptionsController', () => {
           ).toHaveBeenCalledOnce(),
         );
         expect(metadata.rows).toEqual(new Map([[metadataId, { duration: 8 }]]));
+        expect(sources).toEqual([
+          {
+            discardAfterUpload: true,
+            path: '/nonexistent-genfeed-test/captioned.mp4',
+            type: 'file',
+          },
+        ]);
       });
 
       it('returns not found for a soft-deleted caption', async () => {

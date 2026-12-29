@@ -8,6 +8,7 @@ import {
   NUMBER_SCHEMA,
   STRING_SCHEMA,
 } from './schema-builders';
+import { UPLOADED_VIDEO_SOURCE_SCHEMA } from './uploaded-video-source.schema';
 
 const SOURCE_ARTIFACT = closedObjectSchema(
   {
@@ -86,6 +87,7 @@ const STORED_SESSION = closedObjectSchema(
     transcriptSegments: arraySchema(TRANSCRIPT_SEGMENT),
     transcriptSrt: STRING_SCHEMA,
     transcriptText: STRING_SCHEMA,
+    uploadArtifactId: STRING_SCHEMA,
   },
   [
     'createdAt',
@@ -101,14 +103,6 @@ const STORED_SESSION = closedObjectSchema(
     'transcriptSegments',
   ],
 );
-const PUBLIC_SOURCE = closedObjectSchema(
-  {
-    title: STRING_SCHEMA,
-    videoId: STRING_SCHEMA,
-    youtubeUrl: STRING_SCHEMA,
-  },
-  ['title', 'videoId', 'youtubeUrl'],
-);
 const ANALYSIS_JOB = closedObjectSchema(
   {
     highlightFallback: { const: 'deterministic', type: 'string' },
@@ -119,6 +113,7 @@ const ANALYSIS_JOB = closedObjectSchema(
     minViralityScore: NUMBER_SCHEMA,
     orgId: STRING_SCHEMA,
     projectId: STRING_SCHEMA,
+    source: JSON_DOCUMENT_SCHEMA,
     userId: STRING_SCHEMA,
     youtubeUrl: STRING_SCHEMA,
   },
@@ -130,6 +125,7 @@ const ANALYSIS_JOB = closedObjectSchema(
     'minViralityScore',
     'orgId',
     'projectId',
+    'source',
     'userId',
     'youtubeUrl',
   ],
@@ -141,7 +137,7 @@ const SESSION_ENVELOPE = closedObjectSchema(
     isNew: BOOLEAN_SCHEMA,
     previewToken: STRING_SCHEMA,
     session: STORED_SESSION,
-    source: PUBLIC_SOURCE,
+    source: UPLOADED_VIDEO_SOURCE_SCHEMA,
   },
   ['analysisJobs', 'isNew', 'previewToken', 'session', 'source'],
 );
@@ -211,7 +207,7 @@ const PUBLIC_SESSION = closedObjectSchema(
 const CONTRACTS: Readonly<Record<string, ActionContractSchemas>> = {
   'youtube.clipper.create-session': {
     inputSchema: closedObjectSchema(
-      { idempotencyKey: STRING_SCHEMA, source: PUBLIC_SOURCE },
+      { idempotencyKey: STRING_SCHEMA, source: UPLOADED_VIDEO_SOURCE_SCHEMA },
       ['source'],
     ),
     outputSchema: SESSION_ENVELOPE,

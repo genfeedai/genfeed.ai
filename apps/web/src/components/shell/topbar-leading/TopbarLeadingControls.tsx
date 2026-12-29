@@ -18,8 +18,9 @@ type TopbarLeadingControlsProps = {
 };
 
 /**
- * The start of the top bar, from `md` up: the menu toggle, back and forward
- * in the desktop app, then Search (⌘K). They never move when the menu closes. On macOS they start after the traffic lights.
+ * The menu's header row, from `md` up: the menu toggle, back and forward in
+ * the desktop app, then Search (⌘K). They never move: with the menu closed
+ * they start the page's header row. On macOS they follow the traffic lights.
  */
 export default function TopbarLeadingControls({
   hasHistoryControls,
@@ -35,7 +36,7 @@ export default function TopbarLeadingControls({
 
   return (
     <div
-      className="hidden h-full shrink-0 items-center gap-0.5 md:flex"
+      className="pointer-events-auto hidden h-full w-max shrink-0 items-center gap-0.5 md:flex"
       data-desktop-drag="true"
       data-testid="topbar-leading-controls"
       // 8px from the window edge, or just past the macOS traffic lights.

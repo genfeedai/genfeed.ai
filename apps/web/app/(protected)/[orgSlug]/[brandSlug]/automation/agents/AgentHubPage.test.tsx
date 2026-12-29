@@ -33,6 +33,7 @@ const mocks = vi.hoisted(() => ({
   hookOptions: [] as Array<{ limit?: number; page?: number }>,
   page: null as string | null,
   pagedStrategies: null as unknown[] | null,
+  pagedTotals: { totalDocs: 61, totalPages: 5 },
 }));
 
 vi.mock(
@@ -45,7 +46,7 @@ vi.mock(
         isLoading: mocks.isLoading,
         refresh: mocks.refresh,
         pageTotals: options.page
-          ? { totalDocs: 61, totalPages: 5 }
+          ? mocks.pagedTotals
           : { totalDocs: 200, totalPages: 1 },
         // The paged "all agents" query can differ from the full set.
         strategies: options.page
@@ -57,9 +58,9 @@ vi.mock(
 );
 
 vi.mock('@ui/navigation/pagination/auto-pagination/AutoPagination', () => ({
-  default: ({ totals }: AutoPaginationProps) => (
+  default: ({ totalLabel, totals }: AutoPaginationProps) => (
     <nav aria-label="pagination">
-      {totals?.totalDocs} agents / {totals?.totalPages} pages
+      {totals?.totalDocs} {totalLabel} / {totals?.totalPages} pages
     </nav>
   ),
 }));
@@ -189,11 +190,14 @@ vi.mock('./AddAgentDialog', () => ({
     ) : null,
 }));
 
-vi.mock('./open-content-agent-conversation', () => ({
+vi.mock('./content-agent-prompts', () => ({
   buildContentAgentSetupPrompt: (brandId: string) =>
     `Set up a content agent for this brand. Brand id: ${brandId}.`,
-  useOpenContentAgentConversation: () => mocks.openConversation,
 }));
+vi.mock(
+  '@/hooks/agent/use-open-agent-conversation/use-open-agent-conversation',
+  () => ({ useOpenAgentConversation: () => mocks.openConversation }),
+);
 
 const MINUTE_MS = 60_000;
 
@@ -270,6 +274,7 @@ describe('AgentHubPage', () => {
     mocks.strategies = [];
     mocks.pagedStrategies = null;
     mocks.page = null;
+    mocks.pagedTotals = { totalDocs: 61, totalPages: 5 };
     mocks.hookOptions = [];
     mocks.getService.mockResolvedValue({
       getWorkflowBinding: mocks.getWorkflowBinding,
@@ -463,11 +468,28 @@ describe('AgentHubPage', () => {
 
     const row = screen.getByTestId('agent-row-needsYou-agent-4');
     expect(
-      within(row).getByText(/Paused: not enough credits/),
+      within(row).getByText(/Paused: usage running low/),
+    ).toBeInTheDocument();
+    expect(within(row).getByRole('link', { name: 'Top up' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('settings=organization%2Fcredits'),
+    );
+  });
+
+  it('says that an agent lost its brand, and offers to turn it back on', () => {
+    mocks.strategies = [
+      { ...IDLE_AGENT, isActive: false, pauseReason: 'brand_access_lost' },
+    ];
+
+    render(<AgentHubPage />);
+
+    const row = screen.getByTestId('agent-row-needsYou-agent-4');
+    expect(
+      within(row).getByText(/Paused: its person lost this brand/),
     ).toBeInTheDocument();
     expect(
-      within(row).getByRole('link', { name: 'Add credits' }),
-    ).toHaveAttribute('href', expect.stringContaining('/settings/credits'));
+      within(row).getByRole('button', { name: 'Activate' }),
+    ).toBeInTheDocument();
   });
 
   it('shows exactly one visible action per row, resolving Needs you inline', () => {
@@ -510,7 +532,7 @@ describe('AgentHubPage', () => {
 
     const healthy = screen.getByTestId('agent-row-all-agent-1');
     expect(healthy).toHaveTextContent(
-      'Image Creator · Brand: Moonrise · Ran 1 minute ago · 12 / 50 credits today · Workflow: founder-editorial-illustration',
+      "Image Creator · Brand: Moonrise · Ran 1 minute ago · 24% of today's limit used · Workflow: founder-editorial-illustration",
     );
     expect(
       within(healthy).getByRole('link', { name: 'Image Producer' }),
@@ -524,7 +546,7 @@ describe('AgentHubPage', () => {
     const paused = screen.getByTestId('agent-row-all-agent-2');
     expect(within(paused).getByText('Paused')).toBeVisible();
     expect(
-      within(paused).getByText('custom_agent · 0 / 10 credits today'),
+      within(paused).getByText("custom_agent · 0% of today's limit used"),
     ).toBeVisible();
     expect(paused).not.toHaveTextContent('Never');
     expect(paused).not.toHaveTextContent('Workflow:');
@@ -686,5 +708,15 @@ describe('AgentHubPage', () => {
     expect(
       screen.getByRole('navigation', { name: 'pagination' }),
     ).toHaveTextContent('61 agents / 5 pages');
+  });
+
+  it('counts a single agent in the singular', () => {
+    mocks.strategies = [HEALTHY_AGENT];
+    mocks.pagedStrategies = [HEALTHY_AGENT];
+    mocks.pagedTotals = { totalDocs: 1, totalPages: 1 };
+    render(<AgentHubPage />);
+    expect(
+      screen.getByRole('navigation', { name: 'pagination' }),
+    ).toHaveTextContent('1 agent / 1 pages');
   });
 });

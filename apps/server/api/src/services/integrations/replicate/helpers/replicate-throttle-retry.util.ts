@@ -2,6 +2,7 @@ import {
   ReplicateProviderError,
   toReplicateProviderError,
 } from '@api/services/integrations/replicate/errors/replicate-provider.error';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { traced } from '@libs/tracing/traced';
 import type Replicate from 'replicate';
@@ -56,7 +57,7 @@ export const createPredictionRetryingThrottle = traced(
           attempt: attempt + 1,
           delayMs,
         });
-        await new Promise((resolve) => setTimeout(resolve, delayMs));
+        await sleep(delayMs);
       }
     }
   },

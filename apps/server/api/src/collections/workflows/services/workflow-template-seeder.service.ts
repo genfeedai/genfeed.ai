@@ -451,7 +451,7 @@ export class WorkflowTemplateSeederService {
   }
 
   /**
-   * Operator helper: install the analytics sync catalog set for one
+   * Operator helper: install the content learning catalog set for one
    * organization. Not called from deploy or signup.
    */
   async ensureContentLearningWorkflows(
@@ -461,18 +461,6 @@ export class WorkflowTemplateSeederService {
     await this.ensureSeededTemplateWorkflows({
       set: PLATFORM_SEED_TEMPLATE_SETS.contentLearning,
       logContext: 'ensureContentLearningWorkflows',
-      organizationId,
-      userId,
-    });
-  }
-
-  async ensureAnalyticsSyncWorkflows(
-    userId: string,
-    organizationId: string,
-  ): Promise<void> {
-    await this.ensureSeededTemplateWorkflows({
-      set: PLATFORM_SEED_TEMPLATE_SETS.analyticsSync,
-      logContext: 'ensureAnalyticsSyncWorkflows',
       organizationId,
       userId,
     });
@@ -489,22 +477,6 @@ export class WorkflowTemplateSeederService {
     await this.ensureSeededTemplateWorkflows({
       set: PLATFORM_SEED_TEMPLATE_SETS.contentProduction,
       logContext: 'ensureContentProductionWorkflows',
-      organizationId,
-      userId,
-    });
-  }
-
-  /**
-   * Operator helper: install the content loop autopilot catalog set for one
-   * organization. Not called from deploy or signup.
-   */
-  async ensureContentLoopAutopilotWorkflows(
-    userId: string,
-    organizationId: string,
-  ): Promise<void> {
-    await this.ensureSeededTemplateWorkflows({
-      set: PLATFORM_SEED_TEMPLATE_SETS.contentLoopAutopilot,
-      logContext: 'ensureContentLoopAutopilotWorkflows',
       organizationId,
       userId,
     });

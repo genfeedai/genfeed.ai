@@ -197,9 +197,8 @@ describe('GenerationReceiptListItem', () => {
       'https://media.genfeed.ai/signed/ingredient-1.png',
     );
     expect(screen.getByText('Completed')).toBeInTheDocument();
-    expect(screen.getByText(/Model: replicate\/flux/)).toHaveTextContent(
-      '1 credit',
-    );
+    expect(screen.getByText(/Model: replicate\/flux/)).toBeInTheDocument();
+    expect(screen.getByText('1 credit')).toBeInTheDocument();
   });
 
   it('never falls back to a retained URL while the output grant is pending', () => {
@@ -266,9 +265,8 @@ describe('GenerationReceiptListItem', () => {
     );
 
     expect(screen.getByText('Failed')).toBeInTheDocument();
-    expect(screen.getByText(/Model: not recorded/)).toHaveTextContent(
-      'Cost unavailable',
-    );
+    expect(screen.getByText(/Model: not recorded/)).toBeInTheDocument();
+    expect(screen.getByText('Cost unavailable')).toBeInTheDocument();
     expect(screen.queryByRole('img')).toBeNull();
   });
 });

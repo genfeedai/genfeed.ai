@@ -88,6 +88,37 @@ export class AdsGatewayCreateCampaignDto extends AdsGatewayContextBodyDto {
   readonly specialAdCategories?: string[];
 }
 
+/** What the editor showed for the fields it changes. Null: none was set. */
+export class AdsGatewayReviewedAdDto {
+  static readonly [FORBID_NON_WHITELISTED] = true;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  readonly name?: string;
+}
+
+export class AdsGatewayReviewedCampaignDto extends AdsGatewayReviewedAdDto {
+  @ApiPropertyOptional({ nullable: true, type: Number })
+  @IsOptional()
+  @IsNumber()
+  readonly dailyBudget?: number | null;
+
+  @ApiPropertyOptional({ nullable: true, type: Number })
+  @IsOptional()
+  @IsNumber()
+  readonly lifetimeBudget?: number | null;
+}
+
+export class AdsGatewayReviewedAdSetDto extends AdsGatewayReviewedCampaignDto {
+  @ApiPropertyOptional({ nullable: true, type: String })
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  @MaxLength(64)
+  readonly endTime?: string | null;
+}
+
 export class AdsGatewayUpdateAdDto extends AdsGatewayContextBodyDto {
   static readonly [FORBID_NON_WHITELISTED] = true;
 
@@ -103,6 +134,13 @@ export class AdsGatewayUpdateAdDto extends AdsGatewayContextBodyDto {
   @IsString()
   @MaxLength(50)
   readonly status?: string;
+
+  @ApiPropertyOptional({ type: AdsGatewayReviewedAdDto })
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => AdsGatewayReviewedAdDto)
+  readonly expected?: AdsGatewayReviewedAdDto;
 }
 
 export class AdsGatewayUpdateCampaignDto extends AdsGatewayUpdateAdDto {
@@ -119,6 +157,13 @@ export class AdsGatewayUpdateCampaignDto extends AdsGatewayUpdateAdDto {
   @Min(0)
   @Max(BUDGET_MAX)
   readonly lifetimeBudget?: number;
+
+  @ApiPropertyOptional({ type: AdsGatewayReviewedCampaignDto })
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => AdsGatewayReviewedCampaignDto)
+  readonly expected?: AdsGatewayReviewedCampaignDto;
 }
 
 export class AdsGatewayUpdateAdSetDto extends AdsGatewayUpdateCampaignDto {
@@ -127,6 +172,13 @@ export class AdsGatewayUpdateAdSetDto extends AdsGatewayUpdateCampaignDto {
   @IsISO8601({ strict: true })
   @MaxLength(64)
   readonly endTime?: string;
+
+  @ApiPropertyOptional({ type: AdsGatewayReviewedAdSetDto })
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => AdsGatewayReviewedAdSetDto)
+  readonly expected?: AdsGatewayReviewedAdSetDto;
 }
 
 export class AdsGatewayCreateAdSetDto extends AdsGatewayContextBodyDto {

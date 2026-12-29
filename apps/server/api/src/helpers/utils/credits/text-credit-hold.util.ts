@@ -42,6 +42,8 @@ export const reserveTextCredits = traced(
     params: TextCreditScope & {
       description: string;
       holdCredits: number;
+      /** Finds this hold again when the same work is retried. */
+      workloadId?: string;
       workloadType: string;
     },
   ): Promise<TextCreditHold> => {
@@ -54,7 +56,7 @@ export const reserveTextCredits = traced(
       idempotencyKey,
       organizationId: params.organizationId,
       source: params.source,
-      workloadId: idempotencyKey,
+      workloadId: params.workloadId ?? idempotencyKey,
       workloadType: params.workloadType,
     });
     return {
@@ -77,7 +79,12 @@ export const settleTextCredits = traced(
   async (
     credits: TextHoldCreditsClient,
     hold: TextCreditHold,
-    params: TextCreditScope & { actualCredits: number; description: string },
+    params: TextCreditScope & {
+      actualCredits: number;
+      description: string;
+      /** Lets the ledger accept one charge for work that has several holds. */
+      settlementIdempotencyKey?: string;
+    },
   ): Promise<void> => {
     if (!(params.actualCredits > 0)) {
       await releaseTextCredits(credits, hold, params.organizationId);
@@ -92,6 +99,9 @@ export const settleTextCredits = traced(
       description: params.description,
       organizationId: params.organizationId,
       reservationId: hold.reservationId,
+      ...(params.settlementIdempotencyKey
+        ? { settlementIdempotencyKey: params.settlementIdempotencyKey }
+        : {}),
       source: params.source,
     });
 

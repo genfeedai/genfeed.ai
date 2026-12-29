@@ -13,6 +13,7 @@ import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { buildProtectedAppBootstrapPayload } from '../../utils/api-interceptor';
 import { brandPath } from '../../utils/app-chrome';
+import { pickSpecificModel } from '../../utils/generation-setup';
 import {
   assertNoErrorBoundaryFallback,
   expectNoErrorOverlay,
@@ -382,13 +383,17 @@ async function selectChipValue(page: Page, chip: string, value: string) {
     .getByRole('menuitemradio', { name: new RegExp(`^${value}(\\s|$)`) })
     .click();
 }
-async function expectSubmitTooltip(page: Page, statusName: string) {
+// `statusText` null: an ordinary quote, whose tooltip carries no credit number
+// (the usage bar shows the plan; a cost note appears only for a large job).
+async function expectSubmitTooltip(page: Page, statusText: string | null) {
   const shell = page.getByTestId('studio-playground-composer-shell');
   const generate = shell.getByRole('button', {
     name: 'Generate',
     exact: true,
   });
-  await expect(shell.getByText(statusName, { exact: true })).toHaveCount(0);
+  if (statusText) {
+    await expect(shell.getByText(statusText, { exact: true })).toHaveCount(0);
+  }
   // HTML-disabled Generate cannot take focus. The summary group is that
   // TooltipTrigger (role=group, aria-label, tabindex=0).
   const summaryGroup = shell.getByRole('group', {
@@ -405,9 +410,14 @@ async function expectSubmitTooltip(page: Page, statusName: string) {
   await trigger.focus();
   const tooltip = page.getByRole('tooltip');
   await expect(tooltip).toBeVisible();
-  await expect(
-    tooltip.getByRole('status', { name: statusName, exact: true }),
-  ).toBeVisible();
+  if (statusText) {
+    await expect(
+      tooltip.getByText(statusText, { exact: true }),
+    ).toHaveAttribute('role', 'status');
+  } else {
+    await expect(tooltip.getByRole('status')).toHaveCount(0);
+    await expect(tooltip).not.toContainText(/credit/i);
+  }
   const descriptionId = await tooltip.getAttribute('id');
   expect(descriptionId).toBeTruthy();
   await expect(trigger).toHaveAttribute(
@@ -449,18 +459,14 @@ for (const key of [nanoKey, seedreamKey]) {
         ? { aspectRatio: '1:1', model: 'Nano Banana Pro', output: 'x1' }
         : { aspectRatio: '16:9', model: 'Seedream 4.5', output: 'x1' },
     );
-    await openConfiguration(page, 'Model');
-    await page
-      .getByRole('option', {
-        name: new RegExp(key === nanoKey ? 'Seedream 4.5' : 'Nano Banana Pro'),
-      })
-      .click();
-    await page
-      .getByRole('option', {
-        name: new RegExp(key === nanoKey ? 'Nano Banana Pro' : 'Seedream 4.5'),
-      })
-      .click();
-    await closeOpenPanel(page);
+    await pickSpecificModel(
+      page,
+      key === nanoKey ? 'Seedream 4.5' : 'Nano Banana Pro',
+    );
+    await pickSpecificModel(
+      page,
+      key === nanoKey ? 'Nano Banana Pro' : 'Seedream 4.5',
+    );
     await selectMenuValue(page, 'Look', 'Resolution', '4K');
     await selectChipValue(page, 'Aspect ratio', '21:9');
     // Auto stays a choice; without a reference the model's own `auto` value is
@@ -472,7 +478,7 @@ for (const key of [nanoKey, seedreamKey]) {
         .getByRole('menuitemradio', { name: 'Auto', exact: true }),
     ).toBeVisible();
     await closeOpenPanel(page);
-    await expectSubmitTooltip(page, '3 credits');
+    await expectSubmitTooltip(page, null);
     const generate = fixture.composer.getByRole('button', {
       name: 'Generate',
       exact: true,

@@ -12,6 +12,8 @@ import {
   ModelsGuard,
   ValidateModel,
 } from '@api/helpers/guards/models/models.guard';
+import { RunCreditsInterceptor } from '@api/helpers/interceptors/run-credits/run-credits.interceptor';
+import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import {
   returnNotFound,
   serializeSingle,
@@ -31,9 +33,11 @@ import {
   Post,
   Req,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 
 @AutoSwagger()
+@UseInterceptors(RunCreditsInterceptor)
 @Controller('videos')
 @OrganizationModule('playground')
 export class VideosExtendController {
@@ -59,6 +63,7 @@ export class VideosExtendController {
       organizationId: user.organizationId,
       isDeleted: false,
       category: IngredientCategory.VIDEO,
+      ...brandRestrictionWhere(user),
     });
     if (!source) return returnNotFound(VideosExtendController.name, videoId);
     // The existing workflow funding compiler owns the hold and terminal settlement.

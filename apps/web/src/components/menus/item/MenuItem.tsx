@@ -1,8 +1,7 @@
 'use client';
 
-import { ButtonVariant } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
-import { useHoverAnimatedIcon } from '@ui/primitives/animated-icons/use-hover-animated-icon';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import {
@@ -11,10 +10,15 @@ import {
   sidebarRowStateClassName,
 } from '@ui/primitives/sidebar-active-highlight';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
+import {
+  hoverConcealClassName,
+  hoverRevealClassName,
+} from '@ui/styles/hover-reveal';
 import { Text } from '@ui/typography/text';
 import { SHELL_CHROME_FOCUS_CLASS } from '@ui-constants/shell-chrome.constant';
 import Link from 'next/link';
 import type { ReactElement } from 'react';
+import { SIDEBAR_ROW_CLASS } from '@/components/menus/item/sidebar-row.constant';
 import type { MenuItemProps } from '@/props/navigation/menu.props';
 
 export default function MenuItem({
@@ -28,9 +32,12 @@ export default function MenuItem({
   outline: OutlineIcon,
   solid: SolidIcon,
   isActive = false,
+  lockedLabel,
   onClick,
   variant = 'default',
   isCollapsed = false,
+  testId,
+  trailingAction,
 }: MenuItemProps) {
   const isIconVariant = variant === 'icon';
   const shouldRenderBadge = typeof badgeCount === 'number' && badgeCount > 0;
@@ -56,9 +63,6 @@ export default function MenuItem({
     return null;
   })();
 
-  // The whole row drives the icon, so pointing anywhere on it animates it.
-  const { hoverProps, icon: hoverIcon } = useHoverAnimatedIcon(renderedIcon);
-
   const iconWrapperClass = cn(
     'relative flex items-center justify-center transition-[color,background-color,border-color] duration-200',
     isIconVariant
@@ -80,15 +84,12 @@ export default function MenuItem({
   );
 
   const iconNode = renderedIcon ? (
-    <span className={iconWrapperClass}>{hoverIcon}</span>
+    <span className={iconWrapperClass}>{renderedIcon}</span>
   ) : null;
 
   const baseClasses = isIconVariant
     ? isHorizontalLayout
-      ? cn(
-          'group relative flex h-8 w-full flex-row items-center gap-2.5 rounded px-2.5 py-1.5 text-left transition-[background-color,color] duration-150',
-          SHELL_CHROME_FOCUS_CLASS,
-        )
+      ? SIDEBAR_ROW_CLASS
       : cn(
           'group relative flex w-full flex-col items-center gap-2 p-2 text-center transition-colors duration-200',
           SHELL_CHROME_FOCUS_CLASS,
@@ -104,15 +105,20 @@ export default function MenuItem({
       ? 'bg-foreground/5 text-foreground font-semibold'
       : 'text-foreground/80 hover:bg-foreground/5 hover:text-foreground';
 
+  // The action takes the badge's place while the pointer is on the row.
+  const badgeYieldClassName =
+    trailingAction && cn(hoverConcealClassName(), 'opacity-100');
+
   const listItemClass = cn(
     'list-none overflow-visible',
+    trailingAction && 'group relative',
     isIconVariant ? 'mb-0' : 'mb-1',
   );
 
   const accessibleLabel = isIconVariant
-    ? badgeKind === 'dot' && shouldRenderBadge && badgeLabel
-      ? label + ', ' + badgeLabel
-      : label
+    ? [lockedLabel ?? label, shouldRenderBadge ? badgeLabel : undefined]
+        .filter(Boolean)
+        .join(', ')
     : undefined;
   const contentClasses = cn(baseClasses, activeClasses);
 
@@ -130,15 +136,17 @@ export default function MenuItem({
         {shouldRenderBadge && badgeKind === 'dot' ? (
           <span
             aria-hidden="true"
-            className="ml-auto size-1.5 shrink-0 rounded-full bg-info"
+            className={cn(
+              'ml-auto size-1.5 shrink-0 rounded-full bg-info',
+              badgeYieldClassName,
+            )}
           />
         ) : shouldRenderBadge ? (
-          <Badge
-            className="ml-auto min-w-5 justify-center"
-            variant="destructive"
-          >
-            {badgeCount}
-          </Badge>
+          <span className={cn('ml-auto flex shrink-0', badgeYieldClassName)}>
+            <Badge className="min-w-5 justify-center" variant="destructive">
+              {badgeCount}
+            </Badge>
+          </span>
         ) : null}
         {shouldRenderCount ? (
           <span className="ml-auto shrink-0 text-2xs font-medium tabular-nums text-muted-foreground">
@@ -194,16 +202,9 @@ export default function MenuItem({
 
   const content: ReactElement = href ? (
     <Link
+      data-testid={testId}
       href={href}
       onClick={onClick}
-      onBlur={hoverProps.onBlur}
-      onFocus={(event) => {
-        hoverProps.onFocus(event);
-      }}
-      onMouseEnter={(event) => {
-        hoverProps.onMouseEnter(event);
-      }}
-      onMouseLeave={hoverProps.onMouseLeave}
       className={contentClasses}
       aria-current={isActive ? 'page' : undefined}
       aria-label={accessibleLabel}
@@ -213,10 +214,10 @@ export default function MenuItem({
     </Link>
   ) : (
     <Button
+      data-testid={testId}
       variant={ButtonVariant.UNSTYLED}
       withWrapper={false}
       onClick={onClick}
-      {...hoverProps}
       className={cn(contentClasses, 'cursor-pointer')}
       ariaLabel={accessibleLabel}
       aria-current={isActive ? 'page' : undefined}
@@ -236,5 +237,27 @@ export default function MenuItem({
       content
     );
 
-  return <li className={listItemClass}>{wrappedContent}</li>;
+  return (
+    <li className={listItemClass}>
+      {wrappedContent}
+      {trailingAction ? (
+        <Button
+          ariaLabel={trailingAction.label}
+          className={cn(
+            'absolute right-1 top-1/2 z-10 size-6 -translate-y-1/2',
+            hoverRevealClassName({ focus: 'group' }),
+            // Touch has no hover: More's Customize sidebar does the same there.
+            '[@media(hover:none)]:hidden',
+          )}
+          icon={<trailingAction.icon aria-hidden="true" className="size-3.5" />}
+          onClick={trailingAction.onClick}
+          size={ButtonSize.ICON}
+          tooltip={trailingAction.label}
+          type="button"
+          variant={ButtonVariant.GHOST}
+          withWrapper={false}
+        />
+      ) : null}
+    </li>
+  );
 }

@@ -169,6 +169,7 @@ describe('system workflow registration composition', () => {
           provide: WORKFLOW_ENGINE_ADAPTER,
           useValue: {
             registerExecutor: vi.fn(),
+            useActionAdmission: vi.fn(),
             getRegisteredActionIds: () =>
               ALL_ACTIONS.map((action) => action.id),
           },
@@ -219,7 +220,7 @@ describe('system workflow registration composition', () => {
       const analytics = runner.getWorkflow('analytics-sync');
       expect(
         analytics?.definition.inputVariables?.map((input) => input.key),
-      ).toEqual(['brandId', 'since']);
+      ).toEqual(['brandId', 'since', 'isYoutubeExcluded']);
       expect(analytics?.definition.nodes.map((node) => node.id)).toContain(
         'sync-each-item',
       );

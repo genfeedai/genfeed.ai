@@ -161,6 +161,18 @@ function render(ui: ReactElement, client = createTestQueryClient()) {
 function providerStatuses() {
   return [
     {
+      description: 'Hosted open-source image, video, and audio models',
+      docsUrl: 'https://replicate.com/account/api-tokens',
+      hasKey: true,
+      isEnabled: true,
+      isValid: true,
+      label: 'Replicate',
+      maskedKey: 'r8_****1234',
+      provider: 'replicate',
+      requiresSecret: true,
+    },
+    {
+      description: 'Language, image, audio, and video models',
       docsUrl: 'https://platform.openai.com/api-keys',
       hasKey: false,
       isEnabled: false,
@@ -171,14 +183,15 @@ function providerStatuses() {
       requiresSecret: false,
     },
     {
-      docsUrl: 'https://replicate.com/account/api-tokens',
-      hasKey: true,
-      isEnabled: true,
-      isValid: true,
-      label: 'Replicate',
-      maskedKey: 'r8_****1234',
-      provider: 'replicate',
-      requiresSecret: true,
+      description: 'Hosted image, video, and audio models',
+      docsUrl: 'https://fal.ai/dashboard/keys',
+      hasKey: false,
+      isEnabled: false,
+      isValid: false,
+      label: 'fal.ai',
+      maskedKey: null,
+      provider: 'fal',
+      requiresSecret: false,
     },
   ];
 }
@@ -216,6 +229,28 @@ describe('SettingsIntegrationsPage', () => {
     expect(screen.getByText('Replicate')).toBeInTheDocument();
     expect(screen.getByText('r8_****1234')).toBeInTheDocument();
     expect(
+      within(screen.getByTestId('provider-openai')).getByText(
+        'Language, image, audio, and video models',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId('provider-replicate')).getByText(
+        'Hosted open-source image, video, and audio models',
+      ),
+    ).toBeInTheDocument();
+
+    const list = screen.getByTestId('integrations-list');
+    const renderedProviderIds = Array.from(
+      list.querySelectorAll('[data-testid^="provider-"]'),
+    )
+      .map((element) => element.getAttribute('data-testid'))
+      .filter((id) => id !== 'provider-key-organization');
+    expect(renderedProviderIds).toEqual([
+      'provider-fal',
+      'provider-openai',
+      'provider-replicate',
+    ]);
+    expect(
       screen.queryByText(/server-configured providers by default/),
     ).not.toBeInTheDocument();
   });
@@ -246,10 +281,15 @@ describe('SettingsIntegrationsPage', () => {
 
   it('offers Vexqo through the existing provider-key flow and refreshes the connected card', async () => {
     const vexqo = {
-      ...providerStatuses()[0],
-      provider: 'vexqo',
-      label: 'Vexqo',
+      description: 'Meta Ad Library research and analytics',
       docsUrl: 'https://vexqo.dev/meta-ad-library-api/',
+      hasKey: false,
+      isEnabled: false,
+      isValid: false,
+      label: 'Vexqo',
+      maskedKey: null,
+      provider: 'vexqo',
+      requiresSecret: false,
     };
     mocks.getByokAllProviders
       .mockResolvedValueOnce([vexqo])
@@ -271,18 +311,18 @@ describe('SettingsIntegrationsPage', () => {
     expect(screen.queryByTestId('provider-key-form')).not.toBeInTheDocument();
   });
 
-  it('shows the Scale upgrade prompt and blocks new keys on the free tier', async () => {
+  it('shows the Pro upgrade prompt and blocks new keys on the free tier', async () => {
     mocks.subscriptionTier = 'free';
 
     render(<SettingsIntegrationsPage />);
 
     await screen.findByText('OpenAI');
     expect(
-      screen.getByText('Bring your own keys is included with Scale'),
+      screen.getByText('Bring your own keys is included from Pro'),
     ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Get Scale' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Get Pro' })).toHaveAttribute(
       'href',
-      '/acme/~/settings/subscription',
+      expect.stringContaining('settings=organization%2Fsubscription'),
     );
     expect(
       screen.queryByRole('button', { name: 'Add OpenAI key' }),
@@ -298,6 +338,20 @@ describe('SettingsIntegrationsPage', () => {
     ).toBeInTheDocument();
   });
 
+  it('lets the plan the upgrade prompt names add keys', async () => {
+    mocks.subscriptionTier = 'pro';
+
+    render(<SettingsIntegrationsPage />);
+
+    await screen.findByText('OpenAI');
+    expect(
+      screen.queryByText('Bring your own keys is included from Pro'),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Add OpenAI key' }),
+    ).toBeInTheDocument();
+  });
+
   it('never gates BYOK on deployments without organization billing', async () => {
     mocks.isBillingEnabled = false;
     mocks.subscriptionTier = 'free';
@@ -306,7 +360,7 @@ describe('SettingsIntegrationsPage', () => {
 
     await screen.findByText('OpenAI');
     expect(
-      screen.queryByText('Bring your own keys is included with Scale'),
+      screen.queryByText('Bring your own keys is included from Pro'),
     ).not.toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Add OpenAI key' }),

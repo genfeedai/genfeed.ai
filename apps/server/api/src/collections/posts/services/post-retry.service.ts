@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import type { PostDocument } from '@api/collections/posts/post.schema';
 import { assertPublishRetry } from '@api/collections/posts/services/assert-publish-retry';
+import { rearmChildrenFailedWithParent } from '@api/collections/posts/services/post-thread-children-rearm.util';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { CacheService } from '@api/services/cache/cache.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { TargetExecutionState } from '@genfeedai/contracts';
-import { Prisma } from '@genfeedai/prisma';
 import { Traced } from '@libs/tracing/traced';
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 
@@ -117,31 +117,11 @@ export class PostRetryService {
       undefined,
       actorUserId,
     );
-    await this.rearmChildrenFailedWithParent(postId, organizationId);
+    await rearmChildrenFailedWithParent(
+      this.postsService.prisma,
+      postId,
+      organizationId,
+    );
     return retried;
-  }
-
-  /**
-   * A parent that fails also fails its thread children (`parent_failed`), and
-   * only SCHEDULED children are delivered after the parent publishes. Retrying
-   * the parent alone left the reply FAILED, so the thread posted without it.
-   * Children that failed on their own keep their own error.
-   */
-  private async rearmChildrenFailedWithParent(
-    parentId: string,
-    organizationId: string,
-  ): Promise<void> {
-    await this.postsService.prisma.post.updateMany({
-      data: {
-        targetError: Prisma.JsonNull,
-        targetExecutionState: TargetExecutionState.SCHEDULED,
-      },
-      where: scopedWhere(organizationId, {
-        isDeleted: false,
-        parentId,
-        targetError: { equals: 'parent_failed', path: ['code'] },
-        targetExecutionState: TargetExecutionState.FAILED,
-      }),
-    });
   }
 }

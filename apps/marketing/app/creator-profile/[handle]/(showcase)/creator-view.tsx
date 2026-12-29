@@ -167,7 +167,8 @@ function PostTiles({
 /**
  * The profile's lead: the top posts, the latest posts with a button to every
  * post, and the latest articles with a button to every article, all on the
- * same tile grid. A kind the creator has not published is left out.
+ * same tile grid. A kind the creator has not published is left out; one whose
+ * list could not be loaded keeps its button.
  */
 function CreatorHighlights({
   articles,
@@ -184,6 +185,9 @@ function CreatorHighlights({
   latest: Post[];
   top: Post[];
 }): React.ReactElement {
+  const hasMorePosts = counts.posts > top.length + latest.length;
+  const hasMoreArticles = counts.articles > articles.length;
+
   return (
     <>
       {top.length > 0 ? (
@@ -191,10 +195,12 @@ function CreatorHighlights({
           <PostTiles brand={brand} handle={handle} posts={top} />
         </CreatorSection>
       ) : null}
-      {latest.length > 0 ? (
-        <CreatorSection title="Latest posts" total={latest.length}>
-          <PostTiles brand={brand} handle={handle} posts={latest} />
-          {counts.posts > top.length + latest.length ? (
+      {latest.length > 0 || hasMorePosts ? (
+        <CreatorSection title="Latest posts" total={counts.posts}>
+          {latest.length > 0 ? (
+            <PostTiles brand={brand} handle={handle} posts={latest} />
+          ) : null}
+          {hasMorePosts ? (
             <SeeAllLink
               href={creatorPostsPath(handle)}
               label={`See all ${counts.posts} posts`}
@@ -202,18 +208,20 @@ function CreatorHighlights({
           ) : null}
         </CreatorSection>
       ) : null}
-      {articles.length > 0 ? (
-        <CreatorSection title="Latest articles" total={articles.length}>
-          <CreatorTileGrid>
-            {articles.map((article) => (
-              <CreatorArticleTile
-                article={article}
-                handle={handle}
-                key={article.id}
-              />
-            ))}
-          </CreatorTileGrid>
-          {counts.articles > articles.length ? (
+      {articles.length > 0 || hasMoreArticles ? (
+        <CreatorSection title="Latest articles" total={counts.articles}>
+          {articles.length > 0 ? (
+            <CreatorTileGrid>
+              {articles.map((article) => (
+                <CreatorArticleTile
+                  article={article}
+                  handle={handle}
+                  key={article.id}
+                />
+              ))}
+            </CreatorTileGrid>
+          ) : null}
+          {hasMoreArticles ? (
             <SeeAllLink
               href={creatorArticlesPath(handle)}
               label={`See all ${counts.articles} articles`}

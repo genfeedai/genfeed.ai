@@ -114,7 +114,7 @@ describe('Remix now panel', () => {
         : { success: false, error: 'Unexpected' };
     render(<SourceRemixPanel onClose={vi.fn()} source={source} />);
     expect(
-      await screen.findByRole('button', { name: 'Get a price' }),
+      await screen.findByRole('button', { name: 'Review and generate' }),
     ).toBeEnabled();
     expect(sent('sourceRemixOpen')[0]).toMatchObject({
       brandId: REMIX_BRAND,
@@ -130,7 +130,7 @@ describe('Remix now panel', () => {
     expect(sent('sourceRemixExecute')).toHaveLength(0);
   });
 
-  it('shows the price, and only the approval starts generation with that quote', async () => {
+  it('asks for approval without a price or model, and only then generates with that quote', async () => {
     respond = (message) => {
       if (message.event === 'sourceRemixOpen')
         return { data: remixView(), success: true };
@@ -151,10 +151,15 @@ describe('Remix now panel', () => {
       return { success: false };
     };
     render(<SourceRemixPanel onClose={vi.fn()} source={source} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Get a price' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Review and generate' }),
+    );
     expect(
-      await screen.findByText('3 copy variations × 2 credits = 6 credits.'),
+      await screen.findByText(
+        '3 copy variations, counted toward your Genfeed usage.',
+      ),
     ).toBeInTheDocument();
+    expect(screen.queryByText(/credit|model/i)).toBeNull();
     expect(sent('sourceRemixQuote')[0]).toMatchObject({
       expectedRevision: 1,
       runId: REMIX_RUN,
@@ -224,14 +229,12 @@ describe('Remix now panel', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Generation failed. The model rejected the request.',
     );
-    expect(
-      screen.getByText(/needs a new price and your approval/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/needs your approval again/)).toBeInTheDocument();
     fireEvent.click(
       screen.getByRole('button', { name: 'Revise and try again' }),
     );
     expect(
-      await screen.findByRole('button', { name: 'Get a price' }),
+      await screen.findByRole('button', { name: 'Review and generate' }),
     ).toBeInTheDocument();
     expect(sent('sourceRemixRevise')[0]).toMatchObject({
       edits: { output: { count: 3 } },
@@ -241,7 +244,7 @@ describe('Remix now panel', () => {
     expect(sent('sourceRemixQuote')).toHaveLength(0);
   });
 
-  it('keeps video remixes in Studio and never offers a price for them', async () => {
+  it('keeps video remixes in Studio and never offers to generate them here', async () => {
     respond = (message) => {
       if (message.event === 'sourceRemixOpen')
         return {
@@ -267,7 +270,9 @@ describe('Remix now panel', () => {
     };
     render(<SourceRemixPanel onClose={vi.fn()} source={source} />);
     const open = await screen.findByRole('button', { name: 'Open Studio' });
-    expect(screen.queryByRole('button', { name: 'Get a price' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Review and generate' }),
+    ).toBeNull();
     fireEvent.click(open);
     await waitFor(() =>
       expect(chrome.tabs.create).toHaveBeenCalledWith({
@@ -276,7 +281,7 @@ describe('Remix now panel', () => {
     );
   });
 
-  it('requires an image model before an image quote can be requested', async () => {
+  it('lets Genfeed choose the model of an image remix', async () => {
     respond = (message) => {
       if (message.event === 'sourceRemixOpen')
         return {
@@ -293,15 +298,20 @@ describe('Remix now panel', () => {
           }),
           success: true,
         };
-      if (message.event === 'sourceRemixModels')
-        return { data: [{ key: 'img-a', label: 'Image A' }], success: true };
+      if (message.event === 'sourceRemixQuote')
+        return { data: quoted(), success: true };
       return { success: false };
     };
     render(<SourceRemixPanel onClose={vi.fn()} source={source} />);
+    const review = await screen.findByRole('button', {
+      name: 'Review and generate',
+    });
+    expect(screen.queryByText('Image model')).toBeNull();
+    fireEvent.click(review);
     expect(
-      await screen.findByRole('button', { name: 'Get a price' }),
-    ).toBeDisabled();
-    await waitFor(() => expect(sent('sourceRemixModels')).toHaveLength(1));
+      await screen.findByRole('button', { name: 'Approve and generate' }),
+    ).toBeInTheDocument();
+    expect(sent('sourceRemixQuote')[0]).not.toHaveProperty('model');
   });
 
   it('copies generated text without changing the run', async () => {

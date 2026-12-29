@@ -1,3 +1,4 @@
+import type { SystemWorkflowActionExecutor } from '@api/collections/workflows/system-workflow-runner.service';
 import { CronReviewGateTimeoutService } from '@workers/crons/review-gate/cron.review-gate-timeout.service';
 import {
   buildReviewGateTimeoutResolveDefinition,
@@ -83,5 +84,83 @@ describe('CronReviewGateTimeoutService.resolveTimedOutReviewGates', () => {
       expect.stringMatching(/^review-gate-timeout-sweep-\d+$/),
       expect.objectContaining({ attempts: 3 }),
     );
+  });
+});
+
+describe('CronReviewGateTimeoutService actions', () => {
+  const request = {
+    executionId: 'execution-1',
+    nodeId: 'review',
+    organizationId: 'org-1',
+    workflowId: 'workflow-1',
+  };
+
+  function registerActions() {
+    const actions = new Map<string, SystemWorkflowActionExecutor>();
+    const executorService = {
+      findPendingReviewGateExecutions: vi
+        .fn()
+        .mockResolvedValue([
+          { ...request, requestedAt: new Date(0), timeoutHours: 1 },
+        ]),
+      resolveTimedOutReviewGate: vi.fn().mockResolvedValue(null),
+    };
+    new CronReviewGateTimeoutService(
+      executorService as never,
+      {
+        registerAction: (id: string, executor: SystemWorkflowActionExecutor) =>
+          actions.set(id, executor),
+        registerWorkflow: vi.fn(),
+      } as never,
+      {} as never,
+    ).onModuleInit();
+    const run = async (
+      actionId: string,
+      organizationId: string,
+      input: Record<string, unknown> = {},
+    ) =>
+      actions.get(actionId)?.({
+        context: { organizationId },
+        input,
+      } as never);
+    return { executorService, run };
+  }
+
+  it('discovers gates for the maintenance sweep', async () => {
+    const { run } = registerActions();
+
+    await expect(
+      run('review-gate.timeout.discover', 'genfeed-public-tools'),
+    ).resolves.toEqual({ items: [request] });
+  });
+
+  it('refuses discovery inside an organization workflow', async () => {
+    const { run } = registerActions();
+
+    await expect(run('review-gate.timeout.discover', 'org-1')).rejects.toThrow(
+      'runs for the maintenance sweep only',
+    );
+  });
+
+  it('resolves a gate as the organization running the workflow', async () => {
+    const { executorService, run } = registerActions();
+
+    await run('review-gate.timeout.resolve', 'org-1', { request });
+
+    expect(executorService.resolveTimedOutReviewGate).toHaveBeenCalledWith(
+      'workflow-1',
+      'execution-1',
+      'org-1',
+      'review',
+    );
+  });
+
+  it('only resolves gates for the organization running the workflow', async () => {
+    const { executorService, run } = registerActions();
+
+    await expect(
+      run('review-gate.timeout.resolve', 'org-2', { request }),
+    ).rejects.toThrow("may only act for the workflow's own organization");
+    expect(executorService.resolveTimedOutReviewGate).not.toHaveBeenCalled();
   });
 });

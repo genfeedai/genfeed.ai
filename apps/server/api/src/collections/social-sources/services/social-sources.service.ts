@@ -1,3 +1,7 @@
+import {
+  assertPlatformAvailable,
+  hiddenYoutubeWhere,
+} from '@api/action-origin/youtube-app-only.policy';
 import type { CreateSocialSourceDto } from '@api/collections/social-sources/dto/create-social-source.dto';
 import type { ImportSocialPostDto } from '@api/collections/social-sources/dto/import-social-post.dto';
 import type { SocialSourcesQueryDto } from '@api/collections/social-sources/dto/social-sources-query.dto';
@@ -90,6 +94,7 @@ export class SocialSourcesService {
     await this.ensureBrandAccess(context.organizationId, context.brandId);
 
     const platform = normalizePlatform(dto.platform);
+    assertPlatformAvailable(platform);
     const listId = resolveXListId(platform, dto.handle, dto.sourceType);
     const handle = listId ?? normalizeHandle(platform, dto.handle);
     const sourceType = listId
@@ -205,6 +210,7 @@ export class SocialSourcesService {
     if (!source) {
       throw new NotFoundException({ message: 'Social source not found' });
     }
+    assertPlatformAvailable(source.platform);
 
     return source;
   }
@@ -230,6 +236,7 @@ export class SocialSourcesService {
     const platform = dto.platform
       ? normalizePlatform(dto.platform)
       : normalizePlatform(existing.platform);
+    assertPlatformAvailable(platform);
     const handle = dto.handle
       ? normalizeHandle(platform, dto.handle)
       : undefined;
@@ -299,6 +306,7 @@ export class SocialSourcesService {
     context: Pick<RequestContext, 'organizationId' | 'brandId'>,
   ): Promise<SocialSourceValidationResult> {
     const platform = normalizePlatform(platformInput);
+    assertPlatformAvailable(platform);
     const listId = resolveXListId(platform, handleInput);
     const handle = listId ?? normalizeHandle(platform, handleInput);
     try {
@@ -464,6 +472,7 @@ export class SocialSourcesService {
       );
     }
 
+    assertPlatformAvailable(reference.platform);
     await this.ensureBrandAccess(context.organizationId, context.brandId);
 
     let collected: SourceCollectResult;
@@ -610,6 +619,7 @@ export class SocialSourcesService {
       where: scopedWhere(context.organizationId, {
         brandId: context.brandId,
         isActive: true,
+        ...hiddenYoutubeWhere('youtube'),
         sourceType: { not: SocialSourceType.TIMELINE },
       }),
     });
@@ -825,10 +835,12 @@ export class SocialSourcesService {
   ) {
     const where: Record<string, unknown> = scopedWhere(context.organizationId, {
       brandId: context.brandId,
+      ...hiddenYoutubeWhere('youtube'),
     });
 
     if (query.platform) {
       where.platform = normalizePlatform(query.platform);
+      assertPlatformAvailable(query.platform);
     }
 
     if (query.sourceType) {

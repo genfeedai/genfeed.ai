@@ -3,7 +3,7 @@ import messages from '@app-i18n/page-scopes/admin';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { LayoutProps } from '@props/layout/layout.props';
 import { redirect } from 'next/navigation';
-import AdminContextSidebar from '@/components/workspace-shell/AdminContextSidebar';
+import AdminSidePanel from '@/components/side-panel/AdminSidePanel';
 import type { ServerAdminAccess } from '@/server/admin-ip-access.server';
 import {
   isPlaywrightAdminDenied,
@@ -11,6 +11,7 @@ import {
   isProtectedBootstrapBypassed,
   loadServerAdminAccess,
 } from '@/server/protected-bootstrap.server';
+import AdminAccessRecovery from './admin-access-recovery';
 import AdminAccessRestricted from './admin-access-restricted';
 
 /**
@@ -32,7 +33,9 @@ import AdminAccessRestricted from './admin-access-restricted';
  * A visitor without admin access is redirected to the app root, which resolves
  * their workspace, instead of getting a 404 inside the admin chrome. A super
  * admin on a network outside `ADMIN_ALLOWED_IPS` is told so, with the address
- * to add, because a redirect looks the same as a missing role.
+ * to add, because a redirect looks the same as a missing role. When the token
+ * exchange failed in transit, nobody knows yet whether the visitor is an admin:
+ * the pages stay closed while the recovery asks the server again.
  */
 async function playwrightAdminAccess(): Promise<ServerAdminAccess> {
   if (await isPlaywrightAdminDenied()) {
@@ -55,6 +58,14 @@ export default async function AdminLayout({ children }: LayoutProps) {
     redirect(APP_ROUTES.ROOT);
   }
 
+  if (access.status === 'unverified') {
+    return (
+      <AppPageIntlProvider pages={messages}>
+        <AdminAccessRecovery />
+      </AppPageIntlProvider>
+    );
+  }
+
   if (access.status === 'ip-denied') {
     return (
       <AppPageIntlProvider pages={messages}>
@@ -65,8 +76,7 @@ export default async function AdminLayout({ children }: LayoutProps) {
 
   return (
     <AppPageIntlProvider pages={messages}>
-      {children}
-      <AdminContextSidebar />
+      <AdminSidePanel>{children}</AdminSidePanel>
     </AppPageIntlProvider>
   );
 }

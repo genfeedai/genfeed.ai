@@ -106,5 +106,6 @@
       "ruleId": "Regel-ID",
       "evidenceIds": "Beleg-IDs"
     }
-  }
+  },
+  "retry": "Erneut versuchen"
 }

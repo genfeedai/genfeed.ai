@@ -54,7 +54,8 @@ jobs:
           {
             echo "RUNTIME_ACCEPTANCE_JOB_STARTED_MS=$(date +%s%3N)"
             echo "ACCEPTANCE_STATE=$RUNNER_TEMP/$DATASET_LANE"
-            echo "CONTROL_RUNNER=$RUNNER_TEMP/runtime-acceptance-control.mjs"
+            echo "CONTROL_DIR=$RUNNER_TEMP/runtime-acceptance-control"
+            echo "CONTROL_RUNNER=$RUNNER_TEMP/runtime-acceptance-control/scripts/ci/runtime-acceptance.mjs"
           } >> "$GITHUB_ENV"
       - name: Checkout inspected control source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -70,9 +71,13 @@ jobs:
         run: |
           set -euo pipefail
           node scripts/ci/runtime-acceptance.mjs preflight --repo "$ACCEPTANCE_REPO" --state "$ACCEPTANCE_STATE" --candidate-sha "$CANDIDATE_SHA" --control-sha "$CONTROL_SHA" --group "$DATASET_GROUP"
-          test ! -e "$CONTROL_RUNNER"
+          test ! -e "$CONTROL_DIR"
           umask 077
-          cp scripts/ci/runtime-acceptance.mjs "$CONTROL_RUNNER"
+          # The controller and its relative imports keep the checkout's layout.
+          for file in scripts/ci/runtime-acceptance.mjs scripts/visual-code/protocol.mjs; do
+            mkdir -p "$CONTROL_DIR/$(dirname "$file")"
+            cp "$file" "$CONTROL_DIR/$file"
+          done
           cp -R .github/actions/setup-bun-env "$RUNNER_TEMP/setup-bun-env-control"
       - name: Checkout exact dataset candidate
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

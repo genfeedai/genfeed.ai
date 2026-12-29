@@ -1,3 +1,12 @@
+import type { ChargeScopeOptions } from '@api/collections/credits/interfaces/charge-scope.interface';
+import {
+  chargedWorkloadId,
+  chargeScopeRuntime,
+} from '@api/collections/credits/utils/charge-scope.util';
+import {
+  noteUsageRefusal,
+  withTypedUsageRefusal,
+} from '@api/collections/credits/utils/usage-refusal.util';
 import { isExecutableBuiltInSkillIdentity } from '@api/collections/skills/constants/skill-validation.constant';
 import { SkillLibraryService } from '@api/collections/skills/services/skill-library.service';
 import { SkillsService } from '@api/collections/skills/services/skills.service';
@@ -17,6 +26,7 @@ import type {
   SkillExecutionContext,
   SkillExecutionResult,
   SkillHandler,
+  SkillRunContext,
 } from '@api/services/skill-executor/interfaces/skill-executor.interfaces';
 import {
   buildSkillWorkflowDefinition,
@@ -70,6 +80,7 @@ export class SkillWorkflowService implements OnModuleInit {
     context: SkillExecutionContext,
     params: Record<string, unknown> = {},
     userId?: string,
+    options: ChargeScopeOptions = {},
   ): Promise<SkillExecutionResult> {
     if (!isExecutableSkillSlug(skillSlug)) {
       throw new NotFoundException(`Skill not found: ${skillSlug}`);
@@ -81,17 +92,19 @@ export class SkillWorkflowService implements OnModuleInit {
       context,
       userId,
     );
-    const execution = await this.workflowRunner.runWorkflow<GeneratedContent>({
-      actionType: SKILL_ACTION_IDS[skillSlug],
-      canonicalId: SKILL_WORKFLOW_IDS[skillSlug],
-      inputValues: { context: pinnedContext, params },
-      organizationId: context.organizationId,
-      source: 'SkillWorkflowService.execute',
-      userId,
-    });
+    const execution = await withTypedUsageRefusal(() =>
+      this.workflowRunner.runWorkflow<GeneratedContent>({
+        actionType: SKILL_ACTION_IDS[skillSlug],
+        canonicalId: SKILL_WORKFLOW_IDS[skillSlug],
+        inputValues: { context: pinnedContext, params },
+        organizationId: context.organizationId,
+        runtimeContext: chargeScopeRuntime(options.chargeScope),
+        source: 'SkillWorkflowService.execute',
+        userId,
+      }),
+    );
 
     return {
-      creditsUsed: 0,
       draft: execution.result,
       duration: Math.max(0, Date.now() - startedAt),
       executionId: execution.provenance.executionId,
@@ -113,11 +126,14 @@ export class SkillWorkflowService implements OnModuleInit {
       request.context.userId,
       this.readRecord(request.input.context, 'context'),
     );
-    const scoped = { ...context, userId: request.context.userId };
-    const draft = await this.handlers[skillSlug].execute(
-      scoped,
-      this.readRecord(request.input.params, 'params'),
-    );
+    const scoped: SkillRunContext = {
+      ...context,
+      userId: request.context.userId,
+      workloadId: chargedWorkloadId(request, skillSlug),
+    };
+    const draft = await this.handlers[skillSlug]
+      .execute(scoped, this.readRecord(request.input.params, 'params'))
+      .catch(noteUsageRefusal);
     // A handler's brief lookup records the fallback on the context it was given.
     return scoped.brandRulesNotice
       ? {

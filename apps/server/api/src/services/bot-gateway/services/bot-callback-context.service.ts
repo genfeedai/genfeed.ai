@@ -8,8 +8,10 @@ const CALLBACK_CONTEXT_TTL_SECONDS = 24 * 60 * 60;
 const CALLBACK_CONTEXT_KEY_PREFIX = 'bot-generation:callback';
 const BOT_PLATFORMS = new Set<string>([
   CredentialPlatform.DISCORD,
+  CredentialPlatform.FACEBOOK,
   CredentialPlatform.SLACK,
   CredentialPlatform.TELEGRAM,
+  CredentialPlatform.WHATSAPP,
 ]);
 
 /**

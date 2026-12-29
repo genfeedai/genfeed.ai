@@ -5,6 +5,7 @@ import {
   AdminOrganizationMembersService,
 } from '@api/endpoints/admin/organization-members/organization-members.service';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { RateLimit } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { ApiKeyScope } from '@genfeedai/contracts';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
@@ -23,6 +24,7 @@ const identifier = z.string().trim().min(1).max(200);
 
 const addMemberSchema = z
   .object({
+    brandIds: z.array(identifier).max(100).optional(),
     email: z.string().trim().email().max(320),
     firstName: z.string().trim().min(1).max(120).optional(),
     lastName: z.string().trim().min(1).max(120).optional(),
@@ -38,11 +40,13 @@ const addMemberSchema = z
  */
 @Controller('admin/organizations/:organizationId/members')
 @UseGuards(AdminAccessGuard)
+@WithoutBrandLimit('platform-operator')
 export class AdminOrganizationMembersController {
   constructor(private readonly members: AdminOrganizationMembersService) {}
 
   @McpOperatorAccess()
   @Get()
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @RateLimit({ limit: 30, scope: 'user', windowMs: 60_000 })
   async list(@Param('organizationId') organizationId: string) {
     if (!identifier.safeParse(organizationId).success) {
@@ -67,7 +71,7 @@ export class AdminOrganizationMembersController {
     const parsed = addMemberSchema.safeParse(body);
     if (!parsed.success) {
       throw new BadRequestException(
-        'A valid email and a role of admin or member are required',
+        'A valid email, a role of admin or member and brandIds as a list are required',
       );
     }
 

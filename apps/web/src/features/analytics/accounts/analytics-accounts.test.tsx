@@ -12,6 +12,7 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { PageHeaderSlotContext } from '@ui/primitives/page-header-slot.context';
 import type { ReactNode } from 'react';
 import {
   afterAll,
@@ -256,6 +257,38 @@ describe('AnalyticsAccounts', () => {
     );
   });
 
+  it('puts Save Evaluation beside the page title, not in the filters row', async () => {
+    requestState.accounts = [account()];
+    render(<AnalyticsAccounts />);
+    await screen.findByText('Acme Social');
+
+    const secondaryElement = document.createElement('div');
+    document.body.append(secondaryElement);
+    const toolbar = mocks.setToolbarNode.mock.lastCall?.[0] as ReactNode;
+    const { container } = render(
+      <PageHeaderSlotContext.Provider
+        value={{
+          controlsElement: null,
+          iconActionsElement: null,
+          primaryElement: null,
+          secondaryElement,
+          titleElement: null,
+          toolsElement: null,
+        }}
+      >
+        {toolbar}
+      </PageHeaderSlotContext.Provider>,
+    );
+
+    expect(
+      within(secondaryElement).getByRole('button', {
+        name: /save evaluation/i,
+      }),
+    ).toBeInTheDocument();
+    expect(container).toBeEmptyDOMElement();
+    secondaryElement.remove();
+  });
+
   it('pages server-side and shows the total of the list it rendered', async () => {
     requestState.accounts = [account()];
     requestState.total = 11;
@@ -267,6 +300,15 @@ describe('AnalyticsAccounts', () => {
       expect.objectContaining({ limit: ITEMS_PER_PAGE, page: 1 }),
     );
     expect(screen.getByText('11 accounts')).toBeInTheDocument();
+  });
+
+  it('counts a single account in the singular', async () => {
+    requestState.accounts = [account()];
+    requestState.total = 1;
+
+    render(<AnalyticsAccounts />);
+
+    expect(await screen.findByText('1 account')).toBeInTheDocument();
   });
 
   it('leaves the platform to the account cell instead of repeating it in a column', async () => {

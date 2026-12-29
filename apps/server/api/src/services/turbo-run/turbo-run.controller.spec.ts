@@ -212,6 +212,7 @@ describe('TurboRunController', () => {
         brandAccess.resolve.mockResolvedValue({
           brandIds: ['brand-1', 'brand-2'],
           brandKitGrantBrandId: undefined,
+          distributionBrandIds: ['brand-1', 'brand-2'],
           hasBrandKitGrantAllBrands: false,
           membershipRole: MemberRole.CREATOR,
           role: MemberRole.CREATOR,
@@ -292,7 +293,7 @@ describe('TurboRunController', () => {
   });
 
   describe('itemAction', () => {
-    it('passes the canonical user id when approving items', async () => {
+    it('passes the canonical user id and the new date when approving items', async () => {
       service.approveItems.mockResolvedValue({ id: 'run-1' } as never);
 
       const res241 = await controller.itemAction(
@@ -301,6 +302,7 @@ describe('TurboRunController', () => {
         {
           action: 'approve',
           itemIds: ['item-1'],
+          scheduledDate: '2099-10-01T07:00:00.000Z',
         } as never,
         {
           brandId: 'test-object-id',
@@ -316,6 +318,7 @@ describe('TurboRunController', () => {
         ['item-1'],
         'test-object-id',
         'test-object-id',
+        '2099-10-01T07:00:00.000Z',
       );
     });
 
@@ -360,6 +363,7 @@ describe('TurboRunController', () => {
           action: 'reject',
           feedback: 'Not aligned with the brief.',
           itemIds: ['item-1'],
+          rejectionReason: 'weak_idea',
         } as never,
         {
           brandId: 'test-object-id',
@@ -376,6 +380,7 @@ describe('TurboRunController', () => {
         'test-object-id',
         'Not aligned with the brief.',
         'test-object-id',
+        'weak_idea',
       );
     });
   });

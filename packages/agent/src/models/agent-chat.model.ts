@@ -8,6 +8,7 @@ import type {
   AgentThreadStatus,
   RouterPriority,
 } from '@genfeedai/contracts';
+import type { ModelChoices } from '@genfeedai/contracts/constants/generation-choices.constant';
 import type {
   AgentArtifactReference,
   AgentDashboardOperation,
@@ -20,6 +21,7 @@ import type {
   AgentUiAction,
   AnalyticsQueryReference,
   CreativeAppAgentContext,
+  IAgentThreadGeneratedAssets,
   KnowledgeSelection,
   ScopedResearchFindingReference,
   SocialInboxReference,
@@ -30,6 +32,8 @@ import type { StructuredProgressDebugPayload } from '@genfeedai/utils/progress/s
 export interface AgentChatMessageMetadata {
   /** The thread scope the server wrote this reply under. */
   agentScope?: AgentScopeMetadata;
+  /** Set on a reply that a member's computer wrote. */
+  externalRuntime?: { turnId?: string };
   /**
    * Set when the run that wrote this reply failed without throwing (a
    * structured failure): the reply is its result, and the run failed.
@@ -235,6 +239,8 @@ export interface AgentThread {
   kind?: AgentThreadKind;
   /** The thread that spawned this one, when it was spawned. */
   parentThreadId?: string | null;
+  /** What this conversation makes each type with. A type left out is on Auto. */
+  modelChoices?: ModelChoices;
   requestedModel?: string;
   runtimeKey?: string;
   title?: string;
@@ -270,6 +276,13 @@ export interface AgentThread {
   statusSequence?: number;
   lastActivityAt?: string;
   lastAssistantPreview?: string;
+  /**
+   * The pictures and videos it generated. Absent when it generated none, or
+   * when its last reply shows a picture from elsewhere.
+   */
+  generatedAssets?: IAgentThreadGeneratedAssets | null;
+  /** A small copy of that picture; absent for pictures made before 2026-12-05. */
+  lastGeneratedAssetThumbnailUrl?: string | null;
   lastGeneratedAssetUrl?: string | null;
   attentionState?: 'running' | 'needs-input' | 'updated' | null;
   createdAt: string;
@@ -321,6 +334,8 @@ export interface AgentThreadSnapshot {
     startedAt?: string;
     completedAt?: string;
     error?: string;
+    /** What a run on a member's computer wrote so far. */
+    liveText?: string;
   } | null;
   lastAssistantMessage: {
     messageId: string;
@@ -407,6 +422,7 @@ export interface SendMessagePayload {
 export interface CreateThreadPayload {
   platform?: string | null;
   brandId?: string | null;
+  modelChoices?: ModelChoices;
   title?: string;
 }
 
@@ -437,6 +453,8 @@ export interface AgentChatPayload {
     resolution?: string;
   };
   knowledgeSelection?: KnowledgeSelection;
+  /** Picks made before the conversation existed; sent with its first message. */
+  modelChoices?: ModelChoices;
   content: string;
   model?: string;
   source?: 'agent' | 'proactive';
@@ -527,6 +545,8 @@ export interface AgentStreamTokenPayload {
   runId?: string;
   userId: string;
   token: string;
+  /** Place of `token` in the reply so far. Only local runs send it. */
+  offset?: number;
   timestamp: string;
 }
 
@@ -581,7 +601,8 @@ export interface AgentStreamDonePayload {
   userId: string;
   fullContent: string;
   creditsUsed: number;
-  creditsRemaining: number;
+  /** Missing when the run cost no credits, so the balance did not change. */
+  creditsRemaining?: number;
   runId?: string;
   startedAt?: string;
   /** Set when this run generated and persisted the thread's title. */

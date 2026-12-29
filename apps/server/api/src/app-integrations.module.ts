@@ -33,7 +33,6 @@ import { TelegramModule } from '@api/services/integrations/telegram/telegram.mod
 import { ThreadsModule } from '@api/services/integrations/threads/threads.module';
 import { TiktokModule } from '@api/services/integrations/tiktok/tiktok.module';
 import { TwitterModule } from '@api/services/integrations/twitter/twitter.module';
-import { UnipileModule } from '@api/services/integrations/unipile/unipile.module';
 import { WhatsappModule } from '@api/services/integrations/whatsapp/whatsapp.module';
 import { WordpressModule } from '@api/services/integrations/wordpress/wordpress.module';
 import { XaiModule } from '@api/services/integrations/xai/xai.module';
@@ -44,7 +43,6 @@ import { MicroservicesModule } from '@api/services/microservices/microservices.m
 import { NotificationsModule } from '@api/services/notifications/notifications.module';
 import { NotificationsPublisherModule } from '@api/services/notifications/publisher/notifications-publisher.module';
 import { RouterModule as ModelRouterModule } from '@api/services/router/router.module';
-import { TelegramBotModule } from '@api/services/telegram-bot/telegram-bot.module';
 import { VideoRecipesModule } from '@api/services/video-recipes/video-recipes.module';
 import { Module } from '@nestjs/common';
 
@@ -86,11 +84,9 @@ import { Module } from '@nestjs/common';
     SnapchatModule,
     SolanaModule,
     TelegramModule,
-    TelegramBotModule,
     ThreadsModule,
     TiktokModule,
     TwitterModule,
-    UnipileModule,
     WebhooksModule,
     WhatsappModule,
     WordpressModule,

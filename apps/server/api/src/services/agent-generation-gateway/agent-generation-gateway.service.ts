@@ -15,7 +15,6 @@ import { ModelsService } from '@api/collections/models/services/models.service';
 import { baseModelKey } from '@api/collections/models/utils/model-key.util';
 import { CreateMusicDto } from '@api/collections/musics/dto/create-music.dto';
 import { MusicGenerationService } from '@api/collections/musics/services/music-generation.service';
-import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import { CreateAvatarVideoDto } from '@api/collections/videos/dto/create-avatar-video.dto';
 import { CreateVideoDto } from '@api/collections/videos/dto/create-video.dto';
 import { AvatarVideoGenerationService } from '@api/collections/videos/services/avatar-video-generation.service';
@@ -37,6 +36,7 @@ import type {
   IAgentGenerationGateway,
 } from '@api/services/agent-orchestrator/gateway/agent-generation-gateway.interface';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
 import {
   ActivityEntityModel,
   ActivityKey,
@@ -44,7 +44,7 @@ import {
   MemberRole,
   ModelCategory,
 } from '@genfeedai/contracts';
-import { MODEL_KEYS } from '@genfeedai/contracts/constants';
+import { canWriteText, MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type {
   JsonApiResult,
   JsonApiSingleResponse,
@@ -56,12 +56,7 @@ import {
 } from '@genfeedai/serializers';
 import { Traced } from '@libs/tracing/traced';
 import { getUserRoomName } from '@libs/websockets/room-name.util';
-import {
-  ForbiddenException,
-  HttpException,
-  HttpStatus,
-  Injectable,
-} from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 
 /** `@SetMetadata('roles', [...])` shared by the media creation endpoints. */
 const GENERATION_ROLES: (string | MemberRole)[] = [
@@ -94,7 +89,7 @@ export class AgentGenerationGatewayService implements IAgentGenerationGateway {
     private readonly invoker: AgentEndpointInvoker,
     private readonly modelsService: ModelsService,
     private readonly musicGenerationService: MusicGenerationService,
-    private readonly organizationSettingsService: OrganizationSettingsService,
+    private readonly generationKinds: GenerationKindAccessService,
     private readonly videoGenerationService: VideoGenerationService,
     private readonly videosService: VideosService,
     private readonly voiceGenerationService: VoiceGenerationService,
@@ -139,16 +134,10 @@ export class AgentGenerationGatewayService implements IAgentGenerationGateway {
     const generationType = dto.type || ArticleGenerationType.STANDARD;
     const isXArticle = generationType === ArticleGenerationType.X_ARTICLE;
 
-    const orgSettings =
-      await this.organizationSettingsService.ensureForOrganization(
-        user.organizationId,
-      );
-
-    if (!orgSettings.isGenerateArticlesEnabled) {
-      throw new ForbiddenException(
-        'Article generation is not enabled for this organization',
-      );
-    }
+    await this.generationKinds.assertGenerationKindAllowed(
+      user.organizationId,
+      'article',
+    );
 
     await this.assertGenerationModelOverrideSupported(dto.model);
 
@@ -282,9 +271,11 @@ export class AgentGenerationGatewayService implements IAgentGenerationGateway {
                 voiceProvider: dto.voiceProvider,
               },
               {
+                allowedBrandIds: user.allowedBrandIds,
                 brandId: user.brandId,
                 organizationId: user.organizationId,
                 request,
+                threadId: input.threadId,
                 userId: user.userId ?? user.id,
               },
             );
@@ -497,7 +488,6 @@ export class AgentGenerationGatewayService implements IAgentGenerationGateway {
         creditsConfig: {
           description: 'Image reframe',
           settlement: 'completion',
-          isBodyModelIgnored: true,
           modelKey: MODEL_KEYS.REPLICATE_LUMA_REFRAME_IMAGE,
           source: ActivitySource.IMAGE_REFRAME,
         },
@@ -533,7 +523,6 @@ export class AgentGenerationGatewayService implements IAgentGenerationGateway {
         creditsConfig: {
           description: 'Image upscaling',
           settlement: 'completion',
-          isBodyModelIgnored: true,
           modelKey: MODEL_KEYS.REPLICATE_TOPAZ_IMAGE_UPSCALE,
           source: ActivitySource.IMAGE_UPSCALE,
         },
@@ -579,7 +568,7 @@ export class AgentGenerationGatewayService implements IAgentGenerationGateway {
       key: baseModelKey(modelKey),
     });
 
-    if (model?.category === ModelCategory.TEXT) {
+    if (model && canWriteText(model)) {
       return;
     }
 

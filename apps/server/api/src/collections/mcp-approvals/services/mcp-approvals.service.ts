@@ -1,3 +1,7 @@
+import {
+  isYoutubeHiddenFrom,
+  YoutubeAppOnlyException,
+} from '@api/action-origin/youtube-app-only.policy';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { CreateMcpApprovalDto } from '@api/collections/mcp-approvals/dto/create-mcp-approval.dto';
@@ -7,6 +11,7 @@ import {
   hasApprovalPricing,
 } from '@api/collections/mcp-approvals/schemas/mcp-approval-pricing.schema';
 import { McpApprovalPricingService } from '@api/collections/mcp-approvals/services/mcp-approval-pricing.service';
+import { isHiddenYoutubeCall } from '@api/collections/mcp-approvals/utils/hidden-youtube-approval.util';
 import { expireStaleMcpApprovals } from '@api/collections/mcp-approvals/utils/mcp-approval-expiry.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
@@ -77,6 +82,20 @@ export class McpApprovalsService extends BaseService<
     super(prisma, 'mcpApproval', logger);
   }
 
+  /**
+   * Refuses an outside caller a request that names a YouTube target, by its
+   * platform or by a YouTube credential, before anything is stored.
+   */
+  private async assertNoHiddenYoutubeTarget(
+    organizationId: string,
+    args: unknown,
+    client: Pick<Prisma.TransactionClient, 'credential'> = this.prisma,
+  ): Promise<void> {
+    if (await isHiddenYoutubeCall(client, organizationId, args)) {
+      throw new YoutubeAppOnlyException();
+    }
+  }
+
   async createPending(
     organizationId: string,
     userId: string,
@@ -108,6 +127,8 @@ export class McpApprovalsService extends BaseService<
         ([key]) => key !== MCP_APPROVAL_EXCLUDED_INDEXES_ARGUMENT,
       ),
     );
+    // YouTube stays in the app: an outside caller gets no approval to wait on.
+    await this.assertNoHiddenYoutubeTarget(organizationId, args);
     // An abandoned request is closed before it can match this call or count
     // toward the cap.
     await expireStaleMcpApprovals(this.prisma.mcpApproval, organizationId);
@@ -290,12 +311,59 @@ export class McpApprovalsService extends BaseService<
     })) as McpApproval;
   }
 
-  async findByOrganization(
+  /**
+   * Which approvals somebody may read. They hold what was asked and what came
+   * out of it, so a member reads the ones they made. Owners and admins read
+   * them all, as they decide on them; their keys do too, unless a key is held
+   * to certain brands.
+   */
+  private async readableBy(
     organizationId: string,
+    user: AuthenticatedUser,
+  ): Promise<{ userId?: string }> {
+    const userId = user.userId || user.id;
+    if (!userId) throw new ForbiddenException();
+    if (getIsSuperAdmin(user)) return {};
+    if (user.allowedBrandIds) return { userId };
+    const reviewer = await this.prisma.member.findFirst({
+      select: { id: true },
+      where: scopedWhere(organizationId, {
+        isActive: true,
+        role: {
+          is: {
+            isDeleted: false,
+            key: { in: [MemberRole.OWNER, MemberRole.ADMIN] },
+          },
+        },
+        userId,
+      }),
+    });
+    return reviewer ? {} : { userId };
+  }
+
+  async findReadable(
+    id: string,
+    organizationId: string,
+    user: AuthenticatedUser,
+  ): Promise<McpApproval> {
+    const approval = await this.findOne(
+      scopedWhere(organizationId, {
+        ...(await this.readableBy(organizationId, user)),
+        id,
+      }),
+    );
+    if (!approval) throw new NotFoundException('MCP approval');
+    return approval;
+  }
+
+  async findPageReadable(
+    organizationId: string,
+    user: AuthenticatedUser,
     options: { limit: number; page: number; status?: McpApprovalStatus },
   ): Promise<PaginatedResult<McpApproval>> {
     const { limit, page, status } = options;
     const where = scopedWhere(organizationId, {
+      ...(await this.readableBy(organizationId, user)),
       ...(status ? { status } : {}),
     });
     const [docs, totalDocs] = await Promise.all([
@@ -372,7 +440,12 @@ export class McpApprovalsService extends BaseService<
       ...(quote?.pricingSummary
         ? { pricingSummary: quote.pricingSummary }
         : {}),
-      estimatedCredits: quote?.credits ?? null,
+      estimatedCredits: quote?.estimatedCredits ?? quote?.credits ?? null,
+      ...(quote?.maximumCredits !== undefined
+        ? {
+            maximumCredits: quote.maximumCredits,
+          }
+        : {}),
       modelKey: quote?.modelKey ?? null,
       quoteStatus: quote ? 'available' : 'unavailable',
     };
@@ -399,6 +472,14 @@ export class McpApprovalsService extends BaseService<
       }
       return approval;
     };
+    if (isYoutubeHiddenFrom()) {
+      const requested = await findOwned();
+      await this.assertNoHiddenYoutubeTarget(
+        organizationId,
+        requested.arguments,
+        transaction,
+      );
+    }
     // Recorded in the same update as the Approve, so every later run of the
     // approval schedules only the posts the requester kept.
     let approvedArguments: Record<string, unknown> | undefined;

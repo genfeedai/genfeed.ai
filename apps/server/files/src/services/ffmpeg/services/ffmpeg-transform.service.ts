@@ -132,14 +132,16 @@ export class FFmpegTransformService {
   }
 
   /**
-   * Keep the first `duration` seconds, frame-accurately. `trimVideo` copies
-   * streams and so cuts on keyframes; a cut that must land on a beat is
-   * re-encoded instead.
+   * Keep `duration` seconds from `startTime`, frame-accurately. `trimVideo` copies
+   * streams and so can start seconds early, on the keyframe before; a cut that
+   * must land where it was asked to is re-encoded instead.
    */
   async trimVideoToDuration(
     inputPath: string,
     outputPath: string,
     duration: number,
+    startTime = 0,
+    onProgress?: (progress: FFmpegProgress) => void,
   ): Promise<void> {
     const validatedInputPath = SecurityUtil.validateFilePath(inputPath);
     const validatedOutputPath = SecurityUtil.validateFilePath(outputPath);
@@ -151,9 +153,13 @@ export class FFmpegTransformService {
     if (!Number.isFinite(duration) || duration <= 0) {
       throw new Error('Duration must be positive');
     }
+    if (!Number.isFinite(startTime) || startTime < 0) {
+      throw new Error('Start time must be non-negative');
+    }
 
     await this.core.executeFFmpeg(
       SecurityUtil.sanitizeCommandArgs([
+        ...(startTime > 0 ? ['-ss', startTime.toFixed(3)] : []),
         '-i',
         validatedInputPath,
         '-t',
@@ -174,6 +180,7 @@ export class FFmpegTransformService {
         '-y',
         validatedOutputPath,
       ]),
+      onProgress,
     );
   }
 
@@ -234,8 +241,11 @@ export class FFmpegTransformService {
   ): Promise<string> {
     const width = target.maxWidth ? `'min(iw,${target.maxWidth})'` : 'iw';
     const height = target.maxHeight ? `'min(ih,${target.maxHeight})'` : 'ih';
+    const isX = target.platform === 'twitter';
     const filters = [
+      ...(isX ? ['yadif=deint=interlaced'] : []),
       `scale=w=${width}:h=${height}:force_original_aspect_ratio=decrease:force_divisible_by=2`,
+      ...(isX ? ['setsar=1'] : []),
       ...(target.frameRate ? [`fps=${target.frameRate}`] : []),
     ];
     const rateControl = target.maxVideoBitrate
@@ -263,6 +273,16 @@ export class FFmpegTransformService {
         'medium',
         '-crf',
         '18',
+        ...(isX
+          ? [
+              '-profile:v',
+              'high',
+              '-x264-params',
+              'open-gop=0',
+              '-profile:a',
+              'aac_low',
+            ]
+          : []),
         ...rateControl,
         '-pix_fmt',
         'yuv420p',
@@ -312,8 +332,12 @@ export class FFmpegTransformService {
     const { width = 1080, height = 1920 } = dimensions || {};
 
     if (framingMode === 'contain-blur') {
+      // Blurring a quarter-size background looks the same and costs far less
+      // CPU than blurring it at full size.
+      const blurWidth = Math.ceil(width / 8) * 2;
+      const blurHeight = Math.ceil(height / 8) * 2;
       const filter =
-        `[0:v]scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height},boxblur=luma_radius=min(h\\,w)/20:luma_power=1[bg];` +
+        `[0:v]scale=${blurWidth}:${blurHeight}:force_original_aspect_ratio=increase,crop=${blurWidth}:${blurHeight},boxblur=luma_radius=min(h\\,w)/20:luma_power=1,scale=${width}:${height}:flags=bilinear,setsar=1[bg];` +
         `[0:v]scale=${width}:${height}:force_original_aspect_ratio=decrease[fg];` +
         `[bg][fg]overlay=(W-w)/2:(H-h)/2,format=yuv420p`;
       await this.core.executeFFmpeg(
@@ -325,7 +349,7 @@ export class FFmpegTransformService {
           '-c:v',
           'libx264',
           '-preset',
-          'fast',
+          'veryfast',
           '-c:a',
           'aac',
           '-y',

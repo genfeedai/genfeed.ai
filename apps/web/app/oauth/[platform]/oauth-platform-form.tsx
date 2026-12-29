@@ -4,9 +4,10 @@ import { clearClientProtectedBootstrapCache } from '@contexts/providers/protecte
 import { ButtonVariant } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
-  getConnectorsLandingPath,
+  getSettingsLandingPath,
 } from '@genfeedai/contracts/constants';
 import type { ICredential } from '@genfeedai/contracts/interfaces';
+import { isAdsOnlyConnection } from '@genfeedai/helpers/oauth/ads-only-connection.helper';
 import type { ConnectionAccount } from '@genfeedai/props/ui/feedback/connection-success.props';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
@@ -16,7 +17,7 @@ import ConnectionSuccess from '@ui/feedback/connection-success/ConnectionSuccess
 import { resolvePlatformConnectionBrand } from '@ui/feedback/connection-success/connection-brand';
 import Loading from '@ui/loading/default/Loading';
 import { Button } from '@ui/primitives/button';
-import { CircleX } from 'lucide-react';
+import { CircleX, TriangleAlert } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
@@ -49,7 +50,7 @@ import { useOAuthCallbackLocation } from './use-oauth-callback-location';
 
 const OAUTH1_PLATFORMS = ['x-ads'];
 
-const DEFAULT_RETURN_PATH = getConnectorsLandingPath('api-keys');
+const DEFAULT_RETURN_PATH = getSettingsLandingPath('organization/api-keys');
 
 /** Each platform with an ambiguous connection lists its own candidates. */
 function AccountSelector({
@@ -76,7 +77,7 @@ function OAuthPlatformFormContent({
   platform,
   searchParams,
 }: OAuthPlatformFormContentProps) {
-  const translate = useTranslations('common.oauth.platformCallback');
+  const translate = useTranslations('pages.oauth.platformCallback');
   // TikTok's Business portal names the code `auth_code`.
   const code = searchParams.get('auth_code') ?? searchParams.get('code');
   const providerError = searchParams.get('error');
@@ -222,6 +223,15 @@ function OAuthPlatformFormContent({
         if (credential?.needsAccountSelection) {
           logger.info(`${url} success (account selection required)`);
           setResult({ credentialId: credential.id, status: 'selecting' });
+          return;
+        }
+
+        // Facebook signed the person in but shared no Page. The login works for
+        // Meta Ads, so it is kept, and the person is told it is not a channel.
+        if (credential && isAdsOnlyConnection(credential)) {
+          logger.info(`${url} success (ads only, no Page shared)`);
+          clearClientProtectedBootstrapCache();
+          setResult({ status: 'adsOnly' });
           return;
         }
 
@@ -391,6 +401,32 @@ function OAuthPlatformFormContent({
           />
         )}
 
+        {isSignedIn && result.status === 'adsOnly' && (
+          <div className="space-y-4">
+            <TriangleAlert className="mx-auto text-5xl text-warning" />
+            <h2 className="text-lg font-semibold">
+              {translate('adsOnly.title')}
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              {translate('adsOnly.description')}
+            </p>
+            <div className="flex justify-center gap-2">
+              <Button
+                onClick={() => {
+                  void restartAuthorization();
+                }}
+              >
+                {translate('adsOnly.connectPage')}
+              </Button>
+              <Button asChild variant={ButtonVariant.LINK} withWrapper={false}>
+                <Link href={resolveReturnTo()} onClick={clearStoredReturnTo}>
+                  {translate('adsOnly.keep')}
+                </Link>
+              </Button>
+            </div>
+          </div>
+        )}
+
         {isSignedIn && result.status === 'error' && (
           <div className="space-y-4">
             <CircleX className="mx-auto text-5xl text-destructive" />
@@ -425,7 +461,7 @@ function OAuthPlatformFormContent({
 }
 
 function OAuthPlatformPending() {
-  const translate = useTranslations('common.oauth.platformCallback');
+  const translate = useTranslations('pages.oauth.platformCallback');
 
   return (
     <div className="flex min-h-screen items-center justify-center">

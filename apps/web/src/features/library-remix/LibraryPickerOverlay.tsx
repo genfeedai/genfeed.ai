@@ -73,14 +73,17 @@ function SelectionFailure({
   return <Alert variant="warning">{message}</Alert>;
 }
 
-function toGridItem(ingredient: IIngredient): LibraryGridItem {
+function toGridItem(
+  ingredient: IIngredient,
+  untitledLabel: string,
+): LibraryGridItem {
   return {
     aspectRatio:
       resolveIngredientAspectRatio(ingredient) ??
       (isVideoIngredient(ingredient) ? '9 / 16' : '4 / 3'),
     id: ingredient.id,
     kind: formatEnumLabel(ingredient.category) ?? 'Asset',
-    title: getLibrarySourceLabel(ingredient),
+    title: getLibrarySourceLabel(ingredient) || untitledLabel,
   };
 }
 
@@ -90,6 +93,7 @@ export default function LibraryPickerOverlay({
   onSelect,
 }: LibraryPickerOverlayProps) {
   const translate = useTranslations('ui.libraryPicker');
+  const untitledLabel = useTranslations('ui.assetLabel')('untitled');
   const { href } = useOrgUrl();
   const {
     category,
@@ -104,8 +108,11 @@ export default function LibraryPickerOverlay({
   } = useLibraryPicker({ onSelect, brandId });
   const managementHref = href(APP_ROUTES.LIBRARY.ROOT);
   const gridItems = useMemo(
-    () => (state.status === 'ready' ? state.items.map(toGridItem) : []),
-    [state],
+    () =>
+      state.status === 'ready'
+        ? state.items.map((item) => toGridItem(item, untitledLabel))
+        : [],
+    [state, untitledLabel],
   );
 
   return (

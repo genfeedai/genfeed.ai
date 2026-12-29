@@ -142,11 +142,7 @@ export const protectedRouteBuckets: RouteBucket[] = [
     'protected root',
     protectedRoutes,
     (route) =>
-      route === '/' ||
-      route === '/settings' ||
-      route.startsWith('/settings/') ||
-      route.startsWith('/support/') ||
-      route === '/test-org',
+      route === '/' || route.startsWith('/support/') || route === '/test-org',
   ),
   routeBucket('protected analytics', protectedRoutes, (route) =>
     route.startsWith('/test-org/brand-1/analytics'),
@@ -176,9 +172,6 @@ export const protectedRouteBuckets: RouteBucket[] = [
     /^\/test-org\/brand-1\/(clipper|editor|motion|playground|storyboard|turbo)(\/|$)/.test(
       route,
     ),
-  ),
-  routeBucket('protected brand settings', protectedRoutes, (route) =>
-    route.startsWith('/test-org/brand-1/settings'),
   ),
   routeBucket('protected organization workspace', protectedRoutes, (route) =>
     route.startsWith('/test-org/~/'),
@@ -381,9 +374,11 @@ async function startMockApiServer(): Promise<Server | null> {
     }
 
     if (
-      ['/v1/costs/summary', '/v1/tracking/results'].includes(
-        new URL(url, 'http://localhost').pathname,
-      )
+      [
+        '/v1/bot-account-links',
+        '/v1/costs/summary',
+        '/v1/tracking/results',
+      ].includes(new URL(url, 'http://localhost').pathname)
     ) {
       jsonResponse(response, buildUnhandledApiMockBody(url));
       return;

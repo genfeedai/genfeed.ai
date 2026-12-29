@@ -28,6 +28,8 @@ type Props = {
   isInstagram: boolean;
   currentLength: number;
   charLimit: number;
+  /** The account has no long posts and its caption needs one. */
+  isLongPostLikelyRefused: boolean;
   globalLabel: string | undefined;
   globalDescription: string | undefined;
   generatingTitleFor: string | null;
@@ -54,6 +56,7 @@ export default function ModalPostPlatformCard({
   isInstagram,
   currentLength,
   charLimit,
+  isLongPostLikelyRefused,
   globalLabel,
   globalDescription,
   generatingTitleFor,
@@ -64,6 +67,7 @@ export default function ModalPostPlatformCard({
   handleGenerateContent,
 }: Props) {
   const translate = useTranslations('ui.modalPostFields');
+  const composerTranslate = useTranslations('ui.postComposer');
 
   const Icon = platformIcons[config.platform];
   const color = platformColors[config.platform];
@@ -79,6 +83,7 @@ export default function ModalPostPlatformCard({
         : resolvePlatformLabel(config.platform),
       id: config.credentialId || config.platform,
       limit: charLimit,
+      platform: config.platform,
       platformLabel: resolvePlatformLabel(config.platform),
       used: currentLength,
     },
@@ -202,6 +207,11 @@ export default function ModalPostPlatformCard({
       </FormControl>
 
       <PostCharacterUsage items={characterUsageItems} />
+      {isLongPostLikelyRefused && (
+        <Alert role="status" size="sm" variant="warning">
+          {composerTranslate('longPostsUnavailable')}
+        </Alert>
+      )}
 
       <Checkbox
         name={`override-${config.platform}`}

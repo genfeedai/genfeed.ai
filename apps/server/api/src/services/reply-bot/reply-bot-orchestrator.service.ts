@@ -9,6 +9,7 @@ import {
   type SystemWorkflowActionRequest,
   SystemWorkflowRunnerService,
 } from '@api/collections/workflows/system-workflow-runner.service';
+import { registerRunOrganizationActions } from '@api/collections/workflows/utils/run-organization-action.util';
 import { toReplyBotCredentialData } from '@api/services/campaign/reply-bot-credential.util';
 import { AuthorReplyLoopService } from '@api/services/reply-bot/author-reply-loop.service';
 import { BotActionExecutorService } from '@api/services/reply-bot/bot-action-executor.service';
@@ -39,6 +40,10 @@ import {
   unsupportedReplyBotPlatformMessage,
 } from '@api/services/reply-bot/reply-bot-platform.util';
 import {
+  requireBotOwnerUserId,
+  toReplyBotSender,
+} from '@api/services/reply-bot/reply-bot-sender.util';
+import {
   buildReplyBotContentWorkflowDefinition,
   buildReplyBotDmWorkflowDefinition,
   buildReplyBotOrganizationWorkflowDefinition,
@@ -53,7 +58,6 @@ import {
   type SocialContentData,
   SocialMonitorService,
 } from '@api/services/reply-bot/social-monitor.service';
-import { requireRelationId } from '@api/shared/utils/relation-id/relation-id.util';
 import {
   BotActivitySkipReason,
   BotActivityStatus,
@@ -143,9 +147,7 @@ export class ReplyBotOrchestratorService implements OnModuleInit {
       [REPLY_BOT_ACTION_IDS.LOAD_TEST, this.loadTestAction.bind(this)],
       [REPLY_BOT_ACTION_IDS.FINALIZE_TEST, this.finalizeTestAction.bind(this)],
     ] as const;
-    for (const [actionId, executor] of actions) {
-      this.systemWorkflowRunner.registerAction(actionId, executor);
-    }
+    registerRunOrganizationActions(this.systemWorkflowRunner, actions);
   }
 
   async processOrganizationBots(
@@ -288,15 +290,18 @@ export class ReplyBotOrchestratorService implements OnModuleInit {
         request.organizationId,
         platform,
       );
-      const prefilter = this.replyCandidatePrefilterService.prefilter(content, {
-        botConfig,
-        botType: (botConfig.type ?? ReplyBotType.REPLY_GUY) as ReplyBotType,
-        credential: normalizedCredential,
-        organizationId: request.organizationId,
-        platform,
-      });
+      const prefilter = await this.replyCandidatePrefilterService.prefilter(
+        content,
+        {
+          botConfig,
+          botType: (botConfig.type ?? ReplyBotType.REPLY_GUY) as ReplyBotType,
+          credential: normalizedCredential,
+          organizationId: request.organizationId,
+          platform,
+        },
+      );
       if (prefilter.candidates.length > 0) {
-        this.requireBotOwnerUserId(botConfig, request.botConfigId);
+        requireBotOwnerUserId(botConfig, request.botConfigId);
       }
       return {
         botConfigId: request.botConfigId,
@@ -373,10 +378,7 @@ export class ReplyBotOrchestratorService implements OnModuleInit {
   ): Promise<ReplyBotContentState> {
     const request = readContentRequest(action.input.request);
     const botConfig = await this.loadBotConfig(request);
-    const ownerUserId = this.requireBotOwnerUserId(
-      botConfig,
-      request.botConfigId,
-    );
+    const ownerUserId = requireBotOwnerUserId(botConfig, request.botConfigId);
     const held = await this.findIntentReviewHoldState(request, botConfig);
     if (held) return held;
     const rateCheck = await this.rateLimitService.checkRateLimit(
@@ -453,12 +455,6 @@ export class ReplyBotOrchestratorService implements OnModuleInit {
       dmDelayMs: Math.max(0, botConfig.dmConfig?.delaySeconds ?? 60) * 1000,
       dmItems: [],
       intent: classification?.intent ?? 'default',
-      ...(classification?.confidence === undefined
-        ? {}
-        : { intentConfidence: classification.confidence }),
-      ...(classification === undefined
-        ? {}
-        : { intentSource: classification.source }),
       replySent: false,
       skipped: false,
     };
@@ -513,10 +509,7 @@ export class ReplyBotOrchestratorService implements OnModuleInit {
     if (state.skipped || state.error) return state;
     try {
       const botConfig = await this.loadBotConfig(state);
-      const ownerUserId = this.requireBotOwnerUserId(
-        botConfig,
-        state.botConfigId,
-      );
+      const ownerUserId = requireBotOwnerUserId(botConfig, state.botConfigId);
       const intent = state.intent ?? 'default';
       const reply = await this.replyGenerationService.generateReply({
         brandId:
@@ -582,7 +575,7 @@ export class ReplyBotOrchestratorService implements OnModuleInit {
         replyText: requiredString(state.replyText, 'replyText'),
         tweetAuthor: state.content.authorUsername,
         tweetContent: state.content.text,
-        userId: this.requireBotOwnerUserId(botConfig, state.botConfigId),
+        userId: requireBotOwnerUserId(botConfig, state.botConfigId),
       });
       return { ...state, dmText };
     } catch (error: unknown) {
@@ -613,6 +606,11 @@ export class ReplyBotOrchestratorService implements OnModuleInit {
           credential,
           deserializeCandidate(state.content),
           requiredString(state.replyText, 'replyText'),
+          toReplyBotSender({
+            brandId: credential.brandId,
+            organizationId: state.organizationId,
+            userId: requireBotOwnerUserId(botConfig, state.botConfigId),
+          }),
         );
         if (!result.success) {
           return { ...state, error: result.error ?? 'Failed to post reply' };
@@ -621,6 +619,9 @@ export class ReplyBotOrchestratorService implements OnModuleInit {
           ...state,
           ...(result.contentId ? { replyContentId: result.contentId } : {}),
           ...(result.contentUrl ? { replyContentUrl: result.contentUrl } : {}),
+          ...(result.socialMessageId
+            ? { socialMessageId: result.socialMessageId }
+            : {}),
           replySent: true,
         };
       } catch (error: unknown) {
@@ -710,6 +711,7 @@ export class ReplyBotOrchestratorService implements OnModuleInit {
         replyText: state.replyText,
         replyTweetId: state.replyContentId,
         replyTweetUrl: state.replyContentUrl,
+        socialMessageId: state.socialMessageId,
         status: dmScheduled
           ? BotActivityStatus.PROCESSING
           : BotActivityStatus.COMPLETED,
@@ -755,6 +757,14 @@ export class ReplyBotOrchestratorService implements OnModuleInit {
         credential,
         request.recipientId,
         request.dmText,
+        toReplyBotSender({
+          brandId: credential.brandId,
+          organizationId: request.organizationId,
+          userId: requireBotOwnerUserId(
+            await this.loadBotConfig(request),
+            request.botConfigId,
+          ),
+        }),
         request.commentId,
       );
       return {
@@ -1029,17 +1039,6 @@ export class ReplyBotOrchestratorService implements OnModuleInit {
     if (!botConfig)
       throw new Error(`Reply bot config ${request.botConfigId} not found`);
     return botConfig;
-  }
-
-  private requireBotOwnerUserId(
-    botConfig: ReplyBotConfigDocument,
-    botConfigId: string,
-  ): string {
-    return requireRelationId(
-      botConfig.userId,
-      'userId',
-      `Reply bot config ${botConfigId}`,
-    );
   }
 
   private errorMessage(error: unknown): string {

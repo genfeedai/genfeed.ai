@@ -1,4 +1,4 @@
-import Anthropic from '@anthropic-ai/sdk';
+import type Anthropic from '@anthropic-ai/sdk';
 import type {
   Message,
   MessageParam,
@@ -6,6 +6,10 @@ import type {
   ToolResultBlockParam,
 } from '@anthropic-ai/sdk/resources/messages';
 import { MissingProviderKeyException } from '@api/helpers/exceptions/missing-provider-key/missing-provider-key.exception';
+import {
+  deferredStreamRecovery,
+  ProviderCreditReporter,
+} from '@api/services/integrations/_shared/provider-credit-reporter';
 import { toAnthropicOutputSchema } from '@api/services/integrations/anthropic/services/anthropic-output-schema.util';
 import {
   needsExplicitPromptCache,
@@ -22,7 +26,7 @@ import type {
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 
 /** Registry keys for native Anthropic models carry this provider prefix. */
 const ANTHROPIC_MODEL_PREFIX = 'anthropic/';
@@ -38,6 +42,7 @@ export class AnthropicService {
   constructor(
     private readonly configService: ConfigService,
     private readonly loggerService: LoggerService,
+    @Optional() private readonly creditAlerts?: ProviderCreditReporter,
   ) {}
 
   private resolveApiKey(apiKeyOverride?: string): string {
@@ -51,8 +56,10 @@ export class AnthropicService {
     return String(apiKey);
   }
 
-  private createClient(apiKey: string): Anthropic {
-    return new Anthropic({ apiKey });
+  /** The SDK loads on the first call, so an unused provider costs no memory. */
+  private async createClient(apiKey: string): Promise<Anthropic> {
+    const { default: AnthropicClient } = await import('@anthropic-ai/sdk');
+    return new AnthropicClient({ apiKey });
   }
 
   /**
@@ -423,17 +430,25 @@ export class AnthropicService {
     apiKeyOverride?: string,
   ): Promise<OpenRouterChatCompletionResponse> {
     const apiKey = this.resolveApiKey(apiKeyOverride);
-    const client = this.createClient(apiKey);
+    const client = await this.createClient(apiKey);
+    const recover = deferredStreamRecovery(
+      this.creditAlerts,
+      'anthropic',
+      apiKeyOverride,
+    );
 
     try {
       const requestParams = this.buildRequestParams(params);
       // The SDK refuses a long answer that is not streamed.
       const response = await client.messages
-        .stream(requestParams)
+        .stream(requestParams, { signal: params.signal })
         .finalMessage();
+      recover();
       this.assertNotDeclined(response);
       return this.convertResponse(response, this.toRegistryKey(params.model));
     } catch (error: unknown) {
+      if (!apiKeyOverride) this.creditAlerts?.llmFailure('anthropic', error);
+      params.signal?.throwIfAborted();
       this.loggerService.error(
         `${this.constructorName}.chatCompletion failed`,
         this.getSafeErrorDetails(error),
@@ -447,13 +462,18 @@ export class AnthropicService {
     apiKeyOverride?: string,
   ): Promise<ReadableStream<string>> {
     const apiKey = this.resolveApiKey(apiKeyOverride);
-    const client = this.createClient(apiKey);
+    const client = await this.createClient(apiKey);
+    const recover = deferredStreamRecovery(
+      this.creditAlerts,
+      'anthropic',
+      apiKeyOverride,
+    );
 
     try {
       const stream = client.messages.stream(this.buildRequestParams(params));
 
       return new ReadableStream<string>({
-        async start(controller) {
+        start: async (controller) => {
           try {
             for await (const event of stream) {
               if (
@@ -467,13 +487,17 @@ export class AnthropicService {
                 );
               }
             }
+            recover();
             controller.close();
           } catch (error) {
+            if (!apiKeyOverride)
+              this.creditAlerts?.llmFailure('anthropic', error);
             controller.error(error);
           }
         },
       });
     } catch (error: unknown) {
+      if (!apiKeyOverride) this.creditAlerts?.llmFailure('anthropic', error);
       this.loggerService.error(
         `${this.constructorName}.streamChatCompletion failed`,
         this.getSafeErrorDetails(error),
@@ -495,10 +519,17 @@ export class AnthropicService {
     onToken?: OpenRouterStreamTokenHandler,
   ): Promise<OpenRouterChatCompletionResponse> {
     const apiKey = this.resolveApiKey(apiKeyOverride);
-    const client = this.createClient(apiKey);
+    const client = await this.createClient(apiKey);
+    const recover = deferredStreamRecovery(
+      this.creditAlerts,
+      'anthropic',
+      apiKeyOverride,
+    );
 
     try {
-      const stream = client.messages.stream(this.buildRequestParams(params));
+      const stream = client.messages.stream(this.buildRequestParams(params), {
+        signal: params.signal,
+      });
 
       for await (const event of stream) {
         if (
@@ -515,11 +546,14 @@ export class AnthropicService {
 
       const finalMessage = await stream.finalMessage();
 
+      recover();
       return this.convertResponse(
         finalMessage as Message,
         this.toRegistryKey(params.model),
       );
     } catch (error: unknown) {
+      if (!apiKeyOverride) this.creditAlerts?.llmFailure('anthropic', error);
+      params.signal?.throwIfAborted();
       this.loggerService.error(
         `${this.constructorName}.streamChatCompletionAggregated failed`,
         this.getSafeErrorDetails(error),

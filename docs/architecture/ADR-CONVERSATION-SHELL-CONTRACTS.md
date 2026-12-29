@@ -105,7 +105,7 @@ This decision was checked against the repository and live issue state on
   artifact/version store; `Asset.sha256` exists, while publish review currently
   uses `Post.reviewDecision`, `reviewEvents`, and a free-form status string.
 - Product modules are Admin flags (#5468): switching one off hides it from the
-  app rail and answers 404 on its routes and API, except for superadmins. The
+  sidebar and answers 404 on its routes and API, except for superadmins. The
   agent-first shell is not a flag and cannot be disabled by configuration.
 
 ## Optimization Target And Considered Approaches
@@ -462,15 +462,14 @@ Demoting the conversation from a state to a surface removes no route: the
 accepted Library compatibility hard cut reduces the current executable
 baseline by one.
 
-The app rail is discovery for nine primary modules, not the inventory.
+The sidebar is discovery for the primary pages, not the inventory.
 
 | Route family                                                           | Required availability   | Allowed shell treatment                            | Important non-switcher coverage                                                                                                                                                      |
 | ---------------------------------------------------------------------- | ----------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `/`, `/settings`, `/settings/help`                                     | Personal/root protected | Bootstrap or canvas                                | Personal settings and Help remain direct.                                                                                                                                            |
+| `/`                                                                     | Personal/root protected | Bootstrap or canvas                                | Settings opens as a window (`?settings=`).                                                                                                                                            |
 | `/:orgSlug`, `/:orgSlug/~/overview`, org analytics                     | Organization            | Canvas                                             | Organization overview is distinct from brand Workspace.                                                                                                                              |
 | `/:orgSlug/~/agent/**`, `/:orgSlug/:brandSlug/agent/**`                | Organization or brand   | Canvas — the conversation's own surface            | New, journey, thread detail, onboarding, and onboarding thread routes. Only thread detail carries a thread id in its path.                                                            |
 | `/:orgSlug/~/{library,studio,publish,write,compose,workflows,editor}/**` | Organization            | Canvas                                             | Org-scoped catch-all products, workflow library/templates/executions/new/detail, editor projects/new/detail.                                                                         |
-| `/:orgSlug/~/settings/**`                                              | Organization            | Canvas                                             | Members, billing, credits, API keys, webhooks, policy, brands, models/types, scenes, personal, Help.                                                                                 |
 | `/:orgSlug/:brandSlug/{workspace,overview}/**`                         | Brand                   | Canvas; task detail may also register an overlay   | Dashboard, Inbox views, Activity, Tasks/detail, and the separate Overview Activities route.                                                                                          |
 | `/:orgSlug/:brandSlug/messages`                                        | Brand                   | Canvas                                             | Full social messaging surface.                                                                                                                                                       |
 | `/:orgSlug/:brandSlug/research/**`                                     | Brand                   | Canvas                                             | Discovery, Socials, Ads, Google, Meta, Following, and platform routes.                                                                                                               |
@@ -481,22 +480,22 @@ The app rail is discovery for nine primary modules, not the inventory.
 | `/:orgSlug/:brandSlug/analytics/**`                                    | Brand                   | Canvas                                             | Posts, Brands/detail/platform, Insights, Hooks, Performance Lab, Trends/detail/platform, Trend Turnover, Streaks.                                                                    |
 | `/:orgSlug/:brandSlug/workflows/**`                                    | Brand                   | Canvas or focused editor                           | New/detail, Templates, Executions/detail. Workflows is not an app-switcher module.                                                                                                   |
 | `/:orgSlug/:brandSlug/automate/**`                                | Brand                   | Canvas                                             | Agent detail, overview, new, analytics, autopilot, configuration, hire, orchestrator, runs, Skills, content runs, campaigns/detail/new, outreach campaigns/detail/new, library/type. |
-| `/:orgSlug/:brandSlug/settings/**`                                     | Brand                   | Canvas                                             | Voice, harness, interview, publishing, and agent defaults.                                                                                                                           |
 | `/admin/**`                                                            | Platform-admin          | Canvas                                             | Agent, overview/analytics, content, automation, configuration, fleet, library, organization, administration, folders, image/video detail.                                            |
 
 Special inventory rules:
 
 - Calendar, Workflows, Moodboard, Automate Skills, Studio Turbo/Clips/Fastlane,
-  both overview dashboards, settings, and admin routes are mandatory despite not
+  both overview dashboards, and admin routes are mandatory despite not
   being primary switcher entries.
 - Notifications are a shell service/accessible live-region and may use a trusted
   overlay. They are not a protected route and do not add a route denominator.
 - The former Community/Desktop terminal dock is not a destination and is not
   registered. The frame and the conversation inspector are shared across
   deployment modes.
-- `/:orgSlug/~/workspace/*` and
-  `/:orgSlug/~/settings/organization/*` remain intentional 404 hard cuts. The
-  shell must not resurrect or redirect those families.
+- `/:orgSlug/~/workspace/*` and every personal, organization and brand
+  `/settings/*` route are intentional 404 hard cuts. Settings open in the
+  Settings window over the current page. The shell must not resurrect or
+  redirect those families.
 
 ## Approval And Immutable Version-Pin Semantics
 

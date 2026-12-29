@@ -1,5 +1,14 @@
+import {
+  type IntegrationPlatform,
+  IntegrationStatus,
+} from '@genfeedai/contracts';
 import { redactSensitiveValue } from '@genfeedai/helpers/security/redact-sensitive-value.helper';
-import { type IntegrationEvent, REDIS_EVENTS } from './constants';
+import {
+  INTEGRATION_EVENTS,
+  type IntegrationEvent,
+  isIntegrationEvent,
+  REDIS_EVENTS,
+} from './constants';
 import type { BotManager, OrgIntegration } from './types';
 
 export interface BotManagerLogger {
@@ -9,6 +18,13 @@ export interface BotManagerLogger {
   warn(message: string, context?: unknown): void;
 }
 
+export interface BotManagerEventSource {
+  subscribe(
+    channel: string,
+    handler: (data: unknown) => void,
+  ): Promise<unknown>;
+}
+
 /**
  * Abstract base class for platform bot managers
  */
@@ -16,6 +32,10 @@ export abstract class BaseBotManager<TBotInstance = unknown>
   implements BotManager
 {
   protected readonly bots = new Map<string, TBotInstance>();
+  private integrationEventsSubscribed = false;
+
+  /** Platform name as it reads in log lines. */
+  protected abstract readonly platformName: string;
 
   protected constructor(protected readonly logger: BotManagerLogger) {}
 
@@ -163,10 +183,85 @@ export abstract class BaseBotManager<TBotInstance = unknown>
     return redactSensitiveValue(safeError) as Record<string, unknown>;
   }
 
-  protected abstract fetchAndAddIntegration(
+  /** Hot-reload: follow this platform's integration changes, once. */
+  protected async subscribeToIntegrationEvents(
+    source: BotManagerEventSource,
+    platform: IntegrationPlatform,
+  ): Promise<void> {
+    if (this.integrationEventsSubscribed) {
+      return;
+    }
+
+    for (const event of INTEGRATION_EVENTS) {
+      await source.subscribe(event, (data: unknown) => {
+        if (!isIntegrationEvent(data) || data.platform !== platform) {
+          return;
+        }
+        this.handleRedisEvent(event, data).catch((err) =>
+          this.logger.error(
+            'Failed to handle Redis integration event',
+            this.sanitizeErrorForLog(err),
+          ),
+        );
+      });
+    }
+
+    this.integrationEventsSubscribed = true;
+    this.logger.log(
+      `Subscribed to ${this.platformName} integration Redis events`,
+    );
+  }
+
+  protected async fetchAndAddIntegration(integrationId: string): Promise<void> {
+    try {
+      const integration = await this.loadUsableIntegration(integrationId);
+      if (integration?.status === IntegrationStatus.ACTIVE) {
+        await this.addIntegration(integration);
+      }
+    } catch (error) {
+      this.logger.error(
+        `Failed to fetch and add integration ${integrationId}:`,
+        this.sanitizeErrorForLog(error),
+      );
+    }
+  }
+
+  protected async fetchAndUpdateIntegration(
     integrationId: string,
-  ): Promise<void>;
-  protected abstract fetchAndUpdateIntegration(
+  ): Promise<void> {
+    try {
+      const integration = await this.loadUsableIntegration(integrationId);
+      if (!integration) {
+        return;
+      }
+      // Startup only loads active integrations, but this lookup returns any
+      // status, so pausing one has to stop its bot here.
+      if (integration.status === IntegrationStatus.ACTIVE) {
+        await this.updateIntegration(integration);
+      } else {
+        await this.removeIntegration(integrationId);
+      }
+    } catch (error) {
+      this.logger.error(
+        `Failed to fetch and update integration ${integrationId}:`,
+        this.sanitizeErrorForLog(error),
+      );
+    }
+  }
+
+  private async loadUsableIntegration(
     integrationId: string,
-  ): Promise<void>;
+  ): Promise<OrgIntegration | null> {
+    const integration = await this.loadIntegration(integrationId);
+    if (!integration) {
+      this.logger.warn(
+        `Unable to normalize ${this.platformName} integration payload: ${integrationId}`,
+      );
+    }
+    return integration;
+  }
+
+  protected abstract loadIntegration(
+    integrationId: string,
+  ): Promise<OrgIntegration | null>;
 }

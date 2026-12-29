@@ -15,7 +15,6 @@ import {
   getActiveAppId,
 } from '@/components/shell/app-rail/app-rail.active-app';
 import {
-  hasAppsBeyondDashboard,
   resolveAvailableRailApps,
   resolveOrganizationApps,
 } from '@/components/shell/app-rail/app-rail.availability';
@@ -33,7 +32,7 @@ const APP_PATH_ROOTS: readonly AppRailPathRoots[] = ROUTE_MANIFEST_APPS.map(
 );
 
 function useOrganizationModuleView() {
-  const { settings, settingsLoading } = useBrand();
+  const { isBrandScopeResolved, settings, settingsLoading } = useBrand();
   const { flags: platformFlags } = useFeatureFlagContext();
   const modulePreferences = resolveOrganizationModulePreferences(
     settingsLoading ? null : settings,
@@ -59,31 +58,14 @@ function useOrganizationModuleView() {
   );
 
   return {
+    // Settings are read per organization, so they cannot be known, and are not
+    // loading yet either, until the brand list says which organization it is.
+    areSettingsPending: settingsLoading || !isBrandScopeResolved,
     moduleAccess,
     modulePreferences,
     platformFlags,
     settingsLoading,
   };
-}
-
-/**
- * Whether the organization has an app beyond the core set (Workspace, Trends,
- * Library, Publishing, Analytics, Agent). The Apps link and the Modules settings page
- * show only then. It ignores what the member installed: the Apps page is where
- * they install. False while organization settings load.
- */
-export function useHasAppsBeyondDashboard(): boolean {
-  const { moduleAccess, modulePreferences, platformFlags } =
-    useOrganizationModuleView();
-  return useMemo(
-    () =>
-      hasAppsBeyondDashboard({
-        flags: platformFlags,
-        moduleAccess,
-        modulePreferences,
-      }),
-    [moduleAccess, modulePreferences, platformFlags],
-  );
 }
 
 /**
@@ -93,10 +75,13 @@ export function useHasAppsBeyondDashboard(): boolean {
  * launcher app is absent while organization settings load, so no link flashes
  * before it is known to lead somewhere.
  */
-function useOrganizationAppIds(): ReadonlySet<string> {
-  const { moduleAccess, modulePreferences, platformFlags } =
+export function useOrganizationAppAvailability(): {
+  readonly appIds: ReadonlySet<string>;
+  readonly isPending: boolean;
+} {
+  const { areSettingsPending, moduleAccess, modulePreferences, platformFlags } =
     useOrganizationModuleView();
-  return useMemo(
+  const appIds = useMemo(
     () =>
       new Set(
         resolveOrganizationApps({
@@ -107,11 +92,13 @@ function useOrganizationAppIds(): ReadonlySet<string> {
       ),
     [moduleAccess, modulePreferences, platformFlags],
   );
+
+  return { appIds, isPending: areSettingsPending };
 }
 
-/** Whether the organization offers one app; see `useOrganizationAppIds`. */
+/** Whether the organization offers one app; see `useOrganizationAppAvailability`. */
 export function useIsAppAvailable(appId: string): boolean {
-  return useOrganizationAppIds().has(appId);
+  return useOrganizationAppAvailability().appIds.has(appId);
 }
 
 /**
@@ -121,7 +108,7 @@ export function useIsAppAvailable(appId: string): boolean {
  * not known where they render.
  */
 export function useIsHrefAvailable(): (href: string) => boolean {
-  const appIds = useOrganizationAppIds();
+  const { appIds } = useOrganizationAppAvailability();
   return useCallback(
     (href: string) => {
       // A scoped path (`/acme/brand/agent`) names its app directly; a
@@ -143,10 +130,19 @@ export function useIsHrefAvailable(): (href: string) => boolean {
  * `isReady` is false while organization settings or installs are still
  * loading; `moduleAccess` is null in that window, which keeps launcher apps
  * hidden instead of guessing.
+ *
+ * `possibleApps` is `apps` plus every app that may still join once those reads
+ * end, so a list can hold its place. Never link to one that is not in `apps`.
+ * A failed read ends the wait, and the two lists are the same from then on.
  */
 export function useAvailableRailApps() {
-  const { moduleAccess, modulePreferences, platformFlags, settingsLoading } =
-    useOrganizationModuleView();
+  const {
+    areSettingsPending,
+    moduleAccess,
+    modulePreferences,
+    platformFlags,
+    settingsLoading,
+  } = useOrganizationModuleView();
   const installedApps = useInstalledApps();
   const installedAppIds =
     installedApps.status === 'ready'
@@ -162,12 +158,36 @@ export function useAvailableRailApps() {
       }),
     [installedAppIds, moduleAccess, modulePreferences, platformFlags],
   );
+  const areInstallsPending = installedApps.status === 'loading';
+  const possibleApps = useMemo(
+    () =>
+      areSettingsPending || areInstallsPending
+        ? resolveAvailableRailApps({
+            flags: platformFlags,
+            installedAppIds: areInstallsPending ? undefined : installedAppIds,
+            moduleAccess: areSettingsPending ? undefined : moduleAccess,
+            modulePreferences: areSettingsPending
+              ? undefined
+              : modulePreferences,
+          })
+        : apps,
+    [
+      apps,
+      areInstallsPending,
+      areSettingsPending,
+      installedAppIds,
+      moduleAccess,
+      modulePreferences,
+      platformFlags,
+    ],
+  );
 
   return {
     apps,
     installedAppIds,
-    isReady: !settingsLoading && installedApps.status !== 'loading',
+    isReady: !settingsLoading && !areInstallsPending,
     moduleAccess,
     modulePreferences,
+    possibleApps,
   };
 }

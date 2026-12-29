@@ -5,7 +5,7 @@ import type { OutreachCampaign } from '@services/automation/outreach-campaigns.s
 /**
  * The sequence's own known facts for the record detail fact line (#5483).
  * The KPI strip already covers the numeric target stats, so this line covers
- * the lifecycle facts it doesn't: platform, type, status and dates.
+ * the lifecycle facts it doesn't: status, platform, type and dates.
  * `platformLabel`/`statusLabel` are resolved by the caller through
  * `common.outreachCampaign`.
  */
@@ -15,9 +15,9 @@ export function buildOutreachCampaignFacts(
   statusLabel: string,
 ): RecordFact[] {
   return [
+    { id: 'status', label: 'Status', value: statusLabel },
     { id: 'platform', label: 'Platform', value: platformLabel },
     { id: 'type', label: 'Type', value: campaign.campaignType },
-    { id: 'status', label: 'Status', value: statusLabel },
     {
       id: 'startedAt',
       label: 'Started',

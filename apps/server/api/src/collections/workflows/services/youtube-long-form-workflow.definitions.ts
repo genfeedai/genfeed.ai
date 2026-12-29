@@ -3,7 +3,6 @@ import {
   YOUTUBE_LONG_FORM_ACTION_IDS,
   YOUTUBE_LONG_FORM_OUTPUT_TYPES,
   YOUTUBE_LONG_FORM_WORKFLOW_ID,
-  YOUTUBE_SOURCE_LIBRARY_WORKFLOW_ID,
 } from '@api/collections/workflows/services/youtube-long-form-workflow.constants';
 import type { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { SystemWorkflowRetention } from '@api/collections/workflows/workflow-execution-retention.contract';
@@ -15,7 +14,7 @@ export function registerYoutubeLongFormWorkflowDefinitions(
   runner.registerWorkflow({
     canonicalId: YOUTUBE_LONG_FORM_WORKFLOW_ID,
     changeSummary:
-      'Resolve YouTube once, keep processing media ephemeral, transform the transcript, and persist only authenticated account output.',
+      'Read one uploaded video instead of downloading a pasted YouTube link.',
     definition: {
       edges: [
         {
@@ -38,20 +37,6 @@ export function registerYoutubeLongFormWorkflowDefinitions(
           targetHandle: 'storageKey',
         },
         {
-          id: 'source-to-register',
-          source: 'extract-audio',
-          sourceHandle: 'sourceStorageKey',
-          target: 'register-source',
-          targetHandle: 'storageKey',
-        },
-        {
-          id: 'source-metadata-to-register',
-          source: 'extract-audio',
-          sourceHandle: 'sourceArtifactMetadata',
-          target: 'register-source',
-          targetHandle: 'metadata',
-        },
-        {
           id: 'extraction-to-transcription',
           source: 'extract-audio',
           target: 'transcribe-audio',
@@ -62,12 +47,6 @@ export function registerYoutubeLongFormWorkflowDefinitions(
           source: 'register-audio',
           target: 'transcribe-audio',
           targetHandle: 'audioArtifact',
-        },
-        {
-          id: 'source-registration-to-transcription',
-          source: 'register-source',
-          target: 'transcribe-audio',
-          targetHandle: 'sourceArtifact',
         },
         {
           id: 'transform-to-persist',
@@ -81,20 +60,14 @@ export function registerYoutubeLongFormWorkflowDefinitions(
           target: 'persist-output',
           targetHandle: 'audioArtifact',
         },
-        {
-          id: 'source-registration-to-persist',
-          source: 'register-source',
-          target: 'persist-output',
-          targetHandle: 'sourceArtifact',
-        },
       ],
       inputVariables: [
         {
-          description: 'Public YouTube video URL with spoken audio.',
-          key: 'youtubeUrl',
-          label: 'YouTube URL',
+          description: 'Token of an uploaded video with spoken audio.',
+          key: 'uploadToken',
+          label: 'Uploaded video',
           required: true,
-          type: 'url',
+          type: 'string',
         },
         {
           defaultValue: 'article',
@@ -114,14 +87,6 @@ export function registerYoutubeLongFormWorkflowDefinitions(
           validation: { options: ['account', 'preview'] },
         },
         {
-          defaultValue: 'ttl',
-          key: 'retentionPolicy',
-          label: 'Source retention policy',
-          required: true,
-          type: 'string',
-          validation: { options: ['terminal', 'ttl'] },
-        },
-        {
           key: 'brandId',
           label: 'Brand ID',
           required: false,
@@ -132,14 +97,14 @@ export function registerYoutubeLongFormWorkflowDefinitions(
         actionNode(
           'resolve-source',
           YOUTUBE_LONG_FORM_ACTION_IDS.RESOLVE_SOURCE,
-          'Resolve YouTube source',
-          ['youtubeUrl'],
+          'Read uploaded video',
+          ['uploadToken'],
           0,
         ),
         actionNode(
           'extract-audio',
           YOUTUBE_LONG_FORM_ACTION_IDS.EXTRACT_AUDIO,
-          'Extract YouTube audio',
+          'Extract audio',
           [],
           280,
         ),
@@ -156,17 +121,9 @@ export function registerYoutubeLongFormWorkflowDefinitions(
           },
         ),
         actionNode(
-          'register-source',
-          WORKFLOW_ARTIFACT_ACTION_IDS.REGISTER,
-          'Register temporary source video',
-          ['retentionPolicy'],
-          560,
-          { kind: 'source-video', producerNodeId: 'extract-audio' },
-        ),
-        actionNode(
           'transcribe-audio',
           YOUTUBE_LONG_FORM_ACTION_IDS.TRANSCRIBE_AUDIO,
-          'Transcribe YouTube audio',
+          'Transcribe audio',
           [],
           840,
         ),
@@ -187,73 +144,11 @@ export function registerYoutubeLongFormWorkflowDefinitions(
       ],
     },
     description:
-      'Transforms one public YouTube video into a preview or tenant-owned long-form text output.',
-    label: 'YouTube to Long-form Text',
+      'Transforms one uploaded video into a preview or tenant-owned long-form text output.',
+    label: 'Video to Long-form Text',
     resultNodeId: 'persist-output',
     retention: SystemWorkflowRetention.KEPT,
-    version: 2,
-  });
-
-  runner.registerWorkflow({
-    canonicalId: YOUTUBE_SOURCE_LIBRARY_WORKFLOW_ID,
-    changeSummary:
-      'Promote one explicitly selected YouTube source into the authenticated tenant Library.',
-    definition: {
-      edges: [
-        {
-          id: 'plan-to-promotion',
-          source: 'plan-source-asset',
-          sourceHandle: 'ingredientId',
-          target: 'promote-artifact',
-          targetHandle: 'targetId',
-        },
-        {
-          id: 'promotion-to-asset',
-          source: 'promote-artifact',
-          sourceHandle: 'targetId',
-          target: 'create-source-asset',
-          targetHandle: 'ingredientId',
-        },
-      ],
-      inputVariables: [
-        {
-          key: 'artifactId',
-          label: 'Source artifact ID',
-          required: true,
-          type: 'string',
-        },
-      ],
-      nodes: [
-        actionNode(
-          'plan-source-asset',
-          YOUTUBE_LONG_FORM_ACTION_IDS.PLAN_SOURCE_LIBRARY_ASSET,
-          'Plan source Library asset',
-          ['artifactId'],
-          0,
-        ),
-        actionNode(
-          'promote-artifact',
-          WORKFLOW_ARTIFACT_ACTION_IDS.PROMOTE,
-          'Retain source artifact',
-          ['artifactId'],
-          280,
-          { targetType: 'ingredient' },
-        ),
-        actionNode(
-          'create-source-asset',
-          YOUTUBE_LONG_FORM_ACTION_IDS.CREATE_SOURCE_LIBRARY_ASSET,
-          'Create source Library asset',
-          ['artifactId'],
-          560,
-        ),
-      ],
-    },
-    description:
-      'Promotes one retained YouTube source from a completed long-form execution into the tenant Library.',
-    label: 'YouTube Source to Library',
-    resultNodeId: 'create-source-asset',
-    retention: SystemWorkflowRetention.KEPT,
-    version: 1,
+    version: 3,
   });
 }
 

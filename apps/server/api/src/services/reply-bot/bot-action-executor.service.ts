@@ -1,13 +1,22 @@
+import { upsertComment } from '@api/collections/social-inbox/services/comments/upsert-comment';
 import { resolveOptionalProvider } from '@api/helpers/utils/module-ref/resolve-optional-provider.util';
+import { assertSenderPublishesBrand } from '@api/publish-approvals/publish-approval-authorization';
 import { assertYoutubeMemberApproval } from '@api/publish-approvals/youtube-member-approval';
+import { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
 import { InstagramService } from '@api/services/integrations/instagram/services/instagram.service';
 import { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
+import { observeXRequest } from '@api/services/integrations/twitter/utils/twitter-credit.util';
 import { YoutubeService } from '@api/services/integrations/youtube/services/youtube.service';
 import {
   normalizeReplyBotPlatform,
   unsupportedReplyBotPlatformMessage,
 } from '@api/services/reply-bot/reply-bot-platform.util';
-import { ReplyBotPlatform } from '@genfeedai/contracts';
+import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import {
+  ReplyBotPlatform,
+  SocialMessageDirection,
+  SocialMessageOrigin,
+} from '@genfeedai/contracts';
 import type {
   IReplyBotContentData,
   IReplyBotCredentialData,
@@ -19,11 +28,18 @@ import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
-import { Injectable, Optional } from '@nestjs/common';
+import { ForbiddenException, Injectable, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { TwitterApi } from 'twitter-api-v2';
 
 const LEADING_AT_SIGN_PATTERN = /^@/;
+
+/** Who a reply or direct message goes out for, and from which brand. */
+export interface ReplyBotSender {
+  actorUserId: string | null | undefined;
+  brandId: string | null | undefined;
+  organizationId: string;
+}
 
 @Traced()
 @Injectable()
@@ -34,9 +50,11 @@ export class BotActionExecutorService {
     private readonly configService: ConfigService,
     private readonly loggerService: LoggerService,
     private readonly instagramService: InstagramService,
+    private readonly prisma: PrismaService,
     @Optional() private readonly youtubeService: YoutubeService | undefined,
     @Optional() private readonly twitterService: TwitterService | undefined,
     @Optional() private readonly moduleRef?: ModuleRef,
+    @Optional() private readonly creditAlerts?: ProviderCreditReporter,
   ) {}
 
   /**
@@ -105,19 +123,28 @@ export class BotActionExecutorService {
     const cleanText = cleanYouTubeLinksInText(text);
     const client = this.createTwitterClient(credential);
     if (options?.inReplyToTweetId) {
-      const result = await client.v2.tweet(cleanText, {
-        reply: { in_reply_to_tweet_id: options.inReplyToTweetId },
-      });
+      const result = await observeXRequest(
+        this.creditAlerts,
+        client.v2.tweet(cleanText, {
+          reply: { in_reply_to_tweet_id: options.inReplyToTweetId },
+        }),
+      );
       return result.data.id;
     }
     if (options?.quoteTweetId) {
-      const result = await client.v2.tweet(cleanText, {
-        quote_tweet_id: options.quoteTweetId,
-      });
+      const result = await observeXRequest(
+        this.creditAlerts,
+        client.v2.tweet(cleanText, {
+          quote_tweet_id: options.quoteTweetId,
+        }),
+      );
       return result.data.id;
     }
 
-    const result = await client.v2.tweet(cleanText);
+    const result = await observeXRequest(
+      this.creditAlerts,
+      client.v2.tweet(cleanText),
+    );
     return result.data.id;
   }
 
@@ -159,8 +186,11 @@ export class BotActionExecutorService {
 
     try {
       const client = this.createTwitterClient(credential);
-      const me = await client.v2.me();
-      await client.v2.retweet(me.data.id, tweetId);
+      const me = await observeXRequest(this.creditAlerts, client.v2.me());
+      await observeXRequest(
+        this.creditAlerts,
+        client.v2.retweet(me.data.id, tweetId),
+      );
 
       this.loggerService.log(`${url} success`, {
         platform: ReplyBotPlatform.TWITTER,
@@ -217,9 +247,33 @@ export class BotActionExecutorService {
   }
 
   /**
-   * Post a reply routed by platform
+   * Post a reply routed by platform, for a sender who may publish to the brand
    */
-  postReply(
+  async postReply(
+    credential: IReplyBotCredentialData,
+    targetContent: IReplyBotContentData,
+    replyText: string,
+    sender: ReplyBotSender,
+  ): Promise<IReplyBotReplyResult> {
+    const refusal = await this.readSendRefusal(sender);
+    if (refusal) return { error: refusal, success: false };
+    const result = await this.publishReply(
+      credential,
+      targetContent,
+      replyText,
+    );
+    if (!result.success || !result.contentId) return result;
+    const socialMessageId = await this.recordReplyComment(
+      credential,
+      targetContent,
+      replyText,
+      sender,
+      { contentId: result.contentId, contentUrl: result.contentUrl },
+    );
+    return { ...result, ...(socialMessageId ? { socialMessageId } : {}) };
+  }
+
+  private async publishReply(
     credential: IReplyBotCredentialData,
     targetContent: IReplyBotContentData,
     replyText: string,
@@ -239,22 +293,75 @@ export class BotActionExecutorService {
           replyText,
         );
       default:
-        return Promise.resolve({
+        return {
           error: unsupportedReplyBotPlatformMessage(platformInput),
           success: false,
-        });
+        };
     }
   }
 
   /**
-   * Send a DM routed by platform
+   * Keeps a sent reply as the brand's comment. The reply is already public, so
+   * a failure here is logged, never returned: a caller would send it again.
    */
-  sendDm(
+  private async recordReplyComment(
+    credential: IReplyBotCredentialData,
+    targetContent: IReplyBotContentData,
+    replyText: string,
+    sender: ReplyBotSender,
+    reply: { contentId: string; contentUrl?: string },
+  ): Promise<string | undefined> {
+    const brandId = sender.brandId ?? credential.brandId;
+    if (!brandId) return undefined;
+    const platform = credential.platform ?? ReplyBotPlatform.TWITTER;
+    const postExternalId =
+      targetContent.rootContentId ?? targetContent.parentContentId;
+    try {
+      const comment = await upsertComment(this.prisma, {
+        body: replyText,
+        brandId,
+        // On X a thread is named after its post, elsewhere after its first comment.
+        ...(normalizeReplyBotPlatform(platform) === ReplyBotPlatform.TWITTER
+          ? { conversationExternalId: postExternalId }
+          : { postExternalId }),
+        credentialId: credential.id,
+        direction: SocialMessageDirection.OUTBOUND,
+        externalMessageId: reply.contentId,
+        externalParentMessageId: targetContent.id,
+        organizationId: sender.organizationId,
+        origin: SocialMessageOrigin.REPLY_BOT,
+        platform,
+        publishedAt: new Date(),
+        sender: {
+          externalId: credential.externalId,
+          handle: credential.username,
+        },
+        sourceUrl: reply.contentUrl,
+        userId: sender.actorUserId,
+      });
+      return comment?.id;
+    } catch (error: unknown) {
+      this.loggerService.error('Sent reply was not stored as a comment', {
+        contentId: reply.contentId,
+        error: error instanceof Error ? error.message : String(error),
+        organizationId: sender.organizationId,
+      });
+      return undefined;
+    }
+  }
+
+  /**
+   * Send a DM routed by platform, for a sender who may publish to the brand
+   */
+  async sendDm(
     credential: IReplyBotCredentialData,
     recipientUserId: string,
     message: string,
+    sender: ReplyBotSender,
     commentId?: string,
   ): Promise<IReplyBotDmResult> {
+    const refusal = await this.readSendRefusal(sender);
+    if (refusal) return { error: refusal, success: false };
     const platformInput = credential.platform ?? ReplyBotPlatform.TWITTER;
     const platform = normalizeReplyBotPlatform(platformInput);
 
@@ -269,10 +376,22 @@ export class BotActionExecutorService {
           commentId,
         );
       default:
-        return Promise.resolve({
+        return {
           error: unsupportedReplyBotPlatformMessage(platformInput),
           success: false,
-        });
+        };
+    }
+  }
+
+  private async readSendRefusal(
+    sender: ReplyBotSender,
+  ): Promise<string | undefined> {
+    try {
+      await assertSenderPublishesBrand(this.prisma, sender);
+      return undefined;
+    } catch (error: unknown) {
+      if (!(error instanceof ForbiddenException)) throw error;
+      return error.message;
     }
   }
 
@@ -456,9 +575,12 @@ export class BotActionExecutorService {
     try {
       const client = this.createTwitterClient(credential);
 
-      await client.v2.sendDmToParticipant(recipientUserId, {
-        text: cleanYouTubeLinksInText(message),
-      });
+      await observeXRequest(
+        this.creditAlerts,
+        client.v2.sendDmToParticipant(recipientUserId, {
+          text: cleanYouTubeLinksInText(message),
+        }),
+      );
 
       this.loggerService.log(`${url} success`, {
         messageLength: message.length,
@@ -562,7 +684,10 @@ export class BotActionExecutorService {
     try {
       const client = this.createTwitterClient(credential);
       const cleanUsername = username.replace(LEADING_AT_SIGN_PATTERN, '');
-      const result = await client.v2.userByUsername(cleanUsername);
+      const result = await observeXRequest(
+        this.creditAlerts,
+        client.v2.userByUsername(cleanUsername),
+      );
 
       if (!result.data?.id) {
         this.loggerService.warn(`${url} user not found`, {

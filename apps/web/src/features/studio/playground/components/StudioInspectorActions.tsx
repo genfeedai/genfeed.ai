@@ -15,9 +15,9 @@ import {
   GitBranch,
   ImagePlus,
   MessageSquare,
+  Repeat2,
   Scissors,
   Send,
-  Sparkles,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -48,6 +48,7 @@ export default function StudioInspectorActions({
   parentJob,
   transformActions,
 }: StudioInspectorActionsProps): ReactElement {
+  const untitledLabel = useTranslations('ui.assetLabel')('untitled');
   const translate = useTranslations('pages.studioPlayground');
   const availabilityId = useId();
   const translateAction = useTranslations(
@@ -130,7 +131,7 @@ export default function StudioInspectorActions({
     >
       <Button
         className="w-full"
-        icon={<Sparkles className="size-3.5" />}
+        icon={<Repeat2 className="size-3.5" />}
         label={translateAction('generateAgain')}
         onClick={() => onVary(continuationJob)}
         size={ButtonSize.SM}
@@ -193,7 +194,7 @@ export default function StudioInspectorActions({
         job.type === 'avatar') ? (
         <Button
           ariaLabel={translate('useAsReferenceAria', {
-            prompt: studioAssetAccessibleLabel(job),
+            prompt: studioAssetAccessibleLabel(job, untitledLabel),
             type: label.toLowerCase(),
           })}
           className="w-full"

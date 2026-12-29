@@ -45,6 +45,7 @@ const AGENT_PROMPTS = [
       GENFEED_CONTENT_AGENT_APPS_MAP,
       '## Generation Prompt Quality',
       'A video from chat starts as a draft:',
+      'plan the video as several clips or offer that length, and never shorten it without saying so.',
       '## Recurring Automation Flow',
       '## Workflow Creation Flow',
       '## Livestream Bot Flow',
@@ -129,6 +130,15 @@ describe('GENFEED_AGENT_IDENTITY', () => {
     for (const text of ['cloud', 'credit', 'billing', 'payment', '{{date}}']) {
       expect(block).not.toContain(text);
     }
+  });
+});
+
+describe('AGENT_ORCHESTRATOR_SYSTEM_PROMPT usage wording', () => {
+  it('keeps credit numbers out of chat and points to the usage page', () => {
+    expect(AGENT_ORCHESTRATOR_SYSTEM_PROMPT).toContain(
+      'Never state a credit balance, a credit total or what an item costs in credits',
+    );
+    expect(AGENT_ORCHESTRATOR_SYSTEM_PROMPT).toContain('Settings > Usage');
   });
 });
 

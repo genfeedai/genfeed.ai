@@ -30,6 +30,7 @@ const CATALOGS = {
   ads: createModalCatalog(() => import('./page-scopes/ads')),
   agent: createModalCatalog(() => import('./page-scopes/agent')),
   analytics: createModalCatalog(() => import('./page-scopes/analytics')),
+  apps: createModalCatalog(() => import('./page-scopes/apps')),
   'asset-modal': createModalCatalog(() => import('./page-scopes/asset-modal')),
   automation: createModalCatalog(() => import('./page-scopes/automation')),
   'brand-settings': createModalCatalog(
@@ -114,6 +115,69 @@ export function AppAssetCatalogBoundary({ children }: LayoutProps) {
     <AppGlobalModalIntlBoundary kind="gallery">
       {children}
     </AppGlobalModalIntlBoundary>
+  );
+}
+
+/**
+ * The publishing catalog for a post shown outside Publishing, such as an
+ * agent result over its conversation. Loads only when it mounts.
+ */
+export function AppPublishingCatalogBoundary({ children }: LayoutProps) {
+  const Catalog = CATALOGS.publishing;
+  return (
+    <Suspense fallback={null}>
+      <Catalog>{children}</Catalog>
+    </Suspense>
+  );
+}
+
+/** The automation catalog for runs shown outside Automation, likewise. */
+export function AppAutomationCatalogBoundary({ children }: LayoutProps) {
+  const Catalog = CATALOGS.automation;
+  return (
+    <Suspense fallback={null}>
+      <Catalog>{children}</Catalog>
+    </Suspense>
+  );
+}
+
+/** The library catalog for references shown outside the Library, likewise. */
+export function AppLibraryCatalogBoundary({ children }: LayoutProps) {
+  const Catalog = CATALOGS.library;
+  return (
+    <Suspense fallback={null}>
+      <Catalog>{children}</Catalog>
+    </Suspense>
+  );
+}
+
+/** The studio catalog for storyboards shown outside Studio, likewise. */
+export function AppStudioCatalogBoundary({ children }: LayoutProps) {
+  const Catalog = CATALOGS.studio;
+  return (
+    <Suspense fallback={null}>
+      <Catalog>{children}</Catalog>
+    </Suspense>
+  );
+}
+
+/** The analytics catalog for numbers shown outside Analytics, likewise. */
+export function AppAnalyticsCatalogBoundary({ children }: LayoutProps) {
+  const Catalog = CATALOGS.analytics;
+  return (
+    <Suspense fallback={null}>
+      <Catalog>{children}</Catalog>
+    </Suspense>
+  );
+}
+
+/** The discovery catalog for trends shown outside Discovery, likewise. */
+export function AppDiscoveryCatalogBoundary({ children }: LayoutProps) {
+  const Catalog = CATALOGS.discovery;
+  return (
+    <Suspense fallback={null}>
+      <Catalog>{children}</Catalog>
+    </Suspense>
   );
 }
 

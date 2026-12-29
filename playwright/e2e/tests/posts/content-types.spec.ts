@@ -54,9 +54,12 @@ test.describe('Posts — Content Types', () => {
     await authenticatedPage.goto(APP_ROUTES.PUBLISHING.APPROVALS);
 
     await expect(authenticatedPage).toHaveURL(/publishing\/approvals/);
-    // Review queue should display batch/review UI
+    // The first waiting draft opens in full, with its decision under it.
     await expect(
-      authenticatedPage.getByText(/review|queue|batch|approve/i).first(),
+      authenticatedPage.getByText('Turn the winning clip into a reviewable'),
+    ).toBeVisible();
+    await expect(
+      authenticatedPage.getByRole('button', { exact: true, name: 'Approve' }),
     ).toBeVisible();
     await assertNoErrorBoundaryFallback(
       authenticatedPage,

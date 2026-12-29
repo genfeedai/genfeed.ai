@@ -1,3 +1,4 @@
+import { LABEL_LOCK_PROCESS_TIMEOUT_MS } from '@genfeedai/contracts/constants';
 import type { AxiosResponse } from 'axios';
 import { firstValueFrom, type Observable } from 'rxjs';
 
@@ -31,6 +32,8 @@ export const FILES_REQUEST_TIMEOUT_MS = {
   HEAVY_PROCESSING: 5 * 60_000,
   /** Uploading media bytes. */
   UPLOAD: 5 * 60_000,
+  /** One label-lock run, plus the clip download, the upload and a run queued ahead of it. */
+  LABEL_COMPOSITE: LABEL_LOCK_PROCESS_TIMEOUT_MS + 10 * 60_000,
 } as const;
 
 export const FILES_REQUEST_MAX_RETRIES = 2;

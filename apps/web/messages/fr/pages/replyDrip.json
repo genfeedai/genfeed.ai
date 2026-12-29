@@ -11,7 +11,12 @@
   "perHour": "Par heure",
   "perDay": "Par jour",
   "gapS": "Intervalle (s)",
-  "rosterSummary": "{count, plural, one {# conversation ouverte {scope}{platform} sera inscrite.} other {# conversations ouvertes {scope}{platform} seront inscrites.}}",
+  "rosterSummary": "{count, plural, one {# conversation {platform} admissible {scope}.} other {# conversations {platform} admissibles {scope}.}}",
+  "cappedRoster": "{count} sur {total} conversations {platform} admissibles {scope}. Seules les {count} conversations dont l’activité est la plus récente seront incluses.",
+  "checking": "Vérification des conversations admissibles…",
+  "confirmTitle": "Créer « {name} » ?",
+  "deliveryNote": "Aucun envoi avant le démarrage de la séquence. Les autorisations, les délais et les restrictions de la plateforme peuvent empêcher la livraison.",
+  "audienceChanged": "L’audience a changé. Aucun brouillon créé. Vérifiez la nouvelle audience et confirmez à nouveau.",
   "createDrip": "Créer la séquence",
   "replyDrips": "Séquences de réponses",
   "noReplyDripsYetSync": "Aucune séquence de réponses pour le moment. Synchronisez les messages pour que les conversations ouvertes puissent être inscrites, puis créez-en une ci-dessus.",
@@ -25,5 +30,19 @@
   "scopeOrganization": "dans toute l’organisation",
   "scopeBrand": "sur cette marque",
   "publicReply": "Réponse publique",
-  "directMessage": "Message privé"
+  "directMessage": "Message privé",
+  "status": {
+    "cancelled": "Annulée",
+    "completed": "Terminée",
+    "draft": "Brouillon",
+    "failed": "Échouée",
+    "paused": "En pause",
+    "running": "En cours"
+  },
+  "transition": {
+    "cancel": "Annuler",
+    "pause": "Mettre en pause",
+    "resume": "Reprendre",
+    "start": "Démarrer"
+  }
 }

@@ -4,6 +4,11 @@ import {
   type ServerCredentialStore,
 } from '@api/server.dependencies';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
+import { createChannelDisconnectedActivity } from '@api/services/activity-recording/channel-disconnected-activity.util';
+import {
+  downloadPublisherAttachment,
+  type PublisherAttachment,
+} from '@api/services/integrations/_shared/publisher-media-download.util';
 import {
   BlueskyOAuthService,
   type BlueskySessionBinding,
@@ -23,20 +28,14 @@ import type { ProviderVerificationPage } from '@api/services/integrations/publis
 import type { PublishContext } from '@api/services/integrations/publishers/interfaces/publisher.interface';
 import { PROVIDER_VERIFICATION_REQUEST_TIMEOUT_MS } from '@api/services/integrations/publishers/publisher-verification.util';
 import { parseBlueskyVerificationPage } from '@api/services/integrations/publishers/publisher-verification-pages.util';
-import type { AlertEmailNotificationPayload } from '@api/services/notifications/workflow-notifications/workflow-notification.constants';
 import { createSafeWebhookHttpsAgent } from '@api/shared/utils/webhook-validator/webhook-validator.util';
 import type {
   NodeSavedSession,
   OAuthSession,
 } from '@atproto/oauth-client-node';
-import {
-  ActivityKey,
-  ActivitySource,
-  CredentialPlatform,
-} from '@genfeedai/contracts';
+import { CredentialPlatform } from '@genfeedai/contracts';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
-import { safeFetch } from '@libs/security/destination-guard';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
@@ -93,11 +92,6 @@ export interface BlueskyPostRecord {
   facets?: BlueskyFacet[];
   reply?: { parent: BlueskyStrongRef; root: BlueskyStrongRef };
   text: string;
-}
-
-export interface BlueskyMediaDownload {
-  buffer: Buffer;
-  contentType: string;
 }
 
 interface XrpcRequest {
@@ -254,7 +248,7 @@ export class BlueskyService {
         this.bindingFor(credential),
       );
     } catch (error: unknown) {
-      if (isBlueskySessionLost(error)) {
+      if (await isBlueskySessionLost(error)) {
         await this.markDisconnected(credential);
         throw new BlueskyCredentialRejectedError();
       }
@@ -332,25 +326,12 @@ export class BlueskyService {
     }
     await this.credentialsService.patch(credential.id, { isConnected: false });
 
-    const handle =
-      credential.externalHandle ?? credential.externalName ?? 'Bluesky account';
-    const alertPayload: AlertEmailNotificationPayload = {
-      event: 'channel_disconnected',
-      kind: 'alert_email',
-      label: handle,
-      summary:
-        'Bluesky no longer accepts the connected session. Posts scheduled on this account will fail until you reconnect it.',
-      version: 1,
-    };
-    await this.activityRecorder.record({
-      alert: { payload: alertPayload },
-      brandId: credential.brandId ?? undefined,
-      key: ActivityKey.SOCIAL_INTEGRATION_DISCONNECTED,
-      organizationId: credential.organizationId ?? null,
-      source: ActivitySource.SOCIAL_INTEGRATION,
-      userId: credential.userId ?? undefined,
-      value: 'Bluesky integration disconnected: session no longer accepted',
-    });
+    await this.activityRecorder.record(
+      createChannelDisconnectedActivity(
+        credential,
+        'session no longer accepted',
+      ),
+    );
   }
 
   /** Facets for a post, with each mention resolved to a DID. */
@@ -485,59 +466,17 @@ export class BlueskyService {
   }
 
   /** Download a media file to upload as a blob, never past `maxBytes`. */
-  async downloadMedia(
+  downloadMedia(
     mediaUrl: string,
     maxBytes: number,
-  ): Promise<BlueskyMediaDownload> {
-    const configuredOrigin = new URL(this.configService.cdnUrl).origin;
-    const isConfiguredMedia = new URL(mediaUrl).origin === configuredOrigin;
-    const response = await safeFetch(
-      mediaUrl,
-      { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) },
-      {
-        ...(isConfiguredMedia
-          ? { allowedOrigins: [configuredOrigin], allowPrivateNetwork: true }
-          : {}),
-        maxRedirects: 0,
-      },
-    );
-    if (
-      !response.ok ||
-      !response.body ||
-      Number(response.headers.get('content-length')) > maxBytes
-    ) {
-      await response.body?.cancel();
-      throw new BadRequestException(
-        `Bluesky media could not be downloaded within the ${Math.floor(maxBytes / (1024 * 1024))} MB limit`,
-      );
-    }
-    const reader = response.body.getReader();
-    const chunks: Buffer[] = [];
-    let bytes = 0;
-    try {
-      for (;;) {
-        const chunk = await reader.read();
-        if (chunk.done) break;
-        bytes += chunk.value.byteLength;
-        if (bytes > maxBytes) {
-          throw new BadRequestException(
-            `Bluesky media exceeds the ${Math.floor(maxBytes / (1024 * 1024))} MB limit`,
-          );
-        }
-        chunks.push(Buffer.from(chunk.value));
-      }
-    } finally {
-      try {
-        await reader.cancel();
-      } finally {
-        reader.releaseLock();
-      }
-    }
-    return {
-      buffer: Buffer.concat(chunks),
-      contentType:
-        response.headers.get('content-type') || 'application/octet-stream',
-    };
+  ): Promise<PublisherAttachment> {
+    return downloadPublisherAttachment({
+      configuredMediaUrl: this.configService.cdnUrl,
+      maxBytes,
+      providerName: 'Bluesky',
+      timeoutMs: REQUEST_TIMEOUT_MS,
+      url: mediaUrl,
+    });
   }
 
   /** Largest image download the publisher will accept. */

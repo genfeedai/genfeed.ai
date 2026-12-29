@@ -10,6 +10,8 @@ import {
   HEYGEN_AVATAR_6_DEFAULT_RESOLUTION,
   HEYGEN_AVATAR_6_RESOLUTIONS,
   isFlux3ImageModel,
+  KLING_45_OFFER,
+  MODEL_OUTPUT_CAPABILITIES,
   normalizeMusicSettings,
   resolveMusicSettings,
   resolveStudioAspectDimensions,
@@ -230,12 +232,24 @@ export function buildStudioPromptData({
   settings: StudioPlaygroundSettings;
   type: StudioPlaygroundType;
   /** Model rows, for choices a row carries and no code table does. */
-  models?: readonly Pick<IModel, 'defaultResolution' | 'key' | 'resolutions'>[];
+  models?: readonly (Pick<
+    IModel,
+    'defaultResolution' | 'key' | 'resolutions' | 'hasAudioToggle' | 'hasSpeech'
+  > &
+    Partial<Pick<IModel, 'provider'>>)[];
 }): PromptTextareaSchema & { isValid: boolean } {
   const config = getStudioPlaygroundTypeConfig(type);
   const model = models.find((row) => row.key === settings.modelKey);
   const { capabilities } = config;
 
+  const nativeSound =
+    type === 'video' &&
+    (settings.modelKey === KLING_45_OFFER.modelKey ||
+      settings.modelKey === KLING_45_OFFER.executionModelKey ||
+      (model?.provider === 'replicate' &&
+        !(model.key in MODEL_OUTPUT_CAPABILITIES) &&
+        model.hasSpeech &&
+        model.hasAudioToggle === false));
   const text = promptText.trim();
   const speech = optionalText(settings.speech);
   const isAutoSelectModel =
@@ -294,7 +308,7 @@ export function buildStudioPromptData({
     fontFamily: '',
     format: resolveIngredientFormat(settings.aspectRatio),
     height,
-    isAudioEnabled: settings.isAudioEnabled,
+    isAudioEnabled: nativeSound || settings.isAudioEnabled,
     isBrandingEnabled:
       capabilities.hasBrandEnrichment && settings.brandingMode === 'brand',
     isValid,
@@ -322,7 +336,7 @@ export function buildStudioPromptData({
         : settings.resolution,
     scene: capabilities.hasLook ? optionalText(settings.scene) : undefined,
     sounds: [],
-    speech: capabilities.hasSpeech ? speech : undefined,
+    speech: capabilities.hasSpeech || nativeSound ? speech : undefined,
     style: (capabilities.hasLook && optionalText(settings.style)) || '',
     subject: capabilities.hasLook ? optionalText(settings.subject) : undefined,
     tags: settings.tags,
@@ -345,6 +359,13 @@ export function resolveModelKey(
     return '';
   }
 
+  // The execution row is hidden after association. Replay its original key
+  // only when the logical model is available to this workspace.
+  if (
+    settings.modelKey === KLING_45_OFFER.executionModelKey &&
+    models.some((model) => model.key === KLING_45_OFFER.modelKey)
+  )
+    return settings.modelKey;
   if (models.some((model) => model.key === settings.modelKey)) {
     return settings.modelKey;
   }

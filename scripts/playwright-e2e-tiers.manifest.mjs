@@ -26,6 +26,12 @@ export const PLAYWRIGHT_E2E_QUARANTINES = [];
 export const PLAYWRIGHT_E2E_LANE_EXCLUSIONS = [
   {
     lane: 'desktop-runtime',
+    file: 'playwright/e2e/tests/desktop/desktop-browser-electron.spec.ts',
+    reason:
+      'Requires the built Electron app and isolated loopback shell. Desktop QA executes playwright-desktop-runtime-electron.config.ts weekly, manually, and before desktop releases.',
+  },
+  {
+    lane: 'desktop-runtime',
     file: 'playwright/e2e/tests/desktop/desktop-runtime-electron.spec.ts',
     reason:
       'Requires the built Electron app and isolated loopback shell. Desktop QA executes playwright-desktop-runtime-electron.config.ts weekly, manually, and before desktop releases.',
@@ -101,6 +107,12 @@ export const PLAYWRIGHT_E2E_LANE_EXCLUSIONS = [
     file: 'playwright/e2e/tests/cloud/credits-recovery.spec.ts',
     reason:
       'Needs the Cloud build (test-only `NEXT_PUBLIC_GENFEED_E2E_DEPLOYMENT=cloud`); the Community-built full tier gates credit reads behind hasOrganizationBillingHint(). Executed by the e2e-cloud-billing job in playwright-full-nightly.yml.',
+  },
+  {
+    lane: 'cloud',
+    file: 'playwright/e2e/tests/cloud/consent-card.spec.ts',
+    reason:
+      'Only a Cloud build shows the privacy choice card. Needs the Cloud build (test-only `NEXT_PUBLIC_GENFEED_E2E_DEPLOYMENT=cloud`). Executed by the e2e-cloud-billing job in playwright-full-nightly.yml.',
   },
   {
     lane: 'cloud',

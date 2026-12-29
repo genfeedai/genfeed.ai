@@ -5,8 +5,8 @@ import { createPageMetadataWithCanonical } from '@web-components/og/marketing-me
 import PageLayout from '@web-components/PageLayout';
 
 export const generateMetadata = createPageMetadataWithCanonical(
-  'YouTube Transcript to Clips — Free AI Tool',
-  'Turn a public YouTube video into a timestamped transcript, three clip recommendations, and one free preview clip.',
+  'Video to Transcript and Clips — Free AI Tool',
+  'Upload a video and get a timestamped transcript, three clip recommendations, and one free preview clip.',
   '/tools/youtube-clipper',
 );
 
@@ -15,8 +15,8 @@ export default function YoutubeClipperPage(): React.ReactElement {
   return (
     <PageLayout
       compact
-      description="Paste a public YouTube URL. Get a timestamped transcript, three AI-selected short-form moments, and one rendered preview before signup."
-      title="YouTube transcript to clips"
+      description="Upload your video. Get a timestamped transcript, three AI-selected short-form moments, and one rendered preview before signup."
+      title="Video to transcript and clips"
     >
       <YoutubeClipperContent />
       <RelatedLinks

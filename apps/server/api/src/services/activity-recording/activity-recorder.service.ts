@@ -5,8 +5,8 @@ import {
 } from '@api/services/activity-recording/activity-recorded.event';
 import {
   dispatchChannelMessagesInTransaction,
-  mergeCommits,
   type RecordingClient,
+  recordActivitiesInTransaction,
   recordActivityInTransaction,
   updateActivityInTransaction,
 } from '@api/services/activity-recording/activity-recording.core';
@@ -62,15 +62,9 @@ export class ActivityRecorderService {
     inputs: readonly RecordActivityInput[],
   ): Promise<ActivityDocument[]> {
     if (inputs.length === 0) return [];
-    const commit = await this.prisma.$transaction(async (transaction) => {
-      const commits: RecordingCommit[] = [];
-      for (const input of inputs) {
-        commits.push(
-          (await this.recordInTransaction(transaction, input)).commit,
-        );
-      }
-      return mergeCommits(commits);
-    });
+    const commit = await this.prisma.$transaction((transaction) =>
+      recordActivitiesInTransaction(transaction, inputs, this.logger),
+    );
     await this.afterCommit(commit);
     return commit.activities;
   }

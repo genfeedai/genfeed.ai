@@ -199,13 +199,6 @@ export default function BreakoutResponseDetail({
                 value: metricValue(capacity.remainingPublicationSlots),
               })}
             </Text>
-            <Text as="p">
-              {t('availableCredits', {
-                value: metricValue(
-                  capacity.budget.availableOrganizationCredits,
-                ),
-              })}
-            </Text>
             <Text as="p" color="muted" size="sm">
               {t('snapshot', { capturedAt: capacity.capturedAt })}
             </Text>

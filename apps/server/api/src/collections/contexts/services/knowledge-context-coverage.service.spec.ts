@@ -1,3 +1,6 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
+import { rowsMatchingPlatformWhere } from '@api/action-origin/youtube-rows.testing';
 import {
   CONTEXT_COVERAGE_CREDENTIAL_LIMIT,
   CONTEXT_COVERAGE_SOURCE_LIMIT,
@@ -225,4 +228,29 @@ describe('KnowledgeContextCoverageService', () => {
     ]);
     expect(JSON.stringify(coverage)).not.toContain('refreshToken');
   });
+
+  it.each(OUTSIDE_CALLERS)(
+    'does not report a YouTube connection to %s',
+    async (_, caller) => {
+      const { prisma, service } = build();
+      const rows = [
+        { isConnected: false, platform: 'YOUTUBE', refreshTokenExpiry: null },
+        { isConnected: false, platform: 'TWITTER', refreshTokenExpiry: null },
+      ];
+      prisma.credential.findMany.mockImplementation(async ({ where }) =>
+        rowsMatchingPlatformWhere(rows, { platform: where.platform }),
+      );
+
+      const coverage = await runWithActionOrigin(caller, () =>
+        service.forActor(actor, { usage: 'search' }, now),
+      );
+
+      const social = coverage.families.find(
+        (family) => family.family === 'social_connections',
+      );
+      expect(social?.recoveries).toEqual([
+        expect.objectContaining({ kind: 'reconnect', platform: 'twitter' }),
+      ]);
+    },
+  );
 });

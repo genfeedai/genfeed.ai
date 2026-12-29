@@ -2,6 +2,7 @@
 
 import { isBetterAuthEnabled } from '@genfeedai/auth-client';
 import {
+  getOrgSwitchHref,
   parseScopedAppPath,
   ROUTED_ORGANIZATION_STORAGE_KEY,
 } from '@genfeedai/contracts/constants';
@@ -49,7 +50,14 @@ export interface RoutedOrganizationContextValue
    */
   refreshOrganizations: () => Promise<void>;
   retry: () => void;
-  switchOrganization: (organizationId: string) => Promise<string | null>;
+  /**
+   * Resolves with the confirmed slug, or null. `onRefused` runs when the API
+   * refused and the previous organization is back.
+   */
+  switchOrganization: (
+    organizationId: string,
+    onRefused?: () => void,
+  ) => Promise<string | null>;
 }
 
 const RoutedOrganizationContext =
@@ -69,6 +77,7 @@ function broadcastOrganizationChange(): void {
 
 export function RoutedOrganizationProvider({
   children,
+  organizationRoute,
   provisional = null,
   wipeDeviceStores,
 }: RoutedOrganizationProviderProps) {
@@ -82,7 +91,8 @@ export function RoutedOrganizationProvider({
   wipeDeviceStoresRef.current = wipeDeviceStores;
   const pathname = usePathname() ?? '';
   const { replace } = useRouter();
-  const routeOrganizationSlug = parseScopedAppPath(pathname).orgSlug;
+  const routeOrganizationSlug =
+    organizationRoute?.slug ?? parseScopedAppPath(pathname).orgSlug;
   const queryClient = useQueryClient();
   const { isLoaded, isSignedIn, sessionId, userId } = useAuthIdentity();
   const playwrightAuth = getPlaywrightAuthState();
@@ -139,8 +149,10 @@ export function RoutedOrganizationProvider({
   );
   // What the controller reads when it acts on its own, as the render saw it.
   controller.setLatest({
+    createHref:
+      organizationRoute?.createHref ??
+      ((slug) => getOrgSwitchHref(slug, pathname)),
     getMembershipService: getOrganizationsService,
-    pathname,
     routeSlug: routeOrganizationSlug,
   });
 
@@ -206,7 +218,8 @@ export function RoutedOrganizationProvider({
     [controller],
   );
   const switchOrganization = useCallback(
-    (organizationId: string) => controller.switchOrganization(organizationId),
+    (organizationId: string, onRefused?: () => void) =>
+      controller.switchOrganization(organizationId, onRefused),
     [controller],
   );
 

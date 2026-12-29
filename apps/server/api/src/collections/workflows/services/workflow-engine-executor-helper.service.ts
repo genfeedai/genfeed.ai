@@ -3,10 +3,14 @@ import { settleIngredientGeneration } from '@api/collections/ingredients/utils/i
 import { MetadataEntity } from '@api/collections/metadata/entities/metadata.entity';
 import { MetadataService } from '@api/collections/metadata/services/metadata.service';
 import { WorkflowNodeContinuationService } from '@api/collections/workflows/services/workflow-node-continuation.service';
+import type { WorkflowStepChargeService } from '@api/collections/workflows/services/workflow-step-charge.service';
+import { escapeLikeWildcards } from '@api/helpers/utils/like-pattern/like-pattern.util';
 import { scopedWhere } from '@api/index';
+import { FalOutOfCreditError } from '@api/services/integrations/fal/errors/fal-out-of-credit.error';
 import { HeyGenSubmissionRejectedError } from '@api/services/integrations/heygen/errors/heygen-submission-rejected.error';
 import { isReplicateSubmissionRejected } from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import { SharedService } from '@api/shared/services/shared/shared.service';
+import { getActionDefinition } from '@genfeedai/actions';
 import {
   IngredientCategory,
   IngredientOrigin,
@@ -14,11 +18,13 @@ import {
   MetadataExtension,
   TransformationCategory,
 } from '@genfeedai/contracts';
-import type {
-  ExecutableNode,
-  ExecutionContext,
-  INodeExecutor,
-  NodeExecutor,
+import {
+  type ActionContractJsonSchema,
+  compileActionContract,
+  type ExecutableNode,
+  type ExecutionContext,
+  type INodeExecutor,
+  type NodeExecutor,
 } from '@genfeedai/workflows/engine';
 import { ConfigService } from '@libs/config/config.service';
 import { Traced } from '@libs/tracing/traced';
@@ -59,6 +65,48 @@ export class WorkflowEngineExecutorHelperService {
       const result = await executor.execute({ context, inputs, node });
 
       return result.data;
+    };
+  }
+
+  /**
+   * Charges the step's fixed price once per finished run of the executor. The
+   * engine rejects a malformed output only after this returns, so it is checked
+   * here too: a step that fails that way is not charged.
+   */
+  wrapChargedExecutor(
+    executor: INodeExecutor,
+    actionId: 'iterativeSeoRefine' | 'talkingHeadScript',
+    stepCharge: WorkflowStepChargeService | undefined,
+  ): NodeExecutor {
+    const execute = this.wrapEngineExecutor(executor);
+    const action = getActionDefinition(actionId);
+    if (!action) throw new Error(`Unknown Genfeed action: ${actionId}`);
+    const contract = compileActionContract(actionId, {
+      inputSchema: action.inputSchema as ActionContractJsonSchema,
+      outputSchema: action.outputSchema as ActionContractJsonSchema,
+    });
+    return async (node, inputs, context) => {
+      if (!stepCharge) throw new Error(`Charging ${actionId} is unavailable`);
+      return stepCharge.run(
+        actionId,
+        {
+          brandId: context.brandId ?? undefined,
+          executionId: context.executionId ?? context.runId,
+          nodeId: node.id,
+          organizationId: context.organizationId,
+          userId: context.userId,
+        },
+        async () => {
+          const output = await execute(node, inputs, context);
+          contract.validateOutput(output, {
+            nodeId: node.id,
+            runId: context.runId,
+            workflowId: context.workflowId,
+            workflowVersionId: context.workflowVersionId,
+          });
+          return output;
+        },
+      );
     };
   }
 
@@ -201,6 +249,8 @@ export class WorkflowEngineExecutorHelperService {
       | string
       | {
           externalId: string;
+          /** The supplier that took the job, when not the planned one. */
+          provider?: string;
           completionQuantities?: {
             width?: number;
             height?: number;
@@ -208,7 +258,9 @@ export class WorkflowEngineExecutorHelperService {
           };
         }
     >;
-    /** Runs only after durable provider acceptance; remote output uses canonical file ingestion. */
+    /** Whether a failed run provably left no provider job behind. */
+    isRejected?: (error: unknown) => boolean;
+    /** Runs only after durable provider acceptance. */
     onProviderAccepted?: (
       output: PendingWorkflowOutput,
       continuationId: string,
@@ -230,6 +282,7 @@ export class WorkflowEngineExecutorHelperService {
       ingredientId: pendingOutput.ingredientId,
     });
     let externalId: string;
+    let externalProvider = args.continuation.provider;
     let completionQuantities:
       | { width?: number; height?: number; duration?: number }
       | undefined;
@@ -244,11 +297,15 @@ export class WorkflowEngineExecutorHelperService {
         typeof accepted === 'string'
           ? undefined
           : accepted.completionQuantities;
+      if (typeof accepted !== 'string' && accepted.provider)
+        externalProvider = accepted.provider;
     } catch (error: unknown) {
-      if (
-        isReplicateSubmissionRejected(error) ||
-        error instanceof HeyGenSubmissionRejectedError
-      ) {
+      const isRejected = args.isRejected
+        ? args.isRejected(error)
+        : isReplicateSubmissionRejected(error) ||
+          error instanceof FalOutOfCreditError ||
+          error instanceof HeyGenSubmissionRejectedError;
+      if (isRejected) {
         await this.failProviderContinuationSubmission({
           continuationId: continuation.continuationId,
           error: error instanceof Error ? error.message : String(error),
@@ -270,12 +327,14 @@ export class WorkflowEngineExecutorHelperService {
     // Callback routing is continuation-owned. This denormalized provider id is
     // retained for media discovery, but it must not turn accepted provider
     // work into a failed workflow if the callback can still finalize by the
-    // immutable continuation/ingredient identity.
+    // immutable continuation/ingredient identity. The stuck-ingredient cron
+    // spares accepted video work only when it can read both id and provider.
     await this.metadataService
       .patch(
         pendingOutput.metadataId,
         new MetadataEntity({
           externalId,
+          externalProvider,
           result: args.resultUrl(pendingOutput.ingredientId),
         }),
       )
@@ -540,6 +599,18 @@ export class WorkflowEngineExecutorHelperService {
     };
   }
 
+  /** The format a Library asset is stored in, or undefined when it is unknown. */
+  async findStoredExtension(
+    ingredientId: string,
+    organizationId: string,
+  ): Promise<string | undefined> {
+    const asset = await this.ingredientsService?.findOne(
+      scopedWhere(organizationId, { id: ingredientId }),
+      [{ path: 'metadata', select: ['extension'] }],
+    );
+    return asset?.metadata?.extension ?? undefined;
+  }
+
   resolveMediaOutputCategory(mediaValue: unknown): IngredientCategory {
     const mediaUrl =
       typeof mediaValue === 'string'
@@ -577,7 +648,7 @@ export class WorkflowEngineExecutorHelperService {
           OR: [
             { id },
             ...(id.length >= STORAGE_KEY_ID_MIN_LENGTH
-              ? [{ s3Key: { endsWith: `/${id}` } }]
+              ? [{ s3Key: { endsWith: `/${escapeLikeWildcards(id)}` } }]
               : []),
           ],
         }),

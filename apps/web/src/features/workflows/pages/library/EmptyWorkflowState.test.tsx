@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import EmptyWorkflowState from './EmptyWorkflowState';
 
@@ -17,7 +17,8 @@ vi.mock('@hooks/navigation/use-org-url', () => ({
 
 describe('EmptyWorkflowState', () => {
   it('renders translated empty-library labels and actions', () => {
-    render(<EmptyWorkflowState />);
+    const onCreate = vi.fn();
+    render(<EmptyWorkflowState onCreate={onCreate} />);
 
     expect(screen.getByText('No workflows yet')).toBeInTheDocument();
     expect(
@@ -26,11 +27,9 @@ describe('EmptyWorkflowState', () => {
       'href',
       '/moonrise-org/moonrise-studio/automation/workflows/templates',
     );
-    expect(
-      screen.getByRole('link', { name: 'Create Workflow' }),
-    ).toHaveAttribute(
-      'href',
-      '/moonrise-org/moonrise-studio/automation/workflows/new',
-    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Create Workflow' }));
+
+    expect(onCreate).toHaveBeenCalledTimes(1);
   });
 });

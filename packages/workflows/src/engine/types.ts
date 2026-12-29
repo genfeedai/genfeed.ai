@@ -80,11 +80,13 @@ export interface CreditCostConfig {
 }
 
 export interface CreditEstimate {
-  totalCredits: number;
+  estimatedCredits?: number;
+  /** `null` when at least one step has no known price. */
+  totalCredits: number | null;
   breakdown: Array<{
     nodeId: string;
     nodeType: string;
-    credits: number;
+    credits: number | null;
   }>;
   hasInsufficientCredits: boolean;
   availableCredits: number;

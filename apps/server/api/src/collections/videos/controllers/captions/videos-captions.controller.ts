@@ -1,8 +1,8 @@
-import fs from 'node:fs';
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { CaptionsService } from '@api/collections/captions/services/captions.service';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { settleSharedIngredientGeneration } from '@api/collections/ingredients/utils/ingredient-status-transition.util';
+import { libraryCacheIdentity } from '@api/collections/ingredients/utils/library-brand-scope.util';
 import { MetadataEntity } from '@api/collections/metadata/entities/metadata.entity';
 import { MetadataService } from '@api/collections/metadata/services/metadata.service';
 import { toStoredMediaMetadata } from '@api/collections/metadata/utils/stored-media-metadata.util';
@@ -18,6 +18,7 @@ import { BaseQueryDto } from '@api/helpers/dto/base-query.dto';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
+import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import { CollectionFilterUtil } from '@api/helpers/utils/collection-filter/collection-filter.util';
 import { customLabels } from '@api/helpers/utils/pagination.util';
 import { QueryDefaultsUtil } from '@api/helpers/utils/query-defaults/query-defaults.util';
@@ -115,7 +116,7 @@ export class VideosCaptionsController {
   @Get(':videoId/captions')
   @Cache({
     keyGenerator: (req) =>
-      `videos:${req.params?.videoId ?? 'unknown'}:captions:org:${CollectionFilterUtil.resolveListCacheScope(req).organizationId || 'global'}:user:${req.user?.id ?? 'anonymous'}:query:${JSON.stringify(req.query)}`,
+      `videos:${req.params?.videoId ?? 'unknown'}:captions:org:${CollectionFilterUtil.resolveListCacheScope(req).organizationId || 'global'}:user:${req.user?.id ?? 'anonymous'}:access:${libraryCacheIdentity(req.user)}:query:${JSON.stringify(req.query)}`,
     tags: ['videos', 'captions'],
     ttl: 300, // 5 minutes
   })
@@ -130,7 +131,10 @@ export class VideosCaptionsController {
     const readScope = resolveTenantReadScope(user);
     // Verify video exists and user has access
     const video = await this.videosService.findOne(
-      scopedWhere(readScope.organizationId, { id: videoId }),
+      scopedWhere(readScope.organizationId, {
+        ...brandRestrictionWhere(user),
+        id: videoId,
+      }),
     );
 
     if (!video) {
@@ -167,7 +171,10 @@ export class VideosCaptionsController {
   ) {
     const url = `videos-captions:${this.constructorName}:createVideoWithCaptions:user:${user.id}:videoId:${videoId}`;
     const video = await this.videosService.findOne(
-      scopedWhere(user.organizationId, { id: videoId }),
+      scopedWhere(user.organizationId, {
+        ...brandRestrictionWhere(user),
+        id: videoId,
+      }),
       [{ path: 'captions', where: scopedWhere(user.organizationId) }],
     );
 
@@ -230,6 +237,7 @@ export class VideosCaptionsController {
 
         this.filesClientService
           .uploadToS3(ingredientId, `videos`, {
+            discardAfterUpload: true,
             path: output,
             type: FileInputType.FILE,
           })
@@ -265,17 +273,6 @@ export class VideosCaptionsController {
                 user.id,
                 getUserRoomName(user.id),
               );
-            }
-
-            if (this.configService.isProduction) {
-              try {
-                fs.unlinkSync(output);
-              } catch (error: unknown) {
-                this.loggerService.warn(
-                  `Failed to cleanup temp file: ${output}`,
-                  error,
-                );
-              }
             }
           })
           .catch((error: unknown) => {

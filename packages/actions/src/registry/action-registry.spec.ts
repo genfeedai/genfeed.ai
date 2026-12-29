@@ -169,13 +169,15 @@ describe('Genfeed action registry', () => {
     ).toEqual(dynamicRootActions);
   });
 
-  it('publishes exact YouTube long-form and artifact contracts', () => {
-    expect(getActionDefinition('youtube.resolve-source')?.inputSchema).toEqual({
+  it('publishes exact long-form and artifact contracts', () => {
+    expect(
+      getActionDefinition('uploaded-video.resolve-source')?.inputSchema,
+    ).toEqual({
       additionalProperties: false,
       properties: {
-        youtubeUrl: { minLength: 1, type: 'string' },
+        uploadToken: { minLength: 1, type: 'string' },
       },
-      required: ['youtubeUrl'],
+      required: ['uploadToken'],
       type: 'object',
     });
     expect(
@@ -191,14 +193,7 @@ describe('Genfeed action registry', () => {
         summary: { minLength: 1, type: 'string' },
         title: { minLength: 1, type: 'string' },
       },
-      required: [
-        'content',
-        'outputType',
-        'summary',
-        'title',
-        'videoId',
-        'youtubeUrl',
-      ],
+      required: ['content', 'outputType', 'summary', 'title'],
       type: 'object',
     });
     expect(
@@ -293,19 +288,19 @@ describe('Genfeed action registry', () => {
   it('generates action nodes from registered definitions', () => {
     expect(
       createGenfeedActionNode({
-        actionId: 'youtube.resolve-source',
+        actionId: 'uploaded-video.resolve-source',
         id: 'resolve-source',
-        inputVariableKeys: ['youtubeUrl'],
+        inputVariableKeys: ['uploadToken'],
         parameters: { includeMetadata: true },
       }),
     ).toEqual({
       data: {
         config: {
-          actionId: 'youtube.resolve-source',
+          actionId: 'uploaded-video.resolve-source',
           parameters: { includeMetadata: true },
         },
-        inputVariableKeys: ['youtubeUrl'],
-        label: 'Resolve YouTube Source',
+        inputVariableKeys: ['uploadToken'],
+        label: 'Read Uploaded Video',
       },
       id: 'resolve-source',
       position: { x: 0, y: 120 },
@@ -388,7 +383,13 @@ describe('Genfeed action registry', () => {
         idempotencyKey: { type: 'string' },
         source: {
           additionalProperties: false,
-          required: ['title', 'videoId', 'youtubeUrl'],
+          required: [
+            'contentType',
+            'mediaUrl',
+            'storageKey',
+            'title',
+            'uploadArtifactId',
+          ],
           type: 'object',
         },
       },
@@ -576,21 +577,22 @@ describe('Genfeed action registry', () => {
     });
   });
 
-  it('hard-cuts YouTube transcription into atomic workflow actions', () => {
+  it('splits uploaded video transcription into atomic workflow actions', () => {
     expect(getActionDefinition('youtube.obtain-transcript')).toBeUndefined();
     expect(
-      [
-        'youtube.create-source-library-asset',
-        'youtube.extract-audio',
-        'youtube.plan-source-library-asset',
-        'youtube.transcribe-audio',
-      ].every((actionId) => getActionDefinition(actionId)),
+      ['uploaded-video.extract-audio', 'uploaded-video.transcribe-audio'].every(
+        (actionId) => getActionDefinition(actionId),
+      ),
     ).toBe(true);
-    expect(getActionDefinition('youtube.extract-audio')?.credits).toEqual({
+    expect(
+      getActionDefinition('uploaded-video.extract-audio')?.credits,
+    ).toEqual({
       amount: 0,
       mode: 'fixed',
     });
-    expect(getActionDefinition('youtube.transcribe-audio')?.credits).toEqual({
+    expect(
+      getActionDefinition('uploaded-video.transcribe-audio')?.credits,
+    ).toEqual({
       mode: 'dynamic',
     });
   });

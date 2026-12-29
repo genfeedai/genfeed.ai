@@ -1,13 +1,15 @@
-import type { NodeType } from '@genfeedai/contracts/types';
 import { useReactFlow } from '@xyflow/react';
 import { useCallback } from 'react';
 import { getLayoutedNodes } from '../lib/autoLayout';
+import { FIT_PADDING } from '../lib/fitPadding';
 import { useSettingsStore } from '../stores/settingsStore';
-import { useWorkflowStore } from '../stores/workflow';
-import { selectAddNode } from '../stores/workflow/selectors';
+import {
+  catalogEntryForNodeType,
+  useAddCatalogNode,
+} from './useAddCatalogNode';
 
 export function usePaneActions() {
-  const addNode = useWorkflowStore(selectAddNode);
+  const addCatalogNode = useAddCatalogNode();
   const reactFlow = useReactFlow();
 
   const addNodeAtPosition = useCallback(
@@ -16,9 +18,9 @@ export function usePaneActions() {
         x: screenX,
         y: screenY,
       });
-      addNode(type as NodeType, position);
+      addCatalogNode(catalogEntryForNodeType(type), position);
     },
-    [addNode, reactFlow],
+    [addCatalogNode, reactFlow],
   );
 
   const selectAll = useCallback(() => {
@@ -31,7 +33,7 @@ export function usePaneActions() {
   }, [reactFlow]);
 
   const fitView = useCallback(() => {
-    void reactFlow.fitView({ padding: 0.2 });
+    void reactFlow.fitView({ padding: FIT_PADDING.graph });
   }, [reactFlow]);
 
   const autoLayout = useCallback(
@@ -53,10 +55,8 @@ export function usePaneActions() {
         })),
       );
 
-      // Fit view after layout with a small delay to allow DOM update
-      setTimeout(() => {
-        void reactFlow.fitView({ padding: 0.2 });
-      }, 50);
+      // React Flow queues this behind setNodes, so it fits the new positions
+      void reactFlow.fitView({ padding: FIT_PADDING.graph });
     },
     [reactFlow],
   );

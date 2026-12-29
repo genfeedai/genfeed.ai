@@ -9,6 +9,7 @@ import {
 import {
   getVoiceSpeechModel,
   SPEECH_VOICE_PROVIDERS,
+  speaksAtSpeed,
   type VoiceSpeechModel,
   voiceSpeechModelKeysFor,
 } from '@genfeedai/contracts/constants';
@@ -24,6 +25,16 @@ export function requireSpeechModel(model: string): VoiceSpeechModel {
   return speechModel;
 }
 
+function speedRefusal(voiceProvider: VoiceProvider, speed: number): string {
+  const ranges = voiceSpeechModelKeysFor(voiceProvider).flatMap((key) => {
+    const { speedRange } = requireSpeechModel(key);
+    return speedRange
+      ? [`${key} (${speedRange.min} to ${speedRange.max})`]
+      : [];
+  });
+  return `This voice cannot be spoken at speed ${speed}. Models that change speed: ${ranges.join(', ')}.`;
+}
+
 /** Picks the model that speaks a request, for the quote and the run alike. */
 @Traced()
 @Injectable()
@@ -35,7 +46,8 @@ export class SpeechModelService {
 
   /**
    * An explicit model must speak the voice's catalog, and a saved default is
-   * used when it can; Auto routes among the speech models that can. Every
+   * used when it can; Auto routes among the speech models that can. A chosen
+   * speed counts: a model that would ignore or refuse it cannot. Every
    * choice goes through the router so the row is enabled for the workspace and
    * priceable.
    */
@@ -53,7 +65,15 @@ export class SpeechModelService {
       throw new BadRequestException(
         `${explicitModel} cannot speak this voice. Pick a matching voice or model.`,
       );
-    const eligibleModelKeys = voiceSpeechModelKeysFor(voiceProvider);
+    const { speed = 1 } = dto;
+    const eligibleModelKeys = voiceSpeechModelKeysFor(voiceProvider).filter(
+      (key) => speaksAtSpeed(requireSpeechModel(key), speed),
+    );
+    if (
+      eligibleModelKeys.length === 0 ||
+      (explicitModel && !eligibleModelKeys.includes(explicitModel))
+    )
+      throw new BadRequestException(speedRefusal(voiceProvider, speed));
     const { brandId, organizationId } = scope;
     const namedModel = dto.autoSelectModel
       ? undefined

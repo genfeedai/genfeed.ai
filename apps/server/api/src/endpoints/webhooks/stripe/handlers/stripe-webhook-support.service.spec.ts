@@ -710,39 +710,12 @@ describe('StripeWebhookSupportService', () => {
     });
   });
 
-  describe('onboarding', () => {
+  describe('payer caches', () => {
     const SESSION = {
       customer: 'cus_123',
       customer_details: { email: 'ada@example.com' },
       id: 'cs_1',
     } as unknown as StripeCheckoutSession;
-
-    it('completes onboarding for an incomplete user and leaves a completed one alone', async () => {
-      const w = world();
-      w.users.push(
-        { id: 'user_1', isOnboardingCompleted: false },
-        { id: 'user_2', isOnboardingCompleted: true },
-      );
-
-      await w.service.markOnboardingComplete({
-        id: 'user_1',
-        isOnboardingCompleted: false,
-      });
-      await w.service.markOnboardingComplete({
-        id: 'user_2',
-        isOnboardingCompleted: true,
-      });
-
-      expect(w.users).toEqual([
-        {
-          id: 'user_1',
-          isOnboardingCompleted: true,
-          onboardingCompletedAt: NOW,
-          onboardingStepsCompleted: ['brand', 'providers', 'summary'],
-        },
-        { id: 'user_2', isOnboardingCompleted: true },
-      ]);
-    });
 
     it.each<[string, (w: ReturnType<typeof world>) => void]>([
       [
@@ -761,43 +734,31 @@ describe('StripeWebhookSupportService', () => {
         (w) => w.users.push({ email: 'ada@example.com', id: 'user_1' }),
       ],
     ])(
-      'completes onboarding for %s, then refreshes their caches',
+      'refreshes the caches of %s and leaves their onboarding open',
       async (_name, arrange) => {
         const w = world();
         arrange(w);
 
-        await w.service.markOnboardingCompleteFromSession(SESSION, 'test');
+        await w.service.refreshPayerCaches(SESSION, 'test');
 
-        expect(w.users[0]).toMatchObject({ isOnboardingCompleted: true });
+        expect(w.users[0]).not.toHaveProperty('isOnboardingCompleted');
         expect(w.journal).toEqual([
-          'user user_1',
           'invalidate request-context user user_1',
           'invalidate access-bootstrap user user_1',
         ]);
-        expect(w.logs).toEqual([
-          {
-            level: 'log',
-            message: 'test onboarding marked complete',
-            meta: expect.objectContaining({
-              sessionId: 'cs_1',
-              userId: 'user_1',
-            }),
-          },
-        ]);
-        expect(w.logs[0]?.meta).not.toHaveProperty('email');
       },
     );
 
     it('warns with only the email domain when no user can be found', async () => {
       const w = world();
 
-      await w.service.markOnboardingCompleteFromSession(SESSION, 'test');
+      await w.service.refreshPayerCaches(SESSION, 'test');
 
       expect(w.journal).toEqual([]);
       expect(w.logs).toEqual([
         {
           level: 'warn',
-          message: 'test could not find user for onboarding completion',
+          message: 'test could not find the user who paid',
           meta: {
             customerId: 'cus_123',
             emailDomain: 'example.com',
@@ -814,6 +775,27 @@ describe('StripeWebhookSupportService', () => {
       w.settings.push({ id: 'os_1', organizationId: 'org_1' });
       return w;
     }
+
+    // Self-hosted writes the tier itself; the hosted product hands it to the
+    // retention service, whose fake here refuses every change.
+    beforeEach(() => vi.stubEnv('GENFEED_CLOUD', ''));
+    afterEach(() => vi.unstubAllEnvs());
+
+    it('lets a failed hosted tier update reach Stripe, so it sends the event again', async () => {
+      vi.stubEnv('GENFEED_CLOUD', '1');
+      const w = withSettings();
+
+      await expect(
+        w.service.updateOrganizationTierAndModels(
+          'org_1',
+          SubscriptionTier.SCALE,
+          'test',
+        ),
+      ).rejects.toThrow('Unexpected Cloud tier change');
+
+      expect(w.settings).toEqual([{ id: 'os_1', organizationId: 'org_1' }]);
+      expect(w.journal).toEqual([]);
+    });
 
     it('flags that the organization has had credits, then refreshes its caches', async () => {
       const w = withSettings();

@@ -1,7 +1,9 @@
+import { createHash } from 'node:crypto';
 import { type ContentPlanItemDocument } from '@api/collections/content-plan-items/schemas/content-plan-item.schema';
 import { ContentPlanItemsService } from '@api/collections/content-plan-items/services/content-plan-items.service';
 import { ContentPlansService } from '@api/collections/content-plans/services/content-plans.service';
 import { ReviewablePostsService } from '@api/collections/posts/services/reviewable-posts.service';
+import { InsufficientCreditsException } from '@api/exceptions/business-logic.exception';
 import { AgentContextAssemblyService } from '@api/services/agent-context-assembly/agent-context-assembly.service';
 import { buildBrandVoiceText } from '@api/services/agent-context-assembly/brand-context-prompt-sections.util';
 import { ContentOrchestrationService } from '@api/services/content-orchestration/content-orchestration.service';
@@ -24,6 +26,8 @@ export interface ExecutionResult {
   status: ContentPlanItemStatus;
   postId?: string;
   error?: string;
+  /** Set when the item was refused because the wallet cannot cover it. */
+  requiredCredits?: number;
 }
 
 @Traced()
@@ -57,7 +61,11 @@ export class ContentExecutionService {
     items: Array<{ id: string }>;
     planId: string;
   }> {
-    await this.contentPlansService.getByIdOrFail(organizationId, planId);
+    await this.contentPlansService.getByIdOrFail(
+      organizationId,
+      planId,
+      brandId,
+    );
     await this.contentPlansService.updateStatus(
       organizationId,
       planId,
@@ -84,43 +92,70 @@ export class ContentExecutionService {
     batch: unknown,
   ): Promise<{
     results: ExecutionResult[];
-    summary: { total: number; completed: number; failed: number };
+    summary: {
+      total: number;
+      completed: number;
+      failed: number;
+      paused: number;
+    };
   }> {
     const results = this.readBatchResults(batch);
     const completed = results.filter(
       (result) => result.status === ContentPlanItemStatus.COMPLETED,
     ).length;
-    const failed = results.length - completed;
-    await this.contentPlansService.updateStatus(
-      organizationId,
-      planId,
-      failed === results.length && results.length > 0
-        ? ContentPlanStatus.ACTIVE
-        : ContentPlanStatus.COMPLETED,
+    const refusedCredits = results.flatMap((result) =>
+      result.status === ContentPlanItemStatus.PENDING
+        ? [result.requiredCredits ?? 0]
+        : [],
     );
+    const paused = refusedCredits.length;
+    const failed = results.length - completed - paused;
+    if (paused > 0) {
+      await this.contentPlansService.pauseForUsage(
+        organizationId,
+        planId,
+        Math.min(...refusedCredits),
+      );
+    } else {
+      await this.contentPlansService.updateStatus(
+        organizationId,
+        planId,
+        failed === results.length && results.length > 0
+          ? ContentPlanStatus.ACTIVE
+          : ContentPlanStatus.COMPLETED,
+      );
+    }
     this.logger.log(`${this.constructorName}: Plan execution completed`, {
       brandId,
       completed,
       failed,
       organizationId,
+      paused,
       planId,
       total: results.length,
     });
     return {
       results,
-      summary: { completed, failed, total: results.length },
+      summary: { completed, failed, paused, total: results.length },
     };
   }
 
   async executeSingleItem(
     organizationId: string,
     brandId: string,
+    planId: string,
     userId: string,
     itemId: string,
   ): Promise<ExecutionResult> {
+    await this.contentPlansService.getByIdOrFail(
+      organizationId,
+      planId,
+      brandId,
+    );
     const item = await this.contentPlanItemsService.getByIdOrFail(
       organizationId,
       itemId,
+      planId,
     );
 
     const result = await this.executeItem(
@@ -130,10 +165,14 @@ export class ContentExecutionService {
       item,
     );
 
-    if (result.status === ContentPlanItemStatus.COMPLETED) {
+    // An item that was already completed has been counted.
+    if (
+      result.status === ContentPlanItemStatus.COMPLETED &&
+      item.status !== ContentPlanItemStatus.COMPLETED
+    ) {
       await this.contentPlansService.incrementExecutedCount(
         organizationId,
-        String(item.plan),
+        planId,
       );
     }
 
@@ -176,6 +215,15 @@ export class ContentExecutionService {
     );
 
     try {
+      const savedPost = await this.completeFromSavedPost(
+        organizationId,
+        brandId,
+        itemId,
+      );
+      if (savedPost) {
+        return savedPost;
+      }
+
       if (item.type === ContentPlanItemType.SKILL) {
         return await this.executeSkillItem(
           organizationId,
@@ -194,6 +242,26 @@ export class ContentExecutionService {
     } catch (error: unknown) {
       const errorMessage =
         error instanceof Error ? error.message : 'Unknown execution error';
+
+      if (error instanceof InsufficientCreditsException) {
+        // Nothing was generated or charged: the item waits for usage.
+        await this.contentPlanItemsService.updateStatus(
+          organizationId,
+          itemId,
+          ContentPlanItemStatus.PENDING,
+        );
+        this.logger.warn(`${this.constructorName}: Item waits for usage`, {
+          brandId,
+          itemId,
+          organizationId,
+        });
+        return {
+          error: errorMessage,
+          itemId,
+          requiredCredits: error.required,
+          status: ContentPlanItemStatus.PENDING,
+        };
+      }
 
       await this.contentPlanItemsService.updateStatus(
         organizationId,
@@ -215,6 +283,64 @@ export class ContentExecutionService {
     }
   }
 
+  /**
+   * An item whose post was saved has already been generated and charged, so
+   * running it again completes it with that post.
+   */
+  private async completeFromSavedPost(
+    organizationId: string,
+    brandId: string,
+    itemId: string,
+  ): Promise<ExecutionResult | null> {
+    const post = await this.reviewablePostsService.findByIdempotencyKey(
+      organizationId,
+      brandId,
+      this.postIdempotencyKey(itemId),
+    );
+    if (!post) {
+      return null;
+    }
+    if (post.isDeleted) {
+      throw new Error(
+        'The post created from this item was deleted. Add a new item to create another one.',
+      );
+    }
+
+    const postId = String(post.id);
+    await this.contentPlanItemsService.updateStatus(
+      organizationId,
+      itemId,
+      ContentPlanItemStatus.COMPLETED,
+      { postId },
+    );
+    return { itemId, postId, status: ContentPlanItemStatus.COMPLETED };
+  }
+
+  private postIdempotencyKey(itemId: string): string {
+    return `content-plan-item:${itemId}`;
+  }
+
+  /**
+   * Running the same item again with the same inputs charges nothing more:
+   * an item generated and charged whose post was not saved is not charged on
+   * retry. An item edited since is new work and is charged.
+   */
+  private chargeScope(item: ContentPlanItemDocument): string {
+    const inputs = createHash('sha256')
+      .update(
+        JSON.stringify({
+          pipelineSteps: item.pipelineSteps ?? null,
+          platforms: item.platforms ?? [],
+          prompt: item.prompt ?? null,
+          skillSlug: item.skillSlug ?? null,
+          topic: item.topic ?? null,
+          type: item.type,
+        }),
+      )
+      .digest('hex');
+    return `${this.postIdempotencyKey(String(item.id))}:${inputs}`;
+  }
+
   private async executeSkillItem(
     organizationId: string,
     brandId: string,
@@ -231,7 +357,11 @@ export class ContentExecutionService {
       skillSlug,
       {
         brandId,
-        brandVoice: await this.resolveBrandVoice(organizationId, brandId),
+        brandVoice: await this.resolveBrandVoice(
+          organizationId,
+          brandId,
+          userId,
+        ),
         organizationId,
         platforms: itemPlatforms,
       },
@@ -241,6 +371,7 @@ export class ContentExecutionService {
         topic: itemTopic,
       },
       userId,
+      { chargeScope: this.chargeScope(item) },
     );
 
     const post = await this.reviewablePostsService.create({
@@ -248,7 +379,7 @@ export class ContentExecutionService {
       confidence: result.draft.confidence,
       content: result.draft.content,
       generatedBy: `content-engine:${skillSlug}`,
-      idempotencyKey: `content-plan-item:${itemId}`,
+      idempotencyKey: this.postIdempotencyKey(itemId),
       mediaUrls: result.draft.mediaUrls ?? [],
       metadata: {
         ...result.draft.metadata,
@@ -289,6 +420,7 @@ export class ContentExecutionService {
   private async resolveBrandVoice(
     organizationId: string,
     brandId: string,
+    userId: string,
   ): Promise<string> {
     const context = await this.contextAssemblyService.assembleContext({
       brandId,
@@ -303,6 +435,7 @@ export class ContentExecutionService {
         recentPosts: false,
       },
       organizationId,
+      userId,
     });
     return context ? buildBrandVoiceText(context) : '';
   }
@@ -385,15 +518,18 @@ export class ContentExecutionService {
     // Content-plan items store no persona, so the run acts as the brand
     // alone and publishes nothing (`publishMode: 'none'`).
     const pipelineResult =
-      await this.contentOrchestrationService.generateAndPublish({
-        brandId,
-        organizationId,
-        platforms: itemPlatforms,
-        prompt: itemPrompt,
-        publishMode: 'none',
-        steps,
-        userId,
-      });
+      await this.contentOrchestrationService.generateAndPublish(
+        {
+          brandId,
+          organizationId,
+          platforms: itemPlatforms,
+          prompt: itemPrompt,
+          publishMode: 'none',
+          steps,
+          userId,
+        },
+        { chargeScope: this.chargeScope(item) },
+      );
 
     if (pipelineResult.status === 'failed') {
       const errorMsg =
@@ -421,7 +557,7 @@ export class ContentExecutionService {
               brandId,
               content: reviewContent,
               generatedBy: 'content-engine:media-pipeline',
-              idempotencyKey: `content-plan-item:${itemId}`,
+              idempotencyKey: this.postIdempotencyKey(itemId),
               mediaUrls: pipelineResult.steps
                 .filter((step) => step.result?.url)
                 .map((step) => step.result?.url)

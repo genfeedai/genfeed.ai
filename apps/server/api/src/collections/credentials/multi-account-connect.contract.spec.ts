@@ -106,19 +106,4 @@ describe('multi-account connect contract', () => {
     expect(service).toContain('ValidationException');
     expect(service).toMatch(/did not identify which account was authorized/);
   });
-
-  it('keeps the shared integration base on the reconciling path', () => {
-    const base = readFileSync(
-      path.join(
-        API_SRC,
-        'shared/controllers/base-integration/base-integration.controller.ts',
-      ),
-      'utf8',
-    );
-
-    expect(base).toContain('createPendingForBrand');
-    expect(base).toContain('connectAccount(');
-    expect(base).not.toContain('getOrCreateCredential');
-    expect(base).not.toMatch(CREDENTIAL_IDENTITY_WRITE);
-  });
 });

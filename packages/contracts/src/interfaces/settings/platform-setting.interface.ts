@@ -36,7 +36,6 @@ export interface IPlatformFeatureSettings {
   generationMaxTokens: number;
   typedDecisionTimeoutMs: number;
   trainingCreditsCost: number;
-  customModelCreditsCost: number;
   replicateModelHardware: string;
   replicateModelVisibility: 'private' | 'public';
   replicateTrainerModel: string;
@@ -113,6 +112,12 @@ export interface IPlatformFeatureSettings {
    * (capability `brand-detection`). Same rules as `brandVisionOcrModelKey`.
    */
   brandVisionDetectModelKey: string | null;
+  /**
+   * The connected X account whose mentions start private agent threads; `null`
+   * until an operator picks one. The organization it belongs to is stored by
+   * the server, never sent by the client.
+   */
+  xMentionCredentialId: string | null;
   /**
    * ISO timestamp from which signup and billing system events are recorded;
    * `null` disables recording. Events that occurred earlier are never
@@ -240,4 +245,17 @@ export interface IBrandVisionModelOptions {
   id: string;
   detect: IBrandVisionModelOption[];
   ocr: IBrandVisionModelOption[];
+}
+
+/** One connected X account an operator can pick to receive mentions. */
+export interface IXMentionAccountOption {
+  credentialId: string;
+  /** The account's `@handle`, or its name when the handle is unknown. */
+  label: string;
+}
+
+/** The connected X accounts of the operator's current organization. */
+export interface IXMentionAccountOptions {
+  id: string;
+  accounts: IXMentionAccountOption[];
 }

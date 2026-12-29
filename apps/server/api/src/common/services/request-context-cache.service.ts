@@ -1,11 +1,8 @@
 import {
   buildRcKeysSetKey,
-  RC_PREFIX,
+  buildRcOrganizationKeysSetKey,
 } from '@api/common/constants/request-context-cache.constants';
-import {
-  collectRedisKeysByPattern,
-  invalidateRedisSnapshot,
-} from '@api/common/services/redis-cache-snapshot.helper';
+import { invalidateRedisSnapshot } from '@api/common/services/redis-cache-snapshot.helper';
 import { LoggerService } from '@libs/logger/logger.service';
 import { RedisService } from '@libs/redis/redis.service';
 import { Traced } from '@libs/tracing/traced';
@@ -53,7 +50,8 @@ export class RequestContextCacheService {
 
   /**
    * Invalidate all cached contexts for a given organization ID.
-   * Uses SCAN to find matching keys (pattern: rc:*:<orgId>*).
+   * Reads the organization's set of cached keys, unlinks them, then removes
+   * the set.
    */
   async invalidateForOrganization(organizationId: string): Promise<void> {
     const publisher = this.redisService.getPublisher();
@@ -62,15 +60,13 @@ export class RequestContextCacheService {
     }
 
     try {
-      const pattern = `${RC_PREFIX}:*:${organizationId}*`;
-      const keys = await collectRedisKeysByPattern(publisher, pattern);
-
-      if (keys.length > 0) {
-        await publisher.unlink(keys);
-      }
+      const invalidatedCount = await invalidateRedisSnapshot(
+        publisher,
+        buildRcOrganizationKeysSetKey(organizationId),
+      );
 
       this.logger.debug(
-        `Invalidated ${keys.length} context key(s) for organization ${organizationId}`,
+        `Invalidated ${invalidatedCount} context key(s) for organization ${organizationId}`,
         this.context,
       );
     } catch (error: unknown) {

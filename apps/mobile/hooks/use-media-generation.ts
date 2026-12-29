@@ -1,4 +1,5 @@
 import { IngredientStatus } from '@genfeedai/contracts';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import { useCallback, useRef, useState } from 'react';
 import { useMobileAuth } from '@/contexts/auth-context';
 import { useRequestSignal } from '@/hooks/use-async-data';
@@ -25,10 +26,6 @@ const READY_STATUSES = new Set<string>([
   IngredientStatus.UPLOADED,
   IngredientStatus.VALIDATED,
 ]);
-
-function wait(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
 
 /** A refusal that asking again will not change. */
 function isPermanentRefusal(error: unknown): boolean {
@@ -119,7 +116,7 @@ export function useMediaGeneration() {
       signal: AbortSignal,
     ): Promise<void> => {
       for (let attempt = 0; attempt < MEDIA_POLL_ATTEMPTS; attempt += 1) {
-        await wait(MEDIA_POLL_INTERVAL_MS);
+        await sleep(MEDIA_POLL_INTERVAL_MS);
         // Signing out ends the session, and nobody is left to show it to.
         if (signal.aborted) return;
         const token = await getToken().catch(() => null);

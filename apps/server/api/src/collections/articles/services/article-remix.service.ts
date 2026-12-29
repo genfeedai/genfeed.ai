@@ -39,7 +39,7 @@ export class ArticleRemixService {
     const url = CallerUtil.getCallerName();
     const originalArticle = await findArticle({
       id: originalArticleId,
-      OR: [{ userId }, { organizationId }],
+      organizationId,
       isDeleted: false,
     });
     if (!originalArticle) {

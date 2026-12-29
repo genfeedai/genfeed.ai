@@ -28,6 +28,7 @@
   "actionsAndViews": "Actions and Views",
   "createRemixPackFromThis": "Create remix pack from this content run",
   "createRemixPack": "Create Remix Pack",
+  "contentRun": "Content run",
   "loadingContentRun": "Loading content run…",
   "contentRunCouldNotBe": "Content run could not be loaded.",
   "created": "Created",

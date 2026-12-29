@@ -1,5 +1,6 @@
 import { useDesktopCliAgentChat } from '@genfeedai/agent/hooks/use-desktop-cli-agent-chat';
 import { resetDesktopLocalToolsCache } from '@genfeedai/agent/hooks/use-desktop-local-tools';
+import type { AgentApiService } from '@genfeedai/agent/services/agent-api.service';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
 import { DESKTOP_CLI_RUNTIME_CHECKING_MESSAGE } from '@genfeedai/agent/utils/agent-runtime-options.util';
 import { AgentThreadStatus } from '@genfeedai/contracts';
@@ -10,6 +11,24 @@ type DesktopWindow = Window & { genfeedDesktop?: unknown };
 
 const CODEX_UPGRADE_MESSAGE =
   'This Codex CLI is too old to run Genfeed agent turns. Update it with `npm install -g @openai/codex@latest`, then restart Genfeed Desktop.';
+
+const apiService = {
+  getRemoteMessage: vi.fn(),
+  sendRemoteMessage: vi.fn(),
+  updateThread: vi.fn(),
+} as unknown as AgentApiService;
+
+const threadComputer = (isOnline: boolean) => ({
+  computer: {
+    createdAt: '2026-12-01T00:00:00.000Z',
+    id: 'device-1',
+    isOnline,
+    isRemoteControlOn: true,
+    lastSeenAt: '2026-12-23T00:00:00.000Z',
+    name: 'Mac',
+  },
+  permissionRequests: [],
+});
 
 type TestBridge = {
   agentRuntime: {
@@ -83,7 +102,7 @@ describe('useDesktopCliAgentChat transport selection', () => {
     installBridge({ claude: true, codex: false });
     setActiveThread('local/claude-cli');
 
-    const { result } = renderHook(() => useDesktopCliAgentChat());
+    const { result } = renderHook(() => useDesktopCliAgentChat({ apiService }));
 
     await waitFor(() => expect(result.current.isEnabled).toBe(true));
     expect(result.current.runtimeKey).toBe('local/claude-cli');
@@ -93,7 +112,7 @@ describe('useDesktopCliAgentChat transport selection', () => {
     installBridge({ claude: false, codex: true });
     useAgentChatStore.setState({ draftRuntimeKey: 'local/codex-cli' });
 
-    const { result } = renderHook(() => useDesktopCliAgentChat());
+    const { result } = renderHook(() => useDesktopCliAgentChat({ apiService }));
 
     await waitFor(() =>
       expect(result.current.runtimeKey).toBe('local/codex-cli'),
@@ -104,7 +123,7 @@ describe('useDesktopCliAgentChat transport selection', () => {
     installBridge({ claude: true, codex: true });
     setActiveThread('hosted/genfeed');
 
-    const { result } = renderHook(() => useDesktopCliAgentChat());
+    const { result } = renderHook(() => useDesktopCliAgentChat({ apiService }));
 
     await new Promise((resolve) => setImmediate(resolve));
     expect(result.current.isEnabled).toBe(false);
@@ -113,7 +132,7 @@ describe('useDesktopCliAgentChat transport selection', () => {
   it('blocks a CLI thread in a browser instead of sending it to the hosted stream', async () => {
     setActiveThread('local/claude-cli');
 
-    const { result } = renderHook(() => useDesktopCliAgentChat());
+    const { result } = renderHook(() => useDesktopCliAgentChat({ apiService }));
 
     // Enabled so every send path (follow-ups, retries) hits the blocker.
     expect(result.current.isEnabled).toBe(true);
@@ -132,10 +151,39 @@ describe('useDesktopCliAgentChat transport selection', () => {
     expect(useAgentChatStore.getState().messages).toEqual([]);
   });
 
+  it('sends a CLI thread to its computer while that takes messages', async () => {
+    vi.mocked(apiService.sendRemoteMessage).mockResolvedValue({
+      refusal: 'busy',
+      status: 'refused',
+    });
+    setActiveThread('local/claude-cli');
+    const { rerender, result } = renderHook(
+      ({ isOnline }) =>
+        useDesktopCliAgentChat({
+          apiService,
+          threadComputer: threadComputer(isOnline),
+        }),
+      { initialProps: { isOnline: true } },
+    );
+    expect(result.current.blockedReason).toBeNull();
+
+    await act(async () => {
+      await result.current.sendMessage('Draft a launch post');
+    });
+    expect(apiService.sendRemoteMessage).toHaveBeenCalledWith(
+      'thread-1',
+      expect.objectContaining({ message: 'Draft a launch post' }),
+    );
+    expect(useAgentChatStore.getState().error).toContain('already running');
+
+    rerender({ isOnline: false });
+    expect(result.current.blockedReason).toContain('Claude Code');
+  });
+
   it('blocks a draft bound to a CLI in a browser', () => {
     useAgentChatStore.setState({ draftRuntimeKey: 'local/codex-cli' });
 
-    const { result } = renderHook(() => useDesktopCliAgentChat());
+    const { result } = renderHook(() => useDesktopCliAgentChat({ apiService }));
 
     expect(result.current.isEnabled).toBe(true);
     expect(result.current.blockedReason).toContain('Codex');
@@ -144,7 +192,7 @@ describe('useDesktopCliAgentChat transport selection', () => {
   it('keeps hosted threads unblocked in a browser', () => {
     setActiveThread('hosted/genfeed');
 
-    const { result } = renderHook(() => useDesktopCliAgentChat());
+    const { result } = renderHook(() => useDesktopCliAgentChat({ apiService }));
 
     expect(result.current.isEnabled).toBe(false);
     expect(result.current.blockedReason).toBeNull();
@@ -152,7 +200,7 @@ describe('useDesktopCliAgentChat transport selection', () => {
 
   it('unblocks a browser thread once it is moved to a hosted runtime', () => {
     setActiveThread('local/claude-cli');
-    const { result } = renderHook(() => useDesktopCliAgentChat());
+    const { result } = renderHook(() => useDesktopCliAgentChat({ apiService }));
     expect(result.current.blockedReason).not.toBeNull();
 
     act(() => {
@@ -169,7 +217,7 @@ describe('useDesktopCliAgentChat transport selection', () => {
     const bridge = installBridge({ claude: false, codex: false });
     setActiveThread('local/claude-cli');
 
-    const { result } = renderHook(() => useDesktopCliAgentChat());
+    const { result } = renderHook(() => useDesktopCliAgentChat({ apiService }));
 
     await waitFor(() =>
       expect(result.current.blockedReason).toContain(
@@ -196,7 +244,7 @@ describe('useDesktopCliAgentChat transport selection', () => {
     });
     setActiveThread('local/codex-cli');
 
-    const { result } = renderHook(() => useDesktopCliAgentChat());
+    const { result } = renderHook(() => useDesktopCliAgentChat({ apiService }));
 
     await waitFor(() =>
       expect(result.current.blockedReason).toContain(CODEX_UPGRADE_MESSAGE),
@@ -211,6 +259,41 @@ describe('useDesktopCliAgentChat transport selection', () => {
     expect(useAgentChatStore.getState().error).toContain(CODEX_UPGRADE_MESSAGE);
   });
 
+  it('blocks a CLI thread when this Desktop build cannot run agent turns', async () => {
+    const bridge = installBridge({ claude: true, codex: true });
+    Reflect.deleteProperty(bridge, 'agentRuntime');
+    setActiveThread('local/claude-cli');
+
+    const { result } = renderHook(() => useDesktopCliAgentChat({ apiService }));
+
+    await waitFor(() =>
+      expect(result.current.blockedReason).toContain('Update Genfeed Desktop'),
+    );
+    expect(result.current.isEnabled).toBe(true);
+
+    await act(async () => {
+      await result.current.sendMessage('Draft a launch post');
+    });
+    expect(useAgentChatStore.getState().error).toContain(
+      'Update Genfeed Desktop',
+    );
+    expect(useAgentChatStore.getState().messages).toEqual([]);
+    expect(result.current.cancelActiveTurn()).toBe(false);
+  });
+
+  it('starts new threads on Genfeed when this Desktop build cannot run agent turns', async () => {
+    const bridge = installBridge({ claude: true, codex: true });
+    Reflect.deleteProperty(bridge, 'agentRuntime');
+
+    const { result } = renderHook(() => useDesktopCliAgentChat({ apiService }));
+
+    await act(async () => {
+      await new Promise((resolve) => setImmediate(resolve));
+    });
+    expect(result.current.isEnabled).toBe(false);
+    expect(result.current.blockedReason).toBeNull();
+  });
+
   it('refuses a send while CLI detection is pending instead of dispatching it later', async () => {
     let finishDetection: () => void = () => undefined;
     const detection = new Promise<void>((resolve) => {
@@ -219,7 +302,7 @@ describe('useDesktopCliAgentChat transport selection', () => {
     const bridge = installBridge({ claude: true, codex: false }, detection);
     setActiveThread('local/claude-cli');
 
-    const { result } = renderHook(() => useDesktopCliAgentChat());
+    const { result } = renderHook(() => useDesktopCliAgentChat({ apiService }));
     expect(result.current.isEnabled).toBe(true);
     expect(result.current.blockedReason).toBe(
       DESKTOP_CLI_RUNTIME_CHECKING_MESSAGE,
@@ -249,7 +332,7 @@ describe('useDesktopCliAgentChat transport selection', () => {
     const bridge = installBridge({ claude: true, codex: false }, detection);
     setActiveThread('local/claude-cli');
 
-    const { result } = renderHook(() => useDesktopCliAgentChat());
+    const { result } = renderHook(() => useDesktopCliAgentChat({ apiService }));
 
     let send: Promise<void> = Promise.resolve();
     act(() => {
@@ -293,7 +376,7 @@ describe('useDesktopCliAgentChat transport selection', () => {
       };
     };
 
-    const { result } = renderHook(() => useDesktopCliAgentChat());
+    const { result } = renderHook(() => useDesktopCliAgentChat({ apiService }));
     await waitFor(() => expect(result.current.blockedReason).toBeNull());
 
     act(() => {
@@ -343,12 +426,13 @@ describe('useDesktopCliAgentChat transport selection', () => {
     );
 
     const bootstrapTurnRef = { current: null };
-    const { result } = renderHook(() => useDesktopCliAgentChat());
+    const { result } = renderHook(() => useDesktopCliAgentChat({ apiService }));
     await waitFor(() => expect(result.current.blockedReason).toBeNull());
 
     act(() => {
       void runDesktopCliAgentTurn({
         activeTurnRef: bootstrapTurnRef,
+        apiService,
         bridge: (window as DesktopWindow).genfeedDesktop as never,
         content: 'Draft a hook from prefill',
         options: { forceNewThread: true },
@@ -393,7 +477,7 @@ describe('useDesktopCliAgentChat transport selection', () => {
       draftRuntimeKey: null,
     });
 
-    const { result } = renderHook(() => useDesktopCliAgentChat());
+    const { result } = renderHook(() => useDesktopCliAgentChat({ apiService }));
 
     // While detection is still in-flight, saved local Codex preference stays local and blocked (never hosted).
     expect(result.current.isEnabled).toBe(true);

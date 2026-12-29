@@ -1,5 +1,12 @@
 import { createHash } from 'node:crypto';
 import {
+  assertPlatformAvailable,
+  hiddenYoutubeWhere,
+  isYoutubeHiddenFrom,
+} from '@api/action-origin/youtube-app-only.policy';
+import { recordCollectedComment } from '@api/collections/source-posts/services/collected-comment.util';
+import { toSourcePostColumns } from '@api/collections/source-posts/services/source-post-columns.util';
+import {
   type SystemWorkflowActionRequest,
   SystemWorkflowRunnerService,
 } from '@api/collections/workflows/system-workflow-runner.service';
@@ -37,6 +44,7 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import type { Prisma, SourcePostNativeAction } from '@genfeedai/prisma';
 import { readRecord } from '@genfeedai/utils/data/extract.util';
+import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import {
   BadRequestException,
@@ -52,6 +60,7 @@ export class SocialTimelineService implements OnModuleInit {
     private readonly prisma: PrismaService,
     private readonly provider: SocialTimelineProviderService,
     private readonly workflows: SystemWorkflowRunnerService,
+    private readonly logger: LoggerService,
   ) {}
 
   onModuleInit(): void {
@@ -103,6 +112,7 @@ export class SocialTimelineService implements OnModuleInit {
       this.prisma.credential.findMany({
         where: scopedWhere(scope.organizationId, {
           brandId: scope.brandId,
+          ...hiddenYoutubeWhere('YOUTUBE'),
         }),
         orderBy: { createdAt: 'asc' },
       }),
@@ -227,7 +237,9 @@ export class SocialTimelineService implements OnModuleInit {
               platform: {
                 in: [
                   toPrismaCredentialPlatform(CredentialPlatform.TWITTER),
-                  toPrismaCredentialPlatform(CredentialPlatform.YOUTUBE),
+                  ...(isYoutubeHiddenFrom()
+                    ? []
+                    : [toPrismaCredentialPlatform(CredentialPlatform.YOUTUBE)]),
                 ].filter(
                   (value): value is NonNullable<typeof value> =>
                     value !== undefined,
@@ -245,6 +257,9 @@ export class SocialTimelineService implements OnModuleInit {
     });
     if (credentialId && !credentials.length)
       throw new NotFoundException({ message: 'Connected account not found.' });
+    for (const credential of credentials) {
+      assertPlatformAvailable(credential.platform);
+    }
     const supportedCredentials = credentials.flatMap((credential) => {
       const platform = fromPrismaCredentialPlatform(credential.platform);
       if (!platform || timelineCapability(platform).kind === 'unsupported')
@@ -353,11 +368,13 @@ export class SocialTimelineService implements OnModuleInit {
         for (const post of posts) {
           const data = {
             ...post,
+            ...toSourcePostColumns({ ...post, raw: post.raw }),
             userId: scope.userId,
             publishedAt: post.publishedAt ? new Date(post.publishedAt) : null,
             collectedAt: new Date(),
             metrics: (post.metrics ?? {}) as Prisma.InputJsonValue,
             raw: {
+              ...post.raw,
               provenance: 'native-following',
               credentialId: credentialId,
             },
@@ -403,6 +420,18 @@ export class SocialTimelineService implements OnModuleInit {
       },
       { timeout: 30000 },
     );
+    for (const post of posts) {
+      await recordCollectedComment(this.prisma, this.logger, {
+        brandId: scope.brandId,
+        isOwnAccount: false,
+        organizationId: scope.organizationId,
+        post: {
+          ...post,
+          publishedAt: post.publishedAt ? new Date(post.publishedAt) : null,
+          raw: post.raw,
+        },
+      });
+    }
   }
 
   async act(
@@ -410,6 +439,14 @@ export class SocialTimelineService implements OnModuleInit {
     postId: string,
     input: SourcePostNativeActionInput,
   ): Promise<SourcePostNativeActionResult> {
+    const target = await this.prisma.sourcePost.findFirst({
+      where: scopedWhere(scope.organizationId, {
+        id: postId,
+        brandId: scope.brandId,
+      }),
+      select: { platform: true },
+    });
+    if (target) assertPlatformAvailable(target.platform);
     const { result } =
       await this.workflows.runWorkflow<SourcePostNativeActionResult>({
         canonicalId: SOCIAL_TIMELINE_WORKFLOW_ID,
@@ -487,6 +524,7 @@ export class SocialTimelineService implements OnModuleInit {
       select: { externalId: true, platform: true },
     });
     if (!post) throw new NotFoundException({ message: 'Post not found.' });
+    assertPlatformAvailable(post.platform);
     if (!timelineCapability(post.platform).actions.includes(input.action))
       throw new BadRequestException(
         'This platform does not support this action.',

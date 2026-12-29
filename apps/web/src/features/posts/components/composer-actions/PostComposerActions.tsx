@@ -21,8 +21,8 @@ import {
   Check,
   ChevronDown,
   MessageSquare,
+  Pencil,
   RefreshCw,
-  Sparkles,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
@@ -188,7 +188,6 @@ export default function PostComposerActions({
         label={translate('discard')}
         variant={ButtonVariant.GHOST}
         size={ButtonSize.SM}
-        textTransform="none"
         isDisabled={isAddingThread}
         onClick={onDiscard}
       />
@@ -197,7 +196,6 @@ export default function PostComposerActions({
         icon={<RefreshCw className="size-3.5" />}
         variant={ButtonVariant.SECONDARY}
         size={ButtonSize.SM}
-        textTransform="none"
         isDisabled={isRunning}
         onClick={handleRetry}
       />
@@ -206,7 +204,6 @@ export default function PostComposerActions({
         icon={<Check className="size-3.5" />}
         variant={ButtonVariant.DEFAULT}
         size={ButtonSize.SM}
-        textTransform="none"
         isLoading={isAddingThread}
         onClick={onAccept}
       />
@@ -226,7 +223,7 @@ export default function PostComposerActions({
       >
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border py-2 pl-3 pr-2">
           <div className="flex items-center gap-1.5 text-xs font-medium text-agent">
-            <Sparkles className="size-3.5" />
+            <Pencil className="size-3.5" />
             <MetaLine
               className="flex items-center gap-1.5"
               isInline
@@ -319,11 +316,10 @@ export default function PostComposerActions({
             <Button
               variant={ButtonVariant.GHOST}
               size={ButtonSize.SM}
-              textTransform="none"
               withWrapper={false}
               isDisabled={isRunning || !hasTargetContent}
             >
-              <Sparkles className="size-3.5" />
+              <Pencil className="size-3.5" />
               {translate('improve')}
               <ChevronDown className="size-3.5" />
             </Button>
@@ -362,7 +358,6 @@ export default function PostComposerActions({
             icon={<MessageSquare className="size-3.5" />}
             variant={ButtonVariant.SECONDARY}
             size={ButtonSize.SM}
-            textTransform="none"
             className="ml-auto"
             onClick={onAskAgent}
           />

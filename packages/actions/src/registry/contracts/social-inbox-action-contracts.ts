@@ -13,8 +13,14 @@ const OUTBOUND_PROPERTIES = {
   body: STRING_SCHEMA,
   conversationId: STRING_SCHEMA,
   error: STRING_SCHEMA,
-  errorKind: enumSchema(['bad-request', 'conflict', 'provider'] as const),
+  errorKind: enumSchema([
+    'bad-gateway',
+    'bad-request',
+    'conflict',
+    'provider',
+  ] as const),
   externalMessageId: STRING_SCHEMA,
+  externalParentMessageId: STRING_SCHEMA,
   externalUrl: STRING_SCHEMA,
   idempotencyKey: STRING_SCHEMA,
   organizationId: STRING_SCHEMA,
@@ -34,6 +40,7 @@ const CAMPAIGN_REQUEST = closedObjectSchema(
 );
 const CAMPAIGN_PROPERTIES = {
   ...OUTBOUND_PROPERTIES,
+  campaignRecipientId: STRING_SCHEMA,
   claimStartedAt: STRING_SCHEMA,
   messageId: STRING_SCHEMA,
   outcome: enumSchema([

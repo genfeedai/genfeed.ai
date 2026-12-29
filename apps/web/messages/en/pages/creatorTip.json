@@ -1,4 +1,5 @@
 {
+  "pageTitle": "Support a creator",
   "title": "Tip {creator}",
   "description": "Send credits to @{handle}. They spend them on generation in Genfeed.",
   "amountLabel": "Amount",
@@ -19,6 +20,6 @@
   "buyCredits": "Buy credits",
   "failed": "The tip didn't go through. Try again.",
   "sentTitle": "Tip sent",
-  "sentDescription": "{amount, plural, one {# credit} other {# credits}} sent to {creator}. Your balance is now {balance}.",
+  "sentDescription": "{amount, plural, one {# credit} other {# credits}} sent to {creator}.",
   "backToProfile": "Back to @{handle}"
 }

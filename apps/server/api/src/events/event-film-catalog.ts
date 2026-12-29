@@ -13,6 +13,10 @@ import * as presets from '@genfeedai/contracts/constants/generated/preset-catalo
 import { readRecord } from '@genfeedai/utils/data/extract.util';
 import { z } from 'zod';
 
+/** The poster is the first picture drawn, and every scene copies its characters. */
+const POSTER_CAST_RULE =
+  'This picture is the film poster and the model for the characters of every later scene. One moment in one place, never two pictures stacked or side by side. Show every cast member together, each with the whole face clearly visible from the front or in three-quarter view, and with hair, build and clothing easy to see. Keep the lowest quarter calm, for a title.';
+
 const presetSchema = z.object({
   key: z.string(),
   prompt: z.string(),
@@ -103,13 +107,33 @@ export function filmScore(order: FilmOrder) {
   ];
 }
 
+/**
+ * An order paid with a full discount is one of our own tests: only we issue
+ * those codes. It runs every step on the cheapest models that can do the work,
+ * for one scene: one clip for phones and one for TV.
+ */
+export const isTestOrder = (order: FilmOrder) =>
+  Boolean(order.paidAt) && order.amountCents === 0;
+
+export const orderSceneCount = (order: FilmOrder) =>
+  isTestOrder(order) ? 1 : filmSceneCount(order.film.tier);
+
+export function filmPosterTitle(
+  { film, locale, slug }: FilmOrder,
+  seasonal = eventPreset(slug, film.filmType),
+) {
+  const title = z
+    .string()
+    .parse(readRecord(seasonal.values.title)[eventEmailLocale(locale)]);
+  return title.replace('{{names}}', () => film.names.join(' & '));
+}
+
 export function filmInputs(order: FilmOrder, referenceImage?: string) {
   const { film, locale: language } = order;
   const locale = eventEmailLocale(language);
   const seasonal = eventPreset(order.slug, film.filmType);
   const narrator = preset(`story-film-narrator-${locale}`);
   const style = preset(film.styleKey);
-  const title = z.string().parse(readRecord(seasonal.values.title)[locale]);
   const data = readRecord(film.answers);
   const pets = filmPets(film.answers);
   const withPetRule = (prompt: string, rule: string) =>
@@ -132,10 +156,12 @@ export function filmInputs(order: FilmOrder, referenceImage?: string) {
     locale,
     names,
     filmType: film.filmType,
-    title: title.replace('{{names}}', () => names),
-    sceneCount: filmSceneCount(film.tier),
+    title: filmPosterTitle(order, seasonal),
+    sceneCount: orderSceneCount(order),
     answersJson: JSON.stringify({
       ...answers,
+      // Without them the writer invents looks that contradict the pictures.
+      looks: data.descriptions,
       names: film.names,
       recipient: film.recipient,
     }),
@@ -144,7 +170,7 @@ export function filmInputs(order: FilmOrder, referenceImage?: string) {
       PET_SCRIPT_RULE,
     ),
     occasion: seasonal.prompt,
-    imagePrompt: seasonal.prompt,
+    imagePrompt: `${POSTER_CAST_RULE} ${seasonal.prompt}`,
     art: {
       brandId: 'event',
       style: withPetRule(style.prompt, PET_ART_RULE),

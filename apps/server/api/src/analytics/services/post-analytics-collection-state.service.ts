@@ -1,6 +1,12 @@
+import { CACHE_TAGS } from '@api/common/constants/cache-patterns.constants';
 import { SERVER_TOKENS, type ServerPrisma } from '@api/server.dependencies';
+import { CacheService } from '@api/services/cache/cache.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
-import { TargetAnalyticsCollectionState } from '@genfeedai/contracts';
+import {
+  TargetAnalyticsCollectionState,
+  TargetExecutionState,
+} from '@genfeedai/contracts';
+import { ANALYTICS_FAILURE_LIMIT } from '@genfeedai/contracts/constants';
 import type {
   AnalyticsCollectionAttemptRef,
   AnalyticsCollectionFailedTarget,
@@ -10,17 +16,26 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import { Prisma } from '@genfeedai/prisma';
 import { Traced } from '@libs/tracing/traced';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { RECONNECT_RESOLVED_FAILURE_CODES } from '../analytics-collection-credential';
 import {
+  ANALYTICS_RETRY_DELAY_MS,
+  ANALYTICS_WEEK_MS,
+  type AnalyticsRetrySchedule,
   computeAnalyticsNextCollectAt,
-  computeAnalyticsRetryCollectAt,
+  computeAnalyticsRetry,
 } from '../analytics-next-collect-at';
 
 export interface MarkAnalyticsCollectionPendingInput {
   attemptKey: string;
   requestedAt: Date;
   targets: AnalyticsCollectionTargetRef[];
+}
+
+export interface AnswerLiveCheckInput {
+  isLive: boolean;
+  organizationId: string;
+  postId: string;
 }
 
 export interface ResumeAnalyticsAfterReconnectInput {
@@ -39,20 +54,33 @@ export class PostAnalyticsCollectionStateService
   constructor(
     @Inject(SERVER_TOKENS.prisma)
     private readonly prisma: Pick<ServerPrisma, 'post'>,
+    @Optional() private readonly cacheService?: CacheService,
   ) {}
 
-  private async publishedAtById(
+  private async publicationById(
     organizationId: string,
     ids: string[],
-  ): Promise<Map<string, Date | null>> {
+  ): Promise<
+    Map<
+      string,
+      { publishedAt: Date | null; removedFromPlatformAt: Date | null }
+    >
+  > {
     if (ids.length === 0) {
       return new Map();
     }
     const rows = await this.prisma.post.findMany({
-      select: { id: true, publishedAt: true },
+      select: { id: true, publishedAt: true, removedFromPlatformAt: true },
       where: scopedWhere(organizationId, { id: { in: ids } }),
     });
-    return new Map(rows.map((row) => [row.id, row.publishedAt]));
+    return new Map(rows.map((row) => [row.id, row]));
+  }
+
+  /** Public responses are cached, and a hit skips the query that hides a post. */
+  private async dropPublicResponses(): Promise<void> {
+    await this.cacheService?.invalidateByTags([
+      CACHE_TAGS.PUBLIC_BRAND_CONTENT,
+    ]);
   }
 
   /** Collect again, now, the posts that stopped because the account was unusable. */
@@ -75,10 +103,49 @@ export class PostAnalyticsCollectionStateService
         analyticsCollectionState: TargetAnalyticsCollectionState.FAILED,
         brandId: input.brandId,
         isAnalyticsEnabled: true,
-        parentId: null,
         platform: input.platform,
       }),
     });
+  }
+
+  /**
+   * The owner says whether a post Genfeed could not read for days still exists.
+   * A live post starts over and is collected now. A deleted one leaves the
+   * public pages like a post its network reports missing, and also returns if
+   * the network answers for it. Resolves false when the post is not waiting for
+   * an answer.
+   */
+  async answerLiveCheck({
+    isLive,
+    organizationId,
+    postId,
+  }: AnswerLiveCheckInput): Promise<boolean> {
+    const answeredAt = new Date();
+    const { count } = await this.prisma.post.updateMany({
+      data: isLive
+        ? {
+            analyticsFailureCount: 0,
+            analyticsNextCollectAt: answeredAt,
+            missingFromPlatformSince: null,
+          }
+        : {
+            analyticsNextCollectAt: new Date(
+              answeredAt.getTime() + ANALYTICS_WEEK_MS,
+            ),
+            missingFromPlatformSince: answeredAt,
+            removedFromPlatformAt: answeredAt,
+          },
+      where: scopedWhere(organizationId, {
+        analyticsFailureCount: { gte: ANALYTICS_FAILURE_LIMIT },
+        id: postId,
+        removedFromPlatformAt: null,
+        targetExecutionState: TargetExecutionState.PUBLISHED,
+      }),
+    });
+    if (count > 0 && !isLive) {
+      await this.dropPublicResponses();
+    }
+    return count > 0;
   }
 
   async markPending(input: MarkAnalyticsCollectionPendingInput): Promise<void> {
@@ -105,7 +172,6 @@ export class PostAnalyticsCollectionStateService
         where: scopedWhere(scope.organizationId, {
           brandId: scope.brandId,
           id: { in: targets.map((target) => target.id) },
-          parentId: null,
           platform: scope.platform,
         }),
       });
@@ -140,7 +206,7 @@ export class PostAnalyticsCollectionStateService
         continue;
       }
       const ids = scopedTargets.map((target) => target.id);
-      const publishedAtById = await this.publishedAtById(
+      const publicationById = await this.publicationById(
         scope.organizationId,
         ids,
       );
@@ -149,7 +215,7 @@ export class PostAnalyticsCollectionStateService
       for (const id of ids) {
         const nextCollectAt = computeAnalyticsNextCollectAt(
           collectedAt,
-          publishedAtById.get(id),
+          publicationById.get(id)?.publishedAt,
         );
         const bucket = idsByNextCollect.get(nextCollectAt.getTime()) ?? [];
         bucket.push(id);
@@ -163,19 +229,102 @@ export class PostAnalyticsCollectionStateService
             analyticsCollectionAttemptKey: null,
             analyticsCollectionError: Prisma.DbNull,
             analyticsCollectionState: TargetAnalyticsCollectionState.READY,
+            analyticsFailureCount: 0,
             analyticsNextCollectAt: new Date(nextCollectAtMs),
+            missingFromPlatformSince: null,
+            removedFromPlatformAt: null,
           },
           where: {
             ...scopedWhere(scope.organizationId, {
               brandId: scope.brandId,
               id: { in: bucketIds },
-              parentId: null,
               platform: scope.platform,
             }),
             analyticsCollectionAttemptKey: scope.attemptKey,
           },
         });
       }
+      if (
+        [...publicationById.values()].some((post) => post.removedFromPlatformAt)
+      ) {
+        await this.dropPublicResponses();
+      }
+    }
+  }
+
+  /**
+   * The first sighting only starts the clock. The post counts as removed once a
+   * later collection misses it again while the login can still read the
+   * account. A removed post is still checked, weekly, so one that comes back
+   * (an archived post, for example) is shown again.
+   */
+  async markMissing(
+    target: AnalyticsCollectionAttemptRef,
+    failure: AnalyticsCollectionFailure,
+    isAccountReadable: () => Promise<boolean>,
+  ): Promise<void> {
+    if (!target.attemptKey) {
+      return;
+    }
+    const missedPost = {
+      analyticsCollectionAttemptKey: target.attemptKey,
+      brandId: target.brandId,
+      id: target.id,
+      platform: target.platform,
+    };
+    const post = await this.prisma.post.findFirst({
+      select: {
+        analyticsFailureCount: true,
+        analyticsNextCollectAt: true,
+        missingFromPlatformSince: true,
+        removedFromPlatformAt: true,
+      },
+      where: scopedWhere(target.organizationId, missedPost),
+    });
+    if (!post) {
+      return;
+    }
+
+    const seenAt = new Date();
+    const missingSince = post.missingFromPlatformSince ?? seenAt;
+    const isSecondSighting =
+      seenAt.getTime() - missingSince.getTime() >= ANALYTICS_RETRY_DELAY_MS;
+    const removedAt =
+      post.removedFromPlatformAt ??
+      (isSecondSighting && (await isAccountReadable()) ? seenAt : null);
+    // The first sighting starts its own count, so earlier failures of another
+    // kind cannot delay the check that confirms it.
+    const retry = computeAnalyticsRetry(
+      {
+        ...post,
+        analyticsFailureCount: post.missingFromPlatformSince
+          ? post.analyticsFailureCount
+          : 0,
+      },
+      seenAt,
+      failure,
+    );
+
+    await this.prisma.post.updateMany({
+      data: {
+        analyticsCollectionError: {
+          code: failure.code,
+          failedAt: seenAt.toISOString(),
+          isRetryable: failure.isRetryable,
+          message: failure.message,
+        },
+        analyticsCollectionState: TargetAnalyticsCollectionState.FAILED,
+        analyticsFailureCount: retry.analyticsFailureCount,
+        analyticsNextCollectAt: removedAt
+          ? new Date(seenAt.getTime() + ANALYTICS_WEEK_MS)
+          : retry.analyticsNextCollectAt,
+        missingFromPlatformSince: missingSince,
+        removedFromPlatformAt: removedAt,
+      },
+      where: scopedWhere(target.organizationId, missedPost),
+    });
+    if (removedAt && !post.removedFromPlatformAt) {
+      await this.dropPublicResponses();
     }
   }
 
@@ -196,7 +345,7 @@ export class PostAnalyticsCollectionStateService
   }
 
   /**
-   * Writes one `updateMany` per (scope, failure) group.
+   * Writes one `updateMany` per (scope, failure, retry schedule) group.
    *
    * A per-post fetch loop fails each post for its own reason, which used to
    * mean one `markFailed` round trip per post. `classifyAnalyticsCollectionError`
@@ -234,30 +383,56 @@ export class PostAnalyticsCollectionStateService
       if (!scope?.attemptKey) {
         continue;
       }
-      await this.prisma.post.updateMany({
-        data: {
-          analyticsCollectionError: {
-            code: scope.failure.code,
-            failedAt: failedAt.toISOString(),
-            isRetryable: scope.failure.isRetryable,
-            message: scope.failure.message,
-          },
-          analyticsCollectionState: TargetAnalyticsCollectionState.FAILED,
-          analyticsNextCollectAt: computeAnalyticsRetryCollectAt(
-            failedAt,
-            scope.failure.isRetryable,
-          ),
+      const failedPosts = {
+        analyticsCollectionAttemptKey: scope.attemptKey,
+        brandId: scope.brandId,
+        platform: scope.platform,
+      };
+      const posts = await this.prisma.post.findMany({
+        select: {
+          analyticsFailureCount: true,
+          analyticsNextCollectAt: true,
+          id: true,
         },
-        where: {
-          ...scopedWhere(scope.organizationId, {
-            brandId: scope.brandId,
-            id: { in: groupedTargets.map((target) => target.id) },
-            parentId: null,
-            platform: scope.platform,
-          }),
-          analyticsCollectionAttemptKey: scope.attemptKey,
-        },
+        where: scopedWhere(scope.organizationId, {
+          ...failedPosts,
+          id: { in: groupedTargets.map((target) => target.id) },
+        }),
       });
+      const retries = new Map<
+        string,
+        { ids: string[]; schedule: AnalyticsRetrySchedule }
+      >();
+      for (const { id, ...current } of posts) {
+        const schedule = computeAnalyticsRetry(
+          current,
+          failedAt,
+          scope.failure,
+        );
+        const retryKey = JSON.stringify(schedule);
+        const retry = retries.get(retryKey) ?? { ids: [], schedule };
+        retry.ids.push(id);
+        retries.set(retryKey, retry);
+      }
+
+      for (const { ids, schedule } of retries.values()) {
+        await this.prisma.post.updateMany({
+          data: {
+            ...schedule,
+            analyticsCollectionError: {
+              code: scope.failure.code,
+              failedAt: failedAt.toISOString(),
+              isRetryable: scope.failure.isRetryable,
+              message: scope.failure.message,
+            },
+            analyticsCollectionState: TargetAnalyticsCollectionState.FAILED,
+          },
+          where: scopedWhere(scope.organizationId, {
+            ...failedPosts,
+            id: { in: ids },
+          }),
+        });
+      }
     }
   }
 }

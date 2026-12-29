@@ -53,6 +53,7 @@ describe('PlatformSchedulesProcessor', () => {
   const mediaDeliveryRecovery = { recoverMedia: handler() };
   const brandedDispatchRecovery = { recoverExpiredDispatches: handler() };
   const notificationRetention = { purgeExpiredNotifications: handler() };
+  const agentSignupCleanup = { deleteUnpaidWorkspaces: handler() };
   const oauthClientCleanup = { deleteAbandonedClients: handler() };
   const patterns = { computeDailyPatterns: handler() };
   const posts = { publishScheduledPosts: handler() };
@@ -60,8 +61,10 @@ describe('PlatformSchedulesProcessor', () => {
   const editorRenderBacklog = { publishBacklog: handler() };
   const queueMetrics = { publishQueueMetrics: handler() };
   const credits = {
+    checkProviderBalances: handler(),
     grantLifetimeDealCredits: handler(),
     renewCreatorSubscriptions: handler(),
+    resetWeeklyUsage: handler(),
     settleReferralRewards: handler(),
   };
   const reviewGate = { resolveTimedOutReviewGates: handler() };
@@ -84,6 +87,7 @@ describe('PlatformSchedulesProcessor', () => {
     purgeExpiredExecutions: handler(),
     queueExpiredArtifactCleanup: handler(),
   };
+  const xMentions = { reconcile: handler() };
   const xReplyWatch = { watchRecentPostReplies: handler() };
   const externalVoiceCatalog = { syncFromProviders: handler() };
   const avatarTwins = { trackWaitingTwins: handler() };
@@ -95,6 +99,8 @@ describe('PlatformSchedulesProcessor', () => {
     reconcilePendingExecutions: handler(),
     recoverWorkspaceTaskRollups: handler(),
     recoverAgentTransfers: handler(),
+    wakeWaitingAgentEvents: handler(),
+    recoverDelayedRuns: handler(),
   };
   const crun = { reconcile: handler(), synchronizeContracts: handler() };
   const logger = { debug: vi.fn(), warn: vi.fn() };
@@ -186,6 +192,11 @@ describe('PlatformSchedulesProcessor', () => {
         credits.grantLifetimeDealCredits,
       ],
       [
+        PLATFORM_SCHEDULED_TASKS.PROVIDER_BALANCE_CHECK,
+        credits.checkProviderBalances,
+      ],
+      [PLATFORM_SCHEDULED_TASKS.USAGE_WEEK_RESET, credits.resetWeeklyUsage],
+      [
         PLATFORM_SCHEDULED_TASKS.GLOBAL_TRENDS_REFRESH,
         trends.refreshGlobalTrends,
       ],
@@ -224,6 +235,10 @@ describe('PlatformSchedulesProcessor', () => {
       [
         PLATFORM_SCHEDULED_TASKS.NOTIFICATION_RETENTION,
         notificationRetention.purgeExpiredNotifications,
+      ],
+      [
+        PLATFORM_SCHEDULED_TASKS.AGENT_SIGNUP_CLEANUP,
+        agentSignupCleanup.deleteUnpaidWorkspaces,
       ],
       [
         PLATFORM_SCHEDULED_TASKS.OAUTH_CLIENT_CLEANUP,
@@ -312,6 +327,15 @@ describe('PlatformSchedulesProcessor', () => {
         PLATFORM_SCHEDULED_TASKS.AGENT_TRANSFER_RECOVERY,
         workflowSchedules.recoverAgentTransfers,
       ],
+      [
+        PLATFORM_SCHEDULED_TASKS.AGENT_EVENT_WAITS,
+        workflowSchedules.wakeWaitingAgentEvents,
+      ],
+      [
+        PLATFORM_SCHEDULED_TASKS.WORKFLOW_DELAY_RECOVERY,
+        workflowSchedules.recoverDelayedRuns,
+      ],
+      [PLATFORM_SCHEDULED_TASKS.X_MENTION_SUBSCRIPTION, xMentions.reconcile],
       [
         PLATFORM_SCHEDULED_TASKS.X_REPLY_WATCH,
         xReplyWatch.watchRecentPostReplies,
@@ -407,6 +431,7 @@ describe('PlatformSchedulesProcessor', () => {
         brandedDispatchRecovery as never,
       ),
       new PlatformAccountTaskHandlers(
+        agentSignupCleanup as never,
         brief as never,
         credits as never,
         credentials as never,
@@ -419,6 +444,7 @@ describe('PlatformSchedulesProcessor', () => {
         search as never,
         history as never,
         listeningTopics as never,
+        xMentions as never,
       ),
     );
   });

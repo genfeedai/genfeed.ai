@@ -13,6 +13,8 @@ export interface VideoTranslationRequest {
   /** Same key and languages return the first result instead of new jobs. */
   idempotencyKey?: string;
   languages: readonly ContentLanguage[];
+  /** The price the caller accepted per language; a higher one is refused. */
+  maximumCredits?: number;
 }
 
 export interface VideoTranslationResult {

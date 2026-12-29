@@ -138,26 +138,189 @@ describe('cards the app already builds, shown over MCP', () => {
     expect(card.url).toBe('https://app.genfeed.ai/analytics/overview');
   });
 
-  it('shows the trends summary with its lines and link', () => {
-    const view = buildCardView('get_trends', { count: 2 }, [
-      {
-        id: 'trends-all-1',
-        outcomeBullets: ['Hooks · score 90', 'Duets · score 70'],
-        primaryCta: { href: '/discovery/trends', label: 'Open trends' },
-        status: 'completed',
-        summaryText: 'Loaded 2 trends from the cached corpus.',
-        title: 'Trends loaded',
-        type: 'completion_summary_card',
-      },
-    ]);
-
-    expect(view?.title).toBe('Trends');
-    expect(view?.cards[0]).toMatchObject({
-      description:
-        'Loaded 2 trends from the cached corpus.\n• Hooks · score 90\n• Duets · score 70',
-      linkLabel: 'Open trends',
-      url: 'https://app.genfeed.ai/discovery/trends',
+  describe('a list of posts', () => {
+    const list = (
+      overrides: Partial<Extract<AgentUiAction, { type: 'post_list_card' }>>,
+    ): AgentUiAction => ({
+      id: 'trends-all-1',
+      posts: [],
+      title: 'Trends in AI',
+      type: 'post_list_card',
+      ...overrides,
     });
+    const post = {
+      id: 'out-1',
+      platform: 'twitter',
+      source: 'outlier' as const,
+      title: 'How we dial in a new roast',
+    };
+
+    it('leads with the posts, then the topics and openings', () => {
+      const view = buildCardView('get_trends', { count: 1 }, [
+        list({
+          description: 'Posts that did far better than usual.',
+          openings: [
+            { creatorCount: 3, formula: 'How do you [task]?', multiple: 5.4 },
+          ],
+          posts: [
+            {
+              ...post,
+              author: { handle: 'maya_builds' },
+              likes: 4200,
+              multiple: 79,
+              shares: 902,
+              url: 'https://x.com/maya_builds/status/1',
+              views: 376_100,
+            },
+          ],
+          primaryCta: { href: '/discovery/trends', label: 'Open trends' },
+          topics: [{ label: 'Agent skills', platform: 'tiktok' }],
+        }),
+      ]);
+
+      const [card] = view?.cards ?? [];
+      expect(view?.cards).toHaveLength(1);
+      expect(card).toMatchObject({
+        description: 'Posts that did far better than usual.',
+        linkLabel: 'Open trends',
+        posts: [
+          {
+            account: { handle: 'maya_builds', platform: 'twitter' },
+            linkLabel: 'Open the post by maya_builds on X',
+            multiple: { tone: 'success', value: '79x' },
+            stats: [
+              { label: 'views', tone: 'info', value: '376.1k' },
+              { label: 'likes', value: '4.2k' },
+              { label: 'reposts', value: '902' },
+            ],
+            url: 'https://x.com/maya_builds/status/1',
+          },
+        ],
+        title: 'Trends in AI',
+        url: 'https://app.genfeed.ai/discovery/trends',
+      });
+      expect(card.facts).toEqual([
+        expect.objectContaining({
+          items: [{ label: 'Agent skills' }],
+          label: 'Topics now',
+        }),
+        {
+          label: 'Openings that work',
+          value: 'How do you [task]? (3 creators, 5.4x their usual views)',
+        },
+      ]);
+    });
+
+    it.each([
+      [undefined, 31_200, ['31.2k impressions']],
+      [0, 31_200, ['31.2k impressions']],
+      [900, 31_200, ['900 views']],
+      [0, undefined, ['0 views']],
+      [undefined, undefined, []],
+    ])(
+      'names the reach of views %s and impressions %s',
+      (views, impressions, shown) => {
+        const [card] =
+          buildCardView('analyze_performance', {}, [
+            list({ posts: [{ ...post, impressions, views }] }),
+          ])?.cards ?? [];
+
+        expect(
+          card.posts?.[0].stats.map(({ label, value }) => `${value} ${label}`),
+        ).toEqual(shown);
+      },
+    );
+
+    it('colours a number only from the limits the app uses', () => {
+      const [card] =
+        buildCardView('get_trends', {}, [
+          list({
+            posts: [
+              { ...post, multiple: 2.9, views: 99_000 },
+              { ...post, id: 'b', multiple: 3, views: 100_000 },
+              { ...post, id: 'c', multiple: 10, views: 1_000_000 },
+            ],
+          }),
+        ])?.cards ?? [];
+
+      expect(
+        card.posts?.map((row) => [row.multiple?.tone, row.stats[0].tone]),
+      ).toEqual([
+        [undefined, undefined],
+        ['info', 'info'],
+        ['success', 'success'],
+      ]);
+    });
+
+    it('ignores fields it does not know, in the data and on a post', () => {
+      const posts = [{ ...post, views: 12 }];
+      const plain = buildCardView('get_trends', { outliers: [] }, [
+        list({ posts }),
+      ]);
+      const extended = buildCardView(
+        'get_trends',
+        {
+          formats: [{ guess: 'talking_head', status: 'not_analysed' }],
+          formatsNote: 'raw_note',
+          outliers: [{ breakdown: { hook: 'raw_hook' } }],
+        },
+        [
+          list({
+            posts: posts.map((item) => ({
+              ...item,
+              breakdown: { hook: 'raw_hook' },
+            })),
+          }),
+        ],
+      );
+
+      expect(extended).toEqual(plain);
+    });
+
+    it('says what is missing when there is no post', () => {
+      const [card] =
+        buildCardView('get_trends', {}, [
+          list({ description: 'Posts', emptyText: 'No post to show yet.' }),
+        ])?.cards ?? [];
+
+      expect(card).toMatchObject({
+        description: 'No post to show yet.',
+        posts: [],
+      });
+    });
+  });
+
+  it('lists the stories a summary found, each with its own link', () => {
+    const [card] =
+      buildCardView('get_news', {}, [
+        {
+          id: 'news-1',
+          items: [
+            {
+              date: '2026-12-26T10:00:00Z',
+              details: ['Coffee Weekly'],
+              href: 'https://news.example/1',
+              id: 's1',
+              title: 'A roaster opens its recipe book',
+            },
+            { href: 'javascript:alert(1)', id: 's2', title: 'Unsafe' },
+          ],
+          summaryText: '2 stories.',
+          title: 'News for North Peak',
+          type: 'completion_summary_card',
+        },
+      ])?.cards ?? [];
+
+    expect(card.description).toBe('2 stories.');
+    expect(card.posts).toMatchObject([
+      {
+        details: ['Coffee Weekly'],
+        text: 'A roaster opens its recipe book',
+        url: 'https://news.example/1',
+      },
+      { text: 'Unsafe' },
+    ]);
+    expect(card.posts?.[1].url).toBeUndefined();
   });
 
   it('shows the connect card with the authorization link, not a relative path', () => {
@@ -291,33 +454,23 @@ describe('cards the app already builds, shown over MCP', () => {
       type: 'what_worked_card',
     };
 
-    it('shows one card per post, each with its numbers and a button that picks it', () => {
+    it('lists every post in one card, each with its numbers and buttons', () => {
       const view = buildCardView('get_what_worked', {}, [whatWorked]);
 
       expect(view?.title).toBe('What worked');
-      expect(view?.cards).toHaveLength(2);
-      const [own, outlier] = view?.cards ?? [];
+      expect(view?.cards).toHaveLength(1);
+      const [own, outlier] = view?.cards[0].posts ?? [];
       expect(own).toMatchObject({
-        linkLabel: 'Open post',
-        platform: 'instagram',
-        author: { handle: 'glow', name: 'Glow Studio' },
-        description: 'Three-step skincare reel',
-        kind: 'post',
-        media: [
-          {
-            id: 'ing-1',
-            kind: 'video',
-            url: 'https://cdn.genfeed.ai/reel.mp4',
-          },
-        ],
-        status: 'published',
-        title: 'Your post',
+        account: {
+          handle: 'glow',
+          name: 'Glow Studio',
+          platform: 'instagram',
+        },
+        cover: { kind: 'video', url: 'https://cdn.genfeed.ai/reel.mp4' },
+        details: ['Your post'],
+        linkLabel: 'Open the post by Glow Studio on Instagram',
+        text: 'Three-step skincare reel',
         url: 'https://www.instagram.com/reel/abc',
-      });
-      expect(outlier.title).toBe('Outlier');
-      expect(own.metrics).toContainEqual({
-        label: 'Avg. watch time',
-        value: '11s',
       });
       expect(own.actions).toEqual([
         {
@@ -333,43 +486,46 @@ describe('cards the app already builds, shown over MCP', () => {
           prompt: expect.stringContaining('my post post-1'),
         },
       ]);
-      expect(outlier.metrics).toContainEqual({
-        label: 'Vs. typical post',
-        value: '8.4×',
-      });
+      expect(own.multiple).toBeUndefined();
+      expect(outlier.details).toBeUndefined();
+      expect(outlier.multiple).toEqual({ tone: 'info', value: '8.4x' });
       // An outlier shows the platform's cover picture, linked and not copied.
-      expect(outlier.media).toEqual([
-        {
-          id: 'out-7-cover',
-          kind: 'image',
-          url: 'https://p16-sign.tiktokcdn.com/cover.jpeg',
-        },
-      ]);
+      expect(outlier.cover).toEqual({
+        kind: 'image',
+        url: 'https://p16-sign.tiktokcdn.com/cover.jpeg',
+      });
       expect(outlier.actions?.[0]).toMatchObject({
         prompt: expect.stringContaining('the outlier post out-7'),
       });
     });
 
-    it('tells a real zero from a count the platform did not report', () => {
+    it('shows a real zero and leaves out a count the platform did not report', () => {
       const [own, outlier] =
-        buildCardView('get_what_worked', {}, [whatWorked])?.cards ?? [];
+        buildCardView('get_what_worked', {}, [whatWorked])?.cards[0].posts ??
+        [];
+      const shown = (post: typeof own) =>
+        post.stats.map(({ label, value }) => `${value} ${label}`);
 
-      expect(own.metrics).toContainEqual({ label: 'Likes', value: '0' });
-      expect(own.metrics).toContainEqual({
-        label: 'Comments',
-        value: 'Unavailable',
-      });
-      expect(outlier.metrics).toContainEqual({
-        label: 'Saves',
-        value: 'Unavailable',
-      });
+      expect(shown(own)).toEqual([
+        '48.2k views',
+        '0 likes',
+        '1.2k saves',
+        '11s average watch',
+      ]);
+      expect(shown(outlier)).toEqual([
+        '910.0k views',
+        '61.0k likes',
+        '320 comments',
+      ]);
     });
 
     it('never puts a caption into the prompt a button sends', () => {
       const view = buildCardView('get_what_worked', {}, [whatWorked]);
 
-      for (const card of view?.cards ?? []) {
-        for (const action of card.actions ?? []) {
+      const posts = view?.cards[0].posts ?? [];
+      expect(posts).toHaveLength(2);
+      for (const post of posts) {
+        for (const action of post.actions ?? []) {
           expect(JSON.stringify(action)).not.toContain('skincare');
           expect(JSON.stringify(action)).not.toContain('Morning routine');
         }
@@ -546,7 +702,6 @@ describe('cards the app already builds, shown over MCP', () => {
         'Use this',
         'Make variations',
         'Save draft',
-        'Schedule',
       ]);
       expect(processing.facts).toContainEqual({
         label: 'Status',

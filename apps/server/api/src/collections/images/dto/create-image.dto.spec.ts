@@ -17,6 +17,29 @@ async function referencesErrorsFor(referenceCount: number) {
 }
 
 describe('CreateImageDto', () => {
+  it('accepts a whole credit limit, including zero, and rejects invalid ceilings', async () => {
+    for (const limit of [0, 4, -1, 2.1, '4', null]) {
+      const errors = await validate(
+        plainToInstance(CreateImageDto, {
+          text: 'photo',
+          maximumImageCredits: limit,
+        }),
+      );
+      expect(errors.some((e) => e.property === 'maximumImageCredits')).toBe(
+        limit !== 4 && limit !== 0,
+      );
+    }
+  });
+  it('documents the active cloud default for image requests', () => {
+    expect(
+      Reflect.getMetadata(
+        'swagger/apiModelProperties',
+        CreateImageDto.prototype,
+        'model',
+      ),
+    ).toMatchObject({ default: 'google/nano-banana-2.1' });
+  });
+
   it('should be defined', () => {
     expect(CreateImageDto).toBeDefined();
   });

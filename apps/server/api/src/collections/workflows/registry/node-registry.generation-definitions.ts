@@ -114,7 +114,7 @@ export const GENERATION_NODE_DEFINITIONS: Record<string, NodeDefinition> = {
         type: 'string',
       },
       wordsPerSecond: {
-        default: 3.5,
+        default: 3,
         description: 'Spoken pacing budget for the selected voice/language',
         label: 'Words per Second',
         max: 6,

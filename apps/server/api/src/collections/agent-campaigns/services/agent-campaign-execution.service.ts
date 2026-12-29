@@ -1,10 +1,12 @@
 import { type AgentCampaignDocument } from '@api/collections/agent-campaigns/schemas/agent-campaign.schema';
 import { AgentCampaignsService } from '@api/collections/agent-campaigns/services/agent-campaigns.service';
 import { AgentStrategiesService } from '@api/collections/agent-strategies/services/agent-strategies.service';
+import { AgentCreditLimitError } from '@api/collections/agent-strategies/services/agent-strategy-spend-limits.util';
 import { AutonomousProducerInstallService } from '@api/collections/workflows/autonomous-producers/autonomous-producer-install.service';
 import type { WorkflowSchedulePrincipal } from '@api/collections/workflows/utils/workflow-schedule-actor.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
+import { describeRefusedDispatches } from '@api/services/agent-campaign/campaign-dispatch.util';
 import { isOrchestratorAgentType } from '@api/services/agent-orchestrator/constants/agent-type.constants';
 import { AgentRuntimeService } from '@api/services/agent-runtime/agent-runtime.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -96,6 +98,7 @@ export class AgentCampaignExecutionService {
       });
     }
 
+    const refused: AgentCreditLimitError[] = [];
     for (const agentId of campaign.agents) {
       try {
         const strategyId = agentId.toString();
@@ -167,11 +170,19 @@ export class AgentCampaignExecutionService {
           { campaignId, strategyId },
         );
       } catch (error: unknown) {
+        if (error instanceof AgentCreditLimitError) {
+          refused.push(error);
+          continue;
+        }
         this.logger.error(
           `${this.constructorName} failed to trigger strategy ${agentId.toString()}`,
           error,
         );
       }
+    }
+
+    if (refused.length > 0) {
+      await this.recordRefused(campaignId, organizationId, refused);
     }
 
     this.logger.log(`${this.constructorName} campaign ${campaignId} executed`, {
@@ -180,6 +191,23 @@ export class AgentCampaignExecutionService {
     });
 
     return updated;
+  }
+
+  /** The campaign stays active: a later cycle picks these agents up again. */
+  private async recordRefused(
+    campaignId: string,
+    organizationId: string,
+    refused: AgentCreditLimitError[],
+  ): Promise<void> {
+    await this.agentCampaignsService.patch(campaignId, {
+      lastOrchestrationSummary: describeRefusedDispatches(
+        refused.map(({ message, strategyId }) => ({
+          skippedReason: message,
+          strategyId,
+        })),
+      ),
+      organizationId,
+    });
   }
 
   /**

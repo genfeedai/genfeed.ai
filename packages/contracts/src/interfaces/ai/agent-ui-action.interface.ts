@@ -98,6 +98,8 @@ export interface AgentMutationApprovalData {
   estimatedCredits?: number;
   /** Set for `create_post`: the draft per target, so the card can render the platform preview. */
   postPreviews?: AgentMutationApprovalPostPreview[];
+  /** Set when approving starts a workflow run that publishes: what and where. */
+  publishNotice?: string;
   /** `running` once approved and dispatched, until the action settles. */
   executionStatus?: AgentMutationExecutionStatus;
   error?: string;
@@ -662,7 +664,7 @@ export interface AgentOAuthConnectCardAction
 export interface AgentContentPreviewCardAction
   extends AgentUiActionBase<'content_preview_card'> {
   assetId?: string;
-  assetKind?: 'image' | 'video' | 'voice';
+  assetKind?: 'image' | 'music' | 'video' | 'voice';
   audio?: string[];
   brandId?: string | null;
   /** Branded-generation receipt behind this written proposal. */
@@ -680,8 +682,24 @@ export interface AgentContentPreviewCardAction
   videos?: string[];
 }
 
+/** One thing a summary lists, such as a news story or a post to review. */
+export interface AgentSummaryItem {
+  /** ISO time the item is from. */
+  date?: string;
+  /** Short facts about it, already in words: its source, its format. */
+  details?: string[];
+  /** Where it opens: an app path or a web address. */
+  href?: string;
+  id: string;
+  imageUrl?: string;
+  platform?: string;
+  title: string;
+}
+
 export interface AgentCompletionSummaryCardAction
   extends AgentUiActionBase<'completion_summary_card'> {
+  /** What was found, one row each. */
+  items?: AgentSummaryItem[];
   summaryText: string;
   outcomeBullets?: string[];
   outputVariants?: AgentUiActionOutputVariant[];
@@ -706,6 +724,23 @@ export interface AgentAnalyticsSnapshotCardAction
   metrics?: Record<string, unknown>;
 }
 
+/**
+ * A time Genfeed suggests for a post, and what it is based on. Each client
+ * writes its own sentence from this.
+ *
+ * - `account_times`: the next free posting time saved on the account.
+ * - `learned`: when this account's own posts did best.
+ * - `default`: a common time for the platform, with no results behind it.
+ */
+export interface AgentPublishTimeSuggestion {
+  basis: 'account_times' | 'learned' | 'default';
+  platform: string;
+  /** How many of the account's own posts a learned time is based on. */
+  postCount?: number;
+  scheduledAt: string;
+  timezone: string;
+}
+
 export interface AgentPublishPostCardAction
   extends AgentUiActionBase<'publish_post_card'> {
   contentId?: string;
@@ -714,6 +749,8 @@ export interface AgentPublishPostCardAction
   /** Per-channel scheduler destinations. */
   targets?: AgentPublishTargetProposal[];
   textContent?: string;
+  /** Set when Genfeed chose `scheduledAt`, not the person. */
+  timeSuggestion?: AgentPublishTimeSuggestion;
   visibility?: PostVisibility;
 }
 
@@ -880,6 +917,8 @@ export interface AgentWhatWorkedItem {
   /** The platform's own link to the post's cover, never a copy. It can expire. */
   coverUrl?: string;
   id: string;
+  /** Times shown, for a platform that counts impressions and gave no views. */
+  impressions?: number;
   likes?: number;
   /** Finished media of the brand's own post; the card asks for a preview grant. */
   media?: AgentWhatWorkedMedia;
@@ -909,6 +948,35 @@ export interface AgentWhatWorkedCardAction
   items: AgentWhatWorkedItem[];
   periodDays: number;
   platform?: string;
+}
+
+/** A live topic on a `post_list_card`. */
+export interface AgentPostListTopic {
+  label: string;
+  platform: string;
+}
+
+/** A way of opening a caption that several creators did well with. */
+export interface AgentPostListOpening {
+  creatorCount: number;
+  formula: string;
+  /** Median times the creator's typical post. */
+  multiple: number;
+}
+
+/**
+ * Posts with their numbers, best first: the strongest posts in a niche, or the
+ * brand's own top posts. A read that returns posts answers with this card and
+ * never with their captions as text.
+ */
+export interface AgentPostListCardAction
+  extends AgentUiActionBase<'post_list_card'> {
+  /** What to say when there is no post. */
+  emptyText?: string;
+  openings?: AgentPostListOpening[];
+  posts: AgentWhatWorkedItem[];
+  primaryCta?: AgentUiActionCta;
+  topics?: AgentPostListTopic[];
 }
 
 /** One scene of a brief: what it shows and for how long. */
@@ -1196,6 +1264,7 @@ export type AgentUiAction =
   | AgentCreditsBalanceCardAction
   | AgentStudioHandoffCardAction
   | AgentStudioProjectCardAction
+  | AgentPostListCardAction
   | AgentWhatWorkedCardAction
   | AgentBriefCardAction
   | AgentVersionsCardAction

@@ -12,6 +12,9 @@ import { Injectable } from '@nestjs/common';
 
 const REFUSAL_EVIDENCE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
+/** Whose quotes count as evidence: one organization's, or everyone's. */
+type EvidenceScope = { organizationId: string } | Record<string, never>;
+
 /**
  * What the Genfeed X developer app is entitled to, read from what happened,
  * never guessed. X documents quote posts as Enterprise-API-only, and every
@@ -25,10 +28,26 @@ const REFUSAL_EVIDENCE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export class XQuoteEntitlementService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async resolve(): Promise<XQuoteEntitlement> {
+  /**
+   * The app-wide answer the delivery sweep acts on. It reads every
+   * organization, so it only runs outside a request.
+   */
+  resolve(): Promise<XQuoteEntitlement> {
+    return this.resolveFrom({});
+  }
+
+  /**
+   * What a request may show: the answer from the organization's own quotes.
+   * Without any it is unknown, and the sweep settles it at delivery.
+   */
+  resolveForOrganization(organizationId: string): Promise<XQuoteEntitlement> {
+    return this.resolveFrom({ organizationId });
+  }
+
+  private async resolveFrom(scope: EvidenceScope): Promise<XQuoteEntitlement> {
     const [published, refused] = await Promise.all([
-      this.latestPublishedQuote(),
-      this.latestRefusedQuote(),
+      this.latestPublishedQuote(scope),
+      this.latestRefusedQuote(scope),
     ]);
     const isRefusalCurrent =
       refused !== null &&
@@ -42,13 +61,16 @@ export class XQuoteEntitlementService {
     return false;
   }
 
-  private async latestPublishedQuote(): Promise<Date | null> {
+  private async latestPublishedQuote(
+    scope: EvidenceScope,
+  ): Promise<Date | null> {
     const [post, followUp] = await Promise.all([
-      // tenant-scope-ignore: the X app's entitlement is shared by every organization
+      // tenant-scope-ignore: scoped for a request; the sweep reads the shared X app's evidence
       this.prisma.post.findFirst({
         orderBy: { publishedAt: 'desc' },
         select: { publishedAt: true },
         where: {
+          ...scope,
           ...postExecutionStateReadFilter(TargetExecutionState.PUBLISHED),
           externalId: { not: null },
           platform: 'twitter',
@@ -56,11 +78,12 @@ export class XQuoteEntitlementService {
           quoteTweetId: { not: null },
         },
       }),
-      // tenant-scope-ignore: the X app's entitlement is shared by every organization
+      // tenant-scope-ignore: scoped for a request; the sweep reads the shared X app's evidence
       this.prisma.postFollowUp.findFirst({
         orderBy: { publishedAt: 'desc' },
         select: { publishedAt: true },
         where: {
+          ...scope,
           action: PostFollowUpAction.QUOTE,
           externalId: { not: null },
           publishedAt: { not: null },
@@ -71,13 +94,14 @@ export class XQuoteEntitlementService {
     return latest(post?.publishedAt, followUp?.publishedAt);
   }
 
-  private async latestRefusedQuote(): Promise<Date | null> {
+  private async latestRefusedQuote(scope: EvidenceScope): Promise<Date | null> {
     const [post, followUp] = await Promise.all([
-      // tenant-scope-ignore: the X app's entitlement is shared by every organization
+      // tenant-scope-ignore: scoped for a request; the sweep reads the shared X app's evidence
       this.prisma.post.findFirst({
         orderBy: { lastAttemptAt: 'desc' },
         select: { lastAttemptAt: true },
         where: {
+          ...scope,
           lastAttemptAt: { not: null },
           platform: 'twitter',
           targetError: {
@@ -86,11 +110,12 @@ export class XQuoteEntitlementService {
           },
         },
       }),
-      // tenant-scope-ignore: the X app's entitlement is shared by every organization
+      // tenant-scope-ignore: scoped for a request; the sweep reads the shared X app's evidence
       this.prisma.postFollowUp.findFirst({
         orderBy: { lastAttemptAt: 'desc' },
         select: { lastAttemptAt: true },
         where: {
+          ...scope,
           failureCode: X_QUOTE_REFUSED_CODE,
           lastAttemptAt: { not: null },
         },

@@ -132,6 +132,7 @@ export class VideoMergeJobService {
       };
     } catch (error: unknown) {
       const message = getErrorMessage(error);
+      await this.ffmpegService.removeTempDir('merge', ingredientId);
       this.logger.error(`Merge job failed: ${message}`);
       await this.webSocketService.emitError(
         metadata.websocketUrl,

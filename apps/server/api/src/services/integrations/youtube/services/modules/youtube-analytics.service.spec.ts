@@ -1,5 +1,6 @@
 import { YoutubeAnalyticsService } from '@api/services/integrations/youtube/services/modules/youtube-analytics.service';
 import { YoutubeAuthService } from '@api/services/integrations/youtube/services/modules/youtube-auth.service';
+import { YoutubeChannelMissingError } from '@api/services/integrations/youtube/utils/youtube-oauth-verify.util';
 import type { IYouTubeVideoStats } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -17,7 +18,10 @@ vi.mock('@googleapis/youtube', () => ({
 
 describe('YoutubeAnalyticsService', () => {
   let service: YoutubeAnalyticsService;
-  let authService: { refreshToken: ReturnType<typeof vi.fn> };
+  let authService: {
+    getConnectedChannelId: ReturnType<typeof vi.fn>;
+    refreshToken: ReturnType<typeof vi.fn>;
+  };
   let loggerService: {
     error: ReturnType<typeof vi.fn>;
     log: ReturnType<typeof vi.fn>;
@@ -28,6 +32,7 @@ describe('YoutubeAnalyticsService', () => {
 
   beforeEach(async () => {
     authService = {
+      getConnectedChannelId: vi.fn().mockResolvedValue('channel-1'),
       refreshToken: vi.fn().mockResolvedValue(mockAuth),
     };
 
@@ -149,11 +154,41 @@ describe('YoutubeAnalyticsService', () => {
     );
   });
 
-  it('should throw when no channel items returned', async () => {
-    mockChannelsList.mockResolvedValueOnce({ data: { items: [] } });
+  it.each([{ items: [] }, {}])(
+    'reports an account without a channel as a missing channel, not a fault: %j',
+    async (data) => {
+      mockChannelsList.mockResolvedValueOnce({ data });
 
-    await expect(service.getChannelDetails('org-1', 'brand-1')).rejects.toThrow(
-      'No channel found for the authenticated user',
+      await expect(
+        service.getChannelDetails('org-1', 'brand-1'),
+      ).rejects.toBeInstanceOf(YoutubeChannelMissingError);
+
+      expect(loggerService.error).not.toHaveBeenCalled();
+      expect(loggerService.warn).toHaveBeenCalledWith(
+        expect.stringContaining('found no channel'),
+        { organizationId: 'org-1' },
+      );
+    },
+  );
+
+  it('keeps a provider failure distinct from a missing channel', async () => {
+    const providerError = {
+      response: {
+        data: {
+          error: { code: 403, errors: [{ reason: 'quotaExceeded' }] },
+        },
+        status: 403,
+      },
+    };
+    mockChannelsList.mockRejectedValueOnce(providerError);
+
+    await expect(service.getChannelDetails('org-1', 'brand-1')).rejects.toBe(
+      providerError,
+    );
+
+    expect(loggerService.error).toHaveBeenCalledWith(
+      expect.stringContaining('failed'),
+      { httpStatus: 403, providerReason: 'quotaExceeded' },
     );
   });
 
@@ -279,6 +314,50 @@ describe('YoutubeAnalyticsService', () => {
         'credential-1',
       ),
     ).rejects.toThrow('Statistics not found');
+  });
+
+  it.each([
+    ['its own channel', 'channel-1', true],
+    ['another channel', 'channel-2', false],
+  ])('trusts a login that opens %s', async (_name, id, isReadable) => {
+    mockChannelsList.mockResolvedValueOnce({
+      data: {
+        items: [{ brandingSettings: {}, id, snippet: {}, statistics: {} }],
+      },
+    });
+
+    await expect(
+      service.isAccountReadable('org-1', 'brand-1', 'credential-1'),
+    ).resolves.toBe(isReadable);
+    expect(authService.refreshToken).toHaveBeenCalledWith(
+      'org-1',
+      'brand-1',
+      'credential-1',
+    );
+  });
+
+  it('does not trust a login that was refused', async () => {
+    mockChannelsList.mockRejectedValueOnce(new Error('revoked'));
+
+    await expect(
+      service.isAccountReadable('org-1', 'brand-1', 'credential-1'),
+    ).resolves.toBe(false);
+  });
+
+  it('reports the videos YouTube left out, but not one without statistics', async () => {
+    mockVideosList.mockResolvedValueOnce({
+      data: { items: [{ id: 'processing' }] },
+    });
+
+    const result = await service.getMediaAnalyticsBatch(
+      'org-1',
+      'brand-1',
+      ['processing', 'gone'],
+      'credential-1',
+    );
+
+    expect(result.size).toBe(0);
+    expect([...result.missingIds]).toEqual(['gone']);
   });
 
   it('should return empty map for empty videoIds array', async () => {

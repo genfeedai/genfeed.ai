@@ -13,7 +13,7 @@
     {
       "key": "no_words",
       "title": "No Words On Screen",
-      "template": "Do not add captions, titles, logos or other generated words on screen."
+      "template": "Do not add captions, titles, logos or other generated words on screen. Do not add background music: only the voice and natural sound."
     },
     {
       "key": "references",

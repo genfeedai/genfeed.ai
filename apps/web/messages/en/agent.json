@@ -106,8 +106,7 @@
     "slugPlaceholder": "brand-slug"
   },
   "characterMentions": {
-    "empty": "No characters found",
-    "sharedBadge": "Shared · {brand} · {count, plural, one {# brand} other {# brands}}"
+    "empty": "No characters found"
   },
   "outreachSequence": {
     "defaultLabel": "Outreach sequence",
@@ -164,7 +163,8 @@
       "PRICING_UNRESOLVED": "This model has no confirmed price yet."
     },
     "estimateLoading": "Calculating estimate…",
-    "estimatedCredits": "~{credits} credits",
+    "makeHd": "Make it in HD",
+    "makeHdVideo": "Make it in HD, {seconds}s",
     "generateAria": "Generate image",
     "generateTooltip": "Generate",
     "generateVideoAria": "Generate video",
@@ -230,10 +230,6 @@
     "durationSeconds": "{seconds}s",
     "editField": "Edit {field}",
     "generationControls": "Generation controls",
-    "advancedMode": "Advanced",
-    "advancedModeTooltip": "Advanced: choose the model and settings",
-    "autoModeTooltip": "Auto: Genfeed picks the model and settings",
-    "advancedModeDescription": "Choose the model yourself instead of Auto.",
     "identityRetryAria": "Retry HeyGen identities",
     "identitySearchAvatars": "Search avatars",
     "identitySearchVoices": "Search voices",
@@ -272,7 +268,6 @@
     "generationType": "Generation type",
     "generationTypeTrigger": "Generation type: {type}",
     "instrumental": "Instrumental",
-    "legacy": "Legacy",
     "loadingPresets": "Loading presets…",
     "cameraGroupAngle": "Angle",
     "cameraGroupLens": "Lens and look",
@@ -281,12 +276,10 @@
     "lyrics": "Lyrics",
     "lyricsPlaceholder": "Optional — verses, chorus, structure",
     "modeDraft": "Draft",
-    "modeDraftCredits": "{credits, plural, one {# credit} other {# credits}}",
     "modeEdit": "Edit",
     "model": "Model",
     "noMatches": "No matches",
     "noMatchingFields": "No matching fields",
-    "noModels": "No models found",
     "noPresets": "No saved presets yet.",
     "off": "Off",
     "on": "On",
@@ -298,7 +291,6 @@
     "promptEnhance": "Prompt enhance",
     "promptTools": "Prompt tools",
     "resetToDefaults": "Reset to defaults",
-    "resetModel": "Reset model to agent",
     "resetToAgent": "Reset {field}",
     "removePick": "Remove {label}",
     "savedPresets": "Saved",
@@ -306,13 +298,9 @@
     "subjectPlaceholder": "e.g. a courier on a rain-soaked street",
     "actionPlaceholder": "e.g. walking toward the camera",
     "slotFieldAria": "{field} for this shot",
-    "setupModeSwitch": "Setup mode: {mode}",
     "moreSetup": "More setup",
     "searchFieldPlaceholder": "Search {field}",
     "searchFields": "Search fields",
-    "autoHint": "Auto picks a model for your prompt and priority",
-    "searchModels": "Search models",
-    "searchModelsPlaceholder": "Search models",
     "searchSetupFields": "Search setup fields",
     "style": "Style",
     "stylePlaceholder": "e.g. synthwave, upbeat, 80s retro",
@@ -378,15 +366,21 @@
     "channelCaptionPlaceholder": "Uses the shared caption",
     "channelSettings": "Channel settings",
     "channels": "Channels",
-    "confirmPublish": "Confirm publish",
-    "confirmSchedule": "Confirm schedule",
+    "confirmPublish": "Publish now",
+    "confirmSchedule": "Schedule",
     "confirmed": "Publish confirmed from chat.",
     "defaultTitle": "Publish selected content",
+    "editPost": "Edit post",
+    "failed": "This post didn't go through. Try again.",
     "platforms": "Platforms",
     "publishing": "Publishing…",
     "reviewWarnings": "Review before publishing",
     "scheduleForLater": "Schedule for later",
-    "scheduled": "Publish scheduled from chat.",
+    "scheduled": "Post scheduled.",
+    "timePassed": "That time has passed. Pick a new one.",
+    "timeReasonAccountTimes": "Your next free posting time for {platform}.",
+    "timeReasonDefault": "A common time for {platform}. You don't have enough results yet for a better one.",
+    "timeReasonLearned": "Posts around this time did best for you on {platform} ({count, plural, one {# post} other {# posts}} measured).",
     "visibility": "Visibility",
     "visibilityAria": "Post visibility",
     "visibilityPlaceholder": "Select visibility",
@@ -465,6 +459,18 @@
   },
   "dynamicChart": {
     "noData": "No chart data available"
+  },
+  "resultModal": {
+    "analyticsTitle": "Analytics, last {days} days",
+    "details": "Details",
+    "done": "Done",
+    "openAnalytics": "Open analytics",
+    "openInLibrary": "Open in Library",
+    "openPost": "Open post",
+    "openTrends": "Open trends",
+    "seeAll": "See all",
+    "title": "Result",
+    "trendsTitle": "Trends"
   },
   "messageCards": {
     "openIntegrations": "Open integrations",
@@ -546,7 +552,27 @@
     "reviewAria": "Review this {platform} post in the approval queue",
     "rework": "Rework",
     "reworkAria": "Ask the agent to rework this {platform} post",
-    "reworkRequested": "Rework requested"
+    "reworkRequested": "Rework requested",
+    "approve": "Approve",
+    "approveAria": "Approve this {platform} post",
+    "refuse": "Refuse",
+    "refuseAria": "Refuse this {platform} post",
+    "approved": "Approved",
+    "approvedNoDate": "Approved. It still needs a date.",
+    "changesRequested": "Changes requested",
+    "refused": "Refused",
+    "refusedBecause": "Refused: {reason}",
+    "decisionFailed": "Could not save your decision. Try again.",
+    "why": "Why?",
+    "cancel": "Cancel",
+    "refuseNote": "What is wrong with it?",
+    "reasons": {
+      "off_voice": "Not my voice",
+      "weak_idea": "Weak idea",
+      "wrong_facts": "Wrong facts",
+      "weak_visual": "Bad visual",
+      "other": "Something else"
+    }
   },
   "reviewGateCard": {
     "approve": "Approve ({count})",
@@ -566,15 +592,30 @@
     "suggestionsAria": "Prompt suggestions"
   },
   "localCliRuntime": {
-    "creditsNote": "Hosted runtimes use Genfeed credits instead of your {runtime} subscription.",
-    "notice": "{runtime} runs on your own computer, so this thread cannot send from the browser. Nothing was sent and your draft is kept.",
+    "creditsNote": "In the cloud, the agent picks up from the saved messages and uses Genfeed credits instead of your {runtime} subscription.",
+    "notice": "{runtime} runs on your own computer, so this conversation cannot send from the browser. Your draft is kept, and nothing moves unless you choose it.",
     "openInDesktop": "Open in Desktop",
-    "switchToHosted": "Switch this thread to hosted",
-    "title": "This thread runs on {runtime}",
-    "webBlocked": "This thread runs on {runtime}, which only runs in Genfeed Desktop. Your draft is kept. Switch this thread to hosted (uses Genfeed credits) or open it in Genfeed Desktop."
+    "switchToHosted": "Continue in the cloud",
+    "title": "This conversation runs on {runtime}",
+    "webBlocked": "This conversation runs on {runtime}, which only runs in Genfeed Desktop. Your draft is kept. Continue in the cloud (uses Genfeed credits), or come back to it in Genfeed Desktop.",
+    "remote": {
+      "title": "Messages go to {runtime} on your computer",
+      "notice": "Genfeed Desktop runs them on “{computer}” with your {runtime} subscription.",
+      "offlineTitle": "Your computer is offline",
+      "offlineNotice": "“{computer}” is not reachable, so nothing can be sent to {runtime}. Your draft is kept. Come back when it is on, or continue in the cloud.",
+      "turnOnHint": "To send from here, turn on “Messages from other devices” in Genfeed Desktop, under Settings → Desktop.",
+      "problems": {
+        "attachments": "Attachments cannot be sent to your computer. Your message is back in the box.",
+        "busy": "This conversation is already running a turn. Your message is back in the box.",
+        "failed": "The turn did not start on “{computer}”. Your message is back in the box.",
+        "off": "Messages from other devices are turned off on “{computer}”. Your message is back in the box.",
+        "offline": "“{computer}” did not answer. Your message is back in the box.",
+        "stopped": "Stopped."
+      }
+    }
   },
   "runFailureCard": {
-    "getCredits": "Get credits",
+    "getCredits": "Get more usage",
     "copyError": "Copy error",
     "errorCopied": "Error copied",
     "retry": "Retry"
@@ -609,6 +650,7 @@
     "stopAndRetry": "Stop and retry"
   },
   "threadView": {
+    "quote": "Quote",
     "scrollToLatest": "Scroll to latest message"
   },
   "referenceMentions": {
@@ -617,11 +659,10 @@
   },
   "strategyStatus": {
     "emptyDescription": "Create one in the configuration above.",
-    "emptyTitle": "No strategy configured yet",
-    "enableStrategy": "Enable strategy"
+    "emptyTitle": "No strategy configured yet"
   },
   "contentCalendarCard": {
-    "fillGap": "Fill gap"
+    "openCalendar": "Open calendar"
   },
   "pageControlChangeCard": {
     "apply": "Apply changes",
@@ -711,28 +752,35 @@
     "revealFailed": "That file could not be shown."
   },
   "whatWorkedCard": {
+    "openAnalytics": "Open analytics",
     "title": "What worked · last {days} days",
     "titleOnPlatform": "What worked · last {days} days on {platform}",
     "useAsReference": "Use as reference",
     "reference": "Reference",
+    "analyze": "Analyze",
+    "ownPost": "Your post",
+    "outlierPost": "Outlier post",
+    "emptyTitle": "Nothing to learn from yet",
+    "emptyBody": "None of your posts in the last {days} days match, and the outlier library has nothing for it.",
+    "continueWithout": "Continue without a reference"
+  },
+  "postRow": {
     "views": "Views",
     "likes": "Likes",
     "comments": "Comments",
     "reposts": "Reposts",
-    "unavailable": "Unavailable",
-    "analyze": "Analyze",
     "averageWatch": "Avg. watch time",
     "saves": "Saves",
     "multiple": "Vs. typical post",
     "seconds": "{count}s",
-    "times": "{count}×",
-    "ownPost": "Your post",
-    "outlierPost": "Outlier post",
     "posted": "Posted {date}",
     "openPost": "Open on {platform}",
-    "emptyTitle": "Nothing to learn from yet",
-    "emptyBody": "None of your posts in the last {days} days match, and the outlier library has nothing for it.",
-    "continueWithout": "Continue without a reference"
+    "impressions": "Impressions"
+  },
+  "postListCard": {
+    "topics": "Topics now",
+    "openings": "Openings that work",
+    "opening": "{formula} ({count, plural, one {# creator} other {# creators}}, {multiple} their usual views)"
   },
   "briefCard": {
     "title": "Brief",
@@ -768,19 +816,70 @@
     "rules": "{count, plural, one {rule} other {rules}} {list}",
     "referenceUsed": "reference {id}"
   },
+  "browser": {
+    "title": "Browser",
+    "show": "Show browser",
+    "hide": "Hide browser",
+    "back": "Back",
+    "forward": "Forward",
+    "reload": "Reload",
+    "address": "Address",
+    "addressPlaceholder": "Enter an address, like x.com",
+    "agentActive": "The agent is using the browser",
+    "signedIn": "Signed in: {sites}",
+    "signedOut": "Not signed in to any social site",
+    "importLogins": "Import logins",
+    "clearLogins": "Sign out of all sites",
+    "failed": "That did not work. Check the address and try again.",
+    "import": {
+      "title": "Import logins",
+      "description": "Use the social accounts you are already signed in to. Only logins for X, LinkedIn, Instagram, Facebook, Threads, TikTok, YouTube (with its Google sign-in), Reddit and Pinterest are copied. They stay on this computer.",
+      "loading": "Looking for browsers…",
+      "none": "No browser with saved logins was found on this computer.",
+      "action": "Import",
+      "actionFrom": "Import from {name}",
+      "keychainNote": "macOS may ask for your password to read a browser’s logins. Choose Allow, not Always Allow.",
+      "done": "Signed in: {sites}",
+      "noLogins": "No social logins were found there. Sign in to the sites in that browser first, or use another profile.",
+      "failed": {
+        "keychain-denied": "macOS did not allow it. Try again and choose Allow.",
+        "needs-full-disk-access": "Give Genfeed Full Disk Access in System Settings → Privacy & Security, then try again.",
+        "read-failed": "The logins could not be read. Quit that browser and try again.",
+        "unknown-profile": "That browser profile is no longer there."
+      }
+    }
+  },
   "acpPermission": {
+    "browserTitle": "Allow this in the browser?",
     "allowOnce": "Allow once",
     "allowedInWorkspace": "Allowed in workspace: {title}",
     "allowedOnce": "Allowed once: {title}",
     "alwaysInWorkspace": "Always in workspace",
     "decline": "Decline",
     "declined": "Declined: {title}",
+    "expired": "No longer waiting: {title}",
+    "notAllowed": "Not allowed: {title}",
+    "remote": {
+      "note": "Asked on “{computer}”. Your answer covers this one request.",
+      "signInAgain": "Sign in again",
+      "signInNote": "Sign in again to allow this on “{computer}”. You’ll review the request again before it runs.",
+      "onlyAtComputer": "Part of this cannot be shown here, so it can only be allowed on “{computer}”. You can decline it here.",
+      "submitFailed": "Your answer did not reach “{computer}”. Try again."
+    },
+    "submitFailed": "Your answer could not be confirmed with the local agent. Try again.",
     "title": "Allow local command?"
   },
-  "desktopRuntimeBar": {
+  "composerPicker": {
+    "open": "What runs this conversation",
+    "runtimes": "Runs with",
+    "sections": "Settings to show",
+    "results": "Results",
+    "models": "Models",
+    "searchModels": "Search {runtime} models…",
+    "noModels": "No models found",
     "defaultModel": "Default model",
-    "localModelAria": "Local model",
-    "zeroCredits": "$0 credits"
+    "planNote": "Your {runtime} plan, no credits",
+    "genfeedNote": "Genfeed picks the best model for each request. This uses Genfeed credits."
   },
   "decisionInbox": {
     "ariaLabel": "Creative Decision Inbox",
@@ -809,7 +908,7 @@
     "variantMeta": "{kind} · {count, plural, one {# variant} other {# variants}}"
   },
   "remoteCompanion": {
-    "button": "Companion",
+    "button": "Pair Device",
     "buttonAria": "Pair remote companion device",
     "copied": "Copied",
     "copyCode": "Copy code",
@@ -848,20 +947,11 @@
     "statusWaitingDecision": "Needs you",
     "statusWorking": "Working"
   },
-  "studioSpecialists": {
-    "autoLead": "Auto (Lead)",
-    "selectAria": "Content specialist role"
-  },
   "studioThread": {
-    "fork": "Fork",
-    "forkFailed": "Could not fork this thread.",
-    "forkTitle": "{title} (fork)",
-    "forkWithCount": "Fork ({count})",
-    "parentThread": "Parent",
+    "openParent": "Open the original conversation",
     "phaseConfiguring": "Configuring…",
     "phaseConnecting": "Connecting…",
-    "phaseLaunching": "Launching runtime…",
-    "phaseReady": "Runtime ready"
+    "phaseLaunching": "Launching runtime…"
   },
   "variations": {
     "versionAndCount": "v{version} · {count}"

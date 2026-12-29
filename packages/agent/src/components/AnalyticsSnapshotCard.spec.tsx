@@ -2,7 +2,15 @@ import { AnalyticsSnapshotCard } from '@genfeedai/agent/components/AnalyticsSnap
 import type { AgentUiAction } from '@genfeedai/agent/models/agent-chat.model';
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const push = vi.hoisted(() => vi.fn());
+
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/acme/moonrise/agent/t1',
+  useRouter: () => ({ push }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 
 vi.mock('@hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({
@@ -12,6 +20,10 @@ vi.mock('@hooks/navigation/use-org-url', () => ({
 }));
 
 describe('AnalyticsSnapshotCard', () => {
+  beforeEach(() => {
+    push.mockReset();
+  });
+
   it('renders normalized metrics items from the server', () => {
     const action: AgentUiAction = {
       id: 'analytics-card-1',
@@ -71,6 +83,33 @@ describe('AnalyticsSnapshotCard', () => {
     await user.click(screen.getByRole('button', { name: 'View: 30d' }));
     await user.click(await screen.findByRole('menuitemradio', { name: '7d' }));
     expect(screen.getByText('10')).toBeTruthy();
+
+    // Details follow the period on the card.
+    await user.click(screen.getByRole('button', { name: 'Details' }));
+    expect(push).toHaveBeenCalledWith(
+      '/acme/moonrise/agent/t1?result=analytics%3A7d',
+      { scroll: false },
+    );
+  });
+
+  it.each([
+    ['one post', 'post-analytics-post-1', '30d'],
+    ['a campaign', 'campaign-analytics-campaign-1', '30d'],
+    ['an unknown period', 'analytics-snapshot:org:5d', '5d'],
+  ])('offers no details for %s', (_label, id, period) => {
+    render(
+      <AnalyticsSnapshotCard
+        action={{
+          data: { period },
+          id,
+          title: 'Analytics',
+          type: 'analytics_snapshot_card',
+        }}
+      />,
+    );
+
+    expect(screen.queryByRole('button', { name: 'Details' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Open analytics' })).toBeVisible();
   });
 
   it('collapses the metric grid into a compact preview strip', () => {

@@ -43,6 +43,7 @@ const SKILL_EXECUTION_CONTRACT: ActionContractSchemas = {
           brandVoice: STRING_SCHEMA,
           memory: JSON_OBJECT_SCHEMA,
           organizationId: STRING_SCHEMA,
+          pinnedSkills: arraySchema(PINNED_RUNTIME_SKILL),
           platforms: arraySchema(STRING_SCHEMA),
         },
         ['brandId', 'brandVoice', 'organizationId', 'platforms'],
@@ -69,10 +70,15 @@ const DELIVERY_PROPERTIES = {
   delivered: BOOLEAN_SCHEMA,
   error: STRING_SCHEMA,
 } as const;
-const DISCORD_DELIVERY = closedObjectSchema(DELIVERY_PROPERTIES, [
-  'attempted',
-  'delivered',
-]);
+const DISCORD_DELIVERY = closedObjectSchema(
+  {
+    attempted: DELIVERY_PROPERTIES.attempted,
+    messageUrl: STRING_SCHEMA,
+    reason: STRING_SCHEMA,
+    status: enumSchema(['delivered', 'failed', 'unknown'] as const),
+  },
+  ['attempted'],
+);
 const TWITTER_DELIVERY = closedObjectSchema(
   {
     ...DELIVERY_PROPERTIES,
@@ -122,6 +128,7 @@ const CONTRACTS: Readonly<Record<string, ActionContractSchemas>> = {
         organizationId: STRING_SCHEMA,
         pinnedSkills: arraySchema(PINNED_RUNTIME_SKILL),
         requestedSkillSlugs: arraySchema(STRING_SCHEMA),
+        speed: NUMBER_SCHEMA,
         text: STRING_SCHEMA,
         userId: STRING_SCHEMA,
         voiceId: STRING_SCHEMA,

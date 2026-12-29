@@ -97,7 +97,7 @@ export class ScheduledPublishWorkflowProcessor extends WorkflowExecutionProcesso
     }
 
     try {
-      return await super.process(job);
+      return await super.process(job, token);
     } finally {
       await this.providerGate.release(provider, jobId);
     }

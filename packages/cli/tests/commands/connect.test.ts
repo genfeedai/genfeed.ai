@@ -56,6 +56,11 @@ describe('connect command', () => {
     mockOpenExternalUrl.mockResolvedValue(true);
   });
 
+  it('does not offer YouTube, which is available only in the Genfeed app', () => {
+    expect(connectCommand.helpInformation()).toContain('tiktok');
+    expect(connectCommand.helpInformation()).not.toMatch(/youtube/i);
+  });
+
   it('opens the browser authorization URL without creating a second generation', async () => {
     await connectCommand.parseAsync(['twitter', '--no-wait'], { from: 'user' });
 
@@ -67,6 +72,10 @@ describe('connect command', () => {
     expect(mockOpenExternalUrl).toHaveBeenCalledWith(
       'https://app.genfeed.ai/acme/~/connect/social?connectionId=cred-1'
     );
-    expect(mockPrint).toHaveBeenCalledWith(expect.stringContaining('cred-1'));
+    expect(mockPrint.mock.calls.flat()).toEqual([
+      'Connection: cred-1',
+      'URL: https://app.genfeed.ai/acme/~/connect/social?connectionId=cred-1',
+      'Status: Poll get_connection_status with connectionId cred-1',
+    ]);
   });
 });

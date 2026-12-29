@@ -93,6 +93,19 @@ describe('OutreachCampaignWizard', () => {
     );
   });
 
+  it.each([/Twitter \/ X/i, /^Reddit/i, /^Instagram/i])(
+    'gives the %s logo a fixed size so it stays visible in its tile',
+    (name) => {
+      render(<OutreachCampaignWizard />);
+
+      const logo = screen.getByRole('radio', { name }).querySelector('svg');
+
+      // The logos have no width or height of their own, so without both classes
+      // the tile squeezes them to nothing.
+      expect(logo).toHaveClass('size-6', 'shrink-0');
+    },
+  );
+
   it('keeps unavailable platform choices keyboard-accessible', () => {
     render(<OutreachCampaignWizard />);
     const reddit = screen.getByRole('radio', { name: /^Reddit/i });

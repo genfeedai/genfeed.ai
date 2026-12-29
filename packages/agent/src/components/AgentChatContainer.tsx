@@ -7,26 +7,36 @@ import {
 import { AgentChatEmptyState } from '@genfeedai/agent/components/AgentChatEmptyState';
 import { AgentChatPromptBar } from '@genfeedai/agent/components/AgentChatPromptBar';
 import { AgentChatSuggestionsBar } from '@genfeedai/agent/components/AgentChatSuggestionsBar';
+import { AgentComposerPicker } from '@genfeedai/agent/components/AgentComposerPicker';
 import { AgentConversationSkeleton } from '@genfeedai/agent/components/AgentConversationSkeleton';
-import { AgentDesktopRuntimeBar } from '@genfeedai/agent/components/AgentDesktopRuntimeBar';
+import { AgentDesktopThreadStatus } from '@genfeedai/agent/components/AgentDesktopThreadStatus';
 import { AgentGenerationReviewDockContext } from '@genfeedai/agent/components/AgentGenerationReviewDockContext';
 import { AgentInlineVariationStrip } from '@genfeedai/agent/components/AgentInlineVariationStrip';
+import { AgentRemotePermissionStack } from '@genfeedai/agent/components/AgentRemotePermissionStack';
 import { AgentThreadUpdateNotice } from '@genfeedai/agent/components/AgentThreadUpdateNotice';
 import { AgentWebLocalCliNotice } from '@genfeedai/agent/components/AgentWebLocalCliNotice';
 import type { AgentChatContainerProps } from '@genfeedai/agent/components/agent-chat-container.types';
 import { useConversationComposerShell } from '@genfeedai/agent/components/ConversationComposerShellContext';
 import { AGENT_CONVERSATION_TRACK_CLASS } from '@genfeedai/agent/constants/conversation-layout.constant';
 import { useAgentChatContainer } from '@genfeedai/agent/hooks/use-agent-chat-container';
+import { useAgentModelChoices } from '@genfeedai/agent/hooks/use-agent-model-choices';
 import { useAgentRuntimeSelection } from '@genfeedai/agent/hooks/use-agent-runtime-selection';
+import { useAgentThreadComputer } from '@genfeedai/agent/hooks/use-agent-thread-computer';
 import { useOverlayElementHeight } from '@genfeedai/agent/hooks/use-overlay-element-height';
 import { useStableSocketConnectionState } from '@genfeedai/agent/hooks/use-stable-socket-connection-state';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
+import { selectActiveRun } from '@genfeedai/agent/stores/agent-chat.store.run';
+import { useDesktopStudioThread } from '@genfeedai/agent/stores/desktop-studio.store';
 import { isDesktopCliRuntimeKey } from '@genfeedai/agent/utils/agent-runtime-options.util';
+import { isAgentRunActive } from '@genfeedai/agent/utils/agent-thread-snapshot.util';
 import { getGenfeedDesktopBridge } from '@genfeedai/agent/utils/desktop-bridge.util';
 import { formatAgentError } from '@genfeedai/agent/utils/format-agent-error.util';
 import { resolveComposerTranscriptPaddingPx } from '@genfeedai/agent/utils/resolve-composer-transcript-padding.util';
 import { selectActiveGenerationReviewId } from '@genfeedai/agent/utils/select-active-generation-review.util';
+import { useIsChoosingModels } from '@genfeedai/contexts/user/use-is-choosing-models/use-is-choosing-models';
+import { readAgentLocalTurnId } from '@genfeedai/contracts/constants';
 import { Alert } from '@ui/primitives/alert';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useCallback, useMemo, useState } from 'react';
 
@@ -36,6 +46,7 @@ export function AgentChatContainer({
   knowledgeSelection,
   knowledgeSection,
   apiService,
+  composerAction,
   readOnlyNotice,
   isLoadingThread = false,
   isReadOnly = false,
@@ -85,26 +96,86 @@ export function AgentChatContainer({
     apiService,
     isActive: getGenfeedDesktopBridge() !== null,
   });
+  const { modelChoices, onModelChoiceChange, updateFailure } =
+    useAgentModelChoices({ apiService });
+  const isChoosingModels = useIsChoosingModels();
   const activeThreadId = useAgentChatStore((state) => state.activeThreadId);
+  const threadComputer = useAgentThreadComputer(
+    apiService,
+    !isReadOnly && runtimeSelection.webBlockedRuntime ? activeThreadId : null,
+  );
+  const canPickRuntime =
+    !runtimeSelection.webBlockedRuntime &&
+    (runtimeSelection.hasDesktopCliRuntimes ||
+      runtimeSelection.runtimeNotice !== null);
+  const composerPicker =
+    isReadOnly || !(canPickRuntime || isChoosingModels) ? null : (
+      <>
+        <AgentComposerPicker
+          apiService={apiService}
+          creditsAvailable={creditsRemaining}
+          isChoosingModels={isChoosingModels}
+          modelChoices={modelChoices}
+          onModelChoiceChange={onModelChoiceChange}
+          runtimeSelection={canPickRuntime ? runtimeSelection : undefined}
+        />
+        {composerAction}
+      </>
+    );
+  const setActiveThread = useAgentChatStore((state) => state.setActiveThread);
+  const startupPhase = useAgentChatStore((state) => state.desktopStartupPhase);
+  const parentThreadId =
+    useDesktopStudioThread(activeThreadId).lineage?.parentThreadId ?? null;
+  const startingPhase =
+    startupPhase && startupPhase !== 'ready' ? startupPhase : null;
+  // A turn running on a computer is followed and stopped from here. Switching
+  // the thread away would end it, so that is offered once it is over.
+  const isLocalRunLive = useAgentChatStore((state) => {
+    const run = selectActiveRun(state);
+    return (
+      readAgentLocalTurnId(run.runId) !== null && isAgentRunActive(run.status)
+    );
+  });
   // In the plain web app a thread bound to a local CLI cannot send: the
-  // notice offers the two ways forward instead of the Desktop runtime bar.
-  const runtimePicker =
-    isReadOnly ? null : runtimeSelection.webBlockedRuntime ? (
+  // notice offers the two ways forward. Desktop shows why a CLI is not ready.
+  const runtimeWarning =
+    isReadOnly ||
+    (runtimeSelection.webBlockedRuntime &&
+      isLocalRunLive) ? null : runtimeSelection.webBlockedRuntime ? (
       <AgentWebLocalCliNotice
         onSwitchToHosted={runtimeSelection.switchToHosted}
         runtime={runtimeSelection.webBlockedRuntime}
+        threadComputer={threadComputer}
         threadId={activeThreadId}
       />
-    ) : runtimeSelection.hasDesktopCliRuntimes ||
-      runtimeSelection.runtimeNotice ? (
-      <AgentDesktopRuntimeBar selection={runtimeSelection} />
+    ) : runtimeSelection.runtimeNotice ? (
+      <InlineMessage
+        size="xs"
+        tone="warning"
+        className="min-w-0"
+        data-testid="agent-desktop-runtime-notice"
+      >
+        {runtimeSelection.runtimeNotice}
+      </InlineMessage>
     ) : null;
 
   const runtimeBanner =
-    runtimeSelection.updateFailure || runtimePicker ? (
+    runtimeSelection.updateFailure ||
+    updateFailure ||
+    runtimeWarning ||
+    startingPhase ||
+    parentThreadId ? (
       <>
+        <AgentThreadUpdateNotice failure={updateFailure} />
         <AgentThreadUpdateNotice failure={runtimeSelection.updateFailure} />
-        {runtimePicker}
+        {runtimeWarning}
+        {startingPhase || parentThreadId ? (
+          <AgentDesktopThreadStatus
+            onOpenParent={setActiveThread}
+            parentThreadId={parentThreadId}
+            startupPhase={startingPhase}
+          />
+        ) : null}
       </>
     ) : null;
 
@@ -117,6 +188,7 @@ export function AgentChatContainer({
     onRegenerate,
     onCreateFollowUpTasks,
     onSelectIngredient,
+    threadComputer,
     workspacePlanningTaskId,
   });
   // Debounce non-connected chrome so nest-fast-dev / Next HMR restarts do not
@@ -289,10 +361,7 @@ export function AgentChatContainer({
     overlayHeightPx: composerOverlayHeightPx,
   });
   const planDecision = {
-    isBusy:
-      container.isBusy ||
-      container.isPlanReviewPending ||
-      Boolean(container.activeUiAction),
+    isBusy: container.isBusy,
     onApprove: container.handleApprovePlan,
     onRequestChanges: container.handleRequestPlanChanges,
   };
@@ -313,6 +382,7 @@ export function AgentChatContainer({
         apiService={apiService}
         knowledgeSelection={knowledgeSelection}
         knowledgeSection={knowledgeSection}
+        modelChoices={composerPicker}
         chatAttachments={container.chatAttachments}
         clearAllAttachments={container.clearAllAttachments}
         dragHandlers={container.dragHandlers}
@@ -363,6 +433,18 @@ export function AgentChatContainer({
       />
     )
   ) : null;
+  // Right above the message box: what the agent waits for comes first.
+  const footer = (
+    <>
+      <AgentAcpPermissionStack />
+      <AgentRemotePermissionStack
+        apiService={apiService}
+        threadComputer={threadComputer}
+        threadId={activeThreadId}
+      />
+      {dockedComposer}
+    </>
+  );
 
   return (
     <AgentGenerationReviewDockContext.Provider value={reviewDock}>
@@ -409,6 +491,7 @@ export function AgentChatContainer({
               apiService={apiService}
               knowledgeSelection={knowledgeSelection}
               knowledgeSection={knowledgeSection}
+              modelChoices={composerPicker}
               chatAttachments={container.chatAttachments}
               clearAllAttachments={container.clearAllAttachments}
               composerBanner={runtimeBanner}
@@ -477,9 +560,6 @@ export function AgentChatContainer({
               onRetryLastFailedRun={handleRetryLastFailedRun}
               onSubmitInputRequest={container.handleSubmitInputRequest}
               onUiAction={container.handleUiAction}
-              padBottomForComposer={
-                shouldShowDockedComposer && !hasReadOnlyNotice
-              }
               composerTranscriptPaddingPx={composerTranscriptPaddingPx}
               pendingInputRequest={container.pendingInputRequest}
               pendingUiActions={container.streamState.pendingUiActions}
@@ -493,13 +573,12 @@ export function AgentChatContainer({
                 container.latestProposedPlan?.status === 'approved'
               }
               timeline={container.timeline}
-              columnFooter={placeComposerInColumn ? dockedComposer : undefined}
+              columnFooter={placeComposerInColumn ? footer : undefined}
             />
           )}
 
           <AgentInlineVariationStrip />
-          <AgentAcpPermissionStack />
-          {placeComposerInColumn ? null : dockedComposer}
+          {placeComposerInColumn ? null : footer}
         </div>
       </div>
     </AgentGenerationReviewDockContext.Provider>

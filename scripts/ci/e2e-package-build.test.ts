@@ -126,6 +126,15 @@ describe('E2E package build setup', () => {
         expect(setup).toBeLessThan(
           block.indexOf('- name: Run serial runtime acceptance'),
         );
+      } else if (job === 'e2e-api-full') {
+        // The migrations are the first step of the action that holds the tier.
+        expect(block).not.toContain('install-command:');
+        const suite = 'uses: ./.github/actions/run-api-e2e-full';
+        expect(block).toContain(suite);
+        expect(setup).toBeLessThan(block.indexOf(suite));
+        expect(read('.github/actions/run-api-e2e-full/action.yml')).toMatch(
+          / {2}steps:\n {4}- name: Apply Prisma migrations to test DB\n/,
+        );
       } else {
         expect(block).not.toContain('install-command:');
         expect(setup).toBeLessThan(

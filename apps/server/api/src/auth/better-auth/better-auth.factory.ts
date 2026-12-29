@@ -1,5 +1,6 @@
 import { isIP } from 'node:net';
 import { isDisposableEmail } from '@api/auth/shared/signup-email-policy.util';
+import { equalsIgnoringCase } from '@api/helpers/utils/like-pattern/like-pattern.util';
 import { type DashOptions, dash } from '@better-auth/infra';
 import { PlatformRole } from '@genfeedai/contracts';
 import type { IBetterAuthJwtUserPayloadSource } from '@genfeedai/contracts/interfaces';
@@ -240,7 +241,7 @@ export async function assertSignupMagicLinkCanCreateUser({
   const existingUser = await prisma.user.findFirst({
     select: { id: true },
     where: {
-      email: { equals: normalizedEmail, mode: 'insensitive' },
+      email: equalsIgnoringCase(normalizedEmail),
       isDeleted: false,
     },
   });
@@ -557,6 +558,14 @@ export function buildBetterAuthUserDatabaseHooks(
           });
         },
       },
+      update: {
+        // Apple sends the name on the first authorization only, and Better Auth
+        // reads a missing name as ''. Linking Apple to an account must not
+        // erase the name it already has.
+        before: async (user) => ({
+          data: { ...user, name: user.name || undefined },
+        }),
+      },
     },
   };
 }
@@ -792,12 +801,21 @@ export function createBetterAuthInstance(options: ICreateBetterAuthOptions) {
       : {}),
   };
 
+  const organizationPlugin = organization(
+    buildBetterAuthOrganizationOptions(prisma),
+  );
+
   return betterAuth({
     appName: 'Genfeed.ai',
     baseURL,
     basePath: BETTER_AUTH_BASE_PATH,
     secret,
     trustedOrigins,
+    // Organizations and members are read and changed through Genfeed's own API
+    // only, so the organization plugin serves no HTTP routes.
+    disabledPaths: Object.values(organizationPlugin.endpoints).flatMap(
+      (endpoint) => (endpoint.path ? [endpoint.path] : []),
+    ),
     database: prismaAdapter(prisma, { provider: 'postgresql' }),
     ...(errorURL ? { onAPIError: { errorURL } } : {}),
     account: {
@@ -892,7 +910,7 @@ export function createBetterAuthInstance(options: ICreateBetterAuthOptions) {
             process.env.NODE_ENV === 'development' ? 'plain' : 'hashed',
         }),
       ),
-      organization(buildBetterAuthOrganizationOptions(prisma)),
+      organizationPlugin,
       jwt({
         jwt: {
           issuer: baseURL,
@@ -900,7 +918,7 @@ export function createBetterAuthInstance(options: ICreateBetterAuthOptions) {
           // sub defaults to user.id (= genfeed User.id). Embed the active org
           // because DB-less websocket consumers cannot verify membership at
           // connection time.
-          definePayload: async ({ user }) => {
+          definePayload: async ({ user, session }) => {
             const typed = user as unknown as IBetterAuthJwtUserPayloadSource;
             const userId = getString(typed.id);
             const access: { isSuperAdmin: boolean; organizationId?: string } =
@@ -908,6 +926,7 @@ export function createBetterAuthInstance(options: ICreateBetterAuthOptions) {
                 ? await resolveBetterAuthJwtAccess(prisma, userId)
                 : { isSuperAdmin: false };
             return {
+              sid: session.id,
               email: typed.email ?? undefined,
               name: typed.name ?? undefined,
               organizationId: access.organizationId,

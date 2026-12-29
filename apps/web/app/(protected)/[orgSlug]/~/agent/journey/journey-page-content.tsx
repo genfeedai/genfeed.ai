@@ -10,6 +10,7 @@ import Card from '@ui/card/Card';
 import MetricCard from '@ui/card/metric-card/MetricCard';
 import { MetricCardGrid } from '@ui/dashboard/MetricCardGrid';
 import { SkeletonList } from '@ui/display/skeleton/skeleton';
+import Container from '@ui/layout/container/Container';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { Text } from '@ui/typography/text';
@@ -70,114 +71,114 @@ export default function JourneyPageContent() {
       : 0;
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-6 py-8">
-      <Card variant={CardVariant.DEFAULT} padding={CardPadding.XL}>
-        <h1 className="sr-only">{translate('title')}</h1>
+    <Container label={translate('title')}>
+      <div className="flex flex-col gap-6">
+        <Card variant={CardVariant.DEFAULT} padding={CardPadding.XL}>
+          <MetricCardGrid columns={4}>
+            <MetricCard
+              appearance="inset"
+              isLoading={isLoading}
+              label={translate('progress')}
+              value={`${completionPercent}%`}
+            />
+            <MetricCard
+              appearance="inset"
+              isLoading={isLoading}
+              label={translate('availableToUnlock')}
+              value={remainingJourneyCredits}
+            />
+            <MetricCard
+              appearance="inset"
+              isLoading={isLoading}
+              label={translate('journeyUnlocked')}
+              value={`${earnedCredits}/${ONBOARDING_JOURNEY_TOTAL_CREDITS}`}
+            />
+            <MetricCard
+              appearance="inset"
+              label={translate('journeyTotal')}
+              value={ONBOARDING_JOURNEY_TOTAL_CREDITS}
+            />
+          </MetricCardGrid>
+        </Card>
 
-        <MetricCardGrid columns={4}>
-          <MetricCard
-            appearance="inset"
-            isLoading={isLoading}
-            label={translate('progress')}
-            value={`${completionPercent}%`}
-          />
-          <MetricCard
-            appearance="inset"
-            isLoading={isLoading}
-            label={translate('availableToUnlock')}
-            value={remainingJourneyCredits}
-          />
-          <MetricCard
-            appearance="inset"
-            isLoading={isLoading}
-            label={translate('journeyUnlocked')}
-            value={`${earnedCredits}/${ONBOARDING_JOURNEY_TOTAL_CREDITS}`}
-          />
-          <MetricCard
-            appearance="inset"
-            label={translate('journeyTotal')}
-            value={ONBOARDING_JOURNEY_TOTAL_CREDITS}
-          />
-        </MetricCardGrid>
-      </Card>
+        {isLoading ? (
+          <div className="grid gap-4" data-testid="journey-missions-loading">
+            <SkeletonList count={ONBOARDING_JOURNEY_MISSIONS.length} />
+          </div>
+        ) : (
+          <div className="grid gap-4">
+            {ONBOARDING_JOURNEY_MISSIONS.map((mission) => {
+              const state = missions.find((item) => item.id === mission.id);
+              const isCompleted = state?.isCompleted ?? false;
+              const isRecommended = mission.id === recommendedMissionId;
 
-      {isLoading ? (
-        <div className="grid gap-4" data-testid="journey-missions-loading">
-          <SkeletonList count={ONBOARDING_JOURNEY_MISSIONS.length} />
-        </div>
-      ) : (
-        <div className="grid gap-4">
-          {ONBOARDING_JOURNEY_MISSIONS.map((mission) => {
-            const state = missions.find((item) => item.id === mission.id);
-            const isCompleted = state?.isCompleted ?? false;
-            const isRecommended = mission.id === recommendedMissionId;
+              return (
+                <Card
+                  key={mission.id}
+                  variant={CardVariant.BORDERED}
+                  padding={CardPadding.LG}
+                  isSelected={isRecommended}
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div className="max-w-2xl">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2 className="text-lg font-semibold text-foreground">
+                          {mission.label}
+                        </h2>
+                        <Badge variant="secondary">
+                          {translate('missionReward', {
+                            count: mission.rewardCredits,
+                          })}
+                        </Badge>
+                        {isRecommended ? (
+                          <Badge variant="default">
+                            {translate('recommendedNext')}
+                          </Badge>
+                        ) : null}
+                        {isCompleted ? (
+                          <Badge variant="success">
+                            {translate('completed')}
+                          </Badge>
+                        ) : null}
+                      </div>
 
-            return (
-              <Card
-                key={mission.id}
-                variant={CardVariant.BORDERED}
-                padding={CardPadding.LG}
-                isSelected={isRecommended}
-              >
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div className="max-w-2xl">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-lg font-semibold text-foreground">
-                        {mission.label}
-                      </h2>
-                      <Badge variant="warning">
-                        {translate('missionReward', {
-                          count: mission.rewardCredits,
-                        })}
-                      </Badge>
+                      <p className="mt-3 text-sm leading-6 text-muted-foreground">
+                        {mission.description}
+                      </p>
+                      <p className="mt-3 text-sm leading-6 text-foreground/80">
+                        {mission.whyItMatters}
+                      </p>
                       {isRecommended ? (
-                        <Badge variant="default">
-                          {translate('recommendedNext')}
-                        </Badge>
-                      ) : null}
-                      {isCompleted ? (
-                        <Badge variant="success">
-                          {translate('completed')}
-                        </Badge>
+                        <Text
+                          as="p"
+                          variant="eyebrow"
+                          size="xs"
+                          color="primary"
+                          className="mt-3"
+                        >
+                          {translate('remainingCredits', {
+                            count: remainingJourneyCredits,
+                          })}
+                        </Text>
                       ) : null}
                     </div>
 
-                    <p className="mt-3 text-sm leading-6 text-muted-foreground">
-                      {mission.description}
-                    </p>
-                    <p className="mt-3 text-sm leading-6 text-foreground/80">
-                      {mission.whyItMatters}
-                    </p>
-                    {isRecommended ? (
-                      <Text
-                        as="p"
-                        variant="eyebrow"
-                        size="xs"
-                        color="primary"
-                        className="mt-3"
-                      >
-                        {translate('remainingCredits', {
-                          count: remainingJourneyCredits,
-                        })}
-                      </Text>
-                    ) : null}
+                    <Button
+                      asChild
+                      variant={ButtonVariant.SECONDARY}
+                      withWrapper={false}
+                    >
+                      <Link href={mission.ctaHref}>
+                        {isCompleted ? translate('review') : mission.ctaLabel}
+                      </Link>
+                    </Button>
                   </div>
-
-                  <Button
-                    asChild
-                    variant={ButtonVariant.SECONDARY}
-                    withWrapper={false}
-                  >
-                    <Link href={mission.ctaHref}>
-                      {isCompleted ? translate('review') : mission.ctaLabel}
-                    </Link>
-                  </Button>
-                </div>
-              </Card>
-            );
-          })}
-        </div>
-      )}
-    </div>
+                </Card>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </Container>
   );
 }

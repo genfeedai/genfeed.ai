@@ -1,3 +1,4 @@
+import BuyerOnly from '@ui/billing/buyer-only/BuyerOnly';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { AppCatalogAccessNoteProps } from '@/props/apps/organization-apps-page.props';
@@ -17,18 +18,22 @@ export default function AppCatalogAccessNote({
       return (
         <p className="text-xs text-muted-foreground">
           {translate('organizationDisabled')}
-          <Link className={LINK_CLASS_NAME} href={manageModulesHref}>
-            {translate('manageModules')}
-          </Link>
+          {manageModulesHref ? (
+            <Link className={LINK_CLASS_NAME} href={manageModulesHref}>
+              {translate('manageModules')}
+            </Link>
+          ) : null}
         </p>
       );
     case 'subscription-required':
       return (
         <p className="text-xs text-muted-foreground">
-          {translate('subscriptionRequired')}
-          <Link className={LINK_CLASS_NAME} href={subscriptionHref}>
-            {translate('viewPlans')}
-          </Link>
+          {translate('subscriptionRequired')}{' '}
+          <BuyerOnly>
+            <Link className={LINK_CLASS_NAME} href={subscriptionHref}>
+              {translate('viewPlans')}
+            </Link>
+          </BuyerOnly>
         </p>
       );
     case 'unavailable':

@@ -283,13 +283,11 @@ describe('Badge', () => {
     },
   );
 
-  it('keeps a status badge uppercase and iconed even when casing is normal', () => {
-    const { container } = render(
-      <Badge casing="normal" status="disconnected" />,
-    );
+  it('preserves authored casing on status badges while keeping the status icon', () => {
+    const { container } = render(<Badge status="disconnected" />);
 
     expect(screen.getByText('Disconnected')).toBeInTheDocument();
-    expect(container.firstElementChild).toHaveClass('uppercase');
+    expect(container.firstElementChild).not.toHaveClass('uppercase');
     expect(
       container.querySelector('[data-slot="badge-icon"] svg'),
     ).not.toBeNull();

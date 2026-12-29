@@ -35,7 +35,10 @@ const mockBrands = [
   } as never),
   new Brand({
     createdAt: '2024-01-02',
-    credentials: [],
+    // Shared no Facebook Page, so it only reads ads and is no channel.
+    credentials: [
+      { externalName: 'Sample Person', id: 'c4', platform: 'facebook' },
+    ],
     id: '2',
     label: 'Nologo',
     slug: 'nologo',
@@ -49,6 +52,12 @@ vi.mock('@contexts/user/brand-context/brand-context', () => ({
     settings: { subscriptionTier: 'scale' },
   })),
 }));
+
+const viewer = vi.hoisted(() => ({ canReadBrandData: true }));
+vi.mock(
+  '@/hooks/navigation/use-has-no-assigned-brand/use-has-no-assigned-brand',
+  () => ({ useCanReadBrandData: () => viewer.canReadBrandData }),
+);
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import(
@@ -96,7 +105,7 @@ const mockBrandStats = {
   ],
 };
 
-const listState = vi.hoisted(() => ({ empty: false }));
+const listState = vi.hoisted(() => ({ empty: false, single: false }));
 
 vi.mock('@tanstack/react-query', () => ({
   useQuery: vi.fn((options: { queryKey: string[] }) => {
@@ -114,7 +123,9 @@ vi.mock('@tanstack/react-query', () => ({
     return {
       data: listState.empty
         ? paginatedResponse([])
-        : paginatedResponse(mockBrands, { totalDocs: 61, totalPages: 5 }),
+        : listState.single
+          ? paginatedResponse(mockBrands.slice(0, 1))
+          : paginatedResponse(mockBrands, { totalDocs: 61, totalPages: 5 }),
       isLoading: false,
       refetch: vi.fn(),
     };
@@ -187,6 +198,7 @@ describe('BrandsList', () => {
     vi.clearAllMocks();
     accessState.isSuperAdmin = false;
     listState.empty = false;
+    listState.single = false;
     searchState.query = '';
     userRole.value = 'member';
   });
@@ -235,7 +247,15 @@ describe('BrandsList', () => {
       expect.stringContaining('cdn.example.com'),
     );
     expect(screen.getByText('N')).toBeInTheDocument();
+  });
+
+  it('counts no platform for a Facebook login that only reads ads', () => {
+    render(<BrandsList />);
+
     expect(screen.getByText('None')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Facebook/ }),
+    ).not.toBeInTheDocument();
   });
 
   it('requests the organization by the query param the API accepts', async () => {
@@ -407,6 +427,26 @@ describe('BrandsList', () => {
     expect(within(row).getAllByText('-')).toHaveLength(4);
   });
 
+  it.each([true, false])(
+    'asks for brand analytics only if the viewer may read them: %s',
+    async (canReadBrandData) => {
+      const { useQuery } = await import('@tanstack/react-query');
+      vi.mocked(useQuery).mockClear();
+      viewer.canReadBrandData = canReadBrandData;
+      render(<BrandsList />);
+      viewer.canReadBrandData = true;
+
+      const analytics = vi
+        .mocked(useQuery)
+        .mock.calls.map(
+          ([call]) =>
+            call as unknown as { enabled: boolean; queryKey: string[] },
+        )
+        .find((call) => call.queryKey[0] === 'brands-performance');
+      expect(analytics?.enabled).toBe(canReadBrandData);
+    },
+  );
+
   it("reads the organization's brand analytics for the last 30 UTC days", async () => {
     const { useQuery } = await import('@tanstack/react-query');
     const { useAuthedService } = await import(
@@ -450,7 +490,10 @@ describe('BrandsList', () => {
 
     // A real anchor on the name: cmd-click opens it in a new tab.
     const link = screen.getByRole('link', { name: 'Open Test Brand settings' });
-    expect(link).toHaveAttribute('href', '/default/testbrand/settings/profile');
+    expect(link).toHaveAttribute(
+      'href',
+      '/default/testbrand/agent?settings=brand%2Fprofile',
+    );
     expect(link).toHaveTextContent('Test Brand');
   });
 
@@ -515,5 +558,11 @@ describe('BrandsList', () => {
   it('renders server totals instead of the number of visible rows', () => {
     render(<BrandsList />);
     expect(screen.getByText('61 brands')).toBeVisible();
+  });
+
+  it('counts a single brand in the singular', () => {
+    listState.single = true;
+    render(<BrandsList />);
+    expect(screen.getByText('1 brand')).toBeVisible();
   });
 });

@@ -1,4 +1,8 @@
 import {
+  BRAND_POLICY_CHECK_UNAVAILABLE_MESSAGE,
+  BRAND_POLICY_TEXT_TOO_LONG_MESSAGE,
+} from '@api/services/brand-publish-policy/brand-policy-check.constants';
+import {
   type BrandPolicyJudgeRequest,
   BrandPolicyJudgeService,
 } from '@api/services/brand-publish-policy/brand-policy-judge.service';
@@ -8,6 +12,7 @@ import {
   POLICY_JUDGE_SCHEMA_NAME,
   type PolicyJudgment,
 } from '@api/services/brand-publish-policy/brand-policy-judge-prompt.util';
+import { BrandedPublishHoldException } from '@api/services/branded-text-generation/branded-publish-hold.service';
 import type { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
 import { LLM_DEFAULTS } from '@genfeedai/contracts/constants';
 import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
@@ -138,6 +143,22 @@ describe('BrandPolicyJudgeService', () => {
     ]);
   });
 
+  it('leaves the answer room after a thinking model has reasoned', async () => {
+    // Reasoning counts against max_tokens: with no room left the answer is empty.
+    const reasoningTokens = 2500;
+    const answerTokens = 600;
+    llm.completeStructured.mockImplementation(
+      async ({ max_tokens = 0 }: { max_tokens?: number }) => {
+        if (max_tokens < reasoningTokens + answerTokens) {
+          throw new Error('Empty structured response');
+        }
+        return { findings: [] };
+      },
+    );
+
+    await expect(service.judge(REQUEST)).resolves.toEqual([]);
+  });
+
   it('fails closed when the model is unavailable', async () => {
     llm.completeStructured.mockRejectedValue(new Error('budget exhausted'));
 
@@ -164,6 +185,28 @@ describe('BrandPolicyJudgeService', () => {
     );
     expect(llm.completeStructured).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['too long to read', 'a'.repeat(MAX_POLICY_JUDGE_TEXT_LENGTH + 1), true],
+    ['not read by a model that is down', REQUEST.text, false],
+  ])(
+    'holds a draft that is %s with its own reason',
+    async (_name, text, isTextTooLong) => {
+      llm.completeStructured.mockRejectedValue(new Error('budget exhausted'));
+
+      const { message } = new BrandedPublishHoldException({
+        brandId: REQUEST.brandId,
+        reason: 'policy_violation',
+        violations: await service.judge({ ...REQUEST, text }),
+      });
+
+      expect(message).toBe(
+        isTextTooLong
+          ? BRAND_POLICY_TEXT_TOO_LONG_MESSAGE
+          : BRAND_POLICY_CHECK_UNAVAILABLE_MESSAGE,
+      );
+    },
+  );
 
   it('reuses a verdict for the same brand, rules and text, and not for another', async () => {
     answer([]);

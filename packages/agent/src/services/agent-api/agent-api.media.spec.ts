@@ -305,24 +305,28 @@ describe('agent-api.media', () => {
   });
 });
 
-interface FakeXhrListeners {
-  error: Array<() => void>;
-  load: Array<() => void>;
-}
-
+/** Stands in for the browser transport underneath the upload. */
 class FakeXMLHttpRequest {
   static instances: FakeXMLHttpRequest[] = [];
   static nextStatus = 200;
-  listeners: FakeXhrListeners = { error: [], load: [] };
+  method = '';
+  onloadend: ((event?: ProgressEvent) => void) | null = null;
   progressListeners: Array<(event: ProgressEvent) => void> = [];
+  responseText = '';
   sentBody: unknown = null;
   status = 0;
+  statusText = '';
   upload = {
     addEventListener: (
-      _event: string,
+      event: string,
       listener: (event: ProgressEvent) => void,
     ) => {
-      this.progressListeners.push(listener);
+      if (event === 'progress') {
+        this.progressListeners.push(listener);
+      }
+    },
+    removeEventListener: () => {
+      // the fake is discarded after one request
     },
   };
   url = '';
@@ -331,11 +335,20 @@ class FakeXMLHttpRequest {
     FakeXMLHttpRequest.instances.push(this);
   }
 
-  addEventListener(event: 'error' | 'load', listener: () => void): void {
-    this.listeners[event].push(listener);
+  addEventListener(): void {
+    // no download progress is reported
   }
 
-  open(_method: string, url: string): void {
+  removeEventListener(): void {
+    // no download progress is reported
+  }
+
+  getAllResponseHeaders(): string {
+    return '';
+  }
+
+  open(method: string, url: string): void {
+    this.method = method;
     this.url = url;
   }
 
@@ -349,9 +362,7 @@ class FakeXMLHttpRequest {
         total: 100,
       } as ProgressEvent);
     }
-    for (const listener of this.listeners.load) {
-      listener();
-    }
+    this.onloadend?.();
   }
 
   setRequestHeader(): void {
@@ -373,6 +384,7 @@ describe('uploadAttachment', () => {
       data: {
         attributes: {
           publicUrl: 'https://cdn.test/x',
+          s3Key: 'ingredients/images/ing-2',
           uploadUrl: 'https://s3.test/upload',
         },
         id: 'ing-2',
@@ -403,11 +415,12 @@ describe('uploadAttachment', () => {
     global.XMLHttpRequest = realXhr;
   });
 
-  it('runs presign, S3 upload with progress, and confirm', async () => {
+  it('runs presign, storage upload with progress, and confirm', async () => {
     mockOk({
       data: {
         attributes: {
           publicUrl: 'https://cdn.test/image.png',
+          s3Key: 'ingredients/images/ing-1',
           uploadUrl: 'https://s3.test/upload',
         },
         id: 'ing-1',
@@ -437,12 +450,47 @@ describe('uploadAttachment', () => {
     );
   });
 
-  it('fails with a typed error when the S3 upload rejects', async () => {
+  it('posts the file as JSON when the server takes uploads itself', async () => {
+    mockOk({
+      data: {
+        attributes: {
+          publicUrl: 'http://files.test/local/ingredients/images/ing-1',
+          s3Key: 'ingredients/images/ing-1',
+          uploadUrl: 'http://files.test/v1/files/upload?uploadToken=grant',
+        },
+        id: 'ing-1',
+      },
+    });
+    mockOk({ ok: true });
+    const onProgress = vi.fn();
+    const file = new File(['binary'], 'image.png', { type: 'image/png' });
+
+    await uploadAttachment(makeApi(), file, onProgress);
+
+    const [request] = FakeXMLHttpRequest.instances;
+    expect(request?.method).toBe('POST');
+    expect(request?.url).toBe(
+      'http://files.test/v1/files/upload?uploadToken=grant',
+    );
+    expect(JSON.parse(request?.sentBody as string)).toEqual({
+      key: 'ing-1',
+      source: {
+        contentType: 'image/png',
+        data: `data:image/png;base64,${btoa('binary')}`,
+        type: 'base64',
+      },
+      type: 'images',
+    });
+    expect(onProgress).toHaveBeenCalledWith(50);
+  });
+
+  it('fails with a typed error when the storage upload rejects', async () => {
     FakeXMLHttpRequest.nextStatus = 403;
     mockOk({
       data: {
         attributes: {
           publicUrl: 'https://cdn.test/image.png',
+          s3Key: 'ingredients/images/ing-1',
           uploadUrl: 'https://s3.test/upload',
         },
         id: 'ing-1',
@@ -451,7 +499,7 @@ describe('uploadAttachment', () => {
     const file = new File(['binary'], 'image.png', { type: 'image/png' });
 
     await expect(uploadAttachment(makeApi(), file)).rejects.toThrow(
-      'S3 upload failed: 403',
+      'Request failed with status code 403',
     );
   });
 });

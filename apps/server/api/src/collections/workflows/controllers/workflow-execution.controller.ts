@@ -18,10 +18,13 @@ import { OrganizationModule } from '@api/common/organization-modules/organizatio
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
+import { RefuseBrandLimitedKeys } from '@api/helpers/decorators/scopes/refuse-brand-limited-keys.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
+import { MemberReviewAnswer } from '@api/helpers/guards/api-key/member-review-answer.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
+import { RunCreditsInterceptor } from '@api/helpers/interceptors/run-credits/run-credits.interceptor';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
 import { API_KEY_CONTENT_GENERATION_SCOPES } from '@api/helpers/utils/auth/api-key-route-scope-sets.util';
@@ -52,6 +55,7 @@ import {
   Query,
   Req,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import type { Request } from 'express';
 
@@ -65,6 +69,7 @@ import type { Request } from 'express';
  */
 @AutoSwagger()
 @OrganizationModule('automation')
+@UseInterceptors(RunCreditsInterceptor)
 @Controller('workflows')
 @UseGuards(RolesGuard)
 export class WorkflowExecutionController {
@@ -203,6 +208,7 @@ export class WorkflowExecutionController {
   }
 
   @TenantReadPolicy('mutating')
+  @RefuseBrandLimitedKeys()
   @RateLimit(RateLimitPresets.quote)
   @Get(':workflowId/credits-estimate')
   @LogMethod({ logEnd: false, logError: true, logStart: true })
@@ -211,12 +217,46 @@ export class WorkflowExecutionController {
     @Query() query: CreditEstimateQueryDto,
     @CurrentUser() user: User,
   ): Promise<{ data: CreditEstimate }> {
+    return this.estimateCredits(workflowId, query, user);
+  }
+
+  /** Same estimate, for the inputs a run is about to start with. */
+  @RefuseBrandLimitedKeys()
+  @RateLimit(RateLimitPresets.quote)
+  @Post(':workflowId/credits-estimate')
+  @HttpCode(200)
+  @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
+  @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.CREATOR)
+  @LogMethod({ logEnd: false, logError: true, logStart: true })
+  async getCreditsEstimateForInputs(
+    @Param('workflowId') workflowId: string,
+    @Body() dto: ExecuteWorkflowDto,
+    @CurrentUser() user: User,
+  ): Promise<{ data: CreditEstimate }> {
+    return this.estimateCredits(
+      workflowId,
+      { inputValues: dto.inputValues, nodeIds: dto.selectedNodeIds },
+      user,
+    );
+  }
+
+  private estimateCredits(
+    workflowId: string,
+    options: CreditEstimateQueryDto & Pick<ExecuteWorkflowDto, 'inputValues'>,
+    user: User,
+  ): Promise<{ data: CreditEstimate }> {
     return wrapError(async () => {
-      const estimate = await this.workflowRunControlService.validateCredits(
+      const estimate = await this.workflowRunControlService.validateCredits({
+        actorUserId: user.userId ?? user.id,
+        ...(user.apiKeyId
+          ? { actorScopes: user.scopes ?? [], apiKeyId: user.apiKeyId }
+          : {}),
+        inputValues: options.inputValues,
+        nodeIds: options.nodeIds,
+        organizationId: user.organizationId,
+        runId: options.runId,
         workflowId,
-        user.organizationId,
-        query.nodeIds,
-      );
+      });
 
       return { data: estimate };
     }, 'Failed to estimate credits');
@@ -320,6 +360,7 @@ export class WorkflowExecutionController {
   }
 
   @Post(':workflowId/executions/:executionId/approve')
+  @MemberReviewAnswer()
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.CREATOR)
   @LogMethod({ logEnd: false, logError: true, logStart: true })

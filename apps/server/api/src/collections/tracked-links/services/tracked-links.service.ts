@@ -1,9 +1,16 @@
 import { createHash } from 'node:crypto';
 import { isIP } from 'node:net';
+import {
+  assertPlatformAvailable,
+  hiddenYoutubeLinkWhere,
+  isYoutubeHiddenFrom,
+} from '@api/action-origin/youtube-app-only.policy';
+import { assertPostAvailable } from '@api/action-origin/youtube-app-only.records';
 import { CreateTrackedLinkDto } from '@api/collections/tracked-links/dto/create-tracked-link.dto';
 import { TrackClickDto } from '@api/collections/tracked-links/dto/track-click.dto';
 import { isBlockedRedirectHost } from '@api/collections/tracked-links/utils/redirect-host.util';
 import { getShortLinkBaseUrl } from '@api/collections/tracked-links/utils/short-link-base-url.util';
+import { runSerializableWithRetry } from '@api/collections/workflows/utils/serializable-retry.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { buildPaginatedResult } from '@api/helpers/utils/paginated-result/paginated-result.util';
 import { scopedWhere } from '@api/index';
@@ -12,6 +19,7 @@ import { findOrThrow } from '@api/shared/utils/find-or-throw/find-or-throw.util'
 import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-result';
 import { Prisma, type TrackedLink, toPrismaJson } from '@genfeedai/prisma';
 import { cleanYouTubeUrl, isYouTubeUrl } from '@helpers/utm/youtube-url.helper';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
 import { crossOrgUnsafe } from '@libs/prisma/tenant-context';
 import { Traced } from '@libs/tracing/traced';
 import {
@@ -127,6 +135,7 @@ export class TrackedLinksService {
       'Post',
       postId,
     );
+    await assertPostAvailable(this.prisma, organizationId, post.id);
 
     return post.id;
   }
@@ -138,6 +147,7 @@ export class TrackedLinksService {
     dto: CreateTrackedLinkDto,
     organizationId: string,
   ): Promise<TrackedLink> {
+    assertPlatformAvailable(dto.platform);
     const brandId = await this.assertBrandAccess(dto.brandId, organizationId);
     const contentId = await this.assertContentAccess(
       dto.contentId,
@@ -343,6 +353,8 @@ export class TrackedLinksService {
       'Tracked link',
       linkId,
     );
+    assertPlatformAvailable(link.platform);
+    await assertPostAvailable(this.prisma, organizationId, link.postId);
 
     return link;
   }
@@ -371,7 +383,10 @@ export class TrackedLinksService {
     return this.prisma.trackedLink.findMany({
       orderBy: { createdAt: 'desc' },
       take: CONTENT_STATS_LINK_LIMIT,
-      where: scopedWhere(organizationId, { contentId }),
+      where: scopedWhere(organizationId, {
+        contentId,
+        ...hiddenYoutubeLinkWhere(),
+      }),
     });
   }
 
@@ -400,6 +415,7 @@ export class TrackedLinksService {
     },
     paging: LinkPageOptions,
   ): Promise<AggregatePaginateResult<TrackedLink>> {
+    assertPlatformAvailable(filters.platform);
     return this.findLinkPage(
       organizationId,
       {
@@ -420,7 +436,10 @@ export class TrackedLinksService {
     filters: Prisma.TrackedLinkWhereInput,
     { limit, page }: LinkPageOptions,
   ): Promise<AggregatePaginateResult<TrackedLink>> {
-    const where = scopedWhere(organizationId, filters);
+    const where = scopedWhere(organizationId, {
+      ...filters,
+      ...hiddenYoutubeLinkWhere(),
+    });
     const [docs, totalDocs] = await Promise.all([
       this.prisma.trackedLink.findMany({
         orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
@@ -464,33 +483,31 @@ export class TrackedLinksService {
       dto.sessionId || this.getVisitorKey(dto.linkId, req?.ip, userAgent);
     const sessionId = visitorId || `anon:${nanoid()}`;
 
-    await this.prisma.$transaction(
-      async (tx) => {
-        isUnique = visitorId
-          ? !(await tx.linkClick.findFirst({
-              where: { linkId: dto.linkId, sessionId },
-              select: { id: true },
-            }))
-          : false;
+    // Two clicks on one link in the same instant abort one of the transactions.
+    await runSerializableWithRetry(this.prisma, async (tx) => {
+      isUnique = visitorId
+        ? !(await tx.linkClick.findFirst({
+            where: { linkId: dto.linkId, sessionId },
+            select: { id: true },
+          }))
+        : false;
 
-        await tx.linkClick.create({
-          data: {
-            country,
-            device,
-            gaClientId: dto.gaClientId,
-            isUnique,
-            linkId: dto.linkId,
-            referrer: dto.referrer || this.getHeader(req?.headers, 'referer'),
-            sessionId,
-            timestamp: new Date(),
-            userAgent,
-          },
-        });
+      await tx.linkClick.create({
+        data: {
+          country,
+          device,
+          gaClientId: dto.gaClientId,
+          isUnique,
+          linkId: dto.linkId,
+          referrer: dto.referrer || this.getHeader(req?.headers, 'referer'),
+          sessionId,
+          timestamp: new Date(),
+          userAgent,
+        },
+      });
 
-        await this.refreshLinkStats(tx, dto.linkId, link.organizationId);
-      },
-      { isolationLevel: 'Serializable' },
-    );
+      await this.refreshLinkStats(tx, dto.linkId, link.organizationId);
+    });
 
     this.logger.log(`Click tracked for link ${dto.linkId}`, {
       country,
@@ -559,7 +576,8 @@ export class TrackedLinksService {
     linkId: string,
     organizationId: string,
   ): Promise<void> {
-    const [stats] = await tx.$queryRaw<ClickStatsRow[]>(Prisma.sql`
+    const [stats] = await runHandledRawSql('checked-records', () =>
+      tx.$queryRaw<ClickStatsRow[]>(Prisma.sql`
       SELECT
         COUNT(*)::bigint AS "totalClicks",
         COUNT(DISTINCT "sessionId") FILTER (
@@ -567,7 +585,8 @@ export class TrackedLinksService {
         )::bigint AS "uniqueClicks"
       FROM "link_clicks"
       WHERE "linkId" = ${linkId}
-    `);
+    `),
+    );
 
     await tx.trackedLink.update({
       data: {
@@ -595,7 +614,8 @@ export class TrackedLinksService {
       return result;
     }
 
-    const rows = await this.prisma.$queryRaw<ClickBreakdownRow[]>(Prisma.sql`
+    const rows = await runHandledRawSql('checked-records', () =>
+      this.prisma.$queryRaw<ClickBreakdownRow[]>(Prisma.sql`
       WITH scoped_clicks AS (
         SELECT "timestamp", "country", "device", "referrer"
         FROM "link_clicks"
@@ -623,7 +643,8 @@ export class TrackedLinksService {
       ) AS breakdown(dimension, bucket)
       WHERE breakdown.bucket IS NOT NULL AND breakdown.bucket <> ''
       GROUP BY breakdown.dimension, breakdown.bucket
-    `);
+    `),
+    );
 
     for (const row of rows) {
       const count = Number(row.count);
@@ -821,9 +842,13 @@ export class TrackedLinksService {
         throw new NotFoundException('Tracked link', linkId);
       }
 
-      return tx.trackedLink.findFirst({
+      const updated = await tx.trackedLink.findFirst({
         where: scopedWhere(organizationId, { id: linkId }),
       });
+      // Thrown inside the transaction, so a refused update is rolled back.
+      assertPlatformAvailable(updated?.platform);
+      await assertPostAvailable(tx, organizationId, updated?.postId);
+      return updated;
     });
 
     this.logger.log(`Tracked link updated: ${linkId}`);
@@ -834,6 +859,8 @@ export class TrackedLinksService {
    * Delete tracked link (soft delete)
    */
   async delete(linkId: string, organizationId: string): Promise<void> {
+    if (isYoutubeHiddenFrom()) await this.getById(linkId, organizationId);
+
     // Scope the soft-delete write by organizationId so a tracked link can only
     // be deleted within its owning tenant (defense-in-depth: no read/write split
     // that could be bypassed by a future caller or a cross-tenant id leak).

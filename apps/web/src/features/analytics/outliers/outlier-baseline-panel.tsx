@@ -4,6 +4,11 @@ import type {
   OutlierPerformanceResponse,
   OutlierSnapshotResponse,
 } from '@genfeedai/contracts/interfaces';
+import {
+  multipleBadge,
+  tierVariant,
+  viewsBadge,
+} from '@genfeedai/helpers/analytics/outlier-badges.helper';
 import { formatCompactNumber } from '@helpers/formatting/format/format.helper';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { OutlierBaselinesService } from '@services/analytics/outlier-baselines.service';
@@ -22,11 +27,6 @@ function formatTimestamp(value: string | undefined): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '—';
   return date.toISOString().replace('T', ' ').replace('Z', ' UTC');
-}
-
-function formatOutlierRatio(value: number | null | undefined): string {
-  if (value == null || !Number.isFinite(value)) return '—';
-  return `${value >= 10 ? value.toFixed(0) : value.toFixed(1)}x`;
 }
 
 /**
@@ -73,7 +73,12 @@ export default function OutlierBaselinePanel({
     <div data-testid="outlier-baseline-panel">
       <TableRowSummary
         badges={
-          post.outlierTier ? <Badge value={post.outlierTier} /> : undefined
+          post.outlierTier ? (
+            <Badge
+              value={post.outlierTier}
+              variant={tierVariant(post.outlierTier)}
+            />
+          ) : undefined
         }
         facts={[
           {
@@ -85,12 +90,19 @@ export default function OutlierBaselinePanel({
             id: 'views',
             label: translate('views'),
             value:
-              post.views == null ? undefined : formatCompactNumber(post.views),
+              post.views == null ? undefined : (
+                <Badge {...viewsBadge(post.views)} />
+              ),
           },
           {
             id: 'ratio',
             label: translate('ratio'),
-            value: formatOutlierRatio(post.outlierRatio),
+            value:
+              post.outlierRatio == null ? (
+                '—'
+              ) : (
+                <Badge {...multipleBadge(post.outlierRatio)} />
+              ),
           },
         ]}
         openHref={openHref}

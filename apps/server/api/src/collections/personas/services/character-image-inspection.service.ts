@@ -108,7 +108,8 @@ export class CharacterImageInspectionService {
           }
           return { hasFace: value.hasFace, isCharacter: value.isCharacter };
         },
-        { ttl: 86_400 },
+        // Keyed by the image; it describes the picture, not stored rows.
+        { isBrandNeutral: true, ttl: 86_400 },
         30,
       );
       return { ...result, ...classification };

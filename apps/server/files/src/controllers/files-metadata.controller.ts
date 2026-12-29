@@ -1,10 +1,18 @@
 import * as fs from 'node:fs';
 import path from 'node:path';
 import { ConfigService } from '@files/config/config.service';
+import {
+  multipartUploadStorage,
+  unlinkUploadedTemp,
+} from '@files/controllers/files-storage.util';
 import { TempFileCleanupCron } from '@files/cron/temp-file-cleanup.cron';
 import { UnreadableMediaException } from '@files/helpers/exceptions/unreadable-media.exception';
 import { FFmpegService } from '@files/services/ffmpeg/services/ffmpeg.service';
 import { isSelfHostedDeployment } from '@genfeedai/config';
+import {
+  SPEECH_TO_TEXT_MAX_BYTES,
+  SPEECH_TO_TEXT_MAX_SECONDS,
+} from '@genfeedai/contracts/constants';
 import { LoggerService } from '@libs/logger/logger.service';
 import { safeFetch } from '@libs/security/destination-guard';
 import { getErrorMessage } from '@libs/utils/error/get-error-message.util';
@@ -17,7 +25,10 @@ import {
   Inject,
   Param,
   Post,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 
 /** The largest file any seeded platform spec needs measured (Instagram Reels). */
 const METADATA_MAX_BYTES = 300 * 1024 * 1024;
@@ -38,13 +49,46 @@ export class FilesMetadataController {
     private readonly tempFileCleanupCron: TempFileCleanupCron,
   ) {}
 
+  /** How long the sound in an uploaded file is, for pricing its transcription. */
+  @Post('speech-length')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: SPEECH_TO_TEXT_MAX_BYTES },
+      storage: multipartUploadStorage(),
+    }),
+  )
+  async getSpeechLength(
+    @UploadedFile() file: Express.Multer.File,
+  ): Promise<{ seconds: number }> {
+    if (!file?.path) {
+      throw new HttpException('file is required', HttpStatus.BAD_REQUEST);
+    }
+    try {
+      return {
+        seconds: await this.ffmpegService.measureAudioSeconds(
+          file.path,
+          SPEECH_TO_TEXT_MAX_SECONDS + 1,
+        ),
+      };
+    } catch (error: unknown) {
+      if (error instanceof UnreadableMediaException) {
+        throw new HttpException(
+          'File has no readable audio',
+          HttpStatus.UNPROCESSABLE_ENTITY,
+        );
+      }
+      throw error;
+    } finally {
+      unlinkUploadedTemp(file.path);
+    }
+  }
+
   @Post('metadata')
   async getFileMetadata(@Body() body: { filePath?: string; url?: string }) {
     this.tempFileCleanupCron.cleanupTempFiles();
 
     let filePath: string | undefined;
     let tempFilePath: string | undefined;
-    let shouldCleanup = true; // Flag to control cleanup
 
     try {
       const { filePath: bodyFilePath, url } = body;
@@ -60,7 +104,6 @@ export class FilesMetadataController {
         const download = await this.downloadMetadataFile(url);
         filePath = download.filePath;
         tempFilePath = download.tempFilePath;
-        shouldCleanup = false;
       } else {
         filePath = bodyFilePath;
       }
@@ -71,15 +114,7 @@ export class FilesMetadataController {
 
       this.logger.log(`Getting metadata for file: ${filePath}`);
 
-      const metadata = await this.ffmpegService.getVideoMetadata(filePath);
-
-      return {
-        ...metadata,
-        ...(tempFilePath && {
-          cachedFileName: path.basename(tempFilePath),
-          cachedFilePath: tempFilePath,
-        }),
-      };
+      return await this.ffmpegService.getVideoMetadata(filePath);
     } catch (error: unknown) {
       const parsedError = error as { name?: string };
       const errorMessage = getErrorMessage(error, {
@@ -114,9 +149,8 @@ export class FilesMetadataController {
         HttpStatus.INTERNAL_SERVER_ERROR,
       );
     } finally {
-      // Only clean up temporary file if shouldCleanup flag is true
-      // (i.e., if there was an error or it wasn't a URL download)
-      if (shouldCleanup && tempFilePath && fs.existsSync(tempFilePath)) {
+      // A download is only measured, never kept.
+      if (tempFilePath && fs.existsSync(tempFilePath)) {
         try {
           fs.unlinkSync(tempFilePath);
           this.logger.log(`Cleaned up temporary file: ${tempFilePath}`);

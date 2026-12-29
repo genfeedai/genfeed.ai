@@ -12,6 +12,7 @@ import { UpdateBrandAgentConfigDto } from '@api/collections/brands/dto/update-br
 import { BrandVoiceGenerationExceptionFilter } from '@api/collections/brands/exceptions/brand-voice-generation-exception.filter';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
+import { DefaultModelFieldsService } from '@api/collections/models/services/default-model-fields.service';
 import { SkillsService } from '@api/collections/skills/services/skills.service';
 import { toWorkflowSchedulePrincipal } from '@api/collections/workflows/utils/workflow-schedule-actor.util';
 import { BrandOsPreviewClaimDto } from '@api/endpoints/public/controllers/brand-os/brand-os-preview-claim.dto';
@@ -26,6 +27,7 @@ import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.in
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
 import type { ITenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.types';
+import { ReturnsFreshVoice } from '@api/helpers/interceptors/voice-samples/voice-samples.interceptor';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
 import {
   RateLimit,
@@ -59,6 +61,20 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 
+/** The text models a brand's agent config picks, its own and per platform. */
+function readAgentConfigModels(config: unknown): Array<string | undefined> {
+  const { defaultModel, platformOverrides } = (config ?? {}) as {
+    defaultModel?: string;
+    platformOverrides?: Record<string, { defaultModel?: string } | undefined>;
+  };
+  return [
+    defaultModel,
+    ...Object.values(platformOverrides ?? {}).map(
+      (override) => override?.defaultModel,
+    ),
+  ].filter(Boolean);
+}
+
 @AutoSwagger()
 @Controller('brands')
 @UseGuards(RolesGuard)
@@ -68,6 +84,7 @@ export class BrandsAgentConfigController {
     private readonly brandsService: BrandsService,
     private readonly ingredientsService: IngredientsService,
     private readonly skillsService: SkillsService,
+    private readonly defaultModelFields: DefaultModelFieldsService,
   ) {}
 
   @Patch(':id/agent-config')
@@ -104,6 +121,16 @@ export class BrandsAgentConfigController {
           'Default avatar must reference an avatar image ingredient in this organization',
         );
       }
+    }
+
+    const pickedModels = readAgentConfigModels(updateAgentConfigDto);
+    if (pickedModels.length > 0) {
+      const brand = await this.brandsService.findOne({ id, organizationId });
+      await this.defaultModelFields.assertCanWriteText({
+        keys: pickedModels,
+        organizationId,
+        stored: readAgentConfigModels(brand?.agentConfig),
+      });
     }
 
     const updatedBrand = await this.brandsService.updateAgentConfig(
@@ -286,6 +313,7 @@ export class BrandsAgentConfigController {
   })
   @UseGuards(CreditsGuard)
   @UseInterceptors(CreditsInterceptor)
+  @ReturnsFreshVoice()
   // The global filter rewrites `code` to the numeric status and drops `meta`,
   // so a classified failure needs this one to keep them for the client.
   @UseFilters(BrandVoiceGenerationExceptionFilter)

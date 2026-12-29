@@ -1,10 +1,12 @@
 import {
   interactiveUserId,
+  readApprovedVideoResolution,
   readRequestedMediaModel,
   resolveAgentMediaModel,
 } from '@api/services/agent-orchestrator/tools/agent-media-model.util';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
+import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { describe, expect, it } from 'vitest';
 
 const ctx = {
@@ -18,11 +20,19 @@ describe('resolveAgentMediaModel', () => {
 
   it('runs the saved default when the call names no model', async () => {
     await expect(
-      resolveAgentMediaModel(saved, 'image-to-video', ctx, undefined),
+      resolveAgentMediaModel(
+        saved,
+        'image-to-video',
+        { ...ctx, threadId: 'thread' },
+        undefined,
+        true,
+      ),
     ).resolves.toBe('saved/i2v');
     expect(saved.savedDefault).toHaveBeenCalledWith('image-to-video', {
       brandId: 'brand',
+      hasImageInput: true,
       organizationId: 'org',
+      threadId: 'thread',
       userId: 'user',
     });
   });
@@ -80,5 +90,46 @@ describe('readRequestedMediaModel', () => {
     expect(readRequestedMediaModel(approved, { model: ' named ' })).toBe(
       'named',
     );
+  });
+});
+
+describe('readApprovedVideoResolution', () => {
+  const approve = (model: string, resolution: string) =>
+    ({
+      ...ctx,
+      approvedGenerationQuote: {
+        billingMode: 'credits' as const,
+        maximumCredits: 1,
+        model,
+        pricingHash: 'hash',
+        provider: 'replicate',
+        quantities: { selectors: { resolution } },
+        unitCredits: 1,
+      },
+    }) as ToolExecutionContext;
+
+  it('asks for the resolution the approval was priced at', () => {
+    expect(
+      readApprovedVideoResolution(
+        approve(MODEL_KEYS.REPLICATE_ALIBABA_WAN_3, '720p'),
+      ),
+    ).toBe('720p');
+  });
+
+  it('keeps the approved resolution for a registry-only Replicate model', () => {
+    expect(
+      readApprovedVideoResolution(
+        approve('kwaivgi/kling-v4.5-preview', '480p'),
+      ),
+    ).toBe('480p');
+  });
+
+  it('names none for a model with one fixed resolution, or with no approval', () => {
+    expect(
+      readApprovedVideoResolution(
+        approve(MODEL_KEYS.REPLICATE_MINIMAX_H3_HIGHSPEED, '768P'),
+      ),
+    ).toBeUndefined();
+    expect(readApprovedVideoResolution(ctx)).toBeUndefined();
   });
 });

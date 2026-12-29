@@ -10,6 +10,7 @@ import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity
 import { useAuthUser } from '@hooks/auth/use-auth-user/use-auth-user';
 import { useThemeLogo } from '@hooks/ui/use-theme-logo/use-theme-logo';
 import { EnvironmentService } from '@services/core/environment.service';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { CopyButton } from '@ui/buttons/CopyButton';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
@@ -30,6 +31,7 @@ import OAuthConsentLayout, {
   OAuthClientCard,
   OAuthConsentColumn,
   OAuthConsentColumns,
+  OAuthConsentStep,
 } from '@/components/layouts/auth/OAuthConsentLayout';
 import type {
   DesktopAuthCodeStatus,
@@ -271,7 +273,7 @@ function isDesktopCallbackTargetValid(value: string | null): boolean {
 
 function CliAuthPageContent() {
   const searchParams = useSearchParams();
-  const translate = useTranslations('common.oauth.cli');
+  const translate = useTranslations('pages.oauth.cli');
   const { isSignedIn, isLoaded, getToken } = useAuthIdentity();
   const { user } = useAuthUser();
   const logoUrl = useThemeLogo();
@@ -419,10 +421,10 @@ function CliAuthPageContent() {
           } catch (error) {
             setFlowState({
               apiKey: data.code,
-              error:
-                error instanceof Error
-                  ? error.message
-                  : 'Failed to open the desktop app. Try again or copy the code below.',
+              error: getJsonApiErrorMessage(
+                error,
+                'Failed to open the desktop app. Try again or copy the code below.',
+              ),
               step: 'error',
             });
             return;
@@ -540,8 +542,10 @@ function CliAuthPageContent() {
           return;
         }
 
-        const message =
-          err instanceof Error ? err.message : 'An unexpected error occurred';
+        const message = getJsonApiErrorMessage(
+          err,
+          'An unexpected error occurred',
+        );
         setFlowState({ error: message, step: 'error' });
       }
     },
@@ -702,7 +706,7 @@ function CliAuthPageContent() {
 
         <OAuthConsentColumn>
           {(!isLoaded || flowState.step === 'validating') && (
-            <StepDisplay
+            <OAuthConsentStep
               icon={<Spinner size={ComponentSize.SM} />}
               title={translate('initializing.title')}
               description={translate('initializing.description')}
@@ -711,7 +715,7 @@ function CliAuthPageContent() {
 
           {isLoaded && flowState.step === 'signing-in' && (
             <>
-              <StepDisplay
+              <OAuthConsentStep
                 title={translate(`signIn.title.${authIntent}`)}
                 description={translate(`signIn.description.${authIntent}`)}
               />
@@ -724,7 +728,7 @@ function CliAuthPageContent() {
           )}
 
           {flowState.step === 'requesting-token' && (
-            <StepDisplay
+            <OAuthConsentStep
               icon={<Spinner size={ComponentSize.SM} />}
               title={translate('requesting.title')}
               description={translate(
@@ -737,7 +741,7 @@ function CliAuthPageContent() {
 
           {flowState.step === 'redirecting' && (
             <>
-              <StepDisplay
+              <OAuthConsentStep
                 icon={<Spinner size={ComponentSize.SM} />}
                 title={translate(
                   isDesktopMode
@@ -763,7 +767,7 @@ function CliAuthPageContent() {
 
           {flowState.step === 'awaiting-desktop' && (
             <>
-              <StepDisplay
+              <OAuthConsentStep
                 title={translate('awaiting.title')}
                 description={translate('awaiting.description')}
               />
@@ -788,7 +792,7 @@ function CliAuthPageContent() {
 
           {flowState.step === 'success' && (
             <>
-              <StepDisplay
+              <OAuthConsentStep
                 icon={<CircleCheck className="size-4 text-success" />}
                 title={translate(
                   isDesktopMode ? 'success.desktopTitle' : 'success.title',
@@ -812,7 +816,7 @@ function CliAuthPageContent() {
 
           {flowState.step === 'error' && (
             <>
-              <StepDisplay
+              <OAuthConsentStep
                 icon={<CircleX className="size-4 text-destructive" />}
                 title={translate('error.title')}
                 description={flowState.error || translate('error.unknown')}
@@ -853,7 +857,7 @@ function CopyKeyFallback({
   isDesktopMode: boolean;
   onCopyError: (message: string | null) => void;
 }) {
-  const translate = useTranslations('common.oauth.cli');
+  const translate = useTranslations('pages.oauth.cli');
 
   return (
     <div className="space-y-1.5">
@@ -887,27 +891,6 @@ function CopyKeyFallback({
         />
       </div>
       {copyError && <InlineMessage tone="error">{copyError}</InlineMessage>}
-    </div>
-  );
-}
-
-/** One step of the hand-off: a short status line and what to do next. */
-function StepDisplay({
-  icon,
-  title,
-  description,
-}: {
-  icon?: React.ReactNode;
-  title: string;
-  description: string;
-}) {
-  return (
-    <div className="space-y-1.5">
-      <h2 className="flex items-center gap-2 text-sm font-medium">
-        {icon}
-        {title}
-      </h2>
-      <p className="text-sm text-muted-foreground">{description}</p>
     </div>
   );
 }

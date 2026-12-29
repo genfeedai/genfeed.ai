@@ -1,6 +1,7 @@
 import { DEFAULT_HTTP_TIMEOUT_MS } from '@api/constants/http-timeout.constant';
 import { ActivityRecordingModule } from '@api/services/activity-recording/activity-recording.module';
 import { ByokModule } from '@api/services/byok/byok.module';
+import { ProviderCreditAlertsModule } from '@api/services/integrations/_shared/provider-credit-alerts.module';
 import { ApifyService } from '@api/services/integrations/apify/services/apify.service';
 import { ApifyAdsService } from '@api/services/integrations/apify/services/modules/apify-ads.service';
 import { ApifyBaseService } from '@api/services/integrations/apify/services/modules/apify-base.service';
@@ -17,6 +18,7 @@ import { Module } from '@nestjs/common';
 const BaseModule = createServiceModule(ApifyService, {
   additionalExports: [ApifyAdsService],
   additionalImports: [
+    ProviderCreditAlertsModule,
     ActivityRecordingModule,
     HttpModule.register({ timeout: DEFAULT_HTTP_TIMEOUT_MS }),
     ByokModule,

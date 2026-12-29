@@ -1,6 +1,7 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
+import { brandLimitedLookup } from '@api-test/fixtures/brand-limited-lookup.fixture';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import { HttpException, HttpStatus } from '@nestjs/common';
 import type { Request } from 'express';
@@ -375,4 +376,82 @@ describe('VideosEditsController', () => {
       expect.objectContaining({ type: 'trim-video' }),
     );
   });
+
+  it.each([
+    [
+      'trim',
+      () =>
+        controller.trimVideo(mockRequest, mockUser, videoId, {
+          endTime: 5,
+          startTime: 0,
+        }),
+    ],
+    [
+      'text overlay',
+      () =>
+        controller.addTextOverlay(mockRequest, mockUser, videoId, {
+          text: 'Hi',
+        }),
+    ],
+  ])(
+    'asks the files service to discard the %s output once it is stored',
+    async (_label, edit) => {
+      mockServices.videosService.findOne.mockResolvedValue(mockVideo);
+      mockServices.metadataService.findOne.mockResolvedValue({
+        height: 1080,
+        width: 1920,
+      });
+      const sources: unknown[] = [];
+      mockServices.filesClientService.uploadToS3.mockImplementationOnce(
+        async (_id: string, _type: string, source: unknown) => {
+          sources.push(source);
+          return { s3Key: `videos/${ingredientId}` };
+        },
+      );
+
+      await edit();
+
+      await vi.waitFor(() =>
+        expect(sources).toEqual([
+          { discardAfterUpload: true, path: '/tmp/video.mp4', type: 'file' },
+        ]),
+      );
+    },
+  );
+
+  it.each([
+    [
+      'trim',
+      (user: User) =>
+        controller.trimVideo(mockRequest, user, videoId, {
+          endTime: 5,
+          startTime: 0,
+        }),
+    ],
+    [
+      'text overlay',
+      (user: User) =>
+        controller.addTextOverlay(mockRequest, user, videoId, { text: 'Hi' }),
+    ],
+  ])(
+    'keeps a key limited to some brands on videos of those brands for %s',
+    async (_label, edit) => {
+      mockServices.videosService.findOne.mockImplementation(
+        brandLimitedLookup({ ...mockVideo, brandId }),
+      );
+      mockServices.metadataService.findOne.mockResolvedValue({
+        height: 1080,
+        width: 1920,
+      });
+      mockServices.fileQueueService.processVideo.mockClear();
+
+      await expect(
+        edit({ ...mockUser, allowedBrandIds: [testId('brand', 2)] }),
+      ).rejects.toMatchObject({ status: HttpStatus.NOT_FOUND });
+      expect(mockServices.fileQueueService.processVideo).not.toHaveBeenCalled();
+
+      await edit({ ...mockUser, allowedBrandIds: [brandId] });
+      expect(mockServices.fileQueueService.processVideo).toHaveBeenCalledOnce();
+    },
+  );
 });

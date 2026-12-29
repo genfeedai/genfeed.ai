@@ -5,9 +5,11 @@ import { clearClientProtectedBootstrapCache } from '@genfeedai/contexts/provider
 import { useRoutedOrganization } from '@genfeedai/contexts/user/organization-context/organization-context';
 import { AssetCategory, ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import {
+  carryModalParams,
   getOrgSwitchHref,
   normalizeBrandHandle,
 } from '@genfeedai/contracts/constants';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import { cn } from '@helpers/formatting/cn/cn.util';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
@@ -19,10 +21,11 @@ import { EditableText } from '@ui/primitives/editable-text';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import SettingsSection from '@ui/settings/SettingsSection';
 import { hoverRevealClassName } from '@ui/styles/hover-reveal';
-import { Sparkles, Upload } from 'lucide-react';
+import { ImagePlus, Upload } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCanManageOrganization } from '@/features/settings/access/use-can-manage-organization';
 import type {
   OrganizationIdentityCardProps,
   OrganizationIdentityEditorProps,
@@ -39,7 +42,7 @@ const LOGO_POLL_ATTEMPTS = 15;
 export default function OrganizationIdentityCard({
   organizationId,
 }: OrganizationIdentityCardProps) {
-  const translate = useTranslations('common.settings.organizationIdentity');
+  const translate = useTranslations('pages.settings.organizationIdentity');
   const { organizations, refreshOrganizations } = useRoutedOrganization();
   const { openUpload } = useUploadModal();
   const getOrganizationsService = useAuthedService(
@@ -101,7 +104,7 @@ export default function OrganizationIdentityCard({
         attempt < LOGO_POLL_ATTEMPTS && mounted.current;
         attempt += 1
       ) {
-        await new Promise((resolve) => setTimeout(resolve, LOGO_POLL_MS));
+        await sleep(LOGO_POLL_MS);
         await refreshOrganizations();
         if (logoUrlRef.current !== previousLogoUrl) {
           break;
@@ -157,7 +160,7 @@ function OrganizationIdentityEditor({
   organization,
   refreshOrganizations,
 }: OrganizationIdentityEditorProps) {
-  const translate = useTranslations('common.settings.organizationIdentity');
+  const translate = useTranslations('pages.settings.organizationIdentity');
   const pathname = usePathname() ?? '';
   const router = useRouter();
   const getOrganizationsService = useAuthedService(
@@ -180,6 +183,7 @@ function OrganizationIdentityEditor({
     };
   }, []);
 
+  const canManageLogo = useCanManageOrganization();
   // The existing organization PATCH authorizes the scalar owner, not every member.
   const canEdit = organization.isOwner === true;
 
@@ -201,7 +205,12 @@ function OrganizationIdentityEditor({
       setNotice(translate('saved'));
       if (updated.slug !== organization.slug) {
         // Route reconciliation reloads the list and confirms the same org ID at its new handle.
-        router.replace(getOrgSwitchHref(updated.slug, pathname));
+        router.replace(
+          carryModalParams(
+            getOrgSwitchHref(updated.slug, pathname),
+            window.location.search,
+          ),
+        );
       } else {
         try {
           await refreshOrganizations();
@@ -251,32 +260,33 @@ function OrganizationIdentityEditor({
           size="2xl"
           src={logoUrl}
         >
-          <div
-            className={cn(
-              'absolute inset-0 flex items-center justify-center bg-black/50 transition-opacity' /* design-system-allow-content-color -- scrim over the uploaded logo */,
-              hoverRevealClassName({ focus: 'within' }),
-            )}
-          >
-            <div className="flex gap-1.5">
-              <Button
-                ariaLabel={translate('uploadLogo')}
-                icon={<Upload className="size-3.5" />}
-                isDisabled={isGeneratingLogo}
-                onClick={onUploadLogo}
-                size={ButtonSize.ICON}
-                variant={ButtonVariant.DEFAULT}
-              />
-              <Button
-                ariaLabel={translate('generateLogo')}
-                icon={<Sparkles className="size-3.5" />}
-                isDisabled={!canEdit}
-                isLoading={isGeneratingLogo}
-                onClick={onGenerateLogo}
-                size={ButtonSize.ICON}
-                variant={ButtonVariant.SECONDARY}
-              />
+          {canManageLogo ? (
+            <div
+              className={cn(
+                'absolute inset-0 flex items-center justify-center bg-black/50 transition-opacity' /* design-system-allow-content-color -- scrim over the uploaded logo */,
+                hoverRevealClassName({ focus: 'within' }),
+              )}
+            >
+              <div className="flex gap-1.5">
+                <Button
+                  ariaLabel={translate('uploadLogo')}
+                  icon={<Upload className="size-3.5" />}
+                  isDisabled={isGeneratingLogo}
+                  onClick={onUploadLogo}
+                  size={ButtonSize.ICON}
+                  variant={ButtonVariant.DEFAULT}
+                />
+                <Button
+                  ariaLabel={translate('generateLogo')}
+                  icon={<ImagePlus className="size-3.5" />}
+                  isLoading={isGeneratingLogo}
+                  onClick={onGenerateLogo}
+                  size={ButtonSize.ICON}
+                  variant={ButtonVariant.SECONDARY}
+                />
+              </div>
             </div>
-          </div>
+          ) : null}
         </BrandAvatar>
 
         <div className="flex min-w-0 flex-1 flex-col gap-1">

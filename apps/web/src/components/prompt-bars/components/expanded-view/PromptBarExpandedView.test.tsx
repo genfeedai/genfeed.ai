@@ -116,8 +116,6 @@ function createMockContext(
     textareaRef: { current: null },
     textareaRegister: { name: 'text', ref: vi.fn() } as never,
     toggleVoice: vi.fn(),
-    trainingIds: new Set(),
-    trainings: [],
     triggerConfigChange: vi.fn(),
     videoDurations: [],
     voices: [],

@@ -68,3 +68,29 @@ export function formatThreadTime(
     ? date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
     : date.toLocaleDateString(locale, { day: 'numeric', month: 'short' });
 }
+
+/**
+ * The same column for a narrow list: how long ago for today ("5m", "3h"), the
+ * day and month for anything older. A 12-hour clock time is nearly twice as
+ * wide, and the title pays for it.
+ */
+export function formatThreadAge(
+  value: string | Date | null | undefined,
+  locale: string,
+  now: Date = new Date(),
+): string {
+  const date = value ? new Date(value) : null;
+  if (!date || startOfDay(date) !== startOfDay(now)) {
+    return formatThreadTime(value, locale, now);
+  }
+  const minutes = Math.max(
+    1,
+    Math.floor((now.getTime() - date.getTime()) / 60_000),
+  );
+  const isUnderAnHour = minutes < 60;
+  return new Intl.NumberFormat(locale, {
+    style: 'unit',
+    unit: isUnderAnHour ? 'minute' : 'hour',
+    unitDisplay: 'narrow',
+  }).format(isUnderAnHour ? minutes : Math.floor(minutes / 60));
+}

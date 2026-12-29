@@ -227,7 +227,7 @@ export class RolesGuard implements CanActivate {
   /**
    * Refuse unless the member's role is one of the required ones. An API key is
    * checked on its capped role, or on the live role when it holds the scope the
-   * handler grants.
+   * handler grants or carries the person's own verified review answer.
    */
   private assertOrganizationRole(
     user: User,
@@ -238,9 +238,10 @@ export class RolesGuard implements CanActivate {
     const grantScope = options?.apiKeyRoleGrant;
     const hasRoleGrant =
       grantScope !== undefined && user.scopes?.includes(grantScope) === true;
-    const effectiveRole = hasRoleGrant
-      ? memberRole
-      : resolveApiKeyEffectiveMemberRole(user, memberRole);
+    const effectiveRole =
+      hasRoleGrant || user.isVerifiedReviewAnswer === true
+        ? memberRole
+        : resolveApiKeyEffectiveMemberRole(user, memberRole);
     const hasRequiredRole = orgLevelRoles.includes(effectiveRole);
 
     if (!hasRequiredRole) {

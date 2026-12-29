@@ -13,6 +13,7 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import common from '../../../../../../../../messages/en/common.json';
 import organizationSettings from '../../../../../../../../messages/en/pages/organizationSettings.json';
+import settings from '../../../../../../../../messages/en/pages/settings.json';
 import ui from '../../../../../../../../messages/en/ui.json';
 import SettingsAgentsPage from './settings-agents-page';
 
@@ -112,7 +113,8 @@ vi.mock('@ui/card/Card', () => ({
   ),
 }));
 
-vi.mock('@ui/primitives', () => ({
+vi.mock('@ui/primitives', () => import('@ui/primitives/select'));
+vi.mock('@ui/primitives/select', () => ({
   Select: ({
     children,
     disabled,
@@ -250,7 +252,7 @@ describe('SettingsAgentsPage', () => {
     return render(
       <NextIntlClientProvider
         locale="en"
-        messages={{ common, pages: { organizationSettings }, ui }}
+        messages={{ common, pages: { organizationSettings, settings }, ui }}
       >
         <QueryClientProvider client={queryClient}>
           <SettingsAgentsPage />
@@ -276,7 +278,7 @@ describe('SettingsAgentsPage', () => {
     rerender(
       <NextIntlClientProvider
         locale="en"
-        messages={{ common, pages: { organizationSettings }, ui }}
+        messages={{ common, pages: { organizationSettings, settings }, ui }}
       >
         <QueryClientProvider
           client={
@@ -511,7 +513,7 @@ describe('SettingsAgentsPage', () => {
     rerender(
       <NextIntlClientProvider
         locale="en"
-        messages={{ common, pages: { organizationSettings }, ui }}
+        messages={{ common, pages: { organizationSettings, settings }, ui }}
       >
         <QueryClientProvider
           client={
@@ -532,7 +534,7 @@ describe('SettingsAgentsPage', () => {
     rerender(
       <NextIntlClientProvider
         locale="en"
-        messages={{ common, pages: { organizationSettings }, ui }}
+        messages={{ common, pages: { organizationSettings, settings }, ui }}
       >
         <QueryClientProvider
           client={
@@ -575,7 +577,7 @@ describe('SettingsAgentsPage', () => {
     rerender(
       <NextIntlClientProvider
         locale="en"
-        messages={{ common, pages: { organizationSettings }, ui }}
+        messages={{ common, pages: { organizationSettings, settings }, ui }}
       >
         <QueryClientProvider
           client={
@@ -772,7 +774,7 @@ describe('SettingsAgentsPage', () => {
     );
     expect(screen.getByRole('link', { name: 'Upgrade' })).toHaveAttribute(
       'href',
-      '/acme/settings/subscription',
+      expect.stringContaining('settings=organization%2Fsubscription'),
     );
     // Generation + review overrides stay; the thinking picker is gone. The
     // model catalog is a separate, independently-loading query — wait for it

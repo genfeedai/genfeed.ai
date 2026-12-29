@@ -1,12 +1,23 @@
+import { UNIFIED_MODEL_CATALOG } from '@genfeedai/contracts/constants/model-catalog.constant';
 import type { SourceTool } from '../../../interfaces/source-tool.interface';
 import {
   DASHBOARD_BLOCK_REFERENCE,
   DASHBOARD_DEFINITIONS,
 } from '../schemas/dashboard.schema';
 
-// Hoisted so both `anyOf` branches close over the identical property set: the
-// engine compiles action contracts in strict mode, where every object branch
-// must define the properties it requires and set `additionalProperties`.
+function generationChoices(category: 'image' | 'video'): string {
+  return UNIFIED_MODEL_CATALOG.filter(
+    (row) =>
+      row.category === category &&
+      row.isPublic &&
+      row.isActive &&
+      row.lifecycle !== 'RETIRED',
+  )
+    .map((row) => row.key)
+    .join(', ');
+}
+
+// Both strict anyOf branches must declare every required property.
 const SUGGEST_NEXT_STEP_PROPERTIES = {
   description: {
     description: 'One-line explanation of what this step does.',
@@ -210,7 +221,7 @@ export const AGENT_UI_TOOLS: SourceTool[] = [
   {
     creditCost: 0,
     description:
-      'Start a free analysis of a YouTube video for clips: it downloads the audio, transcribes it and picks the best segments. It returns a clip project id right away and the analysis runs in the background, so read the result with get_clip_highlights a minute or two later. Analysis spends no credits; generating avatar clips from the highlights does, and needs its own approval.',
+      'Start a free analysis for clips of a YouTube video on a channel the organization connected: it downloads the audio, transcribes it and picks the best segments. It returns a clip project id right away and the analysis runs in the background, so read the result with get_clip_highlights a minute or two later. Analysis spends no credits; generating avatar clips from the highlights does, and needs its own approval.',
     name: 'start_clip_analysis',
     parameters: {
       properties: {
@@ -236,7 +247,8 @@ export const AGENT_UI_TOOLS: SourceTool[] = [
           type: 'string',
         },
         youtubeUrl: {
-          description: 'The YouTube watch, share or shorts link to analyze.',
+          description:
+            'The YouTube watch, share or shorts link to analyze. The video must be on a connected channel; for any other video, ask the person to upload the file in Clipper.',
           type: 'string',
         },
       },
@@ -303,7 +315,7 @@ export const AGENT_UI_TOOLS: SourceTool[] = [
   {
     creditCost: 0,
     description:
-      'Prepare an image or video generation and return an interactive action card so the user can review and adjust parameters (model, aspect ratio, duration, prompt) before generating. Always use this instead of an image or video generate call when it is in the tool schema, including simple requests like "generate a cat image". Never call generate for an image or video, or a vendor-prefixed name such as default_api.generate. A thread is image or video, not both — if this conversation already prepared the other type, tell the user to start a new chat instead of calling this tool.',
+      'Prepare an image or video generation and return an interactive action card so the user can review and adjust parameters (model, aspect ratio, duration, prompt) before generating. Always use this instead of an image or video generate call when it is in the tool schema, including simple requests like "generate a cat image". A clip longer than any model makes gets no card, only the longest length available. Never call generate for an image or video, or a vendor-prefixed name such as default_api.generate. A thread is image or video, not both — if this conversation already prepared the other type, tell the user to start a new chat instead of calling this tool.',
     name: 'prepare_generation',
     parameters: {
       properties: {
@@ -335,8 +347,7 @@ export const AGENT_UI_TOOLS: SourceTool[] = [
           type: 'string',
         },
         model: {
-          description:
-            'Suggested model key in "provider/model-name" format (optional — if omitted, the card will let the user pick). Image models: google/imagen-4, google/imagen-4-ultra, google/imagen-4-fast, google/nano-banana-2-lite, google/nano-banana-2, google/nano-banana-2.1, google/nano-banana-3, google/nano-banana-pro, google/nano-banana, black-forest-labs/flux-2-pro, black-forest-labs/flux-2-max, black-forest-labs/flux-1.1-pro, black-forest-labs/flux-schnell, black-forest-labs/flux-2-klein-4b, black-forest-labs/flux-kontext-pro, black-forest-labs/flux-kontext-max, ideogram-ai/ideogram-v3-quality, ideogram-ai/ideogram-v3-balanced, ideogram-ai/ideogram-v3-turbo, bytedance/seedream-4.5, bytedance/seedream-4, bytedance/seedream-5-lite, openai/gpt-image-1.5, openai/gpt-image-2, openai/gpt-image-2.5-flare, openai/gpt-image-2.5-sunburst, recraft-ai/recraft-v4, recraft-ai/recraft-v4-pro, xai/grok-imagine-image, runwayml/gen4-image-turbo, qwen/qwen-image. Video models: minimax/h3, google/veo-3.1, google/veo-3.1-lite, google/veo-3, google/veo-2, bytedance/seedance-2.0, bytedance/seedance-2.0-fast, kwaivgi/kling-v3-video, kwaivgi/kling-v2.6, kwaivgi/kling-v2.1, kwaivgi/kling-o1, pixverse/pixverse-v6, xai/grok-imagine-video, runwayml/gen-4.5, minimax/hailuo-2.3, minimax/hailuo-2.3-fast, vidu/q3-pro, vidu/q3-turbo, wan-video/wan-2.7-t2v, alibaba/wan-3, openai/sora-2. If the user says "use X" or "with X", X is a model name — set model to the matching key and write a separate creative prompt.',
+          description: `Suggested model key in "provider/model-name" format (optional — if omitted, the card will let the user pick). Image models: ${generationChoices('image')}. Video models: ${generationChoices('video')}. If the user says "use X" or "with X", X is a model name — set model to the matching key and write a separate creative prompt.`,
           type: 'string',
         },
         prompt: {
@@ -460,9 +471,7 @@ export const AGENT_UI_TOOLS: SourceTool[] = [
             'The offered choices, in the order they should be presented. Every step must carry a destination and/or a prompt — a title alone is not actionable and fails the whole call.',
           items: {
             additionalProperties: false,
-            // A title alone is not actionable, so a step must carry at least
-            // one of the two ways to act on it. Ajv's strictRequired needs each
-            // branch to declare the property it requires, hence the repeat.
+            // Require a destination or prompt so the step is actionable.
             anyOf: [
               {
                 additionalProperties: false,

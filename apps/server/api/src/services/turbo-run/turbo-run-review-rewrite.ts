@@ -1,3 +1,4 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import type { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
 import type { PostLifecycleService } from '@api/post-lifecycle/post-lifecycle.service';
 import type { AutonomousPublishPolicyService } from '@api/services/autonomous-publishing/autonomous-publish-policy.service';
@@ -31,13 +32,15 @@ type RewriteCollaborators = {
   userId: string;
 };
 
-export function assertExpectedPostSet(
+/** Refuses a review decision on items this caller may not act on. */
+export function assertReviewSelection(
   items: TurboRunItemFull[],
   itemIds: string[],
   expected?: Record<string, string>,
 ): void {
-  if (!expected) return;
   const selected = items.filter((item) => itemIds.includes(item.id));
+  for (const item of selected) assertPlatformAvailable(item.platform);
+  if (!expected) return;
   if (
     selected.length !== new Set(itemIds).size ||
     selected.some(

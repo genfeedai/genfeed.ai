@@ -110,6 +110,7 @@ export class BreakoutGenerationPlanService {
       brandId: request.scope.brandId,
       organizationId: request.scope.organizationId,
       platform: request.scope.platform,
+      surface: source.format === 'thread' ? 'thread' : 'post',
     });
     await request.reauthorize(this.prisma);
     const media =

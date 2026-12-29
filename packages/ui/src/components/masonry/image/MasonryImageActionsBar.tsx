@@ -4,7 +4,7 @@ import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type { IImage, IIngredient } from '@genfeedai/contracts/interfaces';
 import type { MasonryActionStates } from '@genfeedai/contracts/interfaces/hooks/hooks.interface';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
-import type useIngredientActions from '@genfeedai/hooks/ui/ingredient/use-ingredient-actions/use-ingredient-actions';
+import type { useIngredientActions } from '@genfeedai/hooks/ui/ingredient/use-ingredient-actions/use-ingredient-actions';
 import type { MasonryImageProps } from '@genfeedai/props/content/masonry.props';
 import MasonryUnavailableActions from '@ui/masonry/shared/MasonryUnavailableActions';
 import { getMasonryActionsBarClassName } from '@ui/masonry/shared/masonry-actions-visibility';
@@ -147,6 +147,7 @@ function QuickActionsWrapper({
         onRename={onRename}
         onShare={onShareIngredient || handlers.handleShare}
         onDelete={handlers.handleDelete}
+        onRestore={handlers.handleRestore}
         onToggleFavorite={onToggleFavorite}
         onCopy={onCopyPrompt || handlers.handleCopyPrompt}
         onReprompt={onReprompt}
@@ -214,7 +215,13 @@ export default function MasonryImageActionsBar({
           ) : isUnavailable ? (
             <MasonryUnavailableActions
               isDeleting={actionStates.isDeleting}
+              isRestoring={actionStates.isRestoring}
               onDelete={() => void handlers.handleDelete(image)}
+              onRestore={
+                image.isDeleted
+                  ? () => void handlers.handleRestore(image)
+                  : undefined
+              }
               onMouseEnter={handleQuickActionsMouseEnter}
               onMouseLeave={handleQuickActionsMouseLeave}
             />

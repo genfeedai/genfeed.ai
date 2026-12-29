@@ -16,7 +16,7 @@ describe('organization memory settings content', () => {
       'export default function SettingsOrganizationMemoryPage',
     );
     expect(source).toContain('listOrganization');
-    expect(source).toContain("useTranslations('common.settings.memory')");
+    expect(source).toContain("useTranslations('pages.settings.memory')");
     expect(source).toContain('hasOrganizationBillingHint');
   });
 

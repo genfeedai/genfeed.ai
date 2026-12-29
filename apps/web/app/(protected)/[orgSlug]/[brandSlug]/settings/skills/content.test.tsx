@@ -35,15 +35,19 @@ const sidebar = vi.hoisted(() => ({ onClose: null as (() => void) | null }));
 // panel renders in place and `closeSidebar` stands in for its close control.
 vi.mock('@ui/navigation/pagination/auto-pagination/AutoPagination', () => ({
   default: ({
+    totalLabel,
     totals,
   }: {
+    totalLabel?: string;
     totals?: { totalDocs: number; totalPages: number };
   }) => (
     <nav
       aria-label="pagination"
       data-total-docs={totals?.totalDocs}
       data-total-pages={totals?.totalPages}
-    />
+    >
+      {totals?.totalDocs} {totalLabel}
+    </nav>
   ),
 }));
 
@@ -172,9 +176,7 @@ vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import(
     '../../../../../../tests/next-intl.stub'
   );
-  const translate = translateFromCatalog('common.settings.skills');
-
-  return { useTranslations: () => translate };
+  return { useTranslations: translateFromCatalog };
 });
 
 vi.mock('@services/content/skills.service', async () => {
@@ -296,6 +298,22 @@ describe('BrandSettingsSkillsPage', () => {
     updateSkillMock.mockResolvedValue({});
   });
 
+  it.each([
+    [1, '1 skill'],
+    [61, '61 skills'],
+  ])('labels a total of %i as "%s"', async (totalDocs, label) => {
+    listSkillsPageMock.mockResolvedValue(
+      paginatedResponse([], { totalDocs, totalPages: 1 }),
+    );
+    render(<BrandSettingsSkillsPage />);
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('navigation', { name: 'pagination' }).textContent,
+      ).toBe(label);
+    });
+  });
+
   it('renders the brand skill table and opens the detail sheet on row click', async () => {
     render(<BrandSettingsSkillsPage />);
 
@@ -353,6 +371,28 @@ describe('BrandSettingsSkillsPage', () => {
       await screen.findByRole('textbox', { name: 'Name' }),
     ).toBeInTheDocument();
     expect(window.location.search).toBe('?selected=skill-1');
+  });
+
+  it('blames the filters for an empty list only when one is set', async () => {
+    const user = userEvent.setup();
+    listSkillsPageMock.mockResolvedValue(
+      paginatedResponse([], { totalDocs: 0, totalPages: 0 }),
+    );
+    render(<BrandSettingsSkillsPage />);
+
+    expect(await screen.findByText(/^No skills yet/)).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: /^Filters/ }));
+    screen.getByRole('menuitem', { name: /^Runs on/ }).focus();
+    await user.keyboard('{ArrowRight}');
+    await user.click(await screen.findByRole('menuitemradio', { name: 'Web' }));
+
+    await waitFor(() =>
+      expect(screen.queryByText(/^No skills yet/)).not.toBeInTheDocument(),
+    );
+    expect(
+      screen.getByText('No skills match the current filters.'),
+    ).toBeVisible();
   });
 
   it('offers the source filter in the subbar Filters menu', async () => {
@@ -934,6 +974,25 @@ describe('BrandSettingsSkillsPage', () => {
       expect(forkSkillMock).not.toHaveBeenCalled();
     },
   );
+  it('puts Import package in the page header and shows the import box only once opened', async () => {
+    render(<BrandSettingsSkillsPage />);
+    const importButton = await screen.findByRole('button', {
+      name: 'Import package',
+    });
+
+    expect(
+      importButton.closest('[data-testid="section-topbar-actions"]'),
+    ).not.toBeNull();
+    expect(
+      screen.queryByRole('region', { name: 'Import a skill' }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(importButton);
+
+    expect(
+      screen.getByRole('region', { name: 'Import a skill' }),
+    ).toBeInTheDocument();
+  });
   it('keeps a completed import locked after its detail is closed until explicit recovery', async () => {
     importSkillMock.mockResolvedValue(importedFixture());
     getSkillMock.mockResolvedValue(importedFixture());

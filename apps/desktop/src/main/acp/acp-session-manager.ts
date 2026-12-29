@@ -11,6 +11,8 @@ import {
   ACP_PROTOCOL_VERSION,
   type AcpAgentCapabilities,
   type AcpHttpMcpServerConfig,
+  type AcpSessionConfigOption,
+  type AcpSessionConfigOptionValue,
   type AcpSessionNewResult,
 } from './acp-protocol.types';
 import { AcpProcessError, AcpStdioClient } from './acp-stdio-client';
@@ -25,6 +27,8 @@ export interface AcpPooledSession {
   agentCapabilities?: AcpAgentCapabilities;
   child: ChildProcess;
   client: AcpStdioClient;
+  /** The model a turn without an override runs on, whatever is selected now. */
+  defaultModelId?: string;
   idleTimer: NodeJS.Timeout | null;
   inUse: boolean;
   isEvicted: boolean;
@@ -127,15 +131,25 @@ export interface AcpSessionManagerOptions {
   now?: () => number;
 }
 
-function extractCapabilitiesFromSessionResult(
-  runtimeKey: AgentExternalRuntimeKey,
-  result: AcpSessionNewResult,
-): {
+interface ExtractedSessionCapabilities {
   capabilities: IDesktopCliAgentRuntimeCapabilities;
   modeSource: 'config_option' | 'legacy_mode' | null;
   modelConfigId: string | null;
   modelSource: 'config_option' | 'legacy';
-} {
+}
+
+function flattenConfigChoices(
+  options: AcpSessionConfigOption['options'],
+): AcpSessionConfigOptionValue[] {
+  return (options ?? []).flatMap((entry) =>
+    'options' in entry ? (entry.options ?? []) : [entry],
+  );
+}
+
+function extractCapabilitiesFromSessionResult(
+  runtimeKey: AgentExternalRuntimeKey,
+  result: AcpSessionNewResult,
+): ExtractedSessionCapabilities {
   let models: IDesktopCliAgentModelOption[] = (
     result.models?.availableModels ?? []
   )
@@ -158,7 +172,7 @@ function extractCapabilitiesFromSessionResult(
     if (!option.id) {
       continue;
     }
-    const choices = (option.options ?? [])
+    const choices = flattenConfigChoices(option.options)
       .filter(
         (choice) => typeof choice.value === 'string' && choice.value.trim(),
       )
@@ -246,6 +260,11 @@ export class AcpSessionManager {
   private readonly capabilityCache = new Map<
     AgentExternalRuntimeKey,
     CachedCapabilities
+  >();
+  /** What each runtime reported for its latest new session. */
+  private readonly newSessionCapabilities = new Map<
+    AgentExternalRuntimeKey,
+    ExtractedSessionCapabilities
   >();
   private readonly capabilityCacheTtlMs: number;
   private readonly idleSessionTtlMs: number;
@@ -395,13 +414,16 @@ export class AcpSessionManager {
         params.runtimeKey,
         sessionResult,
       );
-      this.cacheExtractedCapabilities(params.runtimeKey, extracted);
+      const configuration = wasResumed
+        ? this.recordRestoredSession(params.runtimeKey, extracted)
+        : this.recordNewSession(params.runtimeKey, extracted);
 
       const pooled = this.registerPooledSession({
         agentCapabilities,
         child,
         client,
-        extracted,
+        configuration,
+        currentModelId: extracted.capabilities.defaultModelId,
         key,
         killProcessTree: params.killProcessTree,
         mcpSignature,
@@ -419,9 +441,53 @@ export class AcpSessionManager {
     }
   }
 
+  private recordNewSession(
+    runtimeKey: AgentExternalRuntimeKey,
+    extracted: ExtractedSessionCapabilities,
+  ): ExtractedSessionCapabilities {
+    this.newSessionCapabilities.set(runtimeKey, extracted);
+    this.cacheExtractedCapabilities(runtimeKey, extracted);
+    return extracted;
+  }
+
+  /**
+   * A restored session reports the model it was left on, which may be an
+   * earlier override, and may omit what it advertised when it was created. The
+   * runtime default and anything omitted come from the latest new session.
+   */
+  private recordRestoredSession(
+    runtimeKey: AgentExternalRuntimeKey,
+    extracted: ExtractedSessionCapabilities,
+  ): ExtractedSessionCapabilities {
+    const known = this.newSessionCapabilities.get(runtimeKey);
+    const { defaultModelId: _currentModelId, ...restored } =
+      extracted.capabilities;
+    const hasModels = restored.models.length > 0;
+    const knownDefault = known?.capabilities.defaultModelId;
+    const isDefaultOffered =
+      !hasModels || restored.models.some((model) => model.id === knownDefault);
+    const modelOrigin = hasModels || !known ? extracted : known;
+    const configuration: ExtractedSessionCapabilities = {
+      capabilities: {
+        ...restored,
+        ...(knownDefault && isDefaultOffered
+          ? { defaultModelId: knownDefault }
+          : {}),
+      },
+      modeSource: extracted.modeSource ?? known?.modeSource ?? null,
+      modelConfigId: modelOrigin.modelConfigId,
+      modelSource: modelOrigin.modelSource,
+    };
+
+    if (!this.getCachedCapabilities(runtimeKey)) {
+      this.cacheExtractedCapabilities(runtimeKey, configuration);
+    }
+    return configuration;
+  }
+
   private cacheExtractedCapabilities(
     runtimeKey: AgentExternalRuntimeKey,
-    extracted: ReturnType<typeof extractCapabilitiesFromSessionResult>,
+    extracted: ExtractedSessionCapabilities,
   ): void {
     if (
       extracted.capabilities.models.length > 0 ||
@@ -438,7 +504,8 @@ export class AcpSessionManager {
     agentCapabilities: AcpAgentCapabilities | undefined;
     child: ChildProcess;
     client: AcpStdioClient;
-    extracted: ReturnType<typeof extractCapabilitiesFromSessionResult>;
+    configuration: ExtractedSessionCapabilities;
+    currentModelId: string | undefined;
     key: string;
     killProcessTree: (child: ChildProcess) => void;
     mcpSignature: string;
@@ -451,6 +518,9 @@ export class AcpSessionManager {
       agentCapabilities: params.agentCapabilities,
       child: params.child,
       client: params.client,
+      defaultModelId:
+        params.configuration.capabilities.defaultModelId ??
+        params.currentModelId,
       idleTimer: null,
       inUse: true,
       isEvicted: false,
@@ -458,10 +528,10 @@ export class AcpSessionManager {
       killProcessTree: params.killProcessTree,
       lastUsedAt: this.now(),
       mcpSignature: params.mcpSignature,
-      modeSource: params.extracted.modeSource,
-      modelConfigId: params.extracted.modelConfigId,
-      modelId: params.extracted.capabilities.defaultModelId,
-      modelSource: params.extracted.modelSource,
+      modeSource: params.configuration.modeSource,
+      modelConfigId: params.configuration.modelConfigId,
+      modelId: params.currentModelId,
+      modelSource: params.configuration.modelSource,
       promptSignature: params.promptSignature,
       runtimeKey: params.runtimeKey,
       sessionId: params.sessionId,
@@ -569,10 +639,12 @@ export class AcpSessionManager {
         { cwd: params.workspaceDir, mcpServers: [] },
         PROBE_TIMEOUT_MS,
       );
-      const { capabilities } = extractCapabilitiesFromSessionResult(
+      const extracted = extractCapabilitiesFromSessionResult(
         params.runtimeKey,
         sessionResult,
       );
+      const { capabilities } = extracted;
+      this.newSessionCapabilities.set(params.runtimeKey, extracted);
       this.capabilityCache.set(params.runtimeKey, {
         capabilities,
         expiresAt: this.now() + this.capabilityCacheTtlMs,

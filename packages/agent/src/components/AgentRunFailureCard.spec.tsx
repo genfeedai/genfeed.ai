@@ -94,7 +94,7 @@ describe('AgentRunFailureCard', () => {
       <AgentRunFailureCard error="Insufficient credits: 10 required, 0 available" />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Get credits' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Get more usage' }));
 
     expect(openModal).toHaveBeenCalledWith('modal-credits-required');
   });
@@ -102,7 +102,7 @@ describe('AgentRunFailureCard', () => {
   it('does not offer credits for unrelated failures', () => {
     render(<AgentRunFailureCard error="status code 503" />);
 
-    expect(screen.queryByRole('button', { name: 'Get credits' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Get more usage' })).toBeNull();
   });
 
   it('does not offer an unsafe retry for a terminal configuration failure', () => {

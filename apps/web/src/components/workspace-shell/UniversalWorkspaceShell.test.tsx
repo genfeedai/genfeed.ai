@@ -3,7 +3,6 @@ import {
   ContextSidebarProvider,
   useContextSidebar,
 } from '@contexts/ui/context-sidebar-context';
-import type { WorkspacePanelTab } from '@props/ui/workspace-panel.props';
 import {
   act,
   fireEvent,
@@ -21,14 +20,40 @@ import {
 } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
-import {
-  AGENT_DOCK_STORAGE_KEY,
-  AgentDockProvider,
-  useAgentDock,
-} from '@contexts/ui/agent-dock-context';
+import { useAgentDock } from '@contexts/ui/agent-dock-context';
 import AgentOutputShell from '@ui/layout/agent-output-layout/AgentOutputShell';
+import SidePanelProvider from '@/components/side-panel/SidePanelProvider';
+import { useSidePanel } from '@/components/side-panel/side-panel.context';
+import { SIDE_PANEL_STORAGE_KEY } from '@/components/side-panel/side-panel-storage.util';
 import { useRegisterWorkspaceSurfaceAdapter } from './WorkspaceSurfaceAdapterContext';
 
+vi.mock('@/components/shell/use-available-rail-apps', () => ({
+  useOrganizationAppAvailability: () => ({
+    appIds: new Set(['automation', 'library', 'publishing', 'storyboard']),
+    isPending: false,
+  }),
+}));
+vi.mock('@/components/workspace-shell/agent-thread-directory.provider', () => ({
+  useAgentThreadDirectory: () => threadDirectory,
+}));
+const threadDirectory = vi.hoisted(() => ({
+  hasLoadFailed: false,
+  isLoading: false,
+  paging: {
+    hasMore: false,
+    isLoadingMore: false,
+    loadAll: vi.fn(),
+    loadMore: vi.fn(),
+  },
+  resolution: {
+    hasMoreResolved: false,
+    isLoadingMoreResolved: false,
+    isLoadingResolved: false,
+    loadMoreResolved: vi.fn(),
+    resolvedThreads: [],
+  },
+  retryLoad: vi.fn(),
+}));
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import(
     '../../../tests/next-intl.stub'
@@ -38,6 +63,11 @@ vi.mock('next-intl', async () => {
 
 // The composer renders scope controls itself; the mocked provider only
 // records what the shell hands it.
+const viewer = vi.hoisted(() => ({ canReadBrandData: true }));
+vi.mock(
+  '@/hooks/navigation/use-has-no-assigned-brand/use-has-no-assigned-brand',
+  () => ({ useCanReadBrandData: () => viewer.canReadBrandData }),
+);
 const composerShell = vi.hoisted(() => ({
   scopeControls: null as unknown,
 }));
@@ -96,6 +126,7 @@ vi.mock('@genfeedai/agent', () => ({
   ConversationComposerShellProvider: ({
     artifactReferences,
     brandId,
+    canReadBrandData,
     children,
     dispatchAction,
     draftScopeKey,
@@ -108,6 +139,7 @@ vi.mock('@genfeedai/agent', () => ({
       reference: { recordId: string };
     }>;
     brandId?: string;
+    canReadBrandData?: boolean;
     children: ReactNode;
     dispatchAction: (invocation: {
       action: {
@@ -130,6 +162,7 @@ vi.mock('@genfeedai/agent', () => ({
         composerShell.scopeControls = scopeControls;
       }}
       data-composer-brand={brandId}
+      data-composer-brand-data={String(canReadBrandData)}
       data-composer-references={artifactReferences
         ?.map((item) => item.reference.recordId)
         .join(',')}
@@ -286,6 +319,7 @@ vi.mock('@contexts/user/brand-context/brand-context', () => ({
         organization: { id: 'org-1' },
       },
     ],
+    isBrandScopeResolved: true,
     organizationId: 'org-1',
     settings: organization.settings,
     settingsLoading: organization.settingsLoading,
@@ -395,28 +429,6 @@ vi.mock('@ui/primitives/drawer', () => ({
     <div>{children}</div>
   ),
   DrawerTitle: ({ children }: { children: ReactNode }) => <h2>{children}</h2>,
-}));
-
-// The inbox is covered by NotificationInboxPanel.test.tsx; the shell only
-// decides when it is on screen.
-vi.mock('@/components/shell/NotificationInboxPanel', () => ({
-  default: ({
-    isActive,
-    onNavigate,
-  }: {
-    isActive: boolean;
-    onNavigate?: () => void;
-  }) => (
-    <section
-      aria-label="Notifications"
-      hidden={!isActive}
-      id="workspace-notifications-panel"
-    >
-      <a href="/acme/~/agent/thread-1" onClick={onNavigate}>
-        Open notification
-      </a>
-    </section>
-  ),
 }));
 
 vi.mock('@/lib/workspace-shell/workspace-shell-telemetry', () => ({
@@ -536,7 +548,6 @@ const contextHandle: { current: ReturnType<typeof useContextSidebar> } = {
   current: null,
 };
 
-/** What the topbar's Context toggle reaches when no shell panel is registered. */
 function ContextHandleProbe() {
   contextHandle.current = useContextSidebar();
   return null;
@@ -656,38 +667,27 @@ function StudioAdapterSurface() {
   return <div>Studio canvas</div>;
 }
 
-function DockSelectionSurface() {
+/** The protected frame the shell renders in. */
+function Frame({ children }: { readonly children: ReactNode }) {
   return (
-    <ContextSidebarPanel
-      onClose={() => {}}
-      selection={{
-        id: 'asset-1',
-        kind: 'asset',
-        origin: 'user',
-        title: 'Image',
-      }}
-    >
-      <p>Asset detail</p>
-    </ContextSidebarPanel>
+    <ContextSidebarProvider>
+      <SidePanelProvider isAdmin={false} isHosted>
+        {children}
+      </SidePanelProvider>
+    </ContextSidebarProvider>
   );
 }
 
-type DockProbeProps = {
-  readonly onDock: (dock: ReturnType<typeof useAgentDock>) => void;
-};
-
-function DockProbe({ onDock }: DockProbeProps) {
-  onDock(useAgentDock());
+let dock: ReturnType<typeof useAgentDock> = null;
+let panel: ReturnType<typeof useSidePanel> = null;
+function Probe() {
+  dock = useAgentDock();
+  panel = useSidePanel();
   return null;
 }
 
-/** The topbar's Chat and Context toggles reach the panel through the dock. */
-function showPanelView(
-  dock: ReturnType<typeof useAgentDock>,
-  view: WorkspacePanelTab,
-) {
-  act(() => dock?.panel?.selectView(view));
-}
+const activeTab = () =>
+  screen.getByRole('tab', { selected: true }).getAttribute('aria-label');
 
 describe('UniversalWorkspaceShell', () => {
   beforeEach(() => {
@@ -740,41 +740,56 @@ describe('UniversalWorkspaceShell', () => {
     vi.mocked(captureWorkspaceShellTransition).mockClear();
   });
 
+  it.each([true, false])(
+    'tells the composer whether the viewer may read brand data (%s)',
+    (canReadBrandData) => {
+      viewer.canReadBrandData = canReadBrandData;
+      const { container } = render(
+        <UniversalWorkspaceShell agentApiService={agentApiService}>
+          <div />
+        </UniversalWorkspaceShell>,
+      );
+
+      expect(
+        container.querySelector('[data-composer-brand-data]'),
+      ).toHaveAttribute('data-composer-brand-data', String(canReadBrandData));
+      viewer.canReadBrandData = true;
+    },
+  );
+
   it('renders the registered selection in the context sidebar until the page deselects', () => {
     navigation.pathname = '/acme/moonrise/library/assets';
 
     const { container } = render(
-      <ContextSidebarProvider>
+      <Frame>
         <UniversalWorkspaceShell agentApiService={agentApiService}>
           <DismissibleSelectionSurface />
         </UniversalWorkspaceShell>
-      </ContextSidebarProvider>,
+      </Frame>,
     );
 
     const aside = container.querySelector('#workspace-context-inspector');
     expect(aside).not.toHaveAttribute('inert');
     expect(aside).not.toHaveAttribute('aria-hidden');
     const sidebar = screen.getByRole('complementary', {
-      name: 'Side panel',
+      name: 'Side Panel',
     });
     expect(
-      within(sidebar).getByTestId('context-sidebar-title'),
+      within(sidebar).getByTestId('side-panel-details-title'),
     ).toHaveTextContent('Image');
     expect(
       within(sidebar).getByTestId('context-sidebar-outlet'),
     ).toHaveTextContent('Asset detail');
 
-    // One 48px header row holds the title. The topbar's Context toggle opens
-    // and closes the panel, so the row has no toggle or collapse control.
-    const header = within(sidebar).getByTestId('context-sidebar-header');
-    expect(header).toHaveClass('h-12', 'border-b');
+    // The 48px top row holds the tabs; the title is in the panel's body.
+    const header = within(sidebar).getByTestId('side-panel-header');
+    expect(header).toHaveClass('h-12');
     expect(
-      within(header).queryByRole('button', { name: 'Close details' }),
-    ).toBeNull();
-    expect(
-      within(sidebar).queryByRole('button', { name: 'Collapse details' }),
-    ).toBeNull();
-    expect(within(sidebar).queryByTestId('workspace-panel-header')).toBeNull();
+      within(header).getByRole('tab', { selected: true }),
+    ).toHaveAccessibleName('Image');
+    expect(header).not.toContainElement(
+      within(sidebar).getByTestId('side-panel-details-title'),
+    );
 
     act(() => contextHandle.current?.close());
 
@@ -790,11 +805,11 @@ describe('UniversalWorkspaceShell', () => {
   it('returns focus to the asset after closing its sidebar', () => {
     navigation.pathname = '/acme/moonrise/library/assets';
     render(
-      <ContextSidebarProvider>
+      <Frame>
         <UniversalWorkspaceShell agentApiService={agentApiService}>
           <FocusableSelectionSurface />
         </UniversalWorkspaceShell>
-      </ContextSidebarProvider>,
+      </Frame>,
     );
     const asset = screen.getByRole('button', { name: 'Inspect image' });
     act(() => asset.focus());
@@ -808,22 +823,18 @@ describe('UniversalWorkspaceShell', () => {
     navigation.pathname = '/acme/moonrise/workspace';
 
     const { container } = render(
-      <ContextSidebarProvider>
+      <Frame>
         <UniversalWorkspaceShell agentApiService={agentApiService}>
           <div>Workspace overview</div>
         </UniversalWorkspaceShell>
-      </ContextSidebarProvider>,
+      </Frame>,
     );
 
     const aside = container.querySelector('#workspace-context-inspector');
     expect(aside).toBeInTheDocument();
     expect(aside).toHaveAttribute('inert');
     expect(aside).toHaveAttribute('aria-hidden', 'true');
-    expect(aside).toHaveStyle({
-      minWidth: '0px',
-      width: '0px',
-      right: 'var(--shell-panel-right, 0px)',
-    });
+    expect(aside).toHaveStyle({ width: '0px' });
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
     expect(screen.queryByRole('separator')).not.toBeInTheDocument();
   });
@@ -832,20 +843,17 @@ describe('UniversalWorkspaceShell', () => {
     navigation.pathname = '/acme/moonrise/workspace';
 
     const { container } = render(
-      <ContextSidebarProvider>
+      <Frame>
         <UniversalWorkspaceShell agentApiService={agentApiService}>
           <ResizableSelectionSurface />
         </UniversalWorkspaceShell>
-      </ContextSidebarProvider>,
+      </Frame>,
     );
 
-    const inspectorContent = screen.getByTestId('workspace-inspector-content');
-    expect(inspectorContent).toHaveStyle({
-      minWidth: '400px',
-      width: '400px',
-    });
+    const inspectorContent = screen.getByTestId('side-panel-content');
+    expect(inspectorContent).toHaveStyle({ width: '400px' });
     expect(
-      screen.getByRole('separator', { name: 'Resize details' }),
+      screen.getByRole('separator', { name: 'Resize Side Panel' }),
     ).toHaveAttribute('aria-valuenow', '400');
     expect(container.querySelector('#workspace-context-inspector')).toHaveStyle(
       { width: '400px' },
@@ -856,46 +864,49 @@ describe('UniversalWorkspaceShell', () => {
     navigation.pathname = '/acme/moonrise/workspace';
 
     const { container } = render(
-      <div data-testid="layout-root" data-workspace-shell="true">
-        <ContextSidebarProvider>
+      <div data-shell-chrome="true" data-testid="layout-root">
+        <Frame>
           <UniversalWorkspaceShell agentApiService={agentApiService}>
             <LayoutSelectionSurface />
           </UniversalWorkspaceShell>
-        </ContextSidebarProvider>
+        </Frame>
       </div>,
     );
 
     const layoutRoot = screen.getByTestId('layout-root');
     const aside = container.querySelector('#workspace-context-inspector');
-    // Open: inside the shell's panel under the top bar (the shell sets the
-    // insets), its left border the divider from the page.
+    // Open: a column of its own on the window's right edge, from the top of the
+    // window to the bottom, its left border the divider from the page.
     expect(
       layoutRoot.style.getPropertyValue('--workspace-inspector-width'),
     ).toBe('400px');
     expect(aside).toHaveClass('bg-background', 'border-l', 'border-border');
     expect(aside).not.toHaveClass('rounded-lg', 'rounded-l-none');
-    expect(aside).toHaveStyle({
-      bottom: 'var(--shell-panel-bottom, 0px)',
-      right: 'var(--shell-panel-right, 0px)',
-      top: 'calc(var(--desktop-titlebar-height) + var(--shell-panel-top, 0px))',
-      width: '400px',
-    });
-    const content = screen.getByTestId('workspace-inspector-content');
+    expect(aside?.getAttribute('style')).not.toContain('radius');
+    expect(aside).toHaveClass(
+      'fixed',
+      'right-0',
+      'bottom-0',
+      'top-[var(--desktop-titlebar-height)]',
+    );
+    expect(aside).toHaveStyle({ width: '400px' });
+    const content = screen.getByTestId('side-panel-content');
     expect(aside).not.toHaveAttribute('data-motion');
     expect((aside as HTMLElement).style.transition).toBe('');
     expect(content.style.transition).toBe('');
-    expect(content).toHaveStyle({ opacity: '1' });
 
-    fireEvent.mouseDown(
-      screen.getByRole('separator', { name: 'Resize details' }),
-      { clientX: 500 },
-    );
-    fireEvent.mouseMove(window, { clientX: 460 });
-    expect(aside).toHaveStyle({ width: '440px', minWidth: '440px' });
+    const divider = screen.getByRole('separator', {
+      name: 'Resize Side Panel',
+    });
+    fireEvent.pointerDown(divider, { clientX: 500 });
+    fireEvent.pointerMove(divider, { clientX: 460 });
+    expect(aside).toHaveStyle({ width: '440px' });
     expect(
       layoutRoot.style.getPropertyValue('--workspace-inspector-width'),
     ).toBe('440px');
-    fireEvent.mouseUp(window);
+    fireEvent.pointerUp(divider);
+    fireEvent.pointerMove(divider, { clientX: 300 });
+    expect(aside).toHaveStyle({ width: '440px' });
 
     act(() => contextHandle.current?.close());
 
@@ -903,37 +914,13 @@ describe('UniversalWorkspaceShell', () => {
       layoutRoot.style.getPropertyValue('--workspace-inspector-width'),
     ).toBe('0px');
     expect(aside).not.toHaveClass('border-l');
-    expect(aside).toHaveStyle({
-      minWidth: '0px',
-      width: '0px',
-    });
+    expect(aside).toHaveStyle({ width: '0px' });
     expect(aside).toHaveAttribute('inert');
     expect(aside).toHaveAttribute('aria-hidden', 'true');
     expect((aside as HTMLElement).style.transition).toBe('');
     expect((aside as HTMLElement).style.transform).toBe('');
     expect(content.style.transition).toBe('');
-    expect(content).toHaveStyle({
-      width: '440px',
-      opacity: '0',
-    });
-  });
-
-  it('keeps the mobile drawer closed without a context sidebar selection', () => {
-    navigation.pathname = '/acme/moonrise/workspace';
-
-    const { container } = render(
-      <ContextSidebarProvider>
-        <UniversalWorkspaceShell agentApiService={agentApiService}>
-          <div>Workspace overview</div>
-        </UniversalWorkspaceShell>
-      </ContextSidebarProvider>,
-    );
-
-    // The mocked Drawer renders nothing at all while closed — the mobile
-    // drawer body (and its `id`) only exists once a selection opens it.
-    expect(
-      container.querySelector('#workspace-context-inspector-drawer'),
-    ).not.toBeInTheDocument();
+    expect(content).toHaveStyle({ width: '440px' });
   });
 
   it('synchronizes a Studio adapter scope and exposes its typed reference', async () => {
@@ -1174,6 +1161,25 @@ describe('UniversalWorkspaceShell', () => {
     expect(screen.getByText('Routed agent page')).toBeInTheDocument();
   });
 
+  it.each([
+    '/acme/moonrise/playground',
+    '/acme/~/agent/thread-1',
+    '/acme/moonrise/workspace',
+    '/acme/moonrise/publishing/calendar',
+  ])('sizes %s to the space its header and banner leave', (pathname) => {
+    navigation.pathname = pathname;
+
+    render(
+      <UniversalWorkspaceShell agentApiService={agentApiService}>
+        <div>Page</div>
+      </UniversalWorkspaceShell>,
+    );
+
+    const regions = screen.getByTestId('workspace-shell-regions');
+    expect(regions.className).not.toContain('100dvh');
+    expect(regions).toHaveClass('min-h-0', 'flex-1');
+  });
+
   it('restores a registered overlay above the canvas from a direct URL load', () => {
     navigation.pathname = '/acme/moonrise/storyboard';
     navigation.searchParams = new URLSearchParams({
@@ -1273,13 +1279,31 @@ describe('UniversalWorkspaceShell', () => {
     navigation.searchParams = new URLSearchParams();
     agentState.activeThreadId = 'other-brand-thread';
     render(
-      <AgentDockProvider>
+      <Frame>
         <UniversalWorkspaceShell agentApiService={agentApiService}>
           <div>Workflow graph editor</div>
         </UniversalWorkspaceShell>
-      </AgentDockProvider>,
+      </Frame>,
     );
     expect(agentState.activeThreadId).toBeNull();
+  });
+
+  it('pins nothing inside the canvas below the page header it already starts under', () => {
+    navigation.pathname = '/acme/moonrise/workspace/tasks';
+    navigation.searchParams = new URLSearchParams();
+
+    render(
+      <UniversalWorkspaceShell agentApiService={agentApiService}>
+        <div>Task list</div>
+      </UniversalWorkspaceShell>,
+    );
+
+    const canvas = screen.getByTestId('workspace-canvas-layout');
+    expect(canvas).toHaveClass('overflow-auto');
+    expect(canvas).toHaveClass('[--pinned-topbar-height:0px]');
+    expect(canvas).toContainElement(screen.getByText('Task list'));
+    // The fade follows the element that scrolls, so it must live inside it.
+    expect(canvas).toContainElement(screen.getByTestId('scroll-fade-strip'));
   });
 
   it('gives canonical workflow editors focused canvas overflow ownership', () => {
@@ -1296,6 +1320,7 @@ describe('UniversalWorkspaceShell', () => {
       'overflow-hidden',
     );
     expect(screen.getByText('Workflow graph editor')).toBeInTheDocument();
+    expect(screen.queryByTestId('scroll-fade-strip')).toBeNull();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
@@ -1517,85 +1542,65 @@ describe('UniversalWorkspaceShell', () => {
     );
   });
 
-  describe('agent dock', () => {
-    let dock: ReturnType<typeof useAgentDock> = null;
-    const recordDock = (value: ReturnType<typeof useAgentDock>) => {
-      dock = value;
-    };
-
-    function renderWithDock(
-      children: ReactNode = <DockProbe onDock={recordDock} />,
-    ) {
-      return render(
-        <AgentDockProvider>
-          <UniversalWorkspaceShell agentApiService={agentApiService}>
-            {children}
-          </UniversalWorkspaceShell>
-        </AgentDockProvider>,
-      );
-    }
+  describe('side panel', () => {
+    const frame = (children: ReactNode = null) => (
+      <Frame>
+        <UniversalWorkspaceShell agentApiService={agentApiService}>
+          <Probe />
+          {children}
+        </UniversalWorkspaceShell>
+      </Frame>
+    );
 
     beforeEach(() => {
       dock = null;
-      window.localStorage.removeItem(AGENT_DOCK_STORAGE_KEY);
+      panel = null;
+      window.localStorage.removeItem(SIDE_PANEL_STORAGE_KEY);
     });
 
-    it('hosts a closed panel on product routes and mounts the conversation on first open', async () => {
+    it('mounts the conversation on first open and keeps it behind other tabs', async () => {
       navigation.pathname = '/acme/moonrise/workspace';
-      const { container } = renderWithDock();
-
-      await waitFor(() => expect(dock?.isAvailable).toBe(true));
-      expect(screen.queryByRole('region', { name: 'Agent' })).toBeNull();
+      const { container } = render(frame());
+      expect(dock?.isAvailable).toBe(true);
       expect(
         container.querySelector('#workspace-context-inspector'),
       ).toHaveAttribute('inert');
-      expect(screen.queryByTestId('agent-page-promptbar')).toBeNull();
       expect(screen.queryByTestId('dock-conversation')).toBeNull();
 
       act(() => dock?.open());
 
-      const region = screen.getByRole('region', { name: 'Agent' });
+      const chat = screen.getByRole('tabpanel', { name: 'Chat' });
       expect(
-        await within(region).findByTestId('dock-conversation'),
+        await within(chat).findByTestId('dock-conversation'),
       ).toBeVisible();
       expect(
-        container.querySelector('#workspace-context-inspector'),
-      ).not.toHaveAttribute('inert');
-      expect(screen.getByTestId('workspace-panel-title')).toHaveTextContent(
-        'Chat',
-      );
-      expect(dock?.panel?.activeView).toBe('agent');
-      expect(
-        screen.getByTestId('agent-dock-composer-slot').closest('section'),
-      ).toBe(region);
+        within(chat).getByTestId('agent-dock-composer-slot'),
+      ).toBeInTheDocument();
       expect(
         document.querySelector('[data-composer-placement]'),
       ).toHaveAttribute('data-composer-placement', 'dock');
 
-      // Closing keeps the conversation mounted so drafts and runs survive.
-      act(() => dock?.close());
-      expect(screen.queryByRole('region', { name: 'Agent' })).toBeNull();
-      expect(dock?.panel?.activeView).toBeNull();
+      // Drafts and running replies survive another tab, the list and a close.
+      act(() => panel?.showList());
+      expect(screen.getByTestId('side-panel-list')).toBeVisible();
+      expect(screen.getByTestId('dock-conversation')).not.toBeVisible();
+      act(() => panel?.close());
       expect(screen.getByTestId('dock-conversation')).toBeInTheDocument();
+      expect(dock?.isOpen).toBe(false);
     });
 
-    it('opts a split page out of the dock and hosts the conversation in its left column', async () => {
+    it('opts a split page out of Chat and hosts the conversation in its left column', async () => {
       navigation.pathname = '/acme/moonrise/storyboard/run-1';
-      const { container } = renderWithDock(
-        <>
-          <DockProbe onDock={recordDock} />
+      render(
+        frame(
           <AgentOutputShell>
             <p>Board output</p>
-          </AgentOutputShell>
-        </>,
+          </AgentOutputShell>,
+        ),
       );
 
       await screen.findByTestId('agent-output-layout');
-      // No second Chat toggle: the dock is off and the right rail stays shut.
       expect(dock?.isAvailable).toBe(false);
-      expect(
-        container.querySelector('#workspace-context-inspector'),
-      ).toHaveAttribute('inert');
       expect(screen.queryByTestId('agent-dock')).toBeNull();
       expect(
         document.querySelector('[data-composer-placement]'),
@@ -1605,574 +1610,141 @@ describe('UniversalWorkspaceShell', () => {
       expect(
         await within(agentPane).findByTestId('dock-conversation'),
       ).toBeVisible();
-      const outputPane = screen.getByTestId('agent-output-output-pane');
-      expect(within(outputPane).getByText('Board output')).toBeVisible();
-      // No tab strip on the output, and no Context toggle while nothing is
-      // selected: there is nothing to show in it.
-      expect(within(outputPane).queryByRole('tab')).toBeNull();
-      expect(dock?.panel?.canShowContext).toBe(false);
+
+      // The list says why Chat is not on offer here.
+      act(() => panel?.open());
+      expect(screen.getByRole('button', { name: /^Chat/ })).toHaveTextContent(
+        'The conversation is already on this page',
+      );
     });
 
-    it('opens a selected record inside the output pane of a split page', async () => {
+    it('reaches the threads past the loaded page from the list of a split page', async () => {
       navigation.pathname = '/acme/moonrise/storyboard/run-1';
-      const { container } = render(
-        <ContextSidebarProvider>
-          <AgentDockProvider>
-            <UniversalWorkspaceShell agentApiService={agentApiService}>
+      threadDirectory.paging.hasMore = true;
+      try {
+        render(
+          frame(
+            <AgentOutputShell>
+              <p>Board output</p>
+            </AgentOutputShell>,
+          ),
+        );
+        fireEvent.click(
+          await screen.findByTestId('agent-output-threads-toggle'),
+        );
+
+        fireEvent.click(
+          await screen.findByRole('button', { name: 'Load more' }),
+        );
+        expect(threadDirectory.paging.loadMore).toHaveBeenCalledWith(null);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Search threads' }));
+        fireEvent.change(screen.getByLabelText('Search threads'), {
+          target: { value: 'conversation 38' },
+        });
+        expect(threadDirectory.paging.loadAll).toHaveBeenCalledTimes(1);
+      } finally {
+        threadDirectory.paging.hasMore = false;
+      }
+    });
+
+    it.each([
+      ['user', true],
+      ['automatic', false],
+    ] as const)(
+      'on a split page, a %s selection opens Details beside the output: %s',
+      async (origin, isOpened) => {
+        navigation.pathname = '/acme/moonrise/storyboard/run-1';
+        const page = (isSelected: boolean) =>
+          frame(
+            <>
               <AgentOutputShell>
                 <p>Board output</p>
               </AgentOutputShell>
               <ContextSidebarPanel
-                selection={{
-                  id: 'shot-3',
-                  kind: 'asset',
-                  origin: 'user',
-                  title: 'Shot 3',
-                }}
+                selection={
+                  isSelected
+                    ? { id: 'shot-3', kind: 'asset', origin, title: 'Shot 3' }
+                    : null
+                }
               >
                 <p>Shot 3 detail</p>
               </ContextSidebarPanel>
-            </UniversalWorkspaceShell>
-          </AgentDockProvider>
-        </ContextSidebarProvider>,
-      );
+            </>,
+          );
+        const { rerender } = render(page(false));
+        const output = await screen.findByTestId('agent-output-output-pane');
 
-      const outputPane = await screen.findByTestId('agent-output-output-pane');
-      await waitFor(() =>
-        expect(within(outputPane).getByText('Shot 3 detail')).toBeVisible(),
-      );
-      expect(within(outputPane).getByText('Board output')).not.toBeVisible();
-      // Detail never opens the global right rail on a split page.
-      expect(
-        container.querySelector('#workspace-context-inspector'),
-      ).toHaveAttribute('inert');
-    });
+        rerender(page(true));
 
-    it('does not reopen the output pane Context when the page selects on its own after losing its selection', async () => {
-      navigation.pathname = '/acme/moonrise/storyboard/run-1';
-      const tree = (origin: 'automatic' | 'user' | null) => (
-        <ContextSidebarProvider>
-          <AgentDockProvider>
-            <UniversalWorkspaceShell agentApiService={agentApiService}>
-              <DockProbe onDock={recordDock} />
-              <AgentOutputShell>
-                <p>Board output</p>
-              </AgentOutputShell>
-              {origin ? (
-                <ContextSidebarPanel
-                  selection={{
-                    id: 'shot-3',
-                    kind: 'asset',
-                    origin,
-                    title: 'Shot 3',
-                  }}
-                >
-                  <p>Shot 3 detail</p>
-                </ContextSidebarPanel>
-              ) : null}
-            </UniversalWorkspaceShell>
-          </AgentDockProvider>
-        </ContextSidebarProvider>
-      );
-      const { rerender } = render(tree(null));
-      await waitFor(() => expect(dock?.isAvailable).toBe(false));
+        expect(within(output).getByText('Board output')).toBeVisible();
+        expect(panel?.isOpen).toBe(isOpened);
+        expect(panel?.tabs).toEqual(['details']);
+      },
+    );
 
-      rerender(tree('automatic'));
-      showPanelView(dock, 'details');
-      const outputPane = await screen.findByTestId('agent-output-output-pane');
-      expect(within(outputPane).getByText('Shot 3 detail')).toBeVisible();
-
-      rerender(tree(null));
-      await waitFor(() => expect(dock?.panel?.canShowContext).toBe(false));
-      expect(dock?.panel?.activeView).toBeNull();
-      rerender(tree('automatic'));
-
-      await waitFor(() => expect(dock?.panel?.canShowContext).toBe(true));
-      expect(dock?.panel?.activeView).toBeNull();
-      expect(within(outputPane).getByText('Board output')).toBeVisible();
-    });
-
-    it('offers no Context toggle but keeps real History without a selection', async () => {
+    it('switches between the selection and the conversation as tabs', async () => {
       navigation.pathname = '/acme/moonrise/workspace';
-      renderWithDock();
-      await waitFor(() => expect(dock?.isAvailable).toBe(true));
+      render(frame(<ResizableSelectionSurface />));
+      expect(activeTab()).toBe('Image');
+      expect(screen.getByText('Asset detail')).toBeVisible();
+
+      act(() => dock?.open());
+      expect(activeTab()).toBe('Chat');
+      expect(await screen.findByTestId('dock-conversation')).toBeVisible();
+      expect(screen.getByText('Asset detail')).not.toBeVisible();
+
+      fireEvent.click(screen.getByRole('tab', { name: 'Image' }));
+      expect(screen.getByText('Asset detail')).toBeVisible();
+      expect(screen.getByTestId('dock-conversation')).not.toBeVisible();
+    });
+
+    it('gives Chat back when the page loses the selection in front of it', async () => {
+      navigation.pathname = '/acme/moonrise/workspace';
+      const { rerender } = render(frame());
       act(() => dock?.open());
       await screen.findByTestId('dock-conversation');
-      expect(screen.getAllByTestId('workspace-panel-header')).toHaveLength(1);
-      expect(dock?.panel?.canShowContext).toBe(false);
+      rerender(frame(<ResizableSelectionSurface />));
+      expect(activeTab()).toBe('Image');
+
+      rerender(frame());
+
+      expect(activeTab()).toBe('Chat');
+      expect(screen.getByTestId('dock-conversation')).toBeVisible();
+    });
+
+    it('opens and closes Chat with one press of the shortcut', () => {
+      navigation.pathname = '/acme/moonrise/workspace';
+      render(frame(<ResizableSelectionSurface />));
+
+      fireEvent.keyDown(window, { key: 'j', metaKey: true });
+      expect(activeTab()).toBe('Chat');
+
+      fireEvent.keyDown(window, { key: 'j', metaKey: true });
+      expect(panel?.isOpen).toBe(false);
+    });
+
+    it('lists earlier conversations and returns to the open one', async () => {
+      navigation.pathname = '/acme/moonrise/workspace';
+      render(frame());
+      act(() => dock?.open());
+      await screen.findByTestId('dock-conversation');
+
       fireEvent.click(screen.getByRole('button', { name: 'History' }));
-      expect(screen.getByTestId('workspace-panel-title')).toHaveTextContent(
-        'History',
-      );
       expect(screen.getByTestId('agent-dock-history')).toBeVisible();
       expect(screen.getByRole('button', { name: 'Untitled' })).toHaveAttribute(
         'aria-current',
         'true',
       );
-      fireEvent.click(screen.getByRole('button', { name: 'Back to chat' }));
-      expect(screen.getByRole('region', { name: 'Agent' })).toBeVisible();
-    });
+      expect(screen.getByTestId('dock-conversation')).not.toBeVisible();
 
-    it('uses one compact header and reveals automatic selected-record Details from Context', async () => {
-      navigation.pathname = '/acme/moonrise/workspace';
-      window.matchMedia = vi.fn().mockImplementation((query: string) => ({
-        addEventListener: vi.fn(),
-        addListener: vi.fn(),
-        dispatchEvent: vi.fn(),
-        matches: query === '(max-width: 767px)',
-        media: query,
-        onchange: null,
-        removeEventListener: vi.fn(),
-        removeListener: vi.fn(),
-      }));
-      render(
-        <ContextSidebarProvider>
-          <AgentDockProvider>
-            <UniversalWorkspaceShell agentApiService={agentApiService}>
-              <DockProbe onDock={recordDock} />
-              <ContextSidebarPanel
-                selection={{
-                  id: 'asset-automatic',
-                  kind: 'asset',
-                  origin: 'automatic',
-                  title: 'Automatically selected asset',
-                }}
-              >
-                <p>Automatic asset detail</p>
-              </ContextSidebarPanel>
-            </UniversalWorkspaceShell>
-          </AgentDockProvider>
-        </ContextSidebarProvider>,
-      );
-      await waitFor(() => expect(dock?.isAvailable).toBe(true));
-      expect(screen.queryByRole('dialog')).toBeNull();
-      act(() => dock?.open());
-      await screen.findByTestId('workspace-panel-header');
-      expect(screen.getAllByTestId('workspace-panel-header')).toHaveLength(1);
-      showPanelView(dock, 'details');
-      expect(await screen.findByText('Automatic asset detail')).toBeVisible();
-      expect(
-        document.getElementById('workspace-context-inspector-drawer'),
-      ).toBeNull();
-      expect(screen.queryByTestId('workspace-panel-header')).toBeNull();
-      showPanelView(dock, 'agent');
+      fireEvent.click(screen.getByRole('button', { name: 'Back to Chat' }));
       expect(screen.getByTestId('dock-conversation')).toBeVisible();
-      expect(screen.getAllByTestId('workspace-panel-header')).toHaveLength(1);
-      act(() => dock?.panel?.close());
-      await waitFor(() =>
-        expect(screen.queryByTestId('workspace-panel-header')).toBeNull(),
-      );
     });
 
-    it('does not report a context left open at a wider size as visible on phones', async () => {
+    it('renders scope notices in Chat without the scope switchers', () => {
       navigation.pathname = '/acme/moonrise/workspace';
-      let isCompact = false;
-      const changeListeners = new Set<() => void>();
-      window.matchMedia = vi.fn().mockImplementation((query: string) => ({
-        addEventListener: (_: string, listener: () => void) =>
-          changeListeners.add(listener),
-        addListener: vi.fn(),
-        dispatchEvent: vi.fn(),
-        get matches() {
-          return isCompact && query === '(max-width: 767px)';
-        },
-        media: query,
-        onchange: null,
-        removeEventListener: (_: string, listener: () => void) =>
-          changeListeners.delete(listener),
-        removeListener: vi.fn(),
-      }));
-      render(
-        <ContextSidebarProvider>
-          <AgentDockProvider>
-            <UniversalWorkspaceShell agentApiService={agentApiService}>
-              <DockProbe onDock={recordDock} />
-              <DockSelectionSurface />
-            </UniversalWorkspaceShell>
-          </AgentDockProvider>
-        </ContextSidebarProvider>,
-      );
-      await waitFor(() => expect(dock?.isAvailable).toBe(true));
-      expect(dock?.panel?.activeView).toBe('details');
-
-      // Narrowing the window removes the rail. Nothing is open in a sheet, so
-      // the topbar toggle must not read as pressed.
-      isCompact = true;
-      act(() => {
-        for (const listener of changeListeners) listener();
-      });
-      await waitFor(() => expect(dock?.panel?.activeView).toBeNull());
-
-      showPanelView(dock, 'details');
-      expect(await screen.findByText('Asset detail')).toBeVisible();
-      expect(dock?.panel?.activeView).toBe('details');
-    });
-
-    it('shares the panel between the agent and the selection details as views', async () => {
-      navigation.pathname = '/acme/moonrise/workspace';
-
-      render(
-        <ContextSidebarProvider>
-          <AgentDockProvider>
-            <UniversalWorkspaceShell agentApiService={agentApiService}>
-              <DockProbe onDock={recordDock} />
-              <DockSelectionSurface />
-            </UniversalWorkspaceShell>
-          </AgentDockProvider>
-        </ContextSidebarProvider>,
-      );
-      await waitFor(() => expect(dock?.isAvailable).toBe(true));
-
-      // A selection brings Context forward while the agent is closed.
-      expect(screen.queryByTestId('workspace-panel-header')).toBeNull();
-      expect(dock?.panel?.activeView).toBe('details');
-      expect(screen.getByText('Asset detail')).toBeVisible();
-
-      // Opening the agent brings the conversation forward; Details stays.
-      act(() => dock?.open());
-      const region = screen.getByRole('region', { name: 'Agent' });
-      expect(
-        await within(region).findByTestId('dock-conversation'),
-      ).toBeVisible();
-      expect(screen.getByTestId('workspace-panel-title')).toHaveTextContent(
-        'Chat',
-      );
-
-      showPanelView(dock, 'details');
-      expect(screen.queryByRole('region', { name: 'Agent' })).toBeNull();
-      expect(screen.getByText('Asset detail')).toBeVisible();
-      // The conversation stays mounted behind the Details tab.
-      expect(screen.getByTestId('dock-conversation')).toBeInTheDocument();
-
-      showPanelView(dock, 'agent');
-      expect(screen.getByRole('region', { name: 'Agent' })).toBeVisible();
-    });
-
-    it('closes the panel when the page loses the selection its Context tab shows', async () => {
-      navigation.pathname = '/acme/moonrise/workspace';
-      const { rerender } = render(
-        <ContextSidebarProvider>
-          <AgentDockProvider>
-            <UniversalWorkspaceShell agentApiService={agentApiService}>
-              <DockProbe onDock={recordDock} />
-              <DockSelectionSurface />
-            </UniversalWorkspaceShell>
-          </AgentDockProvider>
-        </ContextSidebarProvider>,
-      );
-      await waitFor(() => expect(dock?.isAvailable).toBe(true));
-      act(() => dock?.open());
-      showPanelView(dock, 'details');
-      expect(dock?.panel?.activeView).toBe('details');
-
-      // Navigating to a page with no selection leaves no Context toggle to
-      // close the panel with, so the panel closes itself.
-      rerender(
-        <ContextSidebarProvider>
-          <AgentDockProvider>
-            <UniversalWorkspaceShell agentApiService={agentApiService}>
-              <DockProbe onDock={recordDock} />
-            </UniversalWorkspaceShell>
-          </AgentDockProvider>
-        </ContextSidebarProvider>,
-      );
-
-      await waitFor(() => expect(dock?.panel?.activeView).toBeNull());
-      expect(
-        screen.getByRole('complementary', { hidden: true }),
-      ).toHaveAttribute('aria-hidden', 'true');
-
-      // Chat still opens from its own toggle afterwards.
-      showPanelView(dock, 'agent');
-      expect(dock?.panel?.activeView).toBe('agent');
-      expect(screen.getByRole('region', { name: 'Agent' })).toBeVisible();
-    });
-
-    it('brings Chat forward from open and the shortcut after the page loses its selection', async () => {
-      navigation.pathname = '/acme/moonrise/workspace';
-      const tree = (hasSelection: boolean) => (
-        <ContextSidebarProvider>
-          <AgentDockProvider>
-            <UniversalWorkspaceShell agentApiService={agentApiService}>
-              <DockProbe onDock={recordDock} />
-              {hasSelection ? <DockSelectionSurface /> : null}
-            </UniversalWorkspaceShell>
-          </AgentDockProvider>
-        </ContextSidebarProvider>
-      );
-      const { rerender } = render(tree(true));
-      await waitFor(() => expect(dock?.isAvailable).toBe(true));
-      act(() => dock?.open());
-      showPanelView(dock, 'details');
-      rerender(tree(false));
-      await waitFor(() => expect(dock?.panel?.activeView).toBeNull());
-
-      // A sent message opens the dock: the reply must be on screen.
-      act(() => dock?.open());
-      expect(dock?.panel?.activeView).toBe('agent');
-
-      rerender(tree(true));
-      showPanelView(dock, 'details');
-      rerender(tree(false));
-      await waitFor(() => expect(dock?.panel?.activeView).toBeNull());
-
-      // One press of the shortcut opens Chat, not two.
-      act(() => {
-        fireEvent.keyDown(window, { key: 'j', metaKey: true });
-      });
-      expect(dock?.panel?.activeView).toBe('agent');
-      expect(screen.getByRole('region', { name: 'Agent' })).toBeVisible();
-    });
-
-    it('keeps the chat open when the page loses its selection', async () => {
-      navigation.pathname = '/acme/moonrise/workspace';
-      const { rerender } = render(
-        <ContextSidebarProvider>
-          <AgentDockProvider>
-            <UniversalWorkspaceShell agentApiService={agentApiService}>
-              <DockProbe onDock={recordDock} />
-              <DockSelectionSurface />
-            </UniversalWorkspaceShell>
-          </AgentDockProvider>
-        </ContextSidebarProvider>,
-      );
-      await waitFor(() => expect(dock?.isAvailable).toBe(true));
-      act(() => dock?.open());
-      showPanelView(dock, 'agent');
-      expect(dock?.panel?.activeView).toBe('agent');
-
-      rerender(
-        <ContextSidebarProvider>
-          <AgentDockProvider>
-            <UniversalWorkspaceShell agentApiService={agentApiService}>
-              <DockProbe onDock={recordDock} />
-            </UniversalWorkspaceShell>
-          </AgentDockProvider>
-        </ContextSidebarProvider>,
-      );
-
-      await waitFor(() => expect(dock?.panel?.canShowContext).toBe(false));
-      expect(dock?.panel?.activeView).toBe('agent');
-    });
-
-    it('reopens a collapsed selection when Context is chosen', async () => {
-      navigation.pathname = '/acme/moonrise/workspace';
-
-      render(
-        <ContextSidebarProvider>
-          <AgentDockProvider>
-            <UniversalWorkspaceShell agentApiService={agentApiService}>
-              <DockProbe onDock={recordDock} />
-              <ContextSidebarPanel
-                onClose={() => {}}
-                selection={{
-                  id: 'asset-1',
-                  kind: 'asset',
-                  origin: 'user',
-                  title: 'Image',
-                }}
-              >
-                <p>Asset detail</p>
-              </ContextSidebarPanel>
-            </UniversalWorkspaceShell>
-          </AgentDockProvider>
-        </ContextSidebarProvider>,
-      );
-      await waitFor(() => expect(dock?.isAvailable).toBe(true));
-      act(() => dock?.open());
-
-      // Close the panel while preserving the page selection, then reopen Chat.
-      showPanelView(dock, 'details');
-      act(() => dock?.panel?.close());
-      expect(
-        screen.getByRole('complementary', { hidden: true }),
-      ).toHaveAttribute('aria-hidden', 'true');
-      act(() => dock?.open());
-      expect(screen.getByTestId('workspace-panel-title')).toHaveTextContent(
-        'Chat',
-      );
-
-      showPanelView(dock, 'details');
-
-      expect(dock?.panel?.activeView).toBe('details');
-      expect(screen.getByText('Asset detail')).toBeVisible();
-    });
-
-    it('closes the agent from the topbar toggle, not from a panel control', async () => {
-      navigation.pathname = '/acme/moonrise/workspace';
-      renderWithDock();
-      await waitFor(() => expect(dock?.isAvailable).toBe(true));
-      act(() => dock?.open());
-
-      expect(screen.queryByRole('button', { name: 'Close panel' })).toBeNull();
-      act(() => dock?.panel?.close());
-
-      expect(dock?.isOpen).toBe(false);
-    });
-
-    describe('notifications view', () => {
-      it('opens the inbox in the right panel and closes it from the same toggle', async () => {
-        navigation.pathname = '/acme/moonrise/workspace';
-        const { container } = renderWithDock();
-        await waitFor(() => expect(dock?.isAvailable).toBe(true));
-        expect(
-          screen.queryByRole('region', { name: 'Notifications' }),
-        ).toBeNull();
-
-        showPanelView(dock, 'notifications');
-
-        expect(dock?.panel?.activeView).toBe('notifications');
-        expect(
-          screen.getByRole('region', { name: 'Notifications' }),
-        ).toBeVisible();
-        expect(
-          container.querySelector('#workspace-context-inspector'),
-        ).not.toHaveAttribute('inert');
-        expect(screen.queryByTestId('workspace-panel-header')).toBeNull();
-
-        act(() => dock?.panel?.close());
-
-        expect(dock?.panel?.activeView).toBeNull();
-        expect(
-          container.querySelector('#workspace-context-inspector'),
-        ).toHaveAttribute('inert');
-      });
-
-      it('dismisses notifications on navigation while preserving same-page filter changes', async () => {
-        navigation.pathname = '/acme/moonrise/workspace/inbox';
-        const { rerender } = renderWithDock();
-        await waitFor(() => expect(dock?.isAvailable).toBe(true));
-        showPanelView(dock, 'notifications');
-        navigation.searchParams = new URLSearchParams('status=all');
-        const shell = (
-          <AgentDockProvider>
-            <UniversalWorkspaceShell agentApiService={agentApiService}>
-              <DockProbe onDock={recordDock} />
-            </UniversalWorkspaceShell>
-          </AgentDockProvider>
-        );
-        rerender(shell);
-        expect(
-          screen.getByRole('region', { name: 'Notifications' }),
-        ).toBeVisible();
-        navigation.pathname = '/acme/moonrise/library/assets';
-        rerender(
-          <AgentDockProvider>
-            <UniversalWorkspaceShell agentApiService={agentApiService}>
-              <DockProbe onDock={recordDock} />
-            </UniversalWorkspaceShell>
-          </AgentDockProvider>,
-        );
-        expect(
-          screen.queryByRole('region', { name: 'Notifications' }),
-        ).toBeNull();
-      });
-
-      it('sits over an open conversation and reveals it again when closed', async () => {
-        navigation.pathname = '/acme/moonrise/workspace';
-        renderWithDock();
-        await waitFor(() => expect(dock?.isAvailable).toBe(true));
-        act(() => dock?.open());
-        await screen.findByTestId('dock-conversation');
-
-        showPanelView(dock, 'notifications');
-        expect(
-          screen.getByRole('region', { name: 'Notifications' }),
-        ).toBeVisible();
-        expect(screen.queryByRole('region', { name: 'Agent' })).toBeNull();
-        // The conversation stays mounted behind it.
-        expect(screen.getByTestId('dock-conversation')).toBeInTheDocument();
-
-        act(() => dock?.panel?.close());
-        expect(dock?.panel?.activeView).toBe('agent');
-        expect(screen.getByRole('region', { name: 'Agent' })).toBeVisible();
-        expect(dock?.isOpen).toBe(true);
-      });
-
-      it('gives way to a conversation opened elsewhere', async () => {
-        navigation.pathname = '/acme/moonrise/workspace';
-        renderWithDock();
-        await waitFor(() => expect(dock?.isAvailable).toBe(true));
-
-        showPanelView(dock, 'notifications');
-        // ⌘J, a sent message or an attached record all open the dock directly.
-        act(() => dock?.open());
-
-        expect(dock?.panel?.activeView).toBe('agent');
-        expect(
-          screen.queryByRole('region', { name: 'Notifications' }),
-        ).toBeNull();
-      });
-
-      it('gives way to Context', async () => {
-        navigation.pathname = '/acme/moonrise/workspace';
-        render(
-          <ContextSidebarProvider>
-            <AgentDockProvider>
-              <UniversalWorkspaceShell agentApiService={agentApiService}>
-                <DockProbe onDock={recordDock} />
-                <DockSelectionSurface />
-              </UniversalWorkspaceShell>
-            </AgentDockProvider>
-          </ContextSidebarProvider>,
-        );
-        await waitFor(() => expect(dock?.isAvailable).toBe(true));
-
-        showPanelView(dock, 'notifications');
-        showPanelView(dock, 'details');
-        expect(dock?.panel?.activeView).toBe('details');
-        expect(screen.getByText('Asset detail')).toBeVisible();
-      });
-
-      it('opens on a conversation page, where the dock itself is off', async () => {
-        navigation.pathname = '/acme/~/agent/thread-1';
-        const { container } = renderWithDock();
-        await waitFor(() => expect(dock?.panel).not.toBeNull());
-
-        showPanelView(dock, 'notifications');
-
-        expect(
-          screen.getByRole('region', { name: 'Notifications' }),
-        ).toBeVisible();
-        expect(
-          container.querySelector('#workspace-context-inspector'),
-        ).not.toHaveAttribute('inert');
-      });
-
-      it('opens as a bottom sheet on phones and dismisses when a notification opens', async () => {
-        navigation.pathname = '/acme/moonrise/workspace';
-        window.matchMedia = vi.fn().mockImplementation((query: string) => ({
-          addEventListener: vi.fn(),
-          addListener: vi.fn(),
-          dispatchEvent: vi.fn(),
-          matches: query === '(max-width: 767px)',
-          media: query,
-          onchange: null,
-          removeEventListener: vi.fn(),
-          removeListener: vi.fn(),
-        }));
-        renderWithDock();
-        await waitFor(() => expect(dock?.isAvailable).toBe(true));
-        act(() => dock?.open());
-
-        showPanelView(dock, 'notifications');
-
-        // One sheet at a time: the conversation sheet makes way.
-        expect(dock?.isOpen).toBe(false);
-        const region = screen.getByRole('region', { name: 'Notifications' });
-        expect(region).toBeVisible();
-        fireEvent.click(
-          within(region).getByRole('link', { name: 'Open notification' }),
-        );
-        expect(dock?.panel?.activeView).toBeNull();
-      });
-    });
-
-    it('renders scope notices in the dock without the scope switchers', async () => {
-      navigation.pathname = '/acme/moonrise/workspace';
-      renderWithDock();
-      await waitFor(() => expect(dock?.isAvailable).toBe(true));
-
+      render(frame());
       act(() => dock?.open());
 
       const scope = screen.getByTestId('agent-dock-scope');
@@ -2180,64 +1752,45 @@ describe('UniversalWorkspaceShell', () => {
       expect(scope).not.toHaveTextContent('Switch organization');
     });
 
-    it('never hosts the dock on the conversation route and closes it there', async () => {
+    it('keeps Chat out of the panel on the conversation page', async () => {
       window.localStorage.setItem(
-        AGENT_DOCK_STORAGE_KEY,
-        JSON.stringify({ isOpen: true }),
+        SIDE_PANEL_STORAGE_KEY,
+        JSON.stringify({
+          'org-1:brand-1': { activeTab: 'chat', isOpen: true, tabs: ['chat'] },
+        }),
       );
       navigation.pathname = '/acme/~/agent/thread-1';
-      renderWithDock();
+      render(frame());
 
-      await waitFor(() => expect(dock?.isOpen).toBe(false));
+      await waitFor(() => expect(panel?.tabs).toEqual([]));
+      expect(panel?.isOpen).toBe(false);
       expect(dock?.isAvailable).toBe(false);
       expect(screen.queryByTestId('agent-dock')).toBeNull();
     });
 
-    it('opens the full conversation from the dock header', async () => {
+    it.each([
+      ['nothing is released', { isReleasePreviewEnabled: false }, false],
+      ['settings load', { isReleasePreviewEnabled: true }, true],
+    ])(
+      'opens the full conversation from Chat while %s',
+      (_, settings, isLoading) => {
+        organization.settings = { hasOrganizationBilling: true, ...settings };
+        organization.settingsLoading = isLoading;
+        navigation.pathname = '/acme/moonrise/workspace';
+        render(frame());
+        act(() => dock?.open());
+
+        fireEvent.click(screen.getByRole('button', { name: 'Open Full Page' }));
+
+        expect(router.push).toHaveBeenCalledWith(
+          expect.stringMatching(/^\/acme\/moonrise\/agent\//),
+        );
+      },
+    );
+
+    it('attaches a record to the draft with its brand and opens Chat', () => {
       navigation.pathname = '/acme/moonrise/workspace';
-      renderWithDock();
-      await waitFor(() => expect(dock?.isAvailable).toBe(true));
-      act(() => dock?.open());
-
-      fireEvent.click(screen.getByRole('button', { name: 'Open full page' }));
-
-      expect(router.push).toHaveBeenCalledWith(
-        expect.stringMatching(/^\/acme\/moonrise\/agent\//),
-      );
-    });
-
-    it('offers Open full page to a cloud organization with nothing released', async () => {
-      organization.settings = {
-        hasOrganizationBilling: true,
-        isReleasePreviewEnabled: false,
-      };
-      navigation.pathname = '/acme/moonrise/workspace';
-      renderWithDock();
-      await waitFor(() => expect(dock?.isAvailable).toBe(true));
-      act(() => dock?.open());
-
-      expect(screen.getByRole('button', { name: 'New thread' })).toBeVisible();
-      expect(
-        screen.getByRole('button', { name: 'Open full page' }),
-      ).toBeVisible();
-    });
-
-    it('offers Open full page while organization settings load', async () => {
-      organization.settingsLoading = true;
-      navigation.pathname = '/acme/moonrise/workspace';
-      renderWithDock();
-      await waitFor(() => expect(dock?.isAvailable).toBe(true));
-      act(() => dock?.open());
-
-      expect(
-        screen.getByRole('button', { name: 'Open full page' }),
-      ).toBeVisible();
-    });
-
-    it('attaches a record to the dock draft with its brand and opens the dock', async () => {
-      navigation.pathname = '/acme/moonrise/workspace';
-      renderWithDock();
-      await waitFor(() => expect(dock?.isAvailable).toBe(true));
+      render(frame());
 
       let isAttached = false;
       act(() => {
@@ -2256,17 +1809,12 @@ describe('UniversalWorkspaceShell', () => {
       const draftScope = document
         .querySelector('[data-draft-scope]')
         ?.getAttribute('data-draft-scope');
-      expect(
-        window.sessionStorage.getItem(
-          `genfeed:conversation-composer:v1:${draftScope}`,
-        ),
-      ).toContain('ingredient-1');
+      const draft = window.sessionStorage.getItem(
+        `genfeed:conversation-composer:v1:${draftScope}`,
+      );
+      expect(draft).toContain('ingredient-1');
       // The record keeps the brand the page stamped on it.
-      expect(
-        window.sessionStorage.getItem(
-          `genfeed:conversation-composer:v1:${draftScope}`,
-        ),
-      ).toContain('"brandId":"brand-1"');
+      expect(draft).toContain('"brandId":"brand-1"');
     });
   });
 });

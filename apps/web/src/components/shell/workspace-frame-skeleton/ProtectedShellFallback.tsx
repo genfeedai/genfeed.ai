@@ -5,17 +5,10 @@ import WorkspaceFrame from '@/components/shell/workspace-frame-skeleton/Workspac
 
 /**
  * What the protected layout prerenders while the pathname is unknown: the app
- * frame without a menu column or stored rail, because both depend on the URL
- * or the device. Without it the shell is blank until JavaScript runs.
+ * frame with placeholders. Without it the shell is blank until JavaScript runs.
  */
 export default function ProtectedShellFallback() {
   const translate = useTranslations('pages.organizationRouting.pending');
 
-  return (
-    <WorkspaceFrame
-      bootRecord={null}
-      hasSidebar={false}
-      label={translate('loading')}
-    />
-  );
+  return <WorkspaceFrame label={translate('loading')} />;
 }

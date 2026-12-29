@@ -41,6 +41,12 @@ interface EtaProgressOptions {
   error?: string;
 }
 
+/** The workflow an event is about and who may receive it, if anybody. */
+type WorkflowEventScope = Pick<
+  ExecutableWorkflow,
+  'brandId' | 'emitSharedEvents' | 'id' | 'organizationId'
+>;
+
 export class WorkflowExecutionProgressService {
   private readonly logContext = 'WorkflowExecutorService';
   private readonly etaPlans = new Map<string, WorkflowEtaPlan>();
@@ -460,17 +466,20 @@ export class WorkflowExecutionProgressService {
 
   @Traced()
   async emitEvent(
-    workflowId: string,
+    workflow: WorkflowEventScope,
+    startedBy: string,
     event: string,
     data: Record<string, unknown>,
   ): Promise<void> {
-    if (!this.websocketService) return;
+    if (!this.websocketService || workflow.emitSharedEvents === false) return;
 
+    const { brandId, id: workflowId, organizationId } = workflow;
     try {
-      await this.websocketService.emit(`workflow:${workflowId}:${event}`, {
-        workflowId,
-        ...data,
-      });
+      await this.websocketService.emit(
+        `workflow:${workflowId}:${event}`,
+        { workflowId, ...data },
+        { brandId, organizationId, startedBy },
+      );
     } catch {
       // Ignore websocket errors.
     }

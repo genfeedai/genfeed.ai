@@ -1,5 +1,6 @@
 'use client';
 
+import UsageCostNote from '@ui/feedback/usage-cost-note/UsageCostNote';
 import { Button } from '@ui/primitives/button';
 import { Checkbox } from '@ui/primitives/checkbox';
 import { Label } from '@ui/primitives/label';
@@ -7,9 +8,10 @@ import { MetaLine } from '@ui/typography/meta-line';
 import { useTranslations } from 'next-intl';
 import type { ReactElement } from 'react';
 import type { MotionQuoteReviewProps } from '@/features/motion/props/motion-composer.props';
+import { useTopbarBalances } from '@/hooks/data/billing/use-topbar-balances/use-topbar-balances';
 
 /**
- * The credit-ceiling approval. It renders as the prompt bar's banner, so the
+ * The cost approval. It renders as the prompt bar's banner, so the
  * quote the creator confirms stays inside the bar they asked it from.
  */
 export default function MotionQuoteReview({
@@ -22,6 +24,7 @@ export default function MotionQuoteReview({
 }: MotionQuoteReviewProps): ReactElement {
   const t = useTranslations('pages.studioMotion');
   const { quote } = review;
+  const { genfeedBalance } = useTopbarBalances();
 
   return (
     <section
@@ -34,7 +37,6 @@ export default function MotionQuoteReview({
         as="p"
         isInline
         items={[
-          quote.modelKey,
           quote.isByok ? 'BYOK' : null,
           <>
             {quote.settings.width}×{quote.settings.height}
@@ -47,27 +49,21 @@ export default function MotionQuoteReview({
             .join(', '),
         ]}
       />
-      <dl className="grid grid-cols-2 gap-2">
-        <dt>{t('authoring')}</dt>
-        <dd>{quote.authoringCredits}</dd>
-        <dt>{t('inspection')}</dt>
-        <dd>{quote.inspectionCredits}</dd>
-        <dt>{t('rendering')}</dt>
-        <dd>{quote.renderCredits}</dd>
-        <dt>{t('maximum')}</dt>
-        <dd>{quote.maximumCredits}</dd>
-      </dl>
+      <UsageCostNote
+        credits={quote.maximumCredits}
+        remaining={genfeedBalance}
+      />
       <p className="text-muted-foreground">{t('billingHint')}</p>
       {isVisionUnverified ? <p>{t('unverifiedVision')}</p> : null}
       <Label className="flex items-start gap-2 font-normal leading-normal">
         <Checkbox
-          aria-label={t('acknowledge', { maximum: quote.maximumCredits })}
+          aria-label={t('acknowledge')}
           checked={isAcknowledged}
           onCheckedChange={(isChecked) =>
             onAcknowledgedChange(isChecked === true)
           }
         />
-        {t('acknowledge', { maximum: quote.maximumCredits })}
+        {t('acknowledge')}
       </Label>
       <div>
         <Button isDisabled={!isAcknowledged || isBusy} onClick={onConfirm}>

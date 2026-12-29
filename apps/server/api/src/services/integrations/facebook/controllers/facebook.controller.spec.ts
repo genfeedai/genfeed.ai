@@ -6,7 +6,10 @@ import { FacebookController } from '@api/services/integrations/facebook/controll
 import { FacebookService } from '@api/services/integrations/facebook/services/facebook.service';
 import { FacebookInboxService } from '@api/services/integrations/facebook/services/facebook-inbox.service';
 import { FacebookPageConnectionService } from '@api/services/integrations/facebook/services/facebook-page-connection.service';
-import { CredentialPlatform } from '@genfeedai/contracts';
+import {
+  CredentialPlatform,
+  FacebookOAuthVerifyErrorCode,
+} from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
 import { LoggerService } from '@libs/logger/logger.service';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
@@ -15,7 +18,6 @@ import { Test, TestingModule } from '@nestjs/testing';
 
 describe('FacebookController', () => {
   let controller: FacebookController;
-  let facebookService: FacebookService;
 
   const mockUser: User = {
     brandId: testId('brand'),
@@ -24,17 +26,11 @@ describe('FacebookController', () => {
   } as unknown as User;
 
   const mockFacebookService = {
-    createTextPost: vi.fn(),
     exchangeAuthCodeForAccessToken: vi.fn(),
     generateAuthUrl: vi.fn(),
-    getPostAnalytics: vi.fn(),
     getGrantedPermissions: vi.fn(),
-    getUserPages: vi.fn(),
     getUserProfile: vi.fn(),
     listManagedPages: vi.fn().mockResolvedValue([]),
-    schedulePost: vi.fn(),
-    uploadImage: vi.fn(),
-    uploadVideo: vi.fn(),
   };
 
   const mockCredentialsService = {
@@ -49,9 +45,13 @@ describe('FacebookController', () => {
       platform: CredentialPlatform.FACEBOOK,
     }),
     connectAccount: vi.fn(),
+    connectWithoutAccount: vi.fn().mockResolvedValue({ id: 'cred-1' }),
     createPendingForBrand: vi.fn(),
     findConnectedAccounts: vi.fn().mockResolvedValue([]),
+    mergeWarmupSignals: vi.fn(),
     patch: vi.fn().mockResolvedValue({ id: 'cred-1' }),
+    patchAll: vi.fn().mockResolvedValue({ modifiedCount: 1 }),
+    remove: vi.fn(),
     updateExternalProfile: vi.fn().mockResolvedValue({ id: 'cred-1' }),
     findOne: vi.fn().mockResolvedValue(null),
   };
@@ -107,7 +107,6 @@ describe('FacebookController', () => {
       .compile();
 
     controller = module.get<FacebookController>(FacebookController);
-    facebookService = module.get<FacebookService>(FacebookService);
   });
 
   afterEach(() => {
@@ -151,24 +150,14 @@ describe('FacebookController', () => {
           userId: mockUser.userId,
         }),
       );
-      expect(mockCredentialsService.patch).toHaveBeenCalledWith(
+      expect(mockCredentialsService.connectWithoutAccount).toHaveBeenCalledWith(
         'test-object-id',
+        'test-object-id',
+        expect.objectContaining({ id: 'fb-user-1', name: 'Person' }),
         expect.objectContaining({
           grantedScopes: ['ads_management', 'ads_read'],
           grantedScopesCapturedAt: expect.any(Date),
         }),
-      );
-      // A personal Facebook profile has no public @handle through Graph —
-      // only a name and a (private) email. Neither may be persisted as one.
-      expect(mockCredentialsService.updateExternalProfile).toHaveBeenCalledWith(
-        'cred-1',
-        'test-object-id',
-        {
-          avatarUrl: 'https://facebook.example/avatar.jpg',
-          handle: undefined,
-          id: 'fb-user-1',
-          name: 'Person',
-        },
       );
       expect(result).toMatchObject({ data: { type: 'credential' } });
     });
@@ -351,8 +340,10 @@ describe('FacebookController', () => {
 
       expect(verified).toMatchObject({ data: { type: 'credential' } });
 
-      expect(mockCredentialsService.patch).toHaveBeenCalledWith(
+      expect(mockCredentialsService.connectWithoutAccount).toHaveBeenCalledWith(
         'test-object-id',
+        'test-object-id',
+        expect.objectContaining({ id: 'fb-user-1', name: 'Person' }),
         expect.not.objectContaining({
           grantedScopes: expect.anything(),
           grantedScopesCapturedAt: expect.anything(),
@@ -385,8 +376,10 @@ describe('FacebookController', () => {
       });
 
       expect(verified).toMatchObject({ data: { type: 'credential' } });
-      expect(mockCredentialsService.patch).toHaveBeenCalledWith(
+      expect(mockCredentialsService.connectWithoutAccount).toHaveBeenCalledWith(
         'test-object-id',
+        'test-object-id',
+        expect.objectContaining({ id: 'fb-user-1', name: 'Person' }),
         expect.objectContaining({
           grantedScopes: ['ads_management', 'ads_read'],
         }),
@@ -411,6 +404,303 @@ describe('FacebookController', () => {
       await expect(
         controller.verify({} as never, mockUser, { code: 'auth-code' }),
       ).rejects.toBeInstanceOf(HttpException);
+    });
+  });
+
+  describe('verify when Facebook shares no Page', () => {
+    const ADS_SCOPES = ['ads_management', 'ads_read'];
+    const POSTING_SCOPES = ['pages_manage_posts', 'pages_show_list'];
+    const connectedPage = {
+      brandId: 'brand-1',
+      externalAvatar: 'https://cdn.example/page.jpg',
+      externalId: '111',
+      externalName: 'Acme Page',
+      id: 'cred-page',
+      isConnected: true,
+      isDeleted: false,
+      organizationId: 'test-object-id',
+      platform: CredentialPlatform.FACEBOOK,
+      userId: 'user-1',
+    };
+    const pending = {
+      brandId: 'brand-1',
+      id: 'cred-pending',
+      isConnected: false,
+      isDeleted: false,
+      organizationId: 'test-object-id',
+      platform: CredentialPlatform.FACEBOOK,
+      userId: 'user-1',
+    };
+    const reconnectOf = (credentialId: string) => ({
+      ...pending,
+      warmupSignals: {
+        oauthConnectIntent: { reconnectCredentialId: credentialId },
+      },
+    });
+
+    /** Stored rows, so a test reads what is left instead of the calls made. */
+    let rows: Map<string, Record<string, unknown>>;
+
+    function verifyWith(input: {
+      claimed: Record<string, unknown>;
+      /** Null: Facebook did not answer the permission request. */
+      scopes: string[] | null;
+      stored?: Record<string, unknown>[];
+    }) {
+      rows = new Map(
+        [...(input.stored ?? []), input.claimed].map((row) => [
+          String(row.id),
+          { ...row },
+        ]),
+      );
+      mockCredentialsService.claimPendingOAuthCredential.mockResolvedValueOnce(
+        input.claimed,
+      );
+      if (input.scopes) {
+        mockFacebookService.getGrantedPermissions.mockResolvedValue(
+          input.scopes,
+        );
+      } else {
+        mockFacebookService.getGrantedPermissions.mockRejectedValue(
+          new Error('Graph permissions unavailable'),
+        );
+      }
+      return controller.verify({} as never, mockUser, {
+        code: 'auth-code',
+        state: 'opaque-oauth-state',
+      });
+    }
+
+    beforeEach(() => {
+      const write = (id: string, update: Record<string, unknown>) => {
+        const row = { ...rows.get(id), ...update };
+        rows.set(id, row);
+        return row;
+      };
+      mockFacebookService.exchangeAuthCodeForAccessToken.mockResolvedValue({
+        accessToken: 'new-token',
+        expiresIn: 3600,
+      });
+      mockFacebookService.getUserProfile.mockResolvedValue({
+        id: 'fb-user-1',
+        name: 'Person',
+        picture: { data: { url: 'https://facebook.example/person.jpg' } },
+      });
+      mockCredentialsService.findOne.mockImplementation(
+        async (where: Record<string, unknown>) =>
+          [...rows.values()].find((row) =>
+            Object.entries(where).every(([key, value]) => {
+              if (key !== 'warmupSignals') {
+                return (row[key] ?? null) === (value ?? null);
+              }
+              const { equals, path } = value as {
+                equals: string;
+                path: [string];
+              };
+              const signals = row.warmupSignals as
+                | Record<string, unknown>
+                | undefined;
+              return signals?.[path[0]] === equals;
+            }),
+          ) ?? null,
+      );
+      mockCredentialsService.patch.mockImplementation(
+        async (id: string, update: Record<string, unknown>) =>
+          write(id, update),
+      );
+      mockCredentialsService.mergeWarmupSignals.mockImplementation(
+        async (
+          id: string,
+          _organizationId: string,
+          signals: Record<string, unknown>,
+        ) => {
+          write(id, {
+            warmupSignals: {
+              ...(rows.get(id)?.warmupSignals as object | undefined),
+              ...signals,
+            },
+          });
+        },
+      );
+      mockCredentialsService.connectWithoutAccount.mockImplementation(
+        async (
+          id: string,
+          _organizationId: string,
+          person: { id: string; name: string },
+          connection: Record<string, unknown>,
+        ) =>
+          write(id, {
+            ...connection,
+            externalId: null,
+            externalName: person.name,
+            isConnected: true,
+          }),
+      );
+      mockCredentialsService.patchAll.mockImplementation(
+        async (
+          where: Record<string, unknown>,
+          update: Record<string, unknown>,
+        ) => {
+          write(String(where.id), update);
+          return { modifiedCount: 1 };
+        },
+      );
+      mockCredentialsService.remove.mockImplementation(async (id: string) => {
+        rows.delete(id);
+      });
+      mockCredentialsService.updateExternalProfile.mockImplementation(
+        async (
+          id: string,
+          _organizationId: string,
+          profile: { avatarUrl?: string; id: string; name: string },
+        ) =>
+          write(id, {
+            externalAvatar: profile.avatarUrl,
+            externalId: profile.id,
+            externalName: profile.name,
+          }),
+      );
+    });
+
+    afterEach(() => {
+      mockCredentialsService.findOne.mockReset().mockResolvedValue(null);
+      mockCredentialsService.patch
+        .mockReset()
+        .mockResolvedValue({ id: 'cred-1' });
+      mockCredentialsService.connectWithoutAccount
+        .mockReset()
+        .mockResolvedValue({ id: 'cred-1' });
+      mockCredentialsService.mergeWarmupSignals.mockReset();
+      mockCredentialsService.updateExternalProfile.mockReset();
+    });
+
+    it('refuses a new connection that cannot read ads either', async () => {
+      await expect(
+        verifyWith({ claimed: pending, scopes: POSTING_SCOPES }),
+      ).rejects.toMatchObject({
+        response: { code: FacebookOAuthVerifyErrorCode.PAGE_NOT_SHARED },
+      });
+
+      expect(rows.get('cred-pending')).toMatchObject({ isConnected: false });
+      expect(rows.get('cred-pending')?.externalId).toBeUndefined();
+      expect(rows.get('cred-pending')?.accessToken).toBeUndefined();
+    });
+
+    it('keeps a new connection that can read ads, bound to no Page', async () => {
+      await verifyWith({ claimed: pending, scopes: ADS_SCOPES });
+
+      expect(rows.get('cred-pending')).toMatchObject({
+        accessToken: 'new-token',
+        externalId: null,
+        externalName: 'Person',
+        isConnected: true,
+      });
+    });
+
+    it('keeps a new connection for ads when the permissions could not be read', async () => {
+      await verifyWith({ claimed: pending, scopes: null });
+      expect(rows.get('cred-pending')?.isConnected).toBe(true);
+    });
+
+    it('leaves a connected Page untouched when a reconnect shares no Page', async () => {
+      await expect(
+        verifyWith({
+          claimed: reconnectOf('cred-page'),
+          scopes: ADS_SCOPES,
+          stored: [connectedPage],
+        }),
+      ).rejects.toMatchObject({
+        response: {
+          code: FacebookOAuthVerifyErrorCode.PAGE_NOT_SHARED_ON_RECONNECT,
+        },
+      });
+
+      expect(rows.get('cred-page')).toEqual(connectedPage);
+      expect(rows.get('cred-pending')?.isConnected).toBe(false);
+    });
+
+    it('keeps the name, picture and token of a lapsed Page when a reconnect shares no Page', async () => {
+      const lapsedPage = {
+        ...connectedPage,
+        accessToken: 'stored-token',
+        isConnected: false,
+      };
+
+      await expect(
+        verifyWith({ claimed: lapsedPage, scopes: ADS_SCOPES }),
+      ).rejects.toMatchObject({
+        response: {
+          code: FacebookOAuthVerifyErrorCode.PAGE_NOT_SHARED_ON_RECONNECT,
+        },
+      });
+
+      expect(rows.get('cred-page')).toMatchObject(lapsedPage);
+    });
+
+    it.each([
+      { externalId: null, name: 'an ads-only connection' },
+      {
+        externalId: 'fb-user-1',
+        name: 'an older connection saved under the person',
+      },
+    ])('renews $name in place on reconnect', async ({ externalId }) => {
+      await verifyWith({
+        claimed: reconnectOf('cred-ads'),
+        scopes: ADS_SCOPES,
+        stored: [
+          {
+            ...connectedPage,
+            externalId,
+            externalName: 'Person',
+            id: 'cred-ads',
+          },
+        ],
+      });
+
+      expect([...rows.keys()]).toEqual(['cred-ads']);
+      expect(rows.get('cred-ads')).toMatchObject({
+        accessToken: 'new-token',
+        externalId: null,
+        isConnected: true,
+      });
+    });
+
+    it('does not add the same ads login twice when the person tries again', async () => {
+      await verifyWith({ claimed: pending, scopes: ADS_SCOPES });
+      const first = rows.get('cred-pending') ?? {};
+
+      await verifyWith({
+        claimed: { ...pending, id: 'cred-again' },
+        scopes: ADS_SCOPES,
+        // A new display name is still the same person.
+        stored: [{ ...first, externalName: 'Former Name' }],
+      });
+
+      expect([...rows.keys()]).toEqual(['cred-pending']);
+      expect(rows.get('cred-pending')?.externalName).toBe('Person');
+    });
+
+    it('keeps both ads logins of two people with the same name', async () => {
+      await verifyWith({ claimed: pending, scopes: ADS_SCOPES });
+      const first = { ...rows.get('cred-pending'), accessToken: 'first-token' };
+
+      mockFacebookService.getUserProfile.mockResolvedValue({
+        id: 'fb-user-2',
+        name: 'Person',
+      });
+      await verifyWith({
+        claimed: { ...pending, id: 'cred-second' },
+        scopes: ADS_SCOPES,
+        stored: [first],
+      });
+
+      expect(rows.get('cred-pending')).toEqual(first);
+      expect(rows.get('cred-second')).toMatchObject({
+        accessToken: 'new-token',
+        externalId: null,
+        externalName: 'Person',
+        isConnected: true,
+      });
     });
   });
 
@@ -528,155 +818,6 @@ describe('FacebookController', () => {
           pageIds: ['999'],
         }),
       ).rejects.toThrow('not available to this Facebook account');
-    });
-  });
-
-  describe('getUserPages', () => {
-    it('should return user Facebook pages', async () => {
-      const pages = [
-        { accessToken: 'token1', id: 'page1', name: 'Page 1' },
-        { accessToken: 'token2', id: 'page2', name: 'Page 2' },
-      ];
-
-      mockFacebookService.getUserPages.mockResolvedValue(pages);
-
-      const result = await controller.getUserPages(mockUser);
-
-      expect(facebookService.getUserPages).toHaveBeenCalledWith(
-        mockUser.organizationId,
-        mockUser.brandId,
-      );
-      expect(result.pages).toEqual(pages);
-    });
-  });
-
-  describe('createPost', () => {
-    it('should create text post', async () => {
-      const body = {
-        message: 'Test post',
-        pageAccessToken: 'token123',
-        pageId: 'page123',
-      };
-
-      const postId = 'post_123';
-      mockFacebookService.createTextPost.mockResolvedValue(postId);
-
-      const result = await controller.createPost(mockUser, body);
-
-      expect(facebookService.createTextPost).toHaveBeenCalledWith(
-        body.pageId,
-        body.pageAccessToken,
-        body.message,
-      );
-      expect(result.postId).toBe(postId);
-    });
-
-    it('should upload image post', async () => {
-      const body = {
-        mediaType: 'image' as const,
-        mediaUrl: 'https://example.com/image.jpg',
-        message: 'Image post',
-        pageAccessToken: 'token123',
-        pageId: 'page123',
-      };
-
-      const postId = 'post_124';
-      mockFacebookService.uploadImage.mockResolvedValue(postId);
-
-      const result = await controller.createPost(mockUser, body);
-
-      expect(facebookService.uploadImage).toHaveBeenCalledWith(
-        body.pageId,
-        body.pageAccessToken,
-        body.mediaUrl,
-        body.message,
-      );
-      expect(result.postId).toBe(postId);
-    });
-
-    it('should upload video post', async () => {
-      const body = {
-        mediaType: 'video' as const,
-        mediaUrl: 'https://example.com/video.mp4',
-        message: 'Video post',
-        pageAccessToken: 'token123',
-        pageId: 'page123',
-      };
-
-      const postId = 'post_125';
-      mockFacebookService.uploadVideo.mockResolvedValue(postId);
-
-      const result = await controller.createPost(mockUser, body);
-
-      expect(facebookService.uploadVideo).toHaveBeenCalledWith(
-        body.pageId,
-        body.pageAccessToken,
-        body.mediaUrl,
-        body.message,
-        body.message,
-      );
-      expect(result.postId).toBe(postId);
-    });
-  });
-
-  describe('schedulePost', () => {
-    it('should schedule a post', async () => {
-      const body = {
-        message: 'Scheduled post',
-        pageAccessToken: 'token123',
-        pageId: 'page123',
-        scheduledTime: '2024-12-31T12:00:00Z',
-      };
-
-      const postId = 'post_126';
-      mockFacebookService.schedulePost.mockResolvedValue(postId);
-
-      const result = await controller.schedulePost(mockUser, body);
-
-      expect(result.postId).toBe(postId);
-    });
-  });
-
-  describe('getPostAnalytics', () => {
-    it('collects the Video node when mediaType is video', async () => {
-      mockFacebookService.getPostAnalytics.mockResolvedValue({ views: 42 });
-      const result = await controller.getPostAnalytics(
-        mockUser,
-        'video',
-        'page-token',
-        'video',
-      );
-      expect(result).toEqual({ views: 42 });
-      expect(facebookService.getPostAnalytics).toHaveBeenCalledWith(
-        'video',
-        'page-token',
-        undefined,
-        true,
-      );
-    });
-
-    it('should return post analytics', async () => {
-      const id = 'post_123';
-      const accessToken = 'token123';
-      const analytics = {
-        comments: 25,
-        reactions: 100,
-        shares: 50,
-      };
-
-      mockFacebookService.getPostAnalytics.mockResolvedValue(analytics);
-
-      const result = await controller.getPostAnalytics(
-        mockUser,
-        id,
-        accessToken,
-      );
-
-      expect(facebookService.getPostAnalytics).toHaveBeenCalledWith(
-        id,
-        accessToken,
-      );
-      expect(result).toEqual(analytics);
     });
   });
 });

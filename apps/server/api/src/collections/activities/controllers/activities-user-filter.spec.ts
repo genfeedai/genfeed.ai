@@ -2,6 +2,11 @@ import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.
 import { ActivitiesController } from '@api/collections/activities/controllers/activities.controller';
 import { ActivitiesQueryDto } from '@api/collections/activities/dto/activities-query.dto';
 import type { ActivitiesService } from '@api/collections/activities/services/activities.service';
+import {
+  activity,
+  type Row,
+  table,
+} from '@api/collections/activities/utils/activity-feed.fixture';
 import { brandAccessFixture } from '@api/shared/testing/brand-access.fixture';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import type { Request } from 'express';
@@ -20,29 +25,25 @@ vi.mock('@api/helpers/utils/response/response.util', () => ({
   ) => data,
 }));
 
-type ActivityRow = { id: string; organizationId: string; userId: string };
-type ActivityWhere = { organizationId?: string; userId?: string };
-
-const rows: ActivityRow[] = [
-  { id: 'other-user-in-org-2', organizationId: 'org-2', userId: 'user-2' },
-  { id: 'third-user-in-org-2', organizationId: 'org-2', userId: 'user-3' },
-  { id: 'other-user-in-org-1', organizationId: 'org-1', userId: 'user-2' },
-  { id: 'caller-in-org-1', organizationId: 'org-1', userId: 'user-1' },
+const rows = [
+  row('other-user-in-org-2', 'org-2', 'user-2'),
+  row('third-user-in-org-2', 'org-2', 'user-3'),
+  row('other-user-in-org-1', 'org-1', 'user-2'),
+  row('caller-in-org-1', 'org-1', 'user-1'),
 ];
+
+function row(id: string, organizationId: string, userId: string): Row {
+  return { ...activity(id, 'post-published', {}), organizationId, userId };
+}
 
 // Behaves like the activities table for the filters this route can set.
 const activitiesService = {
-  attachDisplayContext: async (docs: ActivityRow[]) => docs,
-  collapsePostActivities: async (docs: ActivityRow[]) => docs,
-  foldGenerationCharges: async (docs: ActivityRow[]) => docs,
-  findAll: async ({ where }: { where: ActivityWhere }) => ({
-    docs: rows.filter(
-      (row) =>
-        (where.organizationId === undefined ||
-          row.organizationId === where.organizationId) &&
-        (where.userId === undefined || row.userId === where.userId),
-    ),
+  attachDisplayContext: async (docs: Row[]) => docs,
+  collapsePostActivities: async (docs: Row[]) => docs,
+  findAll: async ({ where }: { where: Row }) => ({
+    docs: await table(rows).findMany({ where }),
   }),
+  foldGenerationCharges: async (docs: Row[]) => docs,
 };
 
 const controller = new ActivitiesController(
@@ -68,7 +69,7 @@ function listFor(user: AuthenticatedUser, userId: string) {
     {} as Request,
     Object.assign(new ActivitiesQueryDto(), { userId }),
     user,
-  ) as unknown as Promise<{ docs: ActivityRow[] }>;
+  ) as unknown as Promise<{ docs: Row[] }>;
 }
 
 describe('activities user filter', () => {

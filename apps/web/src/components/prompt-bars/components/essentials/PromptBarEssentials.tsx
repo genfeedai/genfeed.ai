@@ -5,6 +5,7 @@ import {
   ButtonVariant,
   IngredientCategory,
 } from '@genfeedai/contracts';
+import { SPEECH_TO_TEXT_PRICE_VALUES } from '@genfeedai/contracts/constants';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import type { PromptBarSuggestionItem } from '@genfeedai/props/prompt-bars/prompt-bar-suggestion-item.props';
 import { Button } from '@ui/primitives/button';
@@ -86,9 +87,7 @@ const PromptBarEssentials = memo(function PromptBarEssentials({
   isAdvancedMode,
   isAdvancedControlsEnabled,
   models,
-  trainings,
   selectedModels,
-  trainingIds,
   normalizedWatchedModels,
   watchedModels,
   watchedModel,
@@ -140,6 +139,7 @@ const PromptBarEssentials = memo(function PromptBarEssentials({
   onDocumentChange,
 }: PromptBarEssentialsProps) {
   const translate = useTranslations('ui.promptBarControls');
+  const submitTranslate = useTranslations('ui.promptBarSubmitSlot');
   const getDefaultLabel = (label: string) =>
     translate('defaultOption', { label });
   const isCollapsible = features.collapsible ?? true;
@@ -239,8 +239,6 @@ const PromptBarEssentials = memo(function PromptBarEssentials({
                   isAdvancedMode={isAdvancedMode}
                   hasModelButton={Boolean(currentConfig.buttons?.model)}
                   models={models}
-                  trainings={trainings}
-                  trainingIds={trainingIds}
                   watchedFormat={watchedFormat}
                   normalizedWatchedModels={normalizedWatchedModels}
                   selectedModels={selectedModels}
@@ -451,7 +449,11 @@ const PromptBarEssentials = memo(function PromptBarEssentials({
                 className="transition-colors duration-300 flex-shrink-0"
                 isPulsing={isRecording}
                 isDisabled={isGenerateBlocked || isProcessing}
-                tooltip={getVoiceTooltip(isRecording, isProcessing)}
+                tooltip={getVoiceTooltip(
+                  isRecording,
+                  isProcessing,
+                  submitTranslate('voiceInput', SPEECH_TO_TEXT_PRICE_VALUES),
+                )}
                 tooltipPosition="top"
                 icon={<Mic className="size-4" />}
               >

@@ -38,6 +38,7 @@ import type {
   ITurboRunItem,
   ITurboRunSummary,
 } from '@genfeedai/contracts/interfaces';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import type { TurboProject, TurboProjectItem } from '@genfeedai/prisma';
 import { toPrismaJson } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -60,10 +61,6 @@ const EXCLUSIVE_LOCK_RETRY_MS = 250;
 
 function reconcileLockKey(projectId: string): string {
   return `turbo-project-reconcile:${projectId}`;
-}
-
-function wait(milliseconds: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 
 const OUTPUT_CATEGORIES = [IngredientCategory.IMAGE, IngredientCategory.VIDEO];
@@ -177,7 +174,7 @@ export class TurboProjectReconcileService {
         }
       }
       if (attempt < EXCLUSIVE_LOCK_ATTEMPTS - 1) {
-        await wait(EXCLUSIVE_LOCK_RETRY_MS);
+        await sleep(EXCLUSIVE_LOCK_RETRY_MS);
       }
     }
     throw new ConflictException(

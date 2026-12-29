@@ -85,6 +85,15 @@ describe('generation harness catalog', () => {
     expect(tool?.parameters.required).not.toContain('brandMode');
   });
 
+  it('says that a clip too long for one model is refused, not shortened', () => {
+    expect(getToolByName('generate')?.description).toContain(
+      'refused, never shortened: plan several clips instead',
+    );
+    expect(getToolByName('prepare_generation')?.description).toContain(
+      'A clip longer than any model makes gets no card',
+    );
+  });
+
   it('tells generate to use a key from get_generation_options', () => {
     const generate = getToolByName('generate');
     const generateFields = generate?.parameters.properties as

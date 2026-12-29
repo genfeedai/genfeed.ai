@@ -9,4 +9,5 @@ export * from '@serializers/attributes/admin/system-notification-overview.attrib
 export * from '@serializers/attributes/admin/user-signup-network.attributes';
 export * from '@serializers/attributes/admin/waitlist-entry.attributes';
 export * from '@serializers/attributes/admin/warmup-account.attributes';
+export * from '@serializers/attributes/admin/x-mention-account-options.attributes';
 export * from './credit-hold-report.attributes';

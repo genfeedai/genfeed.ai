@@ -336,6 +336,142 @@ describe('McpApprovalsService', () => {
     });
   });
 
+  describe('createPending for a YouTube target', () => {
+    const credential = { findMany: vi.fn() };
+    let withCredentials: McpApprovalsService;
+    const youtubeRelease = {
+      releases: [
+        { targets: [{ credentialId: 'cred-x', platform: 'twitter' }] },
+        { targets: [{ credentialId: 'cred-yt', platform: 'youtube' }] },
+      ],
+    };
+
+    beforeEach(() => {
+      mcpApproval.findFirst.mockResolvedValue(null);
+      mcpApproval.create.mockResolvedValue({ id: 'approval-yt' });
+      credential.findMany.mockResolvedValue([]);
+      withCredentials = new McpApprovalsService(
+        asPrismaService({ credential, mcpApproval }),
+        mockLogger as LoggerService,
+        mockNotificationsPublisher as ActivityRecorderService,
+        brandAccess as unknown as BrandAccessService,
+      );
+    });
+
+    it.each([ActionOrigin.MCP, ActionOrigin.API])(
+      'refuses a %s caller before any approval exists',
+      async (origin) => {
+        await expect(
+          runWithActionOrigin({ origin }, () =>
+            withCredentials.createPending(
+              'org-1',
+              'user-1',
+              'schedule_release',
+              youtubeRelease,
+            ),
+          ),
+        ).rejects.toMatchObject({
+          response: { code: 'youtube_app_only' },
+        });
+        expect(mcpApproval.create).not.toHaveBeenCalled();
+      },
+    );
+
+    it('refuses bulk generation that names YouTube', async () => {
+      await expect(
+        runWithActionOrigin({ origin: ActionOrigin.MCP }, () =>
+          withCredentials.createPending(
+            'org-1',
+            'user-1',
+            'generate_monthly_content',
+            { platforms: ['instagram', 'youtube'] },
+          ),
+        ),
+      ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+      expect(mcpApproval.create).not.toHaveBeenCalled();
+    });
+
+    it('refuses a target named only by a YouTube credential', async () => {
+      credential.findMany.mockResolvedValue([{ id: 'cred-yt' }]);
+
+      await expect(
+        runWithActionOrigin({ origin: ActionOrigin.MCP }, () =>
+          withCredentials.createPending('org-1', 'user-1', 'schedule_release', {
+            release: { targets: [{ credentialId: 'cred-yt' }] },
+          }),
+        ),
+      ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+      expect(credential.findMany.mock.calls[0]?.[0]?.where).toMatchObject({
+        id: { in: ['cred-yt'] },
+        organizationId: 'org-1',
+        platform: 'YOUTUBE',
+      });
+      expect(mcpApproval.create).not.toHaveBeenCalled();
+    });
+
+    it('still opens an approval for an outside caller with no YouTube target', async () => {
+      const result = await runWithActionOrigin(
+        { origin: ActionOrigin.MCP },
+        () =>
+          withCredentials.createPending('org-1', 'user-1', 'schedule_release', {
+            releases: [youtubeRelease.releases[0]],
+          }),
+      );
+
+      expect(result).toEqual({ id: 'approval-yt' });
+    });
+
+    it('opens a YouTube approval for a member in the app', async () => {
+      const result = await runWithActionOrigin(
+        { origin: ActionOrigin.UI },
+        () =>
+          withCredentials.createPending(
+            'org-1',
+            'user-1',
+            'schedule_release',
+            youtubeRelease,
+          ),
+      );
+
+      expect(result).toEqual({ id: 'approval-yt' });
+    });
+
+    describe.each(['approve', 'decline'] as const)('%s', (decision) => {
+      const resolveFor = (origin: ActionOrigin) => {
+        mcpApproval.findFirst.mockResolvedValue({
+          arguments: { release: { targets: [{ credentialId: 'cred-yt' }] } },
+          id: 'approval-yt',
+          status: 'PENDING',
+          toolName: 'create_scheduled_release',
+        });
+        mcpApproval.updateMany.mockResolvedValue({ count: 1 });
+        credential.findMany.mockResolvedValue([{ id: 'cred-yt' }]);
+        return runWithActionOrigin({ origin }, () =>
+          withCredentials.resolve('approval-yt', 'org-1', decision),
+        );
+      };
+      const decided = () =>
+        mcpApproval.updateMany.mock.calls.filter(
+          ([args]) => args.where.id === 'approval-yt',
+        );
+
+      it.each([ActionOrigin.MCP, ActionOrigin.API])(
+        'is refused to a %s caller and leaves the request pending',
+        async (origin) => {
+          await expect(resolveFor(origin)).rejects.toMatchObject({
+            response: { code: 'youtube_app_only' },
+          });
+          expect(decided()).toEqual([]);
+        },
+      );
+
+      it('stays open to a member in the app', async () => {
+        await resolveFor(ActionOrigin.UI);
+        expect(decided()).toHaveLength(1);
+      });
+    });
+  });
+
   describe('createPending', () => {
     it('creates a PENDING approval row and records the approval request activity', async () => {
       const fakeApproval = {
@@ -986,24 +1122,137 @@ describe('McpApprovalsService', () => {
     });
   });
 
-  describe('findByOrganization', () => {
-    it('pages in SQL with organizationId + isDeleted filter and desc ordering', async () => {
-      mcpApproval.findMany.mockResolvedValue([{ id: 'a-1' }]);
-      mcpApproval.count.mockResolvedValue(45);
-      const where = { organizationId: 'org-1', isDeleted: false };
+  describe('reading approvals', () => {
+    const rows = [
+      { id: 'mine', status: 'PENDING', userId: 'canonical-user' },
+      { id: 'mine-done', status: 'APPROVED', userId: 'canonical-user' },
+      { id: 'theirs', status: 'PENDING', userId: 'colleague' },
+    ];
+    type ApprovalWhere = { id?: string; status?: string; userId?: string };
+    type MemberWhere = {
+      isActive: boolean;
+      isDeleted: boolean;
+      organizationId: string;
+      role: { is: { key: { in: string[] } } };
+      userId: string;
+    };
+    const matching = ({ id, status, userId }: ApprovalWhere) =>
+      rows.filter(
+        (row) =>
+          (id === undefined || row.id === id) &&
+          (status === undefined || row.status === status) &&
+          (userId === undefined || row.userId === userId),
+      );
+    const page = { limit: 20, page: 1 };
+    let role: string;
+    let reader: McpApprovalsService;
 
-      const result = await service.findByOrganization('org-1', {
+    beforeEach(() => {
+      role = 'creator';
+      mcpApproval.findMany.mockImplementation(async ({ where }) =>
+        matching(where),
+      );
+      mcpApproval.findFirst.mockImplementation(
+        async ({ where }) => matching(where)[0] ?? null,
+      );
+      mcpApproval.count.mockImplementation(
+        async ({ where }) => matching(where).length,
+      );
+      reader = new McpApprovalsService(
+        asPrismaService({
+          mcpApproval,
+          member: {
+            findFirst: async ({ where }: { where: MemberWhere }) =>
+              where.userId === 'canonical-user' &&
+              where.organizationId === 'org-1' &&
+              where.isActive &&
+              !where.isDeleted &&
+              where.role.is.key.in.includes(role)
+                ? { id: 'member-1' }
+                : null,
+          },
+        }),
+        mockLogger as LoggerService,
+        mockNotificationsPublisher as ActivityRecorderService,
+      );
+    });
+
+    const list = async (user: AuthenticatedUser, status?: 'PENDING') => {
+      const { docs, totalDocs } = await reader.findPageReadable('org-1', user, {
+        ...page,
+        ...(status ? { status } : {}),
+      });
+      return { ids: docs.map(({ id }) => id), totalDocs };
+    };
+
+    it.each(['creator', 'user', 'analytics', 'support'])(
+      'shows a member with the %s role only the requests they made',
+      async (memberRole) => {
+        role = memberRole;
+
+        expect(await list(actor)).toEqual({
+          ids: ['mine', 'mine-done'],
+          totalDocs: 2,
+        });
+        expect(await list(actor, 'PENDING')).toEqual({
+          ids: ['mine'],
+          totalDocs: 1,
+        });
+        expect(await reader.findReadable('mine', 'org-1', actor)).toMatchObject(
+          { id: 'mine' },
+        );
+        await expect(
+          reader.findReadable('theirs', 'org-1', actor),
+        ).rejects.toThrow(NotFoundException);
+      },
+    );
+
+    it.each(['owner', 'admin'])(
+      'shows an %s, and their API key, every request',
+      async (memberRole) => {
+        role = memberRole;
+
+        for (const user of [actor, { ...actor, isApiKey: true }]) {
+          expect((await list(user)).ids).toEqual([
+            'mine',
+            'mine-done',
+            'theirs',
+          ]);
+          expect(
+            await reader.findReadable('theirs', 'org-1', user),
+          ).toMatchObject({ id: 'theirs' });
+        }
+      },
+    );
+
+    it("shows an owner's key held to certain brands only its owner's requests", async () => {
+      role = 'owner';
+
+      expect(
+        (await list({ ...actor, allowedBrandIds: ['brand-1'], isApiKey: true }))
+          .ids,
+      ).toEqual(['mine', 'mine-done']);
+    });
+
+    it('shows a platform administrator every request', async () => {
+      expect((await list({ ...actor, isSuperAdmin: true })).totalDocs).toBe(3);
+    });
+
+    it('pages in SQL, newest first', async () => {
+      mcpApproval.count.mockResolvedValue(45);
+
+      const result = await reader.findPageReadable('org-1', actor, {
         limit: 20,
         page: 3,
       });
 
-      expect(mcpApproval.findMany).toHaveBeenCalledWith({
-        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-        skip: 40,
-        take: 20,
-        where,
-      });
-      expect(mcpApproval.count).toHaveBeenCalledWith({ where });
+      expect(mcpApproval.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+          skip: 40,
+          take: 20,
+        }),
+      );
       expect(result).toMatchObject({
         hasNextPage: false,
         hasPrevPage: true,
@@ -1012,27 +1261,6 @@ describe('McpApprovalsService', () => {
         totalDocs: 45,
         totalPages: 3,
       });
-    });
-
-    it('includes status filter in the page and the total when provided', async () => {
-      mcpApproval.findMany.mockResolvedValue([]);
-      mcpApproval.count.mockResolvedValue(0);
-      const where = {
-        organizationId: 'org-1',
-        isDeleted: false,
-        status: 'PENDING',
-      };
-
-      await service.findByOrganization('org-1', {
-        limit: 10,
-        page: 1,
-        status: 'PENDING' as never,
-      });
-
-      expect(mcpApproval.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where }),
-      );
-      expect(mcpApproval.count).toHaveBeenCalledWith({ where });
     });
   });
   it.each([0, 1])(

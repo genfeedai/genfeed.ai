@@ -8,7 +8,7 @@ import PromptBarComposer from '@ui/prompt-bars/components/shell/PromptBarCompose
 import PromptBarSendButton from '@ui/prompt-bars/components/toolbar/PromptBarSendButton';
 import PromptBarToolbar from '@ui/prompt-bars/components/toolbar/PromptBarToolbar';
 import PromptEditor from '@ui/prompt-editor/PromptEditor';
-import { Mail, Save, Sparkles } from 'lucide-react';
+import { Mail, Pencil, Save } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { MessagesReplyComposerProps } from '@/features/messages/props/messages-reply-composer.props';
 
@@ -65,7 +65,7 @@ export default function MessagesReplyComposer({
           leading={
             <Button
               ariaLabel={translate('actions.draftReply')}
-              icon={<Sparkles className="size-4" />}
+              icon={<Pencil className="size-4" />}
               isDisabled={isBusy}
               isLoading={busyAction === 'suggested-reply'}
               onClick={onSuggestedReply}

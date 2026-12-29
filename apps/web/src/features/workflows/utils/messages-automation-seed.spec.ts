@@ -60,6 +60,15 @@ describe('buildMessagesAutomationSeed', () => {
     ]);
   });
 
+  it('leaves Auto-send off on YouTube, where a member approves each reply', () => {
+    const seed = buildMessagesAutomationSeed(messagesParams());
+    const reply = seed?.nodes.find((node) => node.id === seed.edges[0]?.target);
+
+    expect(reply?.data).toMatchObject({
+      parameters: { isAutoSendEnabled: false, platform: 'youtube' },
+    });
+  });
+
   it('wires handles the editor accepts as connections', () => {
     const seed = buildMessagesAutomationSeed(messagesParams());
     if (!seed) {

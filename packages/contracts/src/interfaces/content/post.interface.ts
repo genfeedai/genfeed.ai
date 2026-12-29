@@ -74,6 +74,8 @@ export interface IPost extends IBaseEntity {
   targetSettings?: Record<string, unknown> | null;
   visibility?: PostVisibility;
   scheduledDate?: string | null;
+  lastAttemptAt?: string | null;
+  nextScheduledDate?: string | null;
   timezone?: string | null;
   uploadedAt: string;
   publicationDate: string;
@@ -116,6 +118,10 @@ export interface IPost extends IBaseEntity {
   order?: number;
   isShareToFeedSelected?: boolean;
   isHiddenFromProfile?: boolean;
+  /** When its network was found to no longer have the post. */
+  removedFromPlatformAt?: string | null;
+  /** Failed analytics collections in a row; see `needsLiveCheck`. */
+  analyticsFailureCount?: number;
   /** Null follows the organization's link tracking setting. */
   isLinkTrackingEnabled?: boolean | null;
   platformUrl?: string | null;

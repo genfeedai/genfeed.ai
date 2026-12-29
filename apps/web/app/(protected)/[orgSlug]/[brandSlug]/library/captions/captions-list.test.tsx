@@ -184,7 +184,7 @@ describe('CaptionsList', () => {
     renderList(client);
 
     expect(screen.getByText('srt')).toBeInTheDocument();
-    expect(screen.getByText('1 captions')).toBeVisible();
+    expect(screen.getByText('1 caption')).toBeVisible();
   });
 
   it('never shows another organization the captions cached for this one', async () => {

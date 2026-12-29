@@ -14,8 +14,17 @@ import type { Mock } from 'vitest';
 
 const makeUpdate = (text?: string, chatId = '12345', fromId = '99') => ({
   message: {
-    chat: { id: chatId },
+    chat: { id: chatId, type: 'private' },
     from: { id: fromId },
+    text,
+  },
+  update_id: 1,
+});
+
+const makeGroupUpdate = (text: string, type = 'supergroup') => ({
+  message: {
+    chat: { id: -100123, title: 'Acme Team', type },
+    from: { id: 99 },
     text,
   },
   update_id: 1,
@@ -34,6 +43,7 @@ describe('TelegramBotAdapter', () => {
     configService = {
       get: vi.fn((key: string) => {
         if (key === 'TELEGRAM_BOT_TOKEN') return BOT_TOKEN;
+        if (key === 'TELEGRAM_BOT_USERNAME') return '@Genfeed_Bot';
         if (key === 'TELEGRAM_WEBHOOK_SECRET') return WEBHOOK_SECRET;
         return undefined;
       }),
@@ -113,6 +123,55 @@ describe('TelegramBotAdapter', () => {
     });
   });
 
+  describe('in a group', () => {
+    it.each(['/status', '/status@genfeed_bot', '/link@GENFEED_BOT'])(
+      'answers its own command %s',
+      (text) => {
+        expect(adapter.getInteractionType(makeGroupUpdate(text))).toBe(
+          BotInteractionType.APPLICATION_COMMAND,
+        );
+      },
+    );
+
+    it.each(['/ban', '/start', '/start hello', '/status@other_bot', 'hello'])(
+      'stays silent on %s',
+      (text) => {
+        expect(adapter.getInteractionType(makeGroupUpdate(text))).toBeNull();
+      },
+    );
+  });
+
+  describe('parseGroupStart', () => {
+    it.each(['group', 'supergroup'])('reads the code sent in a %s', (type) => {
+      for (const text of ['/start Abc_123', '/start@Genfeed_Bot Abc_123']) {
+        expect(adapter.parseGroupStart(makeGroupUpdate(text, type))).toEqual({
+          chatId: '-100123',
+          code: 'Abc_123',
+          senderId: '99',
+          title: 'Acme Team',
+          username: undefined,
+        });
+      }
+    });
+
+    it.each([
+      ['another bot', makeGroupUpdate('/start@other_bot Abc_123')],
+      ['no code', makeGroupUpdate('/start')],
+      ['another command', makeGroupUpdate('/link Abc_123')],
+      ['plain text', makeGroupUpdate('start Abc_123')],
+      ['a private chat', makeUpdate('/start Abc_123')],
+      [
+        'an edited message',
+        {
+          edited_message: makeGroupUpdate('/start Abc_123').message,
+          update_id: 1,
+        },
+      ],
+    ])('ignores %s', (_case, update) => {
+      expect(adapter.parseGroupStart(update)).toBeNull();
+    });
+  });
+
   describe('parseMessage', () => {
     it('parses /status command', () => {
       const msg = adapter.parseMessage(makeUpdate('/status'));
@@ -134,6 +193,54 @@ describe('TelegramBotAdapter', () => {
       );
       expect(msg?.command).toBe(BotCommandType.PROMPT_VIDEO);
       expect(msg?.prompt).toBe('a sunset over mountains');
+    });
+
+    it('reads the code a t.me link sends with /start', () => {
+      const msg = adapter.parseMessage(makeUpdate('/start abc123'));
+      expect(msg).toMatchObject({
+        command: BotCommandType.LINK,
+        isSharedChat: false,
+        linkCode: 'abc123',
+      });
+    });
+
+    it('treats a bare /start and /link as a request to connect', () => {
+      for (const text of ['/start', '/link']) {
+        const msg = adapter.parseMessage(makeUpdate(text));
+        expect(msg?.command).toBe(BotCommandType.LINK);
+        expect(msg?.linkCode).toBeUndefined();
+      }
+    });
+
+    it('names the sender by username, else by their shown name', () => {
+      const from = { first_name: 'Ada', id: '99', last_name: 'Lovelace' };
+      const update = (sender: object) => ({
+        message: {
+          chat: { id: '1', type: 'private' },
+          from: sender,
+          text: '/link',
+        },
+      });
+      expect(
+        adapter.parseMessage(update({ ...from, username: 'ada' }))
+          ?.platformUserLabel,
+      ).toBe('@ada');
+      expect(adapter.parseMessage(update(from))?.platformUserLabel).toBe(
+        'Ada Lovelace',
+      );
+    });
+
+    it('marks every chat that is not private as shared', () => {
+      for (const type of ['group', 'supergroup', 'channel', undefined]) {
+        const msg = adapter.parseMessage({
+          message: {
+            chat: { id: '1', type },
+            from: { id: '2' },
+            text: '/link@genfeed_bot',
+          },
+        });
+        expect(msg?.isSharedChat).toBe(true);
+      }
     });
 
     it('returns null for unknown command', () => {
@@ -188,6 +295,34 @@ describe('TelegramBotAdapter', () => {
         expect.objectContaining({ chat_id: '12345', text: 'Hello!' }),
         expect.any(Object),
       );
+    });
+
+    it('sends names with underscores as plain text', async () => {
+      await adapter.sendFollowupMessage('', '12345', 'Brand: my_brand');
+      // Telegram refuses a Markdown message whose entity never closes.
+      expect(httpService.post.mock.calls[0]?.[1]).toEqual({
+        chat_id: '12345',
+        text: 'Brand: my_brand',
+      });
+    });
+
+    it('shows a link as a button', async () => {
+      await adapter.sendFollowupMessage('', '12345', 'Connect', {
+        label: 'Open',
+        url: 'https://app.example.com/oauth/chat?code=abc',
+      });
+      expect(httpService.post.mock.calls[0]?.[1]).toMatchObject({
+        reply_markup: {
+          inline_keyboard: [
+            [
+              {
+                text: 'Open',
+                url: 'https://app.example.com/oauth/chat?code=abc',
+              },
+            ],
+          ],
+        },
+      });
     });
 
     it('throws when bot token is not configured', async () => {

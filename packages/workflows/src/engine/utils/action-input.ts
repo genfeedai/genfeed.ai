@@ -1,4 +1,5 @@
 import { readRecord } from '@genfeedai/contracts/constants/type-guards.constant';
+
 /**
  * Builds the exact JSON object delivered to a Genfeed action implementation.
  * Persisted engine metadata is removed before payload, node config, and edge
@@ -25,5 +26,28 @@ export function buildActionExecutionInput(
 
   return Object.fromEntries(
     Object.entries(input).filter(([, value]) => value !== undefined),
+  );
+}
+
+/**
+ * One edge into a list input arrives as a bare value, because the engine only
+ * builds a list from the second edge on. A list the action declares therefore
+ * wraps a single value, so an optional second image can be left out.
+ */
+export function wrapSingleListInputs(
+  inputs: ReadonlyMap<string, unknown>,
+  inputSchema: Readonly<Record<string, unknown>>,
+): Map<string, unknown> {
+  const properties = readRecord(inputSchema.properties);
+  return new Map(
+    [...inputs].map(([handle, value]) => [
+      handle,
+      value !== undefined &&
+      value !== null &&
+      !Array.isArray(value) &&
+      readRecord(properties[handle]).type === 'array'
+        ? [value]
+        : value,
+    ]),
   );
 }

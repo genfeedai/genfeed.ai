@@ -2,7 +2,8 @@
 #
 # Reports the per-route first-load JavaScript delta of a pull request as a
 # sticky comment, so a static import of a heavy library onto a hot route is
-# visible in review instead of in field vitals a week later.
+# visible in review instead of in field vitals a week later. A pull request that
+# moves no route gets no comment, because every new comment emails the watchers.
 #
 # Advisory by design: `continue-on-error` keeps a bundler quirk or a missing
 # baseline from blocking a pull request. The number is the signal, not a gate.
@@ -233,7 +234,8 @@ jobs:
           script: |
             const fs = require('node:fs');
             const marker = `<!-- bundle-size:${process.env.BUNDLE_APP} -->`;
-            const body = `${marker}\n${fs.readFileSync('.bundle-size/report.md', 'utf8')}`;
+            const report = fs.readFileSync('.bundle-size/report.md', 'utf8');
+            const body = `${marker}\n${report}`;
 
             // Paginate: a single page stops at 100 comments, and once the
             // marker falls past it every later run posts a duplicate report
@@ -254,6 +256,13 @@ jobs:
                 owner: context.repo.owner,
                 repo: context.repo.repo,
               });
+              return;
+            }
+
+            // An earlier report is still corrected above; a new comment that
+            // only says nothing changed is noise.
+            if (report.includes('<!-- bundle-size:unchanged -->')) {
+              core.info('No route moved; not posting a comment.');
               return;
             }
 

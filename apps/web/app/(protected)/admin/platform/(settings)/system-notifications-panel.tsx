@@ -12,7 +12,7 @@ import { AdminSystemNotificationsService } from '@services/admin/system-notifica
 import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { NotificationsService } from '@services/core/notifications.service';
 import { useQueryClient } from '@tanstack/react-query';
-import ListRow from '@ui/lists/list-row/ListRow';
+import { ListRow } from '@ui/lists/list-row/ListRow';
 import { Alert, AlertDescription } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
@@ -42,6 +42,7 @@ import PlatformSettingsGroup from './platform-settings-group';
 
 const EVENTS = [
   'user.created',
+  'user.deletion_requested',
   'subscription.created',
   'subscription.updated',
   'subscription.canceled',
@@ -63,7 +64,7 @@ const EMPTY: ISystemNotificationDestinationInput = {
   provider: 'discord',
   address: '',
   isEnabled: true,
-  eventTypes: ['user.created'],
+  eventTypes: ['user.created', 'user.deletion_requested'],
 };
 
 export default function SystemNotificationsPanel() {

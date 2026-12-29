@@ -55,6 +55,11 @@ export class AgentApiService extends AgentBaseApiService {
   unarchiveThread = threadsApi.unarchiveThread.bind(null, this);
   getThread = threadsApi.getThread.bind(null, this);
   getMasterThread = threadsApi.getMasterThread.bind(null, this);
+  stopLocalTurn = threadsApi.stopLocalTurn.bind(null, this);
+  getThreadComputer = threadsApi.getThreadComputer.bind(null, this);
+  sendRemoteMessage = threadsApi.sendRemoteMessage.bind(null, this);
+  answerPermissionRequest = threadsApi.answerPermissionRequest.bind(null, this);
+  getRemoteMessage = threadsApi.getRemoteMessage.bind(null, this);
   getThreadSnapshot = threadsApi.getThreadSnapshot.bind(null, this);
   updateThread = threadsApi.updateThread.bind(null, this);
   updateThreadContext = threadsApi.updateThreadContext.bind(null, this);
@@ -127,6 +132,7 @@ export class AgentApiService extends AgentBaseApiService {
     this,
   );
   getTurboRun = workflowsApi.getTurboRun.bind(null, this);
+  decideTurboRunItem = workflowsApi.decideTurboRunItem.bind(null, this);
 
   // Review inbox
   resolveReviewInboxItem = reviewInboxApi.resolveReviewInboxItem.bind(

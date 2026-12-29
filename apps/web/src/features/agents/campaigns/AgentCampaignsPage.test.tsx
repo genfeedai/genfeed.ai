@@ -107,9 +107,9 @@ vi.mock('next/navigation', () => ({
 }));
 
 vi.mock('@ui/navigation/pagination/auto-pagination/AutoPagination', () => ({
-  default: ({ totals }: AutoPaginationProps) => (
+  default: ({ totalLabel, totals }: AutoPaginationProps) => (
     <nav aria-label="pagination">
-      {totals?.totalDocs} programs / {totals?.totalPages} pages
+      {totals?.totalDocs} {totalLabel} / {totals?.totalPages} pages
     </nav>
   ),
 }));
@@ -252,8 +252,8 @@ describe('AgentCampaignsPage', () => {
 
     const statsStrip = screen.getByTestId('campaign-stats-strip');
     expect(statsStrip).toBeInTheDocument();
-    expect(screen.getByText('Total Credits Used')).toBeInTheDocument();
-    expect(screen.getByText('Credits Allocated')).toBeInTheDocument();
+    expect(within(statsStrip).getByText('Budget used')).toBeInTheDocument();
+    expect(statsStrip).not.toHaveTextContent(/credits/i);
     expect(screen.getByText('Next Orchestration')).toBeInTheDocument();
   });
 
@@ -306,7 +306,7 @@ describe('AgentCampaignsPage', () => {
     expect(screen.queryByRole('button', { name: /^(List|Grid)$/ })).toBeNull();
   });
 
-  it('shows one fact line with credits, agents and no empty placeholders', () => {
+  it('shows one fact line with agents, a budget bar and no empty placeholders', () => {
     render(<AgentCampaignsPage />);
 
     const all = screen.getByTestId('campaign-all');
@@ -315,11 +315,12 @@ describe('AgentCampaignsPage', () => {
       .find((row) => row.textContent?.includes('Spring Launch'));
 
     expect(springRow).toBeDefined();
-    expect(springRow).toHaveTextContent('320 / 1,000 credits · 2 agents');
+    expect(springRow).toHaveTextContent('2 agents');
+    expect(springRow).not.toHaveTextContent(/credits/i);
     expect(springRow).not.toHaveTextContent('—');
     expect(
       within(springRow as HTMLElement).getByRole('progressbar', {
-        name: '32% of credits used',
+        name: '32% of budget used',
       }),
     ).toBeInTheDocument();
   });
@@ -361,9 +362,7 @@ describe('AgentCampaignsPage', () => {
     const springRow = within(screen.getByTestId('campaign-all'))
       .getAllByTestId('campaign-row')
       .find((row) => row.textContent?.includes('Spring Launch'));
-    expect(springRow).toHaveTextContent(
-      '320 / 1,000 credits · 2 agents · Last run 2h ago',
-    );
+    expect(springRow).toHaveTextContent('2 agents Last run 2h ago');
     expect(
       within(screen.getByTestId('campaign-stats-strip')).getByText('in 3h'),
     ).toBeInTheDocument();
@@ -520,5 +519,20 @@ describe('AgentCampaignsPage', () => {
     expect(
       screen.getByRole('navigation', { name: 'pagination' }),
     ).toHaveTextContent('61 programs / 5 pages');
+  });
+
+  it('counts a single program in the singular', () => {
+    mockUseAgentCampaigns.mockReturnValue({
+      campaigns: mockCampaigns.slice(0, 1),
+      pageTotals: { totalDocs: 1, totalPages: 1 },
+      error: null,
+      isLoading: false,
+      refresh: vi.fn(),
+    });
+    render(<AgentCampaignsPage />);
+
+    expect(
+      screen.getByRole('navigation', { name: 'pagination' }),
+    ).toHaveTextContent('1 program / 1 pages');
   });
 });

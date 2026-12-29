@@ -1,5 +1,5 @@
-import type { ThemePreference } from '../../constants';
 import type { NativeHostProviderIdValue } from '../../constants/native-host.constant';
+import type { ThemePreference } from '../../constants/theme.constant';
 /** Which outlier badges the extension shows: every score, 3x and up, or 10x and up. */
 export type ExtensionOutlierMinTier = 'all' | 'outlier' | 'breakout';
 

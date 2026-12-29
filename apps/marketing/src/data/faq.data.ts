@@ -139,7 +139,7 @@ export const FAQ_CATEGORIES: Omit<FAQCategory, 'icon'>[] = [
       },
       {
         answer:
-          'Genfeed supports multi-platform publishing to YouTube, TikTok, Instagram, X (Twitter), LinkedIn, and more. Connect your accounts in Genfeed, then review and schedule posts for supported channels.',
+          'Genfeed supports multi-platform publishing to YouTube, TikTok, Instagram, X (Twitter), LinkedIn, and more. Connect your accounts in Genfeed, then review and schedule posts for supported channels. YouTube is available only in the Genfeed app.',
         question: 'What platforms can I publish to?',
       },
     ],

@@ -1,22 +1,36 @@
+import { AgentCreditLimitError } from '@api/collections/agent-strategies/services/agent-strategy-spend-limits.util';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { type WorkflowExecutionDocument } from '@api/collections/workflow-executions/schemas/workflow-execution.schema';
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
-import { type WorkflowVisualNode } from '@api/collections/workflows/schemas/workflow.schema';
+import { withoutHiddenYoutubeRunData } from '@api/collections/workflow-executions/utils/hidden-youtube-run.util';
+import { type WorkflowDocument } from '@api/collections/workflows/schemas/workflow.schema';
 import { WorkflowExecutorService } from '@api/collections/workflows/services/workflow-executor.service';
+import { WorkflowGenerationAdmissionPlanService } from '@api/collections/workflows/services/workflow-generation-admission-plan.service';
 import { WorkflowsService } from '@api/collections/workflows/services/workflows.service';
+import {
+  resolveWorkflowCreditCosts,
+  resolveWorkflowStepPricing,
+} from '@api/collections/workflows/utils/workflow-credit-estimate.util';
+import { hasStoredWorkflowGenerationBrandSource } from '@api/collections/workflows/utils/workflow-generation-actor-admission.util';
+import type {
+  WorkflowCreditEstimateInput,
+  WorkflowStepCredits,
+  WorkflowStepPricing,
+} from '@api/collections/workflows/workflow-credit-estimate.interface';
+import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { HandleErrors } from '@api/helpers/decorators/error-handler.decorator';
 import { WorkflowExecutionStatus } from '@genfeedai/contracts';
-import type { CreditEstimate } from '@genfeedai/workflows/engine';
-import {
-  calculateCreditEstimate,
-  DEFAULT_CREDIT_COSTS,
+import type {
+  CreditEstimate,
+  ExecutableNode,
 } from '@genfeedai/workflows/engine';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import {
   isAvatarClaimAbort,
   isWorkflowExecutionResumable,
+  isWorkflowFundingClosed,
 } from './workflow-claim-reconciliation.util';
 
 /**
@@ -33,6 +47,8 @@ export class WorkflowRunControlService {
     private readonly workflowExecutionsService: WorkflowExecutionsService,
     @Optional()
     private readonly creditsUtilsService?: CreditsUtilsService,
+    @Optional()
+    private readonly workflowAdmissionPlan?: WorkflowGenerationAdmissionPlanService,
   ) {}
 
   /**
@@ -133,19 +149,29 @@ export class WorkflowRunControlService {
     }
 
     if (!isWorkflowExecutionResumable(failedRun)) {
-      throw new BadRequestException('No failed node ID recorded');
+      throw new BadRequestException(
+        isWorkflowFundingClosed(failedRun)
+          ? 'This run cannot be resumed because its credits were settled when it failed. Start a new run instead.'
+          : 'No failed node ID recorded',
+      );
     }
 
-    const result = await this.workflowExecutorService.continueExistingExecution(
-      runId,
-      {
+    const result = await this.workflowExecutorService
+      .continueExistingExecution(runId, {
         data: failedRun.inputValues ?? {},
         organizationId,
         platform: 'manual',
         type: 'resume',
         userId,
-      },
-    );
+      })
+      .catch((error: unknown) => {
+        if (!(error instanceof AgentCreditLimitError)) throw error;
+        throw new BusinessLogicException(
+          error.message,
+          { isHeldByActiveRuns: error.isHeldByActiveRuns, limit: error.limit },
+          'AGENT_CREDIT_LIMIT_REACHED',
+        );
+      });
 
     return {
       message: isAvatarClaimAbort(failedRun)
@@ -163,46 +189,150 @@ export class WorkflowRunControlService {
    */
   @HandleErrors('validate credits', 'workflows')
   async validateCredits(
-    workflowId: string,
-    organizationId: string,
-    nodeIds?: string[],
+    input: WorkflowCreditEstimateInput,
   ): Promise<CreditEstimate> {
+    const { nodeIds = [], organizationId, runId, workflowId } = input;
     const workflow = await this.workflowsService.findOne({
       id: workflowId,
-      organizationId: organizationId,
+      organizationId,
     });
 
     if (!workflow) {
       throw new NotFoundException('Workflow');
     }
 
-    // Get real organization credit balance
+    const savedRun = runId
+      ? await this.workflowExecutionsService.findOne({
+          id: runId,
+          organizationId,
+          workflowId,
+        })
+      : null;
+    if (runId && !savedRun) {
+      throw new NotFoundException('Execution run', runId);
+    }
+
     const availableCredits = this.creditsUtilsService
       ? await this.creditsUtilsService.getOrganizationCreditsBalance(
           organizationId,
         )
       : 0;
 
-    // Filter nodes if specific IDs provided
-    let nodes: WorkflowVisualNode[] = workflow.nodes || [];
-    if (nodeIds && nodeIds.length > 0) {
-      nodes = nodes.filter((n) => nodeIds.includes(n.id));
-    }
-
-    // Convert to executable nodes format
-    const executableNodes = nodes.map((n) => ({
-      config: n.data?.config || {},
-      id: n.id,
-      inputs: [] as string[],
-      label: n.data?.label || n.type,
-      type: n.type,
+    const allNodes: ExecutableNode[] = (workflow.nodes || []).map((node) => ({
+      config: node.data?.config || {},
+      id: node.id,
+      inputs: [],
+      label: node.data?.label || node.type,
+      type: node.type,
+    }));
+    // A partial run executes the chosen steps only.
+    const nodes = allNodes.filter(
+      ({ id }) => nodeIds.length === 0 || nodeIds.includes(id),
+    );
+    const creditCosts = resolveWorkflowCreditCosts(workflow.metadata);
+    const steps = nodes.map((node) => ({
+      nodeId: node.id,
+      ...resolveWorkflowStepPricing(node, creditCosts),
     }));
 
-    return calculateCreditEstimate(
-      executableNodes,
-      availableCredits,
-      DEFAULT_CREDIT_COSTS,
+    // One step without a known price already makes the total unknown.
+    const quotedCredits =
+      steps.some(({ pricing }) => pricing === 'quoted') &&
+      steps.every(({ pricing }) => pricing !== null)
+        ? await this.quoteStepCredits(
+            workflow,
+            input,
+            input.inputValues ?? savedRun?.inputValues ?? {},
+          )
+        : null;
+
+    const resolveCredits = (
+      nodeId: string,
+      pricing: WorkflowStepPricing['pricing'],
+    ): WorkflowStepCredits => {
+      if (pricing !== 'quoted') {
+        return pricing;
+      }
+      const credits = quotedCredits?.steps.get(nodeId);
+      // A media step that the quote leaves out does not run, so it is free.
+      return credits === undefined && quotedCredits ? 0 : (credits ?? null);
+    };
+    const breakdown = steps.map(({ nodeId, nodeType, pricing }) => ({
+      credits: resolveCredits(nodeId, pricing),
+      nodeId,
+      nodeType,
+    }));
+    const totalCredits = breakdown.reduce<WorkflowStepCredits>(
+      (total, { credits }) =>
+        total === null || credits === null ? null : total + credits,
+      0,
     );
+
+    return {
+      availableCredits,
+      breakdown,
+      ...(quotedCredits?.hasUsage && totalCredits !== null
+        ? { estimatedCredits: totalCredits }
+        : {}),
+      hasInsufficientCredits:
+        totalCredits !== null && totalCredits > availableCredits,
+      totalCredits,
+    };
+  }
+
+  /** Credits per media step from the funding quote, or `null` if it cannot be quoted. */
+  private async quoteStepCredits(
+    workflow: WorkflowDocument,
+    input: WorkflowCreditEstimateInput,
+    inputValues: Record<string, unknown>,
+  ): Promise<{
+    steps: Map<string, WorkflowStepCredits>;
+    hasUsage: boolean;
+  } | null> {
+    const { actorScopes, actorUserId, apiKeyId, nodeIds = [] } = input;
+    if (
+      !this.workflowAdmissionPlan ||
+      !workflow.versionId ||
+      hasStoredWorkflowGenerationBrandSource(workflow.brandId, {
+        nodes: workflow.nodes,
+      }) === false
+    ) {
+      return null;
+    }
+
+    try {
+      const { breakdown } = await this.workflowAdmissionPlan.quoteRun({
+        actorUserId,
+        ...(apiKeyId ? { actorScopes: actorScopes ?? [], apiKeyId } : {}),
+        organizationId: input.organizationId,
+        selection:
+          nodeIds.length > 0
+            ? {
+                mode: 'partial',
+                requestedNodeIds: nodeIds,
+                respectLocks: false,
+              }
+            : { mode: 'full', respectLocks: false },
+        trigger: { data: inputValues, platform: 'manual', type: 'manual' },
+        workflowId: input.workflowId,
+        workflowVersionId: workflow.versionId,
+      });
+      return {
+        steps: new Map(
+          breakdown.map(({ credits, nodeId }) => [nodeId, credits]),
+        ),
+        hasUsage: breakdown.some((step) => step.estimatedCredits !== undefined),
+      };
+    } catch (error: unknown) {
+      // The workflow is not ready to run yet, for example without a prompt.
+      if (
+        error instanceof BusinessLogicException ||
+        error instanceof BadRequestException
+      ) {
+        return null;
+      }
+      throw error;
+    }
   }
 
   /**
@@ -214,15 +344,16 @@ export class WorkflowRunControlService {
     runId: string,
     organizationId: string,
   ): Promise<Record<string, unknown>> {
-    const execution = await this.workflowExecutionsService.findOne({
+    const stored = await this.workflowExecutionsService.findOne({
       id: runId,
       organizationId: organizationId,
       workflowId: workflowId,
     });
 
-    if (!execution) {
+    if (!stored) {
       throw new NotFoundException('Execution run', runId);
     }
+    const execution = withoutHiddenYoutubeRunData(stored);
 
     return {
       completedAt: execution.completedAt,

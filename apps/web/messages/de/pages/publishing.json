@@ -31,7 +31,7 @@
     "compareEngagements": "Interaktionen",
     "compareObjective": "Ziel",
     "compareViews": "Aufrufe",
-    "compareNeedTwo": "Fügen Sie im ids-Parameter mindestens zwei Kampagnen-IDs zum Vergleichen hinzu.",
+    "compareNeedTwo": "Wählen Sie mindestens zwei Kampagnen zum Vergleichen aus",
     "complete": "Abschließen",
     "completeFailed": "Diese Kampagne konnte nicht abgeschlossen werden.",
     "completeMessage": "Künftige Auslieferungen der Kampagne werden gestoppt. Bereits veröffentlichte Beiträge bleiben online. Analysen werden weiter aktualisiert.",
@@ -262,6 +262,7 @@
     "queueTitle": "Nächste 24 Stunden"
   },
   "release": {
+    "openScheduledPost": "Geplanten Beitrag öffnen",
     "actions": {
       "openDraft": "Entwurf öffnen",
       "openDraftOnPlatform": "Entwurf auf {platform} öffnen",
@@ -483,31 +484,9 @@
       "workflow": "Workflow",
       "workflowRun": "Workflow-Lauf"
     },
-    "preview": {
-      "empty": "Für diesen Entwurf ist keine Vorschau verfügbar.",
-      "aria": "Beitragsvorschau",
-      "context": "Kontext",
-      "openPost": "Beitrag öffnen"
-    },
-    "approvalQueue": {
-      "title": "Genehmigungswarteschlange"
-    },
     "inbox": {
-      "needsYou": "Sie sind gefragt",
-      "ariaLabel": "Ausstehende Genehmigungen",
-      "totalLabel": "Genehmigungen",
-      "noPreview": "Keine Vorschau",
-      "previewImage": "Vorschau des Mediums, das diese Anfrage verwenden würde",
-      "previewVideo": "Vorschau des Videos, das diese Anfrage verwenden würde",
       "loadFailed": "Workflow- und MCP-Genehmigungen konnten nicht geladen werden",
       "highlightMissing": "Diese Anfrage wurde bereits bearbeitet oder ist für Sie nicht sichtbar.",
-      "columns": {
-        "brand": "Marke",
-        "request": "Was passieren wird",
-        "preview": "Vorschau",
-        "cost": "Kosten",
-        "requested": "Angefragt"
-      },
       "sources": {
         "agent": "Agent",
         "workflow": "Workflow",
@@ -516,8 +495,6 @@
       "emptyFilteredTitle": "Nichts aus diesen Quellen",
       "emptyFilteredDescription": "Keine Anfrage aus den ausgewählten Quellen erfordert eine Entscheidung. Versuchen Sie Alle Quellen.",
       "organizationWide": "Alle Marken",
-      "credits": "{count, plural, one {# Credit} other {# Credits}}",
-      "costUnknown": "Kein Preis angegeben",
       "requestedBy": "Von {name}",
       "notResolvable": "Nur ein Admin kann dies entscheiden",
       "approve": "Genehmigen",
@@ -529,10 +506,11 @@
       "selected": "ausgewählt",
       "selectAll": "Alle {count} auswählen",
       "clearSelection": "Zurücksetzen",
-      "bulkApproveTitle": "{count, plural, one {# Anfrage genehmigen?} other {# Anfragen genehmigen?}}",
-      "bulkRejectTitle": "{count, plural, one {# Anfrage ablehnen?} other {# Anfragen ablehnen?}}",
-      "bulkApproveMessage": "{credits, plural, =0 {Diese Anfragen werden wie gewünscht ausgeführt, sobald ihr Client oder Workflow das nächste Mal fortfährt.} other {Diese Anfragen werden wie gewünscht ausgeführt. Sie verbrauchen insgesamt schätzungsweise # Credits.}}",
-      "bulkRejectMessage": "{count, plural, one {Diese Anfrage wird abgelehnt und nicht ausgeführt.} other {Diese Anfragen werden abgelehnt und nicht ausgeführt.}}",
+      "bulkApproveTitle": "{count, plural, one {# Inhalt freigeben?} other {# Inhalte freigeben?}}",
+      "bulkRejectTitle": "{count, plural, one {# Inhalt ablehnen?} other {# Inhalte ablehnen?}}",
+      "bulkApproveMessage": "Entwürfe werden freigegeben und Anfragen wie gewünscht ausgeführt.",
+      "bulkApproveUsageMessage": "Entwürfe werden freigegeben; Anfragen werden wie gewünscht ausgeführt und zählen zu Ihrer Nutzung.",
+      "bulkRejectMessage": "{count, plural, one {Dieser Inhalt wird abgelehnt.} other {Diese Inhalte werden abgelehnt.}} Eine abgelehnte Anfrage wird nicht ausgeführt.",
       "bulkApproved": "{count, plural, one {# Anfrage genehmigt} other {# Anfragen genehmigt}}",
       "bulkRejected": "{count, plural, one {# Anfrage abgelehnt} other {# Anfragen abgelehnt}}",
       "bulkPartial": "{count} entschieden, {failed} konnten nicht gespeichert werden",
@@ -545,7 +523,8 @@
       "questionAnswered": "Antwort gesendet. Der Agent macht weiter.",
       "questionAnswerFailed": "Diese Antwort konnte nicht gesendet werden.",
       "questionNotAnswerable": "Sie können diese Frage sehen. Nur der Thread-Inhaber oder ein Mitwirkender kann antworten.",
-      "questionMultiSelect": "Diese Frage nimmt mehrere Antworten an. Öffnen Sie den Thread, um zu antworten."
+      "questionMultiSelect": "Diese Frage nimmt mehrere Antworten an. Öffnen Sie den Thread, um zu antworten.",
+      "previewMedia": "Was diese Anfrage veröffentlichen würde"
     },
     "assignment": {
       "unavailable": "Mitglied nicht verfügbar",
@@ -557,40 +536,40 @@
       "placeholder": "Teammitglied auswählen"
     },
     "decision": {
-      "approveDraft": "Genehmigen und Entwurf öffnen",
-      "approveSchedule": "Genehmigen und planen",
       "alreadyApproved": "Dieses Element wurde bereits genehmigt.",
       "changesRequested": "Für dieses Element wurden Änderungen angefordert.",
       "alreadyRejected": "Dieses Element wurde abgelehnt.",
       "notActionable": "Dieses Element kann derzeit nicht bearbeitet werden.",
-      "removeSelection": "Aus der Sammelauswahl entfernen",
-      "addSelection": "Zur Sammelauswahl hinzufügen",
-      "title": "Entscheidung",
-      "description": "Genehmigen Sie diesen Beitrag, fordern Sie Änderungen an oder lehnen Sie ihn ab.",
       "requestChanges": "Änderungen anfordern",
       "reject": "Ablehnen",
-      "placeholder": "Hinweise zur Überarbeitung oder Ablehnungsgrund",
-      "notes": "Prüfnotizen",
-      "approve": "Genehmigen"
+      "approve": "Genehmigen",
+      "why": "Warum?",
+      "cancel": "Abbrechen",
+      "refuseNote": "Was stimmt nicht?",
+      "changesNote": "Was soll geändert werden?",
+      "sendChanges": "Senden",
+      "reasons": {
+        "off_voice": "Nicht meine Stimme",
+        "weak_idea": "Schwache Idee",
+        "wrong_facts": "Falsche Fakten",
+        "weak_visual": "Schlechtes Bild",
+        "other": "Etwas anderes"
+      }
     },
     "detail": {
       "noCaption": "Für dieses Element wurde noch keine Beschriftung generiert.",
       "preview": "Vorschau",
-      "noMedia": "Noch keine Medien in diesem Entwurf",
       "prompt": "Prompt",
       "assignee": "Zuständig",
       "title": "Details",
       "savedNotes": "Gespeicherte Notizen",
-      "failure": "Fehler",
       "created": "Erstellt",
       "scheduled": "Geplant",
       "postDraft": "Beitragsentwurf",
       "state": "Prüfstatus",
       "notScheduled": "Nicht geplant",
       "draftLinked": "Entwurf verknüpft",
-      "noDraftLinked": "Kein Entwurf verknüpft",
-      "emptyTitle": "Wählen Sie eine Zeile oder sprechen Sie mit dem Agent",
-      "emptyDescription": "Klicken Sie in der Tabelle auf einen Beitrag, um dessen Prüfkontext hier zu laden. Ohne Auswahl können Sie die Warteschlange über Unterhaltung sortieren."
+      "noDraftLinked": "Kein Entwurf verknüpft"
     },
     "approval": {
       "title": "Veröffentlichungsfreigabe",
@@ -641,11 +620,7 @@
     },
     "titles": {
       "draftPost": "Beitragsentwurf",
-      "reviewItem": "Prüfelement",
       "untitledPost": "Beitrag ohne Titel"
-    },
-    "selection": {
-      "selected": "ausgewählt"
     },
     "history": {
       "title": "Prüfverlauf",
@@ -657,20 +632,6 @@
         "unset": "Nicht geprüft"
       },
       "avatarAlt": "Profilbild von {name}"
-    },
-    "table": {
-      "openContext": "Im Kontext öffnen",
-      "openPost": "Beitragsdetails öffnen",
-      "openPublished": "Veröffentlichte URL öffnen",
-      "deselect": "Element abwählen",
-      "select": "Element auswählen",
-      "media": "Medien",
-      "post": "Beitrag",
-      "platform": "Plattform",
-      "status": "Status",
-      "schedule": "Zeitplan",
-      "emptyDescription": "Versuchen Sie Alle Status oder wählen Sie einen anderen Batch.",
-      "emptyTitle": "Kein Element passt zu diesen Filtern"
     },
     "outcome": {
       "title": "Veröffentlichungsergebnis",
@@ -688,10 +649,10 @@
       "notLinked": "Nicht verknüpft",
       "notPublished": "Nicht veröffentlicht",
       "noAttempts": "Keine Versuche erfasst",
-      "notSynced": "Nicht synchronisiert"
+      "notSynced": "Nicht synchronisiert",
+      "openPublished": "Veröffentlichte URL öffnen"
     },
     "queue": {
-      "draftsTitle": "Batch-Entwürfe",
       "batchOption": "{id} · {count} Elemente",
       "batchOptionWithStatus": "{id} · {count} Elemente · {status}",
       "batchStatus": {
@@ -703,19 +664,24 @@
         "CANCELLED": "abgebrochen"
       },
       "discardBatch": "Batch verwerfen",
-      "learningSignals": "Geschrieben mit {approvals, plural, one {# genehmigten Entwurf} other {# genehmigten Entwürfen}} aus früheren Prüfungen.",
+      "learningSignals": "Geschrieben mit {approvals, plural, =0 {} one {# genehmigten Entwurf} other {# genehmigten Entwürfen}}{refusals, plural, =0 {} other {{approvals, plural, =0 {} other { und }}}}{refusals, plural, =0 {} one {# Ablehnung} other {# Ablehnungen}} aus früheren Prüfungen.",
       "loadFailed": "Die Prüfwarteschlange konnte nicht geladen werden",
-      "emptyTitle": "Keine Prüfung ausstehend",
-      "emptyDescription": "Generierte Batches erscheinen hier, sobald Entwürfe zur Prüfung bereit sind.",
-      "batchLoadFailed": "Der ausgewählte Batch konnte nicht geladen werden",
-      "batchLoadDescription": "Die Batch-Liste wurde geladen, aber die Details des ausgewählten Batches konnten nicht abgerufen werden. Wählen Sie einen anderen Batch oder aktualisieren Sie.",
-      "noDetails": "Keine Batch-Details verfügbar",
-      "noDetailsDescription": "Wählen Sie einen anderen Batch oder laden Sie die Warteschlange neu.",
+      "emptyTitle": "Alles erledigt",
+      "emptyDescription": "Neue Entwürfe und Anfragen erscheinen hier, sobald sie ein Ja oder Nein brauchen.",
       "invalidResponse": "Die Antwort der Prüf-Batches war ungültig oder konnte nicht geladen werden. Laden Sie die Seite neu und prüfen Sie die Batches-API.",
       "batchLabel": "Batch",
       "search": "Prüfwarteschlange durchsuchen",
       "emptySearchTitle": "Nichts in der Warteschlange passt zu Ihrer Suche",
-      "emptySearchDescription": "Versuchen Sie ein anderes Wort oder löschen Sie die Suche, um alles zu sehen, was auf Prüfung wartet."
+      "emptySearchDescription": "Versuchen Sie ein anderes Wort oder löschen Sie die Suche, um alles zu sehen, was auf Prüfung wartet.",
+      "previous": "Zurück",
+      "next": "Weiter",
+      "view": "Ansicht",
+      "viewOne": "Einzeln",
+      "viewAll": "Alle",
+      "position": "{position} von {total}",
+      "allBatches": "Alle Stapel",
+      "showAllStatuses": "Alle Status anzeigen",
+      "selectPiece": "{title} auswählen"
     },
     "filters": {
       "label": "Status",
@@ -732,7 +698,6 @@
       "rewrite": "Umschreiben",
       "emptyCaption": "(leer)",
       "selectedPlaceholder": "Bitten Sie den Agent, diesen Beitrag zu bereinigen oder darüber zu entscheiden…",
-      "placeholder": "Fragen Sie zur Inhaltsprüfung…",
       "approvePrompt": "Genehmige und plane dieses Prüfelement ({id}): „{title}“.",
       "changesPrompt": "Fordere Änderungen für das Prüfelement {id} („{title}“) an. Schlage eine schärfere Beschriftung vor und sag, was zu korrigieren ist.",
       "rejectPrompt": "Lehne das Prüfelement {id} („{title}“) ab und erkläre, warum es nicht erscheinen sollte.",
@@ -751,6 +716,36 @@
       "awaiting": "Wartet auf Analysen",
       "underperforming": "Unterdurchschnittlich",
       "winning": "Erfolgreich"
+    },
+    "formats": {
+      "article": "Artikel",
+      "carousel": "Karussell",
+      "image": "Bild",
+      "newsletter": "Newsletter",
+      "post": "Beitrag",
+      "reel": "Reel",
+      "story": "Story",
+      "video": "Video"
+    },
+    "discard": {
+      "title": "Stapel verwerfen",
+      "message": "Fertige Entwürfe werden abgelehnt und unfertige Elemente abgebrochen. Frühere Entscheidungen bleiben unverändert. Das lässt sich nicht rückgängig machen.",
+      "done": "Stapel verworfen",
+      "partial": "Fertige Entwürfe wurden verworfen, aber unfertige Elemente konnten nicht abgebrochen werden. Verwerfen Sie den Stapel erneut, um abzuschließen.",
+      "failed": "Der Stapel konnte nicht verworfen werden"
+    },
+    "late": {
+      "badge": "Verspätet",
+      "newDate": "Die geplante Zeit ist vorbei. Wann soll der Beitrag raus?",
+      "bulkSkipped": "{count, plural, one {# verspäteter Beitrag braucht ein neues Datum. Öffnen Sie ihn, um es zu wählen.} other {# verspätete Beiträge brauchen ein neues Datum. Öffnen Sie jeden, um es zu wählen.}}"
+    },
+    "undo": {
+      "undo": "Rückgängig",
+      "openPiece": "Öffnen",
+      "approvedFor": "Genehmigt für {date}.",
+      "approve": "{count, plural, one {Genehmigt.} other {# Beiträge genehmigt.}}",
+      "reject": "{count, plural, one {Abgelehnt.} other {# Beiträge abgelehnt.}}",
+      "request_changes": "Änderungen angefordert."
     }
   },
   "newsletter": {
@@ -793,7 +788,7 @@
       "ofLimit": "{count} von {limit}"
     },
     "subscribers": {
-      "title": "Newsletter",
+      "title": "Abonnenten",
       "search": "Abonnenten suchen",
       "import": "CSV importieren",
       "export": "Als CSV exportieren",
@@ -852,8 +847,7 @@
       "fileTooLarge": "Diese Datei ist größer als 5 MB.",
       "importFailed": "Der Import wurde nicht abgeschlossen. Prüfen Sie die Datei und versuchen Sie es erneut.",
       "consentImport": "Alle Personen in dieser Datei haben zugestimmt, diesen Newsletter zu erhalten.",
-      "importConfirm": "{count, plural, one {# Abonnent} other {# Abonnenten}} importieren",
-      "settings": "Einstellungen"
+      "importConfirm": "{count, plural, one {# Abonnent} other {# Abonnenten}} importieren"
     },
     "analytics": {
       "title": "Newsletter",

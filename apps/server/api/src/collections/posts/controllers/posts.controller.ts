@@ -1,6 +1,11 @@
+import {
+  assertPlatformAvailable,
+  hiddenYoutubePostFilters,
+} from '@api/action-origin/youtube-app-only.policy';
 import { POST_LIST_INCLUDE } from '@api/collections/posts/constants/post-list-include.constant';
 import { orderedPostIngredientLinks } from '@api/collections/posts/services/post-ingredient-links.util';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
+import { UnclaimedAgentAccess } from '@api/helpers/guards/api-key/unclaimed-agent-access.decorator';
 /**
  * PostsController - CRUD operations for posts
  * Handles: POST /, GET /, GET /:postId, PATCH /:postId, DELETE /:postId
@@ -36,6 +41,7 @@ import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decora
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { BrandScopeQueryDto } from '@api/helpers/dto/brand-scope-query.dto';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
+import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import {
   API_KEY_POST_READ_SCOPES,
   assertApiKeyPublishingScope,
@@ -107,6 +113,7 @@ export class PostsController extends BaseCRUDController<
   }
 
   @Post()
+  @UnclaimedAgentAccess()
   @RequiredScopes(
     ApiKeyScope.POSTS_DRAFT,
     ApiKeyScope.POSTS_SCHEDULE,
@@ -256,14 +263,23 @@ export class PostsController extends BaseCRUDController<
       }
     }
 
+    // A brand-restricted API key lists only its own brands' posts (#9130).
+    if (!matchFilter.brandId) {
+      Object.assign(matchFilter, brandRestrictionWhere(user));
+    }
+
     if (query.source) matchFilter.source = query.source;
 
     if (query.platform) {
+      // An outside caller asking for YouTube by name is refused, not shown an empty list.
+      assertPlatformAvailable(query.platform);
       matchFilter.platform = query.platform;
     }
 
     const executionState = query.executionState;
-    const axisFilters: Record<string, unknown>[] = [];
+    // Leave YouTube out for an outside caller; a post with no platform stays in
+    // unless its channel is on YouTube.
+    const axisFilters: Record<string, unknown>[] = hiddenYoutubePostFilters();
     // A provider draft reads `published` but is not a live post, so it is
     // listed as a draft and never counted as posted.
     if (executionState) {
@@ -278,6 +294,13 @@ export class PostsController extends BaseCRUDController<
 
     if (query.visibility) {
       axisFilters.push(postVisibilityReadFilter(query.visibility));
+    }
+    if (query.reviewState === 'pending') {
+      // Matches isPostAwaitingReview. Unset decisions are persisted as null.
+      axisFilters.push({
+        reviewDecision: null,
+        OR: [{ reviewItemId: { not: '' } }, { reviewTurboRunId: { not: '' } }],
+      });
     }
     if (axisFilters.length > 0) {
       matchFilter.AND = axisFilters;
@@ -303,11 +326,12 @@ export class PostsController extends BaseCRUDController<
   }
 
   @Get()
+  @UnclaimedAgentAccess()
   @RequiredScopes(...API_KEY_POST_READ_SCOPES)
   // No @RolesDecorator here: the posts list backs normal-user surfaces (e.g. the
   // brand calendar). `buildFindAllQuery` already scopes results to the caller via
-  // `buildOwnershipFilter` (own/org posts) or, for superadmins passing explicit
-  // org/brand params, `buildAdminFilter`. The class-level RolesGuard still
+  // `buildOwnershipFilter` (the current organization's posts) or, for superadmins
+  // passing explicit org/brand params, `buildAdminFilter`. The class-level RolesGuard still
   // enforces org membership. The prior `@RolesDecorator('superadmin')` was a
   // carried-over migration artifact that 403'd every non-superadmin (#1223).
   @LogMethod({ logEnd: false, logError: true, logStart: true })
@@ -338,6 +362,7 @@ export class PostsController extends BaseCRUDController<
   }
 
   @Get(':postId')
+  @UnclaimedAgentAccess()
   @RequiredScopes(...API_KEY_POST_READ_SCOPES)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findOne(
@@ -394,6 +419,7 @@ export class PostsController extends BaseCRUDController<
     }
 
     const post = result.docs[0];
+    assertPlatformAvailable(post.platform);
 
     // Check organization access
     if (post.organizationId.toString() !== tenant.organizationId.toString()) {

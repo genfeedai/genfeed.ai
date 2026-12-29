@@ -8,7 +8,6 @@ import WorkflowLibraryPage from './WorkflowLibraryPage';
 
 const mocks = vi.hoisted(() => ({
   clearSelection: vi.fn(),
-  cloudSync: true as unknown,
   handleDelete: vi.fn(),
   handleDisableSelected: vi.fn(),
   handleDuplicate: vi.fn(),
@@ -18,7 +17,6 @@ const mocks = vi.hoisted(() => ({
   favorites: [] as Array<{ id: string }>,
   mostUsed: [] as Array<{ id: string; executionCount: number }>,
   favoriteError: false,
-  isDesktopShell: false,
   isLoading: false as boolean,
   isSystemWorkflow: false,
   loadWorkflows: vi.fn(),
@@ -27,15 +25,6 @@ const mocks = vi.hoisted(() => ({
   toggleSelected: vi.fn(),
   workflows: [] as WorkflowSummary[],
 }));
-
-vi.mock('@genfeedai/config/deployment', async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import('@genfeedai/config/deployment')>();
-  return {
-    ...actual,
-    isDesktopClient: () => mocks.isDesktopShell,
-  };
-});
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
@@ -317,8 +306,20 @@ vi.mock('@/features/workflows/utils/status-helpers', () => ({
     lifecycle === 'published' || lifecycle === 'archived',
 }));
 
+vi.mock('./AddWorkflowDialog', () => ({
+  default: ({ isOpen }: { isOpen: boolean }) =>
+    isOpen ? <div role="dialog">Add workflow</div> : null,
+}));
+
 vi.mock('./EmptyWorkflowState', () => ({
-  default: () => <div>Empty workflows</div>,
+  default: ({ onCreate }: { onCreate: () => void }) => (
+    <div>
+      Empty workflows
+      <button type="button" onClick={onCreate}>
+        Create Workflow
+      </button>
+    </div>
+  ),
 }));
 
 vi.mock('./useWorkflowLibraryPage', () => ({
@@ -334,14 +335,11 @@ vi.mock('./useWorkflowLibraryPage', () => ({
     clearSelection: mocks.clearSelection,
     pagination: { limit: 15, page: 1, pages: 1, total: 1 },
     setPage: vi.fn(),
-    isCapable: true,
-    isConnected: true,
     isLoading: mocks.isLoading,
     loadWorkflows: mocks.loadWorkflows,
     searchInput: '',
     setSearchInput: vi.fn(),
     workflows: mocks.workflows.map((workflow) => ({
-      cloudSync: mocks.cloudSync,
       ...workflow,
     })),
   }),
@@ -355,8 +353,6 @@ describe('WorkflowLibraryPage card semantics', () => {
     mocks.mostUsed = [];
     mocks.favoriteError = false;
     mocks.isSystemWorkflow = false;
-    mocks.isDesktopShell = false;
-    mocks.cloudSync = true;
     mocks.selectedIds = new Set();
     mocks.isLoading = false;
     mocks.workflows = [
@@ -407,7 +403,7 @@ describe('WorkflowLibraryPage card semantics', () => {
     expect(screen.getAllByTestId('section-topbar')).toHaveLength(1);
     const toolbar = screen.getByTestId('section-topbar');
     const search = screen.getByPlaceholderText('Search workflows');
-    const newWorkflow = screen.getAllByRole('link', {
+    const newWorkflow = screen.getAllByRole('button', {
       name: 'New Workflow',
     })[0];
 
@@ -585,39 +581,11 @@ describe('WorkflowLibraryPage card semantics', () => {
     expect(mocks.clearSelection).toHaveBeenCalledOnce();
   });
 
-  it('does not label hosted SaaS workflows as local or synced', () => {
-    mocks.cloudSync = null;
-    render(<WorkflowLibraryPage />);
-
-    expect(screen.queryByText('local')).not.toBeInTheDocument();
-    expect(screen.queryByText('synced')).not.toBeInTheDocument();
-  });
-
-  it('uses semantic status tokens for cloud and system workflow badges', () => {
-    mocks.isDesktopShell = true;
-    const { unmount } = render(<WorkflowLibraryPage />);
-
-    expect(screen.getByText('synced')).toHaveClass(
-      'bg-success/10',
-      'text-success',
-    );
-
-    unmount();
+  it('uses the semantic status token for the system workflow badge', () => {
     mocks.isSystemWorkflow = true;
     render(<WorkflowLibraryPage />);
 
     expect(screen.getByText('System')).toHaveClass('bg-info/10', 'text-info');
-  });
-
-  it('labels unsynced desktop workflows as local', () => {
-    mocks.isDesktopShell = true;
-    mocks.cloudSync = null;
-    render(<WorkflowLibraryPage />);
-
-    expect(screen.getByText('local')).toHaveClass(
-      'bg-tertiary',
-      'text-muted-foreground',
-    );
   });
 
   it('labels published lifecycle and keeps the pause switch off the cramped header', () => {
@@ -651,10 +619,12 @@ describe('WorkflowLibraryPage card semantics', () => {
 
     const topbar = screen.getByTestId('section-topbar');
     const search = screen.getByPlaceholderText('Search workflows');
-    const createLinks = screen.getAllByRole('link', { name: 'New Workflow' });
+    const createButtons = screen.getAllByRole('button', {
+      name: 'New Workflow',
+    });
 
     expect(topbar).toContainElement(search);
-    expect(createLinks.some((link) => topbar.contains(link))).toBe(true);
+    expect(createButtons.some((button) => topbar.contains(button))).toBe(true);
     expect(topbar).toContainElement(
       screen.getByRole('link', { name: 'Templates' }),
     );
@@ -670,8 +640,23 @@ describe('WorkflowLibraryPage card semantics', () => {
 
     expect(screen.getByPlaceholderText('Search workflows')).toBeInTheDocument();
     expect(
-      screen.queryByRole('link', { name: 'New Workflow' }),
+      screen.queryByRole('button', { name: 'New Workflow' }),
     ).not.toBeInTheDocument();
     expect(screen.getByText('Empty workflows')).toBeInTheDocument();
+  });
+
+  it('opens the Add workflow dialog from the toolbar and the empty state', () => {
+    const { unmount } = render(<WorkflowLibraryPage />);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: 'New Workflow' })[0]);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    unmount();
+
+    mocks.isLoading = false;
+    mocks.workflows = [];
+    render(<WorkflowLibraryPage />);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Create Workflow' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 });

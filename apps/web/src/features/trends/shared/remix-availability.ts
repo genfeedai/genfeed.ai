@@ -20,11 +20,7 @@ export interface RemixAvailability {
   isRemixUnavailable: boolean;
 }
 
-/**
- * Single source of truth for whether a trend-content item can be remixed, and
- * through which surface. Ported out of `TrendContentCard` so the Discovery
- * Desk's item adapters and row actions make the identical decision.
- */
+// Desk adapters and row actions share the same platform and reference rules.
 export function getTrendRemixAvailability(
   platform: string,
   hasDurableSourceReference: boolean,

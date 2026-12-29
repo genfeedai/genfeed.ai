@@ -14,6 +14,16 @@ export interface AppLayoutProps {
    * picking an app closes the drawer.
    */
   railComponent?: ReactNode | null;
+  /**
+   * Shown at the top of the open desktop menu (the organization and brand
+   * switchers). The top bar shows them instead when the menu is closed.
+   */
+  sidebarHeader?: ReactNode;
+  /**
+   * Lays the menu, the page and the side panel out as full-height columns with
+   * one shared header row. On by default when there is a rail.
+   */
+  hasShellChrome?: boolean;
   topbarComponent?: ComponentType<TopbarProps> | null;
   providers?: ReactNode;
   /** Menu items for SidebarNavigationProvider (breadcrumbs, nested nav) */
@@ -29,10 +39,10 @@ export interface AppLayoutProps {
   /** Enables geometry and landmarks scoped to the conversation workspace. */
   isWorkspaceShell?: boolean;
   /**
-   * Full-viewport app surfaces (agent conversation): lock the shell to the
-   * viewport so the shell banner and page share one height budget. Without
-   * this, a `min-h-[100vh-…]` page under the credits banner overflows and
-   * creates a document scrollbar on top of the thread scroller.
+   * Pages that scroll inside themselves (every page in the workspace shell):
+   * lock the frame to the viewport so the banner, the page header and the page
+   * share one height budget. Without this, they add up to more than the screen
+   * on phones and the document scrolls as well as the page.
    */
   lockViewportHeight?: boolean;
 }

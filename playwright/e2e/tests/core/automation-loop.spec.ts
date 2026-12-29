@@ -74,9 +74,18 @@ test.describe('Core Automation Loop', () => {
       'href',
       `${WORKFLOWS_ROUTE}/${workflow.id}`,
     );
+    await automationPage
+      .getByRole('button', { name: 'New Workflow' })
+      .first()
+      .click();
+    const addWorkflow = automationPage.getByRole('dialog', {
+      name: 'New workflow',
+    });
     await expect(
-      automationPage.getByRole('link', { name: 'New Workflow' }).first(),
+      addWorkflow.getByRole('link', { name: 'Start from scratch' }),
     ).toHaveAttribute('href', /\/automation\/workflows\/new$/);
+    await automationPage.keyboard.press('Escape');
+    await expect(addWorkflow).toBeHidden();
     await expect(
       automationPage.getByRole('link', { name: 'Templates' }).first(),
     ).toBeVisible();
@@ -153,7 +162,7 @@ test.describe('Core Automation Loop', () => {
 
     await workflowPage.gotoExecutions();
 
-    await expect(automationPage).toHaveURL(/\/automation\/runs(?:\/)?$/);
+    await expect(automationPage).toHaveURL(/\/automation\/runs\?view=runs$/);
     await workflowPage.assertExecutionListVisible();
     await expect(automationPage.getByText('Completed').first()).toBeVisible();
     await expect(automationPage.getByText('Failed').first()).toBeVisible();

@@ -8,7 +8,6 @@ import {
 
 const user = {
   brandId: 'brand-1',
-  credentialId: 'credential-1',
   organizationId: 'org-1',
   userId: 'user-1',
 };

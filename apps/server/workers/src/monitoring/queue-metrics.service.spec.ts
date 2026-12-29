@@ -204,6 +204,7 @@ describe('QueueMetricsService', () => {
       capturedAt: '2026-08-12T00:00:00.000Z',
       delayed: 6,
       failed: 5,
+      failedEvents: 1,
       oldestWaitingAgeSeconds: 90,
       queueName: 'workflow-execution',
       stalledEvents: 1,
@@ -218,11 +219,19 @@ describe('QueueMetricsService', () => {
     vi.spyOn(Date, 'now').mockReturnValue(now);
     mockGetJobCounts.mockImplementation(async (name: string) =>
       name === 'workflow-execution'
-        ? { active: 1, delayed: 2, failed: 26, waiting: 101 }
+        ? { active: 1, delayed: 2, failed: 4, waiting: 101 }
         : { active: 0, delayed: 0, failed: 0, waiting: 0 },
     );
     mockGetJobs.mockImplementation(async (name: string) =>
       name === 'workflow-execution' ? [{ timestamp: now - 901_000 }] : [],
+    );
+    mockRedisPublisher.xrange.mockImplementation(async (key: string) =>
+      key.includes('workflow-execution')
+        ? Array.from({ length: 26 }, (_, index) => [
+            `${index}-0`,
+            ['event', 'failed', 'jobId', `job-${index}`],
+          ])
+        : [],
     );
 
     await service.publishQueueMetrics();
@@ -243,6 +252,33 @@ describe('QueueMetricsService', () => {
         snapshot: expect.objectContaining({ queueName: 'workflow-execution' }),
       }),
     );
+  });
+
+  it.each([
+    { alerts: 0, name: 'has just become due', waitedMs: 1_000 },
+    { alerts: 1, name: 'is really stuck', waitedMs: 901_000 },
+  ])('alerts $alerts times for an hourly job that $name', async (testCase) => {
+    const now = Date.parse('2026-12-28T00:00:00.000Z');
+    const hour = 3_600_000;
+    vi.spyOn(Date, 'now').mockReturnValue(now);
+    mockGetJobCounts.mockResolvedValue({ failed: 0, waiting: 1 });
+    mockRedisPublisher.xrange.mockResolvedValue([]);
+    // Created when the previous run fired, to run one hour later.
+    mockGetJobs.mockImplementation(async (name: string) =>
+      name === 'workflow-execution'
+        ? [
+            {
+              delay: 0,
+              opts: { delay: hour },
+              timestamp: now - hour - testCase.waitedMs,
+            },
+          ]
+        : [],
+    );
+
+    await service.publishQueueMetrics();
+
+    expect(mockAlertNotifier.notify).toHaveBeenCalledTimes(testCase.alerts);
   });
 
   it('throttles an already-alerted incident', async () => {

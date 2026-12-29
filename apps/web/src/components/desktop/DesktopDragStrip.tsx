@@ -13,9 +13,13 @@ const AUTH_FULL_BLEED_PREFIXES = [
   APP_ROUTES.OAUTH,
 ] as const;
 
+/** The signed-out start page lives under `/login` but is laid out as the app. */
 function isDesktopAuthFullBleedPath(pathname: string): boolean {
-  return AUTH_FULL_BLEED_PREFIXES.some(
-    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  return (
+    pathname !== APP_ROUTES.LOGIN_START &&
+    AUTH_FULL_BLEED_PREFIXES.some(
+      (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+    )
   );
 }
 

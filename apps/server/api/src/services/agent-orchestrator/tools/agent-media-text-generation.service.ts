@@ -22,10 +22,7 @@ import type {
   BrandedPostsOutcomeV1,
   TextActionFailureV1,
 } from '@api/endpoints/ai-actions/branded-text-actions.types';
-import {
-  AiActionType,
-  type ExecuteAiActionDto,
-} from '@api/endpoints/ai-actions/dto/ai-action.dto';
+import type { ExecuteAiActionDto } from '@api/endpoints/ai-actions/dto/ai-action.dto';
 import { parseReplyVariantsParams } from '@api/endpoints/ai-actions/reply-variants-params.util';
 import { parseTextActionParams } from '@api/endpoints/ai-actions/text-action-params.util';
 import {
@@ -41,16 +38,17 @@ import {
 import { interactiveUserId } from '@api/services/agent-orchestrator/tools/agent-media-model.util';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { readOptionalString } from '@api/services/agent-orchestrator/tools/agent-tool-parameter-readers';
+import { AgentWritingModelService } from '@api/services/agent-orchestrator/tools/agent-writing-model.service';
 import { resolveToolSchedulePrincipal } from '@api/services/agent-orchestrator/utils/agent-initiating-principal.util';
 import {
   type TextGenerationReceipt,
   TextGenerationReceiptService,
 } from '@api/services/harness/text-generation-receipt.service';
 import { ScriptGenerationService } from '@api/services/script-generation/script-generation.service';
-import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
 import { TurboRunService } from '@api/services/turbo-run/turbo-run.service';
 import {
   ActivitySource,
+  AiActionType,
   ContentIntelligencePlatform,
   formatPlatformLabel,
   KnowledgeSourcePurpose,
@@ -220,6 +218,25 @@ function readTextList(value: unknown): string[] | undefined {
     : undefined;
 }
 
+/** Tells a content agent that its text still has to reach Approvals. */
+function describeHandOver(postId?: string): string {
+  return `This text is not in Approvals yet. Call create_post with it and draftPostId ${postId} to hand it over.`;
+}
+
+/**
+ * The content agent and run a draft counts for. Autopilot cadence adopts its
+ * own draft and keeps its own limits.
+ */
+function readAgentRun({
+  runId,
+  sourceActionId,
+  strategyId,
+}: ToolExecutionContext) {
+  return strategyId && runId && !sourceActionId
+    ? { strategyId, workflowExecutionId: runId }
+    : undefined;
+}
+
 @Traced()
 @Injectable()
 export class AgentMediaTextGenerationService {
@@ -239,23 +256,10 @@ export class AgentMediaTextGenerationService {
     private readonly knowledgeSelection: KnowledgeSelectionService,
     private readonly scriptGeneration: ScriptGenerationService,
     private readonly textReceipt: TextGenerationReceiptService,
-    private readonly textTaskModel: TextTaskModelService,
+    private readonly writingModel: AgentWritingModelService,
     @Optional() private readonly turboRunService?: TurboRunService,
     @Optional() private readonly logger?: LoggerService,
   ) {}
-
-  /** The model picked for this run, else the member's own writing default. */
-  private async pickedModel(
-    ctx: ToolExecutionContext,
-  ): Promise<string | undefined> {
-    return (
-      ctx.generationModelOverride ??
-      (await this.textTaskModel.personalDefault('copywriting', {
-        organizationId: ctx.organizationId,
-        userId: interactiveUserId(ctx),
-      }))
-    );
-  }
 
   /** The receipt every text result carries; it never fails the generation. */
   private buildReceipt(
@@ -402,11 +406,12 @@ export class AgentMediaTextGenerationService {
       ctx,
       missingBrandError: 'A brand is required to edit text.',
       params,
-      run: (brandId, actor) =>
+      run: async (brandId, actor) =>
         this.brandedTextActions.run({
           actor,
           brandId,
           defaultsUserId: interactiveUserId(ctx),
+          pickedModel: await this.writingModel.pickedForPost(ctx),
           mode: parsed.value.mode,
           platform: parsed.value.platform,
           requestKey: parsed.value.requestKey,
@@ -429,11 +434,12 @@ export class AgentMediaTextGenerationService {
       ctx,
       missingBrandError: 'A brand is required to write replies.',
       params,
-      run: (brandId, actor) =>
+      run: async (brandId, actor) =>
         this.brandedTextActions.draftReplyVariants({
           actor,
           brandId,
           defaultsUserId: interactiveUserId(ctx),
+          pickedModel: await this.writingModel.pickedForPost(ctx),
           platform: parsed.value.platform,
           postAuthor: parsed.value.postAuthor,
           postContent: parsed.value.postContent,
@@ -565,7 +571,7 @@ export class AgentMediaTextGenerationService {
           ? Math.round(durationSeconds)
           : undefined,
       instructions: readOptionalString(params.instructions),
-      model: await this.pickedModel(ctx),
+      model: await this.writingModel.pickedForLongForm(ctx),
       organizationId: ctx.organizationId,
       platform: readOptionalString(params.platform),
       topic,
@@ -615,7 +621,7 @@ export class AgentMediaTextGenerationService {
     const dto: NewsletterDraftRequest = {
       angle: readOptionalString(params.angle),
       instructions: readOptionalString(params.instructions),
-      model: await this.pickedModel(ctx),
+      model: await this.writingModel.pickedForLongForm(ctx),
       topic:
         readOptionalString(params.topic) ??
         readOptionalString(params.prompt) ??
@@ -697,11 +703,11 @@ export class AgentMediaTextGenerationService {
         success: false,
       };
     }
-    const picked = await this.pickedModel(ctx);
-    const model = await this.textTaskModel.resolve('copywriting', {
+    const picked = await this.writingModel.pickedForLongForm(ctx);
+    const model = await this.writingModel.resolveForArticle({
       brandId,
-      explicit: picked,
       organizationId: ctx.organizationId,
+      picked,
     });
     const response = toMediaResponseRecord(
       await this.generationGateway.generateArticle({
@@ -853,15 +859,18 @@ export class AgentMediaTextGenerationService {
         )
       : [];
     const isThread = normalizedType === 'thread';
+    const agentRun = readAgentRun(ctx);
     const outcome: BrandedPostsOutcomeV1 =
       await this.brandedContentActions.generateSocial({
         actor,
+        agentRun,
         additionalContext: [
           ...(readTextList(params.additionalContext) ?? []),
           ...observations,
         ],
         brandId,
         defaultsUserId: interactiveUserId(ctx),
+        pickedModel: await this.writingModel.pickedForPost(ctx),
         isThread,
         knowledgeSourceIds,
         knowledgeSpaceIds: knowledge?.purposes?.length
@@ -898,6 +907,7 @@ export class AgentMediaTextGenerationService {
       data: {
         content,
         hashtags: extractHashtags(content),
+        ...(agentRun ? { nextStep: describeHandOver(postId) } : {}),
         postId,
         ...(reviewTurboRunId ? { reviewTurboRunId } : {}),
         receipt: await this.buildReceipt(ctx, {

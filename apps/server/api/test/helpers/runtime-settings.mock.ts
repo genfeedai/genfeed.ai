@@ -20,7 +20,6 @@ export function runtimeSettingsMock(config?: {
     ELEVENLABS_MODEL: 'elevenlabsModel',
     MUREKA_MODEL: 'murekaModel',
     TRAINING_TRAINING_CREDITS_COST: 'trainingCreditsCost',
-    TRAINING_CUSTOM_MODEL_CREDITS_COST: 'customModelCreditsCost',
     AGENT_CONTEXT_WINDOW_SIZE: 'agentContextWindowSize',
     AGENT_CONTEXT_COMPRESSION_MODEL: 'agentContextCompressionModel',
   };

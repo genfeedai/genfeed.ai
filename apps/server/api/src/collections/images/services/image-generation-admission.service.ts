@@ -31,6 +31,7 @@ import { buildReferenceImageUrls } from '@api/helpers/utils/reference/reference.
 import { isEntityId } from '@api/helpers/validation/entity-id.validator';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
 import { resolveIngredientProcessingUrl } from '@api/services/media-urls/processing-media-url.util';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
 import { PopulatePatterns } from '@api/shared/utils/populate/populate.util';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
 import {
@@ -58,6 +59,7 @@ const IMAGE_POPULATE = [
 @Injectable()
 export class ImageGenerationAdmissionService {
   constructor(
+    private readonly generationKinds: GenerationKindAccessService,
     private readonly assetsService: AssetsService,
     private readonly configService: ConfigService,
     private readonly creditsService: ImageGenerationCreditsService,
@@ -69,6 +71,14 @@ export class ImageGenerationAdmissionService {
     @Optional()
     private readonly authorizedMediaUrls?: AuthorizedMediaUrlService,
   ) {}
+
+  /** Refuses a new image when the organization switched images off. */
+  async assertImagesAllowed(organizationId: string): Promise<void> {
+    await this.generationKinds.assertGenerationKindAllowed(
+      organizationId,
+      'image',
+    );
+  }
 
   /**
    * URLs a provider fetches the given images from. With authorized delivery on
@@ -551,6 +561,7 @@ export class ImageGenerationAdmissionService {
     request: Request,
     onCreditsPrepared?: () => Promise<void>,
     providerInput?: Record<string, unknown>,
+    kleinGrants?: ImageGenerationContext['kleinGrants'],
   ): Promise<void> {
     await this.creditsService.ensureDeferredCredits(
       dto,
@@ -558,6 +569,7 @@ export class ImageGenerationAdmissionService {
       organizationId,
       request,
       providerInput,
+      kleinGrants,
     );
     await onCreditsPrepared?.();
   }

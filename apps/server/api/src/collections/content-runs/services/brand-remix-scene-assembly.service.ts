@@ -231,6 +231,7 @@ export class BrandRemixSceneAssemblyService {
       params: {
         inputPath: this.mediaUrls.buildUrl(mergedStorageKey),
         captionContent: srt,
+        isPersistedOutputOnly: true,
       },
     });
     const status = await this.queue.getJobStatus(captionJob.jobId);

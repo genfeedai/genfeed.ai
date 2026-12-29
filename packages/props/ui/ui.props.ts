@@ -95,6 +95,13 @@ interface ContainerBaseProps {
   label?: ReactNode;
   icon?: IconComponent | ReactNode;
   titleVisibility?: 'visible' | 'sr-only';
+  /**
+   * The top bar breadcrumb already names this page, so from `md` up the shell's
+   * page header keeps the title for screen readers only. Phones have no
+   * breadcrumb and still show it. Only for a page with no header controls: they
+   * would be hidden with it.
+   */
+  isTitleInBreadcrumb?: boolean;
   activeTab?: string;
   onTabChange?: (tabId: string) => void;
   children: ReactNode;
@@ -118,7 +125,8 @@ interface ContainerBaseProps {
   refresh?: ReactNode;
   /**
    * Keep the module bar pinned to the top of the scrolling canvas, and
-   * publish its height as `--pinned-topbar-height` for sticky descendants.
+   * publish its height as `--pinned-topbar-height` for sticky descendants. An
+   * empty bar publishes nothing.
    */
   isTopbarPinned?: boolean;
   /** Row rendered inside the pinned module bar, under the filters. */

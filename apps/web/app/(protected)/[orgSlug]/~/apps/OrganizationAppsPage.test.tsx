@@ -5,10 +5,18 @@ import {
   ContextSidebarProvider,
 } from '@contexts/ui/context-sidebar-context';
 import '@testing-library/jest-dom/vitest';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { AnchorHTMLAttributes, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useSidebarKeptPages } from '@/components/shell/app-sidebar/sidebar-pages.store';
 
 const mocks = vi.hoisted(() => ({
   brand: {
@@ -22,8 +30,7 @@ const mocks = vi.hoisted(() => ({
   },
   flags: {} as Record<string, unknown>,
   orgSlug: 'acme',
-  pinnedAppIds: [] as string[],
-  togglePin: vi.fn(),
+  role: 'owner' as string | undefined,
   install: vi.fn(),
   installed: {
     installedAppIds: ['turbo'] as string[],
@@ -40,19 +47,19 @@ vi.mock('@/hooks/feature-flags/provider', () => ({
   useFeatureFlagContext: () => ({ flags: mocks.flags, isConfigured: false }),
 }));
 vi.mock('@hooks/navigation/use-org-url', () => ({
-  useOrgUrl: () => ({ orgSlug: mocks.orgSlug }),
+  useOrgUrl: () => ({
+    orgHref: (path: string) => `/${mocks.orgSlug}/~${path}`,
+    orgSlug: mocks.orgSlug,
+  }),
+}));
+vi.mock('@/hooks/auth/use-user-role/use-user-role', () => ({
+  useUserRole: () => mocks.role,
 }));
 vi.mock('@/components/shell/installed-apps.provider', () => ({
   useInstalledApps: () => ({
     ...mocks.installed,
     install: mocks.install,
     uninstall: mocks.uninstall,
-  }),
-}));
-vi.mock('@/components/shell/rail-preferences.provider', () => ({
-  useRailPreferencesContext: () => ({
-    pinnedAppIds: mocks.pinnedAppIds,
-    togglePin: mocks.togglePin,
   }),
 }));
 vi.mock('next/link', () => ({
@@ -131,7 +138,8 @@ describe('OrganizationAppsPage (#7842)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.orgSlug = 'acme';
-    mocks.pinnedAppIds = [];
+    window.localStorage.clear();
+    mocks.role = 'owner';
     Element.prototype.scrollIntoView = vi.fn();
     Element.prototype.hasPointerCapture = vi.fn(() => false);
     Element.prototype.setPointerCapture = vi.fn();
@@ -166,9 +174,44 @@ describe('OrganizationAppsPage (#7842)', () => {
     ]);
   });
 
+  it.each(['owner', 'admin'])('offers an %s both tabs', (role) => {
+    mocks.role = role;
+    render(<OrganizationAppsPage />);
+
+    expect(screen.getByRole('link', { name: 'My apps' })).toHaveAttribute(
+      'href',
+      '/acme/~/apps',
+    );
+    expect(screen.getByRole('link', { name: 'Organization' })).toHaveAttribute(
+      'href',
+      '/acme/~/apps/organization',
+    );
+  });
+
+  it('keeps a member on their own apps, with no tabs or settings link', async () => {
+    mocks.role = 'user';
+    mocks.brand.settings = {
+      hasOrganizationBilling: true,
+      hasPaidModuleSubscription: true,
+      isReleasePreviewEnabled: true,
+      moduleOverrides: { turbo: false },
+    };
+    const user = userEvent.setup();
+    render(<OrganizationAppsPage />);
+
+    expect(screen.queryByRole('link', { name: 'Organization' })).toBeNull();
+    expect(
+      screen.getByText('Choose which apps show in your own sidebar.'),
+    ).toBeInTheDocument();
+    await selectApp(user, 'turbo');
+    expect(detail()).toHaveTextContent('Hidden by your organization.');
+    expect(
+      within(detail()).queryByRole('link', { name: 'Organization apps' }),
+    ).toBeNull();
+  });
+
   it('shows the search and the grid without filters or a view toggle', () => {
     render(<OrganizationAppsPage />);
-    expect(screen.queryByRole('tablist')).toBeNull();
     expect(screen.queryByRole('combobox')).toBeNull();
     expect(screen.queryByRole('button', { name: /^Filters/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /^View: / })).toBeNull();
@@ -320,9 +363,9 @@ describe('OrganizationAppsPage (#7842)', () => {
     ).toBeDisabled();
     expect(
       within(detail()).getByRole('link', {
-        name: 'Organization settings',
+        name: 'Organization apps',
       }),
-    ).toHaveAttribute('href', '/acme/~/settings/modules');
+    ).toHaveAttribute('href', '/acme/~/apps/organization');
     await selectApp(user, 'automation');
     expect(appState('automation')).toBe('not-installed');
     expect(
@@ -436,20 +479,21 @@ describe('OrganizationAppsPage (#7842)', () => {
     expect(mocks.install).not.toHaveBeenCalled();
   });
 
-  it('uses the saved pin/remove actions and reports a failed removal', async () => {
+  it('pins an app into the sidebar and reports a failed removal', async () => {
     const user = userEvent.setup();
     mocks.uninstall.mockResolvedValue(false);
+    const sidebar = renderHook(() => useSidebarKeptPages());
     render(<OrganizationAppsPage />);
     await user.click(screen.getByRole('button', { name: 'Turbo' }));
     await user.click(screen.getByRole('menuitem', { name: /Pin Turbo/ }));
-    expect(mocks.togglePin).toHaveBeenCalledWith('turbo');
+    expect(sidebar.result.current.turbo).toBe(true);
     await user.click(screen.getByRole('button', { name: 'Turbo' }));
     await user.click(screen.getByRole('menuitem', { name: 'Remove' }));
     expect(mocks.uninstall).toHaveBeenCalledWith('turbo');
     expect(await screen.findByRole('alert')).toHaveTextContent(
       "Couldn't remove Turbo. Try again.",
     );
-    expect(appState('turbo')).toBe('installed');
+    expect(appState('turbo')).toBe('pinned');
   });
 
   it('keeps apps out of the chooser while access/installations are loading', () => {
@@ -501,13 +545,6 @@ describe('OrganizationAppsPage (#7842)', () => {
       if (row.dataset.testid === 'apps-app-ads') {
         expect(
           within(detail()).getByText('Review campaign performance'),
-        ).toBeVisible();
-      } else if (row.dataset.testid === 'apps-app-newsletter') {
-        expect(within(detail()).queryByRole('img')).toBeNull();
-        expect(
-          within(detail()).getByText(
-            'Compose, save and reopen newsletter issues',
-          ),
         ).toBeVisible();
       } else {
         expect(

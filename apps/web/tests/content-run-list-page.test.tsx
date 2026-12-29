@@ -19,9 +19,9 @@ vi.mock('next/navigation', () => ({
 }));
 
 vi.mock('@ui/navigation/pagination/auto-pagination/AutoPagination', () => ({
-  default: ({ totals }: AutoPaginationProps) => (
+  default: ({ totalLabel, totals }: AutoPaginationProps) => (
     <nav aria-label="pagination">
-      {totals?.totalDocs} runs / {totals?.totalPages} pages
+      {totals?.totalDocs} {totalLabel} / {totals?.totalPages} pages
     </nav>
   ),
 }));
@@ -139,6 +139,27 @@ describe('ContentRunListPage', () => {
     ).toBeVisible();
   });
 
+  it('names the skill in words and leaves it out when a run has none', async () => {
+    list.mockResolvedValue(
+      paginatedResponse([
+        {
+          brief: { angle: 'Skilled run' },
+          id: 'run-1',
+          skillSlug: 'trend-remix',
+        },
+        { brief: { angle: 'Bare run' }, id: 'run-2' },
+      ]),
+    );
+
+    renderContentRunList();
+
+    expect(
+      await screen.findByRole('link', { name: /Skilled run.*Trend Remix/ }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('trend-remix')).not.toBeInTheDocument();
+    expect(screen.queryByText('content-run')).not.toBeInTheDocument();
+  });
+
   it('requests the server page named in the URL', async () => {
     navigation.searchParams = new URLSearchParams('page=3');
     list.mockResolvedValue(paginatedResponse([]));
@@ -219,5 +240,20 @@ describe('ContentRunListPage', () => {
     expect(
       screen.getByRole('navigation', { name: 'pagination' }),
     ).toHaveTextContent('61 runs / 5 pages');
+  });
+
+  it('counts a single run in the singular', async () => {
+    list.mockResolvedValue(
+      paginatedResponse(
+        [{ id: 'run-1', brief: { angle: 'Only run' }, status: 'completed' }],
+        { totalDocs: 1, totalPages: 1 },
+      ),
+    );
+    renderContentRunList();
+    await screen.findByRole('link', { name: /Only run/ });
+
+    expect(
+      screen.getByRole('navigation', { name: 'pagination' }),
+    ).toHaveTextContent('1 run / 1 pages');
   });
 });

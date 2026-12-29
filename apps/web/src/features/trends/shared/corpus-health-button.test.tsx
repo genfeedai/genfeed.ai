@@ -1,5 +1,6 @@
 import type { TrendCorpusFreshnessHealth } from '@props/trends/trends-page.props';
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 import { describe, expect, it, vi } from 'vitest';
 import CorpusHealthButton from './corpus-health-button';
@@ -41,6 +42,33 @@ describe('CorpusHealthButton', () => {
     fireEvent.click(screen.getByRole('button'));
     return screen.getByRole('dialog', { name: 'Source health' });
   }
+
+  it('offers a calm state from the "..." menu on a phone', async () => {
+    const user = userEvent.setup();
+    render(<CorpusHealthButton health={emptyHealth} isInMenu />);
+
+    expect(
+      screen.queryByRole('button', { name: 'No collection recorded' }),
+    ).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Source health' }),
+    );
+    expect(
+      screen.getByRole('dialog', { name: 'Source health' }),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps a warning on the title row on a phone', () => {
+    render(<CorpusHealthButton isInMenu isUnavailable />);
+
+    expect(
+      screen.queryByRole('button', { name: 'More actions' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Unavailable' }),
+    ).toBeInTheDocument();
+  });
 
   it('never labels an unrecorded empty corpus healthy', () => {
     render(

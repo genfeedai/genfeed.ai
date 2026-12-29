@@ -1,12 +1,3 @@
-import { randomUUID } from 'node:crypto';
-import { AdOptimizationAuditLogsService } from '@api/collections/ad-optimization-audit-logs/services/ad-optimization-audit-logs.service';
-import { AdOptimizationConfigsService } from '@api/collections/ad-optimization-configs/services/ad-optimization-configs.service';
-import type {
-  AdOptimizationRecommendation,
-  RecommendationType,
-} from '@api/collections/ad-optimization-recommendations/schemas/ad-optimization-recommendation.schema';
-import { AdOptimizationRecommendationsService } from '@api/collections/ad-optimization-recommendations/services/ad-optimization-recommendations.service';
-import type { AdPerformanceDocument } from '@api/collections/ad-performance/schemas/ad-performance.schema';
 import { AdPerformanceService } from '@api/collections/ad-performance/services/ad-performance.service';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { scopedWhere } from '@api/index';
@@ -31,30 +22,6 @@ type DiscoveredCredential = {
   externalHandle?: string;
 };
 
-type OptimizationConfig = {
-  analysisWindow: number;
-  maxBudgetIncreasePct: number;
-  maxCpm: number;
-  maxDailyBudgetPerCampaign: number;
-  maxTotalDailySpend: number;
-  minCtr: number;
-  minImpressions: number;
-  minRoas: number;
-  minSpend: number;
-};
-
-type AggregatedAdMetrics = {
-  avgCpm: number;
-  avgCtr: number;
-  avgRoas: number;
-  entityName: string;
-  externalAdId: string;
-  hasRoas: boolean;
-  totalClicks: number;
-  totalImpressions: number;
-  totalSpend: number;
-};
-
 type PerformanceEnvelope = {
   brandId: string;
   credentialId: string;
@@ -62,16 +29,7 @@ type PerformanceEnvelope = {
   records: NormalizedAdPerformanceRecord[];
 };
 
-type SerializableAdOptimizationRecommendation = Omit<
-  Partial<AdOptimizationRecommendation>,
-  'expiresAt' | 'runDate'
-> & {
-  expiresAt: string;
-  runDate: string;
-};
-
 const DEFAULT_SYNC_DAYS = 30;
-const EXPIRY_HOURS = 72;
 
 @Traced()
 @Injectable()
@@ -79,9 +37,6 @@ export class AdAutomationWorkflowService {
   constructor(
     private readonly credentialsService: CredentialsService,
     private readonly adPerformanceService: AdPerformanceService,
-    private readonly optimizationConfigService: AdOptimizationConfigsService,
-    private readonly recommendationService: AdOptimizationRecommendationsService,
-    private readonly auditLogService: AdOptimizationAuditLogsService,
     private readonly metaAdsService: MetaAdsService,
     private readonly googleAdsService: GoogleAdsService,
     private readonly googleAdsAccountsService: GoogleAdsAccountsService,
@@ -430,204 +385,6 @@ export class AdAutomationWorkflowService {
     return { persisted };
   }
 
-  async loadOptimizationConfig(organizationId: string): Promise<{
-    config: OptimizationConfig;
-    runId: string;
-    startedAt: string;
-  }> {
-    const config =
-      await this.optimizationConfigService.findByOrganization(organizationId);
-    if (!config?.isEnabled) {
-      throw new Error(
-        `Ad optimization is not enabled for organization ${organizationId}`,
-      );
-    }
-    return {
-      config: {
-        analysisWindow: config.analysisWindow,
-        maxBudgetIncreasePct: config.maxBudgetIncreasePct,
-        maxCpm: config.maxCpm,
-        maxDailyBudgetPerCampaign: config.maxDailyBudgetPerCampaign,
-        maxTotalDailySpend: config.maxTotalDailySpend,
-        minCtr: config.minCtr,
-        minImpressions: config.minImpressions,
-        minRoas: config.minRoas,
-        minSpend: config.minSpend,
-      },
-      runId: randomUUID(),
-      startedAt: new Date().toISOString(),
-    };
-  }
-
-  async analyzeOptimization(
-    organizationId: string,
-    input: Record<string, unknown>,
-  ): Promise<{
-    adsAnalyzed: number;
-    recommendations: SerializableAdOptimizationRecommendation[];
-    runId: string;
-  }> {
-    const optimization = this.readRecord(input.optimization);
-    const config = this.readOptimizationConfig(optimization.config);
-    const runId = this.requiredString(optimization.runId, 'runId');
-    const windowStart = new Date();
-    windowStart.setDate(windowStart.getDate() - config.analysisWindow);
-    const performance = await this.adPerformanceService.findByOrganization(
-      organizationId,
-      { granularity: 'ad', limit: 10_000, startDate: windowStart },
-    );
-    const qualified = this.aggregateByAd(performance).filter(
-      (ad) =>
-        ad.totalSpend >= config.minSpend &&
-        ad.totalImpressions >= config.minImpressions,
-    );
-    const recommendations: SerializableAdOptimizationRecommendation[] = [];
-    for (const ad of qualified) {
-      const reasons: string[] = [];
-      if (ad.avgCpm > config.maxCpm) {
-        reasons.push(
-          `CPM ${ad.avgCpm.toFixed(2)} exceeds max ${config.maxCpm}`,
-        );
-      }
-      if (ad.avgCtr < config.minCtr) {
-        reasons.push(
-          `CTR ${ad.avgCtr.toFixed(2)}% below min ${config.minCtr}%`,
-        );
-      }
-      if (ad.hasRoas && ad.avgRoas < config.minRoas) {
-        reasons.push(
-          `ROAS ${ad.avgRoas.toFixed(2)} below min ${config.minRoas}`,
-        );
-      }
-      if (
-        reasons.length > 0 &&
-        !(await this.recommendationService.findExistingPending(
-          organizationId,
-          ad.externalAdId,
-          'pause',
-        ))
-      ) {
-        recommendations.push(
-          this.recommendation(
-            organizationId,
-            runId,
-            'pause',
-            ad,
-            reasons.join('; '),
-          ),
-        );
-      }
-    }
-    const ranked = qualified
-      .filter((ad) => ad.hasRoas)
-      .sort((left, right) => right.avgRoas - left.avgRoas)
-      .slice(0, Math.max(1, Math.ceil(qualified.length * 0.1)));
-    for (const ad of ranked) {
-      if (ad.avgRoas <= config.minRoas * 2) {
-        continue;
-      }
-      if (
-        !(await this.recommendationService.findExistingPending(
-          organizationId,
-          ad.externalAdId,
-          'promote',
-        ))
-      ) {
-        recommendations.push(
-          this.recommendation(
-            organizationId,
-            runId,
-            'promote',
-            ad,
-            `Top performer: ROAS ${ad.avgRoas.toFixed(2)}`,
-          ),
-        );
-      }
-      if (
-        !(await this.recommendationService.findExistingPending(
-          organizationId,
-          ad.externalAdId,
-          'budget_increase',
-        ))
-      ) {
-        const increase = Math.min(
-          config.maxBudgetIncreasePct,
-          Math.round((ad.avgRoas / config.minRoas - 1) * 10),
-        );
-        recommendations.push(
-          this.recommendation(
-            organizationId,
-            runId,
-            'budget_increase',
-            ad,
-            `High ROAS ${ad.avgRoas.toFixed(2)} warrants ${increase}% budget increase`,
-            {
-              budgetIncreasePct: increase,
-              maxDailyBudget: config.maxDailyBudgetPerCampaign,
-            },
-          ),
-        );
-      }
-    }
-    return { adsAnalyzed: qualified.length, recommendations, runId };
-  }
-
-  async persistOptimizationRecommendations(
-    _organizationId: string,
-    input: Record<string, unknown>,
-  ): Promise<{ recommendationsGenerated: number }> {
-    const analysis = this.readRecord(input.analysis);
-    const recommendations = Array.isArray(analysis.recommendations)
-      ? (analysis.recommendations as SerializableAdOptimizationRecommendation[])
-      : [];
-    const recommendationsGenerated =
-      recommendations.length > 0
-        ? await this.recommendationService.createBatch(recommendations)
-        : 0;
-    await this.recommendationService.expireStale();
-    return { recommendationsGenerated };
-  }
-
-  async finalizeOptimization(
-    organizationId: string,
-    input: Record<string, unknown>,
-  ): Promise<{
-    adsAnalyzed: number;
-    recommendationsGenerated: number;
-    runId: string;
-    status: 'completed';
-  }> {
-    const optimization = this.readRecord(input.optimization);
-    const analysis = this.readRecord(input.analysis);
-    const persistence = this.readRecord(input.persistence);
-    const runId = this.requiredString(analysis.runId, 'runId');
-    const startedAt = new Date(
-      this.requiredString(optimization.startedAt, 'startedAt'),
-    );
-    const adsAnalyzed = this.readNumber(analysis.adsAnalyzed);
-    const recommendationsGenerated = this.readNumber(
-      persistence.recommendationsGenerated,
-    );
-    await this.auditLogService.create({
-      data: {
-        adsAnalyzed,
-        configSnapshot: this.readRecord(optimization.config),
-        durationMs: Date.now() - startedAt.getTime(),
-        errors: [],
-        recommendationsGenerated,
-        runDate: new Date(),
-        runId,
-      },
-      organizationId,
-    });
-    return {
-      adsAnalyzed,
-      recommendationsGenerated,
-      runId,
-      status: 'completed',
-    };
-  }
-
   private async resolveCredential(
     organizationId: string,
     credentialId: string,
@@ -644,84 +401,6 @@ export class AdAutomationWorkflowService {
       throw new Error(`Credential ${credentialId} is unavailable`);
     }
     return credential;
-  }
-
-  private aggregateByAd(
-    records: AdPerformanceDocument[],
-  ): AggregatedAdMetrics[] {
-    const grouped = new Map<string, AdPerformanceDocument[]>();
-    for (const record of records) {
-      if (record.externalAdId) {
-        grouped.set(record.externalAdId, [
-          ...(grouped.get(record.externalAdId) ?? []),
-          record,
-        ]);
-      }
-    }
-    return [...grouped.entries()].map(([externalAdId, items]) => {
-      const totalSpend = items.reduce(
-        (sum, item) => sum + (item.spend ?? 0),
-        0,
-      );
-      const totalImpressions = items.reduce(
-        (sum, item) => sum + (item.impressions ?? 0),
-        0,
-      );
-      const totalClicks = items.reduce(
-        (sum, item) => sum + (item.clicks ?? 0),
-        0,
-      );
-      const totalRevenue = items.reduce(
-        (sum, item) => sum + (item.revenue ?? 0),
-        0,
-      );
-      return {
-        avgCpm:
-          totalImpressions > 0 ? (totalSpend / totalImpressions) * 1000 : 0,
-        avgCtr:
-          totalImpressions > 0 ? (totalClicks / totalImpressions) * 100 : 0,
-        avgRoas: totalSpend > 0 ? totalRevenue / totalSpend : 0,
-        entityName: items[0]?.campaignName ?? externalAdId,
-        externalAdId,
-        hasRoas: items.some((item) => item.roas !== undefined),
-        totalClicks,
-        totalImpressions,
-        totalSpend,
-      };
-    });
-  }
-
-  private recommendation(
-    organizationId: string,
-    runId: string,
-    type: RecommendationType,
-    ad: AggregatedAdMetrics,
-    reason: string,
-    suggestedAction?: Record<string, unknown>,
-  ): SerializableAdOptimizationRecommendation {
-    const expiresAt = new Date();
-    expiresAt.setHours(expiresAt.getHours() + EXPIRY_HOURS);
-    return {
-      entityId: ad.externalAdId,
-      entityName: ad.entityName,
-      entityType: 'ad',
-      expiresAt: expiresAt.toISOString(),
-      metrics: {
-        clicks: ad.totalClicks,
-        cpm: ad.avgCpm,
-        ctr: ad.avgCtr,
-        impressions: ad.totalImpressions,
-        roas: ad.avgRoas,
-        spend: ad.totalSpend,
-      },
-      organizationId,
-      reason,
-      recommendationType: type,
-      runDate: new Date().toISOString(),
-      runId,
-      status: 'pending',
-      ...(suggestedAction ? { suggestedAction } : {}),
-    };
   }
 
   private readCredentials(value: unknown): DiscoveredCredential[] {
@@ -764,23 +443,6 @@ export class AdAutomationWorkflowService {
       throw new Error('Ad persistence requires normalized performance');
     }
     return record.performance as PerformanceEnvelope[];
-  }
-
-  private readOptimizationConfig(value: unknown): OptimizationConfig {
-    const config = this.readRecord(value);
-    return {
-      analysisWindow: this.readNumber(config.analysisWindow),
-      maxBudgetIncreasePct: this.readNumber(config.maxBudgetIncreasePct),
-      maxCpm: this.readNumber(config.maxCpm),
-      maxDailyBudgetPerCampaign: this.readNumber(
-        config.maxDailyBudgetPerCampaign,
-      ),
-      maxTotalDailySpend: this.readNumber(config.maxTotalDailySpend),
-      minCtr: this.readNumber(config.minCtr),
-      minImpressions: this.readNumber(config.minImpressions),
-      minRoas: this.readNumber(config.minRoas),
-      minSpend: this.readNumber(config.minSpend),
-    };
   }
 
   private readPlatform(value: unknown): CredentialPlatform {

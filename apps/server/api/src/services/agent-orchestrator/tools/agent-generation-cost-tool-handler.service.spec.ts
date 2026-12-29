@@ -4,6 +4,9 @@ import {
 } from '@api/helpers/utils/credits/model-billable-quote.fixture';
 import { AgentGenerationCostToolHandler } from '@api/services/agent-orchestrator/tools/agent-generation-cost-tool-handler.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
+import inputSchema from '@api/services/prompt-builder/builders/replicate/fixtures/kling-v4.5-preview.input.json';
+import { buildGenericVideoPrompt } from '@api/services/prompt-builder/builders/replicate/replicate-generic-video.util';
+import type { PromptBuilderParams } from '@api/services/prompt-builder/interfaces/prompt-builder-params.interface';
 import { AgentGenerationEstimateService } from '@api/services/router/agent-generation-estimate.service';
 import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
 import { ModelCategory } from '@genfeedai/contracts';
@@ -42,9 +45,15 @@ function configuredProviderRow(overrides: Record<string, unknown> = {}) {
 }
 
 function setup(options?: {
+  buildPrompt?: (
+    _model: string,
+    params: PromptBuilderParams,
+  ) => Promise<unknown>;
   balance?: number | Error;
   estimateSpeech?: ReturnType<typeof vi.fn>;
+  lengthRefusal?: unknown;
   personal?: Parameters<typeof testMediaTaskModel>[1];
+  picked?: Parameters<typeof testMediaTaskModel>[2];
   resolveModelKey?: ReturnType<typeof vi.fn>;
   row?: unknown;
   selectModel?: ReturnType<typeof vi.fn>;
@@ -68,8 +77,8 @@ function setup(options?: {
     { validateModelForOrg } as never,
     logger as never,
     testModelCreditQuote({ findOne: async () => row } as never),
-    { buildPrompt: vi.fn() } as never,
-    testMediaTaskModel(),
+    { buildPrompt: options?.buildPrompt ?? vi.fn() } as never,
+    testMediaTaskModel({}, {}, options?.picked),
   );
   return {
     creditsUtilsService,
@@ -78,7 +87,8 @@ function setup(options?: {
       creditsUtilsService as never,
       estimateService,
       { estimateSpeech } as never,
-      testMediaTaskModel({}, options?.personal),
+      testMediaTaskModel({}, options?.personal, options?.picked),
+      { refusal: async () => options?.lengthRefusal ?? null } as never,
     ),
     estimateSpeech,
     logger,
@@ -94,6 +104,26 @@ describe('AgentGenerationCostToolHandler', () => {
     setRuntimeMarginMultiplier(1);
   });
 
+  it('passes both usage bounds to the generation cost tool', async () => {
+    const { estimateService, handler } = setup();
+    vi.spyOn(estimateService, 'estimate').mockResolvedValue({
+      credits: 6,
+      estimatedCredits: 6,
+      maximumCredits: 6,
+      isAvailable: true,
+      modelKey: NANO_BANANA_2_LITE,
+    });
+    const result = await handler.execute(
+      { modelKey: NANO_BANANA_2_LITE, type: 'image' },
+      ctx,
+    );
+    expect(result.data?.estimate).toMatchObject({
+      credits: 6,
+      estimatedCredits: 6,
+      maximumCredits: 6,
+      status: 'estimated',
+    });
+  });
   it('#6199: a model admission quotes from configured provider USD gets the same estimate', async () => {
     const { handler } = setup();
     // The quote admission charges for this exact profile.
@@ -170,6 +200,169 @@ describe('AgentGenerationCostToolHandler', () => {
     );
   });
 
+  describe('#13592: video resolution the model cannot run', () => {
+    const KLING_4_5 = MODEL_KEYS.FAL_KLING_V4_5_PREVIEW;
+    const KLING_4 = MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4;
+    const USD_PER_SECOND = { '480p': 0.1, '720p': 0.2, '1080p': 0.4 };
+    const videoRow = (key: string) =>
+      configuredProviderRow({
+        category: ModelCategory.VIDEO,
+        key,
+        providerCostUsd: null,
+        rateVersion: 'test-v1',
+        reviewedPricing: {
+          currency: 'USD',
+          rates: Object.entries(USD_PER_SECOND).map(
+            ([resolution, unitPriceUsd]) => ({
+              component: 'generation',
+              isPerOutput: true,
+              unit: 'second',
+              unitPriceUsd,
+              when: { resolution },
+            }),
+          ),
+          reviewStatus: 'approved',
+          sourceUrl: 'https://example.test/fictional',
+          verifiedAt: new Date().toISOString(),
+          version: 'test-v1',
+        },
+      });
+    const quote = (modelKey: string, resolution: string) =>
+      setup({ row: videoRow(modelKey) }).handler.execute(
+        { duration: 5, modelKey, resolution, type: 'video' },
+        ctx,
+      );
+
+    it.each([
+      [undefined, USD_PER_SECOND['1080p']],
+      ['480p', USD_PER_SECOND['480p']],
+    ] as const)(
+      'quotes a registry video at its provider default or requested resolution %s',
+      async (resolution, rate) => {
+        const modelKey = 'kwaivgi/kling-v4.5-preview';
+        const { handler } = setup({
+          row: { ...videoRow(modelKey), providerInputSchema: inputSchema },
+          buildPrompt: async (_, params) => ({
+            input: buildGenericVideoPrompt(params, params.prompt),
+          }),
+        });
+        const result = await handler.execute(
+          { type: 'video', modelKey, duration: 10, resolution },
+          ctx,
+        );
+        expect(result.data?.estimate).toEqual({
+          status: 'estimated',
+          credits: applyMargin(10 * rate, 1),
+        });
+      },
+    );
+
+    it('refuses 720p on Kling 4.5 and lists what it supports', async () => {
+      expect((await quote(KLING_4_5, '720p')).data?.estimate).toEqual({
+        credits: null,
+        status: 'unavailable',
+        unavailableDetail:
+          'This model does not support the requested resolution; use one of 480p, 1080p.',
+        unavailableReason:
+          AgentGenerationQuoteUnavailableReason.MISSING_SETTING,
+      });
+    });
+
+    it.each([
+      [KLING_4_5, '1080p', USD_PER_SECOND['1080p']],
+      [KLING_4_5, '1080P', USD_PER_SECOND['1080p']],
+      [KLING_4_5, '480p', USD_PER_SECOND['480p']],
+      [KLING_4, '720p', USD_PER_SECOND['720p']],
+    ])('quotes %s at %s', async (modelKey, resolution, usdPerSecond) => {
+      expect((await quote(modelKey, resolution)).data?.estimate).toEqual({
+        credits: applyMargin(usdPerSecond * 5, 1),
+        status: 'estimated',
+      });
+    });
+
+    it('moves Auto on to a model that runs the resolution', async () => {
+      expect(await quoteAuto([KLING_4_5, KLING_4])).toEqual({
+        credits: applyMargin(USD_PER_SECOND['720p'] * 5, 1),
+        isAutoPick: true,
+        modelKey: KLING_4,
+        status: 'estimated',
+      });
+    });
+
+    it('explains the first pick when no Auto candidate runs the resolution', async () => {
+      expect(await quoteAuto([KLING_4_5])).toEqual({
+        credits: null,
+        modelKey: KLING_4_5,
+        status: 'unavailable',
+        unavailableDetail: expect.stringContaining('480p, 1080p'),
+        unavailableReason:
+          AgentGenerationQuoteUnavailableReason.MISSING_SETTING,
+      });
+    });
+
+    /** A 720p Auto quote over `ranked`, best first, as the router excludes. */
+    async function quoteAuto(ranked: string[]) {
+      const estimateService = new AgentGenerationEstimateService(
+        {
+          selectModel: async ({
+            excludedModelKeys,
+          }: {
+            excludedModelKeys: readonly string[];
+          }) => {
+            const key = ranked.find(
+              (item) => !excludedModelKeys.includes(item),
+            );
+            if (!key) throw new BadRequestException('No model left');
+            return { modelDetails: { key } };
+          },
+        } as never,
+        { validateModelForOrg: async (key: string) => videoRow(key) } as never,
+        { error: vi.fn(), warn: vi.fn() } as never,
+        testModelCreditQuote({
+          findOne: async ({ key }: { key: string }) => videoRow(key),
+        } as never),
+        { buildPrompt: vi.fn() } as never,
+        testMediaTaskModel(),
+      );
+      const handler = new AgentGenerationCostToolHandler(
+        { getOrganizationCreditsBalance: async () => 42 } as never,
+        estimateService,
+        {} as never,
+        testMediaTaskModel(),
+        { refusal: async () => null } as never,
+      );
+      const result = await handler.execute(
+        {
+          duration: 5,
+          modelKey: 'auto',
+          prompt: 'Launch video',
+          resolution: '720p',
+          type: 'video',
+        },
+        ctx,
+      );
+      return result.data?.estimate;
+    }
+  });
+
+  it('gives the reason, not a price, for a clip longer than any model makes', async () => {
+    const { handler, selectModel } = setup({
+      lengthRefusal: { creditsUsed: 0, error: 'too long', success: false },
+    });
+
+    const result = await handler.execute(
+      { duration: 60, modelKey: 'auto', prompt: 'A film', type: 'video' },
+      ctx,
+    );
+
+    expect(result.data?.estimate).toMatchObject({
+      credits: null,
+      status: 'unavailable',
+      unavailableDetail: 'too long',
+    });
+    expect(selectModel).not.toHaveBeenCalled();
+  });
+
   it('keeps a numeric zero balance', async () => {
     const { handler } = setup({ balance: 0 });
     const result = await handler.execute(
@@ -222,6 +415,39 @@ describe('AgentGenerationCostToolHandler', () => {
           category: ModelCategory.IMAGE,
           organizationId: 'org-1',
           prompt: 'a red bicycle',
+        }),
+      );
+    });
+
+    it('routes on the speech, image and priority generate routes on', async () => {
+      const selectModel = routeTo(NANO_BANANA_2_LITE);
+      const { handler } = setup({ selectModel });
+      await handler.execute(
+        {
+          hasImageInput: true,
+          prompt: 'a founder talks to the camera',
+          speech: 'We built this in a week',
+          type: 'video',
+        },
+        {
+          ...ctx,
+          generationPriority: 'cost',
+          strategyId: 'strategy-1',
+        } as ToolExecutionContext,
+      );
+      expect(selectModel).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          hasImageInput: true,
+          prioritize: 'cost',
+          speech: 'We built this in a week',
+        }),
+      );
+      await handler.execute({ prompt: 'a red bicycle', type: 'video' }, ctx);
+      expect(selectModel).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          hasImageInput: false,
+          prioritize: 'balanced',
+          speech: undefined,
         }),
       );
     });
@@ -376,6 +602,25 @@ describe('AgentGenerationCostToolHandler', () => {
           text: 'Hello there',
           voiceId: 'v-1',
         },
+      );
+    });
+
+    it('prices the voice model picked in the conversation', async () => {
+      const estimateSpeech = vi.fn(async () => ({
+        billingMode: 'platform',
+        characters: 11,
+        credits: 2,
+        modelKey: 'elevenlabs/eleven_v4_turbo',
+      }));
+      const { handler } = setup({
+        estimateSpeech,
+        personal: { voice: 'elevenlabs/eleven_v4' },
+        picked: { voice: 'elevenlabs/eleven_v4_turbo' },
+      });
+      await handler.execute(voiceParams, { ...ctx, threadId: 'thread-1' });
+      expect(estimateSpeech).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ model: 'elevenlabs/eleven_v4_turbo' }),
       );
     });
 

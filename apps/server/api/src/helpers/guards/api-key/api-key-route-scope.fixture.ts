@@ -5,7 +5,10 @@ import { ActionOrigin, ApiKeyCategory } from '@genfeedai/contracts';
 import type { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 
-export function keyWithScopes(scopes: string[]): ApiKeyDocument {
+export function keyWithScopes(
+  scopes: string[],
+  metadata: Record<string, unknown> | null = null,
+): ApiKeyDocument {
   return {
     allowedIps: [],
     category: ApiKeyCategory.GENFEEDAI,
@@ -14,7 +17,7 @@ export function keyWithScopes(scopes: string[]): ApiKeyDocument {
     id: 'key-1',
     isRevoked: false,
     key: 'hashed',
-    metadata: null,
+    metadata,
     organizationId: 'org-1',
     rateLimit: 60,
     scopes,
@@ -22,8 +25,9 @@ export function keyWithScopes(scopes: string[]): ApiKeyDocument {
   } as unknown as ApiKeyDocument;
 }
 
-export function buildGuard(apiKey: ApiKeyDocument): ApiKeyAuthGuard {
-  const apiKeysService = {
+/** The key service with one stored key; scopes are judged by the real rule. */
+export function apiKeysServiceWith(apiKey: ApiKeyDocument): ApiKeysService {
+  return {
     canSwitchOrganizations: () => false,
     checkRateLimit: async () => ({
       allowed: true,
@@ -32,8 +36,10 @@ export function buildGuard(apiKey: ApiKeyDocument): ApiKeyAuthGuard {
     }),
     findByKey: async () => apiKey,
     hasScope: ApiKeysService.prototype.hasScope,
+    isActiveMember: async () => true,
     isIpAllowed: () => true,
     isMcpOAuthSession: () => false,
+    isTrustedWorkflowReviewAnswer: () => false,
     readMcpAccessMode: () => 'standard',
     resolveActionOrigin: () => ActionOrigin.API,
     resolveAnyBrandId: async () => 'brand-1',
@@ -41,8 +47,10 @@ export function buildGuard(apiKey: ApiKeyDocument): ApiKeyAuthGuard {
     resolveValidDefaultBrandId: async () => undefined,
     updateLastUsed: async () => undefined,
   } as unknown as ApiKeysService;
+}
 
-  return new ApiKeyAuthGuard(apiKeysService, new Reflector());
+export function buildGuard(apiKey: ApiKeyDocument): ApiKeyAuthGuard {
+  return new ApiKeyAuthGuard(apiKeysServiceWith(apiKey), new Reflector());
 }
 
 export type Handler = (...args: never[]) => unknown;

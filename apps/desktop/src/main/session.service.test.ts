@@ -169,7 +169,7 @@ describe('DesktopSessionService', () => {
   beforeEach(() => {
     cookieMock = createCookieMock();
     kvService = createKvMock();
-    globalThis.fetch = originalFetch;
+    stubSessionApi();
   });
 
   afterEach(() => {
@@ -585,6 +585,84 @@ describe('DesktopSessionService', () => {
     expect(cookieMock.jar.get(VALID_COOKIE.cookieName)).toBe(
       VALID_COOKIE.cookieValue,
     );
+  });
+
+  it('signs out only the current computer using its bearer key', async () => {
+    const service = createSessionService(kvService, cookieMock);
+    await service.setSession(createSession());
+    const keys = new Set([createSession().token, 'gf_other']);
+    globalThis.fetch = (async (
+      input: RequestInfo | URL,
+      init?: RequestInit,
+    ) => {
+      if (
+        String(input) ===
+          `${TEST_ENVIRONMENT.apiEndpoint}/auth/desktop/sign-out` &&
+        init?.method === 'POST' &&
+        !init.body
+      ) {
+        keys.delete(
+          new Headers(init.headers).get('authorization')?.slice(7) ?? '',
+        );
+      }
+      return new Response(null, { status: 204 });
+    }) as typeof fetch;
+    await service.clearSession('the user signed out');
+    expect([...keys]).toEqual(['gf_other']);
+    expect(service.getSession()).toBeNull();
+    expect(cookieMock.jar.size).toBe(0);
+  });
+
+  it('forgets credentials offline and logs only an unconfirmed revocation', async () => {
+    const logs: string[] = [];
+    const service = createSessionService(kvService, cookieMock, logs);
+    await service.setSession(createSession());
+    globalThis.fetch = (async () => {
+      throw new Error(createSession().token);
+    }) as unknown as typeof fetch;
+    await service.clearSession('the user signed out');
+    expect(service.getSession()).toBeNull();
+    expect(cookieMock.jar.size).toBe(0);
+    expect(logs.join(' ')).toContain('revocation unconfirmed');
+    expect(logs.join(' ')).not.toContain(createSession().token);
+  });
+
+  it('keeps an exchange response out of diagnostics and telemetry', async () => {
+    const service = createSessionService(kvService, cookieMock);
+    service.getLoginUrl();
+    const callback = service.buildCallbackUrlFromPaste('desktop-code');
+    globalThis.fetch = (async () =>
+      jsonResponse(
+        { errors: [{ detail: `Invalid desktop ${createSession().token}` }] },
+        400,
+      )) as typeof fetch;
+    const write = process.stderr.write;
+    let stderr = '';
+    try {
+      process.stderr.write = (chunk) => {
+        stderr += String(chunk);
+        return true;
+      };
+      const result = await service.handleCallback(callback ?? '');
+      expect(result.isOk).toBe(false);
+      expect(stderr + JSON.stringify(result)).not.toContain(
+        createSession().token,
+      );
+    } finally {
+      process.stderr.write = write;
+    }
+  });
+
+  it('never logs an exception containing a signed cookie', async () => {
+    const logs: string[] = [];
+    const service = createSessionService(kvService, cookieMock, logs);
+    await service.setSession(createSession());
+    cookieMock.cookies.get = async () => {
+      throw new Error(VALID_COOKIE.cookieValue);
+    };
+    stubSessionApi();
+    await service.validateStoredSession();
+    expect(logs.join(' ')).not.toContain(VALID_COOKIE.cookieValue);
   });
 
   it('clears both the shell cookie and API key on sign-out', async () => {

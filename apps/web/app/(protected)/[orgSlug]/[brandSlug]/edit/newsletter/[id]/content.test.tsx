@@ -67,8 +67,9 @@ vi.mock('@contexts/user/brand-context/brand-context', () => ({
   useBrand: () => ({ brandId: 'brand-1', credentials: mocks.credentials }),
 }));
 
-vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
-  useConnectorsModalHref: () => (section: string) => `?connectors=${section}`,
+vi.mock('@genfeedai/hooks/navigation/use-settings-href', () => ({
+  useSettingsModalHref: () => (pageId: string) =>
+    `?settings=${encodeURIComponent(pageId)}`,
 }));
 
 vi.mock('@hooks/navigation/use-org-url', () => ({
@@ -248,6 +249,7 @@ describe('NewsletterEditorContent', () => {
     expect(
       await screen.findByRole('heading', { name: 'Newsletter not found' }),
     ).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Back to issues' })).toBeVisible();
     expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
     expect(mocks.error).toHaveBeenCalledWith('Failed to load newsletter');
   });

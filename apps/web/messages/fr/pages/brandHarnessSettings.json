@@ -1,7 +1,4 @@
 {
-  "badges": {
-    "scopePrefix": "portée : {scope}"
-  },
   "brandMissing": "Marque introuvable.",
   "description": "Le profil d’exécution de l’agent pour cette marque : structure, réglages de ton et exemples. Limité à la marque (pas à toute l’organisation).",
   "fields": {
@@ -18,7 +15,7 @@
       "label": "Contre-exemples"
     },
     "bannedPhrases": {
-      "helper": "Une expression interdite par ligne.",
+      "helper": "Mots et expressions à éviter. Limitez-en un aux plateformes concernées.",
       "label": "Expressions interdites"
     },
     "beliefs": {
@@ -42,7 +39,7 @@
       "label": "Bons exemples"
     },
     "guardrails": {
-      "helper": "Un garde-fou par ligne.",
+      "helper": "Ce que le contenu doit respecter. Limitez une règle aux plateformes concernées.",
       "label": "Garde-fous"
     },
     "label": {
@@ -50,7 +47,7 @@
       "label": "Libellé"
     },
     "lineRules": {
-      "helper": "Une règle de mise en forme par ligne.",
+      "helper": "Comment les lignes sont écrites. Limitez une règle aux plateformes concernées.",
       "label": "Règles de ligne"
     },
     "longFormSkeleton": {
@@ -61,10 +58,6 @@
       "helper": "Une chose que ce compte vend ou propose, par ligne.",
       "label": "Offres"
     },
-    "platforms": {
-      "helper": "Une plateforme par ligne (x, linkedin, instagram, tiktok).",
-      "label": "Plateformes"
-    },
     "proofPoints": {
       "helper": "Une preuve par ligne.",
       "label": "Preuves"
@@ -72,10 +65,6 @@
     "sarcasm": {
       "helper": "Quelle dose d’humour pince-sans-rire autoriser.",
       "label": "Sarcasme"
-    },
-    "scope": {
-      "helper": "Verrouillé sur la marque dans cette page de paramètres.",
-      "label": "Portée"
     },
     "shortFormSkeleton": {
       "helper": "Un temps fort par ligne pour les phrases-chocs et les publications courtes.",
@@ -118,12 +107,13 @@
     "completedRefreshFailed": "L’action est terminée, mais l’actualisation de l’état a échoué. Actualisez l’état avant une autre action.",
     "configVersion": "Version de la configuration",
     "conflict": "L’état a changé ou l’action est entrée en conflit. Examinez l’état actualisé avant de choisir une autre action.",
+    "connectAccount": "Connecter un compte",
     "consentVersion": "Version du consentement de contribution",
     "decisionId": "ID de la décision retenue",
-    "description": "Consultez l’état du compte et les preuves du descripteur, ou restreignez explicitement un compte avec des contrôles de sécurité. Le mode seul n’établit ni une politique privée activée ni un apprentissage réussi.",
+    "description": "Consultez l’état de l’apprentissage de chaque compte connecté et utilisez ses contrôles de sécurité pour le restreindre.",
     "descriptorHash": "Hachage du descripteur",
     "drift": "État de dérive",
-    "empty": "Aucun compte connecté.",
+    "empty": "Aucun compte connecté",
     "epoch": "Époque",
     "exclusions": "Raisons d’indisponibilité",
     "exposureSource": "Source d’exposition",
@@ -145,12 +135,10 @@
     "platform": "Plateforme",
     "readOnly": "L’état de l’apprentissage est en lecture seule pour votre rôle.",
     "receiving": "Préférence de réception",
-    "receivingExplanation": "Recevoir des stratégies partagées n’accorde aucun consentement de contribution. Ces préférences sont en lecture seule ici.",
     "refresh": "Actualiser l’état",
     "retryAction": "Relancer la même action",
     "retryLoad": "Réessayer le chargement",
     "revision": "Révision",
-    "safetyExplanation": "Pause, mode ombre et désactivation envoient une action de sécurité explicite pour ce compte à la révision affichée. Cette vue ne garantit pas le blocage des générations en file d’attente lors d’une pause.",
     "scopeUnavailable": "Sélectionnez une organisation résolue et la marque correspondante pour voir l’état de l’apprentissage.",
     "scopedEvidence": "Preuves du descripteur",
     "selectedArm": "ID du bras sélectionné",
@@ -158,7 +146,6 @@
     "selectedStrategy": "Stratégie sélectionnée",
     "selectionExplanation": "Cette stratégie sélectionnée n’établit pas qu’elle a été appliquée à la génération.",
     "selectionUnavailable": "La sélection est indisponible.",
-    "threshold": "Le seuil de 20 échantillons est indicatif. L’atteindre ne signifie pas à lui seul entraîné, éligible ou appliqué.",
     "title": "Apprentissage",
     "unauthorized": "Vous n’êtes pas autorisé à effectuer cette action.",
     "unavailable": "Indisponible",
@@ -173,13 +160,20 @@
   },
   "promote": "Promouvoir les gagnants en mémoire",
   "promoting": "Promotion en cours…",
+  "rules": {
+    "add": "Ajouter une règle",
+    "addTo": "Ajouter une règle à {label}",
+    "allPlatforms": "Toutes les plateformes",
+    "platforms": "Plateformes pour {label} {position} : {platforms}",
+    "remove": "Retirer {label} {position}",
+    "text": "{label} {position}"
+  },
   "save": "Enregistrer les règles de contenu",
   "saving": "Enregistrement…",
-  "tabs": {
+  "sections": {
     "delivery": "Expression",
     "examples": "Exemples",
     "identity": "Identité",
-    "learning": "Apprentissage",
     "structure": "Structure",
     "thesis": "Thèse"
   },

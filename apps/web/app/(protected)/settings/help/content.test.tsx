@@ -76,12 +76,15 @@ describe('Help navigation', () => {
     expect(
       screen.getByRole('heading', { name: 'Creating and reusing characters' }),
     ).toBeDefined();
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
   });
 
   it('keeps About internal and identifies safe external links', () => {
     render(<SettingsHelpPage />);
     const about = screen.getByRole('link', { name: 'About Genfeed' });
-    expect(about.getAttribute('href')).toBe('/settings/about');
+    expect(about.getAttribute('href')).toEqual(
+      expect.stringContaining('settings=personal%2Fabout'),
+    );
     expect(about.getAttribute('target')).toBeNull();
     const changelog = screen.getByRole('link', { name: /^Changelog/ });
     expect(changelog.getAttribute('href')).toBe('https://genfeed.ai/changelog');

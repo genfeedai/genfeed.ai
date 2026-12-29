@@ -46,7 +46,7 @@ vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import(
     '../../../../../../tests/next-intl.stub'
   );
-  return { useTranslations: translateFromCatalog };
+  return { useLocale: () => 'en', useTranslations: translateFromCatalog };
 });
 
 vi.mock(
@@ -140,8 +140,14 @@ const health: AccountHealthSummary = {
 const MANUAL_CHECK_TITLE = 'Use TikTok manually';
 const FIRST_UPLOAD_CHECK_TITLE = 'Observe the first upload';
 
+/** Picks the full blueprint in the view menu. */
 function openFullBlueprint() {
-  fireEvent.click(screen.getByRole('radio', { name: 'Full blueprint' }));
+  const trigger = screen.getByRole('button', { name: 'View: Today' });
+  trigger.focus();
+  fireEvent.keyDown(trigger, { key: 'Enter' });
+  fireEvent.click(
+    screen.getByRole('menuitemradio', { name: 'Full blueprint' }),
+  );
 }
 
 describe('SocialWarmupProgram', () => {
@@ -212,21 +218,64 @@ describe('SocialWarmupProgram', () => {
     expect(screen.getByText(/last refresh/i)).toBeInTheDocument();
   });
 
-  it('auto-enrolls a supported account that is not enrolled yet', async () => {
-    hookState.data = null;
+  describe('without a plan', () => {
+    const connection = {
+      credentialId: 'credential-1',
+      platform: CredentialPlatform.TIKTOK,
+    };
 
-    render(
-      <SocialWarmupProgram
-        connection={{
-          credentialId: 'credential-1',
-          platform: CredentialPlatform.TIKTOK,
-        }}
-        health={health}
-      />,
-    );
+    beforeEach(() => {
+      hookState.data = null;
+    });
 
-    await waitFor(() => {
-      expect(enroll).toHaveBeenCalledWith('credential-1');
+    it('shows the health and starts nothing until the person clicks', async () => {
+      render(<SocialWarmupProgram connection={connection} health={health} />);
+
+      expect(screen.getByText('Warming')).toBeInTheDocument();
+      expect(screen.getByText('Score 42')).toBeInTheDocument();
+      expect(enroll).not.toHaveBeenCalled();
+
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Start warm-up plan' }),
+      );
+      await waitFor(() => {
+        expect(enroll).toHaveBeenCalledExactlyOnceWith('credential-1');
+      });
+    });
+
+    it('offers another try when the start fails', async () => {
+      enroll.mockRejectedValueOnce(new Error('offline'));
+      render(<SocialWarmupProgram connection={connection} health={health} />);
+
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Start warm-up plan' }),
+      );
+      expect(
+        await screen.findByText(
+          'The warm-up program could not start. Try again.',
+        ),
+      ).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      await waitFor(() => {
+        expect(enroll).toHaveBeenCalledTimes(2);
+      });
+      expect(
+        await screen.findByRole('button', { name: 'Start warm-up plan' }),
+      ).toBeEnabled();
+    });
+
+    it('loads the plan again, without starting one, when loading failed', () => {
+      hookState.error = new Error('offline');
+      render(<SocialWarmupProgram connection={connection} health={health} />);
+
+      expect(
+        screen.getByText('The warm-up program could not be loaded. Try again.'),
+      ).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+
+      expect(refresh).toHaveBeenCalledOnce();
+      expect(enroll).not.toHaveBeenCalled();
     });
   });
 
@@ -290,7 +339,7 @@ describe('SocialWarmupProgram', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Full blueprint' }));
+    openFullBlueprint();
     fireEvent.click(
       within(
         screen.getByRole('article', { name: FIRST_UPLOAD_CHECK_TITLE }),
@@ -307,6 +356,48 @@ describe('SocialWarmupProgram', () => {
       expect(refreshAuthorizedSignals).toHaveBeenCalledWith('credential-1');
       expect(refresh).toHaveBeenCalled();
     });
+  });
+
+  it('shows the counts TikTok returned inside the opened check', () => {
+    hookState.data = createEnrollment({
+      signals: [
+        {
+          brandId: 'brand-1',
+          createdAt: '2026-08-14T11:00:00.000Z',
+          enrollmentId: 'enrollment-1',
+          evidence: { value: { followerCount: 1234, videoCount: 7 } },
+          id: 'signal-statistics',
+          isDeleted: false,
+          key: 'profile-statistics-snapshot',
+          observedAt: '2026-08-14T11:00:00.000Z',
+          organizationId: 'org-1',
+          source: SocialWarmupSignalSource.PLATFORM,
+          status: SocialWarmupSignalStatus.AVAILABLE,
+          updatedAt: '2026-08-14T11:00:00.000Z',
+        },
+      ],
+    });
+
+    render(
+      <SocialWarmupProgram
+        connection={{
+          credentialId: 'credential-1',
+          platform: CredentialPlatform.TIKTOK,
+        }}
+        health={health}
+      />,
+    );
+    openFullBlueprint();
+
+    const check = within(
+      screen.getByRole('article', { name: 'Snapshot profile statistics' }),
+    );
+    fireEvent.click(check.getByRole('button'));
+
+    expect(check.getByText('Followers').nextElementSibling).toHaveTextContent(
+      '1,234',
+    );
+    expect(check.getByText('Videos').nextElementSibling).toHaveTextContent('7');
   });
 
   it('offers one Reconnect when the connection limits what Genfeed can detect', () => {
@@ -364,7 +455,7 @@ describe('SocialWarmupProgram', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Full blueprint' }));
+    openFullBlueprint();
     fireEvent.click(
       screen.getAllByRole('button', { name: 'Refresh signals' })[0],
     );
@@ -395,7 +486,7 @@ describe('SocialWarmupProgram', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Full blueprint' }));
+    openFullBlueprint();
     fireEvent.click(
       screen.getAllByRole('button', { name: 'Refresh signals' })[0],
     );
@@ -424,7 +515,9 @@ describe('SocialWarmupProgram', () => {
       screen.queryByRole('button', { name: /override/i }),
     ).not.toBeInTheDocument();
     fireEvent.click(screen.getAllByRole('button', { name: /show /i })[0]);
-    expect(screen.getByRole('radio', { name: 'Full blueprint' })).toBeChecked();
+    expect(
+      screen.getByRole('button', { name: 'View: Full blueprint' }),
+    ).toBeInTheDocument();
   });
 
   it('shows graduation copy that does not guarantee reach or safety', () => {
@@ -438,7 +531,7 @@ describe('SocialWarmupProgram', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Full blueprint' }));
+    openFullBlueprint();
     expect(screen.getByText(/does not guarantee reach/i)).toBeInTheDocument();
     expect(
       screen.getByText(/does not guarantee reach/i).textContent,

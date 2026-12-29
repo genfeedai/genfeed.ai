@@ -5,9 +5,10 @@ import { describe, expect, it, vi } from 'vitest';
 import AgentAuthClaimFallback from './claim-fallback';
 import '@testing-library/jest-dom/vitest';
 
-vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string) => key,
-}));
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
+  return { useTranslations: translateFromCatalog };
+});
 
 vi.mock('@genfeedai/hooks/ui/use-theme-logo/use-theme-logo', () => ({
   useThemeLogo: () => null,
@@ -18,9 +19,9 @@ describe('AgentAuthClaimFallback', () => {
     render(<AgentAuthClaimFallback />);
 
     expect(
-      screen.getByRole('heading', { level: 1, name: 'title' }),
+      screen.getByRole('heading', { level: 1, name: 'Authorize an agent' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('footer')).toBeInTheDocument();
+    expect(screen.getByText(/^The credential is scoped/)).toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 });

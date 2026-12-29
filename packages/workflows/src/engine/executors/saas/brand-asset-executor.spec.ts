@@ -119,6 +119,30 @@ describe('BrandAssetExecutor', () => {
       expect(result.data).toEqual(['a.png', 'b.png']);
     });
 
+    it('names the missing asset when the brand has no logo', async () => {
+      const resolver = vi.fn().mockResolvedValue({
+        dimensions: null,
+        mimeType: null,
+        url: null,
+        urls: [],
+      });
+      const exec = createBrandAssetExecutor(resolver);
+
+      await expect(
+        exec.execute({
+          context: ctx,
+          inputs: new Map(),
+          node: {
+            config: { assetType: 'logo', brandId: 'b-1' },
+            id: '1',
+            inputs: [],
+            label: 'BA',
+            type: 'brandAsset',
+          },
+        }),
+      ).rejects.toThrow('Brand b-1 has no logo');
+    });
+
     it('throws when not found', async () => {
       const resolver = vi.fn().mockResolvedValue(null);
       const exec = createBrandAssetExecutor(resolver);

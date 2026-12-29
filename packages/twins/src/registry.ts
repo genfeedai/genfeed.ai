@@ -1,9 +1,10 @@
 import type { Twin } from './twin.js';
+import { createApnsTwin } from './twins/apns/index.js';
 import { createBeatApiTwin } from './twins/beatapi/index.js';
 import { createDeviceCheckTwin } from './twins/device-check/index.js';
-import { createExpoPushTwin } from './twins/expo-push/index.js';
 import { createFliqTwin } from './twins/fliq/index.js';
 import { createLlmTwin } from './twins/llm/index.js';
+import { createMessengerTwin } from './twins/messenger/index.js';
 import { createNewsFeedsTwin } from './twins/news-feeds/index.js';
 import { createReplicateTwin } from './twins/replicate/index.js';
 import { createSearchConsoleTwin } from './twins/search-console/index.js';
@@ -16,6 +17,7 @@ import {
 import { DEFAULT_STRIPE_PRICES } from './twins/stripe/default-catalog.js';
 import { createStripeTwin } from './twins/stripe/index.js';
 import { createTurnstileTwin } from './twins/turnstile/index.js';
+import { createTwilioTwin } from './twins/twilio/index.js';
 import { createVoyagerTwin } from './twins/voyager/index.js';
 
 export interface ProviderTwinConfig {
@@ -71,8 +73,10 @@ export function createProviderTwins(config: ProviderTwinConfig): Twin[] {
     createNewsFeedsTwin(),
     createSearchConsoleTwin(),
     createDeviceCheckTwin(),
-    createExpoPushTwin(),
+    createApnsTwin(),
     createTurnstileTwin(),
+    createMessengerTwin(),
+    createTwilioTwin(),
     createVoyagerTwin(
       config.cdnOrigin
         ? { outputBase: `${config.cdnOrigin}/${MEDIA_PREFIX}` }

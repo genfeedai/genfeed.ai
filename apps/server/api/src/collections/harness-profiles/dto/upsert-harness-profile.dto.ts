@@ -1,15 +1,51 @@
+import { HARNESS_RULE_PLATFORMS } from '@genfeedai/contracts/constants';
 import type {
   IHarnessAvoidFeedbackEntry,
   IHarnessGoodFeedbackEntry,
 } from '@genfeedai/contracts/interfaces';
+import { Type } from 'class-transformer';
 import {
+  ArrayNotEmpty,
   IsArray,
   IsBoolean,
   IsIn,
+  IsNotEmpty,
   IsObject,
   IsOptional,
   IsString,
+  ValidateNested,
 } from 'class-validator';
+
+class HarnessPlatformRuleDto {
+  @IsString()
+  @IsNotEmpty()
+  text!: string;
+
+  @IsArray()
+  @ArrayNotEmpty()
+  @IsIn(HARNESS_RULE_PLATFORMS, { each: true })
+  platforms!: string[];
+}
+
+class HarnessPlatformRulesDto {
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => HarnessPlatformRuleDto)
+  bannedPhrases?: HarnessPlatformRuleDto[];
+
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => HarnessPlatformRuleDto)
+  guardrails?: HarnessPlatformRuleDto[];
+
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => HarnessPlatformRuleDto)
+  lineRules?: HarnessPlatformRuleDto[];
+}
 
 export class UpsertHarnessProfileDto {
   @IsString()
@@ -34,9 +70,9 @@ export class UpsertHarnessProfileDto {
   isDefault?: boolean;
 
   @IsOptional()
-  @IsArray()
-  @IsString({ each: true })
-  platforms?: string[];
+  @ValidateNested()
+  @Type(() => HarnessPlatformRulesDto)
+  platformRules?: HarnessPlatformRulesDto;
 
   @IsOptional()
   @IsObject()

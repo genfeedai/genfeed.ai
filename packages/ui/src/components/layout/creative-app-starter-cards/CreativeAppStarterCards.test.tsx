@@ -9,13 +9,14 @@ const SUGGESTIONS = [
 ];
 
 describe('CreativeAppStarterCards', () => {
-  it('lays three starters in one row of three columns', () => {
+  it('stacks the starters in one column on a phone and three in a wide pane', () => {
     render(
       <CreativeAppStarterCards onSelect={vi.fn()} suggestions={SUGGESTIONS} />,
     );
 
     const row = screen.getByRole('toolbar', { name: 'Prompt suggestions' });
-    expect(row).toHaveClass('grid-cols-3');
+    expect(row).toHaveClass('grid-cols-1', '@lg:grid-cols-3');
+    expect(row).not.toHaveClass('grid-cols-3');
     expect(screen.getAllByRole('button')).toHaveLength(3);
   });
 

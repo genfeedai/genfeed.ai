@@ -3,10 +3,12 @@ import type {
   BotTarget,
 } from '@api/collections/bots/schemas/bot.schema';
 import type { CredentialDocument } from '@api/collections/credentials/schemas/credential.schema';
-import { scopedWhere } from '@api/index';
+import { brandScope, scopedWhere } from '@api/index';
+import { assertYoutubeMemberApproval } from '@api/publish-approvals/youtube-member-approval';
+import { createYoutubeClient } from '@api/services/integrations/youtube/utils/youtube-client.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { Platform } from '@genfeedai/contracts';
-import { youtube as createYoutubeClient } from '@googleapis/youtube';
+import { CredentialPlatform } from '@genfeedai/prisma';
 import { ConfigService } from '@libs/config/config.service';
 import { Traced } from '@libs/tracing/traced';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
@@ -41,6 +43,7 @@ export class BotsLivestreamDeliveryService {
     const credential = await this.resolveCredential(bot, target);
 
     if (target.platform === Platform.YOUTUBE) {
+      assertYoutubeMemberApproval('chat');
       const liveChatId = await this.resolveYoutubeLiveChatId(
         target,
         credential,
@@ -85,9 +88,16 @@ export class BotsLivestreamDeliveryService {
     const organizationId = bot.organizationId;
 
     const credential = await this.prisma.credential.findFirst({
+      // A brand's bot posts only from that brand's accounts, and each chat only
+      // from an account of its own platform.
       where: scopedWhere(organizationId, {
         id: credentialId,
         isConnected: true,
+        platform:
+          target.platform === Platform.YOUTUBE
+            ? CredentialPlatform.YOUTUBE
+            : CredentialPlatform.TWITCH,
+        ...brandScope(bot.brandId),
       }),
     });
 
@@ -128,7 +138,7 @@ export class BotsLivestreamDeliveryService {
       refresh_token: credential.refreshToken || undefined,
     });
 
-    const youtube = createYoutubeClient({
+    const youtube = await createYoutubeClient({
       auth,
       version: 'v3',
     });

@@ -1,6 +1,5 @@
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { WordpressService } from '@api/services/integrations/wordpress/services/wordpress.service';
-import { CredentialPlatform } from '@genfeedai/contracts';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { HttpService } from '@nestjs/axios';
@@ -17,7 +16,6 @@ vi.mock('@libs/utils/encryption/encryption.util', () => ({
 describe('WordpressService', () => {
   let service: WordpressService;
   let httpService: vi.Mocked<HttpService>;
-  let credentialsService: vi.Mocked<CredentialsService>;
   let loggerService: vi.Mocked<LoggerService>;
 
   const mockClientId = 'wp-client-id-12345';
@@ -71,7 +69,6 @@ describe('WordpressService', () => {
 
     service = module.get<WordpressService>(WordpressService);
     httpService = module.get(HttpService);
-    credentialsService = module.get(CredentialsService);
     loggerService = module.get(LoggerService);
   });
 
@@ -183,89 +180,6 @@ describe('WordpressService', () => {
       await expect(service.exchangeCodeForToken('bad-code')).rejects.toThrow(
         'Invalid authorization code',
       );
-      expect(loggerService.error).toHaveBeenCalled();
-    });
-  });
-
-  describe('refreshToken', () => {
-    const orgId = 'test-object-id';
-    const brandId = 'test-object-id';
-
-    it('should validate token successfully by making a test API call', async () => {
-      const mockCredential = {
-        accessToken: 'encrypted-access-token',
-        id: 'test-object-id',
-        platform: CredentialPlatform.WORDPRESS,
-      };
-
-      credentialsService.findOne.mockResolvedValue(mockCredential as never);
-      httpService.get.mockReturnValue(
-        of({
-          config: {} as never,
-          data: { display_name: 'Test User', ID: 123 },
-          headers: {},
-          status: 200,
-          statusText: 'OK',
-        }),
-      );
-
-      const result = await service.refreshToken(orgId, brandId);
-
-      expect(result).toEqual({ isValid: true });
-      // Validation resolves the brand's account and has to see a row a prior
-      // failure already marked disconnected.
-      expect(credentialsService.resolveBrandAccount).toHaveBeenCalledWith({
-        brandId,
-        credentialId: undefined,
-        isDisconnectedIncluded: true,
-        organizationId: orgId,
-        platform: CredentialPlatform.WORDPRESS,
-      });
-      expect(httpService.get).toHaveBeenCalledWith(
-        'https://public-api.wordpress.com/rest/v1.1/me',
-        expect.objectContaining({
-          headers: { Authorization: expect.stringContaining('Bearer') },
-        }),
-      );
-      expect(loggerService.log).toHaveBeenCalled();
-    });
-
-    it('should throw when credential is not found', async () => {
-      credentialsService.findOne.mockResolvedValue(null as never);
-
-      await expect(service.refreshToken(orgId, brandId)).rejects.toThrow(
-        'WordPress credential not found or missing access token',
-      );
-      expect(loggerService.error).toHaveBeenCalled();
-    });
-
-    it('should throw when credential has no accessToken', async () => {
-      const mockCredential = {
-        id: 'test-object-id',
-        accessToken: undefined,
-        platform: CredentialPlatform.WORDPRESS,
-      };
-
-      credentialsService.findOne.mockResolvedValue(mockCredential as never);
-
-      await expect(service.refreshToken(orgId, brandId)).rejects.toThrow(
-        'WordPress credential not found or missing access token',
-      );
-    });
-
-    it('should throw when validation API call fails', async () => {
-      const mockCredential = {
-        id: 'test-object-id',
-        accessToken: 'encrypted-token',
-        platform: CredentialPlatform.WORDPRESS,
-      };
-
-      credentialsService.findOne.mockResolvedValue(mockCredential as never);
-      httpService.get.mockReturnValue(
-        throwError(() => new Error('Unauthorized')),
-      );
-
-      await expect(service.refreshToken(orgId, brandId)).rejects.toThrow();
       expect(loggerService.error).toHaveBeenCalled();
     });
   });

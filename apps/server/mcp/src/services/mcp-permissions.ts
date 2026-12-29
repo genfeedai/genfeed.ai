@@ -1,11 +1,14 @@
 import {
+  createAvailabilityRewriter,
   getMcpCatalogOperations,
   getRetiredMcpCatalogTool,
   getToolByName,
   isToolAllowedInMcpAccessMode,
   type McpToolOutput,
+  rewriteSchemaDescriptions,
 } from '@genfeedai/actions';
 import type { McpAccessMode } from '@genfeedai/mcp-kit';
+import type { UngrantedTool } from '@mcp/shared/interfaces/tool-discovery.interface';
 import type { McpToolError } from '@mcp/tools/mcp-tool-error';
 
 export interface McpPermissions {
@@ -71,6 +74,12 @@ const operationScopes: Readonly<Record<string, readonly string[]>> = {
     'posts:publish',
   ],
   manage_brand_kit: ['brand-kit:write', 'brands:write'],
+  add_character_pictures: ['brand-kit:write', 'brands:write'],
+  reorder_character_pictures: ['brand-kit:write', 'brands:write'],
+  remove_character_picture: ['brand-kit:write', 'brands:write'],
+  check_character: ['brand-kit:write', 'brands:write'],
+  merge_characters: ['brand-kit:write', 'brands:write'],
+  delete_character: ['brand-kit:write', 'brands:write'],
   manage_organization_settings: ['organization-settings:write'],
   manage_brand_settings: ['brand-settings:write'],
   manage_content_agent: ['brand-settings:write'],
@@ -111,6 +120,13 @@ const modules: Readonly<Record<string, string>> = {
   generation: 'playground',
   'visual-code': 'motion',
 };
+function missingScopeMessage(name: string, required: readonly string[]) {
+  // Reconnecting never grants operator access, so it is not suggested there.
+  const grantable = required.filter((scope) => scope !== 'admin');
+  if (!grantable.length) return `This connection cannot use ${name}.`;
+  return `This connection does not have permission to use ${name}. It needs ${grantable.join(' or ')}. Ask the person to reconnect Genfeed and allow it, or to use an API key that has it.`;
+}
+
 export function permissionDenial(
   name: string,
   permissions: McpPermissions,
@@ -144,7 +160,7 @@ export function permissionDenial(
   )
     return {
       code: 'insufficient_scope',
-      message: `This key lacks a required scope for ${canonical}.`,
+      message: missingScopeMessage(canonical, required ?? []),
     };
   if (
     (permissions.canManageSettings === false &&
@@ -164,7 +180,25 @@ export function permissionDenial(
     };
 }
 
+/**
+ * The tools and actions a connection may use. Text that names one it may not
+ * use says so instead of sending the model to it.
+ */
 export function visibleTools(
+  tools: McpToolOutput[],
+  permissions: McpPermissions,
+  mode: McpAccessMode,
+): McpToolOutput[] {
+  const offered = offeredTools(tools, permissions, mode);
+  const rewrite = createAvailabilityRewriter(tools, offered);
+  return offered.map((tool) => ({
+    ...tool,
+    description: rewrite(tool.description),
+    inputSchema: rewriteSchemaDescriptions(tool.inputSchema, rewrite),
+  }));
+}
+
+function offeredTools(
   tools: McpToolOutput[],
   permissions: McpPermissions,
   mode: McpAccessMode,
@@ -187,27 +221,50 @@ export function visibleTools(
       { anyOf?: unknown[] }
     >;
     const names = allowed.map((op) => op.action);
+    const options = (properties.input.anyOf ?? []).filter((_, i) =>
+      allowed.includes(operations[i]),
+    );
     return [
       {
         ...tool,
+        description: `${tool.description} This connection offers only these actions: ${names.join(', ')}.`,
         inputSchema: {
           ...tool.inputSchema,
           properties: {
             ...properties,
             action: {
               ...properties.action,
-              description: `Available actions: ${names.join(', ')}`,
               enum: names,
             },
             input: {
               ...properties.input,
-              anyOf: properties.input.anyOf?.filter((_, i) =>
-                allowed.includes(operations[i]),
-              ),
+              anyOf: options,
             },
           },
         },
       },
     ];
+  });
+}
+
+/** The tools left out of {@link visibleTools} only for want of a grantable scope. */
+export function ungrantedTools(
+  tools: McpToolOutput[],
+  permissions: McpPermissions,
+  mode: McpAccessMode,
+): UngrantedTool[] {
+  if (permissions.anonymous) return [];
+  const visible = new Set(
+    visibleTools(tools, permissions, mode).map((tool) => tool.name),
+  );
+  return tools.flatMap((tool) => {
+    if (visible.has(tool.name)) return [];
+    const operations = getMcpCatalogOperations(tool.name)
+      .map((op) => op.executionName)
+      .filter((name) => isToolAllowedInMcpAccessMode(mode, name));
+    const denial = (operations.length ? operations : [tool.name])
+      .map((name) => permissionDenial(name, permissions))
+      .find((item) => item?.code === 'insufficient_scope');
+    return denial ? [{ reason: denial.message, tool }] : [];
   });
 }

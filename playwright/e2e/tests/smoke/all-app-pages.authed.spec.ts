@@ -61,7 +61,7 @@ async function assertRouteLoads(page: Page, route: string): Promise<void> {
  */
 function buildProtectedRoutes(orgSlug: string, brandSlug: string): string[] {
   return [
-    APP_ROUTES.SETTINGS.ROOT,
+    APP_ROUTES.SETTINGS.PERSONAL,
     `/${orgSlug}`,
     createBrandAppRoute(orgSlug, brandSlug, APP_ROUTES.AUTOMATION.WORKFLOWS),
     createBrandAppRoute(orgSlug, brandSlug, APP_ROUTES.PUBLISHING.ROOT),
@@ -217,10 +217,13 @@ test.describe('Authenticated route smoke (real Better Auth session)', () => {
     // organization (`resolveHomeAppId`). Oracle slugs come from the bootstrap
     // response, not from the redirected URL.
     const { brandSlug, orgSlug } = await readWorkspaceOracleFromBootstrap(page);
-    expect([
+    // The redirect passes through `/:org/:brand` first, so wait for the home
+    // route instead of reading the URL once.
+    const homeRoutes = [
       createBrandAppRoute(orgSlug, brandSlug, APP_ROUTES.AGENT.ROOT),
       createBrandAppRoute(orgSlug, brandSlug, APP_ROUTES.WORKSPACE.OVERVIEW),
-    ]).toContain(new URL(page.url()).pathname);
+    ];
+    await expect(page).toHaveURL((url) => homeRoutes.includes(url.pathname));
 
     const failures: string[] = [];
     for (const route of buildProtectedRoutes(orgSlug, brandSlug)) {

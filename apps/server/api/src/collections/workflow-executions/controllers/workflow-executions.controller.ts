@@ -7,10 +7,16 @@ import {
   WorkflowExecutionQueryDto,
 } from '@api/collections/workflow-executions/dto/create-workflow-execution.dto';
 import {
+  buildAdminFailureProjection,
   buildCancellableExecutionWhere,
+  buildExecutionListQuery,
   buildReadableExecutionWhere,
 } from '@api/collections/workflow-executions/services/workflow-execution-query.util';
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
+import {
+  serializeVisibleRun,
+  serializeVisibleRuns,
+} from '@api/collections/workflow-executions/utils/hidden-youtube-run.util';
 import { AGENT_CONVERSATION_WORKFLOW_IDS } from '@api/collections/workflows/services/agent-runtime-workflow-definitions';
 import { BatchWorkflowResultsService } from '@api/collections/workflows/services/batch-workflow-results.service';
 import { WorkflowExecutionAuthorizationService } from '@api/collections/workflows/services/workflow-execution-authorization.service';
@@ -21,6 +27,7 @@ import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
+import { RunCreditsInterceptor } from '@api/helpers/interceptors/run-credits/run-credits.interceptor';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
 import { API_KEY_CONTENT_GENERATION_SCOPES } from '@api/helpers/utils/auth/api-key-route-scope-sets.util';
@@ -28,13 +35,7 @@ import { getIsSuperAdmin } from '@api/helpers/utils/auth/auth.util';
 import { CollectionFilterUtil } from '@api/helpers/utils/collection-filter/collection-filter.util';
 import { customLabels } from '@api/helpers/utils/pagination.util';
 import { QueryDefaultsUtil } from '@api/helpers/utils/query-defaults/query-defaults.util';
-import {
-  serializeCollection,
-  serializeSingle,
-} from '@api/helpers/utils/response/response.util';
 import { buildSearchWhere } from '@api/helpers/utils/search-where/search-where.util';
-import { handleStableAllowedQuerySort } from '@api/helpers/utils/sort/sort.util';
-import type { PrismaFindAllInput } from '@api/shared/services/base/base.service';
 import {
   AgentFailureReason,
   ApiKeyScope,
@@ -43,7 +44,6 @@ import {
 } from '@genfeedai/contracts';
 import { HIDDEN_SYSTEM_WORKFLOW_SOURCE_TYPE } from '@genfeedai/contracts/interfaces';
 import type { Prisma } from '@genfeedai/prisma';
-import { WorkflowExecutionSerializer } from '@genfeedai/serializers';
 import { crossOrgUnsafe } from '@libs/prisma/tenant-context';
 import {
   BadRequestException,
@@ -57,6 +57,7 @@ import {
   Query,
   Req,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import {
@@ -69,21 +70,10 @@ import {
 } from '@nestjs/swagger';
 import type { Request } from 'express';
 
-/**
- * Columns the run history can be ordered by. A run's name and credits are
- * derived from its workflow and its accounting, which the list cannot order by.
- */
-const WORKFLOW_EXECUTION_SORT_FIELDS: readonly string[] = [
-  'completedAt',
-  'createdAt',
-  'durationMs',
-  'startedAt',
-  'status',
-];
-
 @ApiTags('Workflow Executions')
 @ApiBearerAuth()
 @OrganizationModule('automation')
+@UseInterceptors(RunCreditsInterceptor)
 @Controller('workflow-executions')
 @UseGuards(RolesGuard)
 export class WorkflowExecutionsController {
@@ -111,26 +101,6 @@ export class WorkflowExecutionsController {
       throw new Error('BatchWorkflowResultsService is not available');
     }
     return service;
-  }
-
-  private async buildFindAllQuery(
-    organizationId: string,
-    query: WorkflowExecutionQueryDto,
-  ): Promise<PrismaFindAllInput> {
-    return {
-      include: {
-        workflow: { select: { description: true, id: true, label: true } },
-      },
-      orderBy: handleStableAllowedQuerySort(
-        query.sort,
-        WORKFLOW_EXECUTION_SORT_FIELDS,
-        { createdAt: -1 },
-      ),
-      where: await this.workflowExecutionsService.buildCustomerListWhere(
-        organizationId,
-        query,
-      ),
-    };
   }
 
   @Get()
@@ -187,6 +157,7 @@ export class WorkflowExecutionsController {
         data: await this.workflowExecutionsService.getCustomerSummary(
           tenant.organizationId,
           query,
+          user.userId ?? user.id,
           dayStart,
           dayEnd,
         ),
@@ -196,7 +167,14 @@ export class WorkflowExecutionsController {
       limit !== undefined ? Number(limit) : (query.limit ?? undefined);
     const result = await this.workflowExecutionsService.findCustomerPage(
       tenant.organizationId,
-      await this.buildFindAllQuery(tenant.organizationId, query),
+      buildExecutionListQuery(
+        query,
+        await this.workflowExecutionsService.buildCustomerListWhere(
+          tenant.organizationId,
+          query,
+          user.userId ?? user.id,
+        ),
+      ),
       {
         customLabels,
         ...QueryDefaultsUtil.getPaginationDefaults({
@@ -209,10 +187,11 @@ export class WorkflowExecutionsController {
         offset: Number(offset) || 0,
       },
     );
-    return serializeCollection(req, WorkflowExecutionSerializer, result);
+    return serializeVisibleRuns(req, result);
   }
 
   @Get('admin/failures')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @RolesDecorator('superadmin')
   @ApiOperation({ summary: 'List agent failures across organizations' })
   async findAdminFailures(
@@ -235,10 +214,7 @@ export class WorkflowExecutionsController {
       async () =>
         await this.workflowExecutionsService.findAll(
           {
-            include: {
-              organization: { select: { id: true, label: true } },
-              workflow: { select: { id: true, label: true } },
-            },
+            ...buildAdminFailureProjection(),
             orderBy: [{ completedAt: 'desc' }, { id: 'desc' }],
             // tenant-scope-ignore: superadmin-only cross-tenant failure feed; both execution and workflow must be non-deleted
             where: {
@@ -300,7 +276,7 @@ export class WorkflowExecutionsController {
           },
         ),
     );
-    return serializeCollection(req, WorkflowExecutionSerializer, result);
+    return serializeVisibleRuns(req, result);
   }
 
   @Patch('admin/failures/:id/resolution')
@@ -341,7 +317,7 @@ export class WorkflowExecutionsController {
     if (!updated) {
       throw new NotFoundException('Execution');
     }
-    return serializeSingle(req, WorkflowExecutionSerializer, updated);
+    return serializeVisibleRun(req, updated);
   }
 
   @TenantReadPolicy('selected')
@@ -418,7 +394,7 @@ export class WorkflowExecutionsController {
     if (!execution) {
       throw new NotFoundException('Execution');
     }
-    return serializeSingle(req, WorkflowExecutionSerializer, execution);
+    return serializeVisibleRun(req, execution);
   }
 
   @Post()
@@ -452,7 +428,7 @@ export class WorkflowExecutionsController {
       id: result.executionId,
       organizationId: user.organizationId,
     });
-    return serializeSingle(req, WorkflowExecutionSerializer, execution);
+    return serializeVisibleRun(req, execution);
   }
 
   @Patch(':id')
@@ -495,6 +471,6 @@ export class WorkflowExecutionsController {
       id,
       user.organizationId,
     );
-    return serializeSingle(req, WorkflowExecutionSerializer, cancelled);
+    return serializeVisibleRun(req, cancelled);
   }
 }

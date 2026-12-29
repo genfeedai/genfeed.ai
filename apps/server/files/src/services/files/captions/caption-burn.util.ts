@@ -1,6 +1,7 @@
 import { resolveFontFile } from '@files/helpers/utils/font/font-file.util';
 import { escapeDrawtextValue } from '@files/helpers/utils/string/string.util';
 import { measureTextWidth } from '@files/services/files/captions/font-metrics.util';
+import { stripHtmlTags } from '@genfeedai/contracts/constants';
 import type {
   CaptionBurnPosition,
   ICaptionBurnStyle,
@@ -10,7 +11,6 @@ const SRT_TIME_SEPARATOR_PATTERN = /[,.]/;
 const BLANK_LINE_PATTERN = /\r?\n\r?\n/;
 const LINE_BREAK_PATTERN = /\r?\n/;
 const DIGITS_ONLY_PATTERN = /^\d+$/;
-const HTML_TAGS_PATTERN = /<[^>]+>/g;
 const WHITESPACE_RUNS_PATTERN = /\s+/g;
 const SINGLE_QUOTES_PATTERN = /'/g;
 const SPACES_PATTERN = / /g;
@@ -152,9 +152,7 @@ export function parseSrtCues(srt: string): CaptionCue[] {
     const [start, end] = timeLine.split('-->');
     const startMs = parseSrtTime(start);
     const endMs = parseSrtTime(end);
-    const text = lines
-      .join(' ')
-      .replace(HTML_TAGS_PATTERN, '')
+    const text = stripHtmlTags(lines.join(' '))
       .replace(WHITESPACE_RUNS_PATTERN, ' ')
       .trim();
     if (!text || !Number.isFinite(startMs) || !Number.isFinite(endMs)) continue;

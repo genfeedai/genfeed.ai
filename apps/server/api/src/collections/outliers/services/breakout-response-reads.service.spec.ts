@@ -4,6 +4,7 @@ import { loadBreakoutPublication } from '@api/collections/outliers/services/brea
 import { BreakoutResponseReadsService } from '@api/collections/outliers/services/breakout-response-reads.service';
 import { BrandedGenerationReceiptAccessService } from '@api/services/branded-generation-receipts/branded-generation-receipt-access.service';
 import { brandAccessFixture } from '@api/shared/testing/brand-access.fixture';
+import { createMemberTables } from '@api/shared/testing/member-tables.fixture';
 import { MemberRole, Platform } from '@genfeedai/contracts';
 import type { BreakoutResponse, Prisma } from '@genfeedai/prisma';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -51,11 +52,11 @@ function fixture() {
     createdAt: now,
     updatedAt: now,
   };
-  const member = {
-    role: { key: MemberRole.USER },
-    brands: [{ id: actor.brandId }],
-  };
-  const findMember = vi.fn(async (): Promise<typeof member | null> => member);
+  const members = createMemberTables({
+    brandId: actor.brandId,
+    organizationId: actor.organizationId,
+    userId: actor.actorId,
+  });
   const findResponse = vi.fn(
     async (): Promise<BreakoutResponse | null> => response,
   );
@@ -90,11 +91,7 @@ function fixture() {
     async (): Promise<typeof receipt | null> => receipt,
   );
   const tx = {
-    organization: {
-      findFirst: vi.fn(async () => ({ id: actor.organizationId })),
-    },
-    brand: { findFirst: vi.fn(async () => ({ id: actor.brandId })) },
-    member: { findFirst: findMember },
+    ...members.delegates,
     breakoutResponse: {
       findFirst: findResponse,
       findMany: findResponses,
@@ -142,10 +139,9 @@ function fixture() {
     service,
     tx,
     response,
-    member,
+    members,
     slots,
     receipt,
-    findMember,
     findResponse,
     findResponses,
     findOutputs,
@@ -166,18 +162,9 @@ describe('authorized bounded breakout status reads', () => {
     },
   );
 
-  it('checks the real manual membership/brand authority before reading retained status', async () => {
+  it('reads retained status for a member assigned the brand', async () => {
     const h = fixture();
     const view = await h.service.detail(actor, h.response.id);
-    expect(h.findMember).toHaveBeenCalledWith({
-      where: {
-        userId: actor.actorId,
-        organizationId: actor.organizationId,
-        isDeleted: false,
-        isActive: true,
-      },
-      include: { role: true, brands: { select: { id: true } } },
-    });
     expect(h.findResponse).toHaveBeenCalledWith({
       where: {
         id: h.response.id,
@@ -186,9 +173,6 @@ describe('authorized bounded breakout status reads', () => {
         isDeleted: false,
       },
     });
-    expect(h.findMember.mock.invocationCallOrder[0]).toBeLessThan(
-      h.findResponse.mock.invocationCallOrder[0],
-    );
     expect(view).toMatchObject({
       source: { kind: 'native_source_post', id: 'native-a', status: 'current' },
       trigger: { ratio: 10, median: 100, sampleSize: 5 },
@@ -204,17 +188,20 @@ describe('authorized bounded breakout status reads', () => {
   });
 
   it('rejects missing membership or another assigned brand before response/source reads', async () => {
-    const h = fixture();
-    h.findMember.mockResolvedValueOnce(null);
-    await expect(h.service.detail(actor, h.response.id)).rejects.toThrow(
-      'receipt_access_denied',
-    );
-    h.member.brands = [{ id: 'other-brand' }];
-    await expect(h.service.list(actor, {})).rejects.toThrow(
-      'receipt_access_denied',
-    );
-    expect(h.findResponse).not.toHaveBeenCalled();
-    expect(h.findResponses).not.toHaveBeenCalled();
+    const removed = fixture();
+    removed.members.rows.member.isActive = false;
+    const unassigned = fixture();
+    unassigned.members.assignOtherBrand();
+    for (const h of [removed, unassigned]) {
+      await expect(h.service.detail(actor, h.response.id)).rejects.toThrow(
+        'receipt_access_denied',
+      );
+      await expect(h.service.list(actor, {})).rejects.toThrow(
+        'receipt_access_denied',
+      );
+      expect(h.findResponse).not.toHaveBeenCalled();
+      expect(h.findResponses).not.toHaveBeenCalled();
+    }
     expect(loadBreakoutPublication).not.toHaveBeenCalled();
   });
 
@@ -230,8 +217,8 @@ describe('authorized bounded breakout status reads', () => {
     'consumes current unrestricted %s authority without pretending to grant it',
     async (role) => {
       const h = fixture();
-      h.member.role.key = role;
-      h.member.brands = [{ id: 'other-brand' }];
+      h.members.rows.member.roleId = role;
+      h.members.assignOtherBrand();
       expect((await h.service.detail(actor, h.response.id)).id).toBe(
         h.response.id,
       );

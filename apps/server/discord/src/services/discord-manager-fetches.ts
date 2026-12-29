@@ -8,7 +8,7 @@ type DiscordReviewInteraction = {
 
 const AGENT_REVIEW_PATTERN = /^agent-review:([a-f0-9]{32}):(approve|reject)$/;
 const REVIEW_FAILURE =
-  'This review could not be completed. It may have expired or you may not be authorized. Please review the content in the app.';
+  'This review could not be completed. It may have expired, or this chat account may not be connected to your Genfeed account. Please review the content in the app.';
 
 export async function handleDiscordAgentReview(
   client: {
@@ -43,27 +43,6 @@ export async function handleDiscordAgentReview(
     await interaction.editReply({ content: REVIEW_FAILURE });
   }
   return true;
-}
-
-export async function rememberDiscordIntegration<T>(input: {
-  apply: (integration: T) => Promise<void>;
-  integrationId: string;
-  load: () => Promise<T | null | undefined>;
-  logError: (error: unknown) => void;
-  warn: (message: string) => void;
-}): Promise<void> {
-  try {
-    const integration = await input.load();
-    if (!integration) {
-      input.warn(
-        `Unable to normalize Discord integration payload: ${input.integrationId}`,
-      );
-      return;
-    }
-    await input.apply(integration);
-  } catch (error) {
-    input.logError(error);
-  }
 }
 
 export async function loadDiscordOrgWorkflows<T>(input: {

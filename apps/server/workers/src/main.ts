@@ -1,6 +1,6 @@
 import './instrument';
 
-import { bootstrap } from '@libs/bootstrap';
+import { bootstrap, registerGracefulDrain } from '@libs/bootstrap';
 
 bootstrap({ app: 'workers' });
 
@@ -147,39 +147,13 @@ async function main() {
     logger.debug(`Workers service is running on port ${port}`);
     logger.debug(`Cron jobs are active`);
 
-    // This process owns a standalone health server in addition to the Nest
-    // context, so one custom signal path closes both. Registering Nest's signal
-    // hooks here as well runs every destroy hook twice and closes Redis clients
-    // a second time during every hot reload.
-    let isShuttingDown = false;
-    const shutdown = async (signal: string) => {
-      if (isShuttingDown) {
-        return;
-      }
-      isShuttingDown = true;
-      logger.warn(`Received ${signal}, shutting down workers gracefully`);
-
-      await new Promise<void>((resolve, reject) => {
-        healthServer.close((error) => {
-          if (error) {
-            reject(error);
-            return;
-          }
-
-          resolve();
-        });
-      });
-
-      await app.close();
-      process.exit(0);
-    };
-
-    process.once('SIGTERM', () => {
-      void shutdown('SIGTERM');
-    });
-
-    process.once('SIGINT', () => {
-      void shutdown('SIGINT');
+    // This process owns a standalone health server beside the Nest context,
+    // so the drain closes both.
+    registerGracefulDrain({
+      app,
+      httpServer: healthServer,
+      logger,
+      serviceName: 'workers',
     });
   } catch (error: unknown) {
     logger.error('Failed to start workers service:', {

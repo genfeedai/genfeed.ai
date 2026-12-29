@@ -12,6 +12,7 @@ const references = vi.hoisted(() => ({
   move: vi.fn(),
   referenceIds: ['img-1', 'img-2'] as string[],
   remove: vi.fn(),
+  upload: vi.fn(),
 }));
 
 vi.mock('next-intl', async () => {
@@ -44,20 +45,20 @@ describe('CharacterReferencesDialog', () => {
     references.isFull = false;
   });
 
-  it('lists references as ordered rows with the first as primary', () => {
+  it('shows the pictures in order with the first as the main one', () => {
     renderDialog();
 
     expect(screen.getByTestId('character-reference-1')).toHaveTextContent(
-      'Primary',
+      'Main',
     );
     expect(screen.getByTestId('character-reference-2')).not.toHaveTextContent(
-      'Primary',
+      'Main',
     );
     fireEvent.click(
-      screen.getByRole('button', { name: 'Move reference 2 up' }),
+      screen.getByRole('button', { name: 'Move picture 2 earlier' }),
     );
     expect(references.move).toHaveBeenCalledWith(1, -1);
-    expect(screen.getByText('2 of 14 images')).toBeInTheDocument();
+    expect(screen.getByText('2 of 14 pictures')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
@@ -68,6 +69,9 @@ describe('CharacterReferencesDialog', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'A character can have up to',
     );
-    expect(screen.queryByText('2 of 14 images')).not.toBeInTheDocument();
+    for (const name of ['Upload', 'Add from Library']) {
+      expect(screen.getByRole('button', { name })).toBeDisabled();
+    }
+    expect(screen.queryByRole('button', { name: 'Add pictures' })).toBeNull();
   });
 });

@@ -15,8 +15,10 @@
  * fails fast on the PR that breaks it.
  */
 
+import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { AgentGoalsService } from '@api/collections/agent-goals/services/agent-goals.service';
 import { AgentStrategyAutopilotPerformanceService } from '@api/collections/agent-strategies/services/agent-strategy-autopilot-performance.service';
+import { AgentStrategySpendService } from '@api/collections/agent-strategies/services/agent-strategy-spend.service';
 import { ArticlesService } from '@api/collections/articles/services/articles.service';
 import { BillingAccountsService } from '@api/collections/billing-accounts/services/billing-accounts.service';
 import { BrandDataMapper } from '@api/collections/brands/services/brand-data.mapper';
@@ -43,6 +45,7 @@ import { OrganizationSettingsService } from '@api/collections/organization-setti
 import { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
 import { BrandVisionModelCatalogService } from '@api/collections/platform-settings/services/brand-vision-model-catalog.service';
 import { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
+import { XMentionAccountsService } from '@api/collections/platform-settings/services/x-mention-accounts.service';
 import { AnalyticsAggregationService } from '@api/collections/posts/services/analytics-aggregation.service';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { RolesService } from '@api/collections/roles/services/roles.service';
@@ -60,6 +63,7 @@ import { SYSTEM_WORKFLOW_RUNNER } from '@api/collections/workflows/workflows.tok
 import { AccessBootstrapCacheService } from '@api/common/services/access-bootstrap-cache.service';
 import { BetterAuthIdentityCacheService } from '@api/common/services/better-auth-identity-cache.service';
 import { CacheInvalidationService } from '@api/common/services/cache-invalidation.service';
+import { MembershipAccessCacheService } from '@api/common/services/membership-access-cache.service';
 import { RequestContextCacheService } from '@api/common/services/request-context-cache.service';
 import { UserAccessCacheService } from '@api/common/services/user-access-cache.service';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
@@ -134,6 +138,7 @@ describe('E2E fixture contracts', () => {
       RequestContextCacheService,
       AccessBootstrapCacheService,
       BetterAuthIdentityCacheService,
+      MembershipAccessCacheService,
       UserAccessCacheService,
     ];
     const configuredBrandTokens =
@@ -193,7 +198,11 @@ describe('E2E fixture contracts', () => {
 
   it('compiles the real PlatformSettingsService with awaitable Redis pub/sub', async () => {
     const moduleConfig = await E2ETestModule.forRoot({
-      providers: [PlatformSettingsService, BrandVisionModelCatalogService],
+      providers: [
+        PlatformSettingsService,
+        BrandVisionModelCatalogService,
+        XMentionAccountsService,
+      ],
     });
     const moduleRef = await Test.createTestingModule({
       imports: [moduleConfig],
@@ -327,6 +336,8 @@ describe('E2E fixture contracts', () => {
         { provide: SYSTEM_WORKFLOW_RUNNER, useValue: {} },
         { provide: CreditsUtilsService, useValue: {} },
         { provide: AgentGoalsService, useValue: {} },
+        { provide: BrandAccessService, useValue: {} },
+        AgentStrategySpendService,
       ],
     });
     const moduleRef = await Test.createTestingModule({

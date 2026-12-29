@@ -11,7 +11,11 @@ import {
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-  accessState: null as { brandId?: string; organizationId?: string } | null,
+  accessState: null as {
+    brandId?: string;
+    memberRole?: string;
+    organizationId?: string;
+  } | null,
   brandState: {
     brandId: '',
     brands: [] as Array<{
@@ -19,6 +23,7 @@ const mocks = vi.hoisted(() => ({
       organizationId?: string;
       slug?: string;
     }>,
+    isBrandScopeResolved: true,
     isReady: true,
     organizationId: '',
     refreshBrands: vi.fn(async () => undefined),
@@ -93,7 +98,8 @@ describe('ProtectedRootResolver', () => {
     vi.useRealTimers();
     vi.clearAllMocks();
     mocks.homeApp = { appId: 'workspace', isResolved: true };
-    mocks.accessState = null;
+    // A member without a brand is covered in invited-member-start.test.tsx.
+    mocks.accessState = { memberRole: 'owner' };
     mocks.isAccessStateLoading = false;
     mocks.brandState.brandId = '';
     mocks.brandState.brands = [];

@@ -5,11 +5,14 @@ import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { useUploadModal } from '@genfeedai/contexts/providers/global-modals/global-modals.hooks';
 import { ButtonVariant, PageScope, VoiceProvider } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import {
   buildDefaultVoiceRefFromVoice,
   type DefaultVoiceRef,
   matchesDefaultVoice,
 } from '@helpers/voice/default-voice-ref.helper';
+import { isSharedVoice } from '@helpers/voice/voice-brand.helper';
+import { getVoiceName } from '@helpers/voice/voice-name.helper';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
@@ -27,10 +30,10 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useIsAppAvailable } from '@/components/shell/use-available-rail-apps';
-import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import IngredientsLayout from '@/features/ingredients/layout/ingredients-layout';
 import type { SelectedBrandState } from '@/features/library/props/library-voices-page.props';
 import { useVoiceCatalog } from '@/features/library/voices/hooks/use-voice-catalog';
+import { useCanManageOrganization } from '@/features/settings/access/use-can-manage-organization';
 import { useOrganization } from '@/hooks/data/organization/use-organization/use-organization';
 import ElevenLabsAccountVoicesDialog from './elevenlabs-account-voices-dialog';
 import VoiceCatalogList from './voice-catalog-list';
@@ -48,7 +51,7 @@ function isVoiceRemovable(voice: Voice): boolean {
   );
 }
 
-function LibraryVoicesContent() {
+function LibraryVoicesContent({ scope }: { scope: PageScope }) {
   const notifications = NotificationsService.getInstance();
   const { filters, onRefresh, query } = useIngredientsContext();
   const pathname = usePathname();
@@ -57,9 +60,13 @@ function LibraryVoicesContent() {
   const searchParamsString = searchParams.toString();
   const { closeUpload, openUpload } = useUploadModal();
   const { href } = useOrgUrl();
-  const connectorsHref = useConnectorsModalHref();
+  const settingsModalHref = useSettingsModalHref();
   const isAgentAvailable = useIsAppAvailable('agent');
   const translateAccountVoices = useTranslations('pages.library.accountVoices');
+  const translateAsset = useTranslations('ui.assetLabel');
+  const translateShare = useTranslations('pages.library.shareVoice');
+  const translateTotal = useTranslations('ui.listTotals');
+  const canManageOrganization = useCanManageOrganization();
   const { organizationId, refreshBrands, selectedBrand } = useBrand();
   const { brandId } = useCollectionScope();
   const selectedBrandState = selectedBrand as SelectedBrandState | undefined;
@@ -85,6 +92,7 @@ function LibraryVoicesContent() {
 
   const [isSavingOrgDefault, setIsSavingOrgDefault] = useState(false);
   const [isSavingBrandDefault, setIsSavingBrandDefault] = useState(false);
+  const [sharingVoiceId, setSharingVoiceId] = useState<string | null>(null);
   const [isAccountImportOpen, setIsAccountImportOpen] = useState(false);
 
   // The `?provider=` filter key is product language and may be lower-cased in a
@@ -128,6 +136,14 @@ function LibraryVoicesContent() {
     voices,
     pageTotals,
   } = useVoiceCatalog({
+    brandId:
+      scope === PageScope.ORGANIZATION && typeof query.brand === 'string'
+        ? query.brand || undefined
+        : undefined,
+    sort:
+      query.sort === 'createdAt: 1' || query.sort === 'createdAt: -1'
+        ? query.sort
+        : undefined,
     isActive: true,
     isPaginated: true,
     limit: PAGE_SIZE,
@@ -139,12 +155,14 @@ function LibraryVoicesContent() {
 
   const hasActiveFilters = useMemo(
     () =>
+      Boolean(filters.brand) ||
       Boolean(filters.provider) ||
       Boolean(filters.search) ||
       Boolean(filters.sort) ||
       Boolean(filters.type) ||
       (Array.isArray(filters.status) && filters.status.length > 0),
     [
+      filters.brand,
       filters.provider,
       filters.search,
       filters.sort,
@@ -169,6 +187,7 @@ function LibraryVoicesContent() {
 
   const handleClearFilters = useCallback(() => {
     const params = new URLSearchParams(searchParamsString || '');
+    params.delete('brand');
     params.delete('provider');
     params.delete('search');
     params.delete('sort');
@@ -308,6 +327,35 @@ function LibraryVoicesContent() {
     ],
   );
 
+  const handleShareVoice = useCallback(
+    async (voice: Voice) => {
+      setSharingVoiceId(voice.id);
+
+      try {
+        const service = await getVoicesService();
+        await service.shareImportedVoice(voice.id);
+        notifications.success(
+          translateShare('success', {
+            name: getVoiceName(voice) || translateAsset('untitledVoice'),
+          }),
+        );
+        await refreshVoices();
+      } catch (error) {
+        logger.error('Failed to share voice', error);
+        notifications.error(translateShare('error'));
+      } finally {
+        setSharingVoiceId(null);
+      }
+    },
+    [
+      getVoicesService,
+      notifications,
+      refreshVoices,
+      translateAsset,
+      translateShare,
+    ],
+  );
+
   const orgDefaultContext = useMemo(
     () => ({
       defaultVoiceId: settings?.defaultVoiceId,
@@ -335,23 +383,16 @@ function LibraryVoicesContent() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        {!isLoadingVoices && !voicesError ? (
-          <p className="text-sm text-muted-foreground">
-            {voices.length} voice{voices.length === 1 ? '' : 's'} on this page
-          </p>
-        ) : null}
-        <div className="ml-auto">
-          <Button
-            label={translateAccountVoices('open')}
-            onClick={() => setIsAccountImportOpen(true)}
-            variant={ButtonVariant.SECONDARY}
-          />
-        </div>
+      <div className="flex justify-end">
+        <Button
+          label={translateAccountVoices('open')}
+          onClick={() => setIsAccountImportOpen(true)}
+          variant={ButtonVariant.SECONDARY}
+        />
       </div>
 
       <VoiceCreateCallout
-        connectHref={connectorsHref('providers')}
+        connectHref={settingsModalHref('organization/integrations')}
         onUploadSample={handleOpenCloneModal}
         recordHref={href(APP_ROUTES.LIBRARY.VOICE_STUDIO)}
         twinHref={href(APP_ROUTES.LIBRARY.AVATAR_TWIN)}
@@ -359,7 +400,7 @@ function LibraryVoicesContent() {
 
       {isAccountImportOpen ? (
         <ElevenLabsAccountVoicesDialog
-          connectHref={connectorsHref('providers')}
+          connectHref={settingsModalHref('organization/integrations')}
           onClose={() => setIsAccountImportOpen(false)}
           onImported={handleAccountVoiceImported}
         />
@@ -396,10 +437,15 @@ function LibraryVoicesContent() {
             <VoiceLibraryRowItem
               key={voice.id}
               brandDefaultContext={brandDefaultContext}
-              isVoiceRemovable={isVoiceRemovable}
+              isSharing={sharingVoiceId === voice.id}
+              isVoiceRemovable={(row) =>
+                isVoiceRemovable(row) &&
+                (canManageOrganization || !isSharedVoice(row))
+              }
               onDeleteVoice={handleDeleteVoice}
               onSaveBrandDefault={selectedBrandState ? saveBrandDefault : null}
               onSaveOrganizationDefault={saveOrganizationDefault}
+              onShareVoice={canManageOrganization ? handleShareVoice : null}
               orgDefaultContext={orgDefaultContext}
               savingDefault={
                 isSavingBrandDefault
@@ -417,7 +463,13 @@ function LibraryVoicesContent() {
 
       {!voicesError ? (
         <div className="mt-4">
-          <AutoPagination showTotal totalLabel="voices" totals={pageTotals} />
+          <AutoPagination
+            showTotal
+            totalLabel={translateTotal('voices', {
+              count: pageTotals.totalDocs,
+            })}
+            totals={pageTotals}
+          />
         </div>
       ) : null}
     </div>
@@ -431,7 +483,7 @@ function LibraryVoicesPageContent({
 }) {
   return (
     <IngredientsLayout scope={scope} defaultType="voices">
-      <LibraryVoicesContent />
+      <LibraryVoicesContent scope={scope} />
     </IngredientsLayout>
   );
 }

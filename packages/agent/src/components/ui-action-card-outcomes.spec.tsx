@@ -169,7 +169,7 @@ const cases: Array<[string, CardCase]> = [
       action: publishAction,
       busyLabel: 'Publishing…',
       doneText: 'Publish confirmed from chat.',
-      idleLabel: 'Confirm publish',
+      idleLabel: 'Publish now',
       render: (onUiAction) => (
         <PublishPostCard action={publishAction} onUiAction={onUiAction} />
       ),

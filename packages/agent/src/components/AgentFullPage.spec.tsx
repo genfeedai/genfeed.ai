@@ -465,6 +465,53 @@ describe('AgentFullPage', () => {
     );
   });
 
+  it('keeps the time of an old thread without a reply when it is opened', async () => {
+    const updatedAt = '2026-08-28T17:01:00.000Z';
+    const apiService = createApiService({
+      getMessagesPage: vi
+        .fn()
+        .mockResolvedValue({ hasMore: false, messages: [], nextCursor: null }),
+      getThread: vi.fn().mockResolvedValue({
+        createdAt: '2026-08-28T17:00:00.000Z',
+        id: 'thread-old',
+        status: AgentThreadStatus.ACTIVE,
+        title: 'Old thread',
+        updatedAt,
+      }),
+      getThreadSnapshot: vi.fn().mockResolvedValue({
+        activeRun: null,
+        lastAssistantMessage: null,
+        lastSequence: 0,
+        latestProposedPlan: null,
+        latestUiBlocks: null,
+        memorySummaryRefs: [],
+        pendingApprovals: [],
+        pendingInputRequests: [],
+        profileSnapshot: null,
+        sessionBinding: null,
+        source: 'agent',
+        threadId: 'thread-old',
+        threadStatus: AgentThreadStatus.ACTIVE,
+        timeline: [],
+        title: 'Old thread',
+      }),
+    });
+
+    render(
+      <AgentFullPage apiService={apiService as never} threadId="thread-old" />,
+    );
+
+    await waitFor(() => {
+      expect(storeState.applyThreadSnapshotState).toHaveBeenCalledWith(
+        'thread-old',
+        expect.anything(),
+      );
+    });
+    expect(storeState.upsertThread).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: 'thread-old', lastActivityAt: updatedAt }),
+    );
+  });
+
   it('skips the thread and snapshot requests when the conversation cache is fresh (#2790)', async () => {
     storeState.isConversationCacheFresh.mockReturnValue(true);
     const messages = [

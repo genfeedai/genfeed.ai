@@ -5,6 +5,9 @@ import {
   TargetExecutionState,
 } from '@genfeedai/contracts';
 import type {
+  CharacterMergePreview,
+  CharacterReferenceItem,
+  CharacterUsage,
   IArticleDeliveryRequest,
   ILibraryAssetMoveResult,
   IReleaseGroup,
@@ -28,6 +31,9 @@ import type {
   ArticleSearchResult,
 } from '@mcp/shared/interfaces/article.interface';
 import type {
+  CharacterCheckResponse,
+  CharacterPictureScope,
+  CharacterPicturesResponse,
   SaveCharacterParams,
   SavedCharacterResponse,
 } from '@mcp/shared/interfaces/character.interface';
@@ -52,6 +58,19 @@ import {
 import type { BaseApiClient } from './base-api-client';
 import { CONTENT_STATUS } from './client.types';
 import { withProviderDraftTargets } from './provider-draft.util';
+
+/** The new picture order the API returns after a change to a character. */
+function toCharacterPictures(
+  characterId: string,
+  response: { data: ApiResponse<CharacterReferenceItem[]> },
+): CharacterPicturesResponse {
+  return {
+    characterId,
+    pictureAssetIds: (response.data.data ?? []).map(
+      (reference) => reference.ingredientId,
+    ),
+  };
+}
 
 const WHITESPACE_RUN_PATTERN = /\s+/;
 
@@ -316,6 +335,130 @@ export class ContentClient {
     );
   }
 
+  addCharacterPictures(
+    params: CharacterPictureScope & { assetIds: readonly string[] },
+  ): Promise<CharacterPicturesResponse> {
+    return this.base.request(
+      'adding pictures to a character',
+      async (http) =>
+        toCharacterPictures(
+          params.characterId,
+          await http.post<ApiResponse<CharacterReferenceItem[]>>(
+            `/personas/${encodeURIComponent(params.characterId)}/references`,
+            { brandId: params.brandId, ingredientIds: params.assetIds },
+          ),
+        ),
+      this.base.failWithDetail('Failed to add the pictures'),
+    );
+  }
+
+  reorderCharacterPictures(
+    params: CharacterPictureScope & { assetIds: readonly string[] },
+  ): Promise<CharacterPicturesResponse> {
+    return this.base.request(
+      'reordering the pictures of a character',
+      async (http) =>
+        toCharacterPictures(
+          params.characterId,
+          await http.put<ApiResponse<CharacterReferenceItem[]>>(
+            `/personas/${encodeURIComponent(params.characterId)}/references`,
+            { brandId: params.brandId, ingredientIds: params.assetIds },
+          ),
+        ),
+      this.base.failWithDetail('Failed to reorder the pictures'),
+    );
+  }
+
+  /** Takes one picture off a character; its Library asset stays. */
+  removeCharacterPicture(
+    params: CharacterPictureScope & { assetId: string },
+  ): Promise<CharacterPicturesResponse> {
+    return this.base.request(
+      'removing a picture from a character',
+      async (http) =>
+        toCharacterPictures(
+          params.characterId,
+          await http.delete<ApiResponse<CharacterReferenceItem[]>>(
+            `/personas/${encodeURIComponent(params.characterId)}/references/${encodeURIComponent(params.assetId)}`,
+            {
+              params: params.brandId ? { brandId: params.brandId } : undefined,
+            },
+          ),
+        ),
+      this.base.failWithDetail('Failed to remove the picture'),
+    );
+  }
+
+  /** What uses a character; with a duplicate, what merging it would do. */
+  checkCharacter({
+    brandId,
+    characterId,
+    duplicateId,
+  }: CharacterPictureScope & {
+    duplicateId?: string;
+  }): Promise<CharacterCheckResponse> {
+    const path = `/personas/${encodeURIComponent(characterId)}`;
+    return this.base.request(
+      'checking a character',
+      async (http) => {
+        const [usage, merge] = await Promise.all([
+          http.get<{ data: CharacterUsage }>(`${path}/usage`, {
+            params: { brandId },
+          }),
+          duplicateId
+            ? http.get<{ data: CharacterMergePreview }>(`${path}/merge`, {
+                params: { brandId, duplicateId },
+              })
+            : undefined,
+        ]);
+        return {
+          characterId,
+          ...(merge ? { merge: merge.data.data } : {}),
+          usage: usage.data.data,
+        };
+      },
+      this.base.failWithDetail('Failed to check the character'),
+    );
+  }
+
+  mergeCharacters({
+    brandId,
+    characterId,
+    duplicateId,
+  }: CharacterPictureScope & {
+    duplicateId: string;
+  }): Promise<CharacterPicturesResponse> {
+    return this.base.request(
+      'merging a character',
+      async (http) =>
+        toCharacterPictures(
+          characterId,
+          await http.post<ApiResponse<CharacterReferenceItem[]>>(
+            `/personas/${encodeURIComponent(characterId)}/merge`,
+            { brandId, duplicateId },
+          ),
+        ),
+      this.base.failWithDetail('Failed to merge the characters'),
+    );
+  }
+
+  /** Deletes a character; its pictures stay in the Library. */
+  deleteCharacter({
+    brandId,
+    characterId,
+  }: CharacterPictureScope): Promise<{ characterId: string }> {
+    return this.base.request(
+      'deleting a character',
+      async (http) => {
+        await http.delete(`/personas/${encodeURIComponent(characterId)}`, {
+          params: brandId ? { brandId } : undefined,
+        });
+        return { characterId };
+      },
+      this.base.failWithDetail('Failed to delete the character'),
+    );
+  }
+
   /**
    * Moves Library assets to another brand, of this organization or another
    * one. The API reports each asset as moved, read back after the move, or
@@ -381,8 +524,6 @@ export class ContentClient {
   }
 
   searchArticles(params: ArticleSearchParams): Promise<ArticleSearchResult[]> {
-    this.base.logger.debug('Searching articles', { params });
-
     return this.base.request(
       'searching articles',
       async (http) => {
@@ -412,12 +553,11 @@ export class ContentClient {
         );
       },
       this.base.failWith('Failed to search articles'),
+      { debugArguments: params },
     );
   }
 
   getArticle(articleId: string, brandId?: string): Promise<ArticleResponse> {
-    this.base.logger.debug(`Getting article: ${articleId}`);
-
     // The upstream body can carry the article, so only its status is logged.
     return this.base.requestWithSafeFailure(
       'getting article',
@@ -446,8 +586,6 @@ export class ContentClient {
   }
 
   publishContent(params: PublishContentParams): Promise<PostResponse[]> {
-    this.base.logger.debug('Publishing content', { params });
-
     return this.base.request(
       'publishing content',
       async (http) => {
@@ -511,12 +649,11 @@ export class ContentClient {
         ];
       },
       this.base.failWithDetail('Failed to publish content'),
+      { debugArguments: params },
     );
   }
 
   listPosts(params: PostListParams = {}): Promise<PostResponse[]> {
-    this.base.logger.debug('Listing posts', { params });
-
     return this.base.request(
       'listing posts',
       async (http) => {
@@ -549,14 +686,13 @@ export class ContentClient {
         );
       },
       this.base.failWith('Failed to list posts'),
+      { debugArguments: params },
     );
   }
 
   getTrendingTopics(
     params: TrendingTopicsParams = {},
   ): Promise<TrendingTopic[]> {
-    this.base.logger.debug('Getting trending topics', { params });
-
     return this.base.request(
       'getting trending topics',
       async (http) => {
@@ -578,6 +714,7 @@ export class ContentClient {
         );
       },
       this.base.failWith('Failed to get trending topics'),
+      { debugArguments: params },
     );
   }
 }

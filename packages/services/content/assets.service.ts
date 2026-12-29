@@ -1,6 +1,10 @@
 import { API_ENDPOINTS } from '@genfeedai/contracts/constants';
 import { Asset } from '@genfeedai/models/ingredients/asset.model';
 import {
+  reportUploadProgress,
+  type UploadProgressCallback,
+} from '@services/content/signed-upload';
+import {
   BaseService,
   type JsonApiResponseDocument,
 } from '@services/core/base.service';
@@ -16,27 +20,12 @@ export class AssetsService extends BaseService<Asset> {
 
   public async postUpload(
     formData: FormData,
-    progressCallback?: (
-      progress: number,
-      loaded: number,
-      total: number,
-    ) => void,
+    progressCallback?: UploadProgressCallback,
   ) {
     return await this.instance
       .post<JsonApiResponseDocument>(`/upload`, formData, {
-        // Track upload progress
-        onUploadProgress: (progressEvent) => {
-          const percentCompleted = Math.round(
-            (progressEvent.loaded * 100) / (progressEvent.total || 1),
-          );
-          if (progressCallback) {
-            progressCallback(
-              percentCompleted,
-              progressEvent.loaded,
-              progressEvent.total || 0,
-            );
-          }
-        },
+        onUploadProgress: (event) =>
+          reportUploadProgress(event, progressCallback),
         // Increase timeout for uploads (5 minutes)
         timeout: 300_000,
       })

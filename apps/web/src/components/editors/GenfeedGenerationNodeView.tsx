@@ -3,7 +3,7 @@
 import type { NodeViewProps } from '@tiptap/react';
 import { NodeViewWrapper } from '@tiptap/react';
 import { Switch } from '@ui/primitives/switch';
-import { Sparkles } from 'lucide-react';
+import { Cpu } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 /**
@@ -25,7 +25,7 @@ export default function GenfeedGenerationNodeView({
       data-drag-handle=""
     >
       <span className="flex min-w-0 items-center gap-2 text-sm text-foreground">
-        <Sparkles className="size-4 shrink-0 text-primary" aria-hidden="true" />
+        <Cpu className="size-4 shrink-0 text-primary" aria-hidden="true" />
         <span className="truncate">
           {t('label', { id: String(node.attrs.ingredientId ?? ''), kind })}
         </span>

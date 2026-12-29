@@ -10,19 +10,26 @@ import type { KnowledgeSelection } from '@genfeedai/contracts/interfaces';
 import { useAuthIdentity } from '@genfeedai/hooks/auth/use-auth-identity/use-auth-identity';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import type { BrandKnowledgeSelection } from '@props/content/knowledge-library.props';
 import { TasksService } from '@services/management/tasks.service';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useState } from 'react';
+import NoAssignedBrandState from '@/components/states/NoAssignedBrandState';
 import { useAgentThreadCollaboration } from '@/components/workspace-shell/use-agent-thread-collaboration';
 import type { AgentWorkspacePageShellProps } from '@/features/agents/props/agent-workspace-page-shell.props';
 import { AgentStartScreen } from '@/features/agents/start-screen/AgentStartScreen';
 import KnowledgeReferenceSection from '@/features/library/knowledge/components/KnowledgeReferenceSection';
 import { useAgentBrandCreate } from '@/hooks/agent/use-agent-brand-create';
+import { useHasNoAssignedBrand } from '@/hooks/navigation/use-has-no-assigned-brand/use-has-no-assigned-brand';
 import { useAgentWorkspace } from './agent-workspace-context';
 
 const EMPTY_KNOWLEDGE_SELECTION: KnowledgeSelection = {};
+
+function renderNoAssignedBrand() {
+  return <NoAssignedBrandState />;
+}
 
 function renderAgentStartScreen({ send }: { send: (prompt: string) => void }) {
   return <AgentStartScreen onSend={send} />;
@@ -33,8 +40,10 @@ export function AgentWorkspacePageShell({
   threadId,
 }: AgentWorkspacePageShellProps) {
   const translateStart = useTranslations('common.agentWorkspace.start');
+  const hasNoAssignedBrand = useHasNoAssignedBrand();
   const { push } = useRouter();
   const { orgHref } = useOrgUrl();
+  const settingsHref = useSettingsHref();
   const { getToken } = useAuthIdentity();
   const { agentApiService, isLoaded, handleOAuthConnect } = useAgentWorkspace();
   const handleBrandCreate = useAgentBrandCreate();
@@ -90,8 +99,8 @@ export function AgentWorkspacePageShell({
   // reference on every render of this shell, defeating that memoization for
   // the entire conversation history, so stabilize them with `useCallback`.
   const handleNavigateToBilling = useCallback(() => {
-    push(orgHref(APP_ROUTES.SETTINGS.CREDITS));
-  }, [push, orgHref]);
+    push(settingsHref(APP_ROUTES.SETTINGS.CREDITS));
+  }, [push, settingsHref]);
 
   // #4670 Open in Studio: the card already built the full, org-scoped Studio
   // generate URL (including the handoff id) via its own useOrgUrl() — this
@@ -113,7 +122,9 @@ export function AgentWorkspacePageShell({
             {...(showStartScreen
               ? {
                   emptyStateTitle: translateStart('title'),
-                  renderStartScreen: renderAgentStartScreen,
+                  renderStartScreen: hasNoAssignedBrand
+                    ? renderNoAssignedBrand
+                    : renderAgentStartScreen,
                 }
               : {})}
             knowledgeSection={

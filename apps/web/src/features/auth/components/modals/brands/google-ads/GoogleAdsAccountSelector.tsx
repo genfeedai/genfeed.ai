@@ -62,7 +62,7 @@ export default function GoogleAdsAccountSelector({
   onError,
 }: GoogleAdsAccountSelectorProps) {
   const translate = useTranslations(
-    'common.oauth.platformCallback.selectAdsAccount',
+    'pages.oauth.platformCallback.selectAdsAccount',
   );
   const getServicesService = useAuthedService(
     (token: string) => new ServicesService('google-ads', token),

@@ -10,6 +10,7 @@ import type {
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { AdWatchedAdvertisersService } from '@services/ads/ad-watched-advertisers.service';
 import { AdsResearchService } from '@services/ads/ads-research.service';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useResearchScans } from '@/features/research/scans/use-research-scans';
@@ -146,9 +147,7 @@ export function useAdsResearchWatchlist(
       return true;
     } catch (error) {
       setAddError(
-        error instanceof Error
-          ? error.message
-          : 'Could not add that advertiser.',
+        getJsonApiErrorMessage(error, 'Could not add that advertiser.'),
       );
       return false;
     } finally {
@@ -167,9 +166,7 @@ export function useAdsResearchWatchlist(
       onPolled?.();
     } catch (error) {
       setAddError(
-        error instanceof Error
-          ? error.message
-          : 'Could not poll that advertiser.',
+        getJsonApiErrorMessage(error, 'Could not poll that advertiser.'),
       );
     } finally {
       // The poll records its own outcome (fresh, empty or the blocker code) on
@@ -188,9 +185,7 @@ export function useAdsResearchWatchlist(
       await refetch();
     } catch (error) {
       setAddError(
-        error instanceof Error
-          ? error.message
-          : 'Could not remove that advertiser.',
+        getJsonApiErrorMessage(error, 'Could not remove that advertiser.'),
       );
     } finally {
       setBusyId(undefined);

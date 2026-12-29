@@ -1,9 +1,16 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import type {
-  ManualRetryResolution,
-  ResolveManualRetryParams,
+  SchedulerPostGroup,
   SchedulerPostTarget,
   SchedulerTx,
 } from '@api/collections/post-groups/services/post-group.types';
+import {
+  assertRecoverySchedule,
+  changesApprovedVersion,
+  reapproveEditedTarget,
+  resolveManualRetry,
+  startsSchedule,
+} from '@api/collections/post-groups/services/post-group-approvals.util';
 import {
   syncAttachmentPostsAfterUpdate,
   syncReleaseAttachmentPosts,
@@ -15,10 +22,12 @@ import {
 } from '@api/collections/post-groups/services/post-group-mark-published.util';
 import type { PostGroupPersistenceService } from '@api/collections/post-groups/services/post-group-persistence.service';
 import type { PostGroupReadinessService } from '@api/collections/post-groups/services/post-group-readiness.service';
-import { reapproveAndRecordPause } from '@api/collections/post-groups/services/post-group-release-transition.util';
-import { assertTargetAttachmentsEditable } from '@api/collections/post-groups/services/post-group-schedule-lock.util';
+import {
+  assertFailedRescheduleSafe,
+  assertTargetAttachmentsEditable,
+  isFailedReschedule,
+} from '@api/collections/post-groups/services/post-group-schedule-lock.util';
 import { tikTokDeliverySettings } from '@api/collections/post-groups/services/post-group-tiktok-delivery.util';
-import { resolvePublishRetry } from '@api/collections/posts/services/assert-publish-retry';
 import {
   categoryAfterMediaRewrite,
   InvalidChannelTargetScheduleException,
@@ -43,7 +52,7 @@ import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   CredentialPlatform,
   PostCategory,
-  PublishApprovalStatus,
+  type PostVisibility,
   TargetExecutionState,
 } from '@genfeedai/contracts';
 import {
@@ -53,6 +62,7 @@ import {
 import {
   type ChannelTargetInput,
   parseKnownPostVisibility,
+  type ScheduleRecoveryFrom,
   type UpdateChannelTargetInput,
   type UpdateReleaseGroupInput,
 } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
@@ -66,6 +76,7 @@ import type {
   PostGroupCreateProvenance,
 } from '@genfeedai/contracts/interfaces';
 import { Prisma } from '@genfeedai/prisma';
+import { traced } from '@libs/tracing/traced';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 
 export type PostGroupTargetOperationDependencies = {
@@ -110,14 +121,12 @@ export type ReleaseTargetUpdateContext = {
   userId: string;
 };
 
-type SchedulePostGroupTargetParams = {
-  groupId: string;
-  organizationId: string;
+type SchedulePostGroupTargetParams = CanonicalReleaseLookup & {
   provenance?: PostGroupCreateProvenance;
+  recoveryFrom?: ScheduleRecoveryFrom;
   scheduledDate: Date;
-  targetId: string;
-  userId: string;
   workflowSource: ScheduledPostWorkflowSource;
+  timezone?: string;
 };
 
 type CanonicalReleaseLookup = {
@@ -194,35 +203,38 @@ export async function schedulePostGroupTarget(
   return scheduled.release;
 }
 
-async function scheduleTargetInTransaction(
+async function transitionScheduledTarget(
   tx: SchedulerTx,
   params: SchedulePostGroupTargetParams,
   dependencies: PostGroupTargetOperationDependencies,
   isDueNow: boolean,
-): Promise<ScheduledTargetResult> {
-  const group = await dependencies.persistenceService.getGroupOrThrow(
-    tx,
-    params.organizationId,
-    params.groupId,
-  );
-  const target = await dependencies.persistenceService.getTargetOrThrow(
-    tx,
-    params.organizationId,
-    group.id,
-    params.targetId,
-  );
-
+  group: SchedulerPostGroup,
+  target: SchedulerPostTarget,
+): Promise<void> {
+  if (
+    target.targetExecutionState === TargetExecutionState.FAILED &&
+    !isDueNow
+  ) {
+    await assertFailedRescheduleSafe(tx, params.organizationId, target);
+  }
   dependencies.contractService.assertSchedulableTarget(group, target);
   const platform = dependencies.contractService.parseCredentialPlatform(
     target.platform,
   );
   assertWorkflowSourceTarget(params.workflowSource, platform, target.category);
 
+  const youTubeAudience = missingYouTubeAudience(
+    target,
+    dependencies.contractService,
+  );
   const targetInput: ChannelTargetInput = {
     credentialId: target.credentialId,
     platform,
     scheduledDate: params.scheduledDate.toISOString(),
-    settings: dependencies.contractService.asRecord(target.targetSettings),
+    settings: {
+      ...dependencies.contractService.asRecord(target.targetSettings),
+      ...youTubeAudience,
+    },
     timezone: target.timezone,
     visibility: dependencies.contractService.toPostVisibility(
       target.visibility,
@@ -241,7 +253,7 @@ async function scheduleTargetInTransaction(
   );
 
   const validation = validateChannelTargetSettings({
-    caption: group.baseContent,
+    caption: dependencies.contractService.readPostCaption(group, target),
     credentialId: targetInput.credentialId,
     media: dependencies.contractService.toTargetValidationMedia(group, target),
     platform: targetInput.platform,
@@ -267,8 +279,8 @@ async function scheduleTargetInTransaction(
   if (isDueNow) {
     await dependencies.readinessService.assertXPostingAllowed(
       params.organizationId,
-      [targetInput],
-      group.baseContent,
+      [target],
+      tx,
     );
   }
 
@@ -298,12 +310,19 @@ async function scheduleTargetInTransaction(
             dependencies.contractService,
           ),
           ...dependencies.contractService.freshAttemptMutation(target),
-          ...(platform === CredentialPlatform.TIKTOK && {
-            targetSettings: tikTokDeliverySettings(
-              dependencies.contractService.asRecord(target.targetSettings),
-              params.workflowSource,
+          ...(youTubeAudience && {
+            targetSettings: dependencies.contractService.toJson(
+              targetInput.settings,
             ),
           }),
+          ...(params.timezone && { timezone: params.timezone }),
+          ...(platform === CredentialPlatform.TIKTOK &&
+            params.workflowSource !== 'scheduled_sweep' && {
+              targetSettings: tikTokDeliverySettings(
+                dependencies.contractService.asRecord(target.targetSettings),
+                params.workflowSource,
+              ),
+            }),
         },
         nextState: TargetExecutionState.SCHEDULED,
         organizationId: params.organizationId,
@@ -318,6 +337,68 @@ async function scheduleTargetInTransaction(
       );
     }
   }
+}
+
+// A date edit uses the usual schedule checks and guarded transition. The edit
+// already renews approval after saving, and the sweep dispatches it when due.
+export const rescheduleFailedTarget = traced(
+  'rescheduleFailedTarget',
+  async (
+    tx: SchedulerTx,
+    dependencies: PostGroupTargetOperationDependencies,
+    group: SchedulerPostGroup,
+    target: SchedulerPostTarget,
+    userId: string,
+    input: { scheduledDate: string; timezone?: string },
+  ): Promise<void> => {
+    await transitionScheduledTarget(
+      tx,
+      {
+        groupId: group.id,
+        organizationId: group.organizationId,
+        scheduledDate: dependencies.contractService.parseFutureScheduleDate(
+          input.scheduledDate,
+        ),
+        targetId: target.id,
+        userId,
+        workflowSource: 'scheduled_sweep',
+        timezone: input.timezone,
+      },
+      dependencies,
+      false,
+      group,
+      target,
+    );
+  },
+);
+
+async function scheduleTargetInTransaction(
+  tx: SchedulerTx,
+  params: SchedulePostGroupTargetParams,
+  dependencies: PostGroupTargetOperationDependencies,
+  isDueNow: boolean,
+): Promise<ScheduledTargetResult> {
+  const group = await dependencies.persistenceService.getGroupOrThrow(
+    tx,
+    params.organizationId,
+    params.groupId,
+  );
+  const target = await dependencies.persistenceService.getTargetOrThrow(
+    tx,
+    params.organizationId,
+    group.id,
+    params.targetId,
+  );
+
+  assertRecoverySchedule(target, params.recoveryFrom);
+  await transitionScheduledTarget(
+    tx,
+    params,
+    dependencies,
+    isDueNow,
+    group,
+    target,
+  );
 
   // The comment posts copy the target's state: a draft release's comment is
   // still DRAFT, where the publish worker never loads it.
@@ -390,6 +471,24 @@ function buildScheduleMutation(
     targetValidationIssues: contractService.validationIssues(validation),
     targetValidationState: validation.validationState,
   };
+}
+
+/**
+ * A YouTube draft can carry its audience on the post's visibility alone. The
+ * channel requires `privacyStatus`, and publishing without it would fall back
+ * to private, so scheduling records the audience the post already shows.
+ */
+function missingYouTubeAudience(
+  target: SchedulerPostTarget,
+  contractService: PostGroupContractService,
+): { privacyStatus: PostVisibility } | undefined {
+  const visibility = parseKnownPostVisibility(target.visibility);
+  const { privacyStatus } = contractService.asRecord(target.targetSettings);
+  return target.platform === CredentialPlatform.YOUTUBE &&
+    visibility &&
+    !privacyStatus
+    ? { privacyStatus: visibility }
+    : undefined;
 }
 
 function alignYouTubeVisibilityUpdate(
@@ -498,27 +597,22 @@ export async function updatePostGroupTarget(
   const result = await dependencies.prisma.$transaction((tx) =>
     updateTargetInTransaction(tx, { ...params, groupId }, input, dependencies),
   );
-  if (
-    input.attachments !== undefined ||
-    input.scheduledDate !== undefined ||
-    input.settings !== undefined ||
-    input.timezone !== undefined ||
-    input.visibility !== undefined
-  ) {
-    await reapproveAndRecordPause(
+  const isEdit = changesApprovedVersion(input);
+  if (isEdit || startsSchedule(input, result.previousState)) {
+    await reapproveEditedTarget(
       {
         postLifecycleService: dependencies.postLifecycleService,
         publishApprovalsService: dependencies.publishApprovalsService,
       },
       {
         groupId,
+        isEdit,
         manualRetry: Boolean(result.manualRetryApproval),
         organizationId: params.organizationId,
         release: result.release,
         targetId: params.targetId,
         userId: params.userId,
       },
-      dependencies,
     );
   }
   if (result.manualRetryApproval) {
@@ -553,6 +647,7 @@ async function updateTargetInTransaction(
     group.id,
     params.targetId,
   );
+  assertPlatformAvailable(existing.platform);
   assertTargetAttachmentsEditable(existing, input, GROUP_ACTION_STATES);
   const alignedInput = withPublishTime(
     existing,
@@ -590,7 +685,17 @@ async function updateTargetInTransaction(
     dependencies.contractService,
   );
 
-  if (alignedInput.executionState !== undefined) {
+  const rescheduling = isFailedReschedule(existing, alignedInput);
+  if (rescheduling) {
+    await rescheduleFailedTarget(
+      tx,
+      dependencies,
+      group,
+      existing,
+      params.userId,
+      alignedInput,
+    );
+  } else if (alignedInput.executionState !== undefined) {
     await dependencies.postLifecycleService.transition(
       {
         actorId: params.userId,
@@ -618,20 +723,19 @@ async function updateTargetInTransaction(
     });
   }
 
-  if (alignedInput.attachments !== undefined) {
-    await syncAttachmentPostsAfterUpdate(tx, {
-      editableStates: GROUP_ACTION_STATES,
-      groupId: group.id,
-      input: { attachments: alignedInput.attachments },
-      organizationId: params.organizationId,
-      persistenceService: dependencies.persistenceService,
-      targetId: existing.id,
-      userId: params.userId,
-    });
-  }
+  await syncAttachmentPostsAfterUpdate(tx, {
+    editableStates: GROUP_ACTION_STATES,
+    groupId: group.id,
+    input: alignedInput,
+    organizationId: params.organizationId,
+    persistenceService: dependencies.persistenceService,
+    targetId: existing.id,
+    userId: params.userId,
+  });
 
   return {
     manualRetryApproval,
+    previousState: existing.targetExecutionState,
     release: await dependencies.persistenceService.hydrateWithDerivedStatus(
       tx,
       params.organizationId,
@@ -704,76 +808,6 @@ function buildTargetMutation(
       targetValidationState: validation.validationState,
     }),
   };
-}
-
-async function resolveManualRetry(
-  params: ResolveManualRetryParams,
-  dependencies: PostGroupTargetOperationDependencies,
-): Promise<ManualRetryResolution> {
-  const { existing, input } = params;
-  const isManualRetry = resolvePublishRetry(existing, input.executionState);
-  if (isManualRetry) {
-    const approval =
-      await dependencies.publishApprovalsService.createForCurrentPost({
-        actorUserId: params.userId,
-        mode: 'scheduled',
-        organizationId: params.organizationId,
-        postId: params.targetId,
-        provenance: {
-          releaseId: params.groupId,
-          surface: 'post-groups-manual-retry',
-        },
-        transaction: params.tx,
-      });
-    const provenance = {
-      ...approval.provenance,
-      manualRetryCommand: {
-        releaseId: params.groupId,
-        requestedByUserId: params.userId,
-        targetId: params.targetId,
-        version: 1,
-      },
-    };
-    await params.tx.publishApproval.update({
-      data: { provenance: dependencies.contractService.toJson(provenance) },
-      where: { id: approval.id, organizationId: approval.organizationId },
-    });
-    return {
-      isManualRetry,
-      manualRetryApproval: { ...approval, provenance },
-    };
-  }
-
-  const approvalId = existing.publishApprovalId;
-  const canReplay =
-    existing.targetExecutionState === TargetExecutionState.SCHEDULED &&
-    input.executionState === TargetExecutionState.SCHEDULED &&
-    approvalId;
-  if (!canReplay) {
-    return { isManualRetry };
-  }
-
-  const row = await params.tx.publishApproval.findFirst({
-    where: {
-      id: approvalId,
-      organizationId: params.organizationId,
-      postId: params.targetId,
-    },
-  });
-  if (!row) {
-    return { isManualRetry };
-  }
-
-  const approval = dependencies.publishApprovalsService.toPublicInterface(row);
-  const isDurableRetry =
-    (approval.status === PublishApprovalStatus.APPROVED ||
-      approval.status === PublishApprovalStatus.QUEUED ||
-      approval.status === PublishApprovalStatus.FAILED) &&
-    Boolean(approval.provenance.manualRetryCommand);
-
-  return isDurableRetry
-    ? { isManualRetry, manualRetryApproval: approval }
-    : { isManualRetry };
 }
 
 export async function applyReleaseTargetUpdates(

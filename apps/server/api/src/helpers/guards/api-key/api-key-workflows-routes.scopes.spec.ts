@@ -66,6 +66,11 @@ const GEN_ROUTES: readonly ScopedRoute[] = [
     WorkflowExecutionController.prototype.execute,
   ],
   [
+    'POST /workflows/:workflowId/credits-estimate',
+    WorkflowExecutionController,
+    WorkflowExecutionController.prototype.getCreditsEstimateForInputs,
+  ],
+  [
     'POST /workflows/:workflowId/variations-quote',
     WorkflowExecutionController,
     WorkflowExecutionController.prototype.getVariationsQuote,

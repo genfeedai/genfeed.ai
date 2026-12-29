@@ -15,6 +15,7 @@ import {
   createHarnessProfileStore,
   type StoredHarnessProfile,
 } from '@api/shared/testing/harness-profile-store';
+import { ReviewRejectionReason } from '@genfeedai/contracts';
 import type { IExpertPositioningScore } from '@genfeedai/contracts/interfaces';
 import {
   ContentHarnessRegistry,
@@ -53,7 +54,6 @@ function buildDraft(
     isDefault: true,
     label: 'Cash Design expert voice',
     metadata: { source: 'expert-positioning' },
-    platforms: ['linkedin'],
     positioning: SCORE,
     scope: 'founder',
     status: 'active',
@@ -131,7 +131,6 @@ describe('HarnessProfilesService', () => {
         content: {
           audience: ['Operators'],
           guardrails: ['Operator guardrail'],
-          platforms: ['x'],
           thesis: {
             beliefs: ['Operator belief'],
             bigDomino: ['Stale domino'],
@@ -451,6 +450,44 @@ describe('HarnessProfilesService pack seeds', () => {
     vi.clearAllMocks();
     store = createHarnessProfileStore({ 'brand-1': 'org-1' });
     service = new HarnessProfilesService(store.prisma, logger);
+  });
+
+  it('carries a repeated refusal reason into the brief without saving a rule', async () => {
+    await service.upsertSeedForBrand({
+      brandId: 'brand-1',
+      organizationId: 'org-1',
+      seed,
+      userId: 'user-1',
+    });
+    const profile = await service.getActiveForBrand('org-1', 'brand-1');
+    const refuse = (count: number) =>
+      service.update(
+        profile?.id ?? '',
+        {
+          avoidFeedback: Array.from({ length: count }, (_, index) => ({
+            addedAt: new Date().toISOString(),
+            content: `Refused ${index}`,
+            isAutoAdded: true,
+            rejectionReason: ReviewRejectionReason.OFF_VOICE,
+            source: `turbo_run_item:${index}`,
+          })),
+        },
+        'org-1',
+      );
+
+    await refuse(1);
+    expect((await briefFor()).styleDirectives.join(' ')).not.toContain(
+      'refused',
+    );
+
+    await refuse(2);
+    expect((await briefFor()).styleDirectives.join(' ')).toContain(
+      '2 recent drafts were refused because they did not sound like the brand',
+    );
+    const updated = await service.getActiveForBrand('org-1', 'brand-1');
+    expect(updated?.rules).toEqual(profile?.rules);
+    expect(updated?.guardrails).toEqual(profile?.guardrails);
+    expect(updated?.examples).toEqual(profile?.examples);
   });
 
   it('puts all five style directives, the system directive, the guardrail and the criteria in the brief', async () => {

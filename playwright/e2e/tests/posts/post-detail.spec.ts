@@ -1,12 +1,10 @@
 import path from 'node:path';
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { Page } from '@playwright/test';
 import { createPlaywrightMockApiRoutePattern } from '../../config/environment';
 import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { testPosts } from '../../fixtures/test-data.fixture';
 import { PostsPage } from '../../pages/posts.page';
-import { brandPath } from '../../utils/app-chrome';
 
 /**
  * E2E tests for post detail (parameterized /publishing/posts/[id]).
@@ -509,7 +507,7 @@ test.describe('Post Detail — account links', () => {
     const destination = authenticatedPage.getByTestId('post-destination');
     await expect(
       destination.getByRole('link', { name: 'Genfeed.ai' }),
-    ).toHaveAttribute('href', brandPath(APP_ROUTES.SETTINGS.PROFILE));
+    ).toHaveAttribute('href', /[?&]settings=brand%2Fprofile$/);
 
     const handle = destination.getByRole('link', { name: '@GenfeedAI' });
     await expect(handle).toHaveAttribute('href', 'https://x.com/GenfeedAI');

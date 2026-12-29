@@ -7,6 +7,7 @@ import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { IngredientsService } from '@services/content/ingredients.service';
 import { EnvironmentService } from '@services/core/environment.service';
 import { logger } from '@services/core/logger.service';
+import { useTranslations } from 'next-intl';
 import { loadStudioAudioLibrary } from '@/features/studio/playground/utils/studio-audio-library';
 
 const EMPTY_ITEMS: readonly AgentContentMentionItem[] = [];
@@ -20,6 +21,7 @@ const EMPTY_ITEMS: readonly AgentContentMentionItem[] = [];
 export function useStudioAudioLibrary(isEnabled: boolean) {
   const { brandId, organizationId } = useBrand();
   const { sessionId } = useAuthIdentity();
+  const untitledLabel = useTranslations('ui.assetLabel')('untitled');
 
   const query = useAuthedQuery<IngredientsService, AgentContentMentionItem[]>({
     enabled: Boolean(isEnabled && brandId && organizationId),
@@ -29,6 +31,7 @@ export function useStudioAudioLibrary(isEnabled: boolean) {
           service,
           brandId,
           organizationId,
+          untitledLabel,
           signal,
         );
       } catch (error) {
@@ -44,6 +47,7 @@ export function useStudioAudioLibrary(isEnabled: boolean) {
       organizationId,
       sessionId ?? null,
       EnvironmentService.apiEndpoint,
+      untitledLabel,
     ],
     service: (token: string) => IngredientsService.getInstance(token),
   });

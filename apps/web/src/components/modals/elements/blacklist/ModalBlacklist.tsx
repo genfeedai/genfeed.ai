@@ -14,8 +14,9 @@ import { Button } from '@ui/primitives/button';
 import { Checkbox } from '@ui/primitives/checkbox';
 import FormControl from '@ui/primitives/field';
 import { Form } from '@ui/primitives/form';
-import { Input } from '@ui/primitives/input';
-import { SelectField } from '@ui/primitives/select';
+import { FormInput } from '@ui/primitives/input.form';
+import { FormSelectField } from '@ui/primitives/select.form';
+
 import { useTranslations } from 'next-intl';
 import type { ChangeEvent } from 'react';
 import ElementPlatformFields from '@/components/modals/elements/shared/ElementPlatformFields';
@@ -71,7 +72,7 @@ export default function ModalBlacklist({
         <ModalFormErrors errors={form.formState.errors} />
 
         <FormControl label={translate('label')}>
-          <Input
+          <FormInput
             type="text"
             name="label"
             control={form.control}
@@ -86,7 +87,7 @@ export default function ModalBlacklist({
           label={translate('key')}
           helpText={translate('uniqueIdentifierLowercaseAlphanumericWith')}
         >
-          <Input
+          <FormInput
             type="text"
             name="key"
             control={form.control}
@@ -101,7 +102,7 @@ export default function ModalBlacklist({
           label={translate('type')}
           helpText={translate('modelCategoryThisBlacklistApplies')}
         >
-          <SelectField
+          <FormSelectField
             name="category"
             control={form.control}
             onChange={updateModalBlacklist}
@@ -113,11 +114,11 @@ export default function ModalBlacklist({
             <option value={ModelCategory.IMAGE}>{translate('image')}</option>
             <option value={ModelCategory.TEXT}>{translate('textVoice')}</option>
             <option value={ModelCategory.MUSIC}>{translate('music')}</option>
-          </SelectField>
+          </FormSelectField>
         </FormControl>
 
         <FormControl label={translate('description')}>
-          <Input
+          <FormInput
             name="description"
             control={form.control}
             onChange={updateModalBlacklist}

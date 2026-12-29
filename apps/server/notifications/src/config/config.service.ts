@@ -1,4 +1,5 @@
 import {
+  apnsSchema,
   createServiceConfig,
   discordBotSchema,
   genfeedaiMinimalSchema,
@@ -24,6 +25,7 @@ export class ConfigService extends createServiceConfig<NotificationsEnvConfig>({
     redisSchema,
     sentryOptionalSchema,
     genfeedaiMinimalSchema,
+    apnsSchema,
     discordBotSchema,
     telegramBotSchema,
     resendSchema,

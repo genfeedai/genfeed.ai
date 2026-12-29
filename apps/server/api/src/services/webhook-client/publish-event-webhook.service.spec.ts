@@ -251,6 +251,84 @@ describe('PublishEventWebhookService', () => {
     });
   });
 
+  it('sends no webhook for a YouTube target, since YouTube stays in the Genfeed app', async () => {
+    await service.emitPostPublished({
+      externalProviderId: 'yt_video_123',
+      platform: 'youtube',
+      post: {
+        credentialId: 'cred_yt',
+        id: 'post_yt',
+        organizationId: 'org_123',
+        platform: 'youtube',
+      },
+      url: 'https://www.youtube.com/watch?v=yt_video_123',
+    });
+    await service.emitPostFailed({
+      errorMessage: 'Upload failed',
+      platform: 'youtube',
+      post: {
+        credentialId: 'cred_yt',
+        id: 'post_yt_failed',
+        organizationId: 'org_123',
+        platform: 'youtube',
+      },
+    });
+
+    expect(queue.add).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['YouTube', 'post_yt'],
+    ['X', 'post_x'],
+  ])(
+    'reports a mixed release without its YouTube target when %s finishes last',
+    async (_order, finishingId) => {
+      const youtubePost = {
+        credentialId: 'cred_yt',
+        externalId: 'yt_video_123',
+        groupId: 'group_123',
+        id: 'post_yt',
+        organizationId: 'org_123',
+        platform: 'youtube',
+        publicationDate: new Date('2026-07-07T10:00:00.000Z'),
+        status: 'public',
+        targetExecutionState: TargetExecutionState.PUBLISHED,
+        url: 'https://www.youtube.com/watch?v=yt_video_123',
+      };
+      const xPost = {
+        credentialId: 'cred_x',
+        groupId: 'group_123',
+        id: 'post_x',
+        organizationId: 'org_123',
+        platform: 'twitter',
+        status: 'public',
+        targetExecutionState: TargetExecutionState.PUBLISHED,
+      };
+      postsService.findAll.mockResolvedValue({
+        docs: [youtubePost, xPost],
+        total: 2,
+      });
+      const finishing = finishingId === 'post_yt' ? youtubePost : xPost;
+
+      await service.emitPostPublished({
+        platform: finishing.platform,
+        post: finishing,
+      });
+
+      const payloads = queue.add.mock.calls.map(
+        (call) => (call[1] as WebhookJobData).payload,
+      );
+      expect(JSON.stringify(payloads)).not.toMatch(/youtube|yt_video_123/i);
+      const release = payloads.find(
+        (payload) => payload.event === 'release.published',
+      );
+      expect(release).toMatchObject({
+        release: { id: 'group_123', targetSummary: { published: 1, total: 1 } },
+        targets: [{ id: 'post_x', platform: 'twitter' }],
+      });
+    },
+  );
+
   it('emits no release event while a sibling target is only a draft on its provider', async () => {
     const live = {
       groupId: 'group_123',

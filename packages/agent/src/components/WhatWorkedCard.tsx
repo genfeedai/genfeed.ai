@@ -1,4 +1,4 @@
-import { PostMediaThumbnail } from '@genfeedai/agent/components/PostMediaThumbnail';
+import { AgentPostRow } from '@genfeedai/agent/components/AgentPostRow';
 import { AGENT_CONVERSATION_SURFACE_CLASS } from '@genfeedai/agent/constants/conversation-layout.constant';
 import type {
   AgentUiActionHandler,
@@ -10,25 +10,24 @@ import {
   formatPlatformLabel,
 } from '@genfeedai/contracts';
 import {
+  APP_ROUTES,
   buildWhatWorkedAnalyzePrompt,
   buildWhatWorkedReferencePrompt,
   WHAT_WORKED_CONTINUE_WITHOUT_PROMPT,
 } from '@genfeedai/contracts/constants';
 import type { AgentWhatWorkedItem } from '@genfeedai/contracts/interfaces';
 import { cn } from '@helpers/formatting/cn/cn.util';
+import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
-import { MetaLine } from '@ui/typography/meta-line';
-import { ExternalLink } from 'lucide-react';
-import { useLocale, useTranslations } from 'next-intl';
-import { type ReactElement, useMemo, useState } from 'react';
+import { buttonVariants } from '@ui/primitives/button.variants';
+import { useTranslations } from 'next-intl';
+import { type ReactElement, useState } from 'react';
 
 interface WhatWorkedCardProps {
   action: AgentUiActionOf<'what_worked_card'>;
   onUiAction?: AgentUiActionHandler;
 }
-
-const LEADING_AT_PATTERN = /^@/;
 
 function ItemRow({
   chosenId,
@@ -42,107 +41,33 @@ function ItemRow({
   onChoose: (item: AgentWhatWorkedItem) => void;
 }): ReactElement {
   const translate = useTranslations('agent.whatWorkedCard');
-  const locale = useLocale();
-  const compact = useMemo(
-    () => new Intl.NumberFormat(locale, { notation: 'compact' }),
-    [locale],
-  );
-  const platform = formatPlatformLabel(item.platform) ?? item.platform;
-  const posted = item.postedAt
-    ? new Date(item.postedAt).toLocaleDateString(locale, {
-        day: 'numeric',
-        month: 'short',
-      })
-    : undefined;
-  const count = (value: number | undefined): string =>
-    value === undefined ? translate('unavailable') : compact.format(value);
-  const stats: Array<[string, string]> = [
-    [translate('views'), count(item.views)],
-    [translate('likes'), count(item.likes)],
-    [translate('comments'), count(item.comments)],
-    [translate('reposts'), count(item.shares)],
-    [translate('saves'), count(item.saves)],
-  ];
-  if (item.averageWatchSeconds !== undefined) {
-    stats.push([
-      translate('averageWatch'),
-      translate('seconds', { count: Math.round(item.averageWatchSeconds) }),
-    ]);
-  }
-  if (item.multiple !== undefined) {
-    stats.push([
-      translate('multiple'),
-      translate('times', { count: Math.round(item.multiple * 10) / 10 }),
-    ]);
-  }
-  const isChosen = chosenId === item.id;
-
   return (
-    <li
-      className="flex min-w-0 items-center gap-3 px-3 py-2.5"
-      data-testid="what-worked-item"
+    <AgentPostRow
+      item={item}
+      sourceLabel={translate(item.source === 'own' ? 'ownPost' : 'outlierPost')}
+      testId="what-worked-item"
     >
-      <PostMediaThumbnail label={item.title} media={item.media} />
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium text-foreground">
-          {item.title}
-        </p>
-        <MetaLine
-          as="p"
-          items={[
-            translate(item.source === 'own' ? 'ownPost' : 'outlierPost'),
-            item.author?.handle
-              ? `@${item.author.handle.replace(LEADING_AT_PATTERN, '')}`
-              : item.author?.name,
-            platform,
-            posted ? translate('posted', { date: posted }) : undefined,
-          ]}
-        />
-        <dl className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs">
-          {stats.map(([label, value]) => (
-            <div className="flex items-baseline gap-1.5" key={label}>
-              <dt className="text-muted-foreground">{label}</dt>
-              <dd className="font-medium tabular-nums text-foreground">
-                {value}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </div>
-      <div className="flex shrink-0 flex-col items-end gap-1.5">
-        {isChosen ? (
-          <Badge variant="secondary">{translate('reference')}</Badge>
-        ) : (
-          <Button
-            isDisabled={chosenId !== null}
-            label={translate('useAsReference')}
-            onClick={() => onChoose(item)}
-            size={ButtonSize.SM}
-            variant={ButtonVariant.SECONDARY}
-            withWrapper={false}
-          />
-        )}
+      {chosenId === item.id ? (
+        <Badge variant="secondary">{translate('reference')}</Badge>
+      ) : (
         <Button
           isDisabled={chosenId !== null}
-          label={translate('analyze')}
-          onClick={() => onAnalyze(item)}
+          label={translate('useAsReference')}
+          onClick={() => onChoose(item)}
           size={ButtonSize.SM}
-          variant={ButtonVariant.GHOST}
+          variant={ButtonVariant.SECONDARY}
           withWrapper={false}
         />
-        {item.url ? (
-          <a
-            className="inline-flex items-center gap-1 text-2xs text-muted-foreground hover:text-foreground"
-            href={item.url}
-            rel="noopener noreferrer"
-            target="_blank"
-          >
-            <ExternalLink aria-hidden="true" className="size-3.5" />
-            {translate('openPost', { platform })}
-          </a>
-        ) : null}
-      </div>
-    </li>
+      )}
+      <Button
+        isDisabled={chosenId !== null}
+        label={translate('analyze')}
+        onClick={() => onAnalyze(item)}
+        size={ButtonSize.SM}
+        variant={ButtonVariant.GHOST}
+        withWrapper={false}
+      />
+    </AgentPostRow>
   );
 }
 
@@ -158,6 +83,7 @@ export function WhatWorkedCard({
   onUiAction,
 }: WhatWorkedCardProps): ReactElement {
   const translate = useTranslations('agent.whatWorkedCard');
+  const { orgHref } = useOrgUrl();
   const [chosenId, setChosenId] = useState<string | null>(null);
   const platform = action.platform
     ? (formatPlatformLabel(action.platform) ?? action.platform)
@@ -235,6 +161,20 @@ export function WhatWorkedCard({
           />
         </div>
       )}
+      <div className="border-t border-border/50 px-3 py-2.5">
+        <a
+          href={orgHref(APP_ROUTES.ANALYTICS.OVERVIEW)}
+          className={cn(
+            buttonVariants({
+              size: ButtonSize.SM,
+              variant: ButtonVariant.SECONDARY,
+            }),
+            'inline-flex w-fit no-underline',
+          )}
+        >
+          {translate('openAnalytics')}
+        </a>
+      </div>
     </div>
   );
 }

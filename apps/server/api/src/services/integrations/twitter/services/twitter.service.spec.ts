@@ -1,4 +1,5 @@
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
+import { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
 
 const mockSendDm = vi.fn();
 
@@ -27,7 +28,7 @@ import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { HttpService } from '@nestjs/axios';
 import { Test, TestingModule } from '@nestjs/testing';
-import type { TwitterApi } from 'twitter-api-v2';
+import { TwitterApi } from 'twitter-api-v2';
 
 function makeTwitterCredential(
   overrides: Partial<CredentialDocument> = {},
@@ -45,9 +46,12 @@ function makeTwitterCredential(
 
 describe('TwitterService', () => {
   let service: TwitterService;
+  const outage = new Set<string>();
+  const logger = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
   let credentialsResolveMock: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
+    vi.clearAllMocks();
     const credentialsMock = {
       findBrandAccounts: vi.fn(async () => {
         const credential = await credentialsMock.findOne();
@@ -66,6 +70,13 @@ describe('TwitterService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         TwitterService,
+        {
+          provide: ProviderCreditReporter,
+          useValue: {
+            refused: (provider: string) => outage.add(provider),
+            recovered: (provider: string) => outage.delete(provider),
+          },
+        },
         TwitterResponseMapper,
         { provide: ActivityRecorderService, useValue: {} },
         { provide: ConfigService, useValue: { get: vi.fn() } },
@@ -76,12 +87,28 @@ describe('TwitterService', () => {
         { provide: HttpService, useValue: { get: vi.fn(), post: vi.fn() } },
         {
           provide: LoggerService,
-          useValue: { error: vi.fn(), log: vi.fn() },
+          useValue: logger,
         },
       ],
     }).compile();
 
     service = module.get<TwitterService>(TwitterService);
+  });
+
+  it('marks X credit depletion and clears it on a successful app request', async () => {
+    const get = vi
+      .fn()
+      .mockRejectedValueOnce({ code: 402, data: { title: 'CreditsDepleted' } })
+      .mockResolvedValueOnce({
+        data: { id: '1', username: 'test', name: 'Test' },
+      });
+    service.twitterClient = { v2: { get } } as unknown as TwitterApi;
+    await expect(service.getUserByUsername('test')).rejects.toMatchObject({
+      statusCode: 402,
+    });
+    expect(outage.has('twitter')).toBe(true);
+    await service.getUserByUsername('test');
+    expect(outage.has('twitter')).toBe(false);
   });
 
   it('should be defined', () => {
@@ -158,7 +185,103 @@ describe('TwitterService', () => {
     });
   });
 
+  describe('getTweetReplies', () => {
+    const failWith = (code: number) => {
+      service.twitterClient = {
+        v2: {
+          get: vi.fn().mockRejectedValue(
+            Object.assign(new Error(`Request failed with code ${code}`), {
+              code,
+            }),
+          ),
+        },
+      } as unknown as TwitterApi;
+    };
+
+    it('reports a 402 as the X account balance failure operators are alerted on', async () => {
+      failWith(402);
+
+      await expect(service.getTweetReplies('tweet-1')).rejects.toMatchObject({
+        providerBalance: {
+          failure: 'insufficient-credit',
+          provider: 'twitter',
+        },
+        reason: 'spend_cap_reached',
+        statusCode: 402,
+      });
+    });
+
+    it('leaves a rate limit as X sent it', async () => {
+      failWith(429);
+
+      const error: unknown = await service
+        .getTweetReplies('tweet-1')
+        .catch((reason: unknown) => reason);
+
+      expect(error).toMatchObject({ code: 429 });
+      expect(error).not.toHaveProperty('providerBalance');
+    });
+
+    it('names the refused account token without reporting an error the app token can still fix', async () => {
+      const refused = Object.assign(new Error('Request failed with code 401'), {
+        code: 401,
+      });
+      vi.mocked(TwitterApi).mockImplementationOnce(function AccountClient() {
+        return {
+          v2: { get: vi.fn().mockRejectedValue(refused) },
+        } as unknown as TwitterApi;
+      });
+
+      await expect(
+        service.getTweetReplies('tweet-1', { accessToken: 'account-secret' }),
+      ).rejects.toBe(refused);
+
+      const lines = logger.warn.mock.calls;
+      expect(lines.map(([, context]) => context)).toEqual([
+        {
+          error: 'Request failed with code 401',
+          source: 'brand-oauth',
+          statusCode: 401,
+          tweetId: 'tweet-1',
+        },
+      ]);
+      expect(JSON.stringify(lines)).not.toContain('account-secret');
+      expect(logger.error.mock.calls).toEqual([]);
+    });
+
+    it('names the app token when X refuses that one', async () => {
+      failWith(401);
+
+      await expect(service.getTweetReplies('tweet-1')).rejects.toMatchObject({
+        code: 401,
+      });
+
+      expect(logger.warn.mock.calls.map(([, context]) => context)).toEqual([
+        expect.objectContaining({ source: 'app-bearer', statusCode: 401 }),
+      ]);
+    });
+  });
+
   describe('getTrends', () => {
+    it('records a swallowed credit refusal and only recovers on an actual X response', async () => {
+      outage.clear();
+      const get = vi
+        .fn()
+        .mockRejectedValueOnce({
+          code: 402,
+          data: { title: 'CreditsDepleted' },
+        })
+        .mockRejectedValueOnce(new Error('timeout'))
+        .mockResolvedValueOnce({ data: [] });
+      service.twitterClient = { v2: { get } } as unknown as TwitterApi;
+      expect(await service.getTrends()).toEqual([]);
+      expect(outage.has('twitter')).toBe(true);
+      await service.getTrends();
+      await service.getMediaAnalyticsBatch([]);
+      expect(outage.has('twitter')).toBe(true);
+      await service.getTrends();
+      expect(outage.has('twitter')).toBe(false);
+    });
     it('fetches trending topics', async () => {
       vi.spyOn(service, 'refreshToken').mockResolvedValue(
         makeTwitterCredential(),

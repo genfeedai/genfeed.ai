@@ -13,7 +13,6 @@ import { BreakoutRemixOfferModule } from '@api/collections/outliers/breakout-rem
 import { OutliersCoreModule } from '@api/collections/outliers/outliers-core.module';
 import { PostsCoreModule } from '@api/collections/posts/posts-core.module';
 import { PostAnalyticsService } from '@api/collections/posts/services/post-analytics.service';
-import { PostsService } from '@api/collections/posts/services/posts.service';
 import { AnalyticsSyncWorkflowService } from '@api/collections/workflows/services/analytics-sync-workflow.service';
 import { WorkflowsCoreModule } from '@api/collections/workflows/workflows-core.module';
 import { AccountAnalyticsSnapshotService } from '@api/endpoints/analytics/account-analytics-snapshot.service';
@@ -92,7 +91,6 @@ const ANALYTICS_COLLECTION_SERVICES = [
     { provide: SERVER_TOKENS.mastodon, useExisting: MastodonService },
     { provide: SERVER_TOKENS.pinterest, useExisting: PinterestService },
     { provide: SERVER_TOKENS.postAnalytics, useExisting: PostAnalyticsService },
-    { provide: SERVER_TOKENS.posts, useExisting: PostsService },
     { provide: SERVER_TOKENS.prisma, useExisting: PrismaService },
     { provide: SERVER_TOKENS.tiktok, useExisting: TiktokService },
     { provide: SERVER_TOKENS.twitter, useExisting: TwitterService },

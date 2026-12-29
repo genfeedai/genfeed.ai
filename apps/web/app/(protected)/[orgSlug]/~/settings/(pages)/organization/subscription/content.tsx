@@ -1,6 +1,7 @@
 'use client';
 
 import { useBrand } from '@contexts/user/brand-context/brand-context';
+import { useAccessState } from '@genfeedai/contexts/providers/access-state/access-state.provider';
 import {
   ButtonVariant,
   CardGap,
@@ -9,17 +10,16 @@ import {
   SubscriptionStatus,
   SubscriptionTier,
 } from '@genfeedai/contracts';
-import {
-  formatCreditBalanceExact,
-  formatCreditsUsed,
-} from '@genfeedai/contracts/constants';
+import { useBillingAccount } from '@genfeedai/hooks/data/use-billing-account/use-billing-account';
 import {
   getPlanEntitlementForTier,
   getPlanLabel,
   type PlanTier,
 } from '@genfeedai/pricing';
+import BuyerOnly from '@ui/billing/buyer-only/BuyerOnly';
 import Card from '@ui/card/Card';
 import { SkeletonCard } from '@ui/display/skeleton/skeleton';
+import UsageBar from '@ui/feedback/usage-bar/UsageBar';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
@@ -27,7 +27,8 @@ import DateText from '@ui/time/DateText';
 import { Text } from '@ui/typography/text';
 import { ExternalLink } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useBillingAccount } from '@/features/settings/hooks/use-billing-account/use-billing-account';
+import { getAccountUsage } from '@/components/topbars/credits-bar/account-usage';
+import { coerceFiniteBalance } from '@/components/topbars/credits-bar/coerce-finite-balance';
 import type { SubscriptionStatCellProps } from '@/features/settings/props/subscription-page.props';
 import { useSubscription } from '@/hooks/data/subscription/use-subscription/use-subscription';
 import { useDesktopRuntimeContext } from '@/hooks/ui/use-desktop-runtime-context/use-desktop-runtime-context';
@@ -79,19 +80,7 @@ function formatPlanLimit(limit: number | null): string {
 function getApiAccessLabel(
   entitlement: ReturnType<typeof getPlanEntitlementForTier>,
 ): string {
-  if (!entitlement.apiAccess) {
-    return 'Paid plans';
-  }
-
   return entitlement.apiRateLimit === null ? 'Custom' : 'Included';
-}
-
-/**
- * Whole credits, rounded down, like the account menu and the Credits page. A
- * balance of 709.96 reads 709 on every surface, never 710 on one of them.
- */
-function formatCredits(value: number): string {
-  return formatCreditBalanceExact(value);
 }
 
 function StatCell({ label, value }: SubscriptionStatCellProps) {
@@ -117,7 +106,6 @@ export default function SettingsSubscriptionPage() {
   if (runtime.status !== 'web' && runtime.status !== 'ready') {
     return (
       <div className="flex flex-col gap-4 pb-10">
-        <h1 className="sr-only">{translate('title')}</h1>
         <Alert>
           <AlertTitle>{translate('unavailableTitle')}</AlertTitle>
           <AlertDescription>
@@ -137,7 +125,7 @@ function SettingsSubscriptionContent() {
   );
 
   const translate = useTranslations('common');
-  const { isReady, organizationId, settings } = useBrand();
+  const { isReady, settings } = useBrand();
   const {
     creditsBreakdown,
     error: creditsError,
@@ -148,13 +136,27 @@ function SettingsSubscriptionContent() {
   } = useSubscription();
   const { account: billingAccount, isLoading: isBillingAccountLoading } =
     useBillingAccount();
-  // The Credits page and the account menu read plan usage from the credits
-  // breakdown, so this organization's figure here does too. The billing
-  // account only knows all-time spend, which disagrees once a cycle resets, so
-  // a failed credits request shows no figure instead of that one.
-  const cycleUsed = creditsBreakdown?.cycleUsed;
-  const formatOwnUsage = (allTimeUsage: number) =>
-    creditsError ? '—' : formatCreditsUsed(cycleUsed ?? allTimeUsage);
+  const { accessState } = useAccessState();
+  // The same figure the Credits page and the account menu show. The billing
+  // account only knows all-time spend, which disagrees once usage resets, so a
+  // failed request shows no figure instead of that one.
+  const ownUsage =
+    creditsBreakdown && !creditsError
+      ? getAccountUsage({
+          balance: creditsBreakdown.total,
+          creditsBreakdown,
+          lowCreditThreshold: coerceFiniteBalance(
+            accessState?.lowCreditThreshold,
+          ),
+        })
+      : null;
+  const fundedUsageTotal =
+    billingAccount?.kind === 'account'
+      ? billingAccount.linkedOrganizations.reduce(
+          (total, link) => total + link.usage,
+          0,
+        )
+      : 0;
 
   const isPlanLoading = !isReady || isLoading;
   // Provisioning creates an INCOMPLETE row before Stripe checkout. Free is
@@ -207,8 +209,6 @@ function SettingsSubscriptionContent() {
 
   return (
     <div className="flex flex-col gap-4 pb-10">
-      <h1 className="sr-only">{translateText('subscription')}</h1>
-
       <Card
         label={translateText('currentPlan')}
         padding={CardPadding.LG}
@@ -273,7 +273,9 @@ function SettingsSubscriptionContent() {
         </div>
 
         {upgradeTiers.length > 0 && !isPlanLoading ? (
-          <UpgradePlan tiers={upgradeTiers} />
+          <BuyerOnly>
+            <UpgradePlan tiers={upgradeTiers} />
+          </BuyerOnly>
         ) : null}
 
         {billingAccount?.kind === 'account' ? (
@@ -293,20 +295,6 @@ function SettingsSubscriptionContent() {
                 {translateText('billingIdentityIsStaleCheckout')}
               </Text>
             ) : null}
-            <div className="grid grid-cols-3 gap-4">
-              <StatCell
-                label={translateText('available')}
-                value={formatCredits(billingAccount.wallet.available)}
-              />
-              <StatCell
-                label={translateText('held')}
-                value={formatCredits(billingAccount.wallet.held)}
-              />
-              <StatCell
-                label={translateText('settled')}
-                value={formatCredits(billingAccount.wallet.settled)}
-              />
-            </div>
             <div className="flex flex-col gap-2">
               <Text as="p" size="xs" color="muted">
                 {translateText('fundedOrganizations')}
@@ -320,10 +308,12 @@ function SettingsSubscriptionContent() {
                     {link.label}
                   </Text>
                   <Text as="p" size="sm" color="muted" className="tabular-nums">
-                    {link.organizationId === organizationId
-                      ? formatOwnUsage(link.usage)
-                      : formatCreditsUsed(link.usage)}{' '}
-                    {translateText('used')}
+                    {translateText('shareOfUsage', {
+                      percent:
+                        fundedUsageTotal > 0
+                          ? Math.round((link.usage / fundedUsageTotal) * 100)
+                          : 0,
+                    })}
                   </Text>
                 </div>
               ))}
@@ -349,19 +339,11 @@ function SettingsSubscriptionContent() {
             <Text as="p" size="sm" color="muted">
               {translate('subscription.billingAccount.sharedDescription')}
             </Text>
-            <div className="grid grid-cols-2 gap-4">
-              <StatCell
-                label={translate('subscription.billingAccount.usageLabel')}
-                value={formatOwnUsage(billingAccount.usage)}
-              />
-              {billingAccount.monthlyBudgetCredits !== null ? (
-                <StatCell
-                  label={translate(
-                    'subscription.billingAccount.monthlyBudgetLabel',
-                  )}
-                  value={formatCredits(billingAccount.monthlyBudgetCredits)}
-                />
-              ) : null}
+            <div className="flex flex-col gap-2">
+              <Text as="p" size="xs" color="muted">
+                {translate('subscription.billingAccount.usageLabel')}
+              </Text>
+              {ownUsage ? <UsageBar {...ownUsage} /> : <Text as="p">—</Text>}
             </div>
           </div>
         ) : null}

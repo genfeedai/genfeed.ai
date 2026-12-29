@@ -2,7 +2,7 @@
   "aspectRatio": "1:1",
   "allowedModels": [
     "google/nano-banana-2",
-    "openai/gpt-image-2"
+    "google/nano-banana-2.1"
   ],
   "description": "One number or insight, large, with room for the figure.",
   "cover": "https://cdn.genfeed.ai/assets/cards/presets/b2b-stat-insight-card.webp",

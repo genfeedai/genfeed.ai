@@ -8,6 +8,7 @@ import {
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { CalendarPage } from '../../pages/calendar.page';
+import { holdRequests } from '../../utils/block-skeleton-helpers';
 import { assertNoErrorBoundaryFallback } from '../../utils/route-assertions';
 
 /**
@@ -24,6 +25,9 @@ interface CurrentWeekDates {
   wednesday11am: string;
   mondayDateKey: string;
   wednesdayDateKey: string;
+  previousMondayDateKey: string;
+  nextMondayDateKey: string;
+  mondayAfterNextDateKey: string;
 }
 
 /**
@@ -56,7 +60,10 @@ function currentWeekUtcDates(): CurrentWeekDates {
 
   return {
     monday9am: at(0, 9),
+    mondayAfterNextDateKey: dateKey(14),
     mondayDateKey: dateKey(0),
+    nextMondayDateKey: dateKey(7),
+    previousMondayDateKey: dateKey(-7),
     thursday3pm: at(3, 15),
     thursdayDateKey: dateKey(3),
     wednesday11am: at(2, 11),
@@ -492,11 +499,16 @@ test.describe('Calendar — Scheduling', () => {
     authenticatedPage,
   }) => {
     const calendarPage = new CalendarPage(authenticatedPage);
+    const dates = currentWeekUtcDates();
 
     await mockCalendarPosts(authenticatedPage, []);
     await calendarPage.gotoPosts();
 
     await calendarPage.goToPreviousPeriod();
+    // The current week has past days too, except on a Monday.
+    await expect(
+      dayColumn(authenticatedPage, dates.previousMondayDateKey),
+    ).toBeVisible();
     await expect(
       authenticatedPage.locator('.gen-calendar-day-past').first(),
     ).toBeVisible();
@@ -504,8 +516,41 @@ test.describe('Calendar — Scheduling', () => {
     await calendarPage.goToNextPeriod();
     await calendarPage.goToNextPeriod();
     await expect(
+      dayColumn(authenticatedPage, dates.nextMondayDateKey),
+    ).toBeVisible();
+    await expect(
       authenticatedPage.locator('.gen-calendar-day-past'),
     ).toHaveCount(0);
+  });
+
+  test('counts every navigation click made while a week is loading', async ({
+    authenticatedPage,
+  }) => {
+    const calendarPage = new CalendarPage(authenticatedPage);
+    const dates = currentWeekUtcDates();
+
+    await mockCalendarPosts(authenticatedPage, []);
+    const held = await holdRequests(authenticatedPage, ({ pathname }) =>
+      pathname.endsWith('/post-groups'),
+    );
+    await authenticatedPage.goto('/test-org/brand-1/publishing/calendar');
+    await held.whenHeld;
+    await expect(
+      authenticatedPage.getByTestId('calendar-loading'),
+    ).toBeVisible();
+
+    await calendarPage.nextButton.click();
+    await calendarPage.nextButton.click();
+    held.release();
+    await expect(
+      dayColumn(authenticatedPage, dates.mondayAfterNextDateKey),
+    ).toBeVisible();
+
+    // Nothing is applied again once the calendar is back.
+    await calendarPage.goToPreviousPeriod();
+    await expect(
+      dayColumn(authenticatedPage, dates.nextMondayDateKey),
+    ).toBeVisible();
   });
 
   test('keeps the open post in the URL so a link opens the same panel', async ({
@@ -581,7 +626,10 @@ test.describe('Calendar — Scheduling', () => {
       /\/publishing\/posts\/cal-nav-001/,
     );
     await expect(
-      authenticatedPage.getByRole('heading', { name: 'Navigable Post' }),
+      authenticatedPage.getByRole('heading', {
+        level: 1,
+        name: 'Navigable Post',
+      }),
     ).toBeVisible();
     await assertNoErrorBoundaryFallback(
       authenticatedPage,
@@ -614,7 +662,7 @@ test.describe('Calendar — Scheduling', () => {
       /\/publishing\/posts\/cal-arrow-001/,
     );
     await expect(
-      authenticatedPage.getByRole('heading', { name: 'Arrow Post' }),
+      authenticatedPage.getByRole('heading', { level: 1, name: 'Arrow Post' }),
     ).toBeVisible();
   });
 

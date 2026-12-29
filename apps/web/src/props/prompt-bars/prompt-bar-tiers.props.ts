@@ -10,7 +10,6 @@ import type {
   FormDropdownOption as DropdownFieldOption,
   IFolder,
   IModel,
-  ITraining,
 } from '@genfeedai/contracts/interfaces';
 import type { IGenerationItem } from '@genfeedai/contracts/interfaces/components/generation.interface';
 import type { MediaReference } from '@genfeedai/contracts/interfaces/components/media-reference.interface';
@@ -60,9 +59,7 @@ export interface PromptBarEssentialsProps {
   setIsAutoMode: Dispatch<SetStateAction<boolean>>;
 
   models: IModel[];
-  trainings: ITraining[];
   selectedModels: IModel[];
-  trainingIds: Set<string>;
   normalizedWatchedModels: string[];
   watchedModels: string[];
   watchedModel: string;

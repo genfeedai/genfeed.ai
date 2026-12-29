@@ -7,6 +7,7 @@ import type {
   AgentType,
   RouterPriority,
 } from '@genfeedai/contracts';
+import type { ModelChoices } from '@genfeedai/contracts/constants';
 import type {
   AgentArtifactReference,
   AgentPageControl,
@@ -32,6 +33,14 @@ export interface AgentChatAttachment {
   name?: string;
 }
 
+/** A social post the person picked in their browser (untrusted; quoted as data). */
+export interface AgentSourcePost {
+  author?: string;
+  platform?: string;
+  text?: string;
+  url?: string;
+}
+
 export interface AgentPageContext {
   authorizedSocialContext?: SocialInboxAgentContextRecord[];
   analyticsQuery?: AnalyticsQueryReference;
@@ -51,6 +60,7 @@ export interface AgentPageContext {
   route?: string;
   selectedText?: string;
   socialReferences?: SocialInboxReference[];
+  sourcePost?: AgentSourcePost;
   /** Viewer's IANA timezone (untrusted); validated before it reaches the prompt. */
   timezone?: string;
   url?: string;
@@ -92,6 +102,9 @@ export interface AgentChatRequest {
   generationSettings?: AgentGenerationSettings;
   /** Explicit Knowledge selection for content generated in this turn. */
   knowledgeSelection?: KnowledgeSelection;
+  /** What the conversation makes each type with. Only meaningful when creating
+   * a thread: an existing thread keeps its own persisted picks. */
+  modelChoices?: ModelChoices;
   pageContext?: AgentPageContext;
   /** Skills the operator picked from the composer `/` palette for this turn. */
   requestedSkillSlugs?: string[];
@@ -101,6 +114,8 @@ export interface AgentChatRequest {
   threadId?: string;
   /** Trusted internal provenance for a user-confirmed cross-thread handoff. */
   transferId?: string;
+  /** Trusted internal: another agent starts this run. */
+  isSubAgent?: boolean;
   model?: string;
   source?: 'agent' | 'proactive';
   systemPromptOverride?: string;
@@ -127,10 +142,19 @@ export interface AgentChatContext {
    * starting a second one (#10029).
    */
   idempotencyUserId?: string;
+  /**
+   * The question this turn's content answered. It is already saved, so the
+   * content must not also answer another question still open in the thread.
+   */
+  answeredInputRequestId?: string;
   generationEntry?: GenerationEntry;
   agentBrief?: AgentRunBriefTargets;
   creditBudget?: number;
+  /** Part of `creditBudget` this run gave its helpers before it was run again. */
+  allocatedCredits?: number;
   autonomyMode?: AgentAutonomyMode;
+  /** Another agent started this run on its task; no person did. */
+  isSubAgent?: boolean;
   requestedSkillSlugs?: string[];
   apiKeyContext?: AgentApiKeyContext;
   /**
@@ -203,6 +227,8 @@ export interface AgentChatResult {
 export interface AgentThreadUiActionRequest {
   action: string;
   brandId?: string | null;
+  /** Names the press that started the run, so its reply can find its way back. */
+  clientRequestId?: string;
   expectedContextVersion?: number;
   payload?: Record<string, unknown>;
   threadId: string;

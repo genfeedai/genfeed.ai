@@ -51,6 +51,7 @@ describe('activity.enum', () => {
         'BRAND_RELOCATION',
         'REFERRAL',
         'TRIAL_EXPIRED',
+        'PAYMENT_REVERSAL',
         'MEDIA_MODERATION',
         'AGENT_CHAT',
         'WORKFLOW_EXECUTION',
@@ -110,6 +111,7 @@ describe('activity.enum', () => {
       expect(ActivitySource.BRAND_RELOCATION).toBe('brand-relocation');
       expect(ActivitySource.REFERRAL).toBe('credits-referral');
       expect(ActivitySource.TRIAL_EXPIRED).toBe('credits-trial-expired');
+      expect(ActivitySource.PAYMENT_REVERSAL).toBe('credits-payment-reversal');
       expect(ActivitySource.MEDIA_MODERATION).toBe('media-moderate');
     });
   });

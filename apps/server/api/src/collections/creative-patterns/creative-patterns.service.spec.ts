@@ -1,6 +1,13 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { CreativePatternsService } from '@api/collections/creative-patterns/creative-patterns.service';
+import { YOUTUBE_APP_ONLY_MESSAGE } from '@genfeedai/contracts';
 import type { PatternType } from '@genfeedai/contracts/interfaces';
 import { Prisma } from '@genfeedai/prisma';
+import { runWithBrandLimit } from '@libs/prisma/brand-limit.context';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -52,7 +59,13 @@ const matches = (row: PatternRow, where: Where): boolean =>
     if (key === 'OR') {
       return (condition as Where[]).some((clause) => matches(row, clause));
     }
+    if (key === 'NOT') {
+      return !(condition as Where[]).some((clause) => matches(row, clause));
+    }
     if (key === 'data') return matchesData(row.data, condition as DataFilter);
+    if (condition && typeof condition === 'object' && 'not' in condition) {
+      return row[key as keyof PatternRow] !== condition.not;
+    }
     return row[key as keyof PatternRow] === condition;
   });
 
@@ -328,5 +341,79 @@ describe('CreativePatternsService', () => {
       ).rejects.toThrow('CreativePattern organizationId is required');
       expect(rows).toEqual([]);
     });
+  });
+
+  describe('YouTube outside the app', () => {
+    beforeEach(() => {
+      seed('video', { avgPerformanceScore: 90, platform: 'youtube' });
+      seed('short', { avgPerformanceScore: 80, platform: 'tiktok' });
+      seed('general', { avgPerformanceScore: 70 });
+    });
+    const listed = async () => [
+      idsOf(
+        (await service.findAll({ organizationId: ORG }, { limit: 10, page: 1 }))
+          .docs,
+      ).sort(),
+      idsOf(await service.findRanked({ organizationId: ORG })).sort(),
+      idsOf(await service.findTopForBrand(ORG, BRAND)).sort(),
+    ];
+
+    it.each(OUTSIDE_CALLERS)(
+      'shows %s only patterns known to be off YouTube',
+      async (_caller, origin) => {
+        for (const ids of await runWithActionOrigin(origin, listed)) {
+          expect(ids).toEqual(['short']);
+        }
+        await expect(
+          runWithActionOrigin(origin, async () =>
+            service.findRanked({ organizationId: ORG, platform: 'youtube' }),
+          ),
+        ).rejects.toThrow(YOUTUBE_APP_ONLY_MESSAGE);
+      },
+    );
+
+    it.each(IN_APP_CALLERS)(
+      'shows every pattern to %s',
+      async (_caller, origin) => {
+        for (const ids of await runWithActionOrigin(origin, listed)) {
+          expect(ids).toEqual(['general', 'short', 'video']);
+        }
+      },
+    );
+  });
+
+  describe('a brand-limited request', () => {
+    beforeEach(() => {
+      seed('market', {});
+      seed('organization-wide', { scope: 'private' });
+      seed('assigned-brand', { scope: 'private' }, { brandId: BRAND });
+    });
+
+    it.each([
+      [
+        'findAll',
+        async () =>
+          (
+            await service.findAll(
+              { organizationId: ORG },
+              { limit: 10, page: 1 },
+            )
+          ).docs,
+      ],
+      ['findRanked', () => service.findRanked({ organizationId: ORG })],
+      ['findTopForBrand', () => service.findTopForBrand(ORG, BRAND)],
+    ])(
+      '%s leaves out private patterns mined across every brand',
+      async (_method, read) => {
+        const patterns = await runWithBrandLimit([BRAND], read);
+
+        expect(idsOf(patterns).sort()).toEqual(['assigned-brand', 'market']);
+        expect(idsOf(await read()).sort()).toEqual([
+          'assigned-brand',
+          'market',
+          'organization-wide',
+        ]);
+      },
+    );
   });
 });

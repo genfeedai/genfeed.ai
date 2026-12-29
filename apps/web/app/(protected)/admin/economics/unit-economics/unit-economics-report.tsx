@@ -27,6 +27,7 @@ function getSpendingHref(row: UnitEconomicsTableRow): string | undefined {
 
 export default function UnitEconomicsReport() {
   const translate = useTranslations('pages.unitEconomics');
+  const translateTotal = useTranslations('ui.listTotals');
   const [periodDays, setPeriodDays] = useState(DEFAULT_ECONOMICS_PERIOD_DAYS);
 
   const {
@@ -93,7 +94,6 @@ export default function UnitEconomicsReport() {
         error={
           error
             ? {
-                description: error instanceof Error ? error.message : undefined,
                 onRetry: () => refetch(),
                 title: translate('loadFailed'),
               }
@@ -114,7 +114,9 @@ export default function UnitEconomicsReport() {
               : EMPTY_PAGE_TOTALS
           }
           showTotal
-          totalLabel={translate('totalLabel')}
+          totalLabel={translateTotal('organizations', {
+            count: report?.pagination.total ?? report?.rows.length ?? 0,
+          })}
         />
       </div>
     </AdminPageShell>

@@ -98,3 +98,47 @@ test('the twin project sets its proxy and CA in the launcher and nowhere in appl
   assert.match(launcher, /\.\.\.twinEnvironment/);
   assert.doesNotMatch(config, /HTTPS_PROXY|NODE_EXTRA_CA_CERTS/);
 });
+
+test('the twin workflow runs the agent browser tests, which no pull request does', () => {
+  const steps = parseYaml(readWorkflow('e2e-twins.yml')).jobs.twins.steps;
+  assert.ok(
+    steps.some(
+      (step) =>
+        step.run === 'bun run test:browser' &&
+        step['working-directory'] === 'packages/agent',
+    ),
+  );
+});
+
+test('the twin web app is built for Cloud, like the API the launcher starts', () => {
+  const launcher = readFileSync(
+    path.join(REPOSITORY_ROOT, 'scripts', 'twins', 'run-twins-e2e.mjs'),
+    'utf8',
+  );
+  const steps = parseYaml(readWorkflow('e2e-twins.yml')).jobs.twins.steps;
+  const build = steps.find(
+    (step) => step.uses === './.github/actions/setup-playwright-app',
+  );
+
+  assert.match(launcher, /GENFEED_CLOUD: '1'/);
+  assert.equal(build?.with?.['genfeed-cloud'], 'true');
+});
+
+test('the twin web app buys credits at the price the Stripe twin sells', () => {
+  const catalog = readFileSync(
+    path.join(
+      REPOSITORY_ROOT,
+      'packages/twins/src/twins/stripe/default-catalog.ts',
+    ),
+    'utf8',
+  );
+  const steps = parseYaml(readWorkflow('e2e-twins.yml')).jobs.twins.steps;
+  const build = steps.find(
+    (step) => step.uses === './.github/actions/setup-playwright-app',
+  );
+
+  assert.equal(
+    build?.with?.['stripe-price-payg'],
+    /STRIPE_PRICE_PAYG: '([^']+)'/.exec(catalog)?.[1],
+  );
+});

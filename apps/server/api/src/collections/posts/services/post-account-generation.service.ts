@@ -5,12 +5,14 @@ import { AccountPublishingContextService } from '@api/collections/credentials/se
 import { invalidThreadCountMessage } from '@api/collections/posts/controllers/operations/posts-generation.helpers';
 import { GenerateAccountPostDto } from '@api/collections/posts/dto/generate-account-post.dto';
 import { TweetTone } from '@api/collections/posts/dto/generate-tweets.dto';
+import type { RecoverPostDto } from '@api/collections/posts/dto/recover-post.dto';
 import type { PostDocument } from '@api/collections/posts/post.schema';
 import {
   type AccountGenerationIdentity,
   type AccountGenerationRun,
 } from '@api/collections/posts/services/post-account-generation.types';
 import { PostAccountGenerationBillingService } from '@api/collections/posts/services/post-account-generation-billing.service';
+import { recordCompletedPost } from '@api/collections/posts/services/post-account-generation-completion.util';
 import {
   type AccountGenerationPageOptions,
   queuedAccountGenerationRun,
@@ -34,7 +36,13 @@ import {
   PostAccountLearningService,
   type PostAccountLearningSession,
 } from '@api/collections/posts/services/post-account-learning.service';
+import { generationFailureFields } from '@api/collections/posts/services/post-generation-placeholder.util';
 import { extractPostGenerationLabel } from '@api/collections/posts/services/post-generation-text.util';
+import {
+  findRecoveryDraft,
+  type RecoverySource,
+  readRecoverySource,
+} from '@api/collections/posts/services/post-recovery-source.util';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { TrendReferenceCorpusService } from '@api/collections/trends/services/trend-reference-corpus.service';
 import { TEXT_GENERATION_LIMITS } from '@api/constants/text-generation-limits.constant';
@@ -59,7 +67,10 @@ import {
   Status,
   TargetExecutionState,
 } from '@genfeedai/contracts';
-import { ACCOUNT_GENERATION_POST_SOURCE } from '@genfeedai/contracts/constants';
+import {
+  ACCOUNT_GENERATION_POST_SOURCE,
+  GENERATION_PLACEHOLDER_TEXT,
+} from '@genfeedai/contracts/constants';
 import type { AccountPublishingContext } from '@genfeedai/contracts/interfaces';
 import type { LearningGenerationReceipt } from '@genfeedai/contracts/interfaces/analytics/content-learning.interface';
 import type { BrandedGenerationReceiptV1 } from '@genfeedai/contracts/interfaces/content/branded-generation.interface';
@@ -127,15 +138,42 @@ export class PostAccountGenerationService {
     private readonly queue: PostAccountGenerationQueueService,
   ) {}
 
-  /**
-   * Admits the run (model, brand mode, one credit hold for every dispatch),
-   * creates the placeholder posts and starts generating in the background.
-   * Refuses with 402 before any placeholder exists when the balance cannot
-   * cover the run.
-   */
+  async quoteRecovery(postId: string, identity: AccountGenerationIdentity) {
+    const source = await readRecoverySource(
+      this.postsService.prisma,
+      identity,
+      postId,
+    );
+    const model = await this.resolveModel(identity, source.platform);
+    return {
+      credits: await this.billing.quote(identity.organizationId, model),
+      version: source.version,
+    };
+  }
+
+  async recoverDraft(
+    postId: string,
+    quote: RecoverPostDto,
+    identity: AccountGenerationIdentity,
+  ) {
+    const source = await readRecoverySource(
+      this.postsService.prisma,
+      identity,
+      postId,
+      quote.version,
+    );
+    const [draft] = await this.start(source.dto, identity, {
+      source,
+      expectedCredits: quote.credits,
+    });
+    return draft;
+  }
+
+  /** Admission holds credits before creating placeholders or starting the job. */
   async start(
     dto: GenerateAccountPostDto,
     identity: AccountGenerationIdentity,
+    recovery?: { source: RecoverySource; expectedCredits: number },
   ): Promise<PostDocument[]> {
     if (
       !Number.isSafeInteger(dto.count) ||
@@ -148,6 +186,17 @@ export class PostAccountGenerationService {
     let run: AccountGenerationRun | undefined;
     let createdPosts: PostDocument[] = [];
     try {
+      if (recovery) {
+        const previous = await findRecoveryDraft(
+          this.postsService.prisma,
+          identity,
+          recovery.source,
+        );
+        if (previous) {
+          await this.queue.release(identity.organizationId, runId);
+          return [previous];
+        }
+      }
       const context = await this.accountPublishingContextService.resolve({
         brandId: identity.brandId,
         credentialId: dto.credentialId,
@@ -159,14 +208,24 @@ export class PostAccountGenerationService {
         },
         surface: dto.format === 'thread' ? 'thread' : 'post',
       });
+      if (recovery && context.account.platform !== recovery.source.platform)
+        throw new ConflictException(
+          'This account no longer matches the original channel.',
+        );
       run = await this.admit({
+        ...(recovery ? { expectedCredits: recovery.expectedCredits } : {}),
         context,
         dispatchCount: dto.format === 'thread' ? 1 : dto.count,
         identity,
         poolKey: runId,
         runId,
       });
-      createdPosts = await this.createPlaceholders(dto, run);
+      createdPosts = await this.createPlaceholders(
+        dto,
+        run,
+        0,
+        recovery?.source,
+      );
       await this.queue.enqueue({
         dto,
         offset: 0,
@@ -361,16 +420,20 @@ export class PostAccountGenerationService {
         });
         for (const post of unit.posts) finished.add(String(post.id));
         if (result.kind !== 'completed') continue;
-        for (const [offset, post] of result.posts.entries()) {
+        for (const post of result.posts) {
           written.push(post.description);
           completedCount++;
           firstCompletedPostId ??= String(post.id);
-          await this.recordCompleted(dto, run, post, {
-            index: createdPosts.findIndex(
-              (created) => String(created.id) === String(post.id),
-            ),
+          await recordCompletedPost({
+            activityRecorder: this.activityRecorder,
+            learning: this.learning,
+            logger: this.logger,
+            trendReferenceCorpusService: this.trendReferenceCorpusService,
+            dto,
+            run,
+            post,
             session,
-            offset,
+            createdPosts,
           });
         }
       }
@@ -434,7 +497,23 @@ export class PostAccountGenerationService {
     }
   }
 
+  private async resolveModel(
+    identity: AccountGenerationIdentity,
+    platform: AccountPublishingContext['account']['platform'],
+  ) {
+    const model = await this.textTaskModel.resolve('copywriting', {
+      brandId: identity.brandId,
+      organizationId: identity.organizationId,
+      platform,
+      userId: identity.userId,
+    });
+    if (!isOpenRouterTextModel(model))
+      throw new UnprocessableEntityException('provider_capability_unsupported');
+    return model;
+  }
+
   private async admit(params: {
+    expectedCredits?: number;
     context: AccountPublishingContext;
     dispatchCount: number;
     identity: AccountGenerationIdentity;
@@ -444,14 +523,7 @@ export class PostAccountGenerationService {
   }): Promise<AccountGenerationRun> {
     const { context, identity } = params;
     // Resolved once: the key that is billed is the key that runs.
-    const model = await this.textTaskModel.resolve('copywriting', {
-      brandId: identity.brandId,
-      organizationId: identity.organizationId,
-      platform: context.account.platform,
-      userId: identity.userId,
-    });
-    if (!isOpenRouterTextModel(model))
-      throw new UnprocessableEntityException('provider_capability_unsupported');
+    const model = await this.resolveModel(identity, context.account.platform);
     const brandMode = await this.brandedModeResolver.resolve(
       identity,
       identity.brandId,
@@ -462,6 +534,9 @@ export class PostAccountGenerationService {
       organizationId: identity.organizationId,
     };
     const funding = await this.billing.reserveRun({
+      ...(params.expectedCredits !== undefined
+        ? { expectedCredits: params.expectedCredits }
+        : {}),
       dispatchCount: params.dispatchCount,
       model,
       runId: params.poolKey,
@@ -502,6 +577,7 @@ export class PostAccountGenerationService {
     dto: GenerateAccountPostDto,
     run: AccountGenerationRun,
     offset = 0,
+    source?: RecoverySource,
   ): Promise<PostDocument[]> {
     const isThread = dto.format === 'thread';
     const input = this.promptInput(dto, run);
@@ -510,26 +586,35 @@ export class PostAccountGenerationService {
     const pageEnd = Math.min(dto.count, offset + ACCOUNT_GENERATION_PAGE_SIZE);
     try {
       for (let i = offset; i < pageEnd; i++) {
-        const post = await this.postsService.create({
-          brandId: run.identity.brandId,
-          category: PostCategory.TEXT,
-          credentialId: dto.credentialId,
-          description: 'Generating...',
-          format: isThread ? PostFormat.THREAD : PostFormat.STANDARD,
-          groupId: run.runId,
-          ingredients: [],
-          label: '',
-          order: i,
-          organizationId: run.identity.organizationId,
-          parentId: isThread && i > 0 ? rootPostId : undefined,
-          platform: run.context.account.platform,
-          promptUsed: isThread
-            ? buildAccountThreadPrompt(input)
-            : buildAccountPostPrompt({ ...input, index: i }),
-          source: ACCOUNT_GENERATION_POST_SOURCE,
-          targetExecutionState: TargetExecutionState.PUBLISHING,
-          userId: run.identity.userId,
-        });
+        const post = await this.postsService.create(
+          {
+            brandId: run.identity.brandId,
+            category: source
+              ? (source.category as PostCategory)
+              : PostCategory.TEXT,
+            credentialId: dto.credentialId,
+            description: GENERATION_PLACEHOLDER_TEXT,
+            format: isThread ? PostFormat.THREAD : PostFormat.STANDARD,
+            groupId: run.runId,
+            ingredients: source?.ingredients ?? [],
+            ...(source
+              ? { originalPostId: source.id, targetIdempotencyKey: source.key }
+              : {}),
+            label: '',
+            order: i,
+            organizationId: run.identity.organizationId,
+            parentId: isThread && i > 0 ? rootPostId : undefined,
+            platform: run.context.account.platform,
+            promptUsed: isThread
+              ? buildAccountThreadPrompt(input)
+              : buildAccountPostPrompt({ ...input, index: i }),
+            source: ACCOUNT_GENERATION_POST_SOURCE,
+            targetExecutionState: TargetExecutionState.PUBLISHING,
+            userId: run.identity.userId,
+          },
+          undefined,
+          { isGenerationPlaceholder: true },
+        );
         createdPosts.push(post);
         if (i === 0) rootPostId = String(post.id);
       }
@@ -729,16 +814,21 @@ export class PostAccountGenerationService {
     text: string,
   ): Promise<{ postId: string }> {
     const parts = unit.format === 'thread' ? splitThreadText(text) : [text];
-    for (const [index, post] of unit.posts.entries())
-      await this.postsService.patch(
+    for (const [index, post] of unit.posts.entries()) {
+      const saved = await this.postsService.finishGenerationPlaceholder(
         String(post.id),
+        post.organizationId,
         {
           description: parts[index],
           label: extractPostGenerationLabel(parts[index]),
           targetExecutionState: TargetExecutionState.DRAFT,
         },
-        POPULATE,
       );
+      if (!saved)
+        throw new ConflictException(
+          'account_generation_placeholder_unavailable',
+        );
+    }
     return { postId: String(unit.posts[0].id) };
   }
 
@@ -792,28 +882,32 @@ export class PostAccountGenerationService {
     receipt: BrandedGenerationReceiptV1 | null,
   ): Promise<void> {
     const postId = String(post.id);
+    const { brandId, organizationId, userId: startedBy } = post;
     try {
-      await this.postsService.patch(postId, {
-        targetError: {
-          code: failure.code,
-          failedAt: new Date().toISOString(),
-          isRetryable: true,
-          message: failure.message,
+      const failed = await this.postsService.finishGenerationPlaceholder(
+        postId,
+        organizationId,
+        {
+          ...generationFailureFields(failure, receipt),
+          targetExecutionState: TargetExecutionState.FAILED,
         },
-        targetExecutionState: TargetExecutionState.FAILED,
-        ...(receipt
-          ? {
-              brandedReceiptId: receipt.id,
-              brandedReceiptState: receipt.state,
-            }
-          : {}),
-      });
-      await this.websocketService.emit(WebSocketPaths.post(postId), {
-        error: failure.message,
-        reasonCode: failure.code,
-        status: Status.FAILED,
-        ...(receipt ? { brandedReceipt: this.summary(receipt) } : {}),
-      });
+      );
+      if (!failed) {
+        this.logger.warn(`${this.logContext} post is no longer a placeholder`, {
+          postId,
+        });
+        return;
+      }
+      await this.websocketService.emit(
+        WebSocketPaths.post(postId),
+        {
+          error: failure.message,
+          reasonCode: failure.code,
+          status: Status.FAILED,
+          ...(receipt ? { brandedReceipt: this.summary(receipt) } : {}),
+        },
+        { brandId, organizationId, startedBy },
+      );
     } catch (patchError) {
       this.logger.error(
         `Failed to update post ${postId} to FAILED status`,
@@ -836,86 +930,17 @@ export class PostAccountGenerationService {
     receipt: BrandedGenerationReceiptV1,
     learningReceipt: LearningGenerationReceipt | undefined,
   ): Promise<void> {
-    await this.websocketService.emit(WebSocketPaths.post(String(post.id)), {
-      brandedReceipt: this.summary(receipt),
-      result: post,
-      status: Status.COMPLETED,
-      ...(learningReceipt ? { learningReceipt } : {}),
-    });
-  }
-
-  /** Post-dispatch bookkeeping that must never turn a saved draft into a failure. */
-  private async recordCompleted(
-    dto: GenerateAccountPostDto,
-    run: AccountGenerationRun,
-    post: PostDocument,
-    learning: {
-      index: number;
-      offset: number;
-      session: Awaited<ReturnType<PostAccountLearningService['resolve']>>;
-    },
-  ): Promise<void> {
-    const postId = String(post.id);
-    try {
-      await this.learning.bindArtifact(
-        learning.session,
-        learning.index,
-        postId,
-        post.description,
-      );
-      await this.activityRecorder.record({
-        brandId: run.identity.brandId,
-        entityId: postId,
-        entityModel: ActivityEntityModel.POST,
-        key: ActivityKey.POST_GENERATED,
-        organizationId: run.identity.organizationId,
-        source: ActivitySource.POST_GENERATION,
-        userId: run.identity.userId,
-        value: postId,
-      });
-    } catch (error) {
-      this.logger.warn(`${this.logContext} completion bookkeeping failed`, {
-        error: error instanceof Error ? error.message : String(error),
-        postId,
-      });
-    }
-    try {
-      await this.recordLineage(dto, run, postId);
-    } catch (lineageError) {
-      this.logger.warn('Failed to record post remix lineage', {
-        error:
-          lineageError instanceof Error
-            ? lineageError.message
-            : String(lineageError),
-        postId,
-      });
-    }
-  }
-
-  private async recordLineage(
-    dto: GenerateAccountPostDto,
-    run: AccountGenerationRun,
-    postId: string,
-  ): Promise<void> {
-    const metadata: Record<string, unknown> = {};
-    if (dto.sourceReferenceIds?.length)
-      metadata.sourceReferenceIds = dto.sourceReferenceIds.map(String);
-    if (dto.sourceUrl) metadata.sourceUrl = dto.sourceUrl;
-    if (dto.trendId) {
-      metadata.trendId = String(dto.trendId);
-      metadata.trendIds = [String(dto.trendId)];
-    }
-    if (Object.keys(metadata).length === 0) return;
-    await this.trendReferenceCorpusService.recordPostRemixLineage({
-      brandId: run.identity.brandId,
-      draftType: dto.format === 'thread' ? 'thread' : 'tweet',
-      generatedBy: 'posts-generation',
-      metadata,
-      organizationId: run.identity.organizationId,
-      platforms: [run.context.account.platform],
-      postId,
-      prompt: dto.topic,
-    });
+    const { brandId, organizationId, userId: startedBy } = post;
+    await this.websocketService.emit(
+      WebSocketPaths.post(String(post.id)),
+      {
+        brandedReceipt: this.summary(receipt),
+        result: post,
+        status: Status.COMPLETED,
+        ...(learningReceipt ? { learningReceipt } : {}),
+      },
+      { brandId, organizationId, startedBy },
+    );
   }
 
   private async finishActivity(

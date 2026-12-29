@@ -14,6 +14,13 @@ import rootPackage from '../../package.json' with { type: 'json' };
 import config from './next.config';
 import appPackage from './package.json' with { type: 'json' };
 
+// The shared `config` import below is read once, so pin the deployment it is
+// built for: a developer's env file or shell may turn Cloud mode on.
+vi.hoisted(() => {
+  vi.stubEnv('GENFEED_CLOUD', '0');
+  vi.stubEnv('NEXT_PUBLIC_GENFEED_CLOUD', '0');
+});
+
 const appDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(appDir, '../..');
 
@@ -24,32 +31,41 @@ const repoRoot = path.resolve(appDir, '../..');
 const GUARDED_ORG_SLUG = ':orgSlug((?!(?:v1|admin)(?:/|$))[^/]+)';
 
 describe('app next.config', () => {
-  it.each([
-    [
-      '/acme/brand/publishing/newsletter?status=active&page=2',
-      '/acme/brand/newsletter/subscribers?status=active&page=2',
-    ],
-    [
-      '/acme/brand/publishing/newsletter/settings?tab=sender',
-      '/acme/brand/newsletter/settings?tab=sender',
-    ],
-    [
-      '/acme/brand/analytics/newsletter?from=2026-12-01',
-      '/acme/brand/newsletter/analytics?from=2026-12-01',
-    ],
-    [
-      '/acme/brand/edit/newsletter/n1?source=desk',
-      '/acme/brand/newsletter/issues/n1?source=desk',
-    ],
-  ])('preserves newsletter deep links %s', async (source, destination) => {
+  it('opens the current issue editor from a saved agent preview card', async () => {
     const response = await unstable_getResponseFromNextConfig({
-      url: `https://example.com${source}`,
+      url: 'https://example.com/acme/brand/edit/newsletter/n1?source=desk',
       nextConfig: { redirects: config.redirects },
     });
     expect(response.status).toBe(308);
     expect(response.headers.get('location')).toBe(
-      `https://example.com${destination}`,
+      'https://example.com/acme/brand/newsletter/issues/n1?source=desk',
     );
+  });
+
+  it('sends the retired Modules page to the Organization tab of Apps', async () => {
+    const response = await unstable_getResponseFromNextConfig({
+      url: 'https://example.com/acme/~/settings/modules',
+      nextConfig: { redirects: config.redirects },
+    });
+    expect(response.status).toBe(308);
+    expect(response.headers.get('location')).toBe(
+      'https://example.com/acme/~/apps/organization',
+    );
+  });
+
+  it.each([
+    '/acme/brand/publishing/newsletter',
+    '/acme/brand/publishing/newsletter/settings',
+    '/acme/brand/analytics/newsletter',
+    '/acme/brand/automation/scheduled',
+    '/acme/~/automation/scheduled',
+    '/acme/brand/agent/scheduled',
+  ])('does not redirect the retired address %s', async (source) => {
+    const response = await unstable_getResponseFromNextConfig({
+      url: `https://example.com${source}`,
+      nextConfig: { redirects: config.redirects },
+    });
+    expect(response.headers.get('location')).toBeNull();
   });
 
   it.each([
@@ -226,11 +242,15 @@ describe('app next.config', () => {
   it.each([
     // The API prefix would otherwise match `/:orgSlug/:brandSlug/library`.
     '/v1/tags/library',
+    // Desktop calls the API through this origin, so these must reach it too.
+    '/v1/trends/discovery',
+    '/v1/subscriptions/admin/billing',
+    '/v1/referrals/admin',
     // The admin analytics page would otherwise match
     // `/:orgSlug/:brandSlug/analytics` and land on `/admin/overview/analytics/overview`.
     '/admin/overview/analytics',
   ])(
-    'never redirects %s, which only looks like a brand app home',
+    'never redirects %s, which only looks like a brand route',
     async (source) => {
       const response = await unstable_getResponseFromNextConfig({
         url: `https://example.com${source}`,
@@ -239,6 +259,50 @@ describe('app next.config', () => {
       expect(response.headers.get('location')).toBeNull();
     },
   );
+
+  it('redirects no API path, whichever brand redirect it resembles', async () => {
+    const redirects = (await config.redirects?.()) ?? [];
+    // Fill each brand-scoped source the way an API path would: `v1` as the
+    // organization. Organization sources need a `~` segment, which no API
+    // route has.
+    const apiPaths = redirects
+      .map((redirect) => redirect.source)
+      .filter((source) => /^\/:orgSlug.*\/:brandSlug/.test(source))
+      .map(
+        (source) =>
+          `/v1/trends${source
+            .slice(source.indexOf('/:brandSlug') + '/:brandSlug'.length)
+            .replace(/:\w+\*?/g, 'item')}`,
+      );
+    expect(apiPaths).toContain('/v1/trends/discovery');
+    expect(apiPaths).toContain('/v1/trends/admin/item');
+
+    const redirected: string[] = [];
+    for (const path of apiPaths) {
+      const response = await unstable_getResponseFromNextConfig({
+        url: `https://example.com${path}`,
+        nextConfig: { redirects: config.redirects },
+      });
+      if (response.headers.get('location')) {
+        redirected.push(path);
+      }
+    }
+    expect(redirected).toEqual([]);
+  });
+
+  it.each([
+    ['/acme/brand/discovery', '/acme/brand/discovery/feed'],
+    ['/acme/brand/admin', APP_ROUTES.ADMIN.OVERVIEW.ROOT],
+    ['/acme/brand/admin/users', APP_ROUTES.ADMIN.OVERVIEW.ROOT],
+  ])('still redirects the brand page %s', async (source, destination) => {
+    const response = await unstable_getResponseFromNextConfig({
+      url: `https://example.com${source}`,
+      nextConfig: { redirects: config.redirects },
+    });
+    expect(response.headers.get('location')).toBe(
+      `https://example.com${destination}`,
+    );
+  });
 
   it('still redirects a real brand app home to its overview', async () => {
     const response = await unstable_getResponseFromNextConfig({
@@ -278,12 +342,12 @@ describe('app next.config', () => {
     expect(redirects).toContainEqual({
       destination: '/admin/overview',
       permanent: true,
-      source: '/:orgSlug/:brandSlug/admin',
+      source: `/${GUARDED_ORG_SLUG}/:brandSlug/admin`,
     });
     expect(redirects).toContainEqual({
       destination: '/admin/overview',
       permanent: true,
-      source: '/:orgSlug/:brandSlug/admin/:path*',
+      source: `/${GUARDED_ORG_SLUG}/:brandSlug/admin/:path*`,
     });
     expect(redirects).toContainEqual({
       destination: '/admin/overview',
@@ -389,7 +453,6 @@ describe('app next.config', () => {
 
   it.each([
     '/overview',
-    '/settings/policy',
     '/library/ingredients',
     '/publishing/outreach-campaigns',
     '/automation/outreach-campaigns',
@@ -405,9 +468,10 @@ describe('app next.config', () => {
     '/automation/agents/new',
     '/automation/orchestrator',
     '/automation/skills',
-    '/settings/links',
-    '/settings/organization/credentials',
-  ])('removes deprecated redirects for %s in every scope', async (route) => {
+    '/settings',
+    '/settings/personal',
+    '/settings/general',
+  ])('keeps no redirect for the retired %s in any scope', async (route) => {
     const redirects = await config.redirects?.();
     const sources = (redirects ?? []).map((redirect) => redirect.source);
     for (const prefix of ['', '/:orgSlug/:brandSlug', '/:orgSlug/~']) {
@@ -439,10 +503,6 @@ describe('app next.config', () => {
       destination: '/default/default/agent/:path*',
       source: '/agent/:path*',
     });
-    expect(rewrites).toContainEqual({
-      destination: '/default/~/settings/:path*',
-      source: '/settings/:path*',
-    });
   });
 
   it('does not redirect brand-scoped agent routes back to org scope', async () => {
@@ -463,7 +523,7 @@ describe('app next.config', () => {
       (redirect) =>
         redirect.source ===
         createBrandAppRoute(
-          ':orgSlug',
+          GUARDED_ORG_SLUG,
           ':brandSlug',
           APP_ROUTES.DISCOVERY.ROOT,
         ),
@@ -477,7 +537,7 @@ describe('app next.config', () => {
       ),
       permanent: false,
       source: createBrandAppRoute(
-        ':orgSlug',
+        GUARDED_ORG_SLUG,
         ':brandSlug',
         APP_ROUTES.DISCOVERY.ROOT,
       ),

@@ -13,7 +13,7 @@ import PromptBarSubmitSlot from '@ui/prompt-bars/components/toolbar/PromptBarSub
 import PromptBarToolbar from '@ui/prompt-bars/components/toolbar/PromptBarToolbar';
 import { ChevronLeft } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { memo, type ReactElement, useEffect } from 'react';
+import { memo, type ReactElement, type ReactNode, useEffect } from 'react';
 
 export interface AgentChatInputToolbarProps {
   canSendMessage: boolean;
@@ -26,11 +26,17 @@ export interface AgentChatInputToolbarProps {
   /** No text and no ready attachments: the mic owns the submit slot. */
   isEmptyComposer: boolean;
   isListening: boolean;
+  /** Sent before the editor was there; it goes out once it is. */
+  isSendWaiting?: boolean;
   isTranscribing: boolean;
   isUploading: boolean;
+  /** The control for what this conversation makes things with. */
+  modelChoices?: ReactNode;
   generationMode: ConversationComposerGenerationMode;
   /** Live prompt text — drives Auto's keyword-based media inference. */
   promptText: string;
+  /** Signed out: attaching and the Library lead to sign-in. */
+  onAccountNeeded?: () => void;
   onAddFiles?: (files: File[]) => void;
   onInsertReference: () => void;
   onGenerationModeChange: (mode: ConversationComposerGenerationMode) => void;
@@ -52,10 +58,13 @@ function AgentChatInputToolbarInner({
   isAgentControlsHidden = false,
   isEmptyComposer,
   isListening,
+  isSendWaiting = false,
   isTranscribing,
   isUploading,
+  modelChoices,
   generationMode,
   promptText,
+  onAccountNeeded,
   onAddFiles,
   onInsertReference,
   onGenerationModeChange,
@@ -137,7 +146,8 @@ function AgentChatInputToolbarInner({
                 ? 'Generate video'
                 : 'Send message'
         }
-        isDisabled={disabled || !hasEditor || !canSendMessage || isUploading}
+        isDisabled={disabled || !canSendMessage || isUploading}
+        isLoading={isSendWaiting}
         onClick={onSend}
         tooltip={willQueueFollowUp ? 'Queue follow-up (Enter)' : 'Send (Enter)'}
       />
@@ -148,34 +158,37 @@ function AgentChatInputToolbarInner({
       reference={
         isAgentControlsHidden ? null : (
           <PromptBarReferenceControls
-            isChip
             isAttachmentDisabled={disabled}
             isLibraryDisabled={disabled || !hasEditor}
             onAddFiles={onAddFiles}
-            onOpenLibrary={onInsertReference}
+            onAttach={onAccountNeeded}
+            onOpenLibrary={onAccountNeeded ?? onInsertReference}
           />
         )
       }
       trailing={
-        <PromptBarSubmitSlot
-          isDisabled={disabled}
-          isEmpty={isEmptyComposer && !pendingInputAction}
-          isListening={isListening}
-          isTranscribing={isTranscribing}
-          isVoiceAvailable={canUseVoiceInput}
-          onStartListening={onStartListening}
-          onStop={
-            onStop
-              ? () => {
-                  void onStop();
-                }
-              : undefined
-          }
-          onStopListening={onStopListening}
-          send={send}
-          showStop={showStop}
-          stopLabel="Stop agent"
-        />
+        <>
+          {isAgentControlsHidden || pendingInputAction ? null : modelChoices}
+          <PromptBarSubmitSlot
+            isDisabled={disabled}
+            isEmpty={isEmptyComposer && !pendingInputAction}
+            isListening={isListening}
+            isTranscribing={isTranscribing}
+            isVoiceAvailable={canUseVoiceInput}
+            onStartListening={onStartListening}
+            onStop={
+              onStop
+                ? () => {
+                    void onStop();
+                  }
+                : undefined
+            }
+            onStopListening={onStopListening}
+            send={send}
+            showStop={showStop}
+            stopLabel="Stop agent"
+          />
+        </>
       }
     />
   );

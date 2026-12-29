@@ -1,5 +1,8 @@
 import { findActorApiKey } from '@api/authorization/brand-access/actor-api-key.util';
-import { isMembershipBrandViewMcpSession } from '@api/authorization/brand-access/mcp-session-brand-view.util';
+import {
+  isDesktopSessionKey,
+  isMembershipBrandViewMcpSession,
+} from '@api/authorization/brand-access/mcp-session-brand-view.util';
 import { isSystemBrandPrincipal } from '@api/authorization/brand-access/system-brand-principal.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { resolveApiKeyEffectiveMemberRole } from '@api/helpers/utils/auth/api-key-role.util';
@@ -12,6 +15,7 @@ import {
 } from '@genfeedai/contracts/constants';
 import { resolveMcpAccessModeForResource } from '@genfeedai/helpers/integrations/mcp-resource.helper';
 import type { Prisma } from '@genfeedai/prisma';
+import type { BrandLimit } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { ForbiddenException, Injectable } from '@nestjs/common';
 
@@ -22,6 +26,13 @@ export interface BrandAccessActor {
   apiKeyId?: string;
   scopes?: string[];
 }
+
+/** Shown as it is by every app and agent tool. */
+export const NO_ASSIGNED_BRAND_MESSAGE =
+  'No brand is assigned to you. Ask an owner or admin for access.';
+
+/** Members per query when a whole organization is listed, page after page. */
+const MEMBER_PAGE_SIZE = 500;
 
 @Traced()
 @Injectable()
@@ -47,6 +58,7 @@ export class BrandAccessService {
         brandKitGrantBrandId: undefined,
         hasBrandKitGrantAllBrands: false,
         brandIds: undefined,
+        distributionBrandIds: undefined,
       };
     }
     if (
@@ -64,6 +76,7 @@ export class BrandAccessService {
         brandKitGrantBrandId: undefined,
         hasBrandKitGrantAllBrands: false,
         brandIds: keyBrandIds,
+        distributionBrandIds: keyBrandIds,
       };
     }
     // A key limited to some brands (#9130) reaches only those, whatever its
@@ -71,6 +84,7 @@ export class BrandAccessService {
     let keyBrandIds: string[] | undefined;
     let effectiveActor = actor;
     let isMembershipBrandView = false;
+    let isDesktopSession = false;
     let brandKitGrantBrandId: string | undefined;
     let hasBrandKitGrantAllBrands = false;
     if (actor.isApiKey) {
@@ -81,6 +95,7 @@ export class BrandAccessService {
       if (!key) throw new ForbiddenException('Brand access denied');
       keyBrandIds = readApiKeyAllowedBrandIds(key.metadata);
       isMembershipBrandView = isMembershipBrandViewMcpSession(key.metadata);
+      isDesktopSession = isDesktopSessionKey(key.metadata);
       effectiveActor = {
         ...actor,
         scopes: (actor.scopes ?? []).filter((scope) =>
@@ -112,20 +127,7 @@ export class BrandAccessService {
         }
       }
     }
-    const member = await tx.member.findFirst({
-      where: {
-        userId: actor.userId,
-        organizationId: actor.organizationId,
-        isActive: true,
-        isDeleted: false,
-        organization: { is: { isDeleted: false } },
-        role: { is: { isDeleted: false } },
-      },
-      select: {
-        role: { select: { key: true } },
-        brands: { where: base, select: { id: true } },
-      },
-    });
+    const member = await this.readMembership(actor, base, tx);
     const membershipRole = Object.values(MemberRole).find(
       (role) => role === member?.role?.key,
     );
@@ -137,17 +139,17 @@ export class BrandAccessService {
       membershipRole,
     );
     // The `admin` scope lives on the admin MCP endpoint only, so an owner or
-    // admin connected through `/mcp` or the Claude connector has no scope to
-    // lift their role. They still see every brand their live membership
-    // allows: brand visibility follows the membership row, while the role
-    // above stays capped.
+    // admin connected through `/mcp`, the Claude connector or Genfeed Desktop
+    // has no scope to lift their role. They still see every brand their live
+    // membership allows: brand visibility follows the membership row, while
+    // the role above stays capped.
     const isMembershipPrivileged =
       membershipRole === MemberRole.OWNER ||
       membershipRole === MemberRole.ADMIN;
     const privileged =
       role === MemberRole.OWNER ||
       role === MemberRole.ADMIN ||
-      (isMembershipBrandView && isMembershipPrivileged);
+      ((isMembershipBrandView || isDesktopSession) && isMembershipPrivileged);
     const memberBrandIds = privileged
       ? undefined
       : member.brands.map((brand) => brand.id);
@@ -168,7 +170,125 @@ export class BrandAccessService {
       brandKitGrantBrandId,
       hasBrandKitGrantAllBrands,
       brandIds,
+      // Membership decides here, not the role a key's scopes are capped to.
+      distributionBrandIds:
+        !isCloudDeployment() || isMembershipPrivileged ? keyBrandIds : brandIds,
     };
+  }
+
+  /** The live membership behind an actor, with the brands assigned to it. */
+  private readMembership(
+    actor: BrandAccessActor,
+    liveBrands: Prisma.BrandWhereInput,
+    tx: Prisma.TransactionClient,
+  ) {
+    return tx.member.findFirst({
+      where: {
+        userId: actor.userId,
+        organizationId: actor.organizationId,
+        isActive: true,
+        isDeleted: false,
+        organization: { is: { isDeleted: false } },
+        role: { is: { isDeleted: false } },
+      },
+      select: {
+        role: { select: { key: true } },
+        brands: { where: liveBrands, select: { id: true } },
+      },
+    });
+  }
+
+  /**
+   * The brands an actor may publish to and see analytics for; undefined means
+   * every brand. Hosted only: owners and admins reach every brand, other
+   * members the brands assigned to them, none when unassigned. An API key keeps
+   * its own brand limit on top. Self-hosted ignores assignments.
+   */
+  async distributionBrandIds(
+    actor: BrandAccessActor,
+    tx: Prisma.TransactionClient = this.prisma,
+  ): Promise<string[] | undefined> {
+    return (await this.resolve(actor, tx)).distributionBrandIds;
+  }
+
+  /**
+   * The members of an organization who do not see content of one of its brands:
+   * {@link assignedBrandLimit}, asked from the brand's side. A member without
+   * any brand is one of them; change both together.
+   */
+  async membersOutsideBrand(
+    organizationId: string,
+    brandId: string,
+  ): Promise<string[]> {
+    if (!isCloudDeployment()) return [];
+    const userIds: string[] = [];
+    let afterId = '';
+    for (;;) {
+      const members: { id: string; userId: string }[] =
+        await this.prisma.member.findMany({
+          where: {
+            id: { gt: afterId },
+            organizationId,
+            isActive: true,
+            isDeleted: false,
+            role: {
+              is: { key: { notIn: [MemberRole.OWNER, MemberRole.ADMIN] } },
+            },
+            brands: { none: { id: brandId } },
+          },
+          orderBy: { id: 'asc' },
+          select: { id: true, userId: true },
+          take: MEMBER_PAGE_SIZE,
+        });
+      userIds.push(...members.map((member) => member.userId));
+      afterId = members[MEMBER_PAGE_SIZE - 1]?.id ?? '';
+      if (!afterId) return userIds;
+    }
+  }
+
+  /**
+   * The brands to hold an actor's request to, undefined for no limit. The one
+   * place that decides what somebody without a brand gets: a refusal, the same
+   * as a key that shares no brand with its member.
+   */
+  async assignedBrandLimit(
+    actor: BrandAccessActor,
+  ): Promise<BrandLimit | undefined> {
+    const limit = await this.memberBrandLimit(actor);
+    if (limit?.brandIds.length === 0) {
+      throw new ForbiddenException(NO_ASSIGNED_BRAND_MESSAGE);
+    }
+    return limit;
+  }
+
+  /** {@link assignedBrandLimit} without the refusal: no brand is an empty limit. */
+  async memberBrandLimit(
+    actor: BrandAccessActor,
+  ): Promise<BrandLimit | undefined> {
+    const brandIds = await this.distributionBrandIds(actor);
+    if (!brandIds) {
+      return undefined;
+    }
+    return {
+      brandIds,
+      heldByUserId: actor.userId,
+      // Work shared with one of these brands, for a limited key as well.
+      ...(brandIds.length > 0
+        ? { sharedCharactersIn: actor.organizationId }
+        : {}),
+    };
+  }
+
+  /** Refuses publishing to a brand outside {@link distributionBrandIds}. */
+  async assertDistribution(
+    actor: BrandAccessActor,
+    brandId: string,
+    tx: Prisma.TransactionClient = this.prisma,
+  ): Promise<void> {
+    const allowed = await this.distributionBrandIds(actor, tx);
+    if (allowed && !allowed.includes(brandId)) {
+      throw new ForbiddenException('Brand access denied');
+    }
   }
 
   /** Self-hosted keys skip the membership read but keep their brand limit. */
@@ -182,14 +302,15 @@ export class BrandAccessService {
     if (!actor.apiKeyId?.trim()) {
       throw new ForbiddenException('Brand access denied');
     }
-    const key = await tx.apiKey.findFirst({
-      where: {
-        id: actor.apiKeyId,
-        organizationId: actor.organizationId,
-        isRevoked: false,
-      },
-      select: { metadata: true },
-    });
+    const key =
+      (await tx.apiKey.findFirst({
+        where: {
+          id: actor.apiKeyId,
+          organizationId: actor.organizationId,
+          isRevoked: false,
+        },
+        select: { metadata: true },
+      })) ?? (await findActorApiKey(tx, actor));
     if (!key) {
       throw new ForbiddenException('Brand access denied');
     }
@@ -201,6 +322,32 @@ export class BrandAccessService {
     tx: Prisma.TransactionClient = this.prisma,
   ): Promise<Prisma.BrandWhereInput> {
     return (await this.resolve(actor, tx)).where;
+  }
+
+  /**
+   * The brands an actor can work in, oldest first. An actor with no access to
+   * the organization has none.
+   */
+  async listAccessible(
+    actor: BrandAccessActor,
+  ): Promise<Array<{ id: string; label: string; slug: string }>> {
+    let where: Prisma.BrandWhereInput;
+    try {
+      where = await this.predicate(actor);
+    } catch (error) {
+      if (error instanceof ForbiddenException) return [];
+      throw error;
+    }
+    // sql-risk-audit: ignore unbounded-read -- One organization's brands, only those this actor may open; a cap would hide a brand they can pick.
+    return this.prisma.brand.findMany({
+      orderBy: { createdAt: 'asc' },
+      select: { id: true, label: true, slug: true },
+      where: {
+        AND: [where],
+        isDeleted: false,
+        organizationId: actor.organizationId,
+      },
+    });
   }
 
   /**

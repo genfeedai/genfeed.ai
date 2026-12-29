@@ -47,6 +47,8 @@ export interface IngredientsListHeaderProps {
   isMerging: boolean;
   onClearSelection: () => void;
   onBulkDelete: () => void;
+  /** Set only while browsing Trash: offered in place of onBulkDelete. */
+  onBulkRestore?: () => void;
   onDownload?: () => void;
   onMerge: () => void;
   onPublishCampaign?: () => void;
@@ -72,8 +74,13 @@ export interface IngredientsListSidebarProps {
 
 export interface IngredientsListContentProps {
   excludesValidatedAssets?: boolean;
-  /** Every row shares the origin the page names, so tiles skip its badge. */
-  isOriginBadgeHidden?: boolean;
+  /** The list shows deleted assets, so an empty one is an empty Trash. */
+  isTrash?: boolean;
+  /**
+   * The Imported page: tiles skip the origin badge the page already names, and
+   * an empty list talks about imports.
+   */
+  isImportedOnly?: boolean;
   recovery?: Omit<
     FailedIngredientsRecoveryProps,
     | 'ingredients'
@@ -194,6 +201,7 @@ export interface UseIngredientsListReturn {
   handleMerge: () => Promise<void>;
   handleClearSelection: () => void;
   handleBulkDelete: () => void;
+  handleBulkRestore: () => Promise<void>;
   openIngredientModal: (modalId: ModalEnum, ingredient?: IIngredient) => void;
   openLightboxForIngredient: (ingredient: IIngredient) => boolean;
   closeLightbox: () => void;

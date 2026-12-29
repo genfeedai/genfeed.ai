@@ -1,4 +1,5 @@
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
+import type { PrismaTransactionClient } from '@api/helpers/utils/transaction/transaction.util';
 import {
   CredentialPlatform,
   fromPrismaCredentialPlatform,
@@ -14,8 +15,10 @@ import { Injectable } from '@nestjs/common';
 
 /** Why an X post cannot be sent, with what the person needs to fix it. */
 export interface XPostingRefusal {
+  /** Credits the wallet holds, when the refusal names them. */
+  available?: number;
   code: typeof X_POSTING_INSUFFICIENT_CREDITS_CODE;
-  /** Credits the post would cost. */
+  /** Credits the posts would cost. */
   cost: number;
   /** What to tell the person: the reason, the way out and the link. */
   message: string;
@@ -29,6 +32,16 @@ export interface XPostingCheckInput {
   organizationId: string | null | undefined;
   platform: unknown;
   text: string | null | undefined;
+}
+
+export interface XReleaseCheckInput {
+  /** The public URL of the app, for the link in the refusal. */
+  appUrl: string;
+  organizationId: string;
+  /** Every post the action sends, with the text that goes to its channel. */
+  posts: ReadonlyArray<Pick<XPostingCheckInput, 'platform' | 'text'>>;
+  /** The caller's open transaction, so the wallet is read on its connection. */
+  tx: PrismaTransactionClient;
 }
 
 export function isXPlatform(platform: unknown): boolean {
@@ -71,6 +84,43 @@ export class XPostingBillingGate {
       cost,
       message: xPostingBillingMessage({
         hasLink: xPostHasLink(input.text),
+        url: upgradeUrl,
+      }),
+      upgradeUrl,
+    };
+  }
+
+  /**
+   * The refusal for posts published together, or `null` when the wallet can pay
+   * for all of them. Each X post is priced on its own text, as the worker does
+   * when it sends and charges it.
+   */
+  async checkRelease(
+    input: XReleaseCheckInput,
+  ): Promise<XPostingRefusal | null> {
+    const texts = input.posts
+      .filter((post) => isXPlatform(post.platform))
+      .map((post) => post.text);
+    if (texts.length === 0) {
+      return null;
+    }
+
+    const cost = texts.reduce((sum, text) => sum + xPostCreditCost(text), 0);
+    const available = await this.credits.getOrganizationCreditsBalance(
+      input.organizationId,
+      input.tx,
+    );
+    if (available >= cost) {
+      return null;
+    }
+    const upgradeUrl = xPostingBillingUrl(input.appUrl);
+    return {
+      available,
+      code: X_POSTING_INSUFFICIENT_CREDITS_CODE,
+      cost,
+      message: xPostingBillingMessage({
+        credits: { available, required: cost },
+        hasLink: texts.some((text) => xPostHasLink(text)),
         url: upgradeUrl,
       }),
       upgradeUrl,

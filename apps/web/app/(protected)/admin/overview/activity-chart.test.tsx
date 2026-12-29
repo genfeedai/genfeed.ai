@@ -18,6 +18,14 @@ describe('Platform activity chart', () => {
     expect(screen.getByText('No activity in this period')).toBeInTheDocument();
   });
 
+  it('has only a title above the plot, like the cards beside it', () => {
+    render(<ActivityChart data={[]} isLoading={false} />);
+
+    expect(screen.getByTestId('activity-chart')).toHaveTextContent(
+      /^Platform Activity\s*No activity in this period$/,
+    );
+  });
+
   it('keeps the date range out of the card: the page owns it', () => {
     render(<ActivityChart data={[]} isLoading={false} />);
 

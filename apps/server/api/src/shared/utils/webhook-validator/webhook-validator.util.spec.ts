@@ -216,6 +216,35 @@ describe('assertSafeWebhookUrl — DNS resolution', () => {
     });
   });
 
+  it('refuses a localhost name without asking DNS', async () => {
+    await expect(
+      assertSafeWebhookUrl('https://hooks.localhost/hook'),
+    ).rejects.toThrow('private or reserved');
+    expect(dnsLookupMock).not.toHaveBeenCalled();
+  });
+
+  it('keeps every validated address available to the pinned agent', async () => {
+    dnsLookupMock.mockResolvedValue([
+      { address: '93.184.216.34', family: 4 },
+      { address: '2606:4700:4700::1111', family: 6 },
+    ]);
+    const agent = await createSafeWebhookHttpsAgent(
+      'https://hooks.example.com/hook',
+    );
+    try {
+      const address = await new Promise<unknown>((resolve, reject) => {
+        agent.options.lookup?.(
+          'hooks.example.com',
+          { family: 6 },
+          (error, result) => (error ? reject(error) : resolve(result)),
+        );
+      });
+      expect(address).toBe('2606:4700:4700::1111');
+    } finally {
+      agent.destroy();
+    }
+  });
+
   it('rejects lookup attempts for redirected webhook hostnames', async () => {
     dnsLookupMock.mockResolvedValue([{ address: '93.184.216.34', family: 4 }]);
 

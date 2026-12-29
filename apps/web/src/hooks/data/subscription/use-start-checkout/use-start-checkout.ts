@@ -5,11 +5,23 @@ import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-serv
 import { StripeService } from '@services/billing/stripe.service';
 import { useCallback } from 'react';
 
+/**
+ * Where Stripe sends the customer back to: the page they started from, with
+ * the Settings window still open, plus the outcome in `param`.
+ */
+export function getCheckoutReturnUrl(param: string, value: string): string {
+  const url = new URL(window.location.href);
+  url.searchParams.set(param, value);
+
+  return url.toString();
+}
+
 type StartCheckoutInput = Required<
   Pick<CreateCheckoutSessionDto, 'quantity' | 'successUrl'>
 > & {
   cancelUrl?: string;
   offer?: CreateCheckoutSessionDto['offer'];
+  organizationId?: CreateCheckoutSessionDto['organizationId'];
   stripePriceId: string;
 };
 
@@ -28,11 +40,19 @@ export function useStartCheckout(): (
   );
 
   return useCallback(
-    async ({ cancelUrl, offer, quantity, stripePriceId, successUrl }) => {
+    async ({
+      cancelUrl,
+      offer,
+      organizationId,
+      quantity,
+      stripePriceId,
+      successUrl,
+    }) => {
       const service = await getStripeService();
       const result = await service.createCheckoutSession({
         cancelUrl: cancelUrl ?? window.location.href,
         ...(offer ? { offer } : {}),
+        ...(organizationId ? { organizationId } : {}),
         quantity,
         stripePriceId,
         successUrl,

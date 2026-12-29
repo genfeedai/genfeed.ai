@@ -18,6 +18,7 @@ import { ModelCategory, ModelLifecycle } from '@genfeedai/contracts';
 import {
   CURATED_MEDIA_MODELS,
   DEFAULT_CONTEXT_EMBEDDING_MODEL,
+  getModelCatalogForDeployment,
   hasEndFrame,
   LOWEST_COST_AGENT_CHAT_MODEL_KEY,
   MODEL_KEYS,
@@ -123,6 +124,190 @@ describe('RouterService', () => {
   });
 
   describe('selectModel', () => {
+    it('never routes writing to an image-reading model', async () => {
+      modelsService.findAllActive.mockResolvedValue([
+        createMockModel({
+          capabilities: ['brand-ocr'],
+          category: ModelCategory.TEXT,
+          key: 'fal-ai/florence-2-large',
+          qualityTier: 'ultra',
+        }),
+        createMockModel({
+          category: ModelCategory.TEXT,
+          key: 'writer',
+          qualityTier: 'basic',
+        }),
+      ]);
+
+      const result = await service.selectModel({
+        category: ModelCategory.TEXT,
+        prioritize: 'quality',
+        prompt: 'Write a post',
+      });
+
+      expect(result.selectedModel).toBe('writer');
+      expect(result.alternatives.map((row) => row.model)).not.toContain(
+        'fal-ai/florence-2-large',
+      );
+    });
+
+    describe('video requests', () => {
+      const shortOnly = {
+        category: ModelCategory.VIDEO,
+        costTier: 'low',
+        durations: [5, 10],
+        key: 'short-only',
+        qualityTier: 'basic',
+        speedTier: 'fast',
+      };
+      const videoDefault = {
+        category: ModelCategory.VIDEO,
+        durations: [5, 10, 15],
+        isDefault: true,
+        key: 'video-default',
+        qualityTier: 'high',
+      };
+      const longest = {
+        category: ModelCategory.VIDEO,
+        costTier: 'high',
+        durations: [5, 10, 15, 30, 45],
+        key: 'longest',
+        qualityTier: 'high',
+      };
+      const selectVideo = async (
+        models: Record<string, unknown>[],
+        options: Partial<ModelSelectionOptions> = {},
+      ) => {
+        modelsService.findAllActive.mockResolvedValue(
+          models.map(createMockModel),
+        );
+        orgSettingsService.resolveEnabledModelIds.mockResolvedValue([
+          defaultModelId,
+        ]);
+        const { selectedModel } = await service.selectModel({
+          category: ModelCategory.VIDEO,
+          prompt: 'a cat jumps off a sofa',
+          ...options,
+        });
+        return selectedModel;
+      };
+
+      it('keeps the default model for a short prompt', async () => {
+        await expect(selectVideo([shortOnly, videoDefault])).resolves.toBe(
+          'video-default',
+        );
+      });
+
+      it.each([
+        ['cost', 10, 'short-only'],
+        ['cost', 15, 'video-default'],
+        ['balanced', 30, 'longest'],
+      ] as const)(
+        'picks a %s model that can run %i seconds',
+        async (prioritize, duration, expected) => {
+          await expect(
+            selectVideo([shortOnly, videoDefault, longest], {
+              duration,
+              prioritize,
+            }),
+          ).resolves.toBe(expected);
+        },
+      );
+
+      it('refuses a length no model reaches and names the longest', async () => {
+        await expect(
+          selectVideo([shortOnly, videoDefault, longest], { duration: 60 }),
+        ).rejects.toThrow(
+          'The longest single clip available is 45 seconds, and 60 seconds were requested.',
+        );
+        // Asking for too much is not a fault to alert on.
+        expect(loggerService.error).not.toHaveBeenCalled();
+      });
+
+      it('still rounds an ordinary length when only shorter models exist', async () => {
+        await expect(
+          selectVideo([{ ...shortOnly, durations: [4, 8] }], { duration: 10 }),
+        ).resolves.toBe('short-only');
+      });
+
+      it('picks a model with sound when the request has speech', async () => {
+        await expect(
+          selectVideo(
+            [
+              { ...videoDefault, hasSpeech: false },
+              { ...longest, hasSpeech: true },
+            ],
+            { speech: 'Hello there' },
+          ),
+        ).resolves.toBe('longest');
+      });
+
+      it.each([
+        [false, 'longest'],
+        [true, MODEL_KEYS.REPLICATE_WAN_VIDEO_WAN_2_2_I2V_FAST],
+        [undefined, MODEL_KEYS.REPLICATE_WAN_VIDEO_WAN_2_2_I2V_FAST],
+      ])(
+        'uses a model that needs an image unless there is none (image: %s)',
+        async (hasImageInput, expected) => {
+          await expect(
+            selectVideo(
+              [
+                {
+                  ...videoDefault,
+                  key: MODEL_KEYS.REPLICATE_WAN_VIDEO_WAN_2_2_I2V_FAST,
+                },
+                longest,
+              ],
+              { hasImageInput },
+            ),
+          ).resolves.toBe(expected);
+        },
+      );
+
+      it.each([
+        ['768p', 10, MODEL_KEYS.REPLICATE_MINIMAX_HAILUO_2_3],
+        ['1080p', 6, MODEL_KEYS.REPLICATE_MINIMAX_HAILUO_2_3],
+        ['1080p', 10, MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4],
+        // Neither offers it, so the resolution does not narrow the choice.
+        ['4320p', 10, MODEL_KEYS.REPLICATE_MINIMAX_HAILUO_2_3],
+      ])(
+        'picks a model that runs %s for %i seconds',
+        async (resolution, duration, expected) => {
+          await expect(
+            selectVideo(
+              [
+                {
+                  ...videoDefault,
+                  durations: [6, 10],
+                  key: MODEL_KEYS.REPLICATE_MINIMAX_HAILUO_2_3,
+                },
+                {
+                  ...shortOnly,
+                  key: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4,
+                },
+              ],
+              { duration, resolution },
+            ),
+          ).resolves.toBe(expected);
+        },
+      );
+
+      it('edits a video with the recommended model that can, from the shipped catalog', async () => {
+        await expect(
+          selectVideo(
+            getModelCatalogForDeployment(true)
+              .filter(
+                (entry) =>
+                  entry.category === ModelCategory.VIDEO &&
+                  entry.lifecycle === ModelLifecycle.RECOMMENDED,
+              )
+              .map((entry) => ({ ...entry, id: defaultModelId })),
+            { requiresSourceVideoEdit: true, task: 'edit' },
+          ),
+        ).resolves.toBe(MODEL_KEYS.FAL_META_MUSE_VIDEO_2);
+      });
+    });
+
     it('ranks and offers alternatives only inside the admitted set, with no fallback for an empty set', async () => {
       modelsService.findAllActive.mockResolvedValue([
         createMockModel({
@@ -1133,13 +1318,13 @@ describe('RouterService', () => {
         const speechModel = createMockModel({
           category: ModelCategory.VIDEO,
           key: 'google/veo-3',
-          supportsFeatures: ['speech'],
+          hasSpeech: true,
         });
 
         const noSpeechModel = createMockModel({
           category: ModelCategory.VIDEO,
           key: 'other-model',
-          supportsFeatures: [],
+          hasSpeech: false,
         });
 
         modelsService.findAllActive.mockResolvedValue([
@@ -1163,14 +1348,14 @@ describe('RouterService', () => {
         const speechModel = createMockModel({
           category: ModelCategory.VIDEO,
           key: 'speech-model',
-          supportsFeatures: ['speech'],
+          hasSpeech: true,
         });
 
         const noSpeechModel = createMockModel({
           category: ModelCategory.VIDEO,
           key: 'no-speech-model',
           qualityTier: 'ultra',
-          supportsFeatures: [],
+          hasSpeech: false,
         });
 
         modelsService.findAllActive.mockResolvedValue([
@@ -1187,64 +1372,6 @@ describe('RouterService', () => {
         const result = await service.selectModel(options);
 
         expect(result.selectedModel).toBe('speech-model');
-      });
-
-      it('should select model with long-duration support for long videos', async () => {
-        const longDurationModel = createMockModel({
-          category: ModelCategory.VIDEO,
-          key: 'google/veo-3',
-          supportsFeatures: ['long-duration'],
-        });
-
-        const shortDurationModel = createMockModel({
-          category: ModelCategory.VIDEO,
-          key: 'short-model',
-          supportsFeatures: ['short-duration'],
-        });
-
-        modelsService.findAllActive.mockResolvedValue([
-          shortDurationModel,
-          longDurationModel,
-        ]);
-
-        const options: ModelSelectionOptions = {
-          category: ModelCategory.VIDEO,
-          duration: 45,
-          prompt: 'A cinematic video',
-        };
-
-        const result = await service.selectModel(options);
-
-        expect(result.selectedModel).toBe('google/veo-3');
-      });
-
-      it('should select model with short-duration support for short clips', async () => {
-        const shortDurationModel = createMockModel({
-          category: ModelCategory.VIDEO,
-          key: 'short-model',
-          supportsFeatures: ['short-duration'],
-        });
-
-        const longDurationModel = createMockModel({
-          category: ModelCategory.VIDEO,
-          key: 'long-model',
-          supportsFeatures: ['long-duration'],
-        });
-
-        modelsService.findAllActive.mockResolvedValue([
-          longDurationModel,
-          shortDurationModel,
-        ]);
-
-        const options: ModelSelectionOptions = {
-          category: ModelCategory.VIDEO,
-          duration: 8,
-          prompt: 'A short video clip',
-        };
-
-        const result = await service.selectModel(options);
-
-        expect(result.selectedModel).toBe('short-model');
       });
     });
 
@@ -1409,20 +1536,24 @@ describe('RouterService', () => {
         expect(result.analysis.complexity).toBe('complex');
       });
 
-      it('should prefer fast model for simple prompts', async () => {
+      it('should not trade the default for a fast model on a short prompt', async () => {
         const fastModel = createMockModel({
           category: ModelCategory.IMAGE,
           key: 'fast-model',
           speedTier: 'fast',
         });
 
-        const slowModel = createMockModel({
+        const defaultModel = createMockModel({
           category: ModelCategory.IMAGE,
-          key: 'slow-model',
+          isDefault: true,
+          key: 'default-model',
           speedTier: 'slow',
         });
 
-        modelsService.findAllActive.mockResolvedValue([slowModel, fastModel]);
+        modelsService.findAllActive.mockResolvedValue([
+          fastModel,
+          defaultModel,
+        ]);
 
         const options: ModelSelectionOptions = {
           category: ModelCategory.IMAGE,
@@ -1432,7 +1563,7 @@ describe('RouterService', () => {
         const result = await service.selectModel(options);
 
         expect(result.analysis.complexity).toBe('simple');
-        expect(result.selectedModel).toBe('fast-model');
+        expect(result.selectedModel).toBe('default-model');
       });
     });
 
@@ -1638,7 +1769,174 @@ describe('RouterService', () => {
     });
   });
 
+  describe('resolveGenerationChoice', () => {
+    const draft = createMockModel({
+      cost: 5,
+      createdAt: new Date('2026-01-01'),
+      id: testId('draft'),
+      key: 'draft-model',
+      qualityTier: 'basic',
+    });
+    const newerDraft = createMockModel({
+      ...draft,
+      createdAt: new Date('2026-06-01'),
+      id: testId('newer'),
+      key: 'newer-draft',
+    });
+    const request = { organizationId: 'org-1' };
+
+    beforeEach(() => {
+      orgSettingsService.resolveEnabledModelIds.mockResolvedValue([
+        testId('draft'),
+        testId('newer'),
+      ]);
+    });
+
+    it('moves the choice to a newer recommended model by itself', async () => {
+      modelsService.findAllActive.mockResolvedValue([draft]);
+      await expect(
+        service.resolveGenerationChoice('image', 'draft', request),
+      ).resolves.toBe('draft-model');
+
+      modelsService.findAllActive.mockResolvedValue([draft, newerDraft]);
+      // The catalog is cached for a moment per workspace, so ask as another.
+      await expect(
+        service.resolveGenerationChoice('image', 'draft', {
+          organizationId: 'org-2',
+        }),
+      ).resolves.toBe('newer-draft');
+    });
+
+    it('offers only models the workspace enabled and the request can run', async () => {
+      modelsService.findAllActive.mockResolvedValue([draft, newerDraft]);
+      await expect(
+        service.resolveGenerationChoice('image', 'draft', {
+          ...request,
+          eligibleModelKeys: ['draft-model'],
+        }),
+      ).resolves.toBe('draft-model');
+
+      orgSettingsService.resolveEnabledModelIds.mockResolvedValue([
+        testId('draft'),
+      ]);
+      await expect(
+        service.resolveGenerationChoice('image', 'draft', request),
+      ).resolves.toBe('draft-model');
+    });
+
+    it('answers nothing when no recommended model fits', async () => {
+      modelsService.findAllActive.mockResolvedValue([
+        createMockModel({ lifecycle: ModelLifecycle.LEGACY }),
+      ]);
+      await expect(
+        service.resolveGenerationChoice('image', 'draft', request),
+      ).resolves.toBeUndefined();
+    });
+  });
+
+  describe('a default saved as a result', () => {
+    const draft = createMockModel({
+      cost: 5,
+      createdAt: new Date('2026-01-01'),
+      id: testId('draft'),
+      key: 'draft-model',
+      qualityTier: 'basic',
+    });
+    const hd = createMockModel({
+      ...draft,
+      cost: 40,
+      id: testId('hd'),
+      isDefault: true,
+      key: 'hd-model',
+      qualityTier: 'high',
+    });
+    const newerDraft = createMockModel({
+      ...draft,
+      createdAt: new Date('2026-06-01'),
+      id: testId('newer'),
+      key: 'newer-draft',
+    });
+
+    beforeEach(() => {
+      orgSettingsService.resolveEnabledModelIds.mockResolvedValue([
+        testId('draft'),
+        testId('hd'),
+        testId('newer'),
+      ]);
+    });
+
+    const resolveSaved = (
+      candidates: Array<string | null>,
+      organizationId = 'org-1',
+      category = ModelCategory.IMAGE,
+    ) => service.resolveModelKey({ candidates, category, organizationId });
+
+    it.each([ModelCategory.IMAGE, ModelCategory.VIDEO, ModelCategory.VOICE])(
+      'runs the %s model behind it',
+      async (category) => {
+        modelsService.findAllActive.mockResolvedValue([
+          { ...draft, category },
+          { ...hd, category },
+        ]);
+
+        await expect(
+          resolveSaved(['choice:draft'], 'org-1', category),
+        ).resolves.toEqual({
+          candidate: 'choice:draft',
+          key: 'draft-model',
+          source: 'candidate',
+        });
+      },
+    );
+
+    it('follows a newer recommended model, while an exact model stays put', async () => {
+      modelsService.findAllActive.mockResolvedValue([draft, newerDraft, hd]);
+
+      await expect(resolveSaved(['choice:draft'])).resolves.toMatchObject({
+        key: 'newer-draft',
+      });
+      await expect(resolveSaved(['draft-model'])).resolves.toMatchObject({
+        key: 'draft-model',
+      });
+    });
+
+    it('passes to the next saved default when the organization has no model for it', async () => {
+      modelsService.findAllActive.mockResolvedValue([hd]);
+
+      await expect(
+        resolveSaved(['choice:product', 'hd-model']),
+      ).resolves.toMatchObject({ candidate: 'hd-model', key: 'hd-model' });
+    });
+
+    it('never sends the saved text to a provider as a model', async () => {
+      modelsService.findAllActive.mockResolvedValue([draft, hd]);
+
+      await expect(resolveSaved(['choice:gone'])).resolves.toEqual({
+        key: 'hd-model',
+        source: 'registry-default',
+      });
+      await expect(
+        resolveSaved(['choice:draft'], 'org-1', ModelCategory.MUSIC),
+      ).resolves.not.toMatchObject({ source: 'candidate' });
+    });
+  });
+
   describe('resolveModelKey', () => {
+    it.each(['fal-ai/nano-banana/edit', 'google-veo-3', 'imagen-4'])(
+      'does not silently replace saved %s on a fresh install',
+      async (key) => {
+        modelsService.findAllActive.mockResolvedValue([
+          createMockModel({ key: 'new-default', isDefault: true }),
+        ]);
+        modelsService.findOne.mockResolvedValue(null);
+        await expect(
+          service.resolveModelKey({
+            candidates: [key, 'new-default'],
+            category: ModelCategory.IMAGE,
+          }),
+        ).rejects.toThrow('was retired. Pick a new model');
+      },
+    );
     it('restricts candidate and default selection to the supplied eligible keys', async () => {
       modelsService.findAllActive.mockResolvedValue([
         createMockModel({ key: 'ineligible-default', isDefault: true }),
@@ -1690,7 +1988,11 @@ describe('RouterService', () => {
         category: ModelCategory.IMAGE,
       });
 
-      expect(result).toEqual({ key: 'brand-default', source: 'candidate' });
+      expect(result).toEqual({
+        candidate: 'brand-default',
+        key: 'brand-default',
+        source: 'candidate',
+      });
     });
 
     it('should skip a candidate the registry no longer carries', async () => {
@@ -1878,7 +2180,11 @@ describe('RouterService', () => {
         organizationId: 'org-mine',
       });
 
-      expect(result).toEqual({ key: 'my-training', source: 'candidate' });
+      expect(result).toEqual({
+        candidate: 'my-training',
+        key: 'my-training',
+        source: 'candidate',
+      });
     });
 
     it('should reject a candidate owned by another organization', async () => {

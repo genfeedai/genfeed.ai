@@ -1,20 +1,21 @@
 'use client';
 
-import { ButtonVariant } from '@genfeedai/contracts';
+import { ButtonVariant, CardEmptySize } from '@genfeedai/contracts';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { toConnectedAccount } from '@helpers/publisher/connected-account.helper';
 import Card from '@ui/card/Card';
 import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
 import { Button } from '@ui/primitives/button';
+import { EmptyState } from '@ui/primitives/empty-state';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useCampaignAccounts } from '@/features/campaigns/hooks/use-campaign-accounts';
 import type { CampaignAccountsProps } from '@/features/campaigns/props/campaign-setup.props';
-import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 
 export default function CampaignAccounts({ brandId }: CampaignAccountsProps) {
   const t = useTranslations('pages.publishing.campaigns');
-  const connectorsHref = useConnectorsModalHref();
+  const settingsModalHref = useSettingsModalHref();
   const { accounts, eligibleAccounts, isPending, isError, refetch } =
     useCampaignAccounts(brandId);
   return (
@@ -27,13 +28,14 @@ export default function CampaignAccounts({ brandId }: CampaignAccountsProps) {
           <InlineMessage tone="muted">{t('accounts.loading')}</InlineMessage>
         ) : isError ? (
           <div role="alert">
-            <p>{t('accounts.failed')}</p>
-            <Button
-              variant={ButtonVariant.SECONDARY}
-              onClick={() => void refetch()}
-            >
-              {t('accounts.retry')}
-            </Button>
+            <EmptyState
+              size={CardEmptySize.SM}
+              title={t('accounts.failed')}
+              action={{
+                label: t('accounts.retry'),
+                onClick: () => void refetch(),
+              }}
+            />
           </div>
         ) : accounts.length ? (
           <ul className="flex flex-col gap-2">
@@ -60,7 +62,9 @@ export default function CampaignAccounts({ brandId }: CampaignAccountsProps) {
           <p className="text-sm">{t('accounts.empty')}</p>
         )}
         <Button asChild variant={ButtonVariant.SECONDARY}>
-          <Link href={connectorsHref('socials')}>{t('accounts.manage')}</Link>
+          <Link href={settingsModalHref('brand/accounts')}>
+            {t('accounts.manage')}
+          </Link>
         </Button>
       </div>
     </Card>

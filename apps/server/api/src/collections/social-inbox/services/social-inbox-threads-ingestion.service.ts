@@ -65,6 +65,7 @@ export class SocialInboxThreadsIngestionService {
 
       const existing = await this.ingestionService.findExistingExternalIds(
         scope.organizationId,
+        credential,
         Platform.THREADS,
         replies.map((reply) => reply.threadId),
         replies.map((reply) => reply.replyId),

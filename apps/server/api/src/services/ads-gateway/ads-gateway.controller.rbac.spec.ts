@@ -37,6 +37,7 @@ const READ_HANDLERS = [
   'getAdAccounts',
   'listCampaigns',
   'listEntityResults',
+  'listDailyResults',
   'getCampaignInsights',
   'getAdSetInsights',
   'getAdInsights',
@@ -46,6 +47,7 @@ const READ_HANDLERS = [
 ] as const;
 
 const WRITE_HANDLERS = [
+  'getMetaDraftDefaults',
   'createMetaDraft',
   'updateAd',
   'updateAdSet',
@@ -188,6 +190,21 @@ const readRoutes: {
       ),
   },
   {
+    handler: 'listDailyResults',
+    path: ':platform/daily',
+    invoke: (controller, actor) =>
+      controller.listDailyResults(
+        actor,
+        'meta',
+        credentialId,
+        'act_1',
+        undefined,
+        undefined,
+        undefined,
+        'login_1',
+      ),
+  },
+  {
     handler: 'getCampaignInsights',
     path: ':platform/campaigns/:campaignId/insights',
     invoke: (controller, actor) =>
@@ -299,6 +316,7 @@ function ownerFixture(query: Record<string, unknown>, actor = user) {
   const adapter = {
     getAdAccounts: vi.fn().mockResolvedValue('accounts'),
     listEntityResults: vi.fn().mockResolvedValue('results'),
+    listDailyResults: vi.fn().mockResolvedValue('daily'),
     listCampaigns: vi.fn().mockResolvedValue('campaigns'),
     getCampaignInsights: vi.fn().mockResolvedValue('campaign-insights'),
     getAdSetInsights: vi.fn().mockResolvedValue('adset-insights'),
@@ -359,11 +377,11 @@ function expectNoOwnerWork(fixture: ReturnType<typeof ownerFixture>) {
 describe('AdsGatewayController owner credential boundaries', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it('covers exactly the ten read methods', () => {
+  it('covers exactly the eleven read methods', () => {
     expect(readRoutes.map((route) => route.handler)).toEqual([
       ...READ_HANDLERS,
     ]);
-    expect(new Set(readRoutes.map((route) => route.path)).size).toBe(10);
+    expect(new Set(readRoutes.map((route) => route.path)).size).toBe(11);
   });
 
   it.each(readRoutes)(

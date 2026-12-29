@@ -22,6 +22,7 @@ import {
 import { buildDesktopCliAgentPageContextPrompt } from '../cli-agent-page-context.util';
 import {
   type DesktopCliAgentRuntimeDefinition,
+  GENFEED_BROWSER_MCP_SERVER_NAME,
   GENFEED_MCP_SERVER_NAME,
   GENFEED_MCP_TOKEN_ENV_VAR,
   GENFEED_STUDIO_MCP_SERVER_NAME,
@@ -80,6 +81,7 @@ export interface LocalAgentTurnExecutionContext {
   resumeSessionId: string | null;
   runtime: DesktopCliAgentRuntimeDefinition;
   spawnProcess: LocalAgentSpawnProcess;
+  browserMcpEndpoint?: string | null;
   studioMcpEndpoint?: string | null;
   systemPrompt: string;
   threadId: string;
@@ -417,27 +419,55 @@ function classifyAcpError(
   );
 }
 
+async function selectAcpModel(
+  pooledSession: AcpPooledSession,
+  modelId: string,
+): Promise<void> {
+  const { client, modelConfigId, modelSource, sessionId } = pooledSession;
+  if (modelSource === 'config_option') {
+    await client.setConfigOption({
+      configId: modelConfigId ?? 'model',
+      sessionId,
+      value: modelId,
+    });
+  } else {
+    await client.setSessionModel({ modelId, sessionId });
+  }
+  pooledSession.modelId = modelId;
+}
+
+async function restoreAcpDefaultModel(
+  pooledSession: AcpPooledSession,
+): Promise<void> {
+  const { defaultModelId, modelId } = pooledSession;
+  if (modelId === defaultModelId) {
+    return;
+  }
+  const advice = 'Pick a model for this thread or start a new conversation.';
+  if (!defaultModelId) {
+    throw new Error(
+      `This conversation is still on ${modelId} and the runtime did not say which model is its default. ${advice}`,
+    );
+  }
+  try {
+    await selectAcpModel(pooledSession, defaultModelId);
+  } catch (error) {
+    const cause = error instanceof Error ? error.message : String(error);
+    throw new Error(
+      `Could not switch back to the default model (${defaultModelId}). ${advice} ${cause}`,
+      { cause: error },
+    );
+  }
+}
+
 async function configureAcpSession(
   pooledSession: AcpPooledSession,
   request: IDesktopCliAgentTurnRequest,
 ): Promise<string | undefined> {
-  let resolvedModel = request.model ?? pooledSession.modelId;
-
-  if (request.model && request.model !== pooledSession.modelId) {
-    if (pooledSession.modelSource === 'config_option') {
-      await pooledSession.client.setConfigOption({
-        configId: pooledSession.modelConfigId ?? 'model',
-        sessionId: pooledSession.sessionId,
-        value: request.model,
-      });
-    } else {
-      await pooledSession.client.setSessionModel({
-        modelId: request.model,
-        sessionId: pooledSession.sessionId,
-      });
-    }
-    pooledSession.modelId = request.model;
-    resolvedModel = request.model;
+  if (!request.model) {
+    await restoreAcpDefaultModel(pooledSession);
+  } else if (request.model !== pooledSession.modelId) {
+    await selectAcpModel(pooledSession, request.model);
   }
 
   if (request.configValues) {
@@ -460,7 +490,7 @@ async function configureAcpSession(
     }
   }
 
-  return resolvedModel;
+  return pooledSession.modelId;
 }
 
 /**
@@ -551,6 +581,17 @@ export class AcpProviderAdapter implements LocalAgentProviderAdapter {
                 ),
               ]
             : []),
+          ...(context.browserMcpEndpoint
+            ? [
+                buildGenfeedAcpMcpServer(
+                  context.browserMcpEndpoint,
+                  context.token,
+                  context.threadId,
+                  request.turnId,
+                  GENFEED_BROWSER_MCP_SERVER_NAME,
+                ),
+              ]
+            : []),
         ],
         onAbortReady,
         resumeSessionId: context.resumeSessionId,
@@ -578,6 +619,7 @@ export class AcpProviderAdapter implements LocalAgentProviderAdapter {
             emitRequest: (event) => context.emit(event),
             permissionParams,
             redactSecrets: context.redactSecrets,
+            threadId: context.threadId,
             turnId: request.turnId,
             workspaceRoot: context.activeWorkspaceRoot,
           }),
@@ -669,11 +711,13 @@ async function prepareStreamJsonInvocation(
       ...(context.studioMcpEndpoint
         ? { studioMcpEndpoint: context.studioMcpEndpoint }
         : {}),
+      browserMcpEndpoint: context.browserMcpEndpoint,
       token: context.token,
       turnId: request.turnId,
     });
     const args = buildClaudeCliArgs({
       ...(context.studioMcpEndpoint ? { hasStudioMcp: true } : {}),
+      ...(context.browserMcpEndpoint ? { hasBrowserMcp: true } : {}),
       mcpConfigPath: mcpConfig.path,
       model: request.model,
       resumeSessionId: context.resumeSessionId,
@@ -701,6 +745,7 @@ async function prepareStreamJsonInvocation(
     ...(context.studioMcpEndpoint
       ? { studioMcpEndpoint: context.studioMcpEndpoint }
       : {}),
+    browserMcpEndpoint: context.browserMcpEndpoint,
   });
   const instructions = context.resumeSessionId
     ? pageContextPrompt
@@ -778,7 +823,9 @@ function attachStreamJsonLifecycle(params: {
         failure,
         model,
         sessionId: parsedResult?.sessionId ?? parser.getSessionId(),
-        text: parsedResult?.text || parser.getText(),
+        // An error result carries the failure as its text, which is no reply.
+        text:
+          (parsedResult?.isError ? '' : parsedResult?.text) || parser.getText(),
         toolCalls: parser.getToolCalls(),
         usage: parsedResult?.usage,
       });

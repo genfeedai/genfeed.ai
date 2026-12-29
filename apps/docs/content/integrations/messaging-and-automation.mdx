@@ -1,5 +1,5 @@
 ---
-description: 'Configure Discord, Slack, Telegram, WhatsApp, and Unipile messaging integrations with their authentication, scope, and verification boundaries.'
+description: 'Configure Discord, Slack, Telegram, WhatsApp, and Messenger messaging integrations with their authentication, scope, and verification boundaries.'
 ---
 
 # Messaging and Automation
@@ -17,6 +17,30 @@ authorized Discord identity for organization bot and channel operations.
 Register the production callback exactly as emitted by Genfeed and grant only
 the bot permissions needed by the workflows you enable.
 
+People talk to the Genfeed agent on Discord through one Discord app that belongs
+to the deployment:
+
+```dotenv
+DISCORD_CLIENT_ID=your_application_id
+DISCORD_CLIENT_SECRET=your_client_secret
+DISCORD_PUBLIC_KEY=your_public_key
+DISCORD_BOT_TOKEN=your_bot_token
+```
+
+Discord delivers interactions to `POST /v1/webhooks/bot/discord` on the API.
+Enter that address, starting with the value of `GENFEEDAI_WEBHOOKS_URL`, as the
+app's Interactions Endpoint URL. Genfeed checks Discord's signature with the
+public key and rejects every request that does not match. Add
+`GENFEEDAI_APP_URL` followed by `/oauth/chat` as an OAuth2 redirect, and turn
+on both the User and Guild installation contexts. When the API starts, it adds
+the `/genfeed` and `/unlink` commands to the app.
+
+To talk to the Genfeed agent, connect Discord under Chat apps in your settings
+and approve the app, then write `/genfeed` with your message. In a server, only
+you see the answers and their buttons. An answer that is ready after 15 minutes
+arrives in your direct messages with the app. The conversation also appears in
+your Genfeed threads.
+
 ## Slack
 
 Slack uses `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, and `SLACK_REDIRECT_URI`.
@@ -26,11 +50,52 @@ messaging paths.
 When reinstalling a Slack application, validate the resulting workspace and
 channel identities before re-enabling automated sends.
 
+People talk to the Genfeed agent on Slack through the same Slack app. Chat
+needs `SLACK_SIGNING_SECRET` besides the OAuth values:
+
+```dotenv
+SLACK_CLIENT_ID=your_client_id
+SLACK_CLIENT_SECRET=your_client_secret
+SLACK_SIGNING_SECRET=your_signing_secret
+```
+
+Slack delivers events and button presses to `POST /v1/webhooks/bot/slack` on
+the API. Enter that address, starting with the value of
+`GENFEEDAI_WEBHOOKS_URL`, as both the Event Subscriptions Request URL and the
+Interactivity Request URL. Genfeed checks Slack's signature with the signing
+secret and rejects every request that does not match, the URL check included.
+Subscribe to the `message.im` and `app_mention` bot events, add the
+`im:history`, `im:write` and `app_mentions:read` bot scopes, and allow
+messages in the App Home's Messages tab. For linking, add `GENFEEDAI_APP_URL`
+followed by `/oauth/chat` as a redirect URL; Genfeed signs the person in with
+Slack using the `openid` and `profile` scopes.
+
+A workspace can chat once a brand has connected Slack in it: Genfeed answers
+with that installation's bot token. To talk to the Genfeed agent, connect Slack
+under Chat apps in your settings and sign in with Slack, then write to the app
+in its direct messages. When you mention the app in a channel, only you see a
+note pointing you to your direct messages, where your answers and their
+buttons arrive. Guests from another workspace in a shared channel cannot use
+it. The conversation also appears in your Genfeed threads.
+
 ## Telegram
 
-Telegram uses `TELEGRAM_BOT_TOKEN`. Genfeed verifies the token against the Bot
+Telegram uses `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` and
+`TELEGRAM_WEBHOOK_SECRET`. Genfeed verifies the token against the Bot
 API before treating the integration as available. Add the bot to the target
 chat or channel and grant the permissions required for distribution.
+
+Telegram delivers messages to `POST /v1/webhooks/bot/telegram` on the API.
+Register that address with the Bot API's `setWebhook` method and pass
+`TELEGRAM_WEBHOOK_SECRET` as its `secret_token`. Genfeed rejects every Telegram
+request that does not carry the secret.
+
+To connect a group, open the link Genfeed gives you and choose the group. You
+must be an admin of that group.
+
+To talk to the Genfeed agent, connect Telegram under Chat apps in your settings
+and write to the bot in a private chat. The conversation also appears in your
+Genfeed threads.
 
 Rotate the token through BotFather if it is exposed, then replace it in the
 server secret store before resuming automation.
@@ -49,19 +114,44 @@ The adapter sends text, media, and approved content-template messages and can
 read Twilio delivery status. Recipient numbers are normalized as WhatsApp
 addresses by the server.
 
-## Unipile
+Twilio delivers messages to `POST /v1/webhooks/bot/whatsapp` on the API. In the
+Twilio console, open the WhatsApp sender and enter that address, starting with
+the value of `GENFEEDAI_WEBHOOKS_URL`, as the webhook for incoming messages.
+Genfeed checks Twilio's signature against that exact address and rejects every
+request that does not match. Add `#rc=2&rp=5xx,rt` to the address to have Twilio
+try again when the API does not answer.
 
-Unipile provides one organization integration for connected accounts,
-messages, email, and calendars. Configure it with:
+To talk to the Genfeed agent, connect WhatsApp under Chat apps in your settings
+and send the message it prepares. The conversation also appears in your Genfeed
+threads. WhatsApp accepts answers for 24 hours after your last message.
 
-- the dashboard API key;
-- the account-specific DSN base URL ending in `/api/v1`;
-- an optional default account ID; and
-- an optional allowlist of account IDs.
+## Messenger
 
-Organization configuration is preferred. Self-hosted deployments can provide
-`UNIPILE_API_KEY` and `UNIPILE_API_BASE_URL` as a fallback. Genfeed normalizes
-the DSN, encrypts the token, and enforces the configured account allowlist.
+People talk to the Genfeed agent on Messenger through one Facebook Page that
+belongs to the deployment. It is separate from the Pages brands connect:
+
+```dotenv
+MESSENGER_PAGE_ID=your_page_id
+MESSENGER_PAGE_ACCESS_TOKEN=your_page_access_token
+FACEBOOK_APP_SECRET=your_app_secret
+```
+
+Meta delivers messages to `POST /v1/webhooks/facebook` on the API, the address
+the social inbox already uses. Genfeed checks Meta's signature with the app
+secret and rejects every request that does not match.
+
+Subscribe the Page to the `messages`, `messaging_postbacks`, and
+`messaging_referrals` webhook fields, and set its Get Started button to the
+payload `/start`. Without the button, the connect link cannot identify a person
+who writes to the Page for the first time.
+
+Until Meta grants the app Advanced Access to `pages_messaging`, only people with
+a role on the app can use it.
+
+To talk to the Genfeed agent, connect Messenger under Chat apps in your settings
+and press Get Started in the chat that opens. The conversation also appears in
+your Genfeed threads. Messenger accepts answers for 24 hours after your last
+message. Messages to this Page do not appear in the social inbox.
 
 ## Automation checklist
 

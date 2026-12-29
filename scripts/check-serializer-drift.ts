@@ -76,7 +76,9 @@ const SERIALIZER_ROOT = 'packages/serializers/src';
 // Removing the dead Schedule serializer triplet (the bulk-schedule table that
 // nothing published from) drops one more pair.
 // Deleting the Goal and Watchlist API features (#11702) drops their two pairs.
-const SERIALIZER_MATCH_FLOOR = 95;
+// Removing the profiles routes drops the Profile pair; the model and its rows
+// stay in Prisma.
+const SERIALIZER_MATCH_FLOOR = 94;
 
 const SCHEMA_TO_SERIALIZER_BASENAME_OVERRIDES: Record<string, string> = {
   analytic: 'analytics',
@@ -238,7 +240,7 @@ export const SERIALIZER_PROJECTIONS: Record<string, readonly string[]> = {
     'isDefault',
     'label',
     'metadata',
-    'platforms',
+    'platformRules',
     'positioning',
     'profileType',
     'scope',
@@ -380,17 +382,19 @@ export const SERIALIZER_PROJECTIONS: Record<string, readonly string[]> = {
     'platform',
     'wasApplied',
   ],
-  // Fresh deployment mode, paid eligibility, credit purchases, the publishing cap tier and the organization's available models are server-computed settings projections.
+  // Fresh deployment mode, paid eligibility, credit purchases, the publishing cap tier, the organization's available models and whether each stored secret is set are server-computed settings projections.
   'organization-setting:OrganizationSetting': [
     'enabledModelIds',
+    'hasByokKeys',
+    'hasByokOpenrouterApiKey',
     'hasOrganizationBilling',
     'hasPaidModuleSubscription',
     'hasPurchasedCredits',
+    'hasWebhookSecret',
     'publishingQuotaTier',
   ],
   'outreach-campaign:OutreachCampaign': [
     'lastActivityAt',
-    'totalDmsSent',
     'totalFailed',
     'totalSkipped',
     'totalTargets',
@@ -538,7 +542,7 @@ export const SERIALIZER_PROJECTIONS: Record<string, readonly string[]> = {
   'vote:Vote': ['entity'],
   'ad-watched-advertiser:AdWatchedAdvertiser': [],
   'creative-pattern:CreativePattern': [],
-  'workflow:Workflow': ['cloudSync', 'key', 'nextRunAt', 'tasks'],
+  'workflow:Workflow': ['key', 'nextRunAt', 'tasks'],
   'agent-thread:AgentThread': [
     // Computed per viewer from ownership and live shares (#9936).
     'accessLevel',
@@ -563,6 +567,7 @@ export const SERIALIZER_PROJECTIONS: Record<string, readonly string[]> = {
     'channels',
     'discordChannelId',
     'discordMessageUrl',
+    'discordStatus',
     'publishedAt',
     'tweetId',
     'tweetText',
@@ -684,7 +689,6 @@ export const SERIALIZER_PROJECTIONS: Record<string, readonly string[]> = {
   'newsletter:Newsletter': [],
   'organization:Organization': [],
   'platform-setting:PlatformSetting': ['isEmailDeliveryConfigured'],
-  'profile:Profile': [],
   'project:Project': [],
   'role:Role': [],
   'setting:Setting': [],
@@ -835,11 +839,7 @@ const ANALYTICS_MODEL_REASON =
  * or the schema disappears.
  */
 export const INTENTIONALLY_UNSERIALIZED_SCHEMAS: Record<string, string> = {
-  'ad-bulk-upload-job:AdBulkUploadJob': OPERATIONAL_MODEL_REASON,
   'ad-creative-mapping:AdCreativeMapping': INTERNAL_MODEL_REASON,
-  'ad-optimization-config:AdOptimizationConfig': INTERNAL_MODEL_REASON,
-  'ad-optimization-recommendation:AdOptimizationRecommendation':
-    INTERNAL_MODEL_REASON,
   'ad-performance:AdPerformance': ANALYTICS_MODEL_REASON,
   'agent-goal:AgentGoal': INTERNAL_MODEL_REASON,
   'agent-message:AgentMessage': INTERNAL_MODEL_REASON,

@@ -1,3 +1,4 @@
+import { hiddenYoutubePerformanceWhere } from '@api/action-origin/youtube-app-only.policy';
 import { PerformanceSource } from '@api/collections/content-performance/schemas/content-performance.schema';
 import { mapPostCategoryToContentType } from '@api/collections/content-performance/utils/content-performance-category.util';
 import {
@@ -7,6 +8,7 @@ import {
   type ServerPrisma,
 } from '@api/server.dependencies';
 import { scopedWhere } from '@api/tenancy/scoped-where';
+import { engagementExposure } from '@genfeedai/contracts/analytics';
 import type { Prisma } from '@genfeedai/prisma';
 import { Traced } from '@libs/tracing/traced';
 import { Inject, Injectable } from '@nestjs/common';
@@ -16,7 +18,11 @@ const LINE_BREAK_PATTERN = /\r?\n/;
 export interface AnalyticsSyncOptions {
   organizationId: string;
   brandId?: string;
+  /** Set for a run an outside caller started. */
+  isYoutubeExcluded?: boolean;
   since?: Date;
+  /** Where YouTube resumes when an outside run moved `since` past it. */
+  youtubeSince?: Date;
 }
 
 export interface AnalyticsSyncItem {
@@ -32,6 +38,8 @@ export interface AnalyticsSyncItem {
   hookVersion?: string;
   hookUsed?: string;
   promptUsed?: string;
+  /** Absent when the provider did not report impressions. */
+  impressions?: number;
   likes: number;
   measuredAt: string;
   organizationId: string;
@@ -74,7 +82,8 @@ export class AnalyticsSyncService {
     const where: Prisma.PostAnalyticsWhereInput = {
       organizationId: options.organizationId,
       ...(options.brandId ? { brandId: options.brandId } : {}),
-      ...(options.since ? { date: { gte: options.since } } : {}),
+      ...(options.isYoutubeExcluded ? { platform: { not: 'YOUTUBE' } } : {}),
+      ...this.windowFilter(options),
     };
     const analytics = await this.prisma.postAnalytics.findMany({
       orderBy: [{ date: 'asc' }, { id: 'asc' }],
@@ -85,6 +94,7 @@ export class AnalyticsSyncService {
         clicks: true,
         date: true,
         id: true,
+        impressions: true,
         platform: true,
         postId: true,
         totalComments: true,
@@ -143,6 +153,9 @@ export class AnalyticsSyncService {
           ...(post.hookVersion ? { hookVersion: post.hookVersion } : {}),
           ...(hookUsed ? { hookUsed } : {}),
           ...(promptUsed ? { promptUsed } : {}),
+          ...(typeof row.impressions === 'number'
+            ? { impressions: row.impressions }
+            : {}),
           likes: row.totalLikes ?? 0,
           measuredAt: new Date(row.date).toISOString(),
           organizationId: options.organizationId,
@@ -182,6 +195,10 @@ export class AnalyticsSyncService {
       shares: item.shares,
       views: item.views,
     };
+    const engagementRate = this.computeEngagementRate(
+      metrics,
+      engagementExposure(item),
+    );
     const data = {
       brandId: item.brandId,
       comments: item.comments,
@@ -189,7 +206,7 @@ export class AnalyticsSyncService {
       contentType: item.contentType,
       data: {
         ...metrics,
-        engagementRate: this.computeEngagementRate(metrics),
+        engagementRate,
         measuredAt: item.measuredAt,
         platform: item.platform,
         contentType: item.contentType,
@@ -206,7 +223,7 @@ export class AnalyticsSyncService {
         publishIntent: item.publishIntent,
         scheduleSlot: item.scheduleSlot,
       },
-      engagementRate: this.computeEngagementRate(metrics),
+      engagementRate,
       externalPostId: item.externalPostId,
       generationId: item.generationId,
       isDeleted: false,
@@ -281,12 +298,50 @@ export class AnalyticsSyncService {
       where: scopedWhere(organizationId, {
         ...(brandId ? { brandId } : {}),
         source: PerformanceSource.API,
+        ...hiddenYoutubePerformanceWhere(),
       }) as Prisma.ContentPerformanceWhereInput,
     });
     if (!latest) {
       return null;
     }
     return this.readMeasuredAt(latest);
+  }
+
+  /**
+   * Where YouTube has to resume when the shared window has moved past it, or
+   * null when the window already covers it.
+   */
+  async getYoutubeCatchUpDate(
+    organizationId: string,
+    since: Date,
+    brandId?: string,
+  ): Promise<Date | null> {
+    const latest = await this.prisma.contentPerformance.findFirst({
+      orderBy: { createdAt: 'desc' },
+      where: scopedWhere(organizationId, {
+        ...(brandId ? { brandId } : {}),
+        platform: { equals: 'youtube', mode: 'insensitive' },
+        source: PerformanceSource.API,
+      }) as Prisma.ContentPerformanceWhereInput,
+    });
+    const youtubeSince = latest ? this.readMeasuredAt(latest) : new Date(0);
+    return youtubeSince < since ? youtubeSince : null;
+  }
+
+  private windowFilter(
+    options: AnalyticsSyncOptions,
+  ): Prisma.PostAnalyticsWhereInput {
+    if (!options.since) return {};
+    if (!options.youtubeSince) return { date: { gte: options.since } };
+    return {
+      OR: [
+        { date: { gte: options.since } },
+        {
+          date: { gt: options.youtubeSince },
+          platform: 'YOUTUBE',
+        },
+      ],
+    };
   }
 
   private assertScope(item: AnalyticsSyncItem, organizationId: string): void {
@@ -343,6 +398,7 @@ export class AnalyticsSyncService {
       hookVersion: optionalString('hookVersion'),
       hookUsed: optionalString('hookUsed'),
       promptUsed: optionalString('promptUsed'),
+      impressions: optionalNumber('impressions'),
       likes: requiredNumber('likes'),
       measuredAt: requiredString('measuredAt'),
       organizationId: requiredString('organizationId'),
@@ -390,20 +446,22 @@ export class AnalyticsSyncService {
     return value.measuredAt ?? value.createdAt;
   }
 
-  private computeEngagementRate(metrics: {
-    comments: number;
-    likes: number;
-    saves: number;
-    shares: number;
-    views: number;
-  }): number {
-    if (metrics.views === 0) {
+  private computeEngagementRate(
+    metrics: {
+      comments: number;
+      likes: number;
+      saves: number;
+      shares: number;
+    },
+    exposure: number,
+  ): number {
+    if (exposure === 0) {
       return 0;
     }
     return Number(
       (
         ((metrics.likes + metrics.comments + metrics.shares + metrics.saves) /
-          metrics.views) *
+          exposure) *
         100
       ).toFixed(2),
     );

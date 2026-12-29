@@ -1,3 +1,9 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import type {
   SchedulerPostAnalytics,
   SchedulerPostGroup,
@@ -131,6 +137,59 @@ describe('PostGroupContractService', () => {
     );
   });
 
+  describe('YouTube is available only in the Genfeed app', () => {
+    const mixedTargets = (): SchedulerPostTarget[] => [
+      makeTarget({ id: 'target-x', platform: CredentialPlatform.TWITTER }),
+      makeTarget({
+        id: 'target-yt',
+        order: 1,
+        platform: CredentialPlatform.YOUTUBE,
+      }),
+    ];
+
+    it.each(OUTSIDE_CALLERS)(
+      'leaves YouTube targets out of a mixed release for %s',
+      (_name, context) => {
+        const release = runWithActionOrigin(context, () =>
+          service.toReleaseGroup(makeGroup(), mixedTargets()),
+        );
+
+        expect(release.targets?.map((target) => target.id)).toEqual([
+          'target-x',
+        ]);
+        expect(release.targetSummary).toMatchObject({ total: 1 });
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'refuses a release that only targets YouTube for %s',
+      (_name, context) => {
+        expect(() =>
+          runWithActionOrigin(context, () =>
+            service.toReleaseGroup(makeGroup(), [
+              makeTarget({ platform: CredentialPlatform.YOUTUBE }),
+            ]),
+          ),
+        ).toThrow(YoutubeAppOnlyException);
+      },
+    );
+
+    it.each(IN_APP_CALLERS)(
+      'keeps every target, YouTube included, for %s',
+      (_name, context) => {
+        const release = runWithActionOrigin(context, () =>
+          service.toReleaseGroup(makeGroup(), mixedTargets()),
+        );
+
+        expect(release.targets?.map((target) => target.id)).toEqual([
+          'target-x',
+          'target-yt',
+        ]);
+        expect(release.targetSummary).toMatchObject({ total: 2 });
+      },
+    );
+  });
+
   it('flags only the scheduled target whose channel video is still converting', () => {
     const makeScheduled = (id: string, status: IngredientStatus) =>
       makeTarget({
@@ -156,6 +215,23 @@ describe('PostGroupContractService', () => {
     ).toEqual([
       ['converting', true],
       ['ready', false],
+    ]);
+  });
+
+  it('says when a target was found gone from its network', () => {
+    const release = service.toReleaseGroup(makeGroup(), [
+      makeTarget({
+        id: 'gone',
+        removedFromPlatformAt: new Date('2026-12-24T12:00:00.000Z'),
+      }),
+      makeTarget({ id: 'live', removedFromPlatformAt: null }),
+    ]);
+
+    expect(
+      (release.targets ?? []).map((t) => [t.id, t.removedFromPlatformAt]),
+    ).toEqual([
+      ['gone', '2026-12-24T12:00:00.000Z'],
+      ['live', null],
     ]);
   });
 
@@ -330,6 +406,7 @@ describe('PostGroupContractService', () => {
       snapshot: {
         comments: 8,
         engagementRate: 0.14,
+        impressions: 4200,
         likes: 55,
         saves: 3,
         shares: 5,
@@ -880,6 +957,8 @@ function makeTarget(
     publicationDate: null,
     publishedAt: null,
     publishApprovalId: null,
+    analyticsFailureCount: 0,
+    removedFromPlatformAt: null,
     retryCount: 0,
     scheduledDate: new Date('2026-07-20T10:00:00.000Z'),
     status: PostStatus.SCHEDULED,
@@ -908,6 +987,7 @@ function makeAnalytics(
     date: new Date('2026-07-21T00:00:00.000Z'),
     engagementRate: 0.14,
     id: 'analytics-1',
+    impressions: 4200,
     organizationId: 'org-1',
     platform: CredentialPlatform.TWITTER,
     postId: 'target-1',

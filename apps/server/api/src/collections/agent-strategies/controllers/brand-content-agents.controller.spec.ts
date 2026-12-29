@@ -83,17 +83,33 @@ describe('BrandContentAgentsController', () => {
     );
   });
 
-  it("lists only the brand's agents, with their plan and nothing else", async () => {
+  it("lists only the brand's agents, with every limit and nothing else", async () => {
+    Object.assign(agents[0] as StoredAgent, {
+      platforms: ['twitter'],
+      postsPerWeek: 7,
+      publishPolicy: { autoPublishEnabled: false },
+      runFrequency: 'daily',
+      weeklyCreditBudget: 700,
+    });
+
     const result = await controller.list(request, user, 'brand-1');
 
     expect(result.data).toEqual([
       {
+        autoPublishEnabled: false,
         dailyCreditBudget: 100,
         id: 'agent-1',
         isActive: true,
         label: 'Daily agent',
+        platforms: ['twitter'],
+        postsPerDay: 1,
+        postsPerWeek: 7,
+        publishingCeilingPerWeek: null,
+        readyDraftReserve: null,
+        runFrequency: 'daily',
         videoPreset: null,
         videosPerDay: 0,
+        weeklyCreditBudget: 700,
       },
     ]);
   });

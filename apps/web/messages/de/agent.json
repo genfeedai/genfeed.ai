@@ -106,8 +106,7 @@
     "slugPlaceholder": "marken-slug"
   },
   "characterMentions": {
-    "empty": "Keine Charaktere gefunden",
-    "sharedBadge": "Geteilt · {brand} · {count, plural, one {# Marke} other {# Marken}}"
+    "empty": "Keine Charaktere gefunden"
   },
   "outreachSequence": {
     "defaultLabel": "Outreach-Sequenz",
@@ -164,7 +163,8 @@
       "PRICING_UNRESOLVED": "Für dieses Modell steht noch kein bestätigter Preis fest."
     },
     "estimateLoading": "Schätzung wird berechnet…",
-    "estimatedCredits": "~{credits} Credits",
+    "makeHd": "In HD erstellen",
+    "makeHdVideo": "In HD erstellen, {seconds} s",
     "generateAria": "Bild erzeugen",
     "generateTooltip": "Erzeugen",
     "generateVideoAria": "Video erzeugen",
@@ -230,10 +230,6 @@
     "durationSeconds": "{seconds} s",
     "editField": "{field} bearbeiten",
     "generationControls": "Generierungssteuerung",
-    "advancedMode": "Erweitert",
-    "advancedModeTooltip": "Erweitert: Modell und Einstellungen selbst wählen",
-    "autoModeTooltip": "Auto: Genfeed wählt Modell und Einstellungen",
-    "advancedModeDescription": "Wählen Sie das Modell selbst, statt Auto zu verwenden.",
     "identityRetryAria": "HeyGen-Identitäten erneut laden",
     "identitySearchAvatars": "Avatare suchen",
     "identitySearchVoices": "Stimmen suchen",
@@ -272,7 +268,6 @@
     "generationType": "Generierungstyp",
     "generationTypeTrigger": "Generierungstyp: {type}",
     "instrumental": "Instrumental",
-    "legacy": "Älter",
     "loadingPresets": "Presets werden geladen…",
     "cameraGroupAngle": "Winkel",
     "cameraGroupLens": "Objektiv und Look",
@@ -281,12 +276,10 @@
     "lyrics": "Songtext",
     "lyricsPlaceholder": "Optional — Strophen, Refrain, Struktur",
     "modeDraft": "Entwurf",
-    "modeDraftCredits": "{credits, plural, one {# Credit} other {# Credits}}",
     "modeEdit": "Bearbeiten",
     "model": "Modell",
     "noMatches": "Keine Treffer",
     "noMatchingFields": "Keine passenden Felder",
-    "noModels": "Keine Modelle gefunden",
     "noPresets": "Noch keine gespeicherten Presets.",
     "off": "Aus",
     "on": "An",
@@ -298,7 +291,6 @@
     "promptEnhance": "Prompt-Verbesserung",
     "promptTools": "Prompt-Werkzeuge",
     "resetToDefaults": "Auf Standard zurücksetzen",
-    "resetModel": "Modell wieder dem Agent überlassen",
     "resetToAgent": "{field} zurücksetzen",
     "removePick": "{label} entfernen",
     "savedPresets": "Gespeichert",
@@ -306,13 +298,9 @@
     "subjectPlaceholder": "z. B. ein Kurier auf einer regennassen Straße",
     "actionPlaceholder": "z. B. geht auf die Kamera zu",
     "slotFieldAria": "{field} für diese Einstellung",
-    "setupModeSwitch": "Einrichtungsmodus: {mode}",
     "moreSetup": "Weitere Einstellungen",
     "searchFieldPlaceholder": "{field} suchen",
     "searchFields": "Felder suchen",
-    "autoHint": "Auto wählt ein Modell passend zu Prompt und Priorität",
-    "searchModels": "Modelle suchen",
-    "searchModelsPlaceholder": "Modelle suchen",
     "searchSetupFields": "Einrichtungsfelder suchen",
     "style": "Stil",
     "stylePlaceholder": "z. B. Synthwave, beschwingt, 80er-Retro",
@@ -378,15 +366,21 @@
     "channelCaptionPlaceholder": "Verwendet die gemeinsame Bildunterschrift",
     "channelSettings": "Kanaleinstellungen",
     "channels": "Kanäle",
-    "confirmPublish": "Veröffentlichung bestätigen",
-    "confirmSchedule": "Planung bestätigen",
+    "confirmPublish": "Jetzt veröffentlichen",
+    "confirmSchedule": "Planen",
     "confirmed": "Veröffentlichung aus dem Chat bestätigt.",
     "defaultTitle": "Ausgewählte Inhalte veröffentlichen",
+    "editPost": "Beitrag bearbeiten",
+    "failed": "Dieser Beitrag wurde nicht gesendet. Versuche es erneut.",
     "platforms": "Plattformen",
     "publishing": "Wird veröffentlicht…",
     "reviewWarnings": "Vor der Veröffentlichung prüfen",
     "scheduleForLater": "Für später planen",
-    "scheduled": "Veröffentlichung aus dem Chat geplant.",
+    "scheduled": "Beitrag geplant.",
+    "timePassed": "Diese Zeit ist vorbei. Wähle eine neue.",
+    "timeReasonAccountTimes": "Deine nächste freie Posting-Zeit für {platform}.",
+    "timeReasonDefault": "Eine übliche Zeit für {platform}. Für eine bessere gibt es noch nicht genug Ergebnisse.",
+    "timeReasonLearned": "Beiträge um diese Zeit liefen bei dir auf {platform} am besten ({count, plural, one {# Beitrag gemessen} other {# Beiträge gemessen}}).",
     "visibility": "Sichtbarkeit",
     "visibilityAria": "Sichtbarkeit des Beitrags",
     "visibilityPlaceholder": "Sichtbarkeit auswählen",
@@ -465,6 +459,18 @@
   },
   "dynamicChart": {
     "noData": "Keine Diagrammdaten verfügbar"
+  },
+  "resultModal": {
+    "analyticsTitle": "Analysen, letzte {days} Tage",
+    "details": "Details",
+    "done": "Fertig",
+    "openAnalytics": "Analysen öffnen",
+    "openInLibrary": "In der Bibliothek öffnen",
+    "openPost": "Beitrag öffnen",
+    "openTrends": "Trends öffnen",
+    "seeAll": "Alle ansehen",
+    "title": "Ergebnis",
+    "trendsTitle": "Trends"
   },
   "messageCards": {
     "openIntegrations": "Integrationen öffnen",
@@ -546,7 +552,27 @@
     "reviewAria": "Diesen {platform}-Beitrag in der Freigabewarteschlange prüfen",
     "rework": "Überarbeiten",
     "reworkAria": "Den Agent bitten, diesen {platform}-Beitrag zu überarbeiten",
-    "reworkRequested": "Überarbeitung angefordert"
+    "reworkRequested": "Überarbeitung angefordert",
+    "approve": "Genehmigen",
+    "approveAria": "Diesen {platform}-Beitrag genehmigen",
+    "refuse": "Ablehnen",
+    "refuseAria": "Diesen {platform}-Beitrag ablehnen",
+    "approved": "Genehmigt",
+    "approvedNoDate": "Genehmigt. Ein Datum fehlt noch.",
+    "changesRequested": "Änderungen angefordert",
+    "refused": "Abgelehnt",
+    "refusedBecause": "Abgelehnt: {reason}",
+    "decisionFailed": "Deine Entscheidung konnte nicht gespeichert werden. Versuche es erneut.",
+    "why": "Warum?",
+    "cancel": "Abbrechen",
+    "refuseNote": "Was stimmt nicht?",
+    "reasons": {
+      "off_voice": "Nicht meine Stimme",
+      "weak_idea": "Schwache Idee",
+      "wrong_facts": "Falsche Fakten",
+      "weak_visual": "Schlechtes Bild",
+      "other": "Etwas anderes"
+    }
   },
   "reviewGateCard": {
     "approve": "Genehmigen ({count})",
@@ -566,15 +592,30 @@
     "suggestionsAria": "Prompt-Vorschläge"
   },
   "localCliRuntime": {
-    "creditsNote": "Gehostete Laufzeiten verbrauchen Genfeed-Credits statt Ihres {runtime}-Abonnements.",
-    "notice": "{runtime} läuft auf Ihrem eigenen Computer, deshalb kann dieser Thread nicht aus dem Browser senden. Es wurde nichts gesendet, Ihr Entwurf bleibt erhalten.",
+    "creditsNote": "In der Cloud macht der Agent mit den gespeicherten Nachrichten weiter und verbraucht Genfeed-Credits statt Ihres {runtime}-Abonnements.",
+    "notice": "{runtime} läuft auf Ihrem eigenen Computer, deshalb kann diese Unterhaltung nicht aus dem Browser senden. Ihr Entwurf bleibt erhalten, und nichts wird ohne Ihre Wahl verschoben.",
     "openInDesktop": "In Desktop öffnen",
-    "switchToHosted": "Diesen Thread auf gehostet umstellen",
-    "title": "Dieser Thread läuft auf {runtime}",
-    "webBlocked": "Dieser Thread läuft auf {runtime}, das nur in Genfeed Desktop funktioniert. Ihr Entwurf bleibt erhalten. Stellen Sie diesen Thread auf gehostet um (verbraucht Genfeed-Credits) oder öffnen Sie ihn in Genfeed Desktop."
+    "switchToHosted": "In der Cloud fortsetzen",
+    "title": "Diese Unterhaltung läuft auf {runtime}",
+    "webBlocked": "Diese Unterhaltung läuft auf {runtime}, das nur in Genfeed Desktop funktioniert. Ihr Entwurf bleibt erhalten. Setzen Sie sie in der Cloud fort (verbraucht Genfeed-Credits) oder später in Genfeed Desktop.",
+    "remote": {
+      "title": "Nachrichten gehen an {runtime} auf Ihrem Computer",
+      "notice": "Genfeed Desktop führt sie auf „{computer}“ mit Ihrem {runtime}-Abonnement aus.",
+      "offlineTitle": "Ihr Computer ist offline",
+      "offlineNotice": "„{computer}“ ist nicht erreichbar, deshalb kann nichts an {runtime} gesendet werden. Ihr Entwurf bleibt erhalten. Kommen Sie zurück, wenn er eingeschaltet ist, oder machen Sie in der Cloud weiter.",
+      "turnOnHint": "Um von hier zu senden, schalten Sie „Nachrichten von anderen Geräten“ in Genfeed Desktop unter Einstellungen → Desktop ein.",
+      "problems": {
+        "attachments": "Anhänge können nicht an Ihren Computer gesendet werden. Ihre Nachricht steht wieder im Feld.",
+        "busy": "In dieser Unterhaltung läuft bereits ein Durchgang. Ihre Nachricht steht wieder im Feld.",
+        "failed": "Der Durchgang wurde auf „{computer}“ nicht gestartet. Ihre Nachricht steht wieder im Feld.",
+        "off": "Nachrichten von anderen Geräten sind auf „{computer}“ ausgeschaltet. Ihre Nachricht steht wieder im Feld.",
+        "offline": "„{computer}“ hat nicht geantwortet. Ihre Nachricht steht wieder im Feld.",
+        "stopped": "Gestoppt."
+      }
+    }
   },
   "runFailureCard": {
-    "getCredits": "Credits holen",
+    "getCredits": "Mehr Nutzung holen",
     "copyError": "Fehler kopieren",
     "errorCopied": "Fehler kopiert",
     "retry": "Erneut versuchen"
@@ -609,6 +650,7 @@
     "stopAndRetry": "Stoppen und erneut versuchen"
   },
   "threadView": {
+    "quote": "Zitieren",
     "scrollToLatest": "Zur neuesten Nachricht scrollen"
   },
   "referenceMentions": {
@@ -617,11 +659,10 @@
   },
   "strategyStatus": {
     "emptyDescription": "Erstellen Sie eine in der Konfiguration oben.",
-    "emptyTitle": "Noch keine Strategie konfiguriert",
-    "enableStrategy": "Strategie aktivieren"
+    "emptyTitle": "Noch keine Strategie konfiguriert"
   },
   "contentCalendarCard": {
-    "fillGap": "Lücke füllen"
+    "openCalendar": "Kalender öffnen"
   },
   "pageControlChangeCard": {
     "apply": "Änderungen anwenden",
@@ -711,28 +752,35 @@
     "revealFailed": "Die Datei konnte nicht angezeigt werden."
   },
   "whatWorkedCard": {
+    "openAnalytics": "Analysen öffnen",
     "title": "Was funktioniert hat · letzte {days} Tage",
     "titleOnPlatform": "Was funktioniert hat · letzte {days} Tage auf {platform}",
     "useAsReference": "Als Referenz nutzen",
     "reference": "Referenz",
+    "analyze": "Analysieren",
+    "ownPost": "Dein Beitrag",
+    "outlierPost": "Ausreißer-Beitrag",
+    "emptyTitle": "Noch nichts, woraus sich lernen lässt",
+    "emptyBody": "Keiner deiner Beiträge der letzten {days} Tage passt, und die Ausreißer-Bibliothek hat dazu nichts.",
+    "continueWithout": "Ohne Referenz fortfahren"
+  },
+  "postRow": {
     "views": "Aufrufe",
     "likes": "Likes",
     "comments": "Kommentare",
     "reposts": "Reposts",
-    "unavailable": "Nicht verfügbar",
-    "analyze": "Analysieren",
     "averageWatch": "Ø Wiedergabezeit",
     "saves": "Gespeichert",
     "multiple": "Gegenüber typischem Beitrag",
     "seconds": "{count} s",
-    "times": "{count}×",
-    "ownPost": "Dein Beitrag",
-    "outlierPost": "Ausreißer-Beitrag",
     "posted": "Gepostet am {date}",
     "openPost": "Auf {platform} öffnen",
-    "emptyTitle": "Noch nichts, woraus sich lernen lässt",
-    "emptyBody": "Keiner deiner Beiträge der letzten {days} Tage passt, und die Ausreißer-Bibliothek hat dazu nichts.",
-    "continueWithout": "Ohne Referenz fortfahren"
+    "impressions": "Impressionen"
+  },
+  "postListCard": {
+    "topics": "Aktuelle Themen",
+    "openings": "Einstiege, die funktionieren",
+    "opening": "{formula} ({count, plural, one {# Creator} other {# Creators}}, {multiple} der üblichen Aufrufe)"
   },
   "briefCard": {
     "title": "Briefing",
@@ -768,19 +816,70 @@
     "rules": "{count, plural, one {Regel} other {Regeln}} {list}",
     "referenceUsed": "Referenz {id}"
   },
+  "browser": {
+    "title": "Browser",
+    "show": "Browser anzeigen",
+    "hide": "Browser ausblenden",
+    "back": "Zurück",
+    "forward": "Vorwärts",
+    "reload": "Neu laden",
+    "address": "Adresse",
+    "addressPlaceholder": "Adresse eingeben, z. B. x.com",
+    "agentActive": "Der Agent verwendet den Browser",
+    "signedIn": "Angemeldet: {sites}",
+    "signedOut": "Bei keinem sozialen Netzwerk angemeldet",
+    "importLogins": "Anmeldungen importieren",
+    "clearLogins": "Von allen Websites abmelden",
+    "failed": "Das hat nicht funktioniert. Prüfe die Adresse und versuche es erneut.",
+    "import": {
+      "title": "Anmeldungen importieren",
+      "description": "Verwende die sozialen Konten, bei denen du bereits angemeldet bist. Kopiert werden nur Anmeldungen für X, LinkedIn, Instagram, Facebook, Threads, TikTok, YouTube (mit der Google-Anmeldung), Reddit und Pinterest. Sie bleiben auf diesem Computer.",
+      "loading": "Browser werden gesucht…",
+      "none": "Auf diesem Computer wurde kein Browser mit gespeicherten Anmeldungen gefunden.",
+      "action": "Importieren",
+      "actionFrom": "Aus {name} importieren",
+      "keychainNote": "macOS fragt eventuell nach deinem Passwort, um die Anmeldungen eines Browsers zu lesen. Wähle „Erlauben“, nicht „Immer erlauben“.",
+      "done": "Angemeldet: {sites}",
+      "noLogins": "Dort wurden keine Anmeldungen gefunden. Melde dich zuerst in diesem Browser an oder verwende ein anderes Profil.",
+      "failed": {
+        "keychain-denied": "macOS hat es nicht erlaubt. Versuche es erneut und wähle „Erlauben“.",
+        "needs-full-disk-access": "Gib Genfeed in den Systemeinstellungen → Datenschutz & Sicherheit vollen Festplattenzugriff und versuche es erneut.",
+        "read-failed": "Die Anmeldungen konnten nicht gelesen werden. Beende den Browser und versuche es erneut.",
+        "unknown-profile": "Dieses Browserprofil ist nicht mehr vorhanden."
+      }
+    }
+  },
   "acpPermission": {
+    "browserTitle": "Im Browser erlauben?",
     "allowOnce": "Einmal erlauben",
     "allowedInWorkspace": "Im Arbeitsbereich erlaubt: {title}",
     "allowedOnce": "Einmal erlaubt: {title}",
     "alwaysInWorkspace": "Immer im Arbeitsbereich",
     "decline": "Ablehnen",
     "declined": "Abgelehnt: {title}",
+    "expired": "Wartet nicht mehr: {title}",
+    "notAllowed": "Nicht erlaubt: {title}",
+    "remote": {
+      "note": "Angefragt auf „{computer}“. Ihre Antwort gilt nur für diese eine Anfrage.",
+      "signInAgain": "Erneut anmelden",
+      "signInNote": "Melden Sie sich erneut an, um dies auf „{computer}“ zu erlauben. Vor der Ausführung prüfen Sie die Anfrage noch einmal.",
+      "onlyAtComputer": "Ein Teil davon kann hier nicht angezeigt werden und lässt sich daher nur auf „{computer}“ erlauben. Ablehnen können Sie hier.",
+      "submitFailed": "Ihre Antwort hat „{computer}“ nicht erreicht. Versuchen Sie es erneut."
+    },
+    "submitFailed": "Ihre Antwort konnte vom lokalen Agenten nicht bestätigt werden. Versuchen Sie es erneut.",
     "title": "Lokalen Befehl erlauben?"
   },
-  "desktopRuntimeBar": {
+  "composerPicker": {
+    "open": "Womit diese Unterhaltung läuft",
+    "runtimes": "Läuft mit",
+    "sections": "Angezeigte Einstellungen",
+    "results": "Ergebnisse",
+    "models": "Modelle",
+    "searchModels": "{runtime}-Modelle suchen…",
+    "noModels": "Keine Modelle gefunden",
     "defaultModel": "Standardmodell",
-    "localModelAria": "Lokales Modell",
-    "zeroCredits": "0 $ Credits"
+    "planNote": "Über dein {runtime}-Abo, ohne Credits",
+    "genfeedNote": "Genfeed wählt für jede Anfrage das beste Modell. Das verbraucht Genfeed-Credits."
   },
   "decisionInbox": {
     "ariaLabel": "Kreativer Entscheidungs-Posteingang",
@@ -809,7 +908,7 @@
     "variantMeta": "{kind} · {count, plural, one {# Variante} other {# Varianten}}"
   },
   "remoteCompanion": {
-    "button": "Begleiter",
+    "button": "Gerät koppeln",
     "buttonAria": "Remote-Begleitgerät koppeln",
     "copied": "Kopiert",
     "copyCode": "Code kopieren",
@@ -848,20 +947,11 @@
     "statusWaitingDecision": "Wartet auf dich",
     "statusWorking": "Arbeitet"
   },
-  "studioSpecialists": {
-    "autoLead": "Auto (Leitung)",
-    "selectAria": "Content-Spezialistenrolle"
-  },
   "studioThread": {
-    "fork": "Abzweigen",
-    "forkFailed": "Dieser Thread konnte nicht verzweigt werden.",
-    "forkTitle": "{title} (Abzweig)",
-    "forkWithCount": "Abzweigen ({count})",
-    "parentThread": "Übergeordnet",
+    "openParent": "Ursprüngliche Unterhaltung öffnen",
     "phaseConfiguring": "Konfiguriert…",
     "phaseConnecting": "Verbindet…",
-    "phaseLaunching": "Runtime startet…",
-    "phaseReady": "Runtime bereit"
+    "phaseLaunching": "Runtime startet…"
   },
   "variations": {
     "versionAndCount": "v{version} · {count}"

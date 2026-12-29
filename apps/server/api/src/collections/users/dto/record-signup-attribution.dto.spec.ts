@@ -28,6 +28,32 @@ describe('RecordSignupAttributionDto', () => {
     });
   });
 
+  it('keeps a public creator page and drops a private link under it', async () => {
+    const publicPage = await transform({
+      landingPath: '/@genfeedai/articles/launch-week?ref=a',
+    });
+    const inviteLink = await transform({
+      landingPath: '/@genfeedai/invite/secret-key',
+    });
+
+    expect(publicPage.landingPath).toBe('/@genfeedai/articles/launch-week');
+    expect(inviteLink.landingPath).toBeUndefined();
+  });
+
+  it.each([
+    '/u/acme/invite/key',
+    '/creator-profile/acme/invite/key',
+    '/christmas/film/key',
+    '/de/christmas/photos/key',
+    '/fr/wedding/film/key',
+    '/wedding/thanks',
+  ])('drops the private path %s and keeps the rest', async (landingPath) => {
+    const dto = await transform({ landingPath, utmSource: 'google' });
+
+    expect(dto.landingPath).toBeUndefined();
+    expect(dto.utmSource).toBe('google');
+  });
+
   it('drops an unusable value instead of rejecting the attribution', async () => {
     const dto = await transform({
       landingPath: 'https://evil.test/',

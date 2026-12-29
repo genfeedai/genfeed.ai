@@ -2,17 +2,18 @@ import {
   IngredientCategory,
   Platform,
   PostCategory,
+  PostVisibility,
 } from '@genfeedai/contracts';
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import { describe, expect, it } from 'vitest';
 import {
+  getComposerTargetSettings,
   getPostCategoryForMedia,
   getPostMediaRequirement,
   getUnmetPostMediaRequirements,
   isPostMediaRequirementMet,
   MAX_POST_MEDIA_ITEMS,
   mergePostMedia,
-  targetsForMedia,
 } from './post-media.helper';
 
 function media(id: string, category: IngredientCategory): IIngredient {
@@ -114,7 +115,7 @@ describe('getUnmetPostMediaRequirements', () => {
   });
 });
 
-describe('targetsForMedia', () => {
+describe('getComposerTargetSettings', () => {
   it.each([
     [undefined, [IngredientCategory.VIDEO], {}],
     [
@@ -138,12 +139,17 @@ describe('targetsForMedia', () => {
       { targetSettings: { aiGenerated: true, placement: 'feed' } },
     ],
     [Platform.TIKTOK, [IngredientCategory.VIDEO], {}],
-    [Platform.YOUTUBE, [IngredientCategory.VIDEO], {}],
+    [
+      Platform.YOUTUBE,
+      [IngredientCategory.VIDEO],
+      { targetSettings: { privacyStatus: 'unlisted' } },
+    ],
   ])('resolves %s media %j to %j', (platform, categories, expected) => {
     expect(
-      targetsForMedia(
+      getComposerTargetSettings(
         platform,
         categories.map((category, index) => media(String(index), category)),
+        PostVisibility.UNLISTED,
       ),
     ).toEqual(expected);
   });

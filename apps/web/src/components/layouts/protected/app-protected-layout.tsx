@@ -5,10 +5,10 @@ import {
   renderAppGlobalModal,
 } from '@app-i18n/AppGlobalModalIntlBoundary';
 import { CommandPaletteProvider } from '@contexts/features/command-palette.provider';
-import { AgentDockProvider } from '@contexts/ui/agent-dock-context';
 import { useAssetSelection } from '@contexts/ui/asset-selection.context';
 import {
   BreadcrumbLeafProvider,
+  breadcrumbRecordPath,
   useBreadcrumbLeaf,
 } from '@contexts/ui/breadcrumb-leaf-context';
 import { ContextSidebarProvider } from '@contexts/ui/context-sidebar-context';
@@ -21,6 +21,7 @@ import type { TopbarProps } from '@props/navigation/topbar.props';
 import { logger } from '@services/core/logger.service';
 import { ErrorBoundary } from '@ui/display/error-boundary/ErrorBoundary';
 import { ErrorFallback } from '@ui/error/ErrorFallback';
+import { DialogWindowBridge } from '@ui/primitives/dialog';
 import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -30,20 +31,26 @@ import AnalyticsOrganizationSync from '@/components/analytics/AnalyticsOrganizat
 import ProductionDataBanner from '@/components/banners/production-data/ProductionDataBanner';
 import { CommandPaletteInitializer } from '@/components/command-palette/command-palette-initializer/CommandPaletteInitializer';
 import { PageCommandsBridge } from '@/components/command-palette/page-commands-bridge/PageCommandsBridge';
+import ConsentSlot from '@/components/consent/ConsentSlot';
 import OnboardingGuard from '@/components/guards/onboarding/OnboardingGuard';
 import AppLayout from '@/components/layouts/app/AppLayout';
-import AppProtectedRail from '@/components/shell/AppProtectedRail';
+import ScopeSwitcher from '@/components/menus/scope-switcher/ScopeSwitcher';
 import AppProtectedTopbar from '@/components/shell/AppProtectedTopbar';
+import AppProtectedSidebar from '@/components/shell/app-sidebar/AppProtectedSidebar';
 import { InstalledAppsProvider } from '@/components/shell/installed-apps.provider';
 import { RailPreferencesProvider } from '@/components/shell/rail-preferences.provider';
 import WorkspaceFrameSkeleton from '@/components/shell/workspace-frame-skeleton/WorkspaceFrameSkeleton';
 import WorkspacePagePending from '@/components/shell/workspace-frame-skeleton/WorkspacePagePending';
+import SidePanelProvider from '@/components/side-panel/SidePanelProvider';
+import NoAssignedBrandState from '@/components/states/NoAssignedBrandState';
+import { AgentThreadDirectoryProvider } from '@/components/workspace-shell/agent-thread-directory.provider';
 import {
   WorkspaceNavPanelProvider,
   WorkspaceNavPanelTarget,
 } from '@/components/workspace-shell/WorkspaceNavPanelContext';
 import { useSettingsCommandsRegistration } from '@/features/settings/search/use-settings-commands-registration';
 import StreakNotificationsBridge from '@/features/streaks/components/StreakNotificationsBridge';
+import { useHasNoAssignedBrand } from '@/hooks/navigation/use-has-no-assigned-brand/use-has-no-assigned-brand';
 import { normalizeProtectedPathname } from '@/lib/navigation/operator-shell';
 import {
   captureWorkspaceShellError,
@@ -51,10 +58,6 @@ import {
 } from '@/lib/workspace-shell/workspace-shell-telemetry';
 import type { SidebarNavPanel } from '@/props/navigation/menu.props';
 import ProtectedProviders from '@/providers/protected-providers/protected-providers';
-import {
-  extractRunId,
-  truncateBreadcrumbLabel,
-} from './app-protected-layout.breadcrumb';
 import AssetGateGuard from './asset-gate-guard';
 import GlobalTaskComposer from './GlobalTaskComposer';
 import ImpersonationBanner from './impersonation-banner';
@@ -62,10 +65,9 @@ import {
   AgentPageContextBridge,
   AgentThreadBreadcrumbBridge,
   AgentThreadCommandsBridge,
-  resolveAgentBreadcrumbKey,
 } from './ProtectedShellAgentBridges';
 import {
-  isProtectedAppsRoute,
+  isProtectedBrandContentRoute,
   isProtectedEditorCanvasRoute,
   isProtectedWorkspaceRoute,
 } from './protected-route-kind';
@@ -74,19 +76,17 @@ import { useAppProtectedLayout } from './useAppProtectedLayout';
 
 const TRAILING_SLASH_PATTERN = /\/$/;
 
-// Lazy: the modal pulls in the Connectors page catalogs, which stay out of the
-// eager layout graph. It renders nothing until `?connectors=` is in the URL.
 // The Connect account dialog opens alone from `?connect-account=`.
 const LazyConnectAccountDialogHost = dynamic(
   () =>
     import('@/features/connectors/connect-account/ConnectAccountDialogHost'),
   { ssr: false },
 );
-const LazyConnectorsModal = dynamic(
-  () => import('@/features/connectors/modal/ConnectorsModal'),
+
+const LazyAgentResultModal = dynamic(
+  () => import('@/features/agent-result-modal/AgentResultModal'),
   { ssr: false },
 );
-
 const LazySettingsModal = dynamic(
   () => import('@/features/settings/modal/SettingsModal'),
   { ssr: false },
@@ -157,6 +157,7 @@ function AppLayoutWithDynamicMenu({
   const translate = useTranslations('pages.organizationLanding');
   const { brands, organizationId, selectedBrand, isBrandScopeResolved } =
     useBrand();
+  const hasNoAssignedBrand = useHasNoAssignedBrand();
   const sidebarPathname = usePathname();
 
   const {
@@ -166,27 +167,23 @@ function AppLayoutWithDynamicMenu({
     isEditorCanvasRoute,
     isLibraryRoute,
     isMessagesRoute,
-    isOrgRoute,
     isDiscoveryRoute,
-    isSettingsRoute,
     isStudioRoute,
     isAutomationRoute,
+    isWorkspaceRoute,
     currentApp,
     orgSlug,
     brandSlug,
     rawPathname,
     role,
-    settingsScope,
     agentApiService,
     adminMenuItems,
     analyticsMenuItems,
     libraryMenuItems,
     menuItems,
-    orgMenuItems,
     publishingMenuItems,
     discoveryMenuItems,
     secondaryMenuItems,
-    settingsMenuItems,
     studioMenuItems,
     automationMenuItems,
     messagesMenuItems,
@@ -261,23 +258,31 @@ function AppLayoutWithDynamicMenu({
   );
   const activeNavPanel = libraryNavPanel ?? messagesNavPanel;
 
-  const isAppsRoute = isProtectedAppsRoute(sidebarPathname ?? '');
-  const menuComponent = useMemo(() => {
-    // Editor/workflow canvas routes suppress the Automation/module sidebar so
-    // the surface can own the left rail (nodes palette, graph chrome) instead
-    // of stacking module menu items under a second logo topbar.
-    if (isEditorCanvasRoute) {
+  // The open page's own menu. The sidebar shows it in place of the threads.
+  const moduleMenu = useMemo(() => {
+    // A page that belongs to no app (Apps, a platform's page) has
+    // no menu of its own, so the threads stay instead of another app's menu.
+    if (currentApp === 'workspace' && !isWorkspaceRoute && !isAdminRoute) {
       return undefined;
     }
 
-    // Apps and a Studio app with a single page have nothing to navigate
-    // between, so they use the full width instead of a one-item menu.
-    if (isAppsRoute || (isStudioRoute && studioMenuItems.length <= 1)) {
+    // A Studio app with a single page has nothing to navigate between, so the
+    // threads stay instead of a one-item menu.
+    if (isStudioRoute && studioMenuItems.length <= 1) {
       return undefined;
     }
 
-    // The agent is chat on the left and its Threads/Context panel on the
-    // right; a nav column beside it would be a third pane.
+    // Messages lists its conversations only on the inbox. Its other pages have
+    // no menu of their own, so the main menu stays.
+    if (
+      isMessagesRoute &&
+      !isMessagesInboxRoute &&
+      messagesMenuItems.length === 0
+    ) {
+      return undefined;
+    }
+
+    // The agent's own menu is the thread list.
     if (isConversationRoute) {
       return undefined;
     }
@@ -289,22 +294,17 @@ function AppLayoutWithDynamicMenu({
         isAnalyticsRoute={isAnalyticsRoute}
         isLibraryRoute={isLibraryRoute}
         isMessagesRoute={isMessagesRoute}
-        isOrgRoute={isOrgRoute}
         isPublishingRoute={isPublishingRoute}
         isDiscoveryRoute={isDiscoveryRoute}
-        isSettingsRoute={isSettingsRoute}
         isStudioRoute={isStudioRoute}
         isAutomationRoute={isAutomationRoute}
-        settingsScope={settingsScope}
         adminMenuItems={adminMenuItems}
         analyticsMenuItems={analyticsMenuItems}
         libraryMenuItems={libraryMenuItems}
         menuItems={menuItems}
-        orgMenuItems={orgMenuItems}
         publishingMenuItems={publishingMenuItems}
         discoveryMenuItems={discoveryMenuItems}
         secondaryMenuItems={secondaryMenuItems}
-        settingsMenuItems={settingsMenuItems}
         studioMenuItems={studioMenuItems}
         automationMenuItems={automationMenuItems}
         messagesMenuItems={messagesMenuItems}
@@ -319,76 +319,68 @@ function AppLayoutWithDynamicMenu({
     isAdminRoute,
     isAnalyticsRoute,
     isConversationRoute,
-    isEditorCanvasRoute,
     isLibraryRoute,
+    isMessagesInboxRoute,
     isMessagesRoute,
-    isOrgRoute,
     isPublishingRoute,
     isDiscoveryRoute,
-    isSettingsRoute,
-    isAppsRoute,
     isStudioRoute,
+    isWorkspaceRoute,
     isAutomationRoute,
     libraryMenuItems,
     menuItems,
     messagesMenuItems,
-    orgMenuItems,
     publishingMenuItems,
     discoveryMenuItems,
     secondaryMenuItems,
-    settingsMenuItems,
-    settingsScope,
     studioMenuItems,
     automationMenuItems,
   ]);
 
-  // The rail is the only app navigation, so every route with shell chrome
-  // keeps it — including canvas routes that suppress the module sidebar.
-  const railComponent = useMemo(
+  // The sidebar is the only app navigation, so every route keeps it. AppLayout
+  // reads the folded width from the element: closed, the column is gone.
+  const menuComponent = useMemo(
     () => (
-      <AppProtectedRail
+      <AppProtectedSidebar
         brandSlug={brandSlug}
-        isAdminChrome={isAdminRoute}
+        collapsedSidebarWidth={0}
+        isAdminRoute={isAdminRoute}
+        moduleMenu={moduleMenu}
         orgSlug={orgSlug}
       />
     ),
-    [brandSlug, isAdminRoute, orgSlug],
+    [brandSlug, isAdminRoute, moduleMenu, orgSlug],
   );
   const topbarComponent = isAdminRoute
     ? AdminAppProtectedTopbar
     : AppProtectedTopbar;
   const navigationMenuItems = isAdminRoute
     ? adminMenuItems
-    : isSettingsRoute
-      ? settingsMenuItems
-      : isLibraryRoute
-        ? libraryMenuItems
-        : isStudioRoute
-          ? studioMenuItems
-          : isAutomationRoute
-            ? automationMenuItems
-            : isMessagesRoute
-              ? messagesMenuItems
-              : isAnalyticsRoute
-                ? analyticsMenuItems
-                : isDiscoveryRoute
-                  ? discoveryMenuItems
-                  : isOrgRoute
-                    ? orgMenuItems
-                    : menuItems;
+    : isLibraryRoute
+      ? libraryMenuItems
+      : isStudioRoute
+        ? studioMenuItems
+        : isAutomationRoute
+          ? automationMenuItems
+          : isMessagesRoute
+            ? messagesMenuItems
+            : isAnalyticsRoute
+              ? analyticsMenuItems
+              : isDiscoveryRoute
+                ? discoveryMenuItems
+                : menuItems;
   const shellBanner = (
     <>
       {/* Unconditional: the "Viewing as {user}" state must survive every
           route the impersonated session can reach, not a subset. */}
       <ImpersonationBanner />
       {isDesktopShell ? null : <ProductionDataBanner />}
+      <ConsentSlot />
     </>
   );
   // Brand settings: Settings / <brand label> / <page>.
   // Org settings: Settings / <org label> / <page> (General vs brand Profile).
   // Registry seeds parent as :brandSlug / :orgSlug; prefer live display names.
-  // Agent conversation: Agent / <thread title, 25 chars>.
-  // Storyboard run: Storyboard / <run title, 25 chars>, published by the page.
   const breadcrumbLeaf = useBreadcrumbLeaf();
   const layoutBreadcrumb = useMemo(() => {
     const breadcrumb = workspaceShellRoute?.breadcrumb;
@@ -445,21 +437,16 @@ function AppLayoutWithDynamicMenu({
         };
       }
     }
-    if (workspaceShellRoute?.surfaceKey === 'agent-conversation') {
-      const expectedAgentKey = resolveAgentBreadcrumbKey(rawPathname);
-      if (expectedAgentKey && breadcrumbLeaf?.key === expectedAgentKey) {
-        return {
-          ...breadcrumb,
-          leafLabel: breadcrumbLeaf.label,
-        };
+    if (breadcrumbLeaf) {
+      const path = normalizeProtectedPathname(rawPathname);
+      const { key, label } = breadcrumbLeaf;
+      const record = breadcrumbRecordPath(path, key);
+      if (record === path) {
+        return { ...breadcrumb, leafLabel: label };
       }
-    }
-    const runId = extractRunId(rawPathname);
-    if (runId && breadcrumbLeaf?.key === runId) {
-      return {
-        ...breadcrumb,
-        leafLabel: truncateBreadcrumbLabel(breadcrumbLeaf.label),
-      };
+      if (record) {
+        return { ...breadcrumb, parentHref: record, parentLabel: label };
+      }
     }
     return breadcrumb;
   }, [
@@ -472,13 +459,30 @@ function AppLayoutWithDynamicMenu({
     workspaceShellRoute,
   ]);
 
-  // Provided above AppLayout on purpose: the inspector rail and the context
-  // sidebar live inside the workspace shell (AppLayout's child) but their
-  // toggle renders in the topbar (AppLayout's sibling prop), so the shared
+  let pageContent = children;
+  if (
+    hasNoAssignedBrand &&
+    (brandSlug ||
+      isProtectedBrandContentRoute(normalizeProtectedPathname(rawPathname)))
+  ) {
+    pageContent = <NoAssignedBrandState />;
+  } else if (
+    brandSlug &&
+    isBrandScopeResolved &&
+    !brands.some((brand) => brand.slug === brandSlug)
+  ) {
+    pageContent = <div className="p-6">{translate('brandUnavailable')}</div>;
+  }
+
+  // Provided above AppLayout on purpose: the side panel lives inside the
+  // workspace shell (AppLayout's child) but its toggle renders in the topbar (AppLayout's sibling prop), so the shared
   // state has to sit above both.
   const mainLayout = (
-    <AgentDockProvider>
-      <ContextSidebarProvider>
+    <ContextSidebarProvider>
+      <SidePanelProvider
+        isAdmin={isAdminRoute}
+        isHosted={isAdminRoute || isUniversalWorkspaceShell}
+      >
         <IngredientSidebar />
         <AppLayout
           bannerComponent={shellBanner}
@@ -486,15 +490,26 @@ function AppLayoutWithDynamicMenu({
           brandSlug={brandSlug}
           currentApp={currentApp}
           menuComponent={menuComponent}
-          railComponent={railComponent}
+          hasShellChrome
           topbarComponent={topbarComponent}
           menuItems={navigationMenuItems}
           orgSlug={orgSlug}
+          sidebarHeader={
+            isAdminRoute ? null : (
+              <Suspense fallback={null}>
+                <ScopeSwitcher
+                  brandSlug={brandSlug}
+                  orgSlug={orgSlug}
+                  variant="row"
+                />
+              </Suspense>
+            )
+          }
           isWorkspaceShell={isWorkspaceShellMounted}
-          // Agent conversation owns its own thread scroller. Lock the shell so
-          // the credits banner cannot push min-h page content past the viewport
-          // (document scrollbar + thread scrollbar).
-          lockViewportHeight={isConversationRoute}
+          // Pages in the workspace shell scroll inside it. Lock the frame to
+          // the screen so a banner or the page header cannot push the bottom
+          // of the page below it.
+          lockViewportHeight={isUniversalWorkspaceShell}
         >
           {/* The shell is the body of a frame that is already there, so a route
           it does not know still renders — it just renders without the
@@ -502,25 +517,15 @@ function AppLayoutWithDynamicMenu({
           {isUniversalWorkspaceShell ? (
             agentApiService ? (
               <LazyUniversalWorkspaceShell agentApiService={agentApiService}>
-                {brandSlug &&
-                isBrandScopeResolved &&
-                !brands.some((brand) => brand.slug === brandSlug) ? (
-                  <div className="p-6">{translate('brandUnavailable')}</div>
-                ) : (
-                  children
-                )}
+                {pageContent}
               </LazyUniversalWorkspaceShell>
             ) : null
-          ) : brandSlug &&
-            isBrandScopeResolved &&
-            !brands.some((brand) => brand.slug === brandSlug) ? (
-            <div className="p-6">{translate('brandUnavailable')}</div>
           ) : (
-            children
+            pageContent
           )}
         </AppLayout>
-      </ContextSidebarProvider>
-    </AgentDockProvider>
+      </SidePanelProvider>
+    </ContextSidebarProvider>
   );
   // Permanent frame, permanent boundary: a render failure anywhere under it is
   // contained the same way on every route, not only where the shell booted.
@@ -535,7 +540,9 @@ function AppLayoutWithDynamicMenu({
         });
       }}
     >
-      {mainLayout}
+      <AgentThreadDirectoryProvider agentApiService={agentApiService}>
+        {mainLayout}
+      </AgentThreadDirectoryProvider>
     </ErrorBoundary>
   );
 
@@ -558,11 +565,13 @@ function AppLayoutWithDynamicMenu({
         <CommandPaletteInitializer />
         <SettingsCommandsBridge currentApp={currentApp} />
         <PageCommandsBridge>{guardedMainLayout}</PageCommandsBridge>
-        <GlobalTaskComposer />
-        <LazyConnectorsModal />
         <LazySettingsModal />
-        <LazyConnectAccountDialogHost />
-        <LazyCommandPalette />
+        <DialogWindowBridge>
+          <GlobalTaskComposer />
+          <LazyAgentResultModal />
+          <LazyConnectAccountDialogHost />
+          <LazyCommandPalette />
+        </DialogWindowBridge>
       </CommandPaletteProvider>
     </>
   );
@@ -605,7 +614,6 @@ function AppProtectedLayoutContent({
           </main>
         )}
         renderModal={renderAppGlobalModal}
-        includeAssetSelectionProvider={!isEditorCanvasRoute}
         includeApiStatusCheck={false}
         includeElementsProvider={!isEditorCanvasRoute && !isWorkspaceRoute}
         initialBootstrap={initialBootstrap}
@@ -613,7 +621,7 @@ function AppProtectedLayoutContent({
       >
         <InstalledAppsProvider>
           <RailPreferencesProvider>
-            <BreadcrumbLeafProvider>
+            <BreadcrumbLeafProvider pathname={rawPathname}>
               <AppLayoutWithDynamicMenu initialBootstrap={initialBootstrap}>
                 <OnboardingGuard>
                   <AssetGateGuard>{children}</AssetGateGuard>

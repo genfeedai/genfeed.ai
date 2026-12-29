@@ -49,8 +49,17 @@ vi.mock('@services/content/content-runs.service', () => ({
 }));
 
 vi.mock('@ui/layout/container/Container', () => ({
-  default: ({ children }: { children: ReactNode }) => (
-    <section>{children}</section>
+  default: ({
+    children,
+    label,
+  }: {
+    children: ReactNode;
+    label?: ReactNode;
+  }) => (
+    <section>
+      <h1>{label}</h1>
+      {children}
+    </section>
   ),
 }));
 

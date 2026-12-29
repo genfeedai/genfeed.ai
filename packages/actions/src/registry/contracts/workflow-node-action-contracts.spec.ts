@@ -37,6 +37,9 @@ describe('workflow node action contracts', () => {
   it('gives postReply an Auto-send switch, on by default', () => {
     expect(inputProperty('postReply', 'isAutoSendEnabled')).toMatchObject({
       default: true,
+      description: expect.stringContaining(
+        'YouTube replies always wait in the Inbox for approval.',
+      ),
       title: 'Auto-send',
       type: 'boolean',
     });

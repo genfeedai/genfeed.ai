@@ -401,7 +401,7 @@ describe('IngredientsService', () => {
         expect.objectContaining({ timeout: 300_000 }),
       );
       expect(progress).toHaveBeenNthCalledWith(1, 50, 50, 100);
-      expect(progress).toHaveBeenNthCalledWith(2, 10000, 100, 0);
+      expect(progress).toHaveBeenNthCalledWith(2, 0, 100, 0);
       expect(result.id).toBe('ing_up');
     });
 
@@ -478,9 +478,7 @@ describe('IngredientsService', () => {
 
       await expect(
         service.uploadDirectToS3(file, 'https://files.local/v1/files/upload'),
-      ).rejects.toThrow(
-        'uploadDirectToS3: self-hosted uploads require { key, type }',
-      );
+      ).rejects.toThrow('self-hosted uploads require { key, type }');
     });
   });
 
@@ -644,7 +642,6 @@ describe('IngredientsService', () => {
       expect(http.patch).toHaveBeenNthCalledWith(1, 'ing_1', {
         folderId: 'folder_1',
       });
-      // `patch` drops null values, so only this request can clear a folder.
       expect(http.patch).toHaveBeenNthCalledWith(2, 'ing_1', {
         folderId: null,
       });
@@ -679,6 +676,16 @@ describe('IngredientsService', () => {
           type: 'ingredients-delete',
         }),
       ).toEqual(response);
+    });
+
+    it('bulkRestore POSTs the ids and returns each outcome', async () => {
+      const response = { failed: ['b'], restored: ['a'] };
+      http.post.mockResolvedValue(axiosResponse(response));
+
+      const result = await service.bulkRestore(['a', 'b']);
+
+      expect(http.post).toHaveBeenCalledWith('restore', { ids: ['a', 'b'] });
+      expect(result).toEqual(response);
     });
 
     it('getPosts GETs the posts using an ingredient', async () => {

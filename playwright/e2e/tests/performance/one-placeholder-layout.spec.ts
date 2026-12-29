@@ -1,6 +1,11 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { mockAnalyticsData } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
+import {
+  buildProtectedAppBootstrapPayload,
+  generateMockOrganizationSettings,
+} from '../../utils/api-interceptor';
+import { openMainMenu } from '../../utils/app-chrome';
 import {
   BLOCK_SHIFT_BUDGET_PX,
   holdRequests,
@@ -32,6 +37,47 @@ function expectSamePlace(before: Box, after: Box): void {
   }
 }
 
+const BOOTSTRAP_URL = /\/auth\/bootstrap(?:\?|$)/;
+const ORGANIZATION_SETTINGS_URL = /\/organizations\/[^/]+\/settings\/?(?:\?|$)/;
+const PHONE = { height: 844, width: 390 };
+
+/** Holds the answer that says which pages the organization has. */
+async function openWithSettingsHeld(page: Page) {
+  const held = await holdRequests(page, ({ href }) => BOOTSTRAP_URL.test(href));
+  await page.goto(ROUTE, { waitUntil: 'domcontentloaded' });
+  await held.whenHeld;
+  return held;
+}
+
+const pendingRows = (sidebar: Locator) =>
+  sidebar.locator('[data-testid^="app-sidebar-page-pending-"]');
+
+/** Each page the settings can switch off keeps its place until they arrive. */
+async function expectHeldPlaces(sidebar: Locator): Promise<void> {
+  await expect(pendingRows(sidebar)).toHaveCount(3);
+  for (const id of ['approvals', 'publishing', 'analytics']) {
+    await expect(
+      sidebar.getByTestId(`app-sidebar-page-pending-${id}`),
+    ).toBeVisible();
+  }
+}
+
+const pageLink = (sidebar: Locator, name: string) =>
+  sidebar.getByTestId('app-sidebar-pages').getByRole('link', { name });
+
+/** Where the rows below Calendar and Analytics start. */
+async function rowsBelow(sidebar: Locator): Promise<number[]> {
+  return Promise.all(
+    ['app-sidebar-more', 'app-sidebar-body'].map(async (testId) => {
+      const box = await sidebar.getByTestId(testId).boundingBox();
+      if (!box) {
+        throw new Error(`${testId} has no layout box`);
+      }
+      return Math.round(box.y);
+    }),
+  );
+}
+
 /**
  * A hard load showed three placeholder layouts, none shaped like the next (epic
  * #10926, #10930). The frame placeholder now has the geometry of the real
@@ -42,7 +88,7 @@ function expectSamePlace(before: Box, after: Box): void {
 test.describe('Workspace overview — one placeholder layout', () => {
   test.setTimeout(90_000);
 
-  test('the frame placeholder lands where the real rail, top bar and panel are', async ({
+  test('the frame placeholder lands where the real sidebar, page and page header are', async ({
     authenticatedPage: page,
   }) => {
     await mockAnalyticsData(page);
@@ -80,8 +126,8 @@ test.describe('Workspace overview — one placeholder layout', () => {
         return { height: rect.height, width: rect.width, x: rect.x, y: rect.y };
       };
       return {
-        panel: boxOfPart('workspace-frame-skeleton-panel'),
-        rail: boxOfPart('workspace-frame-skeleton-rail'),
+        page: boxOfPart('workspace-frame-skeleton-page'),
+        sidebar: boxOfPart('workspace-frame-skeleton-sidebar'),
         topbar: boxOfPart('workspace-frame-skeleton-topbar'),
       };
     });
@@ -90,9 +136,15 @@ test.describe('Workspace overview — one placeholder layout', () => {
     await expect(page.getByTestId('app-content-shell')).toBeVisible();
     await expect(page.getByTestId('workspace-frame-skeleton')).toHaveCount(0);
 
-    expectSamePlace(placeholder.topbar, await boxOf(page, 'app-topbar-shell'));
-    expectSamePlace(placeholder.rail, await boxOf(page, 'desktop-app-rail'));
-    expectSamePlace(placeholder.panel, await boxOf(page, 'app-content-panel'));
+    expectSamePlace(
+      placeholder.topbar,
+      await boxOf(page, 'app-protected-topbar-inner'),
+    );
+    expectSamePlace(
+      placeholder.sidebar,
+      await boxOf(page, 'desktop-sidebar-rail'),
+    );
+    expectSamePlace(placeholder.page, await boxOf(page, 'app-main-content'));
     expect(
       await page.evaluate(
         () =>
@@ -145,6 +197,91 @@ test.describe('Workspace overview — one placeholder layout', () => {
       fill: 'both',
     });
     held.release();
+  });
+
+  for (const { name, viewport } of [
+    { name: 'sidebar', viewport: null },
+    { name: 'phone menu', viewport: PHONE },
+  ]) {
+    test(`the ${name} rows stay put when Calendar and Analytics arrive late`, async ({
+      authenticatedPage: page,
+    }) => {
+      await mockAnalyticsData(page);
+      if (viewport) {
+        await page.setViewportSize(viewport);
+      }
+      const held = await openWithSettingsHeld(page);
+      if (viewport) {
+        await page
+          .getByRole('button', { name: 'Open navigation menu' })
+          .click();
+      }
+      const sidebar = await openMainMenu(
+        viewport ? page.getByRole('dialog', { name: 'Navigation' }) : page,
+      );
+      await expect(sidebar.getByTestId('app-sidebar-more')).toBeVisible();
+      await expect(pageLink(sidebar, 'Calendar')).toHaveCount(0);
+      const before = await rowsBelow(sidebar);
+
+      held.release();
+      await expect(pageLink(sidebar, 'Calendar')).toBeVisible();
+      await expect(pageLink(sidebar, 'Analytics')).toBeVisible();
+      await expect(pendingRows(sidebar)).toHaveCount(0);
+
+      expect(await rowsBelow(sidebar)).toEqual(before);
+    });
+  }
+
+  test('the held places close when the organization has those pages off', async ({
+    authenticatedPage: page,
+  }) => {
+    await mockAnalyticsData(page);
+    const settings = generateMockOrganizationSettings();
+    await page.route(BOOTSTRAP_URL, (route) =>
+      route.fulfill({
+        json: {
+          ...buildProtectedAppBootstrapPayload(),
+          settings: {
+            ...settings,
+            moduleOverrides: {
+              ...settings.moduleOverrides,
+              analytics: false,
+              publishing: false,
+            },
+          },
+        },
+      }),
+    );
+    const held = await openWithSettingsHeld(page);
+    const sidebar = await openMainMenu(page);
+    await expectHeldPlaces(sidebar);
+
+    held.release();
+    await expect(pendingRows(sidebar)).toHaveCount(0);
+    await expect(pageLink(sidebar, 'Library')).toBeVisible();
+    await expect(pageLink(sidebar, 'Approvals')).toHaveCount(0);
+    await expect(pageLink(sidebar, 'Calendar')).toHaveCount(0);
+    await expect(pageLink(sidebar, 'Analytics')).toHaveCount(0);
+  });
+
+  test('the held places close when the settings cannot be read', async ({
+    authenticatedPage: page,
+  }) => {
+    await mockAnalyticsData(page);
+    for (const url of [BOOTSTRAP_URL, ORGANIZATION_SETTINGS_URL]) {
+      await page.route(url, (route) =>
+        route.fulfill({ json: { errors: [] }, status: 500 }),
+      );
+    }
+    const held = await openWithSettingsHeld(page);
+    const sidebar = await openMainMenu(page);
+    await expectHeldPlaces(sidebar);
+
+    held.release();
+    await expect(pendingRows(sidebar)).toHaveCount(0, { timeout: 30_000 });
+    await expect(pageLink(sidebar, 'Library')).toBeVisible();
+    await expect(pageLink(sidebar, 'Approvals')).toHaveCount(0);
+    await expect(pageLink(sidebar, 'Calendar')).toHaveCount(0);
   });
 
   test('the rail, top bar and sidebar shift by less than 0.01 during the load', async ({

@@ -1,4 +1,6 @@
 import { AgentStrategiesService } from '@api/collections/agent-strategies/services/agent-strategies.service';
+import { AgentStrategySpendService } from '@api/collections/agent-strategies/services/agent-strategy-spend.service';
+import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { WorkflowGenerationBillingService } from '@api/collections/credits/services/workflow-generation-billing.service';
 import { IngredientGenerationCancellationService } from '@api/collections/ingredients/services/ingredient-generation-cancellation.service';
 import type { WorkflowExecutionQueryDto } from '@api/collections/workflow-executions/dto/create-workflow-execution.dto';
@@ -10,12 +12,35 @@ import type {
   WorkflowExecutionDocument,
   WorkflowNodeResult,
 } from '@api/collections/workflow-executions/schemas/workflow-execution.schema';
-import { persistCreatedWorkflowExecutionWithAdmission } from '@api/collections/workflow-executions/services/persist-created-workflow-execution.util';
+import { cancelLiveExecution } from '@api/collections/workflow-executions/services/cancel-live-execution.util';
+import { cancelStartedGenerations } from '@api/collections/workflow-executions/services/cancel-started-generations.util';
+import {
+  assertKeyedRunNotDeleted,
+  persistCreatedWorkflowExecutionWithAdmission,
+  retryLostKeyedInsert,
+} from '@api/collections/workflow-executions/services/persist-created-workflow-execution.util';
 import { recordProactiveRunCompletion } from '@api/collections/workflow-executions/services/proactive-run-accounting';
+import {
+  claimReviewGate,
+  completeReviewGateClaim,
+  releaseReviewGateClaim,
+} from '@api/collections/workflow-executions/services/review-gate-claim.util';
+import { withRunBrandLimit } from '@api/collections/workflow-executions/services/run-brand-limit.util';
+import {
+  syncRunStrategySpend,
+  withInheritedSpendStrategy,
+} from '@api/collections/workflow-executions/services/run-spend-attribution.util';
+import { reopenStrategyRun } from '@api/collections/workflow-executions/services/strategy-run-retry.util';
 import { readWorkflowAccounting } from '@api/collections/workflow-executions/services/workflow-accounting';
+import { withChargedStepCredits } from '@api/collections/workflow-executions/services/workflow-charged-step-credits.util';
 import { captureMissingWorkflowCostEstimate } from '@api/collections/workflow-executions/services/workflow-cost-estimate';
 import { withLedgerCredits } from '@api/collections/workflow-executions/services/workflow-execution-charges.util';
 import { findWorkflowExecutionCompletionRow } from '@api/collections/workflow-executions/services/workflow-execution-completion-row.util';
+import {
+  claimEnqueue,
+  completableRunFilter,
+  releaseEnqueueClaim,
+} from '@api/collections/workflow-executions/services/workflow-execution-enqueue-claim.util';
 import { logWorkflowExecutionEtaComparison } from '@api/collections/workflow-executions/services/workflow-execution-eta-log.util';
 import {
   buildNodeResultProgressQuery,
@@ -28,6 +53,7 @@ import {
   suppressWorkflowOutcomeNotification,
 } from '@api/collections/workflow-executions/services/workflow-execution-outcome.util';
 import { resolveCustomerExecutionScope } from '@api/collections/workflow-executions/services/workflow-execution-query.util';
+import { forEachRunningExecution } from '@api/collections/workflow-executions/services/workflow-execution-running-scan.util';
 import {
   composeEtaMetadata,
   readOptionalNumber,
@@ -77,6 +103,7 @@ import { readRecordCopy } from '@genfeedai/utils/data/extract.util';
 import type { ExecutableNode } from '@genfeedai/workflows/engine';
 import type { AggregationOptions } from '@libs/interfaces/query.interface';
 import { LoggerService } from '@libs/logger/logger.service';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, Optional } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
@@ -110,6 +137,8 @@ type WorkflowExecutionCreateInput = CreateWorkflowExecutionDto & {
   etaConfidence?: string;
   etaCurrentPhase?: string;
   idempotencyKey?: string;
+  /** The caller queues this run next, and reports a failure to do so. */
+  isEnqueueing?: boolean;
   remainingDurationMs?: number;
   totalNodes?: number;
   workflowVersionId: string;
@@ -118,13 +147,13 @@ type WorkflowExecutionCreateInput = CreateWorkflowExecutionDto & {
 type WorkflowExecutionCompletionFields = {
   creditsUsed?: number;
   failedNodeId?: string | null;
+  isSchedulePause?: boolean;
+  isUnqueuedOnly?: boolean;
 };
 type WorkflowExecutionProgressUpdate = {
   eta?: WorkflowExecutionEtaUpdate;
   progress?: number;
 };
-
-const REVIEW_GATE_RESOLUTION_LEASE_MS = 5 * 60 * 1000;
 
 // Without the workflow's `id` the JSON:API serializer drops the relationship,
 // and the run loses its name.
@@ -163,11 +192,13 @@ export class WorkflowExecutionsService extends BaseService<
     private readonly workflowEventWebhookService: WorkflowEventWebhookService,
     private readonly activityRecorder: ActivityRecorderService,
     private readonly agentStrategiesService: AgentStrategiesService,
+    private readonly strategySpend: AgentStrategySpendService,
     @Optional()
     private readonly generationBilling?: WorkflowGenerationBillingService,
     @Optional() private readonly events?: EventEmitter2,
     @Optional()
     private readonly generationCancellation?: IngredientGenerationCancellationService,
+    private readonly credits?: CreditsUtilsService,
   ) {
     super(prisma, 'workflowExecution', logger);
   }
@@ -209,14 +240,15 @@ export class WorkflowExecutionsService extends BaseService<
     const execution = await this.findOne(params);
     if (!execution || typeof params.organizationId !== 'string')
       return execution;
+    const accounting = await readWorkflowAccounting(
+      this.prisma,
+      params.organizationId,
+      execution.id,
+    );
     return {
-      ...execution,
+      ...withChargedStepCredits(execution, accounting),
       isResumable: isWorkflowExecutionResumable(execution),
-      accounting: await readWorkflowAccounting(
-        this.prisma,
-        params.organizationId,
-        execution.id,
-      ),
+      accounting,
     };
   }
 
@@ -237,8 +269,8 @@ export class WorkflowExecutionsService extends BaseService<
           {
             ...findAllInput,
             include: {
-              ...(findAllInput.include ?? {}),
               nodeResults: true,
+              ...(findAllInput.include ?? {}),
             },
           },
           options,
@@ -341,39 +373,17 @@ export class WorkflowExecutionsService extends BaseService<
 
   /**
    * List executions currently paused at a review gate (a `pendingApproval`
-   * lives in the result metadata and the run is still RUNNING). Ordered oldest
-   * first so the timeout sweep sees the longest-waiting gates first. The
-   * RUNNING set is dominated by paused reviews (active runs are short-lived),
-   * so a bounded scan + in-memory metadata parse is both correct and cheap and
+   * lives in the result metadata and the run is still RUNNING), oldest first.
+   * Every running row is scanned and its metadata parsed in memory, which
    * avoids brittle nested-JSON path operators. Awaiting review is a sub-state
    * of RUNNING (`WORKFLOW_EXECUTION_SUB_STATE_PARENT` in contracts).
    */
   @HandleErrors('list pending review-gate executions', 'workflow-executions')
-  async findPendingReviewGateExecutions(
-    limit = 500,
-  ): Promise<PendingReviewGateExecution[]> {
-    const rows = (await this.prisma.workflowExecution.findMany({
-      orderBy: { createdAt: 'asc' },
-      select: {
-        id: true,
-        organizationId: true,
-        result: true,
-        workflowId: true,
-      },
-      take: limit,
-      where: {
-        isDeleted: false,
-        status: PrismaWorkflowExecutionStatus.RUNNING,
-      },
-    })) as Array<{
-      id: string;
-      organizationId: string;
-      workflowId: string;
-      result: unknown;
-    }>;
-
+  async findPendingReviewGateExecutions(): Promise<
+    PendingReviewGateExecution[]
+  > {
     const pending: PendingReviewGateExecution[] = [];
-    for (const row of rows) {
+    await forEachRunningExecution(this.prisma, (row) => {
       const result = readRecordCopy(row.result);
       const metadata =
         result.metadata && typeof result.metadata === 'object'
@@ -388,7 +398,7 @@ export class WorkflowExecutionsService extends BaseService<
       const nodeId = pendingApproval?.nodeId;
       const requestedAt = pendingApproval?.requestedAt;
       if (typeof nodeId !== 'string' || typeof requestedAt !== 'string') {
-        continue;
+        return;
       }
 
       pending.push({
@@ -406,7 +416,7 @@ export class WorkflowExecutionsService extends BaseService<
             : 24,
         workflowId: row.workflowId,
       });
-    }
+    });
 
     return pending;
   }
@@ -417,7 +427,16 @@ export class WorkflowExecutionsService extends BaseService<
     organizationId: string,
     dto: WorkflowExecutionCreateInput,
   ): Promise<WorkflowExecutionDocument> {
-    const metadata = withActionOriginMetadata(dto.metadata);
+    const metadata = await withInheritedSpendStrategy(
+      this.prisma,
+      organizationId,
+      await withRunBrandLimit(
+        this.prisma,
+        { organizationId, userId },
+        dto,
+        withActionOriginMetadata(dto.metadata),
+      ),
+    );
     const retention = parseWorkflowExecutionRetention(metadata);
     const executionResult = {
       inputValues: dto.inputValues ?? {},
@@ -457,39 +476,65 @@ export class WorkflowExecutionsService extends BaseService<
       workflowVersionId: dto.workflowVersionId,
     } satisfies Prisma.WorkflowExecutionUncheckedCreateInput;
 
-    if (!dto.admission) {
-      const result = dto.idempotencyKey
-        ? await this.prisma.workflowExecution.upsert({
-            create: data,
-            update: {},
-            where: {
-              organizationId_idempotencyKey: {
-                idempotencyKey: dto.idempotencyKey,
-                organizationId,
-              },
-            },
-          })
+    const { admission, idempotencyKey } = dto;
+    const result = admission
+      ? await persistCreatedWorkflowExecutionWithAdmission(this.prisma, {
+          admission: {
+            ...admission,
+            actorUserId: userId,
+            organizationId,
+            workflowId: dto.workflowId,
+            workflowVersionId: dto.workflowVersionId,
+          },
+          data,
+          idempotencyKey,
+          organizationId,
+        })
+      : idempotencyKey
+        ? await retryLostKeyedInsert(() =>
+            this.upsertByIdempotencyKey(
+              data,
+              { idempotencyKey },
+              organizationId,
+            ),
+          )
         : await this.prisma.workflowExecution.create({ data });
-      return this.normalizeDocument(result);
+    if (dto.isEnqueueing && idempotencyKey) {
+      await claimEnqueue(this.prisma, result.id, organizationId);
     }
 
-    const result = await persistCreatedWorkflowExecutionWithAdmission(
-      this.prisma,
-      {
-        admission: {
-          ...dto.admission,
-          actorUserId: userId,
-          organizationId,
-          workflowId: dto.workflowId,
-          workflowVersionId: dto.workflowVersionId,
-        },
-        data,
-        idempotencyKey: dto.idempotencyKey,
-        organizationId,
-      },
-    );
-
     return this.normalizeDocument(result);
+  }
+
+  /** Fails a run its caller could not queue, unless another submit did. */
+  async failUnqueuedExecution(
+    executionId: string,
+    organizationId: string,
+    error: string,
+  ): Promise<WorkflowExecutionDocument | null> {
+    await releaseEnqueueClaim(this.prisma, executionId, organizationId);
+    return this.completeExecution(executionId, organizationId, error, {
+      isUnqueuedOnly: true,
+    });
+  }
+
+  private async upsertByIdempotencyKey(
+    data: Prisma.WorkflowExecutionUncheckedCreateInput,
+    dto: { idempotencyKey: string },
+    organizationId: string,
+  ) {
+    const run = await this.prisma.workflowExecution.upsert({
+      create: data,
+      update: {},
+      where: {
+        organizationId_idempotencyKey: {
+          idempotencyKey: dto.idempotencyKey,
+          organizationId,
+        },
+      },
+    });
+    assertKeyedRunNotDeleted(run);
+    return run;
   }
 
   @HandleErrors('start execution', 'workflow-executions')
@@ -590,12 +635,7 @@ export class WorkflowExecutionsService extends BaseService<
           },
           where: scopedWhere(organizationId, {
             id: executionId,
-            status: {
-              in: [
-                PrismaWorkflowExecutionStatus.PENDING,
-                PrismaWorkflowExecutionStatus.RUNNING,
-              ],
-            },
+            ...completableRunFilter(completion?.isUnqueuedOnly),
           }),
         });
 
@@ -627,6 +667,7 @@ export class WorkflowExecutionsService extends BaseService<
                   failure,
                   error,
                   updatedExecution.result,
+                  completion?.isSchedulePause,
                 ),
               ),
             );
@@ -647,6 +688,7 @@ export class WorkflowExecutionsService extends BaseService<
     );
 
     const { commit, result } = terminalTransition;
+    await this.refreshStrategySpend(organizationId, result);
     if (commit) {
       await this.activityRecorder.afterCommit(commit);
     }
@@ -684,6 +726,13 @@ export class WorkflowExecutionsService extends BaseService<
     return document;
   }
 
+  private refreshStrategySpend(
+    organizationId: string,
+    run: { result?: unknown; strategyId?: string | null },
+  ): Promise<void> {
+    return syncRunStrategySpend(this.prisma, this.logger, organizationId, run);
+  }
+
   @HandleErrors('cancel execution', 'workflow-executions')
   async cancelExecution(
     executionId: string,
@@ -693,67 +742,35 @@ export class WorkflowExecutionsService extends BaseService<
       where: scopedWhere(organizationId, { id: executionId }),
     });
     if (!existing) return null;
-    const completedAt = new Date();
-    const purgeAt = resolveBackgroundRunPurgeAt(existing.retentionPolicy, {
-      completedAt,
-      isSuccess: false,
+    const transition = await cancelLiveExecution(this.prisma, this.credits, {
+      organizationId,
+      executionId,
+      retentionPolicy: existing.retentionPolicy,
     });
-    const transition = await this.prisma.workflowExecution.updateMany({
-      data: {
-        completedAt,
-        ...(purgeAt ? { purgeAt } : {}),
-        status: PrismaWorkflowExecutionStatus.CANCELLED,
-      },
-      where: {
-        id: executionId,
-        isDeleted: false,
-        organizationId,
-        status: {
-          in: [
-            PrismaWorkflowExecutionStatus.PENDING,
-            PrismaWorkflowExecutionStatus.RUNNING,
-          ],
-        },
-      },
-    });
-
-    if (transition.count !== 1) return this.normalizeDocument(existing);
+    if (!transition) {
+      // A concurrent Stop or completion may have changed the initial snapshot.
+      const current = await this.prisma.workflowExecution.findFirst({
+        where: scopedWhere(organizationId, { id: executionId }),
+      });
+      return this.normalizeDocument(current);
+    }
     emitWorkflowExecutionTerminal(this.events, this.logger, {
       executionId,
       organizationId,
       status: 'cancelled',
     });
+    await transition.publish?.();
     await this.generationBilling?.closeTerminal(executionId, organizationId);
-    await this.cancelStartedGenerations(existing, executionId, organizationId);
+    await cancelStartedGenerations(this.generationCancellation, this.logger, {
+      executionId,
+      organizationId,
+      userId: existing.userId,
+    });
+    await this.refreshStrategySpend(organizationId, existing);
     const updated = await this.prisma.workflowExecution.findFirst({
       where: scopedWhere(organizationId, { id: executionId }),
     });
     return this.normalizeDocument(updated);
-  }
-
-  /**
-   * A stopped run must not leave its generations running at the provider.
-   * Best effort: the run is already cancelled, so a failure here is logged and
-   * never fails the stop.
-   */
-  private async cancelStartedGenerations(
-    execution: { userId?: string | null },
-    executionId: string,
-    organizationId: string,
-  ): Promise<void> {
-    if (!this.generationCancellation) return;
-    try {
-      await this.generationCancellation.cancelProcessingForExecution({
-        executionId,
-        organizationId,
-        userId: execution.userId ?? undefined,
-      });
-    } catch (error: unknown) {
-      this.logger.warn('Stopping a run could not cancel its generations', {
-        error: (error as Error)?.message,
-        executionId,
-      });
-    }
   }
 
   @HandleErrors('update node result', 'workflow-executions')
@@ -769,9 +786,11 @@ export class WorkflowExecutionsService extends BaseService<
     eta?: WorkflowExecutionEtaUpdate,
   ): Promise<WorkflowExecutionProgressSnapshot | null> {
     // sql-risk-audit: ignore raw-sql-review -- Primary-key-scoped child-row upsert plus scalar progress update; payload is one node, not the execution result blob.
-    const [updatedExecution] = await this.prisma.$queryRaw<
-      WorkflowExecutionProgressRow[]
-    >(buildNodeResultProgressQuery(executionId, nodeResult, totalNodes, eta));
+    const [updatedExecution] = await runHandledRawSql('checked-records', () =>
+      this.prisma.$queryRaw<WorkflowExecutionProgressRow[]>(
+        buildNodeResultProgressQuery(executionId, nodeResult, totalNodes, eta),
+      ),
+    );
 
     return toWorkflowExecutionProgressSnapshot(updatedExecution);
   }
@@ -812,27 +831,7 @@ export class WorkflowExecutionsService extends BaseService<
     nodeId: string,
     claimToken: string,
   ): Promise<boolean> {
-    const nowMs = Date.now();
-    const expiresAtMs = nowMs + REVIEW_GATE_RESOLUTION_LEASE_MS;
-    const resolutionClaim = JSON.stringify({ claimToken, expiresAtMs });
-    const claimed = await this.prisma.$executeRaw`
-      UPDATE workflow_executions
-      SET result = jsonb_set(
-        result,
-        '{metadata,pendingApproval,resolutionClaim}',
-        ${resolutionClaim}::jsonb,
-        true
-      )
-      WHERE id = ${executionId}
-        AND status = 'RUNNING'::"WorkflowExecutionStatus"
-        AND "completedAt" IS NULL
-        AND result -> 'metadata' -> 'pendingApproval' ->> 'nodeId' = ${nodeId}
-        AND COALESCE(
-          (result -> 'metadata' -> 'pendingApproval' -> 'resolutionClaim' ->> 'expiresAtMs')::bigint,
-          0
-        ) <= ${nowMs}
-    `;
-    return claimed === 1;
+    return claimReviewGate(this.prisma, executionId, nodeId, claimToken);
   }
 
   @HandleErrors('complete pending review gate claim', 'workflow-executions')
@@ -841,14 +840,12 @@ export class WorkflowExecutionsService extends BaseService<
     nodeId: string,
     claimToken: string,
   ): Promise<boolean> {
-    const completed = await this.prisma.$executeRaw`
-      UPDATE workflow_executions
-      SET result = jsonb_set(result, '{metadata,pendingApproval}', 'null'::jsonb)
-      WHERE id = ${executionId}
-        AND result -> 'metadata' -> 'pendingApproval' ->> 'nodeId' = ${nodeId}
-        AND result -> 'metadata' -> 'pendingApproval' -> 'resolutionClaim' ->> 'claimToken' = ${claimToken}
-    `;
-    return completed === 1;
+    return completeReviewGateClaim(
+      this.prisma,
+      executionId,
+      nodeId,
+      claimToken,
+    );
   }
 
   @HandleErrors('release pending review gate claim', 'workflow-executions')
@@ -857,19 +854,7 @@ export class WorkflowExecutionsService extends BaseService<
     nodeId: string,
     claimToken: string,
   ): Promise<boolean> {
-    const released = await this.prisma.$executeRaw`
-      UPDATE workflow_executions
-      SET result = jsonb_set(
-        result,
-        '{metadata,pendingApproval}',
-        (result -> 'metadata' -> 'pendingApproval') - 'resolutionClaim',
-        true
-      )
-      WHERE id = ${executionId}
-        AND result -> 'metadata' -> 'pendingApproval' ->> 'nodeId' = ${nodeId}
-        AND result -> 'metadata' -> 'pendingApproval' -> 'resolutionClaim' ->> 'claimToken' = ${claimToken}
-    `;
-    return released === 1;
+    return releaseReviewGateClaim(this.prisma, executionId, nodeId, claimToken);
   }
 
   @HandleErrors('update execution metadata', 'workflow-executions')
@@ -880,9 +865,9 @@ export class WorkflowExecutionsService extends BaseService<
     const metadataUpdatesJson = JSON.stringify(metadataUpdates);
 
     // sql-risk-audit: ignore raw-sql-review -- Primary-key-scoped metadata merge; returns only id/progress so status writes do not ship the result blob.
-    const [updatedExecution] = await this.prisma.$queryRaw<
-      WorkflowExecutionProgressRow[]
-    >`
+    const [updatedExecution] = await runHandledRawSql(
+      'checked-records',
+      () => this.prisma.$queryRaw<WorkflowExecutionProgressRow[]>`
       UPDATE workflow_executions AS execution
       SET
         result = jsonb_set(
@@ -904,7 +889,8 @@ export class WorkflowExecutionsService extends BaseService<
         "updatedAt" = NOW()
       WHERE execution.id = ${executionId}
       RETURNING execution.id, execution.progress
-    `;
+    `,
+    );
 
     if (!updatedExecution) {
       return null;
@@ -949,34 +935,51 @@ export class WorkflowExecutionsService extends BaseService<
   async buildCustomerListWhere(
     organizationId: string,
     query: WorkflowExecutionQueryDto,
+    viewerId: string,
   ) {
     const scope = await resolveCustomerExecutionScope(
       this.prisma,
       organizationId,
-      query,
+      { ...query, viewerId },
     );
     return scope.where;
+  }
+
+  /** Reopens a failed run of an agent strategy if its credit limits allow it. */
+  reopenStrategyRun(organizationId: string, runId: string): Promise<boolean> {
+    return reopenStrategyRun(
+      this.prisma,
+      this.strategySpend,
+      organizationId,
+      runId,
+    );
   }
 
   async getCustomerSummary(
     organizationId: string,
     query: WorkflowExecutionQueryDto,
+    viewerId: string,
     dayStart: Date,
     dayEnd: Date,
   ) {
     return readWorkflowExecutionSummary(
       this.prisma,
       organizationId,
-      await resolveCustomerExecutionScope(this.prisma, organizationId, query),
+      await resolveCustomerExecutionScope(this.prisma, organizationId, {
+        ...query,
+        viewerId,
+      }),
       dayStart,
       dayEnd,
     );
   }
 
-  /**
-   * A page of customer activity. Each run reports what the ledger charged for
-   * it: the stored `creditsUsed` misses charges settled by a provider callback.
-   */
+  /** The runs, each with what the ledger charged for it and for its steps. */
+  withCharges(organizationId: string, runs: WorkflowExecutionDocument[]) {
+    return withLedgerCredits(this.prisma, organizationId, runs);
+  }
+
+  /** A page of customer activity, with charges. */
   async findCustomerPage(
     organizationId: string,
     input: unknown,
@@ -985,7 +988,7 @@ export class WorkflowExecutionsService extends BaseService<
     const page = await this.findAll(input, options);
     return {
       ...page,
-      docs: await withLedgerCredits(this.prisma, organizationId, page.docs),
+      docs: await this.withCharges(organizationId, page.docs),
     };
   }
 

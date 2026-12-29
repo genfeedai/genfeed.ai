@@ -42,7 +42,10 @@ export function getEmptyLinkedIssueSummary(): WorkspaceTaskLinkedIssueSummary {
   };
 }
 
-export function getWorkspaceLinkedOutputTitle(output: Ingredient): string {
+export function getWorkspaceLinkedOutputTitle(
+  output: Ingredient,
+  untitledLabel: string,
+): string {
   const metadataLabel = output.metadataLabel?.trim();
   if (metadataLabel) {
     return metadataLabel;
@@ -58,7 +61,7 @@ export function getWorkspaceLinkedOutputTitle(output: Ingredient): string {
     return promptText;
   }
 
-  return output.id;
+  return untitledLabel;
 }
 
 export function getWorkspaceLinkedOutputDescription(

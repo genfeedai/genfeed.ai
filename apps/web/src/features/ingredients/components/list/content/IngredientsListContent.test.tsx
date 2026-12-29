@@ -85,11 +85,6 @@ vi.mock('@hooks/ui/use-storyboard-entry/use-storyboard-entry', () => ({
   }),
 }));
 
-vi.mock('next-intl', async () => {
-  const { translateFromCatalog } = await import('@ui/tests/next-intl.stub');
-  return { useTranslations: translateFromCatalog };
-});
-
 vi.mock('@genfeedai/contexts/ui/asset-selection.context', () => ({
   useAssetSelection: () => ({
     lightboxRequestCount: assetSelection.lightboxRequestCount,
@@ -110,9 +105,16 @@ vi.mock('next/image', () => ({
 }));
 
 vi.mock('next-intl', async () => {
-  const { translateFromCatalog } = await import('@ui/tests/next-intl.stub');
+  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
+  // Not English, so hard-coded English text cannot pass for a translation.
+  const translateAssetLabel = (key: string) => `ui.assetLabel.${key}`;
 
-  return { useTranslations: translateFromCatalog };
+  return {
+    useTranslations: (namespace: string) =>
+      namespace === 'ui.assetLabel'
+        ? translateAssetLabel
+        : translateFromCatalog(namespace),
+  };
 });
 
 vi.mock('@/components/ingredients/IngredientReviewActions', () => ({
@@ -167,6 +169,7 @@ vi.mock(
   () => ({
     default: ({
       emptyActions,
+      emptyLabel,
       isOriginBadgeHidden,
       items,
       onClickIngredient,
@@ -175,6 +178,7 @@ vi.mock(
       onReviewUpdated,
     }: {
       emptyActions?: ReactNode;
+      emptyLabel?: string;
       isOriginBadgeHidden?: boolean;
       items: IIngredient[];
       onClickIngredient: (ingredient: IIngredient) => void;
@@ -184,7 +188,10 @@ vi.mock(
     }) => (
       <>
         {items.length === 0 ? (
-          <div data-testid="media-grid-empty">{emptyActions}</div>
+          <div data-testid="media-grid-empty">
+            {emptyLabel}
+            {emptyActions}
+          </div>
         ) : null}
         <button
           data-item-ids={items.map((item) => item.id).join(',')}
@@ -488,7 +495,7 @@ describe('IngredientsListContent', () => {
     };
     const { unmount } = renderContent({
       ...gridProps,
-      isOriginBadgeHidden: true,
+      isImportedOnly: true,
     });
 
     expect(screen.getByTestId('media-grid-item')).toHaveAttribute(
@@ -611,6 +618,65 @@ describe('IngredientsListContent', () => {
 
       await user.click(screen.getByRole('button', { name: 'Turn sound off' }));
       expect(video?.muted).toBe(true);
+    });
+
+    describe('without a mouse', () => {
+      const openWithSound = {
+        name: 'Open A red apple on a table to play it with sound',
+      };
+
+      beforeEach(() => {
+        setSelectedAsset.mockClear();
+        revealSidebar.mockClear();
+        renderContent({
+          filteredIngredients: [videoIngredient],
+          singularType: IngredientCategory.INGREDIENT,
+          type: 'ingredients',
+        });
+      });
+
+      it('reaches the thumbnail with Tab and opens the inspector with Enter', async () => {
+        const user = userEvent.setup();
+        const thumbnail = screen.getByRole('button', openWithSound);
+        for (let step = 0; step < 20 && !thumbnail.matches(':focus'); step++) {
+          await user.tab();
+        }
+        expect(thumbnail).toHaveFocus();
+
+        await user.keyboard('{Enter}');
+
+        expect(setSelectedAsset).toHaveBeenCalledExactlyOnceWith(
+          videoIngredient,
+        );
+        expect(revealSidebar).toHaveBeenCalledTimes(1);
+      });
+
+      it('opens the inspector once when a finger taps the thumbnail', async () => {
+        const user = userEvent.setup();
+
+        await user.pointer({
+          keys: '[TouchA]',
+          target: screen.getByRole('button', openWithSound),
+        });
+
+        expect(setSelectedAsset).toHaveBeenCalledExactlyOnceWith(
+          videoIngredient,
+        );
+      });
+
+      it('opens no card on focus, whose sound button Tab could never reach', async () => {
+        vi.useFakeTimers();
+        try {
+          act(() => screen.getByRole('button', openWithSound).focus());
+          await act(() => vi.advanceTimersByTimeAsync(500));
+        } finally {
+          vi.useRealTimers();
+        }
+
+        expect(
+          screen.queryByTestId('ingredient-video-hover-preview'),
+        ).not.toBeInTheDocument();
+      });
     });
 
     it('offers no preview for a video that is still generating or an image', () => {
@@ -750,6 +816,33 @@ describe('IngredientsListContent', () => {
     expect(
       screen.getByRole('link', { name: 'Open Playground' }),
     ).toBeInTheDocument();
+  });
+
+  it('talks about imports, not generation, when nothing was imported', () => {
+    renderContent({
+      filteredIngredients: [],
+      isImportedOnly: true,
+      singularType: IngredientCategory.INGREDIENT,
+      type: 'ingredients',
+      viewMode: 'grid',
+    });
+
+    expect(screen.getByTestId('media-grid-empty')).toHaveTextContent(
+      'No imports yet',
+    );
+    expect(screen.queryByRole('link', { name: 'Open Playground' })).toBeNull();
+  });
+
+  it('says Trash is empty instead of offering to generate there', () => {
+    renderContent({
+      filteredIngredients: [],
+      isTrash: true,
+      singularType: IngredientCategory.INGREDIENT,
+      type: 'ingredients',
+    });
+
+    expect(screen.getByText('Trash is empty')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Open Playground' })).toBeNull();
   });
 
   it('does not send an organization without the Playground there', () => {
@@ -1134,6 +1227,18 @@ describe('IngredientsListContent inspector handoff', () => {
     expect(
       screen.queryByRole('link', { name: 'Avatar Source' }),
     ).not.toBeInTheDocument();
+  });
+
+  it("names an unnamed row in the reader's language", () => {
+    renderContent({
+      filteredIngredients: [
+        { ...baseIngredient, metadata: undefined, metadataLabel: undefined },
+      ],
+      scope: PageScope.BRAND,
+      viewMode: 'list',
+    });
+
+    expect(screen.getByText('ui.assetLabel.untitled')).toBeInTheDocument();
   });
 
   it('selects a clicked brand asset instead of opening the lightbox', () => {

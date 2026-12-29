@@ -40,6 +40,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import type { StoryboardLongFormBoardProps } from '@/features/studio/props/storyboard.props';
 import { formatStoryboardTimecode } from '@/features/studio/storyboard/utils/storyboard-runtime';
+import { useUsageCostText } from '@/hooks/data/billing/use-usage-cost-text/use-usage-cost-text';
 
 interface TrackProgress {
   total: number;
@@ -88,6 +89,7 @@ export default function StoryboardLongFormBoard({
     CONTENT_LANGUAGES[1],
   );
   const { openConfirm } = useConfirmModal();
+  const costText = useUsageCostText();
   const { href } = useOrgUrl();
   const router = useRouter();
   const cutaways = segments.flatMap((segment) => segment.cutaways);
@@ -123,20 +125,26 @@ export default function StoryboardLongFormBoard({
   });
   const estimate = estimateQuery.isError ? undefined : estimateQuery.data;
 
-  function price(quote: StoryboardStillQuote | StoryboardARollQuote) {
-    return quote.billingMode === 'byok'
-      ? translate('priceByok')
-      : translate('priceCredits', { credits: quote.total });
+  /** Adds who pays, or a warning when the job is unusually large. */
+  function withCost(
+    message: string,
+    quote: StoryboardStillQuote | StoryboardARollQuote,
+  ) {
+    const cost =
+      quote.billingMode === 'byok'
+        ? translate('priceByok')
+        : costText(quote.total);
+    return cost ? `${message} ${cost}` : message;
   }
   function drawCutaways() {
     if (!actions) return;
     onPerform(async (revision) => {
       const quote = await actions.quoteCutaways(revision);
       NotificationsService.getInstance().info(
-        translate('cutawayQuote', {
-          count: quote.items.length,
-          price: price(quote),
-        }),
+        withCost(
+          translate('cutawayQuote', { count: quote.items.length }),
+          quote,
+        ),
       );
       await actions.generateCutaways(quote);
     });
@@ -146,10 +154,10 @@ export default function StoryboardLongFormBoard({
     onPerform(async () => {
       const quote = await actions.quotePresenter('animatic');
       NotificationsService.getInstance().info(
-        translate('animaticQuote', {
-          count: quote.items.length,
-          price: price(quote),
-        }),
+        withCost(
+          translate('animaticQuote', { count: quote.items.length }),
+          quote,
+        ),
       );
       await actions.renderPresenter('animatic', quote);
     });
@@ -164,11 +172,13 @@ export default function StoryboardLongFormBoard({
       openConfirm({
         isOpen: true,
         label: translate('presenterConfirmTitle'),
-        message: translate('presenterConfirmMessage', {
-          count: quote.items.length,
-          duration: formatStoryboardTimecode(seconds),
-          price: price(quote),
-        }),
+        message: withCost(
+          translate('presenterConfirmMessage', {
+            count: quote.items.length,
+            duration: formatStoryboardTimecode(seconds),
+          }),
+          quote,
+        ),
         confirmLabel: translate('presenterConfirm'),
         onConfirm: () =>
           onPerform(() => actions.renderPresenter('aRoll', quote)),
@@ -215,12 +225,17 @@ export default function StoryboardLongFormBoard({
         </h2>
         {estimate ? (
           <p className="text-sm text-muted-foreground">
-            {estimate.billingMode === 'byok'
-              ? translate('estimateByok')
-              : translate('estimateCredits', {
-                  credits: estimate.totalCredits,
-                })}
-            {estimate.presenter.problem ? ` ${estimate.presenter.problem}` : ''}
+            {[
+              estimate.billingMode === 'byok'
+                ? translate('estimateByok')
+                : translate('estimateCredits'),
+              estimate.billingMode === 'byok'
+                ? null
+                : costText(estimate.totalCredits),
+              estimate.presenter.problem,
+            ]
+              .filter(Boolean)
+              .join(' ')}
           </p>
         ) : null}
         <div className="grid gap-3 sm:grid-cols-3">

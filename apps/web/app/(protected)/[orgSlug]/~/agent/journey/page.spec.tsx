@@ -67,7 +67,7 @@ describe('ChatJourneyPage', () => {
     expect(refreshMock).toHaveBeenCalledTimes(1);
     expect(
       screen.getByRole('heading', { level: 1, name: 'Activation Journey' }),
-    ).toHaveClass('sr-only');
+    ).not.toHaveClass('sr-only');
     expect(
       screen.queryByText(
         'Complete guided missions and unlock more credits as you go',
@@ -104,7 +104,7 @@ describe('ChatJourneyPage', () => {
 
     expect(
       screen.getByRole('heading', { level: 1, name: 'Activation Journey' }),
-    ).toHaveClass('sr-only');
+    ).not.toHaveClass('sr-only');
     expect(screen.getByText('Available to unlock')).toBeInTheDocument();
     expect(screen.getByText('Journey unlocked')).toBeInTheDocument();
     expect(

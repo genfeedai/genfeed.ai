@@ -34,7 +34,7 @@ import { buildFolderTree, getFolderAncestorIds } from './folder-tree.util';
 const FOLDER_DEPTH_INDENT = 14;
 
 const FOLDER_ROW_CLASS_NAME =
-  'group flex h-8 w-full min-w-0 flex-1 !rounded !border-transparent !px-2.5 !py-1.5 text-left text-foreground/80 hover:!bg-foreground/5 hover:text-foreground';
+  'group flex h-8 w-full min-w-0 flex-1 !rounded !border-0 !px-2.5 !py-1.5 text-left text-foreground/80 hover:!bg-foreground/5 hover:text-foreground';
 
 function FoldersSidebar({
   folders,
@@ -106,9 +106,8 @@ function FoldersSidebar({
   };
 
   const renderFolderRow = (folder: IFolder | null, hasDisclosure = false) => {
-    const isSelected = folder
-      ? selectedFolderId === folder.id
-      : !selectedFolderId;
+    // The page rows above the tree show where you are when no folder is open.
+    const isSelected = Boolean(folder) && selectedFolderId === folder?.id;
 
     return (
       <DropZoneFolder
@@ -283,7 +282,6 @@ function FoldersSidebar({
                 <Button
                   isDisabled={isRenaming}
                   onClick={() => setRenameTarget(null)}
-                  textTransform="none"
                   variant={ButtonVariant.GHOST}
                   withWrapper={false}
                 >
@@ -292,7 +290,6 @@ function FoldersSidebar({
                 <Button
                   isDisabled={!canSaveRename}
                   isLoading={isRenaming}
-                  textTransform="none"
                   type="submit"
                   withWrapper={false}
                 >
@@ -324,7 +321,6 @@ function FoldersSidebar({
           variant={ButtonVariant.SECONDARY}
           className="w-full justify-center"
           onClick={onCreateFolder}
-          textTransform="none"
           withWrapper={false}
         >
           <Plus className="size-4 shrink-0" aria-hidden />

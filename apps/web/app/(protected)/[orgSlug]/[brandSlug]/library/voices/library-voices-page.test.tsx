@@ -18,12 +18,16 @@ const mockFilters = {
   type: '',
 };
 const mockQuery = {
+  brand: undefined as string | undefined,
+  sort: undefined as string | undefined,
   provider: undefined as string | undefined,
   search: undefined as string | undefined,
   status: undefined as string | string[] | undefined,
 };
 const serviceMocks = vi.hoisted(() => ({
   deleteClonedVoice: vi.fn(),
+  canManageOrganization: vi.fn(() => true),
+  shareImportedVoice: vi.fn(),
   unlinkImportedVoice: vi.fn(),
   loggerError: vi.fn(),
   notificationError: vi.fn(),
@@ -43,8 +47,9 @@ const mockRouterReplace = vi.fn();
 const mockSearchParamsGet = vi.fn((_key: string): string | null => null);
 const mockSearchParamsToString = vi.fn(() => '');
 
-vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
-  useConnectorsModalHref: () => (section: string) => `?connectors=${section}`,
+vi.mock('@genfeedai/hooks/navigation/use-settings-href', () => ({
+  useSettingsModalHref: () => (pageId: string) =>
+    `?settings=${encodeURIComponent(pageId)}`,
 }));
 
 vi.mock('next-intl', async () => {
@@ -134,9 +139,14 @@ vi.mock('@services/ingredients/voice-clone.service', () => ({
 vi.mock('@services/ingredients/voices.service', () => ({
   VoicesService: {
     getInstance: () => ({
+      shareImportedVoice: serviceMocks.shareImportedVoice,
       unlinkImportedVoice: serviceMocks.unlinkImportedVoice,
     }),
   },
+}));
+
+vi.mock('@/features/settings/access/use-can-manage-organization', () => ({
+  useCanManageOrganization: () => serviceMocks.canManageOrganization(),
 }));
 
 vi.mock('./elevenlabs-account-voices-dialog', () => ({
@@ -198,9 +208,9 @@ vi.mock('@ui/primitives/badge', () => ({
 }));
 
 vi.mock('@ui/navigation/pagination/auto-pagination/AutoPagination', () => ({
-  default: ({ totals }: AutoPaginationProps) => (
+  default: ({ totalLabel, totals }: AutoPaginationProps) => (
     <div data-testid="auto-pagination">
-      {totals?.totalDocs} voices / {totals?.totalPages} pages
+      {totals?.totalDocs} {totalLabel} / {totals?.totalPages} pages
     </div>
   ),
 }));
@@ -256,7 +266,6 @@ function createVoice(overrides: Partial<Voice> = {}): Voice {
 }
 
 vi.mock('@/components/shell/use-available-rail-apps', () => ({
-  useHasAppsBeyondDashboard: () => true,
   useIsAppAvailable: () => true,
   useIsHrefAvailable: () => () => true,
 }));
@@ -264,11 +273,14 @@ vi.mock('@/components/shell/use-available-rail-apps', () => ({
 describe('LibraryVoicesPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    serviceMocks.canManageOrganization.mockReturnValue(true);
     mockFilters.provider = '';
     mockFilters.search = '';
     mockFilters.sort = '';
     mockFilters.status = [];
     mockFilters.type = '';
+    mockQuery.brand = undefined;
+    mockQuery.sort = undefined;
     mockQuery.provider = undefined;
     mockQuery.search = undefined;
     mockQuery.status = undefined;
@@ -316,7 +328,12 @@ describe('LibraryVoicesPage', () => {
       voices: [],
     });
 
+    mockQuery.brand = 'brand-2';
+    mockQuery.sort = 'createdAt: 1';
     render(<LibraryVoicesPage scope={PageScope.ORGANIZATION} />);
+    expect(mockUseVoiceCatalog).toHaveBeenLastCalledWith(
+      expect.objectContaining({ brandId: 'brand-2', sort: 'createdAt: 1' }),
+    );
 
     expect(screen.getByTestId('ingredients-layout')).toHaveAttribute(
       'data-scope',
@@ -335,7 +352,8 @@ describe('LibraryVoicesPage', () => {
     render(<LibraryVoicesPage />);
 
     expect(screen.getByTestId('voice-catalog-list')).toBeInTheDocument();
-    expect(screen.getByText('1 voice on this page')).toBeInTheDocument();
+    // The header already counts the voices.
+    expect(screen.queryByText('1 voice on this page')).not.toBeInTheDocument();
     expect(screen.getAllByText('Rachel').length).toBeGreaterThan(0);
   });
 
@@ -392,7 +410,7 @@ describe('LibraryVoicesPage', () => {
     mockFilters.status = ['generated'];
     mockFilters.type = 'voices';
     mockSearchParamsToString.mockReturnValue(
-      'provider=elevenlabs&search=rachel&sort=recent&status=generated&type=voices&page=3&keep=1',
+      'brand=brand-1&provider=elevenlabs&search=rachel&sort=recent&status=generated&type=voices&page=3&keep=1',
     );
     mockUseVoiceCatalog.mockReturnValue({
       pageTotals: EMPTY_PAGE_TOTALS,
@@ -441,6 +459,14 @@ describe('LibraryVoicesPage', () => {
     expect(refresh).toHaveBeenCalled();
   });
 
+  it('ignores a manually supplied organization facet on a brand page', () => {
+    mockQuery.brand = 'other-brand';
+    mockQuery.sort = 'createdAt: -1';
+    render(<LibraryVoicesPage scope={PageScope.BRAND} />);
+    expect(mockUseVoiceCatalog).toHaveBeenLastCalledWith(
+      expect.objectContaining({ brandId: undefined, sort: 'createdAt: -1' }),
+    );
+  });
   it('maps route query filters to the voice catalog request and registers refresh', async () => {
     const refresh = vi.fn().mockRejectedValueOnce(new Error('refresh failed'));
     mockQuery.provider = 'elevenlabs';
@@ -738,6 +764,73 @@ describe('LibraryVoicesPage', () => {
     expect(serviceMocks.deleteClonedVoice).not.toHaveBeenCalled();
   });
 
+  describe('sharing an imported voice', () => {
+    const refresh = vi.fn().mockResolvedValue(undefined);
+    const renderVoice = (overrides: Partial<Voice>) => {
+      mockUseVoiceCatalog.mockReturnValue({
+        pageTotals: EMPTY_PAGE_TOTALS,
+        isLoading: false,
+        refresh,
+        voices: [createVoice({ voiceSource: 'imported', ...overrides })],
+      });
+      render(<LibraryVoicesPage />);
+    };
+    const shareButton = () =>
+      screen.queryByRole('button', { name: 'Share with every brand' });
+
+    it('shares it and reads the list again', async () => {
+      serviceMocks.shareImportedVoice.mockResolvedValue({});
+      renderVoice({ brandId: 'brand-123' });
+
+      fireEvent.click(shareButton() as HTMLElement);
+
+      await waitFor(() =>
+        expect(serviceMocks.notificationSuccess).toHaveBeenCalledWith(
+          'Rachel is now available to every brand.',
+        ),
+      );
+      expect(serviceMocks.shareImportedVoice).toHaveBeenCalledWith('voice-1');
+      await waitFor(() => expect(refresh).toHaveBeenCalled());
+    });
+
+    it('says so when it fails', async () => {
+      serviceMocks.shareImportedVoice.mockRejectedValue(new Error('down'));
+      renderVoice({ brandId: 'brand-123' });
+
+      fireEvent.click(shareButton() as HTMLElement);
+
+      await waitFor(() =>
+        expect(serviceMocks.notificationError).toHaveBeenCalledWith(
+          'This voice could not be shared.',
+        ),
+      );
+    });
+
+    it('marks a shared voice, which only an owner or admin can delete', () => {
+      serviceMocks.canManageOrganization.mockReturnValue(false);
+      renderVoice({ brandId: undefined });
+
+      expect(screen.getByText('All brands')).toBeInTheDocument();
+      expect(shareButton()).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: 'Delete Rachel' }),
+      ).toBeNull();
+    });
+
+    it.each([
+      ['a member', false, 'imported' as const],
+      ['a voice that was not imported', true, 'cloned' as const],
+    ])('is not offered for %s', (_case, canManage, voiceSource) => {
+      serviceMocks.canManageOrganization.mockReturnValue(canManage);
+      renderVoice({ brandId: 'brand-123', voiceSource });
+
+      expect(shareButton()).toBeNull();
+      expect(
+        screen.getByRole('button', { name: 'Delete Rachel' }),
+      ).toBeInTheDocument();
+    });
+  });
+
   it('opens the ElevenLabs account import with the Integrations link', () => {
     mockUseVoiceCatalog.mockReturnValue({
       pageTotals: EMPTY_PAGE_TOTALS,
@@ -757,7 +850,7 @@ describe('LibraryVoicesPage', () => {
 
     expect(screen.getByTestId('account-voices-dialog')).toHaveAttribute(
       'data-connect-href',
-      '?connectors=providers',
+      '?settings=organization%2Fintegrations',
     );
   });
   it('renders the server total rather than the number of voices on this page', () => {
@@ -771,6 +864,21 @@ describe('LibraryVoicesPage', () => {
     render(<LibraryVoicesPage />);
     expect(screen.getByTestId('auto-pagination')).toHaveTextContent(
       '61 voices / 5 pages',
+    );
+  });
+
+  it('counts a single voice in the singular', () => {
+    mockUseVoiceCatalog.mockReturnValue({
+      voices: [],
+      error: null,
+      isLoading: false,
+      refresh: vi.fn(),
+      pageTotals: { totalDocs: 1, totalPages: 1 },
+    });
+    render(<LibraryVoicesPage />);
+
+    expect(screen.getByTestId('auto-pagination')).toHaveTextContent(
+      '1 voice / 1 pages',
     );
   });
 });

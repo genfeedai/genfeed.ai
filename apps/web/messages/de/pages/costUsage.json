@@ -1,6 +1,6 @@
 {
   "actions": {
-    "exportCsv": "Credits exportieren",
+    "exportCsv": "Exportieren",
     "refresh": "Aktualisieren"
   },
   "errors": {
@@ -14,9 +14,6 @@
     "lastDays": "Letzte {days} Tage"
   },
   "metrics": {
-    "creditsUsed": {
-      "label": "Verbrauchte Credits"
-    },
     "generations": {
       "label": "Generierungen"
     },
@@ -25,13 +22,11 @@
     }
   },
   "notifications": {
-    "exported": "Credit-Bericht exportiert"
+    "exported": "Bericht exportiert"
   },
-  "title": "Nutzung",
-  "tabs": {
+  "titles": {
     "overview": "Übersicht",
-    "generations": "Generierungen",
-    "workflows": "Workflows"
+    "generations": "Generierungen"
   },
   "notRecorded": "Nicht erfasst",
   "entryTypes": {
@@ -40,7 +35,7 @@
     "credit": "Credit-Abbuchung"
   },
   "charts": {
-    "creditsUsed": "Täglicher Credit-Verbrauch (GEN)",
+    "usageShare": "Tägliche Nutzung (% dieses Zeitraums)",
     "generationCount": "Generierungen pro Tag",
     "loading": "Diagramm wird geladen…"
   },
@@ -55,18 +50,35 @@
       "generations": "Generierungen",
       "model": "Modell",
       "type": "Typ",
-      "when": "Wann"
+      "when": "Wann",
+      "usageShare": "Anteil der Nutzung"
     },
     "ledger": {
       "label": "Generierungsverlauf",
-      "entries": "Einträge",
       "creditNotice": "Credit-Abbuchungen werden separat erfasst. „Nicht erfasst“ bedeutet, dass eine Generierung keinen verknüpften Credit-Betrag hat. Exporte enthalten bis zu 10.000 Einträge."
     }
   },
-  "workflowAccounting": {
-    "execution": "Ausführung",
-    "title": "Workflow-Nutzung",
-    "empty": "Keine Workflows in diesem Zeitraum",
-    "limit": "Die letzten 100 Workflows in diesem Zeitraum. Diese Summen sind eine eigene Sicht auf die Nutzung; addieren Sie sie nicht zu den Generierungssummen."
+  "runs": {
+    "title": "Workflow-Ausführungen",
+    "empty": "Keine Ausführungen in diesem Zeitraum",
+    "unavailableWorkflow": "Workflow nicht verfügbar",
+    "noBrand": "Keine Marke",
+    "creditsPending": "Noch nicht endgültig",
+    "creditsSoFar": "{amount} bisher",
+    "headers": {
+      "workflow": "Workflow",
+      "startedBy": "Gestartet von",
+      "status": "Status",
+      "credits": "Credits"
+    },
+    "startedBy": {
+      "agent": "Agent",
+      "api": "API",
+      "event": "Ereignis",
+      "member": "Teammitglied",
+      "schedule": "Zeitplan",
+      "system": "Genfeed"
+    },
+    "notice": "Automatische Hintergrundausführungen ohne Kosten werden nicht aufgeführt. „Bisher“ bedeutet, dass noch weitere Credits berechnet werden können oder ein Teil der Aufzeichnung fehlt. „Nicht erfasst“ bedeutet, dass es keine Credit-Aufzeichnung zur Ausführung gibt. Exporte enthalten die neuesten 5.000 Ausführungen im Zeitraum."
   }
 }

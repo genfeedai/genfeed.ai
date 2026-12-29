@@ -15,11 +15,9 @@ import {
 import { APP_ROUTES, ITEMS_PER_PAGE } from '@genfeedai/contracts/constants';
 import type {
   IAccountAnalytics,
-  IAccountAnalyticsIdentity,
   IAccountAnalyticsList,
   IFleetEvaluationPolicy,
 } from '@genfeedai/contracts/interfaces';
-import type { BrandDetailSocialConnection } from '@genfeedai/props/pages/brand-detail.props';
 import type { FilterMenuFacet } from '@genfeedai/props/ui/forms/filter-menu.props';
 import { formatCompactNumberIntl } from '@helpers/formatting/format/format.helper';
 import { getDateRangeWithDefaults } from '@helpers/utils/date-range.util';
@@ -35,6 +33,7 @@ import { logger } from '@services/core/logger.service';
 import { AnalyticsMetricLabel } from '@ui/analytics/metric-definition/AnalyticsMetricInfo';
 import SearchField from '@ui/content/search-field/SearchField';
 import Table from '@ui/display/table/Table';
+import SecondaryAction from '@ui/layout/secondary-action/SecondaryAction';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import Pagination from '@ui/navigation/pagination/Pagination';
 import { Badge } from '@ui/primitives/badge';
@@ -43,6 +42,7 @@ import { Button } from '@ui/primitives/button';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { toAccountConnection } from '@/features/analytics/accounts/account-analytics-connection';
 import AnalyticsAccountSummary from '@/features/analytics/accounts/analytics-account-summary';
 import AccountCell from '@/features/brands/components/integrations/AccountCell';
 
@@ -86,20 +86,6 @@ const MANUAL_HEALTH_BADGE = {
 const EVALUATION_WINDOW_WEEKS = [1, 2, 4, 8, 12] as const;
 const DEFAULT_EVALUATION_WINDOW_WEEKS = 4;
 
-function toConnection(
-  identity: IAccountAnalyticsIdentity,
-): BrandDetailSocialConnection {
-  return {
-    avatarUrl: identity.externalAvatar,
-    credentialId: identity.credentialId,
-    handle: identity.externalHandle,
-    isConnected: identity.isConnected,
-    label: identity.label,
-    name: identity.externalName,
-    platform: identity.platform,
-  };
-}
-
 function metricLabel(
   account: IAccountAnalytics,
   metric: AnalyticsMetric,
@@ -122,6 +108,7 @@ function getAccountName(account: IAccountAnalytics): string {
 
 export default function AnalyticsAccounts() {
   const translate = useTranslations('pages.analytics.accounts');
+  const translateTotal = useTranslations('ui.listTotals');
   const fieldsT = useTranslations('ui.rowSidebar.fields');
   const summaryT = useTranslations('ui.rowSidebar.analytics');
   const scope = useCollectionScope();
@@ -321,7 +308,7 @@ export default function AnalyticsAccounts() {
 
   const accountToolbar = useMemo(() => {
     return (
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <SecondaryAction>
         <Button
           label={translate('saveEvaluation')}
           variant={ButtonVariant.SECONDARY}
@@ -345,7 +332,7 @@ export default function AnalyticsAccounts() {
             );
           }}
         />
-      </div>
+      </SecondaryAction>
     );
   }, [
     brandId,
@@ -386,7 +373,7 @@ export default function AnalyticsAccounts() {
         key: 'account',
         header: translate('account'),
         render: (row) => (
-          <AccountCell connection={toConnection(row.identity)} />
+          <AccountCell connection={toAccountConnection(row.identity)} />
         ),
       },
       ...(isBrandColumnVisible
@@ -515,7 +502,7 @@ export default function AnalyticsAccounts() {
           currentPage={list?.page ?? currentPage}
           onPageChange={changePage}
           totalItems={list?.total}
-          totalLabel="accounts"
+          totalLabel={translateTotal('accounts', { count: list?.total ?? 0 })}
           totalPages={list?.totalPages ?? 1}
         />
       </div>

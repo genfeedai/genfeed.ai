@@ -118,11 +118,6 @@ function legacyUiAllowance(
 
 export const IMPLICIT_LOCALE_ALLOWANCES: ImplicitLocaleAllowance[] = [
   legacyUiAllowance(
-    'apps/web/app/(onboarding)/onboarding/(wizard)/summary/summary-content.tsx',
-    'to-locale-string',
-    1,
-  ),
-  legacyUiAllowance(
     'apps/web/app/(protected)/admin/overview/overview-page.tsx',
     'to-locale-string',
     1,
@@ -135,11 +130,6 @@ export const IMPLICIT_LOCALE_ALLOWANCES: ImplicitLocaleAllowance[] = [
   legacyUiAllowance(
     'packages/agent/src/components/ContentCalendarCard.tsx',
     'to-locale-date-string',
-    1,
-  ),
-  legacyUiAllowance(
-    'packages/agent/src/components/CreditsBalanceCard.tsx',
-    'to-locale-string',
     1,
   ),
   legacyUiAllowance(
@@ -158,16 +148,6 @@ export const IMPLICIT_LOCALE_ALLOWANCES: ImplicitLocaleAllowance[] = [
     'to-locale-string',
     1,
     'Shared opt-in local-time helper intentionally formats for the executing client environment.',
-  ),
-  legacyUiAllowance(
-    'apps/web/src/features/agents/campaigns/AgentCampaignDetailHeader.tsx',
-    'to-locale-string',
-    2,
-  ),
-  legacyUiAllowance(
-    'apps/web/src/features/agents/campaigns/AgentCampaignsPage.tsx',
-    'to-locale-string',
-    5,
   ),
   legacyUiAllowance(
     'apps/web/src/features/agents/campaigns/OutreachCampaignTargetsTable.tsx',

@@ -1,10 +1,18 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
+import { rowsMatchingPlatformWhere } from '@api/action-origin/youtube-rows.testing';
 import { captureAndDetectNativeSourceExposureObservation } from '@api/collections/outliers/services/breakout-collected-signal.util';
 import type { BreakoutRemixOfferService } from '@api/collections/outliers/services/breakout-remix-offer.service';
 import { prepareNativeCollectedExposure } from '@api/collections/outliers/services/native-source-exposure-observation.util';
 import type { OutliersService } from '@api/collections/outliers/services/outliers.service';
 import type { SourceCollectResult } from '@api/services/source-collector/source-collector.types';
+import { getActionDefinition } from '@genfeedai/actions';
 import type { BreakoutNativeCaptureInput } from '@genfeedai/contracts/interfaces';
 import type { Prisma } from '@genfeedai/prisma';
+import { compileActionContract } from '@genfeedai/workflows/engine';
 
 vi.mock('@genfeedai/prisma', async () => {
   const { canonicalPrismaMock } = await import(
@@ -22,6 +30,20 @@ import {
 } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
+
+function assertOutputContract(output: unknown): void {
+  const action = getActionDefinition('attachPostIngredient');
+  if (!action) throw new Error('Missing action attachPostIngredient');
+  compileActionContract('attachPostIngredient', {
+    inputSchema: action.inputSchema as Readonly<Record<string, unknown>>,
+    outputSchema: action.outputSchema as Readonly<Record<string, unknown>>,
+  }).validateOutput(output, {
+    nodeId: 'node',
+    runId: 'run',
+    workflowId: 'workflow',
+    workflowVersionId: 'version',
+  });
+}
 
 vi.mock(
   '@api/collections/outliers/services/native-source-exposure-observation.util',
@@ -938,9 +960,17 @@ describe('SourcePostsService', () => {
     ingredient.findFirst.mockResolvedValue({ id: 'new-ingredient' });
     post.update.mockResolvedValue({ id: 'post-1' });
 
-    await service.attachIngredientToPost('post-1', 'new-ingredient', {
-      brandId: 'brand-1',
-      organizationId: 'org-1',
+    const attached = await service.attachIngredientToPost(
+      'post-1',
+      'new-ingredient',
+      { brandId: 'brand-1', organizationId: 'org-1' },
+    );
+
+    // The closed contract refuses the post row, so only ids leave the service.
+    assertOutputContract(attached);
+    expect(attached).toEqual({
+      ingredientId: 'new-ingredient',
+      postId: 'post-1',
     });
 
     expect(post.findFirst).toHaveBeenCalledWith(
@@ -1001,5 +1031,59 @@ describe('SourcePostsService', () => {
     ).rejects.toThrow('Image ingredient not found for post attachment');
 
     expect(post.update).not.toHaveBeenCalled();
+  });
+
+  describe('YouTube outside the Genfeed app', () => {
+    const scope = { brandId: 'brand-1', organizationId: 'org-1' };
+    const refusal = { response: { code: 'youtube_app_only' } };
+    const rows = [
+      { id: 'yt', platform: 'youtube' },
+      { id: 'x', platform: 'twitter' },
+    ];
+
+    beforeEach(() => {
+      sourcePost.findFirst.mockResolvedValue(rows[0]);
+      sourcePost.findMany.mockImplementation(async ({ where }) =>
+        rowsMatchingPlatformWhere(rows, where),
+      );
+      sourcePost.count.mockImplementation(
+        async ({ where }) => rowsMatchingPlatformWhere(rows, where).length,
+      );
+    });
+
+    it.each(OUTSIDE_CALLERS)(
+      'refuses %s a stored YouTube post and a YouTube filter',
+      async (_name, caller) => {
+        await expect(
+          runWithActionOrigin(caller, () => service.findOneScoped('yt', scope)),
+        ).rejects.toMatchObject(refusal);
+        await expect(
+          runWithActionOrigin(caller, async () =>
+            service.listByBrand(scope, {
+              platform: SocialSourcePlatform.YOUTUBE,
+            }),
+          ),
+        ).rejects.toMatchObject(refusal);
+      },
+    );
+
+    it.each([
+      ...OUTSIDE_CALLERS.map(([name, caller]) => ({
+        caller,
+        ids: ['x'],
+        name,
+      })),
+      ...IN_APP_CALLERS.map(([name, caller]) => ({
+        caller,
+        ids: ['yt', 'x'],
+        name,
+      })),
+    ])('lists $ids for $name', async ({ caller, ids }) => {
+      const result = await runWithActionOrigin(caller, () =>
+        service.listByBrand(scope, {}),
+      );
+      expect(result.docs.map(({ id }) => id)).toEqual(ids);
+      expect(result.total).toBe(ids.length);
+    });
   });
 });

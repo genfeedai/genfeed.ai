@@ -2,19 +2,20 @@
 import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { learningContractIdSchema } from '@genfeedai/contracts/api-types/contracts/content-learning-generation.contract';
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import { APP_ROUTES, withModalParam } from '@genfeedai/contracts/constants';
 import type {
   BrandedGenerationReceiptReadV1,
   BrandedGenerationReceiptRevisionReadV1,
 } from '@genfeedai/contracts/interfaces/content/branded-generation-receipt-read.interface';
 import { useRouteParams } from '@genfeedai/hooks/navigation/use-route-params';
+import { useSettingsHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import type { BrandedGenerationReceiptInspectorInput } from '@genfeedai/props/content/branded-generation-receipt.props';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
-import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { BrandedGenerationReceiptsService } from '@services/ai/branded-generation-receipts.service';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import Container from '@ui/layout/container/Container';
 import { Button } from '@ui/primitives/button';
+import { EmptyState } from '@ui/primitives/empty-state';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { MetaLine } from '@ui/typography/meta-line';
 import Link from 'next/link';
@@ -27,6 +28,14 @@ import { getGenerationReceiptMediaId } from '@/components/generation-receipts/ge
 import { useBrandDetail } from '@/hooks/pages/use-brand-detail/use-brand-detail';
 import { useGenerationReceiptMedia } from '@/hooks/ui/generation-receipts/use-generation-receipt-media';
 import { receiptReadUnavailable } from './receipt-read-error.util';
+
+function getReceiptPath(receiptId: string): string {
+  return withModalParam(
+    APP_ROUTES.SETTINGS.AGENT_RECEIPTS,
+    'receiptId',
+    receiptId,
+  );
+}
 
 const NON_NEGATIVE_INTEGER_PATTERN = /^(0|[1-9][0-9]{0,9})$/;
 
@@ -231,8 +240,7 @@ function ReceiptHistory(
   props: Pick<
     BrandedGenerationReceiptInspectorInput,
     'organizationId' | 'brandId' | 'receiptId'
-  > &
-    Pick<ReturnType<typeof useOrgUrl>, 'href'>,
+  > & { href: ReturnType<typeof useSettingsHref> },
 ) {
   const t = useTranslations('pages.generationReceipts');
   const { receiptId, href } = props;
@@ -250,13 +258,7 @@ function ReceiptHistory(
       {visible?.open ? (
         <>
           <h2 className="text-base font-semibold">{t('history')}</h2>
-          <Link
-            href={href(
-              `${APP_ROUTES.SETTINGS.AGENT_RECEIPTS}?receiptId=${encodeURIComponent(receiptId)}`,
-            )}
-          >
-            {t('latest')}
-          </Link>
+          <Link href={href(getReceiptPath(receiptId))}>{t('latest')}</Link>
           {visible.error ? (
             <InlineMessage tone="error">{t('loadFailed')}</InlineMessage>
           ) : null}
@@ -265,7 +267,11 @@ function ReceiptHistory(
               <li key={item.id}>
                 <Link
                   href={href(
-                    `${APP_ROUTES.SETTINGS.AGENT_RECEIPTS}?receiptId=${encodeURIComponent(receiptId)}&revision=${item.revision}`,
+                    withModalParam(
+                      getReceiptPath(receiptId),
+                      'revision',
+                      String(item.revision),
+                    ),
                   )}
                 >
                   <MetaLine
@@ -298,7 +304,7 @@ export default function GenerationReceiptsContent() {
   const t = useTranslations('pages.generationReceipts');
   const { organizationId } = useBrand();
   const detail = useBrandDetail();
-  const { href } = useOrgUrl();
+  const href = useSettingsHref();
   const query = useSearchParams();
   const params = useRouteParams();
   const selected = selection(query);
@@ -325,6 +331,7 @@ export default function GenerationReceiptsContent() {
   return (
     <Container
       fullWidth
+      label={t('title')}
       refresh={
         <ButtonRefresh
           onClick={() => {
@@ -341,17 +348,26 @@ export default function GenerationReceiptsContent() {
         {detail.isLoading || state.loading ? (
           <InlineMessage tone="muted">{t('loading')}</InlineMessage>
         ) : null}
-        {state.error ? (
+        {state.error && state.items.length > 0 ? (
           <InlineMessage tone="error">{t('loadFailed')}</InlineMessage>
+        ) : state.error ? (
+          <div role="alert">
+            <EmptyState
+              surface="card"
+              title={t('loadFailed')}
+              action={{ label: t('retry'), onClick: () => void load() }}
+            />
+          </div>
         ) : null}
         {!detail.isLoading && !matched ? (
           <InlineMessage tone="error">{t('unavailable')}</InlineMessage>
         ) : null}
         {!state.loading && brandId && !state.items.length && !state.error ? (
-          <div className="space-y-1 text-sm text-muted-foreground">
-            <p>{t('empty')}</p>
-            <p>{t('emptyCoverage')}</p>
-          </div>
+          <EmptyState
+            surface="card"
+            title={t('empty')}
+            description={t('emptyCoverage')}
+          />
         ) : null}
         <ul className="space-y-3 text-sm">
           {state.items.map((item) => {
@@ -360,9 +376,7 @@ export default function GenerationReceiptsContent() {
               <GenerationReceiptListItem
                 key={item.id}
                 receipt={item}
-                href={href(
-                  `${APP_ROUTES.SETTINGS.AGENT_RECEIPTS}?receiptId=${encodeURIComponent(item.id)}`,
-                )}
+                href={href(getReceiptPath(item.id))}
                 media={mediaId ? (media.get(mediaId) ?? null) : null}
               />
             );
@@ -397,9 +411,9 @@ export default function GenerationReceiptsContent() {
               isOpen
             />
           </>
-        ) : (
+        ) : state.items.length > 0 ? (
           <p className="text-sm text-muted-foreground">{t('select')}</p>
-        )}
+        ) : null}
       </div>
     </Container>
   );

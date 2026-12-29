@@ -1,3 +1,4 @@
+import { isYoutubeHiddenFrom } from '@api/action-origin/youtube-app-only.policy';
 import { InternalWorkflowExecutionsController } from '@api/collections/workflow-executions/controllers/internal-workflow-executions.controller';
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
 import { WorkflowExecutorService } from '@api/collections/workflows/services/workflow-executor.service';
@@ -165,5 +166,47 @@ describe('InternalWorkflowExecutionsController', () => {
     expect(
       mockWorkflowExecutionsService.cancelExecution,
     ).not.toHaveBeenCalled();
+  });
+
+  it('runs as a chat-app caller and keeps YouTube channel data out of the chat', async () => {
+    const youtubeRun = {
+      ...mockExecution,
+      nodeResults: [
+        {
+          nodeId: 'trigger',
+          nodeType: 'commentTrigger',
+          output: {
+            commentId: 'comment-1',
+            platform: 'youtube',
+            text: 'private comment',
+          },
+          status: 'completed',
+        },
+      ],
+    };
+    let isHiddenFromRun = false;
+    mockWorkflowsService.findOne.mockResolvedValue(mockWorkflow);
+    mockWorkflowExecutorService.executeManualWorkflow.mockImplementation(
+      async () => {
+        isHiddenFromRun = isYoutubeHiddenFrom();
+        return { executionId };
+      },
+    );
+    mockWorkflowExecutionsService.findOne.mockResolvedValue(youtubeRun);
+    mockWorkflowExecutionsService.cancelExecution.mockResolvedValue(youtubeRun);
+
+    const responses = [
+      await controller.create(mockRequest, organizationId, { workflowId }),
+      await controller.findOne(mockRequest, organizationId, executionId),
+      await controller.update(mockRequest, organizationId, executionId, {
+        status: WorkflowExecutionStatus.CANCELLED,
+      }),
+    ];
+
+    expect(isHiddenFromRun).toBe(true);
+    for (const response of responses) {
+      expect(JSON.stringify(response)).toContain('commentTrigger');
+      expect(JSON.stringify(response)).not.toContain('private comment');
+    }
   });
 });

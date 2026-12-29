@@ -95,26 +95,116 @@ describe('initDeferredSentry', () => {
     },
   );
 
+  const siteScript = `${window.location.origin}/_next/static/chunks/browser_declutter.js`;
+
+  it('reports an early error from a site script with its path, line and column', async () => {
+    initDeferredSentry({});
+    const error = new SyntaxError('Unexpected end of input');
+    const { stack } = error;
+
+    window.dispatchEvent(
+      new ErrorEvent('error', {
+        colno: 40,
+        error,
+        filename: `${siteScript}?dpl=secret#secret`,
+        lineno: 37,
+      }),
+    );
+
+    runIdle();
+    await vi.waitFor(() =>
+      expect(sentry.captureException.mock.calls).toEqual([
+        [
+          error,
+          {
+            contexts: {
+              early_error: {
+                colno: 40,
+                filename: '/_next/static/chunks/browser_declutter.js',
+                lineno: 37,
+              },
+            },
+            tags: { captured_before_sdk: 'true' },
+          },
+        ],
+      ]),
+    );
+    expect(error.stack).toBe(stack);
+  });
+
+  it('points an early error without an Error object at the script that raised it', async () => {
+    initDeferredSentry({});
+
+    window.dispatchEvent(
+      new ErrorEvent('error', {
+        colno: 40,
+        filename: `${siteScript}?dpl=secret#secret`,
+        lineno: 37,
+        message: 'Uncaught SyntaxError: Unexpected end of input',
+      }),
+    );
+
+    runIdle();
+    await vi.waitFor(() =>
+      expect(sentry.captureException).toHaveBeenCalledTimes(1),
+    );
+    const [error, context] = sentry.captureException.mock.calls[0] ?? [];
+    expect(error).toMatchObject({
+      message: 'Uncaught SyntaxError: Unexpected end of input',
+      stack: `Error: Uncaught SyntaxError: Unexpected end of input\n    at ${siteScript}:37:40`,
+    });
+    expect(context.contexts.early_error).toEqual({
+      colno: 40,
+      filename: '/_next/static/chunks/browser_declutter.js',
+      lineno: 37,
+    });
+  });
+
   it.each([
-    'https://site.test/_next/static/chunks/browser_declutter.js',
-    'iabjs://another_script',
+    ['another site', 'https://ads.test/_next/static/chunks/ad.js?user=secret'],
+    ['an in-app browser', 'iabjs://another_script'],
+    ['a private page', `${window.location.origin}/@ada/invite/secret`],
+    [
+      'a private page reached through an asset path',
+      `${window.location.origin}/_next/static/../../@ada/invite/secret.js`,
+    ],
+    ['a malformed address', 'http://'],
+    ['no address', ''],
   ])(
-    'reports the same early error from %s with its location',
-    async (filename) => {
+    'reports an early error from %s without its location',
+    async (_source, filename) => {
       initDeferredSentry({});
-      const error = new SyntaxError('Unexpected end of input');
+      const withStack = new SyntaxError('Unexpected end of input');
 
       window.dispatchEvent(
-        new ErrorEvent('error', { colno: 40, error, filename, lineno: 37 }),
+        new ErrorEvent('error', {
+          colno: 40,
+          error: withStack,
+          filename,
+          lineno: 37,
+        }),
+      );
+      window.dispatchEvent(
+        new ErrorEvent('error', {
+          colno: 40,
+          filename,
+          lineno: 37,
+          message: 'Script error.',
+        }),
       );
 
       runIdle();
       await vi.waitFor(() =>
-        expect(sentry.captureException).toHaveBeenCalledWith(error, {
-          contexts: { early_error: { colno: 40, filename, lineno: 37 } },
-          tags: { captured_before_sdk: 'true' },
-        }),
+        expect(sentry.captureException).toHaveBeenCalledTimes(2),
       );
+      const [first, second] = sentry.captureException.mock.calls;
+      expect(first).toEqual([
+        withStack,
+        { tags: { captured_before_sdk: 'true' } },
+      ]);
+      expect(second?.[1]).toEqual({ tags: { captured_before_sdk: 'true' } });
+      // Without a known source the stack must not blame this listener instead.
+      expect(second?.[0].stack).toBe('Error: Script error.');
     },
   );
 

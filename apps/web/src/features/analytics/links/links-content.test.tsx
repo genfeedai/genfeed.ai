@@ -144,10 +144,21 @@ describe('LinksContent', () => {
     expect(screen.getByText('Pricing is live')).toBeInTheDocument();
     expect(screen.getByText('Direct')).toBeInTheDocument();
     expect(await screen.findByText('https://s.test/abc')).toBeInTheDocument();
+    expect(screen.getByText('1 link')).toBeInTheDocument();
     expect(screen.getByText('https://example.com/pricing')).toBeInTheDocument();
     expect(mocks.getResults.mock.calls[0][0]).toMatchObject({
       brandId: 'brand-1',
     });
+  });
+
+  it('leaves the page title to the page header', async () => {
+    renderLinks();
+    await screen.findByText('https://s.test/abc');
+
+    // The analytics header already names the page "Short links"; a second
+    // heading inside the page repeated it.
+    expect(screen.queryByRole('heading', { name: 'Short links' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'New link' })).toBeVisible();
   });
 
   it('offers a retry when the results cannot be loaded', async () => {

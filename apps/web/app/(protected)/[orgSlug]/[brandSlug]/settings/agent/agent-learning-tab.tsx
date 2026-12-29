@@ -19,9 +19,11 @@ import Card from '@ui/card/Card';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import Container from '@ui/layout/container/Container';
 import { Button } from '@ui/primitives/button';
+import { EmptyState } from '@ui/primitives/empty-state';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSettingsModal } from '@/features/settings/modal/use-settings-modal';
 import type {
   AgentLearningStatusProps,
   AgentLearningTabProps,
@@ -94,6 +96,7 @@ function LearningStatus({
   isCurrent,
 }: AgentLearningStatusProps) {
   const translate = useTranslations('pages.brandHarnessSettings.learning');
+  const settingsModal = useSettingsModal();
   const scope = useCollectionScope();
   const role = useUserRole();
   const canManage = role === MemberRole.OWNER || role === MemberRole.ADMIN;
@@ -284,6 +287,7 @@ function LearningStatus({
   return (
     <Container
       fullWidth
+      label={translate('title')}
       refresh={
         <ButtonRefresh
           onClick={() => setRefresh((value) => value + 1)}
@@ -295,15 +299,6 @@ function LearningStatus({
     >
       <section aria-label={translate('title')} className="grid gap-4">
         <p>{translate('description')}</p>
-        <p className="text-sm text-muted-foreground">
-          {translate('threshold')}
-        </p>
-        <p className="text-sm text-muted-foreground">
-          {translate('receivingExplanation')}
-        </p>
-        <p className="text-sm text-muted-foreground">
-          {translate('safetyExplanation')}
-        </p>
         {!canManage ? <p>{translate('readOnly')}</p> : null}
         {notice ? (
           <InlineMessage tone="muted">{translate(notice)}</InlineMessage>
@@ -331,7 +326,17 @@ function LearningStatus({
             </Button>
           </div>
         ) : accounts?.length === 0 ? (
-          <p>{translate('empty')}</p>
+          <EmptyState
+            title={translate('empty')}
+            action={
+              canManage
+                ? {
+                    label: translate('connectAccount'),
+                    onClick: () => settingsModal.open('brand/accounts'),
+                  }
+                : undefined
+            }
+          />
         ) : (
           accounts?.map((account) => (
             <Card key={account.credentialId} bodyClassName="grid">

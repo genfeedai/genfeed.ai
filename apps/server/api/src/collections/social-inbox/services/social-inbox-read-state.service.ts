@@ -1,3 +1,11 @@
+import {
+  assertPlatformAvailable,
+  hiddenYoutubeWhere,
+} from '@api/action-origin/youtube-app-only.policy';
+import {
+  findSameAccountWhere,
+  resolveCurrentCredentialId,
+} from '@api/collections/credentials/utils/same-account.util';
 import type { SocialConversationDocument } from '@api/collections/social-inbox/schemas/social-inbox.schema';
 import { withEffectiveAvailability } from '@api/collections/social-inbox/services/social-inbox.helpers';
 import type { SocialInboxScope } from '@api/collections/social-inbox/services/social-inbox.types';
@@ -85,19 +93,30 @@ export class SocialInboxReadStateService {
     const brandId = filter.allBrands
       ? undefined
       : (filter.brandId ?? scope.brandId);
+    assertPlatformAvailable(filter.platform);
     const unreadFilter = {
       ...(brandId ? { OR: [{ brandId }, { brandId: null }] } : {}),
-      ...(filter.platform ? { platform: filter.platform } : {}),
+      ...(filter.platform
+        ? { platform: filter.platform }
+        : hiddenYoutubeWhere('youtube')),
       ...(filter.conversationType
         ? { conversationType: filter.conversationType }
         : {}),
-      ...(filter.credentialId ? { credentialId: filter.credentialId } : {}),
+      ...(filter.credentialId
+        ? await findSameAccountWhere(
+            this.prisma,
+            scope.organizationId,
+            filter.credentialId,
+          )
+        : {}),
       unreadCount: { gt: 0 },
     };
 
     // Walk by id so every unread thread is visited exactly once, however many
     // there are and whatever arrives meanwhile.
     let lastClearedId: string | undefined;
+    // One conversation of each brand: people hear about the brands they see.
+    const clearedByBrand = new Map<string | null, { id: string }>();
     while (true) {
       const unreadConversations = await this.prisma.socialConversation.findMany(
         {
@@ -124,6 +143,9 @@ export class SocialInboxReadStateService {
 
       const ids = unreadConversations.map((row) => row.id);
       lastClearedId = ids[ids.length - 1];
+      for (const row of unreadConversations) {
+        clearedByBrand.set(row.brandId, row);
+      }
       await this.prisma.socialConversation.updateMany({
         data: { unreadCount: 0 },
         where: scopedWhere(scope.organizationId, {
@@ -144,13 +166,14 @@ export class SocialInboxReadStateService {
       }
     }
 
-    if (lastClearedId) {
-      await this.realtimeService.emit(
-        scope.organizationId,
-        lastClearedId,
-        'conversation-updated',
-      );
-    }
+    await Promise.all(
+      [...clearedByBrand].map(([brandId, { id }]) =>
+        this.realtimeService.emit(
+          { brandId, id, organizationId: scope.organizationId },
+          'conversation-updated',
+        ),
+      ),
+    );
 
     return this.queryService.countUnreadConversations(scope, {
       allBrands: filter.allBrands,
@@ -190,7 +213,11 @@ export class SocialInboxReadStateService {
         scope.organizationId,
         conversation.brandId,
         conversation.participantExternalId,
-        conversation.credentialId ?? undefined,
+        (await resolveCurrentCredentialId(
+          this.prisma,
+          scope.organizationId,
+          conversation.credentialId,
+        )) ?? undefined,
       );
     } catch (error: unknown) {
       this.logger.warn('Failed to propagate mark_seen to Instagram DM', {
@@ -245,11 +272,7 @@ export class SocialInboxReadStateService {
       });
       current = await this.queryService.getConversation(scope, current.id);
       if (cleared.count > 0) {
-        await this.realtimeService.emit(
-          current.organizationId,
-          current.id,
-          'conversation-updated',
-        );
+        await this.realtimeService.emit(current, 'conversation-updated');
         return current;
       }
     }

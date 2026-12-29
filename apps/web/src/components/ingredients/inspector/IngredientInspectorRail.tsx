@@ -67,14 +67,16 @@ import {
   UserRound,
   Video,
 } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import IngredientOriginBadge from '@/components/ingredients/ingredient-origin-badge';
 import { useIsAppAvailable } from '@/components/shell/use-available-rail-apps';
 import { dispatchLibraryAssetsRefresh } from '@/features/ingredients/hooks/library-assets-refresh';
 import IngredientReviewPanel from '@/features/library/review/ingredient-review-panel';
+import { readRelationshipId } from '@/features/library-remix/library-remix-reference';
 import type { IngredientInspectorRailProps } from '@/props/content/ingredient.props';
 import IngredientLineageStrip from './IngredientLineageStrip';
 import IngredientMetadataFields from './IngredientMetadataFields';
@@ -88,7 +90,10 @@ import {
   LIBRARY_SHELF_BADGE_VARIANTS,
 } from './ingredient-shelf.util';
 import { requestLibraryAssetRename } from './library-asset-metadata-event';
-import { useIngredientGenerationCost } from './use-ingredient-generation-cost';
+
+const AdMultiplierDialog = dynamic(
+  () => import('@/features/ad-multiplier/AdMultiplierDialog'),
+);
 
 const TYPE_ICONS: Record<LibraryTypeKey, LucideIcon> = {
   audio: Music,
@@ -100,10 +105,6 @@ const TYPE_ICONS: Record<LibraryTypeKey, LucideIcon> = {
   video: Video,
   voice: Mic,
 };
-
-const CREDITS_FORMAT = new Intl.NumberFormat('en-US', {
-  maximumFractionDigits: 2,
-});
 
 function InspectorField({
   icon: Icon,
@@ -196,17 +197,19 @@ export default function IngredientInspectorRail({
   // run the same handlers the asset cards do. Without them the quick actions
   // render as locked placeholders or drop out of the menu.
   const { openPostBatchModal } = usePostModal();
-  const handleDeleted = useCallback(
-    (deleted: IIngredient) => {
+  const handleLeftListing = useCallback(
+    (moved: IIngredient) => {
       // The rail lives in the shell, outside the Library list's tree: the list
-      // refetches on this event, and the panel closes on the trashed asset.
+      // refetches on this event, and the panel closes on an asset that moved
+      // into or out of Trash.
       dispatchLibraryAssetsRefresh({ isListRefresh: true });
-      onDeleted?.(deleted);
+      onDeleted?.(moved);
     },
     [onDeleted],
   );
   const { handlers, loadingStates } = useIngredientActions({
-    onDeleted: handleDeleted,
+    onDeleted: handleLeftListing,
+    onRestored: handleLeftListing,
     onPublishIngredient: openPostBatchModal,
   });
   const handleSeeDetails = useCallback(() => {
@@ -235,6 +238,11 @@ export default function IngredientInspectorRail({
     },
     [href, push],
   );
+  const brandId = readRelationshipId(ingredient.brand) ?? ingredient.brandId;
+  const [multipliedId, setMultipliedId] = useState<string | null>(null);
+  const handleMultiply = useCallback((video: IIngredient) => {
+    setMultipliedId(video.id);
+  }, []);
   const handleUsePrompt = useCallback(
     (source: IIngredient) => {
       if (source.promptText) {
@@ -282,20 +290,12 @@ export default function IngredientInspectorRail({
   const fileSize = formatIngredientFileSize(
     ingredient.fileSize || ingredient.metadataSize,
   );
-  const generationCost = useIngredientGenerationCost(
-    ingredient.id,
-    ingredient.origin === IngredientOrigin.GENERATED,
-  );
-  const credits =
-    generationCost?.credits == null
-      ? null
-      : CREDITS_FORMAT.format(generationCost.credits);
 
   return (
     <aside
       aria-label="Asset details"
       className={cn(
-        'flex min-w-0 flex-col gap-4 overflow-y-auto px-4 py-4 scrollbar-thin',
+        'scroll-fade-y flex min-w-0 flex-col gap-4 overflow-y-auto px-4 pt-4 scrollbar-thin',
         className,
       )}
     >
@@ -323,13 +323,18 @@ export default function IngredientInspectorRail({
           isDownloading={loadingStates.isDownloading}
           isHeaderEmbedded
           isPublishing={loadingStates.isPublishing}
+          isRestoring={loadingStates.isRestoring}
           onDelete={handlers.handleDelete}
+          onRestore={handlers.handleRestore}
           onDownload={handlers.handleDownload}
           onCreateVariation={
             isPlaygroundAvailable &&
             ingredient.category === IngredientCategory.IMAGE
               ? handleCreateVariation
               : undefined
+          }
+          onMultiply={
+            isPlaygroundAvailable && brandId ? handleMultiply : undefined
           }
           onPublish={handlers.handlePublish}
           onRename={handleRename}
@@ -459,14 +464,6 @@ export default function IngredientInspectorRail({
         />
         <InspectorField label={translate('file')} value={fileSize} />
         <InspectorField
-          label={translate('credits')}
-          value={
-            credits && generationCost?.status === 'reserved'
-              ? translate('creditsReserved', { count: credits })
-              : credits
-          }
-        />
-        <InspectorField
           label={translate('created')}
           value={
             ingredient.createdAt
@@ -500,6 +497,17 @@ export default function IngredientInspectorRail({
         direction={IngredientLineageDirection.USED_IN}
         ingredientId={ingredient.id}
       />
+      {brandId && multipliedId === ingredient.id ? (
+        <AdMultiplierDialog
+          brandId={brandId}
+          onClose={() => setMultipliedId(null)}
+          onCreatePost={(version) => {
+            setMultipliedId(null);
+            openPostBatchModal(version);
+          }}
+          video={ingredient}
+        />
+      ) : null}
     </aside>
   );
 }

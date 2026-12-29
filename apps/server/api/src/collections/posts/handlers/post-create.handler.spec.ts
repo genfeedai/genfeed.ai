@@ -1,4 +1,6 @@
 import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
 import { createPost } from '@api/collections/posts/handlers/post-create.handler';
 import { YoutubeMemberApprovalRequiredException } from '@api/publish-approvals/youtube-member-approval';
 import {
@@ -13,7 +15,10 @@ type Row = Record<string, unknown>;
 type Dependencies = Parameters<typeof createPost>[0]['dependencies'];
 
 const matches = (row: Row, where: Row) =>
-  Object.entries(where).every(([key, value]) => row[key] === value);
+  Object.entries(where).every(([key, value]) => {
+    const allowed = (value as { in?: unknown[] } | null)?.in;
+    return allowed ? allowed.includes(row[key]) : row[key] === value;
+  });
 
 describe('createPost draft boundary', () => {
   const identity = {
@@ -88,6 +93,10 @@ describe('createPost draft boundary', () => {
           youtubeUploads.push(args);
         },
         prisma: {
+          post: {
+            count: async ({ where }: { where: Row }) =>
+              posts.filter((row) => matches(row, where)).length,
+          },
           brand: {
             findFirst: async ({ where }: { where: Row }) =>
               brands.find((row) => matches(row, where)) ?? null,
@@ -215,6 +224,30 @@ describe('createPost draft boundary', () => {
     expect(posts).toEqual([expect.objectContaining({ brandId: 'brand-2' })]);
   });
 
+  it('refuses an account outside the brands of a brand-limited key', async () => {
+    await expect(
+      createPost({
+        createPostDto: { ...draft, credentialId: 'credential-2' },
+        dependencies,
+        identity: { ...identity, allowedBrandIds: ['brand-1'] },
+      }),
+    ).rejects.toMatchObject({
+      response: { detail: 'Credential not found' },
+      status: 404,
+    });
+    expect(posts).toEqual([]);
+  });
+
+  it('accepts an account inside the brands of a brand-limited key', async () => {
+    await createPost({
+      createPostDto: { ...draft, credentialId: 'credential-2' },
+      dependencies,
+      identity: { ...identity, allowedBrandIds: ['brand-1', 'brand-2'] },
+    });
+
+    expect(posts).toEqual([expect.objectContaining({ brandId: 'brand-2' })]);
+  });
+
   it('does not start an upload for a YouTube draft', async () => {
     await createPost({
       createPostDto: { ...draft, platform: CredentialPlatform.YOUTUBE },
@@ -226,6 +259,31 @@ describe('createPost draft boundary', () => {
     expect(youtubeUploads).toEqual([]);
   });
 
+  it('holds an unclaimed agent to 20 drafts, deleted ones included', async () => {
+    posts = Array.from({ length: 19 }, (_, index) => ({
+      id: `saved-${index}`,
+      isDeleted: index === 0,
+      organizationId: 'org-1',
+    }));
+    const save = (isUnclaimedAgent: boolean) =>
+      createPost({
+        createPostDto: draft,
+        dependencies,
+        identity: { ...identity, isUnclaimedAgent },
+      });
+    const saveForAgent = async () => {
+      const post = await save(true);
+      posts[posts.length - 1] = { ...post, organizationId: 'org-1' };
+    };
+
+    await saveForAgent();
+    await expect(save(true)).rejects.toMatchObject({ status: 403 });
+    expect(posts).toHaveLength(20);
+
+    await save(false);
+    expect(posts).toHaveLength(21);
+  });
+
   describe('a YouTube post that is not a draft (YouTube API policy III.I.15)', () => {
     const scheduled = {
       ...draft,
@@ -235,17 +293,49 @@ describe('createPost draft boundary', () => {
       targetExecutionState: TargetExecutionState.SCHEDULED,
     };
 
-    it.each([ActionOrigin.MCP, ActionOrigin.API, ActionOrigin.AGENT])(
-      'saves nothing and starts no upload for a %s call no member approved',
-      async (origin) => {
+    it('saves nothing and starts no upload for an agent turn no member approved', async () => {
+      await expect(
+        runWithActionOrigin({ origin: ActionOrigin.AGENT }, () =>
+          createPost({ createPostDto: scheduled, dependencies, identity }),
+        ),
+      ).rejects.toBeInstanceOf(YoutubeMemberApprovalRequiredException);
+
+      expect(posts).toEqual([]);
+      expect(youtubeUploads).toEqual([]);
+    });
+
+    it.each(OUTSIDE_CALLERS)(
+      'saves nothing and starts no upload for %s (YouTube stays in the Genfeed app)',
+      async (_name, origin) => {
         await expect(
-          runWithActionOrigin({ origin }, () =>
+          runWithActionOrigin(origin, () =>
             createPost({ createPostDto: scheduled, dependencies, identity }),
           ),
-        ).rejects.toBeInstanceOf(YoutubeMemberApprovalRequiredException);
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
 
         expect(posts).toEqual([]);
         expect(youtubeUploads).toEqual([]);
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'saves no YouTube draft for %s either',
+      async (_name, origin) => {
+        await expect(
+          runWithActionOrigin(origin, () =>
+            createPost({
+              createPostDto: {
+                ...draft,
+                credentialId: 'credential-youtube',
+                platform: CredentialPlatform.YOUTUBE,
+              },
+              dependencies,
+              identity,
+            }),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+
+        expect(posts).toEqual([]);
       },
     );
 
@@ -258,13 +348,49 @@ describe('createPost draft boundary', () => {
       expect(youtubeUploads).toHaveLength(1);
     });
 
-    it('starts the upload for an MCP call whose card the member approved', async () => {
-      await runWithActionOrigin(
-        { origin: ActionOrigin.MCP, youtubeApprovalId: 'mcp-approval-1' },
-        () => createPost({ createPostDto: scheduled, dependencies, identity }),
+    it('does not queue a video upload for a scheduled YouTube image carousel', async () => {
+      dependencies.ingredientsService = {
+        findByIds: async () => [
+          {
+            brandId: 'brand-1',
+            category: 'IMAGE',
+            id: 'img-1',
+            organizationId: 'org-1',
+          },
+          {
+            brandId: 'brand-1',
+            category: 'IMAGE',
+            id: 'img-2',
+            organizationId: 'org-1',
+          },
+        ],
+      } as unknown as Dependencies['ingredientsService'];
+
+      await runWithActionOrigin({ origin: ActionOrigin.UI }, () =>
+        createPost({
+          createPostDto: {
+            ...scheduled,
+            ingredients: ['img-1', 'img-2'],
+          },
+          dependencies,
+          identity,
+        }),
       );
 
-      expect(youtubeUploads).toHaveLength(1);
+      expect(posts).toHaveLength(1);
+      expect(youtubeUploads).toEqual([]);
+    });
+
+    it('refuses an MCP call even when its card was approved', async () => {
+      await expect(
+        runWithActionOrigin(
+          { origin: ActionOrigin.MCP, youtubeApprovalId: 'mcp-approval-1' },
+          () =>
+            createPost({ createPostDto: scheduled, dependencies, identity }),
+        ),
+      ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+
+      expect(youtubeUploads).toEqual([]);
     });
   });
 

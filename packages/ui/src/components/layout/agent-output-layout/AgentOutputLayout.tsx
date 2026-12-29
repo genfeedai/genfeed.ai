@@ -43,6 +43,11 @@ const OUTPUT_EMPTY_VIEW_SWITCH =
 // below `xl`, where the switch names the pane.
 const PANE_TITLE_HIDDEN_BELOW_XL = 'max-xl:[&_[data-pane-title]]:hidden';
 
+// Below `xl` with no output to switch to, a header whose only content is its
+// title has nothing left to show, so the empty strip goes away.
+const TITLE_ONLY_HEADER_HIDDEN_BELOW_XL =
+  'max-xl:group-has-[[data-state=active]_[data-output-empty]]/panes:has-[[data-pane-title]:only-child]:hidden';
+
 // The agent pane's share of the two-pane width when the divider is draggable.
 const AGENT_SHARE_DEFAULT = 0.5;
 const AGENT_SHARE_MIN = 0.3;
@@ -93,28 +98,18 @@ export default function AgentOutputLayout({
   className,
   headerActions,
   isOutputExpandable = false,
-  isOutputExpanded: controlledExpanded,
   labels,
-  narrowView,
   preview,
   resizeStorageKey = AGENT_OUTPUT_SPLIT_STORAGE_KEY,
   tabs,
 }: AgentOutputLayoutProps) {
-  const [ownMobileView, setMobileView] = useState<MobileView>('agent');
-  // A page that drives the panes from its own control (the top bar's panel
-  // icon) picks the pane shown below `xl`, so the layout draws no switch.
-  const mobileView = narrowView ?? ownMobileView;
-  const hasViewSwitch = narrowView === undefined;
-  const paneTitleClass = hasViewSwitch ? PANE_TITLE_HIDDEN_BELOW_XL : undefined;
+  const [mobileView, setMobileView] = useState<MobileView>('agent');
   const [isOutputExpanded, setIsOutputExpanded] = useState(false);
   const [agentShare, setAgentShare] = useState(AGENT_SHARE_DEFAULT);
   const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
   const [isResizing, setIsResizing] = useState(false);
   const panesRef = useRef<HTMLDivElement>(null);
-  // A page that owns the expanded state may expand from its own control with
-  // no icon in the output header.
-  const isAgentHidden =
-    controlledExpanded ?? (isOutputExpandable && isOutputExpanded);
+  const isAgentHidden = isOutputExpandable && isOutputExpanded;
   const isResizable = !isAgentHidden;
 
   // The stored split is read after mount: the server render has no storage.
@@ -204,7 +199,7 @@ export default function AgentOutputLayout({
     : undefined;
   // Below `xl` one pane shows at a time. The switch lives in that pane's
   // header, in place of its title, so there is one bar, not a row above it.
-  const viewSwitch = hasViewSwitch ? (
+  const viewSwitch = (
     <div className={cn('xl:hidden', OUTPUT_EMPTY_VIEW_SWITCH)}>
       <ViewMenu
         activeView={mobileView}
@@ -216,7 +211,7 @@ export default function AgentOutputLayout({
         trigger="label"
       />
     </div>
-  ) : null;
+  );
   const hasHeaders =
     agentHeader !== undefined ||
     Boolean(headerActions) ||
@@ -232,7 +227,7 @@ export default function AgentOutputLayout({
       data-mobile-view={mobileView}
       data-testid="agent-output-layout"
     >
-      {hasHeaders || !hasViewSwitch ? null : (
+      {hasHeaders ? null : (
         // A bare conversation has no pane header to hold the switch, so below
         // `xl` it keeps a row of its own.
         <div className="shrink-0 border-b border-border px-3 py-2 xl:hidden">
@@ -271,7 +266,13 @@ export default function AgentOutputLayout({
           data-testid="agent-output-agent-pane"
         >
           {hasHeaders ? (
-            <header className={cn(HEADER_CLASS_NAME, paneTitleClass)}>
+            <header
+              className={cn(
+                HEADER_CLASS_NAME,
+                PANE_TITLE_HIDDEN_BELOW_XL,
+                TITLE_ONLY_HEADER_HIDDEN_BELOW_XL,
+              )}
+            >
               {viewSwitch}
               <div className="flex min-w-0 flex-1 items-center gap-2">
                 {agentHeader}
@@ -327,7 +328,11 @@ export default function AgentOutputLayout({
         >
           {hasHeaders ? (
             <header
-              className={cn(HEADER_CLASS_NAME, paneTitleClass, 'justify-end')}
+              className={cn(
+                HEADER_CLASS_NAME,
+                PANE_TITLE_HIDDEN_BELOW_XL,
+                'justify-end',
+              )}
             >
               {viewSwitch}
               {headerActions}

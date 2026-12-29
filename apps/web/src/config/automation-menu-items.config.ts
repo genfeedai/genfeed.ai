@@ -1,19 +1,12 @@
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { MenuItemConfig } from '@genfeedai/contracts/interfaces/ui/menu-config.interface';
-import {
-  Bot,
-  Gauge,
-  History,
-  RefreshCw,
-  Waypoints,
-  Workflow,
-} from 'lucide-react';
+import { Bot, Gauge, History, Waypoints, Workflow } from 'lucide-react';
 
 /**
  * Automation module nav — flat under the Automation app chrome (same shape as
- * Studio / Publishing / Workspace). Overview, workflows, runs, scheduled,
- * agents and programs are sibling rows; Scheduled lists everything that runs on
- * a cadence, while one agent's own schedule and autonomy live on the agent.
+ * Studio / Publishing / Workspace). Overview, workflows, runs, agents
+ * and programs are sibling rows; Runs also lists everything that runs on a
+ * cadence, while one agent's own schedule and autonomy live on the agent.
  *
  * Outreach / reply drip / author replies live in Messages.
  * Marketer multi-platform content Campaigns belong in Publishing (P1).
@@ -25,6 +18,7 @@ export const AUTOMATION_MENU_ITEMS: MenuItemConfig[] = [
   {
     group: '',
     href: APP_ROUTES.AUTOMATION.OVERVIEW,
+    isExactMatch: true,
     label: 'Overview',
     matchPaths: [APP_ROUTES.AUTOMATION.ROOT, APP_ROUTES.AUTOMATION.OVERVIEW],
     outline: Gauge,
@@ -54,17 +48,13 @@ export const AUTOMATION_MENU_ITEMS: MenuItemConfig[] = [
   },
   {
     group: '',
-    href: APP_ROUTES.AUTOMATION.SCHEDULED,
-    label: 'Scheduled',
-    matchPaths: [APP_ROUTES.AUTOMATION.SCHEDULED],
-    outline: RefreshCw,
-    solid: RefreshCw,
-  },
-  {
-    group: '',
     href: APP_ROUTES.AUTOMATION.AGENTS,
     label: 'Agents',
-    matchPaths: [APP_ROUTES.AUTOMATION.AGENTS],
+    // `/automation/library/:type` is the Agent Library.
+    matchPaths: [
+      APP_ROUTES.AUTOMATION.AGENTS,
+      `${APP_ROUTES.AUTOMATION.ROOT}/library`,
+    ],
     outline: Bot,
     solid: Bot,
   },

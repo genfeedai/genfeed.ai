@@ -24,6 +24,7 @@ const {
 } = vi.hoisted(() => ({
   mockHeaderContext: vi.fn(),
   mockLibraryQuery: {} as {
+    isDeleted?: string;
     origins?: IngredientOrigin[];
     shelf?: LibraryShelf;
   },
@@ -72,11 +73,13 @@ vi.mock(
   () => ({
     default: ({
       canPublishCampaign,
+      onBulkRestore,
       onPublishCampaign,
       placement,
       tagAction,
     }: {
       canPublishCampaign: boolean;
+      onBulkRestore?: () => void;
       onPublishCampaign: () => void;
       placement?: string;
       tagAction?: React.ReactNode;
@@ -92,6 +95,11 @@ vi.mock(
         <button type="button" onClick={onPublishCampaign}>
           Publish Campaign
         </button>
+        {onBulkRestore ? (
+          <button type="button" onClick={onBulkRestore}>
+            Restore
+          </button>
+        ) : null}
       </div>
     ),
   }),
@@ -119,20 +127,23 @@ vi.mock(
       filteredIngredients,
       hasFilteredEmptyState,
       excludesValidatedAssets,
-      isOriginBadgeHidden,
+      isImportedOnly,
+      isTrash,
       viewMode,
     }: {
       filteredIngredients: unknown[];
       hasFilteredEmptyState: boolean;
       excludesValidatedAssets?: boolean;
-      isOriginBadgeHidden?: boolean;
+      isImportedOnly?: boolean;
+      isTrash?: boolean;
       viewMode?: string;
     }) => (
       <div
         data-filtered-empty={hasFilteredEmptyState}
         data-excludes-validated={excludesValidatedAssets}
-        data-origin-badge-hidden={String(Boolean(isOriginBadgeHidden))}
+        data-imported-only={String(Boolean(isImportedOnly))}
         data-testid="ingredients-content"
+        data-trash={String(Boolean(isTrash))}
         data-view-mode={viewMode}
       >
         {filteredIngredients.length} assets
@@ -206,6 +217,7 @@ function buildIngredientsListReturn(overrides: Record<string, unknown> = {}) {
     formatFilter: 'all',
     handleArchiveIngredient: vi.fn(),
     handleBulkDelete: vi.fn(),
+    handleBulkRestore: vi.fn(),
     handleClearSelection: vi.fn(),
     handleCloseImageToVideoModal: vi.fn(),
     handleConvertToPortrait: vi.fn(),
@@ -265,6 +277,7 @@ function buildIngredientsListReturn(overrides: Record<string, unknown> = {}) {
 describe('IngredientsList', () => {
   beforeEach(() => {
     mockHeaderContext.mockReturnValue({});
+    mockLibraryQuery.isDeleted = undefined;
     mockLibraryQuery.origins = undefined;
     mockLibraryQuery.shelf = undefined;
   });
@@ -320,6 +333,20 @@ describe('IngredientsList', () => {
     render(<IngredientsList type="images" />);
     expect(capturedConversionModal?.imageToVideoCrunBinding).toBe(binding);
     expect(capturedConversionModal?.image?.id).toBe('source-owned');
+  });
+
+  it('keeps the cached-data warning clear of the grid under it', () => {
+    mockUseBrand.mockReturnValue({ selectedBrand: undefined });
+    mockUseIngredientsList.mockReturnValue(
+      buildIngredientsListReturn({ isUsingCache: true }),
+    );
+
+    render(<IngredientsList type="images" />);
+
+    // jsdom lays nothing out, so the gap is read from the spacing class.
+    expect(
+      screen.getByText('Live ingredients are unavailable.').closest('[role]'),
+    ).toHaveClass('mb-4');
   });
 
   it('keeps the list full width in the admin scope, which has no folders column', () => {
@@ -393,7 +420,7 @@ describe('IngredientsList', () => {
       render(<IngredientsList type="images" />);
 
       expect(screen.getByTestId('ingredients-content')).toHaveAttribute(
-        'data-origin-badge-hidden',
+        'data-imported-only',
         String(isHidden),
       );
     },
@@ -519,6 +546,30 @@ describe('IngredientsList', () => {
     expect(screen.queryByTestId('selection-header')).not.toBeInTheDocument();
     expect(slot).toBeEmptyDOMElement();
     slot.remove();
+  });
+
+  it('offers bulk restore only while browsing Trash', () => {
+    const handleBulkRestore = vi.fn();
+    mockUseBrand.mockReturnValue({ selectedBrand: undefined });
+    mockUseIngredientsList.mockReturnValue(
+      buildIngredientsListReturn({
+        filteredIngredients: [{ id: 'img-1' }],
+        handleBulkRestore,
+        selectedIngredientIds: ['img-1'],
+      }),
+    );
+
+    const { rerender } = render(<IngredientsList type="images" />);
+    const list = screen.getByTestId('ingredients-content');
+    expect(screen.queryByRole('button', { name: 'Restore' })).toBeNull();
+    expect(list).toHaveAttribute('data-trash', 'false');
+
+    mockLibraryQuery.isDeleted = 'true';
+    rerender(<IngredientsList type="images" />);
+    expect(list).toHaveAttribute('data-trash', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
+
+    expect(handleBulkRestore).toHaveBeenCalledTimes(1);
   });
 
   it('puts selection actions in the pinned library bar', () => {

@@ -157,7 +157,7 @@ test.describe('Admin Automation', () => {
     // A row click opens the side panel with each operation that pins the model.
     await pinned.click();
     await expect(adminPage.getByTestId('model-system-use')).toContainText(
-      'Image skill fallback',
+      'CLI defaults',
     );
     await adminPage.keyboard.press('Escape');
 

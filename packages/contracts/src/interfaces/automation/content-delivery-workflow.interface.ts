@@ -11,6 +11,8 @@ export interface TurboRunWorkflowInput {
 }
 
 export interface InsightGenerationWorkflowInput {
+  /** Set when an outside caller queued the run, so it leaves YouTube out. */
+  isYoutubeExcluded?: true;
   limit: number;
   organizationId: string;
 }
@@ -48,6 +50,8 @@ export interface SignupPrefillWorkflowInput {
 export interface EmailDigestWorkflowInput {
   brandId: string;
   endDate?: string;
+  /** Set when an outside caller asked for the digest: YouTube stays out. */
+  isYoutubeExcluded?: boolean;
   organizationId: string;
   recipientEmails?: string[];
   startDate?: string;

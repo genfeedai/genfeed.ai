@@ -160,6 +160,26 @@ describe('SocialMonitorService', () => {
     expect(results.map((reply) => reply.text)).toEqual(['Still readable']);
   });
 
+  it('surfaces a rate limit over a depleted app bearer, because it clears on its own', async () => {
+    mockTwitterService.resolveBrandUserAccessToken.mockResolvedValueOnce(
+      'brand-token',
+    );
+    mockTwitterService.getTweetReplies
+      .mockRejectedValueOnce(
+        Object.assign(new Error('Request failed with code 429'), { code: 429 }),
+      )
+      .mockRejectedValueOnce(
+        Object.assign(new Error('Request failed with code 402'), { code: 402 }),
+      );
+
+    await expect(
+      service.getContentComments(ReplyBotPlatform.TWITTER, 'parent1', {
+        brandId: 'brand-1',
+        organizationId: 'org-1',
+      }),
+    ).rejects.toMatchObject({ code: 429 });
+  });
+
   it('should throw for unsupported platform in getContentComments', async () => {
     await expect(
       service.getContentComments('mastodon' as ReplyBotPlatform, 'id1'),

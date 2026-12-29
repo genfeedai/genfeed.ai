@@ -10,7 +10,8 @@ export function storySchema(count: number) {
         z.object({
           narration: z.string().trim().min(1).max(140),
           imagePrompt: z.string().trim().min(1).max(800),
-          motionPrompt: z.string().trim().min(1).max(300).nullable().optional(),
+          // Every scene is filmed, so every scene needs its shot.
+          motionPrompt: z.string().trim().min(1).max(300),
         }),
       )
       .length(count),

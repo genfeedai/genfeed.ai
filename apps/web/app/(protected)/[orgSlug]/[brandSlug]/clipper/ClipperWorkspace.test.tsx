@@ -277,6 +277,38 @@ describe('ClipperWorkspace chrome stability', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('says so when a finished analysis found nothing to clip', () => {
+    mocks.useStudioClipperProjects.mockReturnValue({
+      pageTotals: { totalDocs: 61, totalPages: 5 },
+      error: null,
+      isLoading: false,
+      projects: [],
+    });
+    mocks.useStudioClipperPage.mockReturnValue(
+      baseClipperPageState({
+        editedHighlights: [],
+        isHydrating: false,
+        project: {
+          clips: [],
+          highlights: [],
+          projectId: 'source-1',
+          status: 'analyzed',
+        },
+        step: 'review',
+      }),
+    );
+
+    render(<ClipperWorkspace projectId="source-1" />);
+
+    expect(
+      screen.getByText(/No moments to clip were found in this video/),
+    ).toBeVisible();
+    expect(screen.queryByText(/Found 0 highlights/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Generate 0/ }),
+    ).not.toBeInTheDocument();
+  });
+
   it.each([0, 3])(
     'offers source retry from a failed review at attempt %s',
     (retryCount) => {
@@ -328,8 +360,10 @@ describe('ClipperWorkspace chrome stability', () => {
           'Source retry limit reached. No further retries are available.',
         ),
       ).toEqual(retryCount === 3 ? expect.anything() : null);
-      // The header's "All projects" link is the one way out of the project.
-      expect(screen.getByRole('link', { name: 'All projects' })).toBeVisible();
+      // The shell breadcrumb is the one way out of the project.
+      expect(
+        screen.queryByRole('link', { name: 'All projects' }),
+      ).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /back/i })).toBeNull();
     },
   );
@@ -366,10 +400,6 @@ describe('ClipperWorkspace chrome stability', () => {
       screen.getByText('Transcript for the imported source.'),
     ).toBeVisible();
     expect(screen.getByTestId('clipper-input-form')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'All projects' })).toHaveAttribute(
-      'href',
-      '/acme/demo/clipper',
-    );
   });
 
   it('pages the project list', () => {

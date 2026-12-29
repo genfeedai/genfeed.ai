@@ -4,6 +4,8 @@ import { ContextSidebarPanel } from '@contexts/ui/context-sidebar-context';
 import { ButtonSize, ButtonVariant, ViewType } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { AdsChannel, AdsPlatform } from '@genfeedai/contracts/interfaces';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import Card from '@ui/card/Card';
 import SearchField from '@ui/content/search-field/SearchField';
@@ -22,7 +24,6 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import { useIsAppAvailable } from '@/components/shell/use-available-rail-apps';
-import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import ResearchScanBadge from '@/features/research/scans/ResearchScanBadge';
 import ResearchScanLimitAlert from '@/features/research/scans/ResearchScanLimitAlert';
 import { useResearchPagination } from '@/features/research/work-surface/ResearchWorkSurfaceProvider';
@@ -171,7 +172,7 @@ export default function AdsResearchPageClient() {
     viewType,
     setViewType,
   } = useAdsResearchPageClient();
-  const connectorsHref = useConnectorsModalHref();
+  const settingsModalHref = useSettingsModalHref();
   const isAgentAvailable = useIsAppAvailable('agent');
   // Called after the research hook so the ads queries keep their identity;
   // the watchlist is an independent concern layered on the same page.
@@ -212,7 +213,7 @@ export default function AdsResearchPageClient() {
   const discoveryTiles = currentPage === 1 ? discoveryWall.tiles : [];
 
   const hasCredentials = credentialOptions.length > 0;
-  const credentialsHref = connectorsHref('socials');
+  const credentialsHref = settingsModalHref('brand/accounts');
   const showConnectStrip =
     source === 'my_accounts' &&
     !isLoading &&
@@ -423,14 +424,14 @@ export default function AdsResearchPageClient() {
           <div className="space-y-1">
             <div className="font-medium">{translate('errors.title')}</div>
             <div className="text-xs text-foreground/70">
-              {detailError?.message ||
-                (savedError instanceof Error
-                  ? savedError.message
-                  : undefined) ||
-                accountsError?.message ||
-                connectionError?.message ||
-                resultsError?.message ||
-                'Try refreshing the page.'}
+              {getJsonApiErrorMessage(
+                detailError ??
+                  savedError ??
+                  accountsError ??
+                  connectionError ??
+                  resultsError,
+                'Try refreshing the page.',
+              )}
             </div>
           </div>
         </Alert>
@@ -444,7 +445,7 @@ export default function AdsResearchPageClient() {
 
       <ResearchScanLimitAlert status={watchlist.scanStatus} />
       {watchlist.loadError ? (
-        <Alert variant="destructive">
+        <Alert variant="destructive" className="mb-4">
           {translate('overview.watchlistError')}
         </Alert>
       ) : null}
@@ -563,6 +564,7 @@ export default function AdsResearchPageClient() {
 
       {isEmpty ? (
         <EmptyState
+          icon={Megaphone}
           title={emptyTitle}
           actions={
             findCompetitorsHref ? (

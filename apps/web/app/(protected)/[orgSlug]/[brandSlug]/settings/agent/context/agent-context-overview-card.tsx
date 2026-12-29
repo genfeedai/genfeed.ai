@@ -58,9 +58,6 @@ export default function AgentContextOverviewCard({
               {model.key}
             </p>
           ) : null}
-          <p className="text-sm text-muted-foreground">
-            {translate('model.credits', { credits: model.creditsPerRound })}
-          </p>
         </div>
       </Card>
 

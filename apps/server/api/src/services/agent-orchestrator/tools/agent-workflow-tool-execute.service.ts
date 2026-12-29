@@ -1,3 +1,4 @@
+import { buildLimitedCallerRunWhere } from '@api/collections/workflow-executions/services/limited-caller-runs.util';
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
 import type { WorkflowInputVariable } from '@api/collections/workflows/schemas/workflow.schema';
 import { BatchWorkflowExecutionService } from '@api/collections/workflows/services/batch-workflow-execution.service';
@@ -13,11 +14,18 @@ import { computeNextRunAtOrThrow } from '@api/collections/workflows/utils/cron-s
 import { hasStoredWorkflowGenerationBrandSource } from '@api/collections/workflows/utils/workflow-generation-actor-admission.util';
 import { SYSTEM_WORKFLOW_RUNNER } from '@api/collections/workflows/workflows.tokens';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import { omitLimitedRunCredits } from '@api/helpers/utils/response/omit-run-credits.util';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
+import { actingBrandWhere } from '@api/services/agent-orchestrator/tools/agent-tool-key-brand.util';
 import {
   readOptionalNumber,
   readOptionalString,
 } from '@api/services/agent-orchestrator/tools/agent-tool-parameter-readers';
+import {
+  findInstalledCatalogCopy,
+  isCatalogWorkflowKey,
+  readRunInputValues,
+} from '@api/services/agent-orchestrator/tools/agent-workflow-run-source.util';
 import { resolveToolSchedulePrincipal } from '@api/services/agent-orchestrator/utils/agent-initiating-principal.util';
 import {
   WorkflowExecutionStatus,
@@ -62,6 +70,7 @@ export class AgentWorkflowToolExecuteService {
         where: {
           isDeleted: false,
           organizationId: ctx.organizationId,
+          ...actingBrandWhere(ctx),
         },
         orderBy: { updatedAt: -1 },
       },
@@ -282,12 +291,17 @@ export class AgentWorkflowToolExecuteService {
     const where: Record<string, unknown> = {
       isDeleted: false,
       organizationId: ctx.organizationId,
+      ...buildLimitedCallerRunWhere(ctx.organizationId, ctx.userId),
     };
     if (workflowId) where.workflowId = workflowId;
     if (status) where.status = status;
     if (trigger) where.trigger = trigger;
+    const brandWhere = actingBrandWhere(ctx);
+    // A run belongs to its workflow's brand.
+    if (brandWhere.AND) where.workflow = brandWhere;
 
-    const result = await this.workflowExecutionsService.findAll(
+    const result = await this.workflowExecutionsService.findCustomerPage(
+      ctx.organizationId,
       { orderBy: { createdAt: -1 }, where },
       { limit, page },
     );
@@ -296,7 +310,7 @@ export class AgentWorkflowToolExecuteService {
       creditsUsed: 0,
       data: {
         count: result.docs?.length ?? 0,
-        runs: result.docs ?? [],
+        runs: omitLimitedRunCredits(result.docs ?? []),
       },
       success: true,
     };
@@ -315,18 +329,24 @@ export class AgentWorkflowToolExecuteService {
       };
     }
 
-    const run = await this.workflowExecutionsService.findOne({
+    const found = await this.workflowExecutionsService.findOne({
       id: runId,
       organizationId: ctx.organizationId,
+      ...buildLimitedCallerRunWhere(ctx.organizationId, ctx.userId),
     });
 
-    if (!run) {
+    if (!found) {
       return {
         creditsUsed: 0,
         error: `Workflow run ${runId} not found`,
         success: false,
       };
     }
+
+    const [run] = await this.workflowExecutionsService.withCharges(
+      ctx.organizationId,
+      [found],
+    );
 
     // A run over a list also reports each item, in the order the list was given.
     const batch = await this.batchWorkflowExecutionService.readBatchResults(
@@ -345,7 +365,7 @@ export class AgentWorkflowToolExecuteService {
       creditsUsed: 0,
       data: {
         ...(batch ? { batch } : {}),
-        run,
+        run: omitLimitedRunCredits(run),
         ...(variations ? { variations } : {}),
       },
       success: true,
@@ -357,16 +377,7 @@ export class AgentWorkflowToolExecuteService {
     ctx: ToolExecutionContext,
   ): Promise<AgentToolResult> {
     const requestedId = params.workflowId as string;
-    const variations = params.variations;
-    const inputValues = {
-      ...((params.inputs as Record<string, unknown> | undefined) ??
-        (params.inputValues as Record<string, unknown> | undefined) ??
-        (params.variables as Record<string, unknown> | undefined) ??
-        {}),
-      // How many variations to make; the engine rejects a count the workflow
-      // cannot honour, naming the allowed range.
-      ...(variations === undefined ? {} : { variations }),
-    };
+    const inputValues = readRunInputValues(params);
 
     const paramsError = this.validateExecuteWorkflowParams(params);
     if (paramsError) return paramsError;
@@ -447,11 +458,7 @@ export class AgentWorkflowToolExecuteService {
     | { error: string }
     | null
   > {
-    if (
-      typeof workflowKey !== 'string' ||
-      this.systemWorkflowRunner.getWorkflow(workflowKey) ||
-      !Object.hasOwn(WORKFLOW_TEMPLATES, workflowKey)
-    ) {
+    if (!isCatalogWorkflowKey(workflowKey, this.systemWorkflowRunner)) {
       return null;
     }
 
@@ -466,11 +473,10 @@ export class AgentWorkflowToolExecuteService {
       };
     }
 
-    const existing = await this.workflowsService.findOne({
-      isDeleted: false,
-      sourceTemplateId: workflowKey,
+    const existing = await findInstalledCatalogCopy(this.workflowsService, {
+      brandId,
       organizationId: ctx.organizationId,
-      ...(brandId ? { brandId } : {}),
+      workflowKey,
     });
     if (existing) {
       return {
@@ -562,6 +568,13 @@ export class AgentWorkflowToolExecuteService {
   private validateExecuteWorkflowParams(
     params: Record<string, unknown>,
   ): AgentToolResult | null {
+    if (typeof params.workflowId !== 'string' || !params.workflowId.trim()) {
+      return {
+        creditsUsed: 0,
+        error: 'workflowId is required',
+        success: false,
+      };
+    }
     const nodeIds = params.nodeIds;
     if (
       nodeIds !== undefined &&

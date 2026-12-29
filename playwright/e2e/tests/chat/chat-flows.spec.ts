@@ -419,14 +419,15 @@ test.describe('Agent Chat', () => {
 
     await agentPage.platformButton('X').click();
     await agentPage.publishCaption.fill('Updated launch caption');
-    await agentPage.publishSchedule.fill('2026-03-12T09:30');
+    // The card refuses a time that has passed, so this one stays ahead.
+    await agentPage.publishSchedule.fill('2099-03-12T09:30');
 
-    await expect(
-      conversation.getByRole('button', { name: 'Confirm schedule' }),
-    ).toBeEnabled();
-    await conversation
-      .getByRole('button', { name: 'Confirm schedule' })
-      .click();
+    const scheduleButton = conversation.getByRole('button', {
+      exact: true,
+      name: 'Schedule',
+    });
+    await expect(scheduleButton).toBeEnabled();
+    await scheduleButton.click();
 
     // The run's reply — resolved by its runId once the watchdog fires
     // (`STREAM_COMPLETION_POLL_INTERVAL_MS`, 10s) — and its CTAs, not the
@@ -453,7 +454,7 @@ test.describe('Agent Chat', () => {
     // own TZ — compute the expectation there too, not in the Node test
     // process, whose TZ may differ from the browser's configured one.
     const expectedScheduledAt = await authenticatedPage.evaluate(() =>
-      new Date('2026-03-12T09:30').toISOString(),
+      new Date('2099-03-12T09:30').toISOString(),
     );
     expect(uiActionRequest).toEqual({
       action: 'confirm_publish_post',
@@ -602,7 +603,7 @@ test.describe('Agent Chat', () => {
     await expect(analyticsCard.getByText('24')).toBeVisible();
   });
 
-  test('renders a creative-app project card that plays its clips and opens the project in its app (reload)', async ({
+  test('renders a creative-app project card that plays its clips and opens the project over the thread (reload)', async ({
     authenticatedPage,
   }) => {
     const agentPage = new AgentPage(authenticatedPage);
@@ -659,10 +660,10 @@ test.describe('Agent Chat', () => {
       .getByTestId('agent-studio-project-card');
     await expect(card).toBeVisible();
     await expect(card.getByText('Launch cut')).toBeVisible();
-    await expect(card.getByText('2 clips · 0:08')).toBeVisible();
+    await expect(card.getByText('2 clips 0:08', { exact: true })).toBeVisible();
     await expect(
       card.getByRole('link', { name: 'Open in Editor' }),
-    ).toHaveAttribute('href', /\/editor\/project-e2e$/);
+    ).toHaveAttribute('href', /\/agent\/[^?]+\?tool=editor%3Aproject-e2e$/);
     await expect(card.getByRole('button', { name: 'Export it' })).toBeVisible();
 
     // A finished clip plays in the shared full-width viewer, in the thread.

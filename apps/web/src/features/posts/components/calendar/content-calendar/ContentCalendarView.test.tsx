@@ -286,6 +286,45 @@ describe('ContentCalendarView', () => {
     expect(calendarMocks.instances[1]?.options.initialView).toBe('listWeek');
   });
 
+  it('opens on the initial date and keeps the visible one when the host switches the view', async () => {
+    const initialDate = new Date('2026-02-03T12:00:00.000Z');
+    const props = {
+      getEventColor: () => '#8b5cf6',
+      initialDate,
+      items: [makeItem()],
+      onDatesChange: vi.fn(),
+      onEventClick: vi.fn(),
+    };
+    const { rerender } = render(<ContentCalendarView {...props} view="week" />);
+
+    await waitFor(() => {
+      expect(calendarMocks.instances).toHaveLength(1);
+    });
+    expect(calendarMocks.instances[0]?.options).toMatchObject({
+      initialDate,
+      initialView: 'timeGridWeek',
+    });
+
+    act(() => {
+      calendarMocks.instances[0]?.options.datesSet?.(
+        calendarMocks.createDatesSetArg(
+          '2026-03-09',
+          '2026-03-16',
+          'timeGridWeek',
+        ),
+      );
+    });
+    rerender(<ContentCalendarView {...props} view="month" />);
+
+    await waitFor(() => {
+      expect(calendarMocks.instances).toHaveLength(2);
+    });
+    expect(calendarMocks.instances[1]?.options).toMatchObject({
+      initialDate: new Date('2026-03-09T00:00:00.000Z'),
+      initialView: 'dayGridMonth',
+    });
+  });
+
   it('paints each event with the color the host supplies', async () => {
     render(
       <ContentCalendarView
@@ -769,6 +808,71 @@ describe('ContentCalendarView', () => {
 
     expect(screen.getByTestId('calendar-loading')).toBeVisible();
     expect(calendarMocks.instances).toHaveLength(0);
+  });
+
+  it('moves the calendar for the clicks made while a period was loading', async () => {
+    const user = userEvent.setup();
+    const props = {
+      getEventColor: () => '#8b5cf6',
+      items: [makeItem()],
+      onDatesChange: vi.fn(),
+      onEventClick: vi.fn(),
+    };
+    const { rerender } = render(<ContentCalendarView {...props} isLoading />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Today' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Previous period' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Previous period' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next period' }));
+    await user.click(viewMenuTrigger('Week'));
+    await user.click(
+      await screen.findByRole('menuitemradio', { name: 'Month' }),
+    );
+    rerender(<ContentCalendarView {...props} isLoading={false} />);
+
+    await waitFor(() => {
+      expect(calendarMocks.instances).toHaveLength(1);
+    });
+    expect(calendarMocks.instances[0]?.today).toHaveBeenCalledOnce();
+    expect(calendarMocks.instances[0]?.prev).toHaveBeenCalledTimes(2);
+    expect(calendarMocks.instances[0]?.next).toHaveBeenCalledOnce();
+    expect(calendarMocks.instances[0]?.changeView).toHaveBeenCalledWith(
+      'dayGridMonth',
+    );
+
+    // Applied once: the next instance does not repeat them.
+    rerender(
+      <ContentCalendarView {...props} items={[makeItem({ id: 'item-2' })]} />,
+    );
+    await waitFor(() => {
+      expect(calendarMocks.instances).toHaveLength(2);
+    });
+    expect(calendarMocks.instances[1]?.prev).not.toHaveBeenCalled();
+    expect(calendarMocks.instances[1]?.changeView).not.toHaveBeenCalled();
+  });
+
+  it('comes back from loading on the visible date when the posts are unchanged', async () => {
+    const props = {
+      getEventColor: () => '#8b5cf6',
+      initialDate: new Date('2026-02-03T12:00:00.000Z'),
+      items: [makeItem()],
+      onDatesChange: vi.fn(),
+      onEventClick: vi.fn(),
+    };
+    const { rerender } = render(<ContentCalendarView {...props} />);
+    await waitFor(() => {
+      expect(calendarMocks.instances).toHaveLength(1);
+    });
+
+    rerender(<ContentCalendarView {...props} isLoading />);
+    rerender(<ContentCalendarView {...props} />);
+
+    await waitFor(() => {
+      expect(calendarMocks.instances).toHaveLength(2);
+    });
+    expect(calendarMocks.instances[1]?.options.initialDate).toEqual(
+      new Date('2026-03-09T00:00:00.000Z'),
+    );
   });
 
   it('renders an inline error instead of throwing when FullCalendar fails to start', async () => {

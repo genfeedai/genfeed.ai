@@ -1,7 +1,7 @@
 import { ModerationCategory } from '@genfeedai/contracts';
 import type { ModerationScores } from '@genfeedai/contracts/api-types/contracts';
 import type { IModerationProvider } from '@genfeedai/contracts/interfaces';
-import OpenAI from 'openai';
+import type OpenAI from 'openai';
 import type { ModerationMultiModalInput } from 'openai/resources/moderations';
 
 const OPENAI_MODERATION_MODEL = 'omni-moderation-latest';
@@ -97,11 +97,10 @@ function mergeMax(all: readonly ModerationScores[]): ModerationScores {
 export class OpenAiModerationProvider implements IModerationProvider {
   readonly name = 'openai' as const;
   readonly isEnabled: boolean;
-  private readonly client: OpenAI | null;
+  private client: OpenAI | undefined;
 
-  constructor(apiKey: string | undefined) {
+  constructor(private readonly apiKey: string | undefined) {
     this.isEnabled = Boolean(apiKey);
-    this.client = apiKey ? new OpenAI({ apiKey }) : null;
   }
 
   async classifyImage(url: string): Promise<ModerationScores> {
@@ -145,9 +144,12 @@ export class OpenAiModerationProvider implements IModerationProvider {
   private async create(
     input: ModerationMultiModalInput[] | string[],
   ): Promise<OpenAiModerationResult[]> {
-    if (!this.client) {
+    if (!this.apiKey) {
       throw new Error('OPENAI_API_KEY is not configured for moderation');
     }
+    // Loaded on the first moderation call, not at boot.
+    const { default: OpenAIClient } = await import('openai');
+    this.client ??= new OpenAIClient({ apiKey: this.apiKey });
     const response = await this.client.moderations.create({
       input,
       model: OPENAI_MODERATION_MODEL,

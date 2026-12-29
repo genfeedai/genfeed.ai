@@ -106,5 +106,6 @@
       "ruleId": "ID de la regla",
       "evidenceIds": "ID de las pruebas"
     }
-  }
+  },
+  "retry": "Reintentar"
 }

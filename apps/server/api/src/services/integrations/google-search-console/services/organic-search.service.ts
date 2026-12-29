@@ -1,4 +1,5 @@
 import type { CredentialDocument } from '@api/collections/credentials/credential.types';
+import { CredentialRefreshRejectedException } from '@api/collections/credentials/credential-refresh-rejected.exception';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { CacheService } from '@api/services/cache/cache.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -192,7 +193,15 @@ export class OrganicSearchService {
       account.accessTokenExpiry &&
       new Date(account.accessTokenExpiry).getTime() <= Date.now() + 60000
     ) {
-      await this.google.refreshToken(organizationId, brandId, account.id);
+      await this.google
+        .refreshToken(organizationId, brandId, account.id)
+        .catch((error: unknown) => {
+          // A revoked grant is the caller's to reconnect, not a sign-out.
+          if (error instanceof CredentialRefreshRejectedException) {
+            throw new BadRequestException(error.message);
+          }
+          throw error;
+        });
       const refreshed = await this.credentials.findOneSelect(
         {
           id: account.id,

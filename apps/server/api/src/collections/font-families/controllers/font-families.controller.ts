@@ -8,6 +8,7 @@ import { type FontFamilyDocument } from '@api/collections/font-families/schemas/
 import { FontFamiliesService } from '@api/collections/font-families/services/font-families.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -36,6 +37,7 @@ import {
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 
+@WithoutBrandLimit('shared-catalog')
 @ApiTags('font-families')
 @Controller('font-families')
 @ApiBearerAuth()
@@ -71,6 +73,7 @@ export class FontFamiliesController extends BaseCRUDController<
   }
 
   @Get(':fontFamilyId')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @SetMetadata('roles', ['superadmin'])
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   findOne(

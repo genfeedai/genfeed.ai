@@ -1,3 +1,8 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import type { AgentMemoriesService } from '@api/collections/agent-memories/services/agent-memories.service';
 import type { AgentKnowledgeToolHandler } from '@api/services/agent-orchestrator/tools/agent-knowledge-tool-handler.service';
 import { AgentPrepBriefToolHandler } from '@api/services/agent-orchestrator/tools/agent-prep-brief-tool-handler.service';
@@ -22,7 +27,7 @@ const DAY_MS = 86_400_000;
 const ORG = 'org-1';
 const daysAgo = (days: number) => new Date(Date.now() - days * DAY_MS);
 
-/** Evaluates the equality, `in`, `gte` and `lte` shapes the handler queries use. */
+/** Evaluates the equality, `in`, `not`, `gte` and `lte` shapes the handler queries use. */
 function matches(row: Row, where: Row = {}): boolean {
   return Object.entries(where).every(([key, condition]) => {
     const value = row[key];
@@ -30,7 +35,13 @@ function matches(row: Row, where: Row = {}): boolean {
       return value instanceof Date && value.getTime() === condition.getTime();
     }
     if (condition !== null && typeof condition === 'object') {
-      const ops = condition as { gte?: Date; in?: unknown[]; lte?: Date };
+      const ops = condition as {
+        gte?: Date;
+        in?: unknown[];
+        lte?: Date;
+        not?: unknown;
+      };
+      if (ops.not !== undefined && value === ops.not) return false;
       if (ops.in && !ops.in.includes(value)) return false;
       if (ops.gte && !(value instanceof Date && value >= ops.gte)) return false;
       if (ops.lte && !(value instanceof Date && value <= ops.lte)) return false;
@@ -501,5 +512,48 @@ describe('AgentPrepBriefToolHandler.buildPrepBrief', () => {
         brandId: 'brand-1',
       }),
     ).toEqual({ creditsUsed: 0, error, success: false });
+  });
+});
+
+describe('AgentPrepBriefToolHandler YouTube is available only in the Genfeed app', () => {
+  const analytics = [
+    snapshot('ig-post', 10, { platform: 'INSTAGRAM' }),
+    snapshot('yt-post', 500, { platform: 'YOUTUBE' }),
+  ];
+  const performanceText = async (
+    callerContext?: Parameters<typeof runWithActionOrigin>[0],
+  ) => {
+    const handler = createHandler({ analytics });
+    const run = () =>
+      handler.buildPrepBrief({}, { ...context, brandId: 'brand-1' });
+    const result = await (callerContext
+      ? runWithActionOrigin(callerContext, run)
+      : run());
+    return briefOf(result).facts.find((fact) => fact.section === 'performance');
+  };
+
+  it.each(OUTSIDE_CALLERS)(
+    'leaves YouTube views out of the performance brief for %s',
+    async (_caller, callerContext) => {
+      const performance = await performanceText(callerContext);
+
+      expect(performance?.text).toContain('1 post drew 10 views');
+      expect(performance?.citation).toMatchObject({ postIds: ['ig-post'] });
+    },
+  );
+
+  it.each(IN_APP_CALLERS)(
+    'counts YouTube views in the performance brief for %s',
+    async (_caller, callerContext) => {
+      const performance = await performanceText(callerContext);
+
+      expect(performance?.text).toContain('2 posts drew 510 views');
+    },
+  );
+
+  it('counts YouTube views with no caller context', async () => {
+    const performance = await performanceText();
+
+    expect(performance?.text).toContain('2 posts drew 510 views');
   });
 });

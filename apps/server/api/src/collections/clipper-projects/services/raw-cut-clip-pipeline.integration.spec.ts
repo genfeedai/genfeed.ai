@@ -18,6 +18,7 @@ import type {
   FileProcessingJob,
   FileQueueService,
 } from '@api/services/files-microservice/queue/file-queue.service';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import { Status, WorkflowExecutionStatus } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
 import { createMockLogger } from '@libs/logger/logger.mock';
@@ -259,6 +260,7 @@ describe('raw-cut clip pipeline integration', () => {
     );
     const workflowRunner = createWorkflowHarness();
     generationService = new ClipperGenerationService(
+      generationKindsWithOff(),
       clipperResultsService as unknown as ClipperResultsService,
       avatarVideoService as unknown as AvatarVideoService,
       rawCutClipService,
@@ -364,6 +366,7 @@ describe('raw-cut clip pipeline integration', () => {
       params: {
         framingMode: 'contain-blur',
         height: 1920,
+        isPersistedOutputOnly: true,
         s3Key: 'videos/clipper-result-1.mp4',
         width: 1080,
       },
@@ -397,6 +400,7 @@ describe('raw-cut clip pipeline integration', () => {
       params: {
         captionContent: '1\n00:00:01,960 --> 00:00:06,120\nKeep this caption',
         captionStyle: { fontSizeRatio: 0.058, textCase: 'as-is' },
+        isPersistedOutputOnly: true,
         s3Key: 'videos/clipper-result-1-portrait.mp4',
       },
       room: undefined,

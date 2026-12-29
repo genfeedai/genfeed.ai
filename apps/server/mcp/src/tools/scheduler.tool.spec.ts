@@ -1,7 +1,7 @@
 import { McpToolInputError } from '@genfeedai/actions';
 import type { IPublishingProviderReadiness } from '@genfeedai/contracts/interfaces';
 import type { ClientService } from '@mcp/services/client.service';
-import { isMcpToolRefusal } from '@mcp/tools/mcp-tool-error';
+import { isMcpToolRefusal, McpUpstreamError } from '@mcp/tools/mcp-tool-error';
 import {
   handleSchedulerTool,
   SCHEDULER_TOOL_NAMES,
@@ -143,6 +143,47 @@ describe('handleSchedulerTool', () => {
     expect([...releases.entries()]).toEqual([
       ['mcp-release:approval-1', { id: 'release-1', status: 'paused' }],
     ]);
+  });
+
+  it('preserves partial scheduling instructions instead of suggesting a whole release retry', async () => {
+    const client = buildClient();
+    const detail =
+      'LinkedIn was refused. The video is too long. X is still scheduled. Do not send it again.';
+    client.createScheduledRelease.mockRejectedValueOnce(
+      new McpUpstreamError('Request failed', {
+        status: 403,
+        body: {
+          errors: [
+            {
+              code: 'brand_policy_held',
+              detail,
+              meta: {
+                approvedTargetIds: ['approved'],
+                refusedTargets: [
+                  { targetId: 'held', reason: 'The video is too long.' },
+                ],
+              },
+            },
+          ],
+        },
+      }),
+    );
+    const result = await call(client, 'create_scheduled_release', {
+      release: {
+        title: 'Launch',
+        baseContent: 'Hello',
+        targets: [
+          { credentialId: 'cred-1', platform: 'twitter' },
+          { credentialId: 'cred-2', platform: 'linkedin' },
+        ],
+        scheduledDate: '2099-12-01T09:00:00Z',
+        timezone: 'UTC',
+      },
+    });
+    expect(result).toMatchObject({
+      isError: true,
+      content: [{ type: 'text', text: detail }],
+    });
   });
 
   describe('keyless release idempotency', () => {

@@ -22,3 +22,11 @@ export interface CallableGenerationModel {
   label: string;
   type: CallableGenerationModelType;
 }
+
+/** A public output a model already made, shown as an example of its look. */
+export interface GenerationModelSample {
+  id: string;
+  kind: 'image' | 'video';
+  thumbnailUrl?: string;
+  url: string;
+}

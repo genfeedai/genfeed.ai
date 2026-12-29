@@ -546,11 +546,12 @@ export const IO_NODE_DEFINITIONS: Record<string, NodeDefinition> = {
     description: 'Trim video to specific start and end times',
     icon: 'Scissors',
     inputs: {
+      startTime: { label: 'Start Time', required: false, type: 'number' },
       video: { label: 'Video', type: 'video' },
     },
     label: 'Trim Video',
     outputs: {
-      video: { label: 'Trimmed Video', type: 'video' },
+      videoUrl: { label: 'Trimmed Video', type: 'video' },
     },
   },
 };

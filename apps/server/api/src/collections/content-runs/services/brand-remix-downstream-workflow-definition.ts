@@ -179,13 +179,6 @@ export function buildBrandRemixGenerateWorkflowDefinition(): SystemWorkflowGraph
           target: 'resolve-variant-credits',
           targetHandle: 'items',
         },
-        {
-          id: 'adopt-resolve-base',
-          source: 'adopt-orphans',
-          sourceHandle: 'baseInput',
-          target: 'resolve-variant-credits',
-          targetHandle: 'baseInput',
-        },
         edge('adopt-orphans', 'reserve-credits'),
         {
           id: 'resolve-reserve',
@@ -199,13 +192,6 @@ export function buildBrandRemixGenerateWorkflowDefinition(): SystemWorkflowGraph
           sourceHandle: 'items',
           target: 'dispatch-variant',
           targetHandle: 'items',
-        },
-        {
-          id: 'reserve-dispatch-base',
-          source: 'reserve-credits',
-          sourceHandle: 'baseInput',
-          target: 'dispatch-variant',
-          targetHandle: 'baseInput',
         },
         edge('reserve-credits', 'reconcile-run'),
         {

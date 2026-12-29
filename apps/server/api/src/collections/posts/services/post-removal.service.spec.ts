@@ -1,8 +1,18 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import type { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import type { PostPlatformDeletionService } from '@api/collections/posts/services/post-platform-deletion.service';
 import { PostRemovalService } from '@api/collections/posts/services/post-removal.service';
 import type { PostsService } from '@api/collections/posts/services/posts.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import {
+  getBrandLimit,
+  runWithBrandLimit,
+} from '@libs/prisma/brand-limit.context';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -55,7 +65,9 @@ function build(options: {
       .map((ingredientId) => ({ ingredientId }));
   const inScope = (where: Record<string, unknown>, post: PostRow) =>
     post.organizationId === where.organizationId &&
-    post.isDeleted === where.isDeleted;
+    post.isDeleted === where.isDeleted &&
+    // The real client adds the caller's brand limit to every query.
+    (getBrandLimit()?.includes(post.brandId) ?? true);
 
   const prisma = {
     postGroup: {
@@ -215,7 +227,13 @@ describe('PostRemovalService', () => {
         shared: { editable: true },
       },
       posts: [
-        post({ id: 'p1', media: ['a1', 'a2', 'shared'] }),
+        post({
+          id: 'p1',
+          media: ['a1', 'a2', 'shared'],
+          status: 'draft',
+          targetExecutionState: 'published',
+          publishedAt: new Date(),
+        }),
         post({ id: 'p2', media: ['shared'], status: 'draft' }),
       ],
     });
@@ -296,6 +314,36 @@ describe('PostRemovalService', () => {
     ]);
     expect(releases.get('release-1')?.isDeleted).toBe(true);
     expect(releases.get('release-2')?.isDeleted).toBe(false);
+  });
+
+  it('counts the posts of brands the caller is not limited to as use', async () => {
+    const { assets, posts, releases, service } = build({
+      assets: { own: { editable: true }, shared: { editable: true } },
+      posts: [
+        post({ groupId: 'release-1', id: 'p1', media: ['own', 'shared'] }),
+        post({
+          brandId: 'brand-2',
+          groupId: 'release-1',
+          id: 'p2',
+          media: ['shared'],
+        }),
+      ],
+    });
+
+    const remove = (postId: string) =>
+      runWithBrandLimit(['brand-1'], () =>
+        service.removePost({ ...params, includeMedia: true, postId }),
+      );
+    const result = await remove('p1');
+
+    expect(result?.media).toEqual({
+      deleted: ['own'],
+      kept: [{ id: 'shared', reason: 'used-by-another-post' }],
+    });
+    expect(assets.get('shared')?.isDeleted).toBe(false);
+    expect(releases.get('release-1')?.isDeleted).toBe(false);
+    expect(await remove('p2')).toBeNull();
+    expect(posts.map((row) => row.isDeleted)).toEqual([true, false]);
   });
 
   it('keeps every asset unless the caller asks for the media', async () => {
@@ -471,5 +519,71 @@ describe('PostRemovalService', () => {
 
     expect(result?.deletedOnPlatform).toBe(false);
     expect(result?.platformDeletion).toBe('not-published');
+  });
+
+  describe('YouTube stays in the Genfeed app', () => {
+    const remove = () =>
+      build({
+        assets: {},
+        posts: [
+          post({ id: 'yt', platform: 'youtube', externalId: 'video-1' }),
+          post({ id: 'ig' }),
+        ],
+      });
+
+    it.each(OUTSIDE_CALLERS)(
+      'refuses to delete a YouTube post for %s and deletes nothing',
+      async (_name, origin) => {
+        const { network, posts, service } = remove();
+
+        await expect(
+          runWithActionOrigin(origin, () =>
+            service.removePost({
+              ...params,
+              deleteOnPlatform: true,
+              includeMedia: false,
+              postId: 'yt',
+            }),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+
+        expect(posts.every((row) => !row.isDeleted)).toBe(true);
+        expect(network.has('video-1')).toBe(true);
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'still deletes a post on another platform for %s',
+      async (_name, origin) => {
+        const { posts, service } = remove();
+
+        await runWithActionOrigin(origin, () =>
+          service.removePost({
+            ...params,
+            includeMedia: false,
+            postId: 'ig',
+          }),
+        );
+
+        expect(posts.find((row) => row.id === 'ig')?.isDeleted).toBe(true);
+      },
+    );
+
+    it.each(IN_APP_CALLERS)(
+      'still deletes a YouTube post for %s',
+      async (_name, origin) => {
+        const { posts, service } = remove();
+
+        await runWithActionOrigin(origin, () =>
+          service.removePost({
+            ...params,
+            includeMedia: false,
+            postId: 'yt',
+          }),
+        );
+
+        expect(posts.find((row) => row.id === 'yt')?.isDeleted).toBe(true);
+      },
+    );
   });
 });

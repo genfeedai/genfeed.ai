@@ -7,6 +7,207 @@ import type { ReviewedRateSheetEntry } from './reviewed-rate-sheet.types';
  * alerts when the provider's page stops matching it.
  */
 export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
+  {
+    endpoint: 'black-forest-labs/flux-2-klein-4b',
+    provider: 'replicate',
+    // One prediction per output, with the full reference set on each request.
+    rates: [
+      {
+        component: 'input-megapixel',
+        unit: 'input-megapixel',
+        unitPriceUsd: 0.001,
+        isPerOutput: true,
+        when: {},
+      },
+      {
+        component: 'output',
+        unit: 'megapixel',
+        unitPriceUsd: 0.001,
+        isPerOutput: true,
+        when: { output_megapixels: '0.25' },
+      },
+      {
+        component: 'output',
+        unit: 'megapixel',
+        unitPriceUsd: 0.001,
+        isPerOutput: true,
+        when: { output_megapixels: '0.5' },
+      },
+      {
+        component: 'output',
+        unit: 'megapixel',
+        unitPriceUsd: 0.001,
+        isPerOutput: true,
+        when: { output_megapixels: '1' },
+      },
+      {
+        component: 'output',
+        unit: 'megapixel',
+        unitPriceUsd: 0.001,
+        isPerOutput: true,
+        when: { output_megapixels: '2' },
+      },
+      {
+        component: 'output',
+        unit: 'megapixel',
+        unitPriceUsd: 0.001,
+        isPerOutput: true,
+        when: { output_megapixels: '4' },
+      },
+    ],
+    sourceUrl: 'https://replicate.com/black-forest-labs/flux-2-klein-4b',
+    verifiedAt: '2026-12-26T00:00:00.000Z',
+  },
+  {
+    endpoint: 'fal-ai/nano-banana',
+    provider: 'fal',
+    rates: [
+      { component: 'output', unit: 'output', unitPriceUsd: 0.0398, when: {} },
+    ],
+    sourceUrl: 'https://fal.ai/models/fal-ai/nano-banana',
+    verifiedAt: '2026-12-25T00:00:00.000Z',
+  },
+  {
+    endpoint: 'fal-ai/nano-banana/edit',
+    provider: 'fal',
+    rates: [
+      { component: 'output', unit: 'output', unitPriceUsd: 0.0398, when: {} },
+    ],
+    sourceUrl: 'https://fal.ai/models/fal-ai/nano-banana/edit',
+    verifiedAt: '2026-12-25T00:00:00.000Z',
+  },
+  {
+    endpoint: 'kling/v4/text-to-video',
+    provider: 'fal',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.157,
+        when: { resolution: '720p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.235,
+        when: { resolution: '1080p' },
+        isPerOutput: true,
+      },
+    ],
+    sourceUrl: 'https://fal.ai/models/kling/v4/text-to-video',
+    verifiedAt: '2026-12-25T00:00:00.000Z',
+  },
+  {
+    endpoint: 'kling/v4/flash/text-to-video',
+    provider: 'fal',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.094,
+        when: { resolution: '720p' },
+        isPerOutput: true,
+      },
+    ],
+    sourceUrl: 'https://fal.ai/models/kling/v4/flash/text-to-video',
+    verifiedAt: '2026-12-25T00:00:00.000Z',
+  },
+  {
+    endpoint: 'minimax/h3/text-to-video',
+    provider: 'fal',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.06,
+        when: { resolution: '768P' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.13,
+        when: { resolution: '2K' },
+        isPerOutput: true,
+      },
+    ],
+    sourceUrl: 'https://fal.ai/models/minimax/h3/text-to-video',
+    verifiedAt: '2026-12-25T00:00:00.000Z',
+  },
+  {
+    endpoint: 'kling/v4/image-to-video',
+    provider: 'fal',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.157,
+        when: { resolution: '720p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.235,
+        when: { resolution: '1080p' },
+        isPerOutput: true,
+      },
+    ],
+    sourceUrl: 'https://fal.ai/models/kling/v4/image-to-video',
+    verifiedAt: '2026-12-25T00:00:00.000Z',
+  },
+  {
+    endpoint: 'kling/v4/flash/image-to-video',
+    provider: 'fal',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.094,
+        when: { resolution: '720p' },
+        isPerOutput: true,
+      },
+    ],
+    sourceUrl: 'https://fal.ai/models/kling/v4/flash/image-to-video',
+    verifiedAt: '2026-12-25T00:00:00.000Z',
+  },
+  {
+    endpoint: 'google/gemini-omni-1.2-flash',
+    provider: 'replicate',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.035,
+        when: { resolution: '360p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.105,
+        when: { resolution: '720p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.155,
+        when: { resolution: '1080p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.31,
+        when: { resolution: '4k' },
+        isPerOutput: true,
+      },
+    ],
+    sourceUrl: 'https://replicate.com/google/gemini-omni-1.2-flash',
+    verifiedAt: '2026-12-25T00:00:00.000Z',
+  },
   // Seedance entries are full 8-second, 16:9 text-to-video quotes.
   {
     provider: 'beatapi',
@@ -826,6 +1027,55 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
     verifiedAt: '2026-10-09T21:09:55.051Z',
   },
   {
+    endpoint: 'bytedance/seedance-2.6',
+    provider: 'replicate',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.2527,
+        when: { model_variant: 'non_video_in', resolution: '720p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 1.0584,
+        when: { model_variant: 'video_in', resolution: '720p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 1.22,
+        when: { model_variant: 'non_video_in', resolution: '4k' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 5.08,
+        when: { model_variant: 'video_in', resolution: '4k' },
+        isPerOutput: true,
+      },
+    ],
+    variantRules: [
+      {
+        criterionTitle: 'model variant',
+        selectorKey: 'model_variant',
+        derive: {
+          kind: 'presence',
+          field: 'reference_videos',
+          whenPresent: 'video_in',
+          whenAbsent: 'non_video_in',
+          fieldType: 'array',
+        },
+      },
+    ],
+    sourceUrl: 'https://replicate.com/bytedance/seedance-2.6',
+    verifiedAt: '2026-12-28T00:00:00.000Z',
+  },
+  {
     endpoint: 'bytedance/seedream-4',
     provider: 'replicate',
     rates: [
@@ -1028,6 +1278,15 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
     ],
     sourceUrl: 'https://fal.ai/models/fal-ai/elevenlabs/music',
     verifiedAt: '2026-10-06T21:45:00.000Z',
+  },
+  {
+    endpoint: 'google/lyria-3-pro',
+    provider: 'replicate',
+    rates: [
+      { component: 'output', unit: 'output', unitPriceUsd: 0.08, when: {} },
+    ],
+    sourceUrl: 'https://replicate.com/google/lyria-3-pro',
+    verifiedAt: '2026-12-26T00:00:00.000Z',
   },
   {
     endpoint: 'fal-ai/lyria3/pro',
@@ -2430,13 +2689,35 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
     verifiedAt: '2026-11-04T07:39:26.000Z',
   },
   {
+    endpoint: 'kwaivgi/kling-v4.5-preview',
+    provider: 'replicate',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.049,
+        when: { resolution: '480p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.197,
+        when: { resolution: '1080p' },
+        isPerOutput: true,
+      },
+    ],
+    sourceUrl: 'https://replicate.com/kwaivgi/kling-v4.5-preview',
+    verifiedAt: '2026-12-25T00:00:00.000Z',
+  },
+  {
     endpoint: 'kling/v4.5-preview/text-to-video',
     provider: 'fal',
     rates: [
       {
         component: 'output',
         unit: 'second',
-        unitPriceUsd: 0.049,
+        unitPriceUsd: 0.066,
         when: {
           resolution: '480p',
         },
@@ -2445,7 +2726,7 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
       {
         component: 'output',
         unit: 'second',
-        unitPriceUsd: 0.197,
+        unitPriceUsd: 0.246,
         when: {
           resolution: '1080p',
         },
@@ -2453,7 +2734,7 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
       },
     ],
     sourceUrl: 'https://fal.ai/models/kling/v4.5-preview/text-to-video',
-    verifiedAt: '2026-12-15T00:00:00.000Z',
+    verifiedAt: '2026-12-25T00:00:00.000Z',
   },
   {
     endpoint: 'kling/v4.5-preview/image-to-video',
@@ -2462,7 +2743,7 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
       {
         component: 'output',
         unit: 'second',
-        unitPriceUsd: 0.049,
+        unitPriceUsd: 0.066,
         when: {
           resolution: '480p',
         },
@@ -2471,7 +2752,7 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
       {
         component: 'output',
         unit: 'second',
-        unitPriceUsd: 0.197,
+        unitPriceUsd: 0.246,
         when: {
           resolution: '1080p',
         },
@@ -2479,7 +2760,7 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
       },
     ],
     sourceUrl: 'https://fal.ai/models/kling/v4.5-preview/image-to-video',
-    verifiedAt: '2026-12-15T00:00:00.000Z',
+    verifiedAt: '2026-12-25T00:00:00.000Z',
   },
   {
     endpoint: 'minimax/h3-max/director',
@@ -2520,10 +2801,44 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
     verifiedAt: '2026-10-06T21:45:00.000Z',
   },
   {
-    // fal model page (read 2026-11-24), regular price: $0.02 per second at 480p
-    // and 768p, $0.06 at 1080p and 2K. The page still carries a 50% promotion
-    // that ended 2026-10-31. Text, image and reference endpoints bill alike;
-    // the dispatch adapter picks the endpoint from the media given.
+    // HeyGen Video 1 text and first-frame requests only.
+    endpoint: 'heygen/heygen-video-1',
+    provider: 'heygen',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.02,
+        when: { resolution: '480p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.035,
+        when: { resolution: '768p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.075,
+        when: { resolution: '1080p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.075,
+        when: { resolution: '2k' },
+        isPerOutput: true,
+      },
+    ],
+    sourceUrl:
+      'https://help.heygen.com/en/articles/10060327-heygen-api-pricing-credits-explained',
+    verifiedAt: '2026-12-25T00:00:00.000Z',
+  },
+  {
     endpoint: 'heygen/heygen-video/text-to-video',
     provider: 'fal',
     rates: [
@@ -2537,27 +2852,27 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
       {
         component: 'output',
         unit: 'second',
-        unitPriceUsd: 0.02,
+        unitPriceUsd: 0.035,
         when: { resolution: '768p' },
         isPerOutput: true,
       },
       {
         component: 'output',
         unit: 'second',
-        unitPriceUsd: 0.06,
+        unitPriceUsd: 0.075,
         when: { resolution: '1080p' },
         isPerOutput: true,
       },
       {
         component: 'output',
         unit: 'second',
-        unitPriceUsd: 0.06,
+        unitPriceUsd: 0.075,
         when: { resolution: '2k' },
         isPerOutput: true,
       },
     ],
     sourceUrl: 'https://fal.ai/models/heygen/heygen-video/text-to-video',
-    verifiedAt: '2026-11-24T11:30:00.000Z',
+    verifiedAt: '2026-12-25T00:00:00.000Z',
   },
   {
     endpoint: 'minimax/h3-max/text-to-video',
@@ -2837,6 +3152,134 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
     ],
     sourceUrl: 'https://replicate.com/openai/gpt-image-2',
     verifiedAt: '2026-10-06T09:45:37.901Z',
+  },
+  {
+    endpoint: 'openai/gpt-image-2.6-flare',
+    provider: 'replicate',
+    rates: [
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.25,
+        when: { model_variant: 'auto' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.05,
+        when: { model_variant: 'low' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.09,
+        when: { model_variant: 'medium' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.128,
+        when: { model_variant: 'high' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.25,
+        when: { model_variant: 'xhigh' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.5,
+        when: { model_variant: 'max' },
+      },
+    ],
+    variantRules: [
+      {
+        criterionTitle: 'model variant',
+        selectorKey: 'model_variant',
+        derive: {
+          kind: 'field',
+          field: 'quality',
+          valueMap: {
+            auto: 'auto',
+            low: 'low',
+            medium: 'medium',
+            high: 'high',
+            xhigh: 'xhigh',
+            max: 'max',
+          },
+          fieldType: 'string',
+          default: 'auto',
+        },
+      },
+    ],
+    sourceUrl: 'https://replicate.com/openai/gpt-image-2.6-flare',
+    verifiedAt: '2026-12-28T00:00:00.000Z',
+  },
+  {
+    endpoint: 'openai/gpt-image-2.6-sunburst',
+    provider: 'replicate',
+    rates: [
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.25,
+        when: { model_variant: 'auto' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.05,
+        when: { model_variant: 'low' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.09,
+        when: { model_variant: 'medium' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.128,
+        when: { model_variant: 'high' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.25,
+        when: { model_variant: 'xhigh' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.5,
+        when: { model_variant: 'max' },
+      },
+    ],
+    variantRules: [
+      {
+        criterionTitle: 'model variant',
+        selectorKey: 'model_variant',
+        derive: {
+          kind: 'field',
+          field: 'quality',
+          valueMap: {
+            auto: 'auto',
+            low: 'low',
+            medium: 'medium',
+            high: 'high',
+            xhigh: 'xhigh',
+            max: 'max',
+          },
+          fieldType: 'string',
+          default: 'auto',
+        },
+      },
+    ],
+    sourceUrl: 'https://replicate.com/openai/gpt-image-2.6-sunburst',
+    verifiedAt: '2026-12-28T00:00:00.000Z',
   },
   {
     endpoint: 'openai/gpt-image-2.5-flare',
@@ -5751,33 +6194,111 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
     verifiedAt: '2026-12-14T00:00:00.000Z',
   },
   {
+    endpoint: 'bytedance/seedance-2.0/mini/reference-to-video',
+    provider: 'fal',
+    rates: [
+      {
+        component: 'output',
+        unit: 'video-token',
+        unitPriceUsd: 7e-6,
+        when: { framesPerSecond: 24, resolution: '480p', hasVideoInput: false },
+        isPerOutput: true,
+      },
+      {
+        component: 'reference-video',
+        unit: 'input-video-token',
+        unitPriceUsd: 7e-6,
+        when: { framesPerSecond: 24, resolution: '480p', hasVideoInput: false },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'video-token',
+        unitPriceUsd: 4.2e-6,
+        when: { framesPerSecond: 24, resolution: '480p', hasVideoInput: true },
+        isPerOutput: true,
+      },
+      {
+        component: 'reference-video',
+        unit: 'input-video-token',
+        unitPriceUsd: 4.2e-6,
+        when: { framesPerSecond: 24, resolution: '480p', hasVideoInput: true },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'video-token',
+        unitPriceUsd: 7e-6,
+        when: { framesPerSecond: 24, resolution: '720p', hasVideoInput: false },
+        isPerOutput: true,
+      },
+      {
+        component: 'reference-video',
+        unit: 'input-video-token',
+        unitPriceUsd: 7e-6,
+        when: { framesPerSecond: 24, resolution: '720p', hasVideoInput: false },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'video-token',
+        unitPriceUsd: 4.2e-6,
+        when: { framesPerSecond: 24, resolution: '720p', hasVideoInput: true },
+        isPerOutput: true,
+      },
+      {
+        component: 'reference-video',
+        unit: 'input-video-token',
+        unitPriceUsd: 4.2e-6,
+        when: { framesPerSecond: 24, resolution: '720p', hasVideoInput: true },
+        isPerOutput: true,
+      },
+    ],
+    sourceUrl:
+      'https://fal.ai/models/bytedance/seedance-2.0/mini/reference-to-video',
+    variantRules: [
+      {
+        criterionTitle: 'Video references',
+        selectorKey: 'hasVideoInput',
+        derive: {
+          kind: 'presence',
+          field: 'video_urls',
+          fieldType: 'array',
+          whenPresent: true,
+          whenAbsent: false,
+        },
+      },
+    ],
+    verifiedAt: '2026-12-23T00:00:00.000Z',
+  },
+  {
     endpoint: 'bytedance/seedance-2.6/image-to-video',
     provider: 'fal',
     rates: [
       {
         component: 'output',
         unit: 'video-token',
-        unitPriceUsd: 2.26e-5,
+        unitPriceUsd: 2.34e-5,
         when: { framesPerSecond: 24, resolution: '720p' },
         isPerOutput: true,
       },
       {
         component: 'output',
         unit: 'video-token',
-        unitPriceUsd: 2.48e-5,
+        unitPriceUsd: 2.56e-5,
         when: { framesPerSecond: 24, resolution: '1080p' },
         isPerOutput: true,
       },
       {
         component: 'output',
         unit: 'video-token',
-        unitPriceUsd: 1e-5,
+        unitPriceUsd: 1.04e-5,
         when: { framesPerSecond: 24, resolution: '4k' },
         isPerOutput: true,
       },
     ],
     sourceUrl: 'https://fal.ai/models/bytedance/seedance-2.6/image-to-video',
-    verifiedAt: '2026-12-18T00:00:00.000Z',
+    verifiedAt: '2026-12-28T00:00:00.000Z',
   },
   {
     endpoint: 'bytedance/seedance-2.6/reference-to-video',
@@ -5786,35 +6307,35 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
       {
         component: 'output',
         unit: 'video-token',
-        unitPriceUsd: 2.26e-5,
+        unitPriceUsd: 2.34e-5,
         when: { framesPerSecond: 24, resolution: '720p', hasVideoInput: false },
         isPerOutput: true,
       },
       {
         component: 'reference-video',
         unit: 'input-video-token',
-        unitPriceUsd: 2.26e-5,
+        unitPriceUsd: 2.34e-5,
         when: { framesPerSecond: 24, resolution: '720p', hasVideoInput: false },
         isPerOutput: true,
       },
       {
         component: 'output',
         unit: 'video-token',
-        unitPriceUsd: 1.36e-5,
+        unitPriceUsd: 1.4e-5,
         when: { framesPerSecond: 24, resolution: '720p', hasVideoInput: true },
         isPerOutput: true,
       },
       {
         component: 'reference-video',
         unit: 'input-video-token',
-        unitPriceUsd: 1.36e-5,
+        unitPriceUsd: 1.4e-5,
         when: { framesPerSecond: 24, resolution: '720p', hasVideoInput: true },
         isPerOutput: true,
       },
       {
         component: 'output',
         unit: 'video-token',
-        unitPriceUsd: 2.48e-5,
+        unitPriceUsd: 2.56e-5,
         when: {
           framesPerSecond: 24,
           resolution: '1080p',
@@ -5825,7 +6346,7 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
       {
         component: 'reference-video',
         unit: 'input-video-token',
-        unitPriceUsd: 2.48e-5,
+        unitPriceUsd: 2.56e-5,
         when: {
           framesPerSecond: 24,
           resolution: '1080p',
@@ -5836,42 +6357,42 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
       {
         component: 'output',
         unit: 'video-token',
-        unitPriceUsd: 1.48e-5,
+        unitPriceUsd: 1.54e-5,
         when: { framesPerSecond: 24, resolution: '1080p', hasVideoInput: true },
         isPerOutput: true,
       },
       {
         component: 'reference-video',
         unit: 'input-video-token',
-        unitPriceUsd: 1.48e-5,
+        unitPriceUsd: 1.54e-5,
         when: { framesPerSecond: 24, resolution: '1080p', hasVideoInput: true },
         isPerOutput: true,
       },
       {
         component: 'output',
         unit: 'video-token',
-        unitPriceUsd: 1e-5,
+        unitPriceUsd: 1.04e-5,
         when: { framesPerSecond: 24, resolution: '4k', hasVideoInput: false },
         isPerOutput: true,
       },
       {
         component: 'reference-video',
         unit: 'input-video-token',
-        unitPriceUsd: 1e-5,
+        unitPriceUsd: 1.04e-5,
         when: { framesPerSecond: 24, resolution: '4k', hasVideoInput: false },
         isPerOutput: true,
       },
       {
         component: 'output',
         unit: 'video-token',
-        unitPriceUsd: 6.2e-6,
+        unitPriceUsd: 6.4e-6,
         when: { framesPerSecond: 24, resolution: '4k', hasVideoInput: true },
         isPerOutput: true,
       },
       {
         component: 'reference-video',
         unit: 'input-video-token',
-        unitPriceUsd: 6.2e-6,
+        unitPriceUsd: 6.4e-6,
         when: { framesPerSecond: 24, resolution: '4k', hasVideoInput: true },
         isPerOutput: true,
       },
@@ -5891,7 +6412,7 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
         },
       },
     ],
-    verifiedAt: '2026-12-18T00:00:00.000Z',
+    verifiedAt: '2026-12-28T00:00:00.000Z',
   },
   {
     endpoint: 'bytedance/seedance-2.6/text-to-video',
@@ -5900,27 +6421,27 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
       {
         component: 'output',
         unit: 'video-token',
-        unitPriceUsd: 2.26e-5,
+        unitPriceUsd: 2.34e-5,
         when: { framesPerSecond: 24, resolution: '720p' },
         isPerOutput: true,
       },
       {
         component: 'output',
         unit: 'video-token',
-        unitPriceUsd: 2.48e-5,
+        unitPriceUsd: 2.56e-5,
         when: { framesPerSecond: 24, resolution: '1080p' },
         isPerOutput: true,
       },
       {
         component: 'output',
         unit: 'video-token',
-        unitPriceUsd: 1e-5,
+        unitPriceUsd: 1.04e-5,
         when: { framesPerSecond: 24, resolution: '4k' },
         isPerOutput: true,
       },
     ],
     sourceUrl: 'https://fal.ai/models/bytedance/seedance-2.6/text-to-video',
-    verifiedAt: '2026-12-18T00:00:00.000Z',
+    verifiedAt: '2026-12-28T00:00:00.000Z',
   },
   {
     endpoint: 'bytedance/seedance-2.5/image-to-video',

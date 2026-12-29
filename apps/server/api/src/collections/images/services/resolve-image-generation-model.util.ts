@@ -47,6 +47,7 @@ export async function resolveImageGenerationModel(
         height: createImageDto.height,
         width: createImageDto.width,
       },
+      hasImageInput: Boolean(createImageDto.references?.length),
       organizationId,
       outputs: createImageDto.outputs,
       prioritize: createImageDto.prioritize || 'balanced',
@@ -78,6 +79,7 @@ export async function resolveImageGenerationModel(
       organizationSettings?.defaultImageModel as string | undefined,
     ],
     category: ModelCategory.IMAGE,
+    hasImageInput: Boolean(createImageDto.references?.length),
     organizationId,
   });
 

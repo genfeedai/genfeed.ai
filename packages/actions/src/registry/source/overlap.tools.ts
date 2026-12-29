@@ -60,14 +60,17 @@ export const OVERLAP_TOOLS: SourceTool[] = [
       'Save a reviewable draft from text or media. To change a draft you already saved, pass its postId and the same brandId instead of saving again: content and title replace the draft’s text and title, and mediaUrls replaces the ordered media (an empty list removes it). firstComment saves a first comment under the draft (Instagram hashtags go there, not in the caption); with postId it replaces the existing one. What you leave out stays as it is. A missing or foreign postId fails; it never makes a copy. This tool never publishes or schedules.',
     mcpHiddenParameters: [
       'caption',
+      'channelCaptions',
       'confirmed',
       'contentId',
+      'draftPostId',
       'ingredientId',
       'platform',
       'platforms',
       'postingSetId',
       'scheduledAt',
       'sourceActionId',
+      'suggestTime',
       'targets',
       'textContent',
       'timezone',
@@ -83,6 +86,25 @@ export const OVERLAP_TOOLS: SourceTool[] = [
         caption: {
           description: 'Caption override for the content item.',
           type: 'string',
+        },
+        channelCaptions: {
+          description:
+            'Copy written for each channel, in the brand voice. A channel without its own copy uses caption.',
+          items: {
+            properties: {
+              caption: {
+                description: 'The post text for this channel.',
+                type: 'string',
+              },
+              platform: {
+                description: 'Channel the copy is for, such as instagram.',
+                type: 'string',
+              },
+            },
+            required: ['platform', 'caption'],
+            type: 'object',
+          },
+          type: 'array',
         },
         sourceActionId: {
           description:
@@ -103,17 +125,22 @@ export const OVERLAP_TOOLS: SourceTool[] = [
           description: 'Content or ingredient ID to publish directly.',
           type: 'string',
         },
+        draftPostId: {
+          description:
+            'The postId generate_content returned for the text this post hands over, also when you edited that text. The post replaces that draft.',
+          type: 'string',
+        },
         ingredientId: {
           description: 'Ingredient ID to publish directly.',
           type: 'string',
         },
         firstComment: {
           description:
-            'A first comment saved under the draft: Instagram hashtags go here, not in the caption. Names the channel it is for (Instagram, YouTube, LinkedIn, Facebook or Reddit). With postId it replaces the draft’s existing first comment.',
+            'A first comment saved under the draft: Instagram hashtags go here, not in the caption. Names the channel it is for (Instagram, LinkedIn, Facebook or Reddit, or YouTube in the Genfeed app only). With postId it replaces the draft’s existing first comment.',
           properties: {
             platform: {
               description:
-                'Channel the comment is for: instagram, youtube, linkedin, facebook or reddit.',
+                'Channel the comment is for: instagram, linkedin, facebook or reddit, or youtube in the Genfeed app only.',
               type: 'string',
             },
             text: {
@@ -166,6 +193,11 @@ export const OVERLAP_TOOLS: SourceTool[] = [
             'Genfeed app only: ISO datetime to schedule the post. Not accepted on MCP, which never schedules from create_post; use create_scheduled_release.',
           type: 'string',
         },
+        suggestTime: {
+          description:
+            'Put a recommended time on the approval card, with what it is based on. Ignored when scheduledAt is set. Leave it out when the person asked to publish now.',
+          type: 'boolean',
+        },
         title: {
           description:
             'Optional draft title, saved separately from the post text. When omitted, the first 100 text characters are used.',
@@ -193,9 +225,9 @@ export const OVERLAP_TOOLS: SourceTool[] = [
     // endpoint bills the real amount (issue #482).
     creditCost: Math.min(...Object.values(MEDIA_GENERATION_CREDIT_FLOORS)),
     description:
-      'Generate an image, video, avatar, voice (text-to-speech) or music track. Set type; a parameter marked for another type is rejected. For model, pass a key from get_generation_options models, or omit it so the router picks. Image, video, music and voice results include generationHarness with structuredPrompt and the exact submitted prompt: show that prompt with the result instead of reconstructing it. Pass optional structuredPrompt slots to lock specific categories (subject, scene, camera, lighting, genre, tempo, delivery, etc.) without losing them during enhancement. Image and video require a resolved model-specific quote and confirmation. In the Agent a video starts as a draft (a fast, short, low-resolution render the user reviews first) and the full clip renders only when the user approves the draft; pass isDraft false only when the user asked for the full render directly. The endpoint bills the prepared request; an unresolved quote never means free generation. Type avatar uses saved defaults unless photoIngredientId or voiceId overrides them. Supply a topic in prompt, exact words with isVerbatim true, or audioIngredientId alone for saved narration.',
+      'Generate an image, video, avatar, voice (text-to-speech) or music track. Set type; a parameter marked for another type is rejected. For model, pass a key from get_generation_options models, or omit it so the router picks. Image, video, music and voice results include generationHarness with structuredPrompt and the exact submitted prompt: show that prompt with the result instead of reconstructing it. Pass optional structuredPrompt slots to lock specific categories (subject, scene, camera, lighting, genre, tempo, delivery, etc.) without losing them during enhancement. Image and video require a resolved model-specific quote and confirmation. A single clip longer than the model reaches is refused, never shortened: plan several clips instead. In the Agent a video starts as a draft (a fast, short, low-resolution render the user reviews first) and the full clip renders only when the user approves the draft; pass isDraft false only when the user asked for the full render directly. The endpoint bills the prepared request; an unresolved quote never means free generation. Type avatar uses saved defaults unless photoIngredientId or voiceId overrides them. Supply a topic in prompt, exact words with isVerbatim true, or audioIngredientId alone for saved narration.',
     mcpDescription:
-      'Generate image, video, avatar, voice (TTS) or music. Rejects fields for other types. Use model keys from get_generation_options or omit for routing. Results include generationHarness exact submitted prompt and structuredPrompt; do not reconstruct. Optional structuredPrompt locks specific slots per type. Requires resolved model-specific quote and confirmation for image/video; bills the prepared request. Video runs exactly the model, duration and resolution passed; for a cheaper first look, send draft-sized settings (a fast model, lowest resolution, shortest length) with isDraft true, then the full settings once the draft is approved. Unresolved quotes never mean free generation. Type avatar uses saved defaults unless photoIngredientId or voiceId overrides them. Supply a topic in prompt, exact words with isVerbatim true, or audioIngredientId alone for saved narration.',
+      'Generate image, video, avatar, voice (TTS) or music. Rejects fields for other types. Use model keys from get_generation_options or omit for routing. Results include generationHarness exact submitted prompt and structuredPrompt; do not reconstruct. Optional structuredPrompt locks specific slots per type. Requires resolved model-specific quote and confirmation for image/video; bills the prepared request. A single clip longer than the model reaches is refused, never shortened: plan several clips instead. Video runs exactly the model, duration and resolution passed; for a cheaper first look, send draft-sized settings (a fast model, lowest resolution, shortest length) with isDraft true, then the full settings once the draft is approved. Unresolved quotes never mean free generation. Type avatar uses saved defaults unless photoIngredientId or voiceId overrides them. Supply a topic in prompt, exact words with isVerbatim true, or audioIngredientId alone for saved narration.',
     name: 'generate',
     parameters: generationParameters({
       properties: {
@@ -274,7 +306,7 @@ export const OVERLAP_TOOLS: SourceTool[] = [
         },
         sourceVideoId: {
           description:
-            'Video only. Owned Library video id to edit using Kling 4.0 or Kling 4.0 Flash on Replicate. Preserves source length and aspect ratio. Separate references supply face/outfit identity. Distinct from videoReferences, which borrow motion. Input plus output video is quoted before approval. Cannot combine with imageUrl, endFrame, audioUrl or a draft.',
+            'Video only. Owned Library video id to edit. Omit model to let the router choose one that edits video. Preserves source length and aspect ratio. Separate references supply face/outfit identity. Distinct from videoReferences, which borrow motion. Input plus output video is quoted before approval. Cannot combine with imageUrl, endFrame, audioUrl or a draft.',
           type: 'string',
           minLength: 1,
           maxLength: 255,

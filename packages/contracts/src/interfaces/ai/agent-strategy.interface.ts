@@ -1,8 +1,13 @@
 import type { AgentAutonomyMode, AgentType } from '../..';
 import type { AgentVideoPreset } from '../../constants/agent-video-preset.constant';
 
-/** Why a switched-on agent is waiting instead of running. */
-export type AgentStrategyPauseReason = 'insufficient_credits';
+/**
+ * Why an agent does not run: it waits for credits while switched on, or was
+ * switched off because its person lost its brand.
+ */
+export type AgentStrategyPauseReason =
+  | 'brand_access_lost'
+  | 'insufficient_credits';
 
 export interface IAgentStrategy {
   id: string;

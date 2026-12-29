@@ -11,6 +11,7 @@ export default function IngredientsListHeader({
   moveAction,
   onClearSelection,
   onBulkDelete,
+  onBulkRestore,
   onDownload,
   onMerge,
   onPublishCampaign,
@@ -27,6 +28,7 @@ export default function IngredientsListHeader({
       moveAction={moveAction}
       onClear={onClearSelection}
       onBulkDelete={onBulkDelete}
+      onBulkRestore={onBulkRestore}
       onDownload={onDownload}
       onMerge={onMerge}
       onPublishCampaign={onPublishCampaign}

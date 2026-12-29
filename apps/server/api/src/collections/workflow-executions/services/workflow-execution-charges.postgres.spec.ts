@@ -10,6 +10,7 @@ import {
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { CreditTransactionCategory } from '@genfeedai/contracts';
 import { PrismaClient, WorkflowExecutionStatus } from '@genfeedai/prisma';
+import { runWithBrandLimit } from '@libs/prisma/brand-limit.context';
 import { PrismaPg } from '@prisma/adapter-pg';
 import {
   afterAll,
@@ -83,6 +84,7 @@ describe.skipIf(!connectionString)(
         workflow: string,
         credits: number,
         extra: {
+          createdAt?: Date;
           isDeleted?: boolean;
           metadata?: Record<string, string>;
           organizationId?: string;
@@ -117,8 +119,11 @@ describe.skipIf(!connectionString)(
         canonicalId: 'agent.turn.execute',
         source: 'proactive',
       };
-      await run('manual', 'authored', 1);
+      await run('manual', 'authored', 1, {
+        createdAt: new Date('2026-12-01T00:00:00.000Z'),
+      });
       await run('failed', 'authored', 2, {
+        createdAt: new Date('2026-12-02T00:00:00.000Z'),
         status: WorkflowExecutionStatus.FAILED,
         trigger: 'scheduled',
       });
@@ -177,6 +182,14 @@ describe.skipIf(!connectionString)(
       ['a trigger', () => ({ trigger: 'scheduled' as const }), 2],
       ['a strategy', () => ({ strategyId: named('strategy-b') }), 16],
       ['a workflow', () => ({ workflowId: named('authored') }), 3],
+      [
+        'a date window',
+        () => ({
+          createdFrom: '2026-12-01T00:00:00.000Z',
+          createdTo: '2026-12-02T00:00:00.000Z',
+        }),
+        1,
+      ],
     ])(
       'totals the runs the list shows with %s',
       async (_name, filter, expected) => {
@@ -204,11 +217,59 @@ describe.skipIf(!connectionString)(
         );
 
         expect(
-          [...perRun.values()].reduce((sum, value) => sum + value, 0),
+          [...perRun.values()].reduce(
+            (sum, run) => sum + run.knownActualCredits,
+            0,
+          ),
         ).toBe(expected);
         expect(total).toBe(expected);
       },
     );
+
+    it.each([
+      ['every run, without a limit', undefined, 'user', 31],
+      [
+        'the runs of their brand and their own batches',
+        ['brand-a'],
+        'user',
+        15,
+      ],
+      ["no batch run of somebody else's", ['brand-a'], 'teammate', 11],
+      ['no agent run without a brand of theirs', [], 'teammate', 3],
+    ])('shows and totals %s', async (_name, brands, viewer, expected) => {
+      const db = database();
+      const query = { viewerId: named(viewer) };
+      const read = async () => {
+        const listed = await db.workflowExecution.findMany({
+          select: { id: true },
+          where: buildCustomerExecutionWhere(
+            organizationId,
+            query,
+            workflowIds(),
+          ),
+        });
+        const perRun = await readWorkflowExecutionCharges(
+          db,
+          organizationId,
+          listed.map(({ id }) => id),
+        );
+        return {
+          listed: [...perRun.values()].reduce(
+            (sum, run) => sum + run.knownActualCredits,
+            0,
+          ),
+          total: await readTotalWorkflowExecutionCharges(
+            db,
+            organizationId,
+            buildCustomerExecutionSql(organizationId, query, workflowIds()),
+          ),
+        };
+      };
+
+      await expect(
+        brands ? runWithBrandLimit(brands.map(named), read) : read(),
+      ).resolves.toEqual({ listed: expected, total: expected });
+    });
 
     it('nets a refund off the run it belongs to', async () => {
       const db = database();
@@ -226,7 +287,14 @@ describe.skipIf(!connectionString)(
           named('failed'),
           named('foreign'),
         ]),
-      ).resolves.toEqual(new Map([[named('failed'), 0.5]]));
+      ).resolves.toEqual(
+        new Map([
+          [
+            named('failed'),
+            expect.objectContaining({ knownActualCredits: 0.5 }),
+          ],
+        ]),
+      );
     });
   },
 );

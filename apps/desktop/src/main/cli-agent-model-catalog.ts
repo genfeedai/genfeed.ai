@@ -145,6 +145,7 @@ export class CliAgentModelCatalog {
     { expiresAt: number; models: Promise<IDesktopCliAgentModelOption[]> }
   >();
   private readonly now: () => number;
+  private readonly runningAborts = new Set<() => void>();
 
   constructor(private readonly options: CliAgentModelCatalogOptions) {
     this.now = options.now ?? Date.now;
@@ -174,6 +175,15 @@ export class CliAgentModelCatalog {
     return models;
   }
 
+  /** Stops the listings still running; each settles with no models. */
+  disposeAll(): void {
+    for (const abort of [...this.runningAborts]) {
+      abort();
+    }
+    // A later request must not join a listing that was just stopped.
+    this.cache.clear();
+  }
+
   /** Resolves with stdout, or with nothing when the CLI did not succeed. */
   private run(
     command: string,
@@ -198,15 +208,20 @@ export class CliAgentModelCatalog {
 
       const decoder = new StringDecoder('utf8');
       let output = '';
-      const abort = (): void => {
+      const settle = (result: string): void => {
         clearTimeout(timer);
-        resolve('');
+        this.runningAborts.delete(abort);
+        resolve(result);
+      };
+      const abort = (): void => {
+        settle('');
         this.options.killProcessTree(child);
       };
       const timer = setTimeout(
         abort,
         this.options.timeoutMs ?? MODEL_LIST_TIMEOUT_MS,
       );
+      this.runningAborts.add(abort);
 
       child.stdout?.on('data', (chunk: Buffer) => {
         output += decoder.write(chunk);
@@ -215,14 +230,8 @@ export class CliAgentModelCatalog {
           abort();
         }
       });
-      child.once('error', () => {
-        clearTimeout(timer);
-        resolve('');
-      });
-      child.once('close', (code) => {
-        clearTimeout(timer);
-        resolve(code === 0 ? output : '');
-      });
+      child.once('error', () => settle(''));
+      child.once('close', (code) => settle(code === 0 ? output : ''));
       // A CLI that exits before reading its input closes the pipe.
       child.stdin?.on('error', () => undefined);
       child.stdin?.end(stdin);

@@ -1,4 +1,9 @@
 import { createHash } from 'node:crypto';
+import {
+  runWithYoutubeExclusion,
+  youtubeExclusionInput,
+  youtubeExclusionKeySuffix,
+} from '@api/action-origin/youtube-app-only.policy';
 import type {
   EmailDigestDelivery,
   EmailDigestPrepared,
@@ -151,9 +156,12 @@ export class EmailDigestWorkflowService implements OnModuleInit {
   ) {}
 
   onModuleInit(): void {
-    this.runner.registerAction(EMAIL_DIGEST_ACTION_IDS.PREPARE, ({ input }) =>
-      this.digest.prepareDigest(input.request as EmailDigestWorkflowInput),
-    );
+    this.runner.registerAction(EMAIL_DIGEST_ACTION_IDS.PREPARE, ({ input }) => {
+      const request = input.request as EmailDigestWorkflowInput;
+      return runWithYoutubeExclusion(request.isYoutubeExcluded === true, () =>
+        this.digest.prepareDigest(request),
+      );
+    });
     this.runner.registerAction(EMAIL_DIGEST_ACTION_IDS.DISCOVER, ({ input }) =>
       this.digest.discoverDigestRecipients(
         input.prepared as EmailDigestPrepared,
@@ -181,7 +189,10 @@ export class EmailDigestWorkflowService implements OnModuleInit {
 
   enqueue(request: EmailDigestWorkflowInput): Promise<string> {
     const definition = buildEmailDigestWorkflowDefinition();
-    const normalized = this.digest.normalizeOptions(request);
+    const normalized = this.digest.normalizeOptions({
+      ...request,
+      ...youtubeExclusionInput(),
+    });
     const dispatchKey = createHash('sha256')
       .update(
         JSON.stringify({
@@ -206,7 +217,7 @@ export class EmailDigestWorkflowService implements OnModuleInit {
         source: 'content-performance',
         userId: request.userId,
       },
-      `email-digest-${request.organizationId}-${request.brandId}-${dispatchKey}`,
+      `email-digest-${request.organizationId}-${request.brandId}-${dispatchKey}${youtubeExclusionKeySuffix()}`,
       {
         attempts: 3,
         dispatchClass: SystemWorkflowDispatchClass.INTERACTIVE,
@@ -215,7 +226,10 @@ export class EmailDigestWorkflowService implements OnModuleInit {
   }
 
   async run(request: EmailDigestWorkflowInput): Promise<EmailDigestResult> {
-    const normalized = this.digest.normalizeOptions(request);
+    const normalized = this.digest.normalizeOptions({
+      ...request,
+      ...youtubeExclusionInput(),
+    });
     const { result } = await this.runner.runWorkflow<EmailDigestResult>({
       actionType: EMAIL_DIGEST_WORKFLOW_ID,
       canonicalId: EMAIL_DIGEST_WORKFLOW_ID,

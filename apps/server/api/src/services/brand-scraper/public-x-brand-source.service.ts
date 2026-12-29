@@ -66,7 +66,7 @@ export class PublicXBrandSourceService {
     const read = this.cache.getOrSetWithLock(
       key,
       load,
-      { ttl: CACHE_SECONDS },
+      { isBrandNeutral: true, ttl: CACHE_SECONDS },
       10,
     );
     this.pending.set(key, read);

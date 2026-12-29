@@ -70,47 +70,40 @@ function readSourceStatus(value?: string | null): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
-function mapSourceStatus(value?: string | null): AgentRuntimeState | null {
-  const status = readSourceStatus(value);
-  if (!status) {
-    return null;
-  }
+/**
+ * Every status spelling a snapshot or a workflow execution stores, and the
+ * state it means. Queries that pre-select threads by stored status read it.
+ */
+export const AGENT_RUNTIME_SOURCE_STATES: ReadonlyMap<
+  string,
+  AgentRuntimeState
+> = new Map([
+  ['ready', AgentRuntimeState.READY],
+  ['idle', AgentRuntimeState.READY],
+  ['running', AgentRuntimeState.RUNNING],
+  ['queued', AgentRuntimeState.RUNNING],
+  ['PENDING', AgentRuntimeState.RUNNING],
+  ['RUNNING', AgentRuntimeState.RUNNING],
+  ['cancelling', AgentRuntimeState.RUNNING],
+  ['awaiting_input', AgentRuntimeState.AWAITING_INPUT],
+  ['waiting_input', AgentRuntimeState.AWAITING_INPUT],
+  ['waiting-input', AgentRuntimeState.AWAITING_INPUT],
+  ['awaiting_confirmation', AgentRuntimeState.AWAITING_CONFIRMATION],
+  ['awaiting_approval', AgentRuntimeState.AWAITING_CONFIRMATION],
+  ['completed', AgentRuntimeState.COMPLETED],
+  ['COMPLETED', AgentRuntimeState.COMPLETED],
+  ['failed', AgentRuntimeState.FAILED],
+  ['FAILED', AgentRuntimeState.FAILED],
+  ['BUDGET_EXHAUSTED', AgentRuntimeState.FAILED],
+  ['cancelled', AgentRuntimeState.CANCELLED],
+  ['CANCELLED', AgentRuntimeState.CANCELLED],
+  ['interrupted', AgentRuntimeState.INTERRUPTED],
+  ['INTERRUPTED', AgentRuntimeState.INTERRUPTED],
+  ['restoring', AgentRuntimeState.RESTORING],
+]);
 
-  switch (status) {
-    case AgentRuntimeState.READY:
-    case 'idle':
-      return AgentRuntimeState.READY;
-    case AgentRuntimeState.RUNNING:
-    case 'queued':
-    case 'PENDING':
-    case 'RUNNING':
-    case 'cancelling':
-      return AgentRuntimeState.RUNNING;
-    case AgentRuntimeState.AWAITING_INPUT:
-    case 'waiting_input':
-    case 'waiting-input':
-      return AgentRuntimeState.AWAITING_INPUT;
-    case AgentRuntimeState.AWAITING_CONFIRMATION:
-    case 'awaiting_approval':
-      return AgentRuntimeState.AWAITING_CONFIRMATION;
-    case AgentRuntimeState.COMPLETED:
-    case 'COMPLETED':
-      return AgentRuntimeState.COMPLETED;
-    case AgentRuntimeState.FAILED:
-    case 'FAILED':
-    case 'BUDGET_EXHAUSTED':
-      return AgentRuntimeState.FAILED;
-    case AgentRuntimeState.CANCELLED:
-    case 'CANCELLED':
-      return AgentRuntimeState.CANCELLED;
-    case AgentRuntimeState.INTERRUPTED:
-    case 'INTERRUPTED':
-      return AgentRuntimeState.INTERRUPTED;
-    case AgentRuntimeState.RESTORING:
-      return AgentRuntimeState.RESTORING;
-    default:
-      return null;
-  }
+function mapSourceStatus(value?: string | null): AgentRuntimeState | null {
+  return AGENT_RUNTIME_SOURCE_STATES.get(readSourceStatus(value)) ?? null;
 }
 
 function isTerminalSourceStatus(value?: string | null): boolean {

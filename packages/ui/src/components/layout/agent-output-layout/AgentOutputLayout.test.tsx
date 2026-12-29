@@ -71,6 +71,15 @@ describe('AgentOutputLayout', () => {
     ).toContain(`xl:group-has-[${emptyActive}]/panes:hidden`);
   });
 
+  it('drops a header that holds only the page title when there is no output to switch to', () => {
+    render(<Harness hasPageActions={false} />);
+
+    const agentPane = screen.getByTestId('agent-output-agent-pane');
+    expect(agentPane.querySelector('header')?.className).toContain(
+      'max-xl:group-has-[[data-state=active]_[data-output-empty]]/panes:has-[[data-pane-title]:only-child]:hidden',
+    );
+  });
+
   it('puts the agent on the left and the output on the right', () => {
     render(<Harness />);
 
@@ -196,65 +205,6 @@ describe('AgentOutputLayout', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Show agent' }));
     expect(agentPane).not.toHaveClass('xl:hidden');
-  });
-
-  it('expands from a control outside the layout, with no icon of its own', () => {
-    const view = render(
-      <AgentOutputLayout
-        activeTabId="board"
-        agent={<p>Agent transcript</p>}
-        isOutputExpanded={false}
-        labels={labels}
-        tabs={[{ content: <p>Board content</p>, id: 'board', label: 'Board' }]}
-      />,
-    );
-    const agentPane = screen.getByTestId('agent-output-agent-pane');
-    expect(agentPane).not.toHaveClass('xl:hidden');
-    expect(screen.queryByTestId('agent-output-expand-output')).toBeNull();
-
-    view.rerender(
-      <AgentOutputLayout
-        activeTabId="board"
-        agent={<p>Agent transcript</p>}
-        isOutputExpanded
-        labels={labels}
-        tabs={[{ content: <p>Board content</p>, id: 'board', label: 'Board' }]}
-      />,
-    );
-    expect(agentPane).toHaveClass('xl:hidden');
-  });
-
-  it('shows the pane the page picks below xl and draws no switch', () => {
-    const view = render(
-      <AgentOutputLayout
-        activeTabId="board"
-        agent={<p>Agent transcript</p>}
-        labels={labels}
-        narrowView="output"
-        tabs={[{ content: <p>Board content</p>, id: 'board', label: 'Board' }]}
-      />,
-    );
-    expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
-      'data-mobile-view',
-      'output',
-    );
-    expect(screen.getByTestId('agent-output-agent-pane')).toHaveClass(
-      'max-xl:hidden',
-    );
-    expect(screen.queryByRole('button', { name: /Agent|Output/ })).toBeNull();
-
-    view.rerender(
-      <AgentOutputLayout
-        activeTabId="board"
-        agent={<p>Agent transcript</p>}
-        labels={labels}
-        narrowView="agent"
-        tabs={[{ content: <p>Board content</p>, id: 'board', label: 'Board' }]}
-      />,
-    );
-    expect(screen.getByTestId('agent-output-output-pane')).toHaveClass(
-      'max-xl:hidden',
-    );
   });
 
   it('has no full-size button unless the page opts in', () => {

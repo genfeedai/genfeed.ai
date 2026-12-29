@@ -1,6 +1,7 @@
 import {
   buildProtectedResourceMetadataPaths,
   deriveAdminMcpResourceIdentifier,
+  deriveChatGptMcpResourceIdentifier,
   deriveClaudeMcpResourceIdentifier,
   deriveMcpResourceIdentifier,
   MCP_RESOURCE_URL_ENV_KEYS,
@@ -58,10 +59,25 @@ describe('deriveAdminMcpResourceIdentifier', () => {
   });
 });
 
+describe('deriveChatGptMcpResourceIdentifier', () => {
+  it.each([
+    ['https://custom.example', 'https://custom.example/mcp/chatgpt'],
+    [
+      'https://custom.example/mcp/chatgpt/',
+      'https://custom.example/mcp/chatgpt',
+    ],
+    ['https://custom.example/mcp/claude', 'https://custom.example/mcp/chatgpt'],
+  ])('resolves %s through the standard MCP resource', (endpoint, expected) => {
+    expect(deriveChatGptMcpResourceIdentifier(endpoint)).toBe(expected);
+  });
+});
+
 describe('resolveMcpAccessModeForResource', () => {
   it.each([
     ['https://mcp.genfeed.ai/mcp', 'standard'],
     ['https://mcp.genfeed.ai/mcp/claude', 'claude'],
+    // The standard grant: only the tool list differs there.
+    ['https://mcp.genfeed.ai/mcp/chatgpt', 'standard'],
     ['https://mcp.genfeed.ai/mcp/admin', 'admin'],
     ['not a url', 'claude'],
   ])('maps %s to %s', (resource, mode) => {

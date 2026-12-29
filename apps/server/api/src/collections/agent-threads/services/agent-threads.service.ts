@@ -4,9 +4,33 @@ import { AgentMessagesService } from '@api/collections/agent-messages/services/a
 import type { AgentThreadListFilters } from '@api/collections/agent-threads/interfaces/agent-thread-list-filters.interface';
 import type { AgentRoomDocument } from '@api/collections/agent-threads/schemas/agent-thread.schema';
 import {
+  readHeldLocalTurns,
+  resolveLatestRun,
+} from '@api/collections/agent-threads/utils/agent-local-run.util';
+import {
   AGENT_THREAD_EXTERNAL_RUNTIME_CONFIG_KEY,
+  buildExternalTurnMessageId,
+  buildExternalTurnReply,
+  readAgentThreadExternalRuntime,
   toExternalToolCallMetadata,
 } from '@api/collections/agent-threads/utils/agent-thread-external-runtime.util';
+import {
+  readAgentRunCandidateThreadIds,
+  readLatestThreadExecutions,
+  readThreadAssetCandidates,
+  readThreadListSnapshots,
+  type ThreadAssetCandidates,
+} from '@api/collections/agent-threads/utils/agent-thread-list-reads.util';
+import {
+  AGENT_THREAD_MODEL_CHOICES_CONFIG_KEY,
+  readAgentThreadModelChoices,
+} from '@api/collections/agent-threads/utils/agent-thread-model-choices.util';
+import {
+  AGENT_RUN_STOPPED_STATES,
+  readStringField,
+  resolveRunState,
+  type WorkflowExecutionRecord,
+} from '@api/collections/agent-threads/utils/agent-thread-run-state.util';
 import { assertThreadMemoriesOwned } from '@api/collections/agent-threads/utils/assert-thread-memories-owned.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { PageWindow } from '@api/helpers/dto/pagination-query.dto';
@@ -20,18 +44,16 @@ import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-resu
 import { resolveLastGeneratedAsset } from '@genfeedai/agent/server';
 import {
   AGENT_RUNTIME_ACTIVE_STATES,
-  AGENT_RUNTIME_STATE_THREAD_RUN_STATUS,
   AgentMessageRole,
   AgentRuntimeState,
   AgentThreadKind,
   AgentThreadMode,
   AgentThreadStatus,
-  IngredientCategory,
-  resolveAgentRuntimeState,
 } from '@genfeedai/contracts';
 import {
   AGENT_EXTERNAL_RUNTIME_THREAD_SOURCE,
   APP_ROUTES,
+  type ModelChoices,
 } from '@genfeedai/contracts/constants';
 import type {
   AgentThreadRunState,
@@ -40,8 +62,13 @@ import type {
   IAgentExternalTurnInput,
   IAgentRunProjection,
   IAgentThreadExternalRuntime,
+  IAgentThreadGeneratedAssets,
 } from '@genfeedai/contracts/interfaces';
 import type { Prisma } from '@genfeedai/prisma';
+import {
+  readRecordOrNull,
+  readRecordOrUndefined,
+} from '@genfeedai/utils/data/extract.util';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
@@ -52,8 +79,10 @@ type AgentThreadSummary = Partial<{
   attentionState: ThreadAttentionState;
   brandLabel: string;
   decisionHref: string;
+  generatedAssets: IAgentThreadGeneratedAssets;
   lastActivityAt: string;
   lastAssistantPreview: string;
+  lastGeneratedAssetThumbnailUrl: string;
   lastGeneratedAssetUrl: string;
   pendingInputCount: number;
   runId: string;
@@ -66,43 +95,11 @@ type AgentThreadSummary = Partial<{
   statusSequence: number;
 }>;
 
-type ThreadGeneratedAsset = {
-  createdAt: string;
-  url: string;
-};
+/** Pictures and videos a list row can show together. */
+const LIST_ROW_ASSET_LIMIT = 4;
 
-export type WorkflowExecutionRecord = {
-  createdAt?: Date;
-  id: string;
-  status: string;
-};
-
-/**
- * One row of the thread -> execution join. `threadId` is the execution column
- * promoted from `result.metadata.threadId` (written by `AgentOrchestratorService`).
- */
-type ThreadExecutionRow = {
-  createdAt?: Date;
-  id: string;
-  status: string;
-  threadId: string;
-};
-
-const LIST_THUMB_INGREDIENT_CATEGORIES: IngredientCategory[] = [
-  IngredientCategory.AVATAR,
-  IngredientCategory.GIF,
-  IngredientCategory.IMAGE,
-  IngredientCategory.IMAGE_EDIT,
-];
-
-/**
- * Upper bound on the thread -> execution scan. Rows arrive newest-first, so
- * both consumers (latest run status, latest generated thumbnail) stay correct
- * under the bound; only very old executions of very chatty threads fall out.
- */
-const THREAD_EXECUTION_SCAN_LIMIT = 500;
-/** Threads evaluated per round trip while collecting agent runs. */
-const AGENT_RUN_SCAN_BATCH_SIZE = 50;
+/** Candidate threads summarized per round trip while collecting agent runs. */
+const AGENT_RUN_BATCH_SIZE = 50;
 
 type AgentThreadWithSummary = AgentRoomDocument & AgentThreadSummary;
 
@@ -111,6 +108,38 @@ export type AgentExternalTurnAppendResult = {
   thread: AgentRoomDocument;
   userMessage: AgentMessageDocument;
 };
+
+function toExternalTurnUserMessage(
+  turn: {
+    brandId?: string;
+    organizationId: string;
+    threadId: string;
+    turnId?: string;
+    userId: string;
+  },
+  input: Pick<
+    IAgentExternalTurnInput,
+    'runtimeKey' | 'startedAt' | 'userMessage'
+  >,
+) {
+  const { brandId, organizationId, threadId, turnId, userId } = turn;
+  return {
+    ...(turnId
+      ? { id: buildExternalTurnMessageId(threadId, turnId, 'user') }
+      : {}),
+    ...(brandId ? { brandId } : {}),
+    content: input.userMessage,
+    metadata: {
+      externalRuntime: { runtimeKey: input.runtimeKey },
+      source: AGENT_EXTERNAL_RUNTIME_THREAD_SOURCE,
+      ...(input.startedAt ? { startedAt: input.startedAt } : {}),
+    },
+    organizationId,
+    role: AgentMessageRole.USER,
+    room: threadId,
+    userId,
+  };
+}
 
 @Traced()
 @Injectable()
@@ -254,6 +283,7 @@ export class AgentThreadsService extends BaseService<
       title: string;
       systemPrompt: string;
       memoryEntryIds: string[];
+      modelChoices: ModelChoices;
     }>,
   ): Promise<AgentRoomDocument> {
     await assertThreadMemoriesOwned(
@@ -261,7 +291,37 @@ export class AgentThreadsService extends BaseService<
       organizationId,
       payload.memoryEntryIds,
     );
-    return this.updateThreadFields(threadId, organizationId, payload);
+    const { modelChoices, ...fields } = payload;
+    return this.updateThreadFields(threadId, organizationId, {
+      ...fields,
+      ...(modelChoices
+        ? {
+            config: await this.mergeModelChoices(
+              threadId,
+              organizationId,
+              modelChoices,
+            ),
+          }
+        : {}),
+    });
+  }
+
+  /** The picks live beside other settings in `config`, which must survive. */
+  private async mergeModelChoices(
+    threadId: string,
+    organizationId: string,
+    modelChoices: ModelChoices,
+  ): Promise<Record<string, unknown>> {
+    const thread = await this.findOne(
+      scopedWhere(organizationId, { id: threadId }),
+    );
+    if (!thread) {
+      throw new NotFoundException('Thread', threadId);
+    }
+    return {
+      ...readRecordOrNull(thread.config),
+      [AGENT_THREAD_MODEL_CHOICES_CONFIG_KEY]: modelChoices,
+    };
   }
 
   /**
@@ -270,6 +330,29 @@ export class AgentThreadsService extends BaseService<
    * and assistant messages and remembers the CLI session for resume. It
    * deliberately never touches credits: the model call was not Genfeed's.
    */
+  /** The member's message of a local turn, ready to save when it starts. */
+  async buildExternalTurnUserMessage(
+    turn: {
+      organizationId: string;
+      threadId: string;
+      turnId: string;
+      userId: string;
+    },
+    input: Pick<IAgentExternalTurnInput, 'runtimeKey' | 'userMessage'>,
+  ) {
+    const thread = await this.findOne(
+      scopedWhere(turn.organizationId, {
+        id: turn.threadId,
+        userId: turn.userId,
+      }),
+    );
+    if (!thread) throw new NotFoundException('Thread', turn.threadId);
+    return toExternalTurnUserMessage(
+      { ...turn, brandId: thread.brandId ?? undefined },
+      input,
+    );
+  }
+
   async appendExternalTurn(
     threadId: string,
     organizationId: string,
@@ -277,6 +360,14 @@ export class AgentThreadsService extends BaseService<
     input: IAgentExternalTurnInput,
     /** Cards the shared executor returned for this turn, saved with the reply. */
     uiActions: readonly AgentUiAction[] = [],
+    /**
+     * Writes the thread under the turn's hold and says whether it still had
+     * it. Omitted for an older Desktop, whose turns hold nothing.
+     */
+    updateUnderHold?: (data: {
+      config: Prisma.InputJsonValue;
+      runtimeKey: string;
+    }) => Promise<boolean>,
   ): Promise<AgentExternalTurnAppendResult> {
     const thread = await this.findOne(
       scopedWhere(organizationId, { id: threadId, userId }),
@@ -297,35 +388,46 @@ export class AgentThreadsService extends BaseService<
     const completedAt = input.completedAt ?? new Date().toISOString();
     const brandId = thread.brandId ?? undefined;
     const toolCalls = input.toolCalls ?? [];
+    const isIncomplete =
+      input.outcome === 'failed' || input.outcome === 'stopped';
+    const previousRuntime = readAgentThreadExternalRuntime(thread.config);
     const externalRuntime: IAgentThreadExternalRuntime = {
+      ...(updateUnderHold && thread.executionDeviceId
+        ? { deviceId: thread.executionDeviceId }
+        : {}),
       runtimeKey: input.runtimeKey,
-      sessionId: input.sessionId ?? null,
+      // A turn cut off before its session started keeps the one before it.
+      sessionId:
+        input.sessionId ??
+        (isIncomplete && previousRuntime?.runtimeKey === input.runtimeKey
+          ? previousRuntime.sessionId
+          : null),
       updatedAt: completedAt,
     };
 
-    const userMessage = await this.agentMessagesService.addMessage({
-      ...(brandId ? { brandId } : {}),
-      content: input.userMessage,
-      metadata: {
-        externalRuntime: { runtimeKey: input.runtimeKey },
-        source: AGENT_EXTERNAL_RUNTIME_THREAD_SOURCE,
-        ...(input.startedAt ? { startedAt: input.startedAt } : {}),
-      },
-      organizationId,
-      role: AgentMessageRole.USER,
-      room: threadId,
-      userId,
-    });
+    // Already there when the turn was shown live: the id is the same.
+    const userMessage = await this.agentMessagesService.addMessage(
+      toExternalTurnUserMessage(
+        { brandId, organizationId, threadId, turnId: input.turnId, userId },
+        input,
+      ),
+    );
 
     const assistantMessage = await this.agentMessagesService.addMessage({
+      ...(input.turnId
+        ? {
+            id: buildExternalTurnMessageId(threadId, input.turnId, 'assistant'),
+          }
+        : {}),
       ...(brandId ? { brandId } : {}),
-      content: input.assistantMessage,
+      content: buildExternalTurnReply(input),
       metadata: {
         externalRuntime: {
           billing: 'user-subscription',
           ...(input.turnId ? { turnId: input.turnId } : {}),
           completedAt,
           ...(input.model ? { model: input.model } : {}),
+          ...(isIncomplete ? { outcome: input.outcome } : {}),
           runtimeKey: input.runtimeKey,
           sessionId: externalRuntime.sessionId,
           ...(input.usage ? { usage: input.usage } : {}),
@@ -351,16 +453,30 @@ export class AgentThreadsService extends BaseService<
       userId,
     });
 
+    const update = {
+      config: {
+        ...(thread.config ?? {}),
+        [AGENT_THREAD_EXTERNAL_RUNTIME_CONFIG_KEY]: externalRuntime,
+      },
+      runtimeKey: input.runtimeKey,
+    };
+    if (updateUnderHold) {
+      const isApplied = await updateUnderHold(
+        update as unknown as {
+          config: Prisma.InputJsonValue;
+          runtimeKey: string;
+        },
+      );
+      return {
+        assistantMessage,
+        thread: isApplied ? { ...thread, ...update } : thread,
+        userMessage,
+      };
+    }
     const updatedThread = await this.updateThreadFields(
       threadId,
       organizationId,
-      {
-        config: {
-          ...(thread.config ?? {}),
-          [AGENT_THREAD_EXTERNAL_RUNTIME_CONFIG_KEY]: externalRuntime,
-        },
-        runtimeKey: input.runtimeKey,
-      },
+      update,
     );
 
     return { assistantMessage, thread: updatedThread, userMessage };
@@ -390,6 +506,11 @@ export class AgentThreadsService extends BaseService<
     const cloned = await this.create({
       ...(parent.runtimeKey ? { runtimeKey: parent.runtimeKey } : {}),
       brandId: parent.brandId,
+      config: {
+        [AGENT_THREAD_MODEL_CHOICES_CONFIG_KEY]: readAgentThreadModelChoices(
+          parent.config,
+        ),
+      },
       contextVersion: 1,
       isLegacyBrandFallbackEligible: false,
       organizationId: parent.organizationId,
@@ -519,39 +640,14 @@ export class AgentThreadsService extends BaseService<
       return threads as AgentThreadWithSummary[];
     }
 
-    const snapshots = await this.prisma.agentThreadSnapshot.findMany({
-      where: scopedWhere(organizationId, { threadId: { in: threadIds } }),
-    });
-
-    const snapshotsByThreadId = new Map(
-      snapshots.map((snapshot) => [
-        String((snapshot as Record<string, unknown>).threadId),
-        this.normalizeSnapshot(snapshot as unknown as Record<string, unknown>),
-      ]),
-    );
-    const executionRows = await this.findExecutionsByThreadIds(
-      organizationId,
-      threadIds,
-    );
-    // Rows arrive newest-first, so the first row per thread is that thread's
-    // latest execution.
-    const latestExecutionsByThreadId = new Map<string, WorkflowExecutionRecord>(
-      executionRows
-        .map(
-          (row) =>
-            [
-              row.threadId,
-              { createdAt: row.createdAt, id: row.id, status: row.status },
-            ] as const,
-        )
-        .reverse(),
-    );
-    const latestAssetsByThreadId = options.includeGeneratedAssets
-      ? await this.findLatestGeneratedAssetsByThreadIds(
-          organizationId,
-          new Map(executionRows.map((row) => [row.id, row.threadId])),
-        )
-      : new Map<string, ThreadGeneratedAsset>();
+    const [snapshotsByThreadId, latestExecutionsByThreadId, assetsByThreadId] =
+      await Promise.all([
+        readThreadListSnapshots(this.prisma, organizationId, threadIds),
+        readLatestThreadExecutions(this.prisma, organizationId, threadIds),
+        options.includeGeneratedAssets
+          ? readThreadAssetCandidates(this.prisma, organizationId, threadIds)
+          : new Map<string, ThreadAssetCandidates>(),
+      ]);
     const brandLabelsById = options.includeBrandLabels
       ? await this.findBrandLabelsByIds(
           organizationId,
@@ -561,20 +657,31 @@ export class AgentThreadsService extends BaseService<
         )
       : new Map<string, string>();
 
+    const heldTurnsByThreadId = await readHeldLocalTurns(
+      this.prisma,
+      organizationId,
+      snapshotsByThreadId,
+    );
+
     return threads.map((thread) => {
       const snapshot = snapshotsByThreadId.get(String(thread.id));
-      const latestExecution = latestExecutionsByThreadId.get(String(thread.id));
+      const latestExecution = resolveLatestRun(
+        snapshot,
+        latestExecutionsByThreadId.get(String(thread.id)),
+        heldTurnsByThreadId.get(String(thread.id))?.turnId,
+      );
       const brandLabel = thread.brandId
         ? brandLabelsById.get(thread.brandId)
         : undefined;
       return {
         ...thread,
+        modelChoices: readAgentThreadModelChoices(thread.config),
         ...(brandLabel ? { brandLabel } : {}),
         ...this.buildThreadSummary(
           String(thread.id),
           snapshot,
           latestExecution,
-          latestAssetsByThreadId.get(String(thread.id)),
+          assetsByThreadId.get(String(thread.id)),
         ),
       };
     }) as AgentThreadWithSummary[];
@@ -584,11 +691,11 @@ export class AgentThreadsService extends BaseService<
    * The latest agent runs across the user's active threads (newest thread
    * first), at most `limit` of them.
    *
-   * Run state is derived from each thread's snapshot and latest execution, so
-   * the threads are evaluated in small batches until `limit` runs are found
-   * rather than loading and summarising every thread. Thumbnails and brand
-   * names are not part of a run row, so only the returned runs get a brand
-   * label.
+   * The database picks the threads that can be a run, so idle threads are
+   * never loaded; run state is then derived from each candidate's snapshot and
+   * latest execution, in small batches until `limit` runs are found.
+   * Thumbnails and brand names are not part of a run row, so only the returned
+   * runs get a brand label.
    */
   async listAgentRuns(
     userId: string,
@@ -604,17 +711,23 @@ export class AgentThreadsService extends BaseService<
     );
     const projectedAt = new Date().toISOString();
     const recentCutoff = Date.now() - 24 * 60 * 60 * 1000;
+    const candidateIds = await readAgentRunCandidateThreadIds(this.prisma, {
+      brandId,
+      organizationId,
+      recentSince: new Date(recentCutoff),
+      userId,
+    });
     const runs: IAgentRunProjection[] = [];
 
-    for (let skip = 0; runs.length < limit; skip += AGENT_RUN_SCAN_BATCH_SIZE) {
-      const batch = await this.findThreadDocuments(organizationId, where, {
-        limit: AGENT_RUN_SCAN_BATCH_SIZE,
-        skip,
+    for (
+      let start = 0;
+      runs.length < limit && start < candidateIds.length;
+      start += AGENT_RUN_BATCH_SIZE
+    ) {
+      const batch = await this.findThreadDocuments(organizationId, {
+        ...where,
+        id: { in: candidateIds.slice(start, start + AGENT_RUN_BATCH_SIZE) },
       });
-      if (batch.length === 0) {
-        break;
-      }
-
       const threads = await this.attachThreadSummaries(organizationId, batch, {
         includeBrandLabels: false,
         includeGeneratedAssets: false,
@@ -622,9 +735,7 @@ export class AgentThreadsService extends BaseService<
       for (const thread of threads) {
         const runtimeState = thread.runtimeState ?? AgentRuntimeState.READY;
         const isRecentFailure =
-          (runtimeState === AgentRuntimeState.FAILED ||
-            runtimeState === AgentRuntimeState.INTERRUPTED ||
-            runtimeState === AgentRuntimeState.CANCELLED) &&
+          AGENT_RUN_STOPPED_STATES.has(runtimeState) &&
           this.isRecentActivity(thread.lastActivityAt, recentCutoff);
         if (
           !AGENT_RUNTIME_ACTIVE_STATES.has(runtimeState) &&
@@ -648,10 +759,6 @@ export class AgentThreadsService extends BaseService<
           threadTitle: thread.title ?? null,
         });
       }
-
-      if (batch.length < AGENT_RUN_SCAN_BATCH_SIZE) {
-        break;
-      }
     }
 
     const page = runs.slice(0, limit);
@@ -672,20 +779,46 @@ export class AgentThreadsService extends BaseService<
     threadId: string,
     snapshot?: AgentThreadSnapshotDocument | null,
     latestExecution?: WorkflowExecutionRecord | null,
-    latestAsset?: ThreadGeneratedAsset,
+    generated?: ThreadAssetCandidates,
   ): AgentThreadSummary {
+    const pictures = (generated?.assets ?? []).filter(
+      (asset) => asset.kind === 'image',
+    );
     const lastGeneratedAsset = resolveLastGeneratedAsset({
-      ingredient: latestAsset,
+      ingredient: pictures[0],
       metadata: snapshot
-        ? this.asRecord(snapshot.lastAssistantMessage)?.metadata
+        ? readRecordOrUndefined(snapshot.lastAssistantMessage)?.metadata
         : undefined,
       metadataCreatedAt: snapshot
-        ? this.readString(
-            this.asRecord(snapshot.lastAssistantMessage),
+        ? readStringField(
+            readRecordOrUndefined(snapshot.lastAssistantMessage),
             'createdAt',
           )
         : undefined,
     });
+
+    // Only a generated image has a thumbnail; the reply may name its original
+    // or the thumbnail itself.
+    const lastPicture = pictures.find(
+      (asset) =>
+        asset.url === lastGeneratedAsset?.url ||
+        asset.thumbnailUrl === lastGeneratedAsset?.url,
+    );
+    const lastGeneratedAssetThumbnailUrl = lastPicture?.thumbnailUrl;
+
+    // A reply can show a picture this thread did not generate. That one is the
+    // row's picture then, so the generated ones step aside.
+    const isReplyPictureElsewhere =
+      lastGeneratedAsset?.kind === 'image' && !lastPicture;
+    const generatedAssets =
+      generated && !isReplyPictureElsewhere
+        ? {
+            count: generated.count,
+            latest: generated.assets
+              .slice(0, LIST_ROW_ASSET_LIMIT)
+              .map(({ createdAt: _createdAt, ...asset }) => asset),
+          }
+        : undefined;
 
     const {
       activeRun,
@@ -695,14 +828,16 @@ export class AgentThreadsService extends BaseService<
       pendingInputCount,
       runStatus,
       runtimeState,
-    } = this.resolveRunState(snapshot, latestExecution);
+    } = resolveRunState(snapshot, latestExecution);
 
     if (!snapshot) {
       return {
         attentionState:
           runtimeState === AgentRuntimeState.RUNNING ? 'running' : null,
         decisionHref: `${APP_ROUTES.AGENT.ROOT}/${threadId}`,
+        generatedAssets,
         lastActivityAt: latestExecution?.createdAt?.toISOString(),
+        lastGeneratedAssetThumbnailUrl,
         lastGeneratedAssetUrl: lastGeneratedAsset?.url,
         pendingInputCount,
         runId: latestExecution?.id,
@@ -712,8 +847,8 @@ export class AgentThreadsService extends BaseService<
       };
     }
 
-    const inputRequestId = this.readString(
-      this.asRecord(pendingInputRequests.at(-1)),
+    const inputRequestId = readStringField(
+      readRecordOrUndefined(pendingInputRequests.at(-1)),
       'requestId',
     );
     const decisionHref = this.buildDecisionHref(threadId, {
@@ -721,27 +856,29 @@ export class AgentThreadsService extends BaseService<
       inputRequestId,
       runtimeState,
     });
-    const lastAssistantMessage = this.asRecord(snapshot.lastAssistantMessage);
+    const lastAssistantMessage = readRecordOrUndefined(
+      snapshot.lastAssistantMessage,
+    );
     const lastMeaningfulTimelineAssistant = [...(snapshot.timeline ?? [])]
       .reverse()
-      .map((entry) => this.asRecord(entry))
+      .map((entry) => readRecordOrUndefined(entry))
       .find(
         (entry) =>
-          this.readString(entry, 'kind') === 'assistant' &&
-          Boolean(this.readString(entry, 'detail')?.trim()),
+          readStringField(entry, 'kind') === 'assistant' &&
+          Boolean(readStringField(entry, 'detail')?.trim()),
       );
     const lastAssistantPreview =
-      this.readString(lastAssistantMessage, 'content')?.trim() ||
-      this.readString(lastMeaningfulTimelineAssistant, 'detail')?.trim();
+      readStringField(lastAssistantMessage, 'content')?.trim() ||
+      readStringField(lastMeaningfulTimelineAssistant, 'detail')?.trim();
     const lastActivityAt =
       (lastAssistantPreview
-        ? this.readString(lastAssistantMessage, 'content')?.trim()
-          ? this.readString(lastAssistantMessage, 'createdAt')
-          : this.readString(lastMeaningfulTimelineAssistant, 'createdAt')
+        ? readStringField(lastAssistantMessage, 'content')?.trim()
+          ? readStringField(lastAssistantMessage, 'createdAt')
+          : readStringField(lastMeaningfulTimelineAssistant, 'createdAt')
         : undefined) ??
-      this.readString(activeRun, 'completedAt') ??
-      this.readString(activeRun, 'startedAt') ??
-      this.readString(this.asRecord(snapshot), 'updatedAt');
+      readStringField(activeRun, 'completedAt') ??
+      readStringField(activeRun, 'startedAt') ??
+      readStringField(readRecordOrUndefined(snapshot), 'updatedAt');
 
     return {
       attentionState:
@@ -752,90 +889,18 @@ export class AgentThreadsService extends BaseService<
             ? 'running'
             : null,
       decisionHref,
+      generatedAssets,
       lastActivityAt: !isLatestRun
         ? (latestExecution?.createdAt?.toISOString() ?? lastActivityAt)
         : lastActivityAt,
       lastAssistantPreview: lastAssistantPreview?.slice(0, 280),
+      lastGeneratedAssetThumbnailUrl,
       lastGeneratedAssetUrl: lastGeneratedAsset?.url,
       pendingInputCount,
-      runId: latestExecution?.id ?? this.readString(activeRun, 'runId'),
+      runId: latestExecution?.id ?? readStringField(activeRun, 'runId'),
       runStatus,
       runtimeState,
       statusSequence: snapshot.lastSequence ?? 0,
-    };
-  }
-
-  /**
-   * The one place a thread's run state is derived from its projected snapshot
-   * and latest execution. The thread list (`buildThreadSummary`) and the
-   * status push (`AgentThreadStatusPublisherService`) both call it, so a
-   * pushed status can never disagree with the list.
-   */
-  private resolveRunState(
-    snapshot: AgentThreadSnapshotDocument | null | undefined,
-    latestExecution?: WorkflowExecutionRecord | null,
-  ): AgentThreadRunState & {
-    activeRun: Record<string, unknown> | undefined;
-    hasPendingConfirmation: boolean;
-    isLatestRun: boolean;
-    pendingInputRequests: unknown[];
-  } {
-    if (!snapshot) {
-      const runtimeState = resolveAgentRuntimeState({
-        workflowStatus: latestExecution?.status,
-      });
-      return {
-        activeRun: undefined,
-        hasPendingConfirmation: false,
-        isLatestRun: true,
-        pendingInputCount: 0,
-        pendingInputRequests: [],
-        runStatus: AGENT_RUNTIME_STATE_THREAD_RUN_STATUS[runtimeState],
-        runtimeState,
-      };
-    }
-
-    const activeRun = this.asRecord(snapshot.activeRun);
-    const isLatestRun =
-      !latestExecution ||
-      this.readString(activeRun, 'runId') === latestExecution.id;
-    const decisionsAllowed =
-      isLatestRun &&
-      !['FAILED', 'CANCELLED'].includes(latestExecution?.status ?? '') &&
-      !['failed', 'cancelled', 'interrupted'].includes(
-        this.readString(activeRun, 'status') ?? '',
-      );
-    const pendingInputRequests =
-      decisionsAllowed && Array.isArray(snapshot.pendingInputRequests)
-        ? snapshot.pendingInputRequests
-        : [];
-    const pendingInputCount = pendingInputRequests.length;
-    const pendingApprovals =
-      decisionsAllowed && Array.isArray(snapshot.pendingApprovals)
-        ? snapshot.pendingApprovals.length
-        : 0;
-    const hasPendingConfirmation =
-      decisionsAllowed &&
-      (pendingApprovals > 0 ||
-        Boolean(this.asRecord(snapshot.latestProposedPlan)?.awaitingApproval));
-    const rawRunStatus = isLatestRun
-      ? this.readString(activeRun, 'status')
-      : undefined;
-    const runtimeState = resolveAgentRuntimeState({
-      hasPendingConfirmation,
-      pendingInputCount,
-      snapshotStatus: rawRunStatus,
-      workflowStatus: latestExecution?.status,
-    });
-
-    return {
-      activeRun,
-      hasPendingConfirmation,
-      isLatestRun,
-      pendingInputCount,
-      pendingInputRequests,
-      runStatus: AGENT_RUNTIME_STATE_THREAD_RUN_STATUS[runtimeState],
-      runtimeState,
     };
   }
 
@@ -844,7 +909,7 @@ export class AgentThreadsService extends BaseService<
     snapshot: AgentThreadSnapshotDocument | null | undefined,
     latestExecution?: WorkflowExecutionRecord | null,
   ): AgentThreadRunState {
-    const { pendingInputCount, runStatus, runtimeState } = this.resolveRunState(
+    const { pendingInputCount, runStatus, runtimeState } = resolveRunState(
       snapshot,
       latestExecution,
     );
@@ -856,87 +921,13 @@ export class AgentThreadsService extends BaseService<
     organizationId: string,
     threadId: string,
   ): Promise<WorkflowExecutionRecord | null> {
-    const [row] = await this.findExecutionsByThreadIds(
-      organizationId,
-      [threadId],
-      1,
-    );
-    return row
-      ? { createdAt: row.createdAt, id: row.id, status: row.status }
-      : null;
-  }
-
-  /** Latest workflow executions for the listed threads, newest first. */
-  private async findExecutionsByThreadIds(
-    organizationId: string,
-    threadIds: string[],
-    limit = THREAD_EXECUTION_SCAN_LIMIT,
-  ): Promise<ThreadExecutionRow[]> {
-    if (threadIds.length === 0) {
-      return [];
-    }
-
-    // Served by `workflow_executions_thread_created_idx`; no `result` blob is read.
-    const rows = await this.prisma.workflowExecution.findMany({
+    const [row] = await this.prisma.workflowExecution.findMany({
       orderBy: { createdAt: 'desc' },
-      select: { createdAt: true, id: true, status: true, threadId: true },
-      take: limit,
-      where: {
-        isDeleted: false,
-        organizationId,
-        threadId: { in: threadIds },
-      },
+      select: { createdAt: true, id: true, status: true },
+      take: 1,
+      where: scopedWhere(organizationId, { threadId }),
     });
-    return rows.flatMap(({ threadId, ...row }) =>
-      threadId ? [{ ...row, threadId }] : [],
-    );
-  }
-
-  private async findLatestGeneratedAssetsByThreadIds(
-    organizationId: string,
-    threadIdByExecutionId: Map<string, string>,
-  ): Promise<Map<string, ThreadGeneratedAsset>> {
-    const executionIds = [...threadIdByExecutionId.keys()];
-    if (executionIds.length === 0) {
-      return new Map();
-    }
-
-    const ingredients = await this.prisma.ingredient.findMany({
-      orderBy: { createdAt: 'desc' },
-      select: {
-        cdnUrl: true,
-        createdAt: true,
-        workflowExecutionId: true,
-      },
-      where: scopedWhere(organizationId, {
-        category: { in: LIST_THUMB_INGREDIENT_CATEGORIES },
-        // `cdnUrl` is derived from `s3Key`, so filter on the stored key.
-        s3Key: { not: null },
-        workflowExecutionId: { in: executionIds },
-      }),
-    });
-
-    const latestByThreadId = new Map<string, ThreadGeneratedAsset>();
-
-    for (const ingredient of ingredients) {
-      const threadId = ingredient.workflowExecutionId
-        ? threadIdByExecutionId.get(ingredient.workflowExecutionId)
-        : undefined;
-      const url = ingredient.cdnUrl;
-      if (!threadId || !url || latestByThreadId.has(threadId)) {
-        continue;
-      }
-
-      latestByThreadId.set(threadId, {
-        createdAt:
-          ingredient.createdAt instanceof Date
-            ? ingredient.createdAt.toISOString()
-            : String(ingredient.createdAt),
-        url,
-      });
-    }
-
-    return latestByThreadId;
+    return row ?? null;
   }
 
   private async findBrandLabelsByIds(
@@ -1003,38 +994,5 @@ export class AgentThreadsService extends BaseService<
     }
     const value = Date.parse(lastActivityAt);
     return Number.isFinite(value) && value >= cutoffMs;
-  }
-
-  private normalizeSnapshot(
-    record: Record<string, unknown>,
-  ): AgentThreadSnapshotDocument {
-    const data = this.asRecord(record.data) ?? {};
-
-    return {
-      ...(record as unknown as AgentThreadSnapshotDocument),
-      organization:
-        typeof record.organizationId === 'string'
-          ? record.organizationId
-          : undefined,
-      ...(data as Partial<AgentThreadSnapshotDocument>),
-    };
-  }
-
-  private asRecord(value: unknown): Record<string, unknown> | undefined {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) {
-      return undefined;
-    }
-
-    return value as Record<string, unknown>;
-  }
-
-  private readString(
-    value: Record<string, unknown> | undefined,
-    key: string,
-  ): string | undefined {
-    const candidate = value?.[key];
-    return typeof candidate === 'string' && candidate.length > 0
-      ? candidate
-      : undefined;
   }
 }

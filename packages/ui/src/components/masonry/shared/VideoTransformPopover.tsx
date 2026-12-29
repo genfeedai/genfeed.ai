@@ -108,7 +108,6 @@ export default function VideoTransformPopover({
           label={confirmLabel}
           onClick={handleConfirm}
           size={ButtonSize.DEFAULT}
-          textTransform="none"
           wrapperClassName="flex w-full shrink-0"
         />
       </PopoverPanelContent>

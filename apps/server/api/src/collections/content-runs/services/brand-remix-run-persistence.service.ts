@@ -10,6 +10,10 @@ import {
   RUN_SELECT,
 } from '@api/collections/content-runs/services/brand-remix-runs.types';
 import { contentRunTitleSearch } from '@api/collections/content-runs/services/content-run-title-search';
+import {
+  assertContentRunAvailable,
+  visibleContentRunWhere,
+} from '@api/collections/content-runs/utils/youtube-content-run.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -51,6 +55,7 @@ export class BrandRemixRunPersistenceService {
       where: scopedWhere(organizationId, { id: runId }),
     });
     if (!run) throw new NotFoundException('Brand remix run', runId);
+    assertContentRunAvailable(run.config);
     this.parseConfig(run.config, runId);
     return run;
   }
@@ -65,11 +70,14 @@ export class BrandRemixRunPersistenceService {
       select: RUN_SELECT,
       skip: (query.page - 1) * query.limit,
       take: query.limit,
-      where: scopedWhere(organizationId, {
-        brandId,
-        contract: BRAND_REMIX_RUN_CONTRACT,
-        ...contentRunTitleSearch(['sourceSnapshot', 'title'], query.search),
-      }),
+      where: scopedWhere(
+        organizationId,
+        visibleContentRunWhere({
+          brandId,
+          contract: BRAND_REMIX_RUN_CONTRACT,
+          ...contentRunTitleSearch(['sourceSnapshot', 'title'], query.search),
+        }),
+      ),
     });
   }
 
@@ -80,6 +88,7 @@ export class BrandRemixRunPersistenceService {
     runId: string;
     status: ContentRunStatus;
   }): Promise<BrandRemixRunRecord | null> {
+    assertContentRunAvailable(params.nextConfig);
     const result = await this.prisma.contentRun.updateMany({
       data: {
         config: remixToJson(params.nextConfig),
@@ -103,6 +112,7 @@ export class BrandRemixRunPersistenceService {
     runId: string;
     status: ContentRunStatus;
   }): Promise<BrandRemixRunRecord> {
+    assertContentRunAvailable(params.nextConfig);
     const result = await this.prisma.contentRun.updateMany({
       data: {
         config: remixToJson(params.nextConfig),
@@ -133,19 +143,22 @@ export class BrandRemixRunPersistenceService {
     return client.contentRun.findFirst({
       orderBy: { createdAt: 'desc' },
       select: RUN_SELECT,
-      where: scopedWhere(organizationId, {
-        AND: [
-          {
-            config: {
-              equals: remixToJson(selector),
-              path: ['sourceSnapshot', 'selector'],
+      where: scopedWhere(
+        organizationId,
+        visibleContentRunWhere({
+          AND: [
+            {
+              config: {
+                equals: remixToJson(selector),
+                path: ['sourceSnapshot', 'selector'],
+              },
             },
-          },
-        ],
-        phase: 'prefilled',
-        brandId,
-        status: ContentRunStatus.PENDING,
-      }),
+          ],
+          phase: 'prefilled',
+          brandId,
+          status: ContentRunStatus.PENDING,
+        }),
+      ),
     });
   }
 
@@ -156,6 +169,7 @@ export class BrandRemixRunPersistenceService {
     organizationId: string;
     selector: BrandRemixSourceSelector;
   }): Promise<BrandRemixRunRecord> {
+    assertContentRunAvailable(params.config);
     for (let attempt = 0; attempt < MAX_SERIALIZATION_RETRIES; attempt += 1) {
       try {
         return await this.prisma.$transaction(

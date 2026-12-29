@@ -1,5 +1,5 @@
 import { redactSensitiveString } from '@genfeedai/helpers/security/redact-sensitive-value.helper';
-import type { Breadcrumb, NodeOptions } from '@sentry/nestjs';
+import type { Breadcrumb, Event, NodeOptions } from '@sentry/nestjs';
 
 const HYPHENS_PATTERN = /-/g;
 
@@ -28,6 +28,25 @@ export function redactBreadcrumbUrls(breadcrumb: Breadcrumb): Breadcrumb {
     }
   }
   return breadcrumb;
+}
+
+/**
+ * An error carries the address of the request that failed, and some of our own
+ * routes take a key in the path. Keep the error and redact the address.
+ */
+export function redactEventUrls<
+  TEvent extends Pick<Event, 'request' | 'tags' | 'transaction'>,
+>(event: TEvent): TEvent {
+  if (event.request?.url) {
+    event.request.url = redactSensitiveString(event.request.url);
+  }
+  if (typeof event.tags?.url === 'string') {
+    event.tags.url = redactSensitiveString(event.tags.url);
+  }
+  if (event.transaction) {
+    event.transaction = redactSensitiveString(event.transaction);
+  }
+  return event;
 }
 
 /**

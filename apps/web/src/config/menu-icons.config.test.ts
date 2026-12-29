@@ -1,6 +1,5 @@
 import { SettingsSurface } from '@genfeedai/contracts';
 import type { MenuItemConfig } from '@genfeedai/contracts/interfaces/ui/menu-config.interface';
-import { findAnimatedIcon } from '@ui/primitives/animated-icons/animated-icon.registry';
 import { describe, expect, it } from 'vitest';
 import {
   ADMIN_RAIL_APP,
@@ -14,7 +13,6 @@ import { DISCOVERY_MENU_ITEMS } from './discovery-menu-items.config';
 import { LIBRARY_MENU_ITEMS } from './library-menu-items.config';
 import { APP_MENU_ITEMS } from './menu-items.config';
 import { MESSAGES_MENU_ITEMS } from './messages-menu-items.config';
-import { ORG_MENU_ITEMS } from './org-menu-items.config';
 import { PUBLISHING_MENU_ITEMS } from './publishing-menu-items.config';
 import { buildSettingsMenuItems } from './settings-menu-items.config';
 import { STUDIO_APP_MENU_ITEMS } from './studio-menu-items.config';
@@ -29,13 +27,14 @@ const SAME_MEANING: Record<string, string> = {
   // The Library rail item, its Assets page and Admin › Ingredients are all the
   // asset library.
   assets: 'ingredients',
-  // Agents, the organization Agent page, agent settings and Admin bots are
-  // one family: the robot.
+  // Agents, agent settings and Admin bots are one family: the robot.
   agent: 'agents',
   'agent settings': 'agents',
   bots: 'agents',
   // Generations are what the Playground makes.
   generations: 'playground',
+  // Usage lists the same runs, with what they cost.
+  'workflow runs': 'runs',
   members: 'users',
   'affiliate rewards': 'affiliates',
   subscriptions: 'subscription',
@@ -77,7 +76,6 @@ function collectUses(): IconUse[] {
     ['Automation', AUTOMATION_MENU_ITEMS],
     ['Messages', MESSAGES_MENU_ITEMS],
     ['Discovery', DISCOVERY_MENU_ITEMS],
-    ['Organization', ORG_MENU_ITEMS],
     ['Admin', ADMIN_MENU_ITEMS],
     ...Object.values(SettingsSurface).map(
       (scope): [string, MenuItemConfig[]] => [
@@ -143,13 +141,5 @@ describe('navigation icons', () => {
       .map(([meaning, icons]) => `${meaning}: ${[...icons].join(', ')}`);
 
     expect(mismatches).toEqual([]);
-  });
-
-  it('gives every rail and menu icon a hover animation', () => {
-    const still = uses
-      .filter((use) => !findAnimatedIcon(use.icon))
-      .map((use) => `${use.where} (${iconName(use.icon)})`);
-
-    expect(still).toEqual([]);
   });
 });

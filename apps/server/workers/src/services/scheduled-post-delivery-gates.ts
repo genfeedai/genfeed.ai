@@ -31,6 +31,7 @@ import {
 import {
   PUBLISHING_PAYMENT_REQUIRED_CODE,
   publishingPaymentMessage,
+  publishingPaymentUrl,
 } from '@genfeedai/contracts/api-types/contracts/publishing-payment.contract';
 import { resolvePostVisibility } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import {
@@ -46,7 +47,11 @@ import {
   type QuotaCheckResult,
 } from '@workers/crons/posts/post-publish-error.util';
 import { createPostLinkShortener } from '@workers/services/post-link-shortener.factory';
-import { PUBLISH_MEDIA_CONVERTING_CODE } from '@workers/services/scheduled-post.constants';
+import {
+  PUBLISH_MEDIA_CONVERTING_CODE,
+  SCHEDULED_POST_MISSED_CODE,
+  SCHEDULED_POST_MISSED_MESSAGE,
+} from '@workers/services/scheduled-post.constants';
 import { readPostString } from '@workers/services/scheduled-post.utils';
 import type {
   DeliveryGateFailure,
@@ -60,6 +65,10 @@ import {
   readMediaGateOutcome,
   toValidationMedia,
 } from '@workers/services/scheduled-post-media-gate.util';
+import {
+  createScheduledTimeMissedActivity,
+  isScheduledTimeMissed,
+} from '@workers/services/scheduled-post-missed.util';
 import type { ScheduledPostXBilling } from '@workers/services/scheduled-post-x-billing';
 
 function toDomainPlatform(
@@ -176,6 +185,36 @@ export class ScheduledPostDeliveryGates {
       })) ??
       null
     );
+  }
+
+  /**
+   * Refuses a post that is long overdue. With an unconfirmed send neither date
+   * alone says when the post was last really tried: checking the send dates the
+   * post again, and a run that stopped before it sent an overdue post leaves a
+   * fresh receipt. The earlier of the two is the real one.
+   */
+  async checkNotMissed(
+    post: PostEntity,
+    unconfirmedSince?: Date,
+  ): Promise<DeliveryGateFailure | null> {
+    const lastTriedAt =
+      unconfirmedSince && post.lastAttemptAt
+        ? new Date(
+            Math.min(
+              unconfirmedSince.getTime(),
+              new Date(post.lastAttemptAt).getTime(),
+            ),
+          )
+        : post.lastAttemptAt;
+    if (!(await isScheduledTimeMissed(this.prisma, post, lastTriedAt)))
+      return null;
+    return {
+      activity: createScheduledTimeMissedActivity(post),
+      code: SCHEDULED_POST_MISSED_CODE,
+      isRetryable: false,
+      message: SCHEDULED_POST_MISSED_MESSAGE,
+      platform: toDomainPlatform(post.platform),
+    };
   }
 
   /**
@@ -452,7 +491,9 @@ export class ScheduledPostDeliveryGates {
       return {
         code: PUBLISHING_PAYMENT_REQUIRED_CODE,
         isRetryable: false,
-        message: publishingPaymentMessage(),
+        message: publishingPaymentMessage(
+          publishingPaymentUrl(organization.slug),
+        ),
         platform,
       };
     }

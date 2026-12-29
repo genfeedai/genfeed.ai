@@ -25,8 +25,8 @@ everything else is validated as a Better Auth JWT.
 
 ## Create a Key in the App
 
-1. Open **Connectors** from the plug icon in the app rail and choose **Genfeed API keys**. A link that opens it directly is `/agent?connectors=api-keys`, for example `http://localhost:3000/agent?connectors=api-keys`.
-2. In **Genfeed API keys**, enter a label and an optional description.
+1. Open **Settings** at the foot of the sidebar and choose **API keys**. A link that opens it directly is `/agent?settings=organization/api-keys`, for example `http://localhost:3000/agent?settings=organization/api-keys`.
+2. In **API keys**, enter a label and an optional description.
 3. Pick a scope preset — **MCP**, **Read**, or **Content** — or select
    individual scopes.
 4. Optionally set an expiry date, a per-key rate limit, and an IP allowlist.
@@ -34,7 +34,7 @@ everything else is validated as a Better Auth JWT.
    once and cannot be retrieved again.
 
 MCP clients can use the guided **Connect** flow in your instance's web app
-(**Connectors → Agents**, or `http://localhost:3000/agent?connectors=agents`) instead, which
+(**Settings → Agent connections**, or `http://localhost:3000/agent?settings=organization/agent-connections`) instead, which
 creates an MCP-scoped key and runs an authenticated connection check. See
 [MCP Server](/api-reference/mcp).
 
@@ -149,7 +149,6 @@ resource and are rejected on the REST API.
 | Public REST | User `gf_` key | `Authorization: Bearer` or `ApiKey` | Explicit key scopes. Tenancy is the issuing user and org. Org-admin membership is not inherited. |
 | MCP `/mcp` | Same `gf_` key or MCP OAuth session | Bearer header only | MCP `user` unless the key has an explicit `admin` scope and the issuer is org admin or owner. |
 | `/auth/whoami` | Session or `gf_` key | Bearer | API keys never advertise owner/admin without `admin` scope. Scopes never default to `*`. |
-| Telegram `/connect` | User `gf_` key | Private-chat command, then cached `apiKeyId` | `findByKey` at connect. Each later command re-reads the row; a revoked or expired key drops the chat identity. |
 | Agent Auth.md registration | User `gf_` key minted after claim | Bearer after exchange | Same REST/MCP rules. Revoke goes through `findByKey` then `revoke`. |
 | Internal files, notifications, Slack, MCP server-to-server | `GENFEEDAI_API_KEY` env | Bearer | Service identity, not a tenant org-admin. |
 | Provider webhooks (HeyGen, Kling, OpusPro, Leonardo) | Vendor shared secret | `?token=` and/or `x-webhook-token` | Not a `gf_` key. Vendors that have no HMAC only hit the registered URL. HMAC webhooks (Stripe) stay header-only. |
@@ -174,6 +173,10 @@ Scopes are checked per endpoint. Requests missing a required scope return
 
 Every `/brands` read route needs `brands:read`; a key with `brands:write` (minted
 server-side) reads too, and brand analytics also accept `analytics:read`.
+
+Most Library reads (`/ingredients`, `/assets`, `/captions`, `/gifs`, `/musics`,
+your own `/voices` and single folders) need any `images:*` or `videos:*` scope,
+or a scope that writes posts.
 
 `ads:read` reads connected ad accounts. The person who created the key must be an
 owner, admin or analytics member of the organization when the call is made.
@@ -217,6 +220,15 @@ MCP verification, and 30 for validation.
 | `401` | Per-key rate-limit ceiling exceeded. |
 | `401` | MCP OAuth token used outside the MCP resource. |
 | `400` | `API Key Limit Reached` — the user already holds 10 active keys. |
+| `403` | `youtube_app_only` — the request reads YouTube data or names a YouTube target. YouTube is available only in the Genfeed app. |
+
+YouTube is available only in the Genfeed app (web, desktop and mobile). An API
+key, the CLI, an MCP client or a linked chat app gets `403 youtube_app_only`
+for YouTube channel data, comments and analytics, and for scheduling,
+publishing, editing, replying to or approving anything on YouTube. Starting a
+clip project from a YouTube link is refused too; use a Library video. Lists and
+analytics that span several platforms leave YouTube out and still return the
+other platforms.
 
 ## Without a login wall
 

@@ -50,6 +50,7 @@ import { PostGroupsModule } from '@api/collections/post-groups/post-groups.modul
 import { PostGenerationModule } from '@api/collections/posts/post-generation.module';
 import { PostsModule } from '@api/collections/posts/posts.module';
 import { ReviewInboxCoreModule } from '@api/collections/review-inbox/review-inbox-core.module';
+import { SchedulesModule } from '@api/collections/schedules/schedules.module';
 import { SettingsModule } from '@api/collections/settings/settings.module';
 import { SocialInboxModule } from '@api/collections/social-inbox/social-inbox.module';
 import { SourcePostsModule } from '@api/collections/source-posts/source-posts.module';
@@ -103,6 +104,7 @@ import { AgentOrchestratorUiActionConfirmedToolService } from '@api/services/age
 import { AgentOrchestratorUiActionFinalizerService } from '@api/services/agent-orchestrator/agent-orchestrator-ui-action-finalizer.service';
 import { AgentOrchestratorUiActionMutationService } from '@api/services/agent-orchestrator/agent-orchestrator-ui-action-mutation.service';
 import { AgentOrchestratorUiActionPlanService } from '@api/services/agent-orchestrator/agent-orchestrator-ui-action-plan.service';
+import { AgentPublishApprovalController } from '@api/services/agent-orchestrator/agent-publish-approval.controller';
 import { AgentStreamEffectsService } from '@api/services/agent-orchestrator/agent-stream-effects.service';
 import { AgentStreamPublisherModule } from '@api/services/agent-orchestrator/agent-stream-publisher.module';
 import { AgentStudioHandoffController } from '@api/services/agent-orchestrator/agent-studio-handoff.controller';
@@ -114,6 +116,7 @@ import { AgentTurnAcceptanceService } from '@api/services/agent-orchestrator/age
 import { AgentTurnRoundRunnerService } from '@api/services/agent-orchestrator/agent-turn-round-runner.service';
 import { AgentTurnWorkflowExecutionService } from '@api/services/agent-orchestrator/agent-turn-workflow-execution.service';
 import { AgentUntrustedContentGateService } from '@api/services/agent-orchestrator/agent-untrusted-content-gate.service';
+import { AgentAdVersionsToolHandler } from '@api/services/agent-orchestrator/tools/agent-ad-versions-tool-handler.service';
 import { AgentAdsResearchToolHandler } from '@api/services/agent-orchestrator/tools/agent-ads-research-tool-handler.service';
 import { AgentAnalyticsToolHandler } from '@api/services/agent-orchestrator/tools/agent-analytics-tool-handler.service';
 import { AgentAvatarTwinToolHandler } from '@api/services/agent-orchestrator/tools/agent-avatar-twin-tool-handler.service';
@@ -146,9 +149,11 @@ import { AgentNewsToolHandler } from '@api/services/agent-orchestrator/tools/age
 import { AgentNewsletterToolHandler } from '@api/services/agent-orchestrator/tools/agent-newsletter-tool-handler.service';
 import { AgentOnboardingBrandSetupToolHandler } from '@api/services/agent-orchestrator/tools/agent-onboarding-brand-setup-tool-handler.service';
 import { AgentOnboardingToolHandler } from '@api/services/agent-orchestrator/tools/agent-onboarding-tool-handler.service';
+import { AgentPostTimeSuggestionService } from '@api/services/agent-orchestrator/tools/agent-post-time-suggestion.service';
 import { AgentPrepBriefToolHandler } from '@api/services/agent-orchestrator/tools/agent-prep-brief-tool-handler.service';
 import { AgentPrepareToolHandler } from '@api/services/agent-orchestrator/tools/agent-prepare-tool-handler.service';
 import { AgentProactiveToolHandler } from '@api/services/agent-orchestrator/tools/agent-proactive-tool-handler.service';
+import { AgentPublishApprovalService } from '@api/services/agent-orchestrator/tools/agent-publish-approval.service';
 import { AgentPublishToolHandler } from '@api/services/agent-orchestrator/tools/agent-publish-tool-handler.service';
 import { AgentQualityToolHandler } from '@api/services/agent-orchestrator/tools/agent-quality-tool-handler.service';
 import { AgentRepurposeToolHandler } from '@api/services/agent-orchestrator/tools/agent-repurpose-tool-handler.service';
@@ -175,6 +180,7 @@ import { AgentWorkflowToolHandler } from '@api/services/agent-orchestrator/tools
 import { AgentWorkflowToolInstallService } from '@api/services/agent-orchestrator/tools/agent-workflow-tool-install.service';
 import { AgentWorkflowToolOfficialResolverService } from '@api/services/agent-orchestrator/tools/agent-workflow-tool-official-resolver.service';
 import { AgentWorkspaceToolHandler } from '@api/services/agent-orchestrator/tools/agent-workspace-tool-handler.service';
+import { AgentWritingModelService } from '@api/services/agent-orchestrator/tools/agent-writing-model.service';
 import { AgentXActionsToolHandler } from '@api/services/agent-orchestrator/tools/agent-x-actions-tool-handler.service';
 import { BriefStyleOptionsService } from '@api/services/agent-orchestrator/tools/brief-style-options.service';
 import { ReferenceSceneReadService } from '@api/services/agent-orchestrator/tools/reference-scene-read.service';
@@ -220,6 +226,7 @@ import { AgentFalTransformService } from './tools/agent-fal-transform.service';
     AgentBrandContextController,
     AgentOrchestratorController,
     AgentStudioHandoffController,
+    AgentPublishApprovalController,
     AgentToolsController,
   ],
   exports: [
@@ -228,6 +235,7 @@ import { AgentFalTransformService } from './tools/agent-fal-transform.service';
     AgentWorkObjectService,
   ],
   imports: [
+    SchedulesModule,
     TextTaskModelModule,
     BrandCopyCheckModule,
     BrandAccessModule,
@@ -353,6 +361,7 @@ import { AgentFalTransformService } from './tools/agent-fal-transform.service';
     AgentMediaGenerationToolHandler,
     AgentVideoPieceGateService,
     AgentMediaTextGenerationService,
+    AgentWritingModelService,
     ScriptGenerationService,
     AgentMediaTransformService,
     AgentFalTransformService,
@@ -391,12 +400,14 @@ import { AgentFalTransformService } from './tools/agent-fal-transform.service';
     AgentMemoryGoalsToolHandler,
     AgentLibraryToolHandler,
     AgentNewsletterToolHandler,
+    AgentPostTimeSuggestionService,
     AgentProactiveToolHandler,
     AgentPublishToolHandler,
     AgentRepurposeToolHandler,
     AgentTranslatePostToolHandler,
     AgentQualityToolHandler,
     AgentReviewToolHandler,
+    AgentAdVersionsToolHandler,
     AgentStoryboardToolHandler,
     AgentStoryboardVideoTool,
     AgentNewsToolHandler,
@@ -424,6 +435,7 @@ import { AgentFalTransformService } from './tools/agent-fal-transform.service';
     AgentThreadEventRecorderService,
     AgentTurnAcceptanceService,
     AgentToolExecutorService,
+    AgentPublishApprovalService,
     AgentToolMutationAuthorizationService,
     AgentWorkObjectService,
     {
@@ -459,9 +471,7 @@ import { AgentFalTransformService } from './tools/agent-fal-transform.service';
     // imports AgentOrchestratorModule for AgentTurnAcceptanceService, so
     // importing AgentTransfersModule here would form a cycle. It is a
     // stateless service, so it is duplicate-provided in this branch of the
-    // module graph instead — the same pattern already used for
-    // AgentTurnAcceptanceService across agent-orchestrator.module.ts and
-    // workers-domain.module.ts.
+    // module graph.
     AgentArtifactReferenceService,
     AgentTransfersService,
     { provide: SERVER_TOKENS.logger, useExisting: LoggerService },

@@ -44,8 +44,15 @@ export type CollectedSourcePost = {
   contentUrl?: string;
   createdAt?: Date;
   mediaUrls?: string[];
+  /** The smallest file of a video, where the platform offers several. */
+  compactVideoUrl?: string;
   thumbnailUrl?: string;
+  /** On X, the replied-to account; `inReplyToPostId` is the post. */
   inReplyToId?: string | null;
+  /** The first post of the thread this one is in. */
+  conversationId?: string;
+  inReplyToPostId?: string;
+  quotedPostId?: string;
   isRepost?: boolean;
   metrics?: {
     likes?: number;

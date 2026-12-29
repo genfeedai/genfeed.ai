@@ -106,5 +106,6 @@
       "ruleId": "Rule ID",
       "evidenceIds": "Evidence IDs"
     }
-  }
+  },
+  "retry": "Try again"
 }

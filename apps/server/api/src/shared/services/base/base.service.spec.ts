@@ -1,6 +1,7 @@
 import { ValidationException } from '@api/exceptions/validation.exception';
 import type { ModelFieldMeta } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
+import { runWithBrandLimit } from '@libs/prisma/brand-limit.context';
 
 const { getModelMetaMock } = vi.hoisted(() => {
   const BASE_META: ModelFieldMeta = {
@@ -284,6 +285,20 @@ describe('BaseService', () => {
         }),
         ['0', '0', '0', '0'],
       );
+    });
+
+    it('neither reads nor stores a shared page for a brand-limited execution', async () => {
+      cacheService.get.mockResolvedValue({ docs: [{ id: 'every-brand' }] });
+      delegate.findMany.mockResolvedValue([{ id: 'own-brand' }]);
+      delegate.count.mockResolvedValue(1);
+
+      const result = await runWithBrandLimit(['brand-a'], () =>
+        service.findAll({}, { limit: 10, page: 1 }),
+      );
+
+      expect(result.docs).toEqual([{ id: 'own-brand' }]);
+      expect(cacheService.set).not.toHaveBeenCalled();
+      expect(cacheService.setUnlessTagsInvalidated).not.toHaveBeenCalled();
     });
 
     it('does not store a page that was read before a write invalidated its tags', async () => {

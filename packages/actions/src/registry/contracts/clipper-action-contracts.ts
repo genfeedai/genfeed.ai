@@ -1,3 +1,4 @@
+import { AVATAR_RENDER_QUALITIES } from '@genfeedai/contracts/constants/heygen-avatar-engines.constant';
 import {
   CLIPPER_PROCESSING_FLOWS,
   CLIPPER_SOURCE_KINDS,
@@ -87,6 +88,7 @@ const FACTORY_GENERATION_REFERENCE = closedObjectSchema(
 const ANALYSIS_REQUEST_PROPERTIES = {
   avatarId: STRING_SCHEMA,
   avatarProvider: enumSchema(['argil', 'genfeedai', 'heygen'] as const),
+  avatarRef: JSON_DOCUMENT_SCHEMA,
   highlightFallback: { const: 'deterministic', type: 'string' },
   highlightModel: STRING_SCHEMA,
   language: STRING_SCHEMA,
@@ -101,6 +103,7 @@ const ANALYSIS_REQUEST_PROPERTIES = {
   source: CLIPPER_SOURCE,
   userId: STRING_SCHEMA,
   voiceId: STRING_SCHEMA,
+  voiceRef: JSON_DOCUMENT_SCHEMA,
   youtubeUrl: STRING_SCHEMA,
 } as const;
 const ANALYSIS_REQUEST_REQUIRED = [
@@ -120,6 +123,7 @@ const CLIPPER_HIGHLIGHT_PROPERTIES = {
   clip_type: STRING_SCHEMA,
   end_time: NUMBER_SCHEMA,
   id: STRING_SCHEMA,
+  script: STRING_SCHEMA,
   start_time: NUMBER_SCHEMA,
   summary: STRING_SCHEMA,
   tags: arraySchema(STRING_SCHEMA),
@@ -169,6 +173,7 @@ const TRANSCRIPTION = closedObjectSchema(
 const PREPARED_PROPERTIES = {
   audioUrl: STRING_SCHEMA,
   data: ANALYSIS_REQUEST,
+  savedTranscription: TRANSCRIPTION,
   sourceArtifact: CLIPPER_SOURCE_ARTIFACT,
   sourceUrl: STRING_SCHEMA,
 } as const;
@@ -271,6 +276,8 @@ const REFERENCE_PROVENANCE = closedObjectSchema(
 );
 const GENERATION_REQUEST_PROPERTIES = {
   avatarId: STRING_SCHEMA,
+  avatarQuality: enumSchema(AVATAR_RENDER_QUALITIES),
+  avatarRef: JSON_DOCUMENT_SCHEMA,
   highlights: arraySchema(GENERATION_HIGHLIGHT),
   hookApprovalRequired: BOOLEAN_SCHEMA,
   mode: enumSchema(['avatar', 'raw-cut'] as const),
@@ -288,6 +295,7 @@ const GENERATION_REQUEST_PROPERTIES = {
   transcriptText: STRING_SCHEMA,
   userId: STRING_SCHEMA,
   voiceId: STRING_SCHEMA,
+  voiceRef: JSON_DOCUMENT_SCHEMA,
 } as const;
 const GENERATION_REQUEST_REQUIRED = [
   'highlights',

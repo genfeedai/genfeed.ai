@@ -1,5 +1,6 @@
 import { GIFT_ROUTES } from '@data/gift-paths';
 import {
+  CHRISTMAS_FILM,
   CHRISTMAS_RECIPIENTS,
   EVENT_PAGES,
   FILM_TYPES,
@@ -14,6 +15,7 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EventApiError } from './christmas-api';
+import { filmFromPrice } from './christmas-format';
 import { filmCopy } from './film-copy';
 import { filmDraftKey } from './film-draft';
 import { flowCopy } from './film-flow-copy';
@@ -205,6 +207,40 @@ describe('Christmas film', () => {
     render(page);
     expect(funnel()).toEqual([]);
   });
+  it.each(['en', 'fr', 'de', 'es'] as const)(
+    'shows the starting price on every question in %s',
+    (locale) => {
+      const { t } = filmCopy(locale);
+      render(
+        <FilmQuestionnaire slug="christmas" isStandalone locale={locale} />,
+      );
+      // Read from the page as the buyer sees it, spacing aside.
+      const shown = () => document.body.textContent?.replace(/\s+/g, ' ');
+      const price = `${t('from')} ${filmFromPrice(CHRISTMAS_FILM, locale)}`;
+      expect(shown()).toContain(price.replace(/\s+/g, ' '));
+      fireEvent.click(screen.getAllByRole('radio')[0]);
+      fireEvent.click(screen.getByRole('button', { name: t('next') }));
+      expect(shown()).toContain(price.replace(/\s+/g, ' '));
+    },
+  );
+  it('holds Next while a photo picked after "no photo" converts', async () => {
+    vi.stubGlobal('createImageBitmap', () => new Promise(() => undefined));
+    render(page);
+    answerStory();
+    typeName('Mia');
+    next();
+    press(f('noPhoto'));
+    press(filmCopy('en').t('back'));
+    // The phone's history moves the step back a moment later.
+    const file = await screen.findByLabelText('Mia');
+    const nextButton = () =>
+      screen.getByRole('button', { name: filmCopy('en').t('next') });
+    expect(nextButton()).toBeEnabled();
+    fireEvent.change(file, {
+      target: { files: [photo('phone.tiff', 'image/tiff')] },
+    });
+    expect(nextButton()).toBeDisabled();
+  });
   it.each(['describe', 'together'])(
     'walks the questionnaire and requests a private poster with %s',
     async (mode) => {
@@ -222,10 +258,12 @@ describe('Christmas film', () => {
         fireEvent.change(file, {
           target: { files: [photo('private.txt', 'text/plain')] },
         });
-        expect(funnel().at(-1)).toMatchObject({
-          action: 'validation_blocked',
-          reason: 'file_type',
-        });
+        await waitFor(() =>
+          expect(funnel().at(-1)).toMatchObject({
+            action: 'validation_blocked',
+            reason: 'file_type',
+          }),
+        );
         expect(scope.getByText(f('photoProblem'))).toBeTruthy();
         fireEvent.change(file, {
           target: { files: [photo('test.jpg', 'image/jpeg')] },
@@ -321,6 +359,8 @@ describe('Christmas film', () => {
           expect.objectContaining({
             names: ['Mia'],
             email: 'mia@example.com',
+            // The "from" price of the page, not a longer film.
+            tier: 'classic',
             narrator:
               mode === 'describe'
                 ? 'pqHfZKP75CvOlQylNhV4'
@@ -611,6 +651,34 @@ describe('Christmas film', () => {
         'href',
         '/christmas/start?recipient=grandparents',
       );
+  });
+
+  it('does not call one film length the most chosen, which no sales back up', async () => {
+    const claim = /most (chosen|popular)/i;
+    const landing = render(<FilmOffer locale="en" />);
+    expect(landing.container).not.toHaveTextContent(claim);
+    landing.unmount();
+    get.mockResolvedValue({
+      slug: 'valentines-day',
+      names: ['Mia'],
+      paid: false,
+      tier: 'classic',
+      phase: 'preview',
+      filmType: 'couple',
+      addons: [],
+      extraPeople: 0,
+      hasLetter: false,
+      files: {},
+      regenerations: 0,
+      currency: 'usd',
+    });
+    const { container } = render(
+      <FilmOrderPage slug="valentines-day" token="private" locale="en" />,
+    );
+    await screen.findByRole('button', {
+      name: new RegExp(filmCopy('en', 'valentines-day').t('buy')),
+    });
+    expect(container).not.toHaveTextContent(claim);
   });
 
   it('offers playback when the finished film arrives', async () => {

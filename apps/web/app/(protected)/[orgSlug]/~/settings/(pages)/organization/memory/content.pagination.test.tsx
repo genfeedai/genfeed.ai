@@ -86,6 +86,18 @@ describe('organization memory pagination', () => {
     rerender(<SettingsOrganizationMemoryPage />);
     expect(screen.getByText('51 memories')).toBeVisible();
     expect(screen.queryByText('900 memories')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
+  });
+
+  it('counts a single memory in the singular', async () => {
+    listOrganization.mockResolvedValue({
+      ...page,
+      totals: { totalDocs: 1, totalPages: 1 },
+    });
+    render(<SettingsOrganizationMemoryPage />, {
+      wrapper: queryClientWrapper(),
+    });
+    expect(await screen.findByText('1 memory')).toBeVisible();
   });
 
   it('does not show another list total while the request is pending', async () => {

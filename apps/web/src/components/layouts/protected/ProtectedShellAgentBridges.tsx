@@ -6,27 +6,8 @@ import type { MemberRole } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { useAgentThreadCommands } from '@/hooks/commands/use-agent-thread-commands/use-agent-thread-commands';
 import { normalizeProtectedPathname } from '@/lib/navigation/operator-shell';
-import {
-  extractAgentConversationId,
-  truncateBreadcrumbLabel,
-} from './app-protected-layout.breadcrumb';
+import { extractAgentConversationId } from './app-protected-layout.breadcrumb';
 import { usePageHelp } from './use-page-help';
-
-export function resolveAgentBreadcrumbKey(
-  rawPathname: string | null | undefined,
-): string | null {
-  if (!rawPathname) {
-    return null;
-  }
-  const conversationId = extractAgentConversationId(rawPathname);
-  if (conversationId) {
-    return `agent:${conversationId}`;
-  }
-  if (normalizeProtectedPathname(rawPathname) === APP_ROUTES.AGENT.ROOT) {
-    return 'agent:master';
-  }
-  return null;
-}
 
 /**
  * Isolates `usePageHelp` and `useAgentPageContext` (both of which read
@@ -65,7 +46,7 @@ export function AgentThreadCommandsBridge({
 
 /**
  * Mounted only on `agent-conversation` routes. Subscribes strictly to the
- * active thread's truncated title string (primitive equality) and publishes it
+ * active thread's title string (primitive equality) and publishes it
  * into `BreadcrumbLeafContext`, so message streaming or unrelated thread edits
  * never re-render the shell or conversation subtree.
  */
@@ -75,7 +56,11 @@ export function AgentThreadBreadcrumbBridge({
   rawPathname: string;
 }) {
   const conversationId = extractAgentConversationId(rawPathname);
-  const breadcrumbKey = resolveAgentBreadcrumbKey(rawPathname);
+  const breadcrumbKey =
+    conversationId ??
+    (normalizeProtectedPathname(rawPathname) === APP_ROUTES.AGENT.ROOT
+      ? 'agent'
+      : '');
   const threadTitle = useAgentChatStore((s) => {
     if (!breadcrumbKey) {
       return undefined;
@@ -84,11 +69,10 @@ export function AgentThreadBreadcrumbBridge({
     if (!targetId) {
       return undefined;
     }
-    const title = s.threads.find((item) => item.id === targetId)?.title?.trim();
-    return title ? truncateBreadcrumbLabel(title, 25) : undefined;
+    return s.threads.find((item) => item.id === targetId)?.title;
   });
 
-  useRegisterBreadcrumbLeaf(breadcrumbKey ?? '', threadTitle);
+  useRegisterBreadcrumbLeaf(breadcrumbKey, threadTitle);
 
   return null;
 }

@@ -19,6 +19,7 @@ import { describe, expect, it } from 'vitest';
 function bootRunner() {
   const executors = new Map<string, NodeExecutor>();
   const adapter = {
+    useActionAdmission: vi.fn(),
     getRegisteredActionIds: () => [...executors.keys()],
     registerExecutor: (actionId: string, executor: NodeExecutor) => {
       executors.set(actionId, executor);

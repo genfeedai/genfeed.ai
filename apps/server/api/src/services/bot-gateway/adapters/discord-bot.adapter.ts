@@ -9,6 +9,7 @@ import {
 import type {
   IBotMessage,
   IBotPlatformAdapter,
+  IBotReplyOptions,
 } from '@genfeedai/contracts/interfaces';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -18,6 +19,12 @@ import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { HttpService } from '@nestjs/axios';
 import { Injectable } from '@nestjs/common';
 import { firstValueFrom } from 'rxjs';
+
+// Discord's wire values for a reply only its sender sees, and a link button.
+const EPHEMERAL_MESSAGE_FLAG = 64;
+const ACTION_ROW_COMPONENT = 1;
+const BUTTON_COMPONENT = 2;
+const LINK_BUTTON_STYLE = 5;
 
 interface DiscordInteraction {
   id: string;
@@ -170,10 +177,12 @@ export class DiscordBotAdapter implements IBotPlatformAdapter {
 
     // Map Discord command names to BotCommandType
     const commandMap: Record<string, BotCommandType> = {
+      link: BotCommandType.LINK,
       'prompt-image': BotCommandType.PROMPT_IMAGE,
       'prompt-video': BotCommandType.PROMPT_VIDEO,
       'set-brand': BotCommandType.SET_BRAND,
       status: BotCommandType.STATUS,
+      unlink: BotCommandType.UNLINK,
     };
 
     const command = commandMap[commandName];
@@ -183,7 +192,8 @@ export class DiscordBotAdapter implements IBotPlatformAdapter {
     }
 
     // Get user ID (from DM or guild)
-    const platformUserId = interaction.user?.id || interaction.member?.user?.id;
+    const sender = interaction.user ?? interaction.member?.user;
+    const platformUserId = sender?.id;
     if (!platformUserId) {
       this.loggerService.warn(`${url} no user ID in interaction`);
       return null;
@@ -209,6 +219,7 @@ export class DiscordBotAdapter implements IBotPlatformAdapter {
       interactionToken: interaction.token,
       platform: this.platform,
       platformUserId,
+      platformUserLabel: sender.username,
       prompt: promptOption?.value,
       rawPayload: interaction,
     };
@@ -220,6 +231,7 @@ export class DiscordBotAdapter implements IBotPlatformAdapter {
   buildImmediateResponse(
     type: BotResponseType,
     message?: string,
+    options?: IBotReplyOptions,
   ): Record<string, unknown> {
     if (type === BotResponseType.PONG) {
       return { type: BotResponseType.PONG };
@@ -232,6 +244,22 @@ export class DiscordBotAdapter implements IBotPlatformAdapter {
     return {
       data: {
         content: message || '',
+        ...(options?.isPrivate && { flags: EPHEMERAL_MESSAGE_FLAG }),
+        ...(options?.link && {
+          components: [
+            {
+              components: [
+                {
+                  label: options.link.label,
+                  style: LINK_BUTTON_STYLE,
+                  type: BUTTON_COMPONENT,
+                  url: options.link.url,
+                },
+              ],
+              type: ACTION_ROW_COMPONENT,
+            },
+          ],
+        }),
       },
       type: BotResponseType.CHANNEL_MESSAGE,
     };

@@ -1,59 +1,30 @@
-import { buildModelCredits } from '@data/model-credits';
-import { parsePublicMediaSort } from '@genfeedai/contracts/constants';
-import type { CommunityGalleryRouteProps } from '@props/content/creator.props';
-import { getPublicModels } from '@public/models/models-loader';
-import { EmptyState } from '@ui/primitives/empty-state';
-import CommunitySortMenu from '@web-components/creator/CommunitySortMenu';
+import type { CommunityPostsRouteProps } from '@props/content/creator.props';
+import CommunityPostsSection from '@public/community/community-posts-section';
 import { createPageMetadataWithCanonical } from '@web-components/og/marketing-metadata';
-import ProfileVideos from '@web-components/profile/ProfileVideos';
-import '@styles/masonry.css';
-import { getCommunityMedia } from '../community-loader';
-import CommunitySectionLayout from '../community-section-layout';
 
-// Revalidate every 60 seconds via ISR while preserving `?sort` query behavior.
+// Revalidate every 60 seconds via ISR while preserving `?page` query behavior.
 export const revalidate = 60;
 
 const DESCRIPTION =
-  'The newest AI videos creators made with Genfeed, from public profiles, with the model behind each one, so you can see what each model can do.';
+  'The newest videos creators published with Genfeed, from public profiles. Open one to watch it in full and see where else it went out.';
 
 export const generateMetadata = createPageMetadataWithCanonical(
-  'Videos made with Genfeed',
+  'Videos from Genfeed creators',
   DESCRIPTION,
   '/community/videos',
 );
 
-export default async function CommunityVideosPage({
+export default function CommunityVideosPage({
   searchParams,
-}: CommunityGalleryRouteProps): Promise<React.ReactElement> {
-  const { sort: sortParam } = await searchParams;
-  const sort = parsePublicMediaSort(
-    Array.isArray(sortParam) ? sortParam[0] : sortParam,
-  );
-  const [{ creatorHandles, videos }, catalog] = await Promise.all([
-    getCommunityMedia(sort),
-    getPublicModels(),
-  ]);
-
+}: CommunityPostsRouteProps): React.ReactElement {
   return (
-    <CommunitySectionLayout
-      actions={<CommunitySortMenu active={sort} basePath="/community/videos" />}
+    <CommunityPostsSection
       active="videos"
       description={DESCRIPTION}
+      emptyDescription="No public videos yet. Publish a post with a video from a public profile to show it here."
+      media="video"
+      searchParams={searchParams}
       title="Videos"
-    >
-      {videos.length > 0 ? (
-        <ProfileVideos
-          creators={creatorHandles}
-          modelCredits={buildModelCredits(catalog, videos)}
-          videos={videos}
-        />
-      ) : (
-        <EmptyState
-          description="No public videos yet. Make yours public in your Library to show them here."
-          surface="card"
-          title="Nothing here yet"
-        />
-      )}
-    </CommunitySectionLayout>
+    />
   );
 }

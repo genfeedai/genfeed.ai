@@ -1,3 +1,9 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
+import { rowsMatchingPlatformWhere } from '@api/action-origin/youtube-rows.testing';
 import type { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { AgentContextAssemblyService } from '@api/services/agent-context-assembly/agent-context-assembly.service';
 import { fitBrandContextToBudgetWithReport } from '@api/services/agent-context-assembly/brand-context-budget.util';
@@ -115,7 +121,16 @@ describe('AgentContextAssemblyService', () => {
   let patternMatcherService: {
     getTopPatternsForBrand: ReturnType<typeof vi.fn>;
   };
-  let prisma: { post: { findMany: ReturnType<typeof vi.fn> } };
+  let prisma: {
+    contentPerformance: { findFirst: ReturnType<typeof vi.fn> };
+    credential: { findFirst: ReturnType<typeof vi.fn> };
+    model: { findMany: ReturnType<typeof vi.fn> };
+    post: {
+      findFirst: ReturnType<typeof vi.fn>;
+      findMany: ReturnType<typeof vi.fn>;
+    };
+    sourcePost: { findFirst: ReturnType<typeof vi.fn> };
+  };
   let service: AgentContextAssemblyService;
 
   beforeEach(() => {
@@ -149,8 +164,14 @@ describe('AgentContextAssemblyService', () => {
     patternMatcherService = {
       getTopPatternsForBrand: vi.fn().mockResolvedValue([]),
     };
+    const noRow = () => vi.fn().mockResolvedValue(null);
     prisma = {
+      contentPerformance: { findFirst: noRow() },
+      credential: { findFirst: noRow() },
+      model: { findMany: vi.fn().mockResolvedValue([]) },
+      sourcePost: { findFirst: noRow() },
       post: {
+        findFirst: noRow(),
         findMany: vi.fn().mockResolvedValue([]),
       },
     };
@@ -174,6 +195,7 @@ describe('AgentContextAssemblyService', () => {
       brandId: 'brand-1',
       layers: { brandMemory: false },
       organizationId: 'org-1',
+      userId: 'user-1',
       platform: 'linkedin',
     });
 
@@ -225,6 +247,22 @@ describe('AgentContextAssemblyService', () => {
     });
   });
 
+  it('leaves the agent model unset when the saved one only reads images', async () => {
+    prisma.model.findMany.mockResolvedValue([
+      { key: 'anthropic/claude-sonnet-5' },
+    ]);
+
+    const context = await service.assembleContext({
+      brandId: 'brand-1',
+      layers: { brandMemory: false },
+      organizationId: 'org-1',
+      userId: 'user-1',
+      platform: 'linkedin',
+    });
+
+    expect(context?.defaultModel).toBeUndefined();
+  });
+
   it('assembles context for an existing onboarding brand with a text audience', async () => {
     const brand = createCompleteBrand();
     brandsService.findOne.mockResolvedValue({
@@ -242,6 +280,7 @@ describe('AgentContextAssemblyService', () => {
       brandId: 'brand-1',
       layers: { brandMemory: false },
       organizationId: 'org-1',
+      userId: 'user-1',
     });
 
     expect(context?.voice).toMatchObject({
@@ -309,6 +348,7 @@ describe('AgentContextAssemblyService', () => {
         brandId: 'brand-1',
         layers: { brandMemory: false },
         organizationId: 'org-1',
+        userId: 'user-1',
       });
 
       expect(context?.voice).toMatchObject({
@@ -324,6 +364,7 @@ describe('AgentContextAssemblyService', () => {
         brandId: 'brand-1',
         layers: { brandMemory: false },
         organizationId: 'org-1',
+        userId: 'user-1',
       });
       const input = buildHarnessInput({
         brandOsRevision: revision as never,
@@ -345,6 +386,7 @@ describe('AgentContextAssemblyService', () => {
         brandId: 'brand-1',
         layers: { brandMemory: false },
         organizationId: 'org-1',
+        userId: 'user-1',
       });
 
       expect(context?.voice?.tone).toBe('direct');
@@ -358,6 +400,7 @@ describe('AgentContextAssemblyService', () => {
         brandId: 'brand-1',
         layers: { brandMemory: false },
         organizationId: 'org-1',
+        userId: 'user-1',
       });
 
       expect(context?.voice?.tone).toBeUndefined();
@@ -369,6 +412,7 @@ describe('AgentContextAssemblyService', () => {
       brandId: 'brand-1',
       layers: { brandMemory: false },
       organizationId: 'org-1',
+      userId: 'user-1',
       platform: 'linkedin',
     });
 
@@ -387,6 +431,7 @@ describe('AgentContextAssemblyService', () => {
       brandId: 'brand-1',
       layers: { brandMemory: false },
       organizationId: 'org-1',
+      userId: 'user-1',
     })) as AssembledBrandContext;
 
     const prompt = service.buildSystemPrompt('Base prompt.', context);
@@ -445,6 +490,7 @@ describe('AgentContextAssemblyService', () => {
       brandId: 'brand-1',
       layers: { brandMemory: false },
       organizationId: 'org-1',
+      userId: 'user-1',
     })) as AssembledBrandContext;
 
     expect(brandsService.resolveBrandKitAssets).toHaveBeenCalledWith(
@@ -475,6 +521,7 @@ describe('AgentContextAssemblyService', () => {
       brandId: 'brand-1',
       layers: { brandMemory: false },
       organizationId: 'org-1',
+      userId: 'user-1',
     });
 
     expect(context?.visualIdentity?.referenceImages).toEqual([
@@ -507,6 +554,7 @@ describe('AgentContextAssemblyService', () => {
       brandId: 'brand-partial',
       layers: { brandMemory: false },
       organizationId: 'org-1',
+      userId: 'user-1',
     });
 
     expect(context?.brandKitReadiness).toMatchObject({
@@ -543,6 +591,7 @@ describe('AgentContextAssemblyService', () => {
       brandId: 'brand-1',
       layers: { brandMemory: false },
       organizationId: 'org-1',
+      userId: 'user-1',
     })) as AssembledBrandContext;
     const prompt = service.buildSystemPrompt('', context);
 
@@ -578,6 +627,7 @@ describe('AgentContextAssemblyService', () => {
       brandId: 'brand-1',
       layers: { brandMemory: false },
       organizationId: 'org-1',
+      userId: 'user-1',
     })) as AssembledBrandContext;
     const prompt = service.buildSystemPrompt('', context);
 
@@ -905,6 +955,7 @@ describe('AgentContextAssemblyService', () => {
       brandId: 'brand-1',
       layers: { brandMemory: false, recentPosts: false },
       organizationId: 'org-1',
+      userId: 'user-1',
       query: 'pricing',
     })) as AssembledBrandContext;
     const prompt = service.buildSystemPrompt('', context);
@@ -942,11 +993,13 @@ describe('AgentContextAssemblyService', () => {
       brandId: 'brand-1',
       layers: { brandMemory: false, recentPosts: false },
       organizationId: 'org-1',
+      userId: 'user-1',
     });
     await service.assembleContext({
       brandId: 'brand-1',
       layers: { brandKnowledge: false, brandMemory: false, recentPosts: false },
       organizationId: 'org-1',
+      userId: 'user-1',
       query: 'pricing',
     });
 
@@ -1206,5 +1259,77 @@ describe('AgentContextAssemblyService', () => {
             }),
           ).toBe(rendered.prompt);
         }
+  });
+
+  describe('saved voice samples of a brand on YouTube', () => {
+    const voiceFor = async (
+      caller: (typeof OUTSIDE_CALLERS)[number][1],
+      channel: { id: string } | null,
+    ) => {
+      prisma.credential.findFirst.mockResolvedValue(channel);
+      const context = await runWithActionOrigin(caller, () =>
+        service.assembleContext({
+          brandId: 'brand-1',
+          layers: { brandMemory: false, recentPosts: false },
+          organizationId: 'org-1',
+          userId: 'user-1',
+        }),
+      );
+      return context?.voice;
+    };
+
+    it.each(OUTSIDE_CALLERS)(
+      'are left out for %s, who keeps the rest of the voice',
+      async (_name, caller) => {
+        const voice = await voiceFor(caller, { id: 'channel-1' });
+        expect(voice).not.toHaveProperty('sampleOutput');
+        expect(voice).not.toHaveProperty('exemplarTexts');
+        expect(voice?.tone).toBeTruthy();
+      },
+    );
+
+    it('stay for the app and for a brand without YouTube', async () => {
+      const samples = { sampleOutput: 'Ship the sharp version.' };
+      await expect(
+        voiceFor(IN_APP_CALLERS[0][1], { id: 'channel-1' }),
+      ).resolves.toMatchObject(samples);
+      await expect(
+        voiceFor(OUTSIDE_CALLERS[0][1], null),
+      ).resolves.toMatchObject(samples);
+    });
+  });
+
+  describe('recent YouTube posts', () => {
+    const rows = ['youtube', 'instagram', null].map((platform) => ({
+      createdAt: new Date(),
+      description: `Post on ${platform ?? 'no network'}`,
+      platform,
+    }));
+    const readContext = async () => {
+      prisma.post.findMany.mockImplementation(async ({ where }) =>
+        rowsMatchingPlatformWhere(rows, where),
+      );
+      return JSON.stringify(
+        await service.assembleContext({
+          brandId: 'brand-1',
+          layers: { brandMemory: false, recentPosts: true },
+          organizationId: 'org-1',
+          userId: 'user-1',
+        }),
+      );
+    };
+
+    it.each(OUTSIDE_CALLERS)('are left out for %s', async (_name, caller) => {
+      const context = await runWithActionOrigin(caller, readContext);
+      expect(context).toContain('Post on instagram');
+      expect(context).toContain('Post on no network');
+      expect(context).not.toContain('Post on youtube');
+    });
+
+    it.each(IN_APP_CALLERS)('are included for %s', async (_name, caller) => {
+      expect(await runWithActionOrigin(caller, readContext)).toContain(
+        'Post on youtube',
+      );
+    });
   });
 });

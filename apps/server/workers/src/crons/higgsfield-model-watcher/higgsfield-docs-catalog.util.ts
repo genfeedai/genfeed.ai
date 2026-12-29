@@ -1,4 +1,5 @@
 import { ModelCategory } from '@genfeedai/contracts';
+import { isRecord } from '@genfeedai/utils/data/extract.util';
 
 /** Public Higgsfield docs host. The `.md` form of each page is the stable text. */
 const HIGGSFIELD_DOCS_MODELS_BASE = 'https://docs.higgsfield.ai/docs/models';
@@ -18,6 +19,9 @@ const WORKFLOW_LINK_PATTERN =
   /\(https:\/\/docs\.higgsfield\.ai\/docs\/models\/([a-z0-9.-]+)\/([a-z0-9.-]+)\.md\)/g;
 const TITLE_PATTERN = /^# (.+)$/m;
 const ENDPOINT_ID_PATTERN = /\*\*Endpoint ID:\*\*\s*`([^`]+)`/;
+/** The page's full input schema: the first JSON block after its heading. */
+const INPUT_SCHEMA_PATTERN =
+  /Complete JSON schema[\s\S]*?^[ \t]*```json[^\n]*\n([\s\S]*?)^[ \t]*```/m;
 const TITLE_SUFFIX_PATTERN = /\s+API$/;
 const TITLE_SEPARATOR_PATTERN = /\s+—\s+/;
 const EDIT_ENDPOINT_PATTERN = /\/(video-edit)$/;
@@ -28,6 +32,8 @@ export interface HiggsfieldCatalogEntry {
   category: ModelCategory;
   /** Endpoint ID as the docs print it, for example `higgsfield/genjutsu/restyle/v1.0`. */
   endpoint: string;
+  /** Input JSON schema the page states; null when it has no readable one. */
+  inputSchema: Record<string, unknown> | null;
   /** Display label cleaned from the page title. */
   label: string;
   /** The docs page the endpoint was read from. */
@@ -74,6 +80,17 @@ function categoryFor(
   return catalogCategory;
 }
 
+function readInputSchema(markdown: string): Record<string, unknown> | null {
+  const block = INPUT_SCHEMA_PATTERN.exec(markdown)?.[1];
+  if (!block) return null;
+  try {
+    const schema: unknown = JSON.parse(block);
+    return isRecord(schema) && isRecord(schema.properties) ? schema : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Read one workflow page. Returns null for a page with no `Endpoint ID` line:
  * Soul ID is a training workflow with a catalog id only, so it is not a
@@ -96,6 +113,7 @@ export function parseWorkflowPage(
   return {
     category: categoryFor(endpoint, catalogCategory),
     endpoint,
+    inputSchema: readInputSchema(markdown),
     label,
     sourceUrl,
   };

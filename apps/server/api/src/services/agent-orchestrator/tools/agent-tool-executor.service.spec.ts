@@ -10,6 +10,7 @@ import {
   agentPostPreviewPopulate,
 } from '@api/services/agent-orchestrator/tools/agent-post-preview.util';
 import { agentToolCreditEstimate } from '@api/services/agent-orchestrator/tools/agent-tool-credit-estimate.util';
+import { testConversationModelChoice } from '@api/services/router/conversation-model-choice.fixture';
 import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
 import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
 import { brandAccessFixture } from '@api/shared/testing/brand-access.fixture';
@@ -20,6 +21,7 @@ import {
   getActionDefinition,
 } from '@genfeedai/actions';
 import { buildLogicalWriteKey } from '@genfeedai/actions/server';
+import { MemberRole } from '@genfeedai/contracts';
 import {
   GenerationEntryAttribution,
   GenerationEntryChannel,
@@ -28,6 +30,7 @@ import {
   type ActionContractJsonSchema,
   compileActionContract,
 } from '@genfeedai/workflows/engine';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 vi.mock(
   '@api/collections/outreach-campaigns/services/outreach-campaigns.service',
@@ -38,7 +41,6 @@ vi.mock(
 
 import 'reflect-metadata';
 import type { SystemWorkflowActionExecutor } from '@api/collections/workflows/system-workflow-runner.service';
-import { AiActionType } from '@api/endpoints/ai-actions/dto/ai-action.dto';
 import { AgentAdsResearchToolHandler } from '@api/services/agent-orchestrator/tools/agent-ads-research-tool-handler.service';
 import { AgentAnalyticsToolHandler } from '@api/services/agent-orchestrator/tools/agent-analytics-tool-handler.service';
 import { AgentBrandContentToolHandler } from '@api/services/agent-orchestrator/tools/agent-brand-content-tool-handler.service';
@@ -76,10 +78,12 @@ import { AgentWorkflowToolHandler } from '@api/services/agent-orchestrator/tools
 import { AgentWorkflowToolInstallService } from '@api/services/agent-orchestrator/tools/agent-workflow-tool-install.service';
 import { AgentWorkflowToolOfficialResolverService } from '@api/services/agent-orchestrator/tools/agent-workflow-tool-official-resolver.service';
 import { AgentWorkspaceToolHandler } from '@api/services/agent-orchestrator/tools/agent-workspace-tool-handler.service';
+import { AgentWritingModelService } from '@api/services/agent-orchestrator/tools/agent-writing-model.service';
 import { AgentXActionsToolHandler } from '@api/services/agent-orchestrator/tools/agent-x-actions-tool-handler.service';
 import {
   ActivitySource,
   AgentGenerationMode,
+  AiActionType,
   ApiKeyScope,
   IngredientCategory,
   ReleaseStatus,
@@ -92,6 +96,10 @@ import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 
 import { testId } from '@helpers/testing/test-id.helper';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import {
+  type BrandLimit,
+  getFullBrandLimit,
+} from '@libs/prisma/brand-limit.context';
 import {
   BadRequestException,
   InternalServerErrorException,
@@ -106,6 +114,12 @@ const textGenerationCredits = {
 // A turn with a live principal keeps it; strategy-actor resolution has its own spec.
 const passThroughScheduleAuthority = {
   withScheduleAuthority: async (ctx: ToolExecutionContext) => ctx,
+};
+
+/** The brand a tool asked for; the hosted product adds the caller's brands. */
+const askedBrand = (findOne: ReturnType<typeof vi.fn>): unknown => {
+  const [where] = findOne.mock.calls[0];
+  return where.AND?.[0] ?? where;
 };
 
 describe('AgentToolExecutorService', () => {
@@ -229,6 +243,8 @@ describe('AgentToolExecutorService', () => {
               })),
             }),
         ),
+      countByIdempotencyKeyPrefix: vi.fn().mockResolvedValue(0),
+      listByIdempotencyKeyPrefix: vi.fn().mockResolvedValue([]),
       publishNow: vi.fn().mockResolvedValue({
         id: 'release-1',
         organizationId: testId('org'),
@@ -477,8 +493,11 @@ describe('AgentToolExecutorService', () => {
       }),
     };
     const workflowExecutionsService = {
-      findAll: vi.fn().mockResolvedValue({ docs: [] }),
+      findCustomerPage: vi.fn().mockResolvedValue({ docs: [] }),
       findOne: vi.fn().mockResolvedValue(null),
+      withCharges: vi.fn(
+        async (_organizationId: string, runs: unknown[]) => runs,
+      ),
       findOneSelect: delegateFindOneSelect(),
     };
     const trendsService = {
@@ -506,7 +525,17 @@ describe('AgentToolExecutorService', () => {
     const postAnalyticsService = {
       getPostAnalyticsSummary: vi.fn().mockResolvedValue({
         avgEngagementRate: 6.4,
-        platforms: {},
+        platforms: {
+          INSTAGRAM: {
+            engagementRate: 6.4,
+            totalComments: 18,
+            totalImpressions: null,
+            totalLikes: 92,
+            totalSaves: 0,
+            totalShares: 7,
+            totalViews: 1200,
+          },
+        },
         totalComments: 18,
         totalLikes: 92,
         totalSaves: 0,
@@ -1008,6 +1037,9 @@ describe('AgentToolExecutorService', () => {
       { getUsageMetrics: vi.fn() } as never,
       { listLibraryAssets: vi.fn().mockResolvedValue([]) } as never,
     );
+    Object.assign(workspaceHandler, {
+      brandAccessService: brandAccessFixture(),
+    });
     const reviewHandler = new AgentReviewToolHandler(turboRunService as never);
     const adsResearchHandler = new AgentAdsResearchToolHandler(
       adsResearchService as never,
@@ -1021,9 +1053,14 @@ describe('AgentToolExecutorService', () => {
       trendsService as never,
       { listChoices: vi.fn().mockResolvedValue([]) } as never,
       {
-        listOutlierPage: vi
-          .fn()
-          .mockResolvedValue({ docs: [], limit: 10, page: 1, totalDocs: 0 }),
+        listOutlierPage: vi.fn().mockResolvedValue({
+          captionOpenings: null,
+          docs: [],
+          formats: { analysedCount: 0, groups: [] },
+          limit: 10,
+          page: 1,
+          totalDocs: 0,
+        }),
       } as never,
     );
     const generationGateway = {
@@ -1049,6 +1086,10 @@ describe('AgentToolExecutorService', () => {
       postsService as never,
       twitterService as never,
       turboRunService as never,
+      undefined,
+      undefined,
+      undefined,
+      brandAccessFixture(),
     );
     const xActionsHandler = new AgentXActionsToolHandler(
       loggerService,
@@ -1173,7 +1214,10 @@ describe('AgentToolExecutorService', () => {
             status: 'none',
           }),
         } as never,
-        testTextTaskModel(),
+        new AgentWritingModelService(
+          testConversationModelChoice(),
+          testTextTaskModel(),
+        ),
       ),
       assetGenerationService,
       new AgentMediaTurboRunService(
@@ -1198,6 +1242,7 @@ describe('AgentToolExecutorService', () => {
         refusal: vi.fn().mockResolvedValue(null),
         record: vi.fn().mockResolvedValue(undefined),
       } as never,
+      { refusal: async () => null } as never,
       { isAvailable: async () => true } as never,
     );
     const qualityHandler = new AgentQualityToolHandler(
@@ -1234,10 +1279,14 @@ describe('AgentToolExecutorService', () => {
       membersService as never,
       workflowsService as never,
       { isAvailable: async () => true } as never,
+      { refusal: async () => null } as never,
       organizationSettingsService as never,
       voicesService as never,
     );
-    const spawnHandler = new AgentSpawnToolHandler(loggerService, undefined);
+    const spawnHandler = new AgentSpawnToolHandler(
+      loggerService,
+      new AgentToolMutationAuthorizationService(loggerService),
+    );
 
     const systemWorkflowRunner = createWorkflowRunner();
     const approvals = {
@@ -1262,6 +1311,17 @@ describe('AgentToolExecutorService', () => {
         {
           findOne: vi.fn().mockResolvedValue({ mode: threadMode }),
           findOneSelect: delegateFindOneSelect(),
+        } as never,
+        undefined,
+        undefined,
+        undefined,
+        // Nothing here publishes; the publishing approval specs own that.
+        {
+          gate: vi.fn(async (_name: string, parameters: unknown) => ({
+            approvalParameters: parameters,
+            isApprovalRequired: false,
+            isChanged: false,
+          })),
         } as never,
       );
     const service = new AgentToolExecutorService(
@@ -2284,12 +2344,12 @@ describe('AgentToolExecutorService', () => {
       {
         include: agentPostPreviewInclude(testId('org')),
         orderBy: { createdAt: -1 },
-        where: {
+        where: expect.objectContaining({
           AND: [postRollupExecutionStateFilter(TargetExecutionState.DRAFT)],
           isDeleted: false,
           organizationId: testId('org'),
           parentId: null,
-        },
+        }),
       },
       { limit: 10 },
     );
@@ -2326,11 +2386,11 @@ describe('AgentToolExecutorService', () => {
 
     expect(result.success).toBe(true);
     expect(postsService.findOne).toHaveBeenCalledWith(
-      {
+      expect.objectContaining({
         id: 'post-1',
         isDeleted: false,
         organizationId: testId('org'),
-      },
+      }),
       agentPostPreviewPopulate(testId('org')),
     );
     expect(result.data).toEqual({
@@ -2514,8 +2574,10 @@ describe('AgentToolExecutorService', () => {
   it('reserves a media upload in the brand the caller names', async () => {
     const { brandsService, presignedUploadService, service } = createService();
     brandsService.findOne.mockImplementation(
-      async (query: { id?: string }) => ({
-        id: query.id ?? testId('default-brand'),
+      async (query: { AND?: { id?: string }[]; id?: string }) => ({
+        id:
+          [query, ...(query.AND ?? [])].find(({ id }) => id)?.id ??
+          testId('default-brand'),
       }),
     );
     presignedUploadService.getPresignedUploadUrl.mockResolvedValue({
@@ -2881,7 +2943,7 @@ describe('AgentToolExecutorService', () => {
           }),
         ],
       }),
-      expect.stringMatching(/^agent-publish:[a-f0-9]{64}$/),
+      expect.stringMatching(/^agent-publish:publish-card-1:[a-f0-9]{64}$/),
       expect.objectContaining({
         workflowExecutionId: testId('run'),
         agentStrategyId: testId('strategy'),
@@ -3108,7 +3170,9 @@ describe('AgentToolExecutorService', () => {
           }),
         ],
       }),
-      expect.stringMatching(/^agent-publish:[a-f0-9]{64}$/),
+      expect.stringMatching(
+        /^agent-publish:publish-card-scheduled:[a-f0-9]{64}$/,
+      ),
       expect.any(Object),
     );
     expect(postGroupsService.publishNow).not.toHaveBeenCalled();
@@ -3184,7 +3248,7 @@ describe('AgentToolExecutorService', () => {
     const firstKey = postGroupsService.create.mock.calls[0]?.[3];
     const secondKey = postGroupsService.create.mock.calls[1]?.[3];
     const distinctKey = postGroupsService.create.mock.calls[2]?.[3];
-    expect(firstKey).toMatch(/^agent-publish:[a-f0-9]{64}$/);
+    expect(firstKey).toMatch(/^agent-publish:publish-card-retry:[a-f0-9]{64}$/);
     expect(secondKey).toBe(firstKey);
     expect(distinctKey).not.toBe(firstKey);
   });
@@ -3353,6 +3417,122 @@ describe('AgentToolExecutorService', () => {
     ]);
   });
 
+  it('says the numbers are unavailable when no platform reported on the post', async () => {
+    const { ingredientsService, postAnalyticsService, postsService, service } =
+      createService();
+    ingredientsService.findOne.mockResolvedValue({
+      brandId: testId('brandanalytics'),
+      category: 'video',
+      id: testId('ingredientunmeasured'),
+    });
+    postsService.findAll.mockResolvedValue({
+      docs: [{ id: testId('postunmeasured') }],
+    });
+    postAnalyticsService.getPostAnalyticsSummary.mockResolvedValueOnce({
+      avgEngagementRate: 0,
+      platforms: {},
+      totalComments: 0,
+      totalLikes: 0,
+      totalSaves: 0,
+      totalShares: 0,
+      totalViews: 0,
+    });
+
+    const result = await service.executeTool(
+      'get_analytics',
+      { contentId: testId('ingredientunmeasured') },
+      { organizationId: testId('org'), userId: testId('user') },
+    );
+
+    expect(result.data).toMatchObject({
+      message: expect.stringContaining('unavailable'),
+      metricsAvailable: false,
+      total: null,
+    });
+    expect(result.nextActions).toEqual([]);
+  });
+
+  it.each(['video', 'image', 'article'])(
+    'reports every channel an %s was posted to, and their total',
+    async (kind) => {
+      const {
+        articlesService,
+        ingredientsService,
+        postAnalyticsService,
+        postsService,
+        service,
+      } = createService();
+      const content = {
+        brandId: testId('brandchannels'),
+        category: kind,
+        id: testId('contentchannels'),
+      };
+      if (kind === 'article') {
+        articlesService.findOne.mockResolvedValue(content);
+      } else {
+        ingredientsService.findOne.mockResolvedValue(content);
+      }
+      const posts = [
+        { id: testId('postx'), platform: 'twitter', views: 100 },
+        { id: testId('postinstagram'), platform: 'instagram', views: 900 },
+      ];
+      // Answers like the database: a page of one holds only the newest post.
+      postsService.findAll.mockImplementation(
+        async (_query: unknown, { limit }: { limit: number }) => ({
+          docs: posts.slice(0, limit),
+          totalDocs: posts.length,
+        }),
+      );
+      postAnalyticsService.getPostAnalyticsSummary.mockImplementation(
+        async (postId: string) => {
+          const post = posts.find(({ id }) => id === postId);
+          const counts = {
+            totalComments: 1,
+            totalImpressions: null,
+            totalLikes: 2,
+            totalSaves: 0,
+            totalShares: 0,
+            totalViews: post?.views ?? 0,
+          };
+          return {
+            ...counts,
+            avgEngagementRate: 1,
+            platforms: {
+              [String(post?.platform).toUpperCase()]: {
+                ...counts,
+                engagementRate: 1,
+              },
+            },
+          };
+        },
+      );
+
+      const result = await service.executeTool(
+        'get_analytics',
+        { contentId: content.id },
+        { organizationId: testId('org'), userId: testId('user') },
+      );
+
+      expect(result.data).toMatchObject({
+        channels: [
+          { platform: 'twitter', views: 100 },
+          { platform: 'instagram', views: 900 },
+        ],
+        total: { likes: 4, views: 1000 },
+      });
+      // Only posts of the brand the caller was checked against are read.
+      expect(postsService.findAll).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            brandId: content.brandId,
+            organizationId: testId('org'),
+          }),
+        }),
+        expect.anything(),
+      );
+    },
+  );
+
   it('rejects direct post analytics outside the validated brand scope', async () => {
     const {
       agentScopeContextService,
@@ -3439,7 +3619,7 @@ describe('AgentToolExecutorService', () => {
           organizationId: testId('org'),
         }),
       }),
-      { limit: 1, page: 1 },
+      expect.anything(),
     );
     expect(postAnalyticsService.getPostAnalyticsSummary).toHaveBeenCalledWith(
       testId('postarticle1'),
@@ -3447,7 +3627,7 @@ describe('AgentToolExecutorService', () => {
     );
     expect(result.data).toMatchObject({
       articleId: testId('article1'),
-      postId: testId('postarticle1'),
+      channels: [{ postId: testId('postarticle1') }],
     });
     expect(result.nextActions).toEqual([
       expect.objectContaining({
@@ -3659,6 +3839,135 @@ describe('AgentToolExecutorService', () => {
       }),
     ]);
   });
+  it('reads organization analytics for the assigned brands of the person it acts for', async () => {
+    const { analyticsService, service } = createService();
+    Object.assign(service, {
+      brandAccessService: {
+        memberBrandLimit: async () => ({
+          brandIds: ['brand-assigned'],
+          heldByUserId: testId('user'),
+        }),
+      },
+    });
+    let limit: BrandLimit | undefined;
+    analyticsService.getOverview.mockImplementationOnce(async () => {
+      limit = getFullBrandLimit();
+      return { totalPosts: 1 };
+    });
+
+    const result = await service.executeTool(
+      'get_analytics',
+      { period: '30d' },
+      { organizationId: testId('org'), userId: testId('user') },
+    );
+
+    expect(result.success).toBe(true);
+    expect(limit).toMatchObject({
+      brandIds: ['brand-assigned'],
+      heldByUserId: testId('user'),
+    });
+  });
+
+  it.each([
+    ['capture_memory', undefined],
+    ['get_posts', undefined],
+    ['get_posts', 'brand-lost'],
+  ] as const)(
+    'tells a member without a brand whom to ask when %s runs in a thread of brand %s',
+    async (toolName, brandId) => {
+      const { service } = createService();
+      Object.assign(service, {
+        brandAccessService: brandAccessFixture(
+          asPrismaService({
+            member: {
+              findFirst: async () => ({
+                brands: [],
+                role: { key: MemberRole.CREATOR },
+              }),
+            },
+            brand: { findFirst: async () => null },
+          }),
+        ),
+      });
+      vi.stubEnv('GENFEED_CLOUD', 'true');
+      try {
+        const result = await service.executeTool(toolName, {}, {
+          brandId,
+          organizationId: testId('org'),
+          userId: testId('user'),
+          validatedScope: { brandId, organizationId: testId('org') },
+        } as never);
+        expect(result).toMatchObject({
+          error:
+            'No brand is assigned to you. Ask an owner or admin for access.',
+          success: false,
+        });
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    },
+  );
+
+  it.each([
+    ['get_posts', {}],
+    ['get_analytics', { period: '30d' }],
+    ['capture_memory', { content: 'Use short openings.', kind: 'winner' }],
+  ] as const)(
+    'answers %s in an app chat for a brand the member lacks as for an unknown one',
+    async (toolName, parameters) => {
+      const brands = [testId('assigned'), testId('sibling')];
+      const [assigned, sibling] = brands;
+      const { service, systemWorkflowRunner } = createService();
+      Object.assign(service, {
+        brandAccessService: brandAccessFixture(
+          asPrismaService({
+            brand: {
+              findFirst: async ({
+                where: {
+                  AND: [reach, { id }],
+                },
+              }: {
+                where: {
+                  AND: [{ id?: { in: string[] } }, { id: string }];
+                };
+              }) =>
+                brands.includes(id) && (reach.id?.in.includes(id) ?? true)
+                  ? { id }
+                  : null,
+            },
+            member: {
+              findFirst: async () => ({
+                brands: [{ id: assigned }],
+                role: { key: MemberRole.CREATOR },
+              }),
+            },
+          }),
+        ),
+      });
+      const ask = (brandId: string) =>
+        service.executeTool(
+          toolName,
+          { ...parameters, brandId },
+          scopedContext(assigned),
+        );
+      vi.stubEnv('GENFEED_CLOUD', 'true');
+      try {
+        const refused = await ask(sibling);
+
+        expect(refused).toMatchObject({
+          error: 'Brand access denied',
+          success: false,
+        });
+        expect(refused).toEqual(await ask(testId('unknown')));
+        expect(systemWorkflowRunner.runWorkflow).not.toHaveBeenCalled();
+        // The member's own brand gets past the same check.
+        expect((await ask(assigned)).error).not.toBe('Brand access denied');
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    },
+  );
+
   it('should capture memory and report routed destinations', async () => {
     const { agentMemoryCaptureService, service } = createService();
 
@@ -4008,6 +4317,11 @@ describe('AgentToolExecutorService', () => {
   });
 
   it('should return onboarding status for required setup milestones', async () => {
+    // Provider keys are part of the setup of a self-hosted install only.
+    vi.stubEnv('GENFEED_CLOUD', '');
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
     const { postsService, service } = createService();
 
     const result = await service.executeTool(
@@ -4654,7 +4968,7 @@ describe('AgentToolExecutorService', () => {
     );
     // #5219: no isSelected filter — resolved via the acting member's
     // currentBrandId (membersService.findOne, mocked to 'brand-1' by default).
-    expect(brandsService.findOne).toHaveBeenCalledWith({
+    expect(askedBrand(brandsService.findOne)).toEqual({
       id: 'brand-1',
       organizationId: testId('org'),
     });
@@ -4683,7 +4997,7 @@ describe('AgentToolExecutorService', () => {
     );
 
     expect(result.success).toBe(true);
-    expect(brandsService.findOne).toHaveBeenCalledWith({
+    expect(askedBrand(brandsService.findOne)).toEqual({
       id: testId('entitybb'),
       organizationId: testId('org'),
     });
@@ -5045,6 +5359,7 @@ describe('AgentToolExecutorService', () => {
       items: [
         {
           id: testId('reviewitem'),
+          caption: 'Spring menu <b>launch</b>',
           format: 'image',
           platform: 'instagram',
           reviewDecision: undefined,
@@ -5088,18 +5403,26 @@ describe('AgentToolExecutorService', () => {
     expect(result.nextActions).toEqual([
       expect.objectContaining({
         id: `review-queue-${testId('batchreview')}`,
-        outcomeBullets: [
-          'Instagram · image · unset',
-          'LinkedIn · image · approved',
+        items: [
+          expect.objectContaining({
+            details: ['Image', 'Being made'],
+            href: expect.stringContaining(testId('reviewitem')),
+            platform: 'instagram',
+            title: 'Spring menu launch',
+          }),
+          expect.objectContaining({
+            details: ['Image', 'Approved'],
+            platform: 'linkedin',
+            title: 'No caption yet',
+          }),
         ],
         primaryCta: {
           href: `/publishing/approvals/${testId('batchreview')}?filter=ready`,
           label: 'Open reviews',
         },
         status: 'completed',
-        summaryText:
-          'Loaded 2 items from this batch. 0 items are ready for review right now.',
-        title: 'Reviews loaded',
+        summaryText: '2 posts in this batch, 0 ready for review.',
+        title: 'Posts to review',
         type: 'completion_summary_card',
       }),
     ]);
@@ -5150,6 +5473,7 @@ describe('AgentToolExecutorService', () => {
       10,
     );
     expect(result.data).toMatchObject({
+      note: 'That Turbo run id was not valid, so this is the full queue.',
       pendingCount: 1,
       readyCount: 2,
       scope: 'brand',
@@ -5159,13 +5483,11 @@ describe('AgentToolExecutorService', () => {
         href: '/publishing/approvals?filter=ready',
         label: 'Open reviews',
       },
-      title: 'Reviews loaded',
+      items: [{ details: ['Image'], title: 'Ready for review' }],
+      summaryText: '2 posts ready for review and 1 still being made.',
+      title: 'Posts to review',
       type: 'completion_summary_card',
     });
-    expect(
-      requireUiAction(result.nextActions, 'completion_summary_card')
-        .summaryText,
-    ).toContain('ignored an invalid Turbo run id');
   });
 
   it('loads the review inbox when get_review_queue is called without a turboRunId', async () => {
@@ -5290,7 +5612,7 @@ describe('AgentToolExecutorService', () => {
     );
   });
 
-  it('should return a completion summary card when get_trends finds cached trends', async () => {
+  it('returns the live topics as chips when there is no outlier post', async () => {
     const { service, trendsService } = createService();
     const updatedAt = new Date(Date.now() - 2 * 3_600_000);
 
@@ -5331,7 +5653,14 @@ describe('AgentToolExecutorService', () => {
     expect(result.data).toEqual({
       count: 2,
       newestUpdatedAt: updatedAt.toISOString(),
+      captionOpenings: null,
+      topicScope:
+        'Cached market topics refreshed within the window, including last-good results.',
       note: 'The organization has no brand, so this is the shared market feed, not a niche.',
+      captionOpeningsNote:
+        'Select one outlierNiche to compare caption openings.',
+      formats: { analysedCount: 0, groups: [] },
+      formatsNote: expect.stringContaining('no format appears across 3'),
       outlierPaging: { niche: null, page: 1, pageSize: 10, total: 0 },
       outliers: [],
       relevance: 'market',
@@ -5356,19 +5685,19 @@ describe('AgentToolExecutorService', () => {
     expect(result.nextActions).toEqual([
       expect.objectContaining({
         id: expect.stringMatching(/^trends-tiktok-/),
-        outcomeBullets: [
-          'Founder confession hooks · score 91',
-          'Behind-the-scenes product build · score 78',
-        ],
+        emptyText:
+          'No post to show yet. These topics are moving on TikTok now.',
+        posts: [],
         primaryCta: {
-          href: '/discovery/trends',
+          href: '/discovery/trends?source=trends&relevance=market',
           label: 'Open trends',
         },
-        status: 'completed',
-        summaryText:
-          'Loaded 2 TikTok trends from the cached corpus. Open Discovery trends to review the strongest hooks and decide what to remix.',
-        title: 'TikTok trends loaded',
-        type: 'completion_summary_card',
+        title: 'Trends on TikTok',
+        topics: [
+          { label: 'Founder confession hooks', platform: 'tiktok' },
+          { label: 'Behind-the-scenes product build', platform: 'tiktok' },
+        ],
+        type: 'post_list_card',
       }),
     ]);
   });
@@ -5405,7 +5734,12 @@ describe('AgentToolExecutorService', () => {
     expect(result.data).toEqual({
       count: 0,
       newestUpdatedAt: null,
+      captionOpenings: null,
+      topicScope:
+        'Cached market topics refreshed within the window, including last-good results.',
       note: 'The organization has no brand, so this is the shared market feed, not a niche.',
+      captionOpeningsNote: 'The outlier library does not cover this platform.',
+      formats: null,
       outliers: [],
       relevance: 'market',
       timeframe: '24h',
@@ -5414,19 +5748,17 @@ describe('AgentToolExecutorService', () => {
     expect(result.nextActions).toEqual([
       expect.objectContaining({
         id: expect.stringMatching(/^trends-youtube-/),
-        outcomeBullets: [
-          'YouTube cached corpus returned 0 trends',
-          'Live fetch fallback is disabled for this tool',
-        ],
-        summaryText:
-          'No YouTube trends are available in the cached corpus right now. Open Discovery trends to confirm source coverage before retrying this task.',
-        title: 'YouTube trends unavailable',
-        type: 'completion_summary_card',
+        emptyText:
+          'Nothing new in the last 24 hours. Open trends to change the niche or the platform.',
+        posts: [],
+        title: 'Trends on YouTube',
+        topics: [],
+        type: 'post_list_card',
       }),
     ]);
   });
 
-  it('should return an empty-state completion summary card when get_trends finds no cached trends', async () => {
+  it('returns an empty trends card when there is no post and no topic', async () => {
     const { service, trendsService } = createService();
 
     trendsService.getTrends.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
@@ -5451,7 +5783,14 @@ describe('AgentToolExecutorService', () => {
     expect(result.data).toEqual({
       count: 0,
       newestUpdatedAt: null,
+      captionOpenings: null,
+      topicScope:
+        'Cached market topics refreshed within the window, including last-good results.',
       note: 'The organization has no brand, so this is the shared market feed, not a niche.',
+      captionOpeningsNote:
+        'Select one outlierNiche to compare caption openings.',
+      formats: { analysedCount: 0, groups: [] },
+      formatsNote: expect.stringContaining('no format appears across 3'),
       outlierPaging: { niche: null, page: 1, pageSize: 10, total: 0 },
       outliers: [],
       relevance: 'market',
@@ -5461,19 +5800,16 @@ describe('AgentToolExecutorService', () => {
     expect(result.nextActions).toEqual([
       expect.objectContaining({
         id: expect.stringMatching(/^trends-tiktok-/),
-        outcomeBullets: [
-          'TikTok cached corpus returned 0 trends',
-          'Live fetch fallback is disabled for this tool',
-        ],
+        emptyText:
+          'Nothing new in the last 24 hours. Open trends to change the niche or the platform.',
+        posts: [],
         primaryCta: {
-          href: '/discovery/trends',
+          href: '/discovery/trends?source=trends&relevance=market',
           label: 'Open trends',
         },
-        status: 'completed',
-        summaryText:
-          'No TikTok trends are available in the cached corpus right now. Open Discovery trends to confirm source coverage before retrying this task.',
-        title: 'TikTok trends unavailable',
-        type: 'completion_summary_card',
+        title: 'Trends on TikTok',
+        topics: [],
+        type: 'post_list_card',
       }),
     ]);
   });
@@ -5908,8 +6244,12 @@ describe('AgentToolExecutorService', () => {
   });
 
   it('should start a livestream bot session from chat controls', async () => {
-    const { botsLivestreamService, brandsService, livestreamBotId, service } =
-      createService();
+    const {
+      botsLivestreamService,
+      brandsService,
+      executeApprovedTool,
+      livestreamBotId,
+    } = createService();
 
     brandsService.findOne.mockResolvedValue({
       id: testId('currentbrand'),
@@ -5917,7 +6257,7 @@ describe('AgentToolExecutorService', () => {
       label: 'Genfeed',
     });
 
-    const result = await service.executeTool(
+    const result = await executeApprovedTool(
       'manage_livestream_bot',
       {
         action: 'start_session',
@@ -5939,8 +6279,12 @@ describe('AgentToolExecutorService', () => {
   });
 
   it('should send a livestream message immediately from chat controls', async () => {
-    const { botsLivestreamService, brandsService, livestreamBotId, service } =
-      createService();
+    const {
+      botsLivestreamService,
+      brandsService,
+      executeApprovedTool,
+      livestreamBotId,
+    } = createService();
 
     brandsService.findOne.mockResolvedValue({
       id: testId('currentbrand'),
@@ -5948,7 +6292,7 @@ describe('AgentToolExecutorService', () => {
       label: 'Genfeed',
     });
 
-    const result = await service.executeTool(
+    const result = await executeApprovedTool(
       'manage_livestream_bot',
       {
         action: 'send_now',
@@ -5977,7 +6321,7 @@ describe('AgentToolExecutorService', () => {
   });
 
   it('should reject managing a livestream bot outside the current brand', async () => {
-    const { botsService, brandsService, livestreamBotId, service } =
+    const { botsService, brandsService, executeApprovedTool, livestreamBotId } =
       createService();
 
     brandsService.findOne.mockResolvedValue({
@@ -6003,7 +6347,7 @@ describe('AgentToolExecutorService', () => {
       userId: testId('user'),
     });
 
-    const result = await service.executeTool(
+    const result = await executeApprovedTool(
       'manage_livestream_bot',
       {
         action: 'start_session',
@@ -6019,6 +6363,29 @@ describe('AgentToolExecutorService', () => {
     expect(result.error).toBe(
       'Livestream bot not found for the current organization and brand.',
     );
+  });
+
+  it('turns a livestream bot off at once, without an approval', async () => {
+    const { brandsService, livestreamBotId, service } = createService();
+
+    brandsService.findOne.mockResolvedValue({
+      id: testId('currentbrand'),
+      isSelected: true,
+      label: 'Genfeed',
+    });
+
+    const result = await service.executeTool(
+      'manage_livestream_bot',
+      { action: 'stop_session', botId: livestreamBotId },
+      { organizationId: testId('org'), userId: testId('user') },
+    );
+
+    expect(result.error).toBeUndefined();
+    expect(result.success).toBe(true);
+    expect(result.nextActions?.[0]).toMatchObject({
+      botId: livestreamBotId,
+      type: 'livestream_bot_status_card',
+    });
   });
 
   it('should return an incomplete result when image generate endpoint fails', async () => {
@@ -6713,9 +7080,14 @@ describe('AgentToolExecutorService', () => {
         } as never,
         { listChoices: vi.fn().mockResolvedValue([]) } as never,
         {
-          listOutlierPage: vi
-            .fn()
-            .mockResolvedValue({ docs: [], limit: 10, page: 1, totalDocs: 0 }),
+          listOutlierPage: vi.fn().mockResolvedValue({
+            captionOpenings: null,
+            docs: [],
+            formats: { analysedCount: 0, groups: [] },
+            limit: 10,
+            page: 1,
+            totalDocs: 0,
+          }),
         } as never,
       ),
       new AgentProactiveToolHandler(
@@ -6818,7 +7190,10 @@ describe('AgentToolExecutorService', () => {
               status: 'none',
             }),
           } as never,
-          testTextTaskModel(),
+          new AgentWritingModelService(
+            testConversationModelChoice(),
+            testTextTaskModel(),
+          ),
         ),
         new AgentMediaAssetGenerationService(
           loggerService,
@@ -6842,6 +7217,7 @@ describe('AgentToolExecutorService', () => {
           refusal: vi.fn().mockResolvedValue(null),
           record: vi.fn().mockResolvedValue(undefined),
         } as never,
+        { refusal: async () => null } as never,
         { isAvailable: async () => true } as never,
       ),
       new AgentToolCatalogHandler(),
@@ -6858,13 +7234,17 @@ describe('AgentToolExecutorService', () => {
         membersService as never,
         workflowsService as never,
         { isAvailable: async () => true } as never,
+        { refusal: async () => null } as never,
         {
           findOne: vi.fn().mockResolvedValue({}),
           findOneSelect: delegateFindOneSelect(),
         } as never,
         { findAll: vi.fn().mockResolvedValue({ docs: [] }) } as never,
       ),
-      new AgentSpawnToolHandler(loggerService, undefined),
+      new AgentSpawnToolHandler(
+        loggerService,
+        new AgentToolMutationAuthorizationService(loggerService),
+      ),
       {} as never, // knowledgeHandler
       new AgentToolMutationAuthorizationService(loggerService),
       undefined as never, // agentScopeContextService
@@ -7062,6 +7442,46 @@ describe('AgentToolExecutorService', () => {
       href: `/automation/workflows/${result.data?.id}`,
       label: 'Open workflow',
     });
+  });
+
+  it('installs nothing when the brand named for a seeded template is not found', async () => {
+    const {
+      brandsService,
+      service,
+      workflowInstallCacheService,
+      workflowsService,
+    } = createService();
+    const organizationId = testId('org2');
+    const sourceActionId = 'workflow-install-source-action-1';
+    workflowInstallCacheService.get.mockResolvedValueOnce({
+      organizationId,
+      sourceActionId,
+      threadId: '',
+      toolName: 'install_official_workflow',
+    });
+    brandsService.findOne.mockResolvedValue(null);
+
+    const result = await service.executeTool(
+      'install_official_workflow',
+      {
+        brandId: testId('deletedbrand'),
+        sourceActionId,
+        sourceId: 'social-media-video-series',
+        sourceName: 'Social Media Video Series',
+        sourceType: 'seeded-template',
+      },
+      {
+        confirmationOrigin: 'thread-ui-action',
+        organizationId,
+        userId: testId('user'),
+      },
+    );
+
+    expect(result).toMatchObject({
+      error: 'Brand is not available in this organization',
+      success: false,
+    });
+    expect(workflowsService.createWorkflow).not.toHaveBeenCalled();
   });
 
   it('rejects an install confirmation whose sourceActionId does not match a pending confirmation', async () => {
@@ -7628,7 +8048,7 @@ describe('AgentToolExecutorService', () => {
 
   it('get_workflow_runs returns scoped run history from the workflow executions service', async () => {
     const { service, workflowExecutionsService } = createService();
-    workflowExecutionsService.findAll.mockResolvedValue({
+    workflowExecutionsService.findCustomerPage.mockResolvedValue({
       docs: [{ id: 'run-1', attributes: { status: 'completed' } }],
     });
 
@@ -7640,7 +8060,8 @@ describe('AgentToolExecutorService', () => {
 
     expect(result.success).toBe(true);
     expect(result.data?.count).toBe(1);
-    expect(workflowExecutionsService.findAll).toHaveBeenCalledWith(
+    expect(workflowExecutionsService.findCustomerPage).toHaveBeenCalledWith(
+      CTX.organizationId,
       {
         orderBy: { createdAt: -1 },
         where: {

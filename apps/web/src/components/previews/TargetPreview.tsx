@@ -23,9 +23,11 @@ export default function TargetPreview({
   );
   const isPublished = isTargetLive(props.target);
   const isDelivered = props.target.isProviderDraft === true;
+  // Whatever surrounds the card says that its network lost the post.
+  const isRemoved = Boolean(props.target.removedFromPlatformAt);
   const statusLabel = isDelivered
     ? providerDraftLabel(props.target.platform)
-    : isPublished
+    : isPublished && !isRemoved
       ? translate('published')
       : undefined;
   return (

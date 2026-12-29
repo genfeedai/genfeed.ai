@@ -2,7 +2,11 @@ import { sumPersistedNodeCredits } from '@api/collections/workflow-executions/se
 import { WorkflowExecutionGraphService } from '@api/collections/workflows/services/workflow-execution-graph.service';
 import { WorkflowExecutionRunnerService } from '@api/collections/workflows/services/workflow-execution-runner.service';
 import type { DelayResumeJobData } from '@api/collections/workflows/services/workflow-executor.types';
-import { WorkflowExecutionStatus, WorkflowStatus } from '@genfeedai/contracts';
+import {
+  WorkflowExecutionStatus,
+  WorkflowExecutionTrigger,
+  WorkflowStatus,
+} from '@genfeedai/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock(
@@ -45,6 +49,7 @@ describe('WorkflowExecutionRunnerService.resumeAfterDelay — never strands a ru
     extractEtaFromMetadata: vi.fn(),
     publishWorkflowStatus: vi.fn(),
     publishWorkflowTaskUpdate: vi.fn(),
+    trackNodeResult: vi.fn(),
   };
   const finalizer = {
     finalizeExecution: vi.fn(),
@@ -52,6 +57,10 @@ describe('WorkflowExecutionRunnerService.resumeAfterDelay — never strands a ru
     settleClipChainReservationForWorkflow: vi.fn(),
   };
   const graphRunner = { executeNodeGraph: vi.fn() };
+  const renewFunding = vi.fn<(...run: string[]) => Promise<void>>();
+
+  // An owner reaches every brand, so no brand limit stops these runs.
+  const ownerMember = { brands: [], id: 'member-1', role: { key: 'owner' } };
 
   let runner: WorkflowExecutionRunnerService;
 
@@ -78,7 +87,7 @@ describe('WorkflowExecutionRunnerService.resumeAfterDelay — never strands a ru
       async (work: (tx: typeof prisma) => Promise<unknown>) => work(prisma),
     );
     prisma.workflowExecution.count.mockResolvedValue(0);
-    prisma.member.findFirst.mockResolvedValue({ id: 'member-1' });
+    prisma.member.findFirst.mockResolvedValue(ownerMember);
     executionsService.findOne.mockResolvedValue({
       startedAt: new Date('2026-01-01T00:00:00.000Z'),
       userId: 'user-1',
@@ -133,7 +142,24 @@ describe('WorkflowExecutionRunnerService.resumeAfterDelay — never strands a ru
       finalizer as never,
       graphRunner as never,
       undefined,
+      undefined,
+      renewFunding,
     );
+  });
+
+  it('renews the funding before the graph continues, as the delay may outlast it', async () => {
+    const steps: string[] = [];
+    renewFunding.mockImplementation(async (...run: string[]) => {
+      steps.push(`renew ${run.join(' ')}`);
+    });
+    graphRunner.executeNodeGraph.mockImplementation(async () => {
+      steps.push('run');
+      return { status: 'completed' };
+    });
+
+    await runner.resumeAfterDelay(jobData);
+
+    expect(steps).toEqual(['renew execution-1 org-1', 'run']);
   });
 
   it('uses the recorded delay actor for hydration, graph context, event and failure settlement', async () => {
@@ -171,6 +197,12 @@ describe('WorkflowExecutionRunnerService.resumeAfterDelay — never strands a ru
     expect(
       finalizer.settleClipChainReservationForWorkflow,
     ).toHaveBeenCalledWith(expect.objectContaining({ actorUserId: actor }));
+    expect(progressService.emitEvent).toHaveBeenCalledWith(
+      expect.anything(),
+      actor,
+      'error',
+      expect.anything(),
+    );
     expect(queued.triggerEvent.userId).toBe('queue-event-actor');
     expect(doc.userId).toBe('creator');
   });
@@ -216,6 +248,29 @@ describe('WorkflowExecutionRunnerService.resumeAfterDelay — never strands a ru
       expect.stringContaining('no longer an active member'),
     );
     expect(documentService.findPinnedWorkflow).not.toHaveBeenCalled();
+    expect(graphRunner.executeNodeGraph).not.toHaveBeenCalled();
+  });
+
+  it('stops a delayed run before funding or running anything when its actor lost the brand (#14732)', async () => {
+    vi.stubEnv('GENFEED_CLOUD', '1');
+    prisma.member.findFirst.mockResolvedValue({
+      brands: [{ id: 'brand-kept' }],
+      id: 'member-1',
+      role: { key: 'creator' },
+    });
+    executionsService.findOne.mockResolvedValue({
+      metadata: { brandLimit: ['brand-lost'] },
+      status: WorkflowExecutionStatus.PENDING,
+      userId: 'user-1',
+      workflowVersionId: 'version-1',
+    });
+
+    const result = await runner.resumeAfterDelay(jobData);
+    vi.unstubAllEnvs();
+
+    expect(result.status).toBe(WorkflowExecutionStatus.FAILED);
+    expect(result.error).toContain('no longer has access to a brand');
+    expect(renewFunding).not.toHaveBeenCalled();
     expect(graphRunner.executeNodeGraph).not.toHaveBeenCalled();
   });
 
@@ -304,4 +359,67 @@ describe('WorkflowExecutionRunnerService.resumeAfterDelay — never strands a ru
     expect(result.status).toBe(WorkflowExecutionStatus.COMPLETED);
     expect(prisma.workflow.update).not.toHaveBeenCalled();
   });
+
+  it.each([
+    WorkflowExecutionStatus.CANCELLED,
+    WorkflowExecutionStatus.COMPLETED,
+  ])(
+    'runs nothing for a run that settled as %s while it waited (#14337)',
+    async (status) => {
+      executionsService.findOne.mockResolvedValue({
+        startedAt: new Date('2026-01-01T00:00:00.000Z'),
+        status,
+        userId: 'user-1',
+        workflowVersionId: 'version-1',
+      });
+
+      const result = await runner.resumeAfterDelay(jobData);
+
+      expect(result.status).toBe(status);
+      expect(graphRunner.executeNodeGraph).not.toHaveBeenCalled();
+      expect(executionsService.completeExecution).not.toHaveBeenCalled();
+    },
+  );
+
+  it('records that the delay is over before the run goes on (#14345)', async () => {
+    const steps: string[] = [];
+    progressService.trackNodeResult.mockImplementation(
+      async (_run, nodeId, _type, result) => {
+        steps.push(`${nodeId}: ${JSON.stringify(result.output)}`);
+      },
+    );
+    graphRunner.executeNodeGraph.mockImplementation(async () => {
+      steps.push('graph');
+      throw new Error('stop here');
+    });
+
+    await runner.resumeAfterDelay({
+      ...jobData,
+      nodeOutputCache: { 'delay-1': { data: 'brief', delayMs: 5 } },
+    });
+
+    expect(steps).toEqual(['delay-1: {"data":"brief","delayMs":5}', 'graph']);
+  });
+
+  it.each([
+    [WorkflowExecutionTrigger.EVENT, WorkflowStatus.ACTIVE],
+    [WorkflowExecutionTrigger.SCHEDULED, WorkflowStatus.ACTIVE],
+    [WorkflowExecutionTrigger.MANUAL, WorkflowStatus.FAILED],
+  ])(
+    'leaves the workflow of a resumed %s run that fails %s (#14337)',
+    async (trigger, expected) => {
+      executionsService.findOne.mockResolvedValue({
+        trigger,
+        userId: 'user-1',
+        workflowVersionId: 'version-1',
+      });
+      graphRunner.executeNodeGraph.mockRejectedValue(new Error('node failed'));
+
+      await runner.resumeAfterDelay(jobData);
+
+      expect(prisma.workflow.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { status: expected } }),
+      );
+    },
+  );
 });

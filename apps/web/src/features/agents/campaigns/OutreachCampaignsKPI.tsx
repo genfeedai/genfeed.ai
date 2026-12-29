@@ -12,6 +12,14 @@ type Props = {
   successRate: number;
 };
 
+/** Zero is also what a workspace with nothing sent yet shows: no verdict. */
+function getSuccessRateTone(successRate: number) {
+  if (successRate <= 0) {
+    return undefined;
+  }
+  return successRate >= 80 ? ('success' as const) : ('warning' as const);
+}
+
 export default function OutreachCampaignsKPI({
   campaigns,
   isLoading = false,
@@ -36,7 +44,7 @@ export default function OutreachCampaignsKPI({
         {
           label: translateText('active'),
           value: activeCampaignsCount,
-          tone: 'success' as const,
+          tone: activeCampaignsCount > 0 ? ('success' as const) : undefined,
         },
         {
           label: translateText('totalReplies'),
@@ -45,7 +53,7 @@ export default function OutreachCampaignsKPI({
         {
           label: translateText('successRate'),
           value: `${successRate}%`,
-          tone: successRate >= 80 ? ('success' as const) : ('warning' as const),
+          tone: getSuccessRateTone(successRate),
         },
       ]}
     />

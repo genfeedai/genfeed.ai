@@ -123,6 +123,7 @@ const CONTENT_ENGINE_BRAND = closedObjectSchema(
   {
     agentConfig: JSON_OBJECT,
     id: STRING_SCHEMA,
+    planId: STRING_SCHEMA,
     userId: STRING_SCHEMA,
   },
   ['agentConfig', 'id'],
@@ -171,11 +172,30 @@ const PLAN_STATE = {
     ),
   ],
 } as const;
+// `finalize-plan` receives this whole object as its `state` input.
+const PLAN_EXECUTION = closedObjectSchema(
+  {
+    baseInput: closedObjectSchema(
+      {
+        brandId: STRING_SCHEMA,
+        organizationId: STRING_SCHEMA,
+        planId: STRING_SCHEMA,
+        userId: STRING_SCHEMA,
+      },
+      ['brandId', 'organizationId', 'planId', 'userId'],
+    ),
+    brandId: STRING_SCHEMA,
+    items: arraySchema(DOC),
+    planId: STRING_SCHEMA,
+  },
+  ['baseInput', 'brandId', 'items', 'planId'],
+);
 const EXECUTION_RESULT = closedObjectSchema(
   {
     error: STRING_SCHEMA,
     itemId: STRING_SCHEMA,
     postId: STRING_SCHEMA,
+    requiredCredits: COUNT,
     status: STRING_SCHEMA,
   },
   ['itemId', 'status'],
@@ -208,27 +228,15 @@ const REPLY_TARGET_RESULT = closedObjectSchema(
   },
   ['errors', 'status', 'triggered'],
 );
-const SOCIAL_WORKFLOW_NODE = closedObjectSchema(
-  {
-    data: closedObjectSchema({ config: JSON_OBJECT, label: STRING_SCHEMA }, []),
-    id: STRING_SCHEMA,
-    type: STRING_SCHEMA,
-  },
-  ['id', 'type'],
-);
-const SOCIAL_WORKFLOW = closedObjectSchema(
-  {
-    config: JSON_OBJECT,
-    defaultRecurringBrandId: nullableSchema(STRING_SCHEMA),
-    id: STRING_SCHEMA,
-    nodes: arraySchema(SOCIAL_WORKFLOW_NODE),
-    organizationId: STRING_SCHEMA,
-    userId: STRING_SCHEMA,
-  },
-  ['id', 'nodes', 'organizationId', 'userId'],
-);
+// `process-trigger` reads the workflow and step back from their ids.
 const SOCIAL_TRIGGER_ITEM = closedObjectSchema(
-  { node: SOCIAL_WORKFLOW_NODE, workflow: SOCIAL_WORKFLOW },
+  {
+    node: closedObjectSchema({ id: STRING_SCHEMA, type: STRING_SCHEMA }, [
+      'id',
+      'type',
+    ]),
+    workflow: closedObjectSchema({ id: STRING_SCHEMA }, ['id']),
+  },
   ['node', 'workflow'],
 );
 const replyFinal = (action: string) =>
@@ -341,37 +349,14 @@ const TREND_FINAL = closedObjectSchema(
   ],
 );
 
+// Later steps read the stored session and bot by id, so no record is passed on.
 const LIVESTREAM_SESSION = closedObjectSchema(
-  {
-    botId: nullableSchema(STRING_SCHEMA),
-    context: JSON_OBJECT,
-    deliveryHistory: arraySchema(DOC),
-    id: STRING_SCHEMA,
-    lastTranscriptAt: nullableSchema(STRING_SCHEMA),
-    organizationId: STRING_SCHEMA,
-    pausedAt: nullableSchema(STRING_SCHEMA),
-    platformStates: arraySchema(DOC),
-    startedAt: nullableSchema(STRING_SCHEMA),
-    status: STRING_SCHEMA,
-    stoppedAt: nullableSchema(STRING_SCHEMA),
-    transcriptChunks: arraySchema(DOC),
-  },
+  { id: STRING_SCHEMA, organizationId: STRING_SCHEMA, status: STRING_SCHEMA },
   ['id', 'organizationId', 'status'],
-);
-const LIVESTREAM_BOT = closedObjectSchema(
-  {
-    id: STRING_SCHEMA,
-    livestreamSettings: JSON_OBJECT,
-    organizationId: STRING_SCHEMA,
-    targets: arraySchema(DOC),
-  },
-  ['id', 'organizationId', 'targets'],
 );
 const LIVESTREAM_LOAD = closedObjectSchema(
   {
-    bot: LIVESTREAM_BOT,
     error: STRING_SCHEMA,
-    session: LIVESTREAM_SESSION,
     sessionId: STRING_SCHEMA,
     status: enumSchema(['failed', 'loaded', 'skipped'] as const),
   },
@@ -380,17 +365,11 @@ const LIVESTREAM_LOAD = closedObjectSchema(
 const LIVESTREAM_TARGETS = closedObjectSchema(
   {
     baseInput: closedObjectSchema(
-      {
-        bot: LIVESTREAM_BOT,
-        organizationId: STRING_SCHEMA,
-        sessionId: STRING_SCHEMA,
-      },
-      ['bot', 'organizationId', 'sessionId'],
+      { organizationId: STRING_SCHEMA, sessionId: STRING_SCHEMA },
+      ['organizationId', 'sessionId'],
     ),
-    bot: LIVESTREAM_BOT,
     error: STRING_SCHEMA,
     items: arraySchema(DOC),
-    session: LIVESTREAM_SESSION,
     sessionId: STRING_SCHEMA,
     status: enumSchema(['failed', 'loaded', 'skipped'] as const),
   },
@@ -398,7 +377,6 @@ const LIVESTREAM_TARGETS = closedObjectSchema(
 );
 const RESTREAM_STATE = closedObjectSchema(
   {
-    bot: LIVESTREAM_BOT,
     botId: STRING_SCHEMA,
     ingested: COUNT,
     organizationId: STRING_SCHEMA,
@@ -450,6 +428,7 @@ const WINNER_CANDIDATE = closedObjectSchema(
 const PAID_ADVERTISER = closedObjectSchema(
   {
     advertiserHandle: STRING_SCHEMA,
+    advertiserName: nullableSchema(STRING_SCHEMA),
     brandId: nullableSchema(STRING_SCHEMA),
     externalAdvertiserId: nullableSchema(STRING_SCHEMA),
     id: STRING_SCHEMA,
@@ -560,7 +539,7 @@ const CONTRACTS: Readonly<Record<string, ActionContractSchemas>> = {
   },
   'content.production.engine.prepare-plan': {
     inputSchema: input({}, ['request']),
-    outputSchema: discoveryOutput(DOC, { planId: STRING_SCHEMA }, ['planId']),
+    outputSchema: PLAN_EXECUTION,
   },
   'content.production.engine.execute-plan-item': {
     inputSchema: input(
@@ -576,14 +555,14 @@ const CONTRACTS: Readonly<Record<string, ActionContractSchemas>> = {
     outputSchema: EXECUTION_RESULT,
   },
   'content.production.engine.finalize-plan': {
-    inputSchema: batchInput({ state: PLAN_STATE }, ['state']),
+    inputSchema: batchInput({ state: PLAN_EXECUTION }, ['state']),
     outputSchema: closedObjectSchema(
       {
         results: arraySchema(EXECUTION_RESULT),
         status: { const: 'processed', type: 'string' },
         summary: closedObjectSchema(
-          { completed: COUNT, failed: COUNT, total: COUNT },
-          ['completed', 'failed', 'total'],
+          { completed: COUNT, failed: COUNT, paused: COUNT, total: COUNT },
+          ['completed', 'failed', 'paused', 'total'],
         ),
       },
       ['results', 'status', 'summary'],
@@ -777,12 +756,11 @@ const CONTRACTS: Readonly<Record<string, ActionContractSchemas>> = {
   'livestream.sessions.deliver-target': {
     inputSchema: input(
       {
-        bot: LIVESTREAM_BOT,
         item: DOC,
         organizationId: STRING_SCHEMA,
         sessionId: STRING_SCHEMA,
       },
-      ['bot', 'item', 'organizationId', 'sessionId'],
+      ['item', 'organizationId', 'sessionId'],
     ),
     outputSchema: closedObjectSchema(
       {

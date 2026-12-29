@@ -2,9 +2,8 @@ import * as Sentry from '@sentry/nextjs';
 
 const QUERY_OR_HASH_PATTERN = /[?#]/;
 
-type StreamedSpan = Parameters<
-  NonNullable<NonNullable<Parameters<typeof Sentry.init>[0]>['beforeSendSpan']>
->[0];
+type SentryOptions = NonNullable<Parameters<typeof Sentry.init>[0]>;
+type StreamedSpan = Parameters<NonNullable<SentryOptions['beforeSendSpan']>>[0];
 
 // OAuth implicit-flow tokens ride the fragment, so it is dropped like the query.
 const QUERY_STRING_SPAN_KEYS = [
@@ -51,6 +50,8 @@ function stripQueryStringsFromSpan(span: StreamedSpan): StreamedSpan {
 interface SentryInitOptions {
   /** Additional tags to include in all events */
   additionalTags?: Record<string, string>;
+  /** Change or drop an error before it is sent */
+  beforeSend?: SentryOptions['beforeSend'];
   /** Override debug mode (default: false) */
   debug?: boolean;
   /** Override enabled state (default: disabled in development) */
@@ -71,12 +72,14 @@ interface SentryInitOptions {
 export function initSentry(options: SentryInitOptions = {}): void {
   const {
     additionalTags,
+    beforeSend,
     debug = false,
     enabled = process.env.NODE_ENV !== 'development',
     tracesSampleRate = 0,
   } = options;
 
   Sentry.init({
+    beforeSend,
     beforeSendSpan: stripQueryStringsFromSpan,
     dataCollection: {
       cookies: false,

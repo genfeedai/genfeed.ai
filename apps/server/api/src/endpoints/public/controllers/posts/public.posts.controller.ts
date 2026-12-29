@@ -1,4 +1,3 @@
-import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { orderedPostIngredientLinks } from '@api/collections/posts/services/post-ingredient-links.util';
 import { PUBLISHED_AND_LIVE_WHERE } from '@api/collections/posts/services/post-provider-draft.filter';
 import { PostsService } from '@api/collections/posts/services/posts.service';
@@ -8,7 +7,11 @@ import {
   nonLeadPostIds,
   type PublicPostGroup,
 } from '@api/endpoints/public/utils/public-cross-posts.util';
-import { loadBrandPostGroups } from '@api/endpoints/public/utils/public-post-groups.loader';
+import {
+  loadBrandPostGroups,
+  loadCommunityPostGroups,
+} from '@api/endpoints/public/utils/public-post-groups.loader';
+import { publicPostMediaWhere } from '@api/endpoints/public/utils/public-post-media.util';
 import {
   combineGroupMetrics,
   loadPublicPostMetrics,
@@ -31,28 +34,22 @@ import {
 import { isEntityId } from '@api/helpers/validation/entity-id.validator';
 import { MediaDerivativePreparationService } from '@api/services/media-urls/media-derivative-preparation.service';
 import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-result';
-import {
-  AssetScope,
-  IngredientCategory,
-  IngredientStatus,
-  isPlatform,
-  PostVisibility,
-} from '@genfeedai/contracts';
+import { isPlatform, PostVisibility } from '@genfeedai/contracts';
 import { postVisibilityReadFilter } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import type {
   JsonApiCollectionResponse,
   JsonApiSingleResponse,
 } from '@genfeedai/contracts/interfaces';
-import {
-  IngredientSerializer,
-  PublicPostSerializer,
-} from '@genfeedai/serializers';
+import { PublicPostSerializer } from '@genfeedai/serializers';
 import { Public } from '@libs/decorators/public.decorator';
 import { PrismaWhereQuery } from '@libs/interfaces/query.interface';
 import { LoggerService } from '@libs/logger/logger.service';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { Controller, Get, Param, Query, Req } from '@nestjs/common';
 import type { Request } from 'express';
+
+/** The most media ids `enqueuePublicMissing` reads in one call. */
+const PREPARE_BATCH_SIZE = 50;
 
 /** Deleted media never reaches a public page. */
 const PUBLIC_POST_MEDIA_WHERE = { isDeleted: false } as const;
@@ -137,7 +134,6 @@ export class PublicPostsController {
 
   constructor(
     private readonly postsService: PostsService,
-    private readonly ingredientsService: IngredientsService,
     private readonly mediaPreparation: MediaDerivativePreparationService,
     private readonly logger: LoggerService,
   ) {}
@@ -155,6 +151,8 @@ export class PublicPostsController {
     @Query('brand') brand?: string,
     @Query('ingredient') ingredient?: string,
     @Query('platform') platform?: string,
+    @Query('media') media?: string,
+    @Query('isGrouped') isGrouped?: string,
   ): Promise<JsonApiCollectionResponse> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.logger.log(url, { query });
@@ -164,13 +162,18 @@ export class PublicPostsController {
       ...QueryDefaultsUtil.getPaginationDefaults(query),
     };
 
+    // Only posts that carry a video, a picture, or either.
+    const mediaWhere = publicPostMediaWhere(media);
+
     const matchQuery: PrismaWhereQuery = {
+      ...mediaWhere,
       AND: [
         PUBLISHED_AND_LIVE_WHERE,
         postVisibilityReadFilter(PostVisibility.PUBLIC),
       ],
       isDeleted: false,
       isHiddenFromProfile: false,
+      removedFromPlatformAt: null,
       // A first comment is a child row of its post, never a card of its own.
       parentId: null,
       ...PUBLIC_BRAND_FILTER,
@@ -186,15 +189,21 @@ export class PublicPostsController {
 
     // Filter by brand if provided. A creator's profile lists each post group
     // once: the copies of one post on the networks (and on the Genfeed profile)
-    // are shown through the group's lead post.
+    // are shown through the group's lead post. The community galleries ask for
+    // the same across every creator with `isGrouped=true`.
     let groups: PublicPostGroup[] = [];
     if (brand && isEntityId(brand)) {
       matchQuery.brandId = brand;
       groups = await loadBrandPostGroups(this.postsService.prisma, brand);
-      const nonLeadIds = nonLeadPostIds(groups);
-      if (nonLeadIds.length > 0) {
-        matchQuery.id = { notIn: nonLeadIds };
-      }
+    } else if (isGrouped === 'true') {
+      groups = await loadCommunityPostGroups(
+        this.postsService.prisma,
+        mediaWhere,
+      );
+    }
+    const nonLeadIds = nonLeadPostIds(groups);
+    if (nonLeadIds.length > 0) {
+      matchQuery.id = { notIn: nonLeadIds };
     }
 
     if (platform && isPlatform(platform)) {
@@ -223,72 +232,6 @@ export class PublicPostsController {
       withPublicMediaDimensions(data, metrics),
     );
   }
-
-  @Get('ingredients')
-  @Cache({
-    keyGenerator: (req) =>
-      `public:posts:ingredients:${JSON.stringify(req.query)}`,
-    tags: ['ingredients', 'posts', 'public', CACHE_TAGS.PUBLIC_BRAND_CONTENT],
-    ttl: 600, // 10 minutes
-  })
-  async findPublicIngredients(
-    @Req() request: Request,
-    @Query() query: BaseQueryDto,
-    @Query('category') category?: string,
-    @Query('brand') brand?: string,
-    @Query('tag') tag?: string,
-  ): Promise<JsonApiCollectionResponse> {
-    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-    this.logger.log(url, { query });
-
-    const options = {
-      customLabels,
-      ...QueryDefaultsUtil.getPaginationDefaults(query),
-    };
-
-    const matchQuery: PrismaWhereQuery = {
-      isDeleted: false,
-      scope: AssetScope.PUBLIC,
-      status: IngredientStatus.GENERATED,
-    };
-
-    // Filter by category if provided
-    if (
-      category &&
-      Object.values(IngredientCategory).includes(category as IngredientCategory)
-    ) {
-      matchQuery.category = category;
-    }
-
-    // Filter by brand if provided
-    if (brand && isEntityId(brand)) {
-      matchQuery.brandId = brand;
-    }
-
-    // Filter by tag if provided
-    if (tag) {
-      matchQuery.tags = {
-        some: { label: { contains: tag, mode: 'insensitive' } },
-      };
-    }
-
-    // `totalPosts` was computed by the former Mongo aggregation and is not an
-    // Ingredient scalar. The Prisma schema now exposes two distinct post
-    // relations, neither of whose unfiltered relation count preserves that
-    // public-post metric. Keep the endpoint newest-first and use `id` as the
-    // stable tiebreaker until a canonical popularity projection exists.
-    const aggregate = {
-      where: matchQuery,
-      orderBy: [{ createdAt: -1 }, { id: -1 }],
-    };
-
-    const data = await this.ingredientsService.findAll(aggregate, options);
-    return serializeCollection(request, IngredientSerializer, data);
-  }
-
-  // Wildcard param routes — keep last. Nest matches in declaration order, so a
-  // `:postId` route declared earlier swallows every static sibling path
-  // (`GET /public/posts/ingredients` would resolve to getPostMetadata).
 
   @Get(':postId')
   @Cache({
@@ -319,6 +262,7 @@ export class PublicPostsController {
         ],
         id: postId,
         isHiddenFromProfile: false,
+        removedFromPlatformAt: null,
         parentId: null,
         ...PUBLIC_BRAND_FILTER,
         // A creator page names its brand, so another creator's post id
@@ -448,7 +392,13 @@ export class PublicPostsController {
       return;
     }
     try {
-      await this.mediaPreparation.enqueuePublicMissing(ids, 'public-share');
+      // One call takes 50 ids, and a page of carousels holds more than that.
+      for (let index = 0; index < ids.length; index += PREPARE_BATCH_SIZE) {
+        await this.mediaPreparation.enqueuePublicMissing(
+          ids.slice(index, index + PREPARE_BATCH_SIZE),
+          'public-share',
+        );
+      }
     } catch (error: unknown) {
       this.logger.warn(`${this.constructorName} could not queue public media`, {
         error,

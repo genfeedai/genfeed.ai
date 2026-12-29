@@ -1,374 +1,236 @@
-import { PostsService } from '@api/collections/posts/services/posts.service';
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
+import { normalizePostDocument } from '@api/collections/posts/services/post-document-projection.util';
+import { PUBLISHED_AND_LIVE_WHERE } from '@api/collections/posts/services/post-provider-draft.filter';
+import { AnalyticsService } from '@api/endpoints/analytics/analytics.service';
 import { AnalyticsExportService } from '@api/endpoints/analytics/analytics-export.service';
-import { InstagramService } from '@api/services/integrations/instagram/services/instagram.service';
-import { PinterestService } from '@api/services/integrations/pinterest/services/pinterest.service';
-import { TiktokService } from '@api/services/integrations/tiktok/services/tiktok.service';
-import { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
-import { YoutubeService } from '@api/services/integrations/youtube/services/youtube.service';
-import { CredentialPlatform } from '@genfeedai/contracts';
-import { LoggerService } from '@libs/logger/logger.service';
-import { Test, TestingModule } from '@nestjs/testing';
+import { Prisma } from '@genfeedai/prisma';
+import { runWithBrandLimit } from '@libs/prisma/brand-limit.context';
 
 describe('AnalyticsExportService', () => {
-  let service: AnalyticsExportService;
-
-  const mockPostsService = {
-    findAll: vi.fn(),
+  const scope = {
+    organizationId: 'org-1',
+    brandId: 'brand-1',
+    startDate: '2026-07-01',
+    endDate: '2026-07-12',
   };
-
-  const mockYoutubeService = {
-    getMediaAnalytics: vi.fn(),
+  const published = {
+    ...scope,
+    id: 'post-1',
+    label: 'Launch',
+    platform: 'instagram',
+    credential: null,
+    status: 'draft',
+    targetExecutionState: 'published',
+    publicationDate: new Date('2026-07-04'),
+    publishedAt: new Date('2026-07-04'),
+    visibility: 'public',
   };
+  const findAll = vi.fn();
+  const $queryRaw = vi.fn();
+  const service = new AnalyticsExportService(
+    { findAll } as never,
+    new AnalyticsService({ $queryRaw } as never, {} as never, {} as never),
+  );
 
-  const mockTiktokService = {
-    getMediaAnalytics: vi.fn(),
-  };
-
-  const mockInstagramService = {
-    getMediaAnalytics: vi.fn(),
-  };
-
-  const mockPinterestService = {
-    getMediaAnalytics: vi.fn(),
-  };
-
-  const mockTwitterService = {
-    getMediaAnalytics: vi.fn(),
-  };
-
-  const mockLoggerService = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
-
-  beforeEach(async () => {
-    vi.clearAllMocks();
-
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        AnalyticsExportService,
-        { provide: PostsService, useValue: mockPostsService },
-        { provide: YoutubeService, useValue: mockYoutubeService },
-        { provide: TiktokService, useValue: mockTiktokService },
-        { provide: InstagramService, useValue: mockInstagramService },
-        { provide: PinterestService, useValue: mockPinterestService },
-        { provide: TwitterService, useValue: mockTwitterService },
-        { provide: LoggerService, useValue: mockLoggerService },
-      ],
-    }).compile();
-
-    service = module.get<AnalyticsExportService>(AnalyticsExportService);
+  beforeEach(() => {
+    findAll
+      .mockReset()
+      .mockResolvedValue({ docs: [normalizePostDocument(published)] });
+    $queryRaw.mockReset().mockResolvedValue([]);
   });
 
-  describe('initialization', () => {
-    it('should be defined', () => {
-      expect(service).toBeDefined();
-    });
+  it('exports one live post stored as draft with the period gains and no connected account', async () => {
+    findAll.mockImplementation(({ where }) => ({
+      docs:
+        where.status && where.status !== published.status
+          ? []
+          : [normalizePostDocument(published)],
+    }));
+    $queryRaw.mockResolvedValue([
+      {
+        post_id: published.id,
+        platform: 'INSTAGRAM',
+        total_views: 123n,
+        total_likes: 12n,
+        total_comments: 3n,
+      },
+      {
+        post_id: published.id,
+        platform: 'TWITTER',
+        total_views: 900n,
+        total_likes: 42n,
+        total_comments: 6n,
+      },
+    ]);
+
+    const csv = await service.exportData(
+      'csv',
+      ['title', 'platform', 'status', 'views', 'likes', 'comments'],
+      scope,
+    );
+
+    expect(csv).toBe(
+      'title,platform,status,views,likes,comments\nLaunch,instagram,public,123,12,3',
+    );
+    expect(findAll.mock.calls[0][0].where).toMatchObject(
+      PUBLISHED_AND_LIVE_WHERE,
+    );
   });
 
-  describe('exportData', () => {
-    beforeEach(() => {
-      mockPostsService.findAll.mockResolvedValue({ docs: [] });
-    });
-
-    it('should export CSV format', async () => {
-      mockPostsService.findAll.mockResolvedValue({
-        docs: [
-          {
-            id: 'post-1',
-            brandId: 'brand-1',
-            createdAt: new Date(),
-            credential: {
-              id: 'credential-youtube-1',
-              platform: CredentialPlatform.YOUTUBE,
-            },
-            label: 'Test Post',
-            metadata: { label: 'Video Title' },
-            organizationId: 'org-1',
-            status: 'published',
-            updatedAt: new Date(),
-          },
-        ],
-      });
-
-      const result = await service.exportData('csv', [
-        'id',
-        'title',
-        'platform',
-      ]);
-
-      expect(typeof result).toBe('string');
-      expect(result).toContain('id,title,platform');
-    });
-
-    it('should export XLSX format', async () => {
-      mockPostsService.findAll.mockResolvedValue({
-        docs: [
-          {
-            id: 'post-2',
-            brandId: 'brand-1',
-            createdAt: new Date(),
-            credential: { platform: CredentialPlatform.TIKTOK },
-            label: 'Test Post',
-            metadata: {},
-            organizationId: 'org-1',
-            status: 'published',
-            updatedAt: new Date(),
-          },
-        ],
-      });
-
-      const result = await service.exportData('xlsx', ['id', 'title']);
-
-      expect(result).toBeInstanceOf(Buffer);
-    });
-
-    it('should return headers only when no data', async () => {
-      mockPostsService.findAll.mockResolvedValue({ docs: [] });
-
-      const result = await service.exportData('csv', [
-        'id',
-        'title',
-        'platform',
-      ]);
-
-      expect(result).toBe('id,title,platform');
-    });
-
-    it('should fetch platform-specific analytics', async () => {
-      const postId = 'post-yt-1';
-      const orgId = 'org-1';
-      const brandId = 'brand-1';
-
-      mockPostsService.findAll.mockResolvedValue({
-        docs: [
-          {
-            id: postId,
-            brandId,
-            createdAt: new Date(),
-            credential: {
-              id: 'credential-youtube-1',
-              platform: CredentialPlatform.YOUTUBE,
-            },
-            externalId: 'youtube-123',
-            label: 'YT Video',
-            metadata: {},
-            organizationId: orgId,
-            status: 'published',
-            updatedAt: new Date(),
-          },
-        ],
-      });
-
-      mockYoutubeService.getMediaAnalytics.mockResolvedValue({
-        comments: 50,
-        likes: 100,
-        views: 1000,
-      });
-
-      const result = await service.exportData('csv', ['views', 'likes']);
-
-      expect(mockYoutubeService.getMediaAnalytics).toHaveBeenCalledWith(
-        orgId,
-        brandId,
-        'youtube-123',
-        'credential-youtube-1',
-      );
-      expect(result).toContain('1000');
-    });
-
-    it('should fetch TikTok analytics', async () => {
-      mockPostsService.findAll.mockResolvedValue({
-        docs: [
-          {
-            id: 'post-tt-1',
-            brandId: 'brand-1',
-            createdAt: new Date(),
-            credential: { platform: CredentialPlatform.TIKTOK },
-            externalId: 'tiktok-123',
-            label: 'TT Video',
-            metadata: {},
-            organizationId: 'org-1',
-            status: 'published',
-            updatedAt: new Date(),
-          },
-        ],
-      });
-
-      mockTiktokService.getMediaAnalytics.mockResolvedValue({
-        comments: 25,
-        likes: 50,
-        views: 500,
-      });
-
-      await service.exportData('csv', ['views']);
-
-      expect(mockTiktokService.getMediaAnalytics).toHaveBeenCalled();
-    });
-
-    it('should handle analytics fetch errors gracefully', async () => {
-      mockPostsService.findAll.mockResolvedValue({
-        docs: [
-          {
-            id: 'post-err-1',
-            brandId: 'brand-1',
-            createdAt: new Date(),
-            credential: { platform: CredentialPlatform.INSTAGRAM },
-            externalId: 'error-123',
-            label: 'Error Video',
-            metadata: {},
-            organizationId: 'org-1',
-            status: 'published',
-            updatedAt: new Date(),
-          },
-        ],
-      });
-
-      mockInstagramService.getMediaAnalytics.mockRejectedValue(
-        new Error('API Error'),
-      );
-
-      // Should not throw
-      const result = await service.exportData('csv', ['id', 'views']);
-
-      expect(result).toBeDefined();
-      expect(mockLoggerService.error).toHaveBeenCalled();
-    });
-
-    it('should scope PostsService.findAll to the given organizationId', async () => {
-      const orgId = 'org-scoped-abc';
-      mockPostsService.findAll.mockResolvedValue({ docs: [] });
-
-      await service.exportData('csv', ['id', 'title'], {
-        organizationId: orgId,
-      });
-
-      expect(mockPostsService.findAll).toHaveBeenCalledWith(
-        {
-          include: {
-            credential: { select: { id: true, platform: true } },
-          },
-          where: { status: 'published', organizationId: orgId },
-        },
-        {
-          limit: 5000,
-          page: 1,
-          pagination: true,
-          sort: { publicationDate: -1 },
-        },
-      );
-    });
-
-    it('should NOT include organizationId filter when no organizationId provided', async () => {
-      mockPostsService.findAll.mockResolvedValue({ docs: [] });
-
-      await service.exportData('csv', ['id', 'title']);
-
-      expect(mockPostsService.findAll).toHaveBeenCalledWith(
-        {
-          include: {
-            credential: { select: { id: true, platform: true } },
-          },
-          where: { status: 'published' },
-        },
-        {
-          limit: 5000,
-          page: 1,
-          pagination: true,
-          sort: { publicationDate: -1 },
-        },
-      );
-    });
-
-    it('bounds exports to the requested brand, platform, and date range', async () => {
-      mockPostsService.findAll.mockResolvedValue({ docs: [] });
-
-      await service.exportData('csv', ['id'], {
-        brandId: 'brand-1',
-        endDate: '2026-07-12',
-        organizationId: 'org-1',
+  it('keeps tenant, assigned brands, platform, post and date limits on the export', async () => {
+    await runWithBrandLimit(['brand-1'], () =>
+      service.exportData('csv', ['views'], {
+        ...scope,
         platform: 'instagram',
         postId: 'post-1',
-        startDate: '2026-07-01',
-      });
-
-      expect(mockPostsService.findAll).toHaveBeenCalledWith(
-        {
-          include: {
-            credential: { select: { id: true, platform: true } },
-          },
-          where: {
-            brandId: 'brand-1',
-            organizationId: 'org-1',
-            platform: 'instagram',
-            id: 'post-1',
-            publicationDate: {
-              gte: new Date('2026-07-01T00:00:00.000Z'),
-              lte: new Date('2026-07-12T23:59:59.999Z'),
-            },
-            status: 'published',
-          },
-        },
-        {
-          limit: 5000,
-          page: 1,
-          pagination: true,
-          sort: { publicationDate: -1 },
-        },
-      );
+      }),
+    );
+    const range = {
+      gte: new Date('2026-07-01T00:00:00.000Z'),
+      lte: new Date('2026-07-12T23:59:59.999Z'),
+    };
+    expect(findAll.mock.calls[0][0].where).toMatchObject({
+      organizationId: 'org-1',
+      brandId: 'brand-1',
+      isDeleted: false,
+      platform: 'instagram',
+      id: 'post-1',
+      OR: [
+        { publicationDate: range },
+        { publicationDate: null, publishedAt: range },
+      ],
     });
-
-    it('rejects export ranges larger than one year', async () => {
-      await expect(
-        service.exportData('csv', ['id'], {
-          endDate: '2026-07-12',
-          startDate: '2025-07-11',
-        }),
-      ).rejects.toThrow('Analytics exports support at most 366 days');
-
-      expect(mockPostsService.findAll).not.toHaveBeenCalled();
-    });
-
-    it('rejects unknown export fields before querying posts', async () => {
-      await expect(service.exportData('xlsx', ['__proto__'])).rejects.toThrow(
-        'Invalid analytics export fields',
-      );
-
-      expect(mockPostsService.findAll).not.toHaveBeenCalled();
-    });
+    expect(findAll.mock.calls[0][1].limit).toBe(5000);
+    const [strings, ...params] = $queryRaw.mock.calls[0];
+    const query = Prisma.sql(strings, ...params);
+    expect(query.sql).toContain('FROM post_gains');
+    expect(query.values).toEqual(
+      expect.arrayContaining([
+        'org-1',
+        'brand-1',
+        'INSTAGRAM',
+        ['brand-1'],
+        ['post-1'],
+        ['INSTAGRAM'],
+        range.gte,
+        range.lte,
+      ]),
+    );
   });
 
-  describe('exportVideoStatsCsv', () => {
-    it('should return CSV with video stats fields', async () => {
-      mockPostsService.findAll.mockResolvedValue({
+  it('keeps unavailable metrics blank and measured zeroes numeric', async () => {
+    $queryRaw.mockResolvedValue([
+      {
+        post_id: 'post-1',
+        platform: 'INSTAGRAM',
+        total_views: null,
+        total_likes: 0n,
+        total_comments: 0n,
+      },
+    ]);
+    expect(
+      await service.exportData('csv', ['views', 'likes', 'comments'], scope),
+    ).toBe('views,likes,comments\n,0,0');
+  });
+
+  it('exports a post without measurements and escapes spreadsheet formulas', async () => {
+    findAll.mockResolvedValue({
+      docs: [
+        {
+          ...published,
+          label: '=1+2',
+          platform: null,
+          credential: { platform: 'TWITTER' },
+        },
+      ],
+    });
+    expect(
+      await service.exportData('csv', ['title', 'platform', 'views'], scope),
+    ).toBe("title,platform,views\n'=1+2,twitter,");
+  });
+
+  it('writes an XLSX workbook', async () => {
+    expect(await service.exportData('xlsx', ['title'], scope)).toBeInstanceOf(
+      Buffer,
+    );
+  });
+
+  it('returns only headers when no posts match', async () => {
+    findAll.mockResolvedValue({ docs: [] });
+    expect(
+      await service.exportData('csv', ['id', 'title', 'views'], scope),
+    ).toBe('id,title,views');
+    expect($queryRaw).not.toHaveBeenCalled();
+  });
+
+  it('rejects excessive ranges and unknown columns before querying', async () => {
+    await expect(
+      service.exportData('csv', ['id'], { ...scope, startDate: '2024-01-01' }),
+    ).rejects.toThrow('at most 366 days');
+    await expect(service.exportData('csv', ['secret'], scope)).rejects.toThrow(
+      'Invalid analytics export fields',
+    );
+    expect(findAll).not.toHaveBeenCalled();
+  });
+
+  describe('YouTube is available only in the Genfeed app', () => {
+    beforeEach(() => {
+      findAll.mockResolvedValue({
         docs: [
+          { ...published, platform: 'youtube', id: 'yt-post' },
           {
-            id: 'post-1',
-            brandId: 'brand-1',
-            createdAt: new Date(),
-            credential: { platform: CredentialPlatform.YOUTUBE },
-            externalId: 'yt-123',
-            label: 'Video 1',
-            metadata: { label: 'Test Video' },
-            organizationId: 'org-1',
-            status: 'published',
-            updatedAt: new Date(),
-            views: 100,
+            ...published,
+            platform: null,
+            credential: { platform: 'YOUTUBE' },
+            id: 'yt-linked',
           },
+          published,
         ],
       });
-
-      mockYoutubeService.getMediaAnalytics.mockResolvedValue({
-        comments: 25,
-        likes: 50,
-        views: 500,
-      });
-
-      const result = await service.exportVideoStatsCsv();
-
-      expect(result).toContain('videoLabel,views,comments,likes,platform');
     });
+    it.each(OUTSIDE_CALLERS)(
+      'leaves YouTube out for %s',
+      async (_caller, context) => {
+        expect(
+          await runWithActionOrigin(context, () =>
+            service.exportData('csv', ['id'], scope),
+          ),
+        ).toBe('id\npost-1');
+      },
+    );
+    it.each(IN_APP_CALLERS)(
+      'includes YouTube for %s',
+      async (_caller, context) => {
+        expect(
+          await runWithActionOrigin(context, () =>
+            service.exportData('csv', ['id'], scope),
+          ),
+        ).toBe('id\nyt-post\nyt-linked\npost-1');
+      },
+    );
+    it('includes YouTube with no caller context', async () => {
+      expect(await service.exportData('csv', ['id'], scope)).toContain(
+        'yt-post',
+      );
+    });
+    it.each(OUTSIDE_CALLERS)(
+      'refuses explicit YouTube requests for %s',
+      async (_caller, context) => {
+        await expect(
+          runWithActionOrigin(context, () =>
+            service.exportData('csv', ['id'], {
+              ...scope,
+              platform: 'youtube',
+            }),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+        expect(findAll).not.toHaveBeenCalled();
+      },
+    );
   });
 });

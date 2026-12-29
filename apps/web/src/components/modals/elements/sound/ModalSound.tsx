@@ -4,7 +4,7 @@ import {
   type SoundElementSchema,
   soundElementSchema,
 } from '@genfeedai/client/schemas';
-import { ButtonVariant, ModalEnum, ModelCategory } from '@genfeedai/contracts';
+import { ButtonVariant, ModalEnum } from '@genfeedai/contracts';
 import type { ISound } from '@genfeedai/contracts/interfaces';
 import type { ModalSoundProps } from '@genfeedai/props/modals/modal.props';
 import { SoundsService } from '@genfeedai/services/elements/sounds.service';
@@ -12,11 +12,11 @@ import { normalizeElementKey } from '@ui/display/element-scope-badge/element-row
 import ModalActions from '@ui/modals/actions/ModalActions';
 import Modal from '@ui/modals/modal/Modal';
 import { Button } from '@ui/primitives/button';
-import { Checkbox } from '@ui/primitives/checkbox';
+import { FormCheckbox } from '@ui/primitives/checkbox.form';
 import FormControl from '@ui/primitives/field';
 import { Form } from '@ui/primitives/form';
-import { Input } from '@ui/primitives/input';
-import { SelectField } from '@ui/primitives/select';
+import { FormInput } from '@ui/primitives/input.form';
+
 import { useTranslations } from 'next-intl';
 import type { ChangeEvent } from 'react';
 import ElementPlatformFields from '@/components/modals/elements/shared/ElementPlatformFields';
@@ -45,7 +45,7 @@ export default function ModalSound({ onConfirm }: ModalSoundProps) {
   });
 
   const updateModalSound = (
-    e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>,
+    e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
   ) => {
     const { name, value } = e.target;
 
@@ -64,7 +64,7 @@ export default function ModalSound({ onConfirm }: ModalSoundProps) {
     <Modal id={ModalEnum.SOUND} title={t('sound')}>
       <Form ref={formRef} onSubmit={onSubmit}>
         <FormControl label={translate('label')}>
-          <Input
+          <FormInput
             type="text"
             name="label"
             control={form.control}
@@ -79,7 +79,7 @@ export default function ModalSound({ onConfirm }: ModalSoundProps) {
           label={translate('key')}
           helpText={translate('uniqueIdentifierLowercaseAlphanumericWith')}
         >
-          <Input
+          <FormInput
             type="text"
             name="key"
             control={form.control}
@@ -90,27 +90,8 @@ export default function ModalSound({ onConfirm }: ModalSoundProps) {
           />
         </FormControl>
 
-        <FormControl
-          label={translate('type')}
-          helpText={translate('modelTypeThisSoundApplies')}
-        >
-          <SelectField
-            name="type"
-            control={form.control}
-            onChange={updateModalSound}
-            isDisabled={isSubmitting}
-            isRequired={true}
-            placeholder={translate('selectAType')}
-          >
-            <option value={ModelCategory.VIDEO}>{translate('video')}</option>
-            <option value={ModelCategory.IMAGE}>{translate('image')}</option>
-            <option value={ModelCategory.TEXT}>{translate('textVoice')}</option>
-            <option value={ModelCategory.MUSIC}>{translate('music')}</option>
-          </SelectField>
-        </FormControl>
-
         <FormControl label={translate('description')}>
-          <Input
+          <FormInput
             name="description"
             control={form.control}
             onChange={updateModalSound}
@@ -120,7 +101,7 @@ export default function ModalSound({ onConfirm }: ModalSoundProps) {
         </FormControl>
 
         <div className="flex flex-col gap-1.5">
-          <Checkbox
+          <FormCheckbox
             name="isActive"
             control={form.control}
             label={translate('automaticallySelectThisSound')}

@@ -40,6 +40,7 @@ const USER_FIND_ALL_SELECT = {
   banned: true,
   banReason: true,
   banExpires: true,
+  deletionRequestedAt: true,
   isOnboardingCompleted: true,
   onboardingStartedAt: true,
   onboardingCompletedAt: true,
@@ -63,7 +64,8 @@ export class UsersService extends BaseService<
   }
 
   // Check all memberships, including workspaces other than the current one.
-  // This records intent only. Recheck ownership before processing the request.
+  // This records intent only: the system event sweep alerts the operator, who
+  // rechecks ownership before deleting anything.
   async requestAccountDeletion(userId: string) {
     if (!userId) throw new ConflictException('Missing account');
     const blocked = await this.prisma.organization.findFirst({
@@ -81,16 +83,29 @@ export class UsersService extends BaseService<
             },
           },
         ],
-        members: {
-          some: { userId: { not: userId }, isDeleted: false },
-          none: {
-            userId: { not: userId },
-            isDeleted: false,
-            isActive: true,
-            role: { key: MemberRole.OWNER },
-            user: { isDeleted: false, deletionRequestedAt: null },
+        AND: [
+          {
+            members: {
+              some: {
+                userId: { not: userId },
+                isDeleted: false,
+                isActive: true,
+                user: { isDeleted: false },
+              },
+            },
           },
-        },
+          {
+            members: {
+              none: {
+                userId: { not: userId },
+                isDeleted: false,
+                isActive: true,
+                role: { key: MemberRole.OWNER },
+                user: { isDeleted: false, deletionRequestedAt: null },
+              },
+            },
+          },
+        ],
       },
       select: { id: true },
     });

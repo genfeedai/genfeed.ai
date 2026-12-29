@@ -5,6 +5,7 @@ import {
 } from '@api/collections/brands/constants/brand-org-cascade.constants';
 import type { UpdateBrandDto } from '@api/collections/brands/dto/update-brand.dto';
 import type { BrandDocument } from '@api/collections/brands/schemas/brand.schema';
+import { verifyBrandAdmission } from '@api/collections/brands/services/brand-admission';
 import {
   lockBrandLearningMutation,
   patchBrandWithLearningFenced,
@@ -74,6 +75,7 @@ import {
   isReservedAppRootSegment,
 } from '@genfeedai/contracts/constants';
 import type { IBrandRelocationSummary } from '@genfeedai/contracts/interfaces';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import { Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -286,9 +288,7 @@ export class BrandRelocationService {
             `${this.constructorName} serialization failure on brand relocation attempt ${attempt + 1} — retrying`,
             { brandId, destOrgId, sourceOrgId },
           );
-          await new Promise<void>((resolve) =>
-            setTimeout(resolve, 50 * (attempt + 1)),
-          );
+          await sleep(50 * (attempt + 1));
           continue;
         }
         throw error;
@@ -381,6 +381,7 @@ export class BrandRelocationService {
         destOrgId,
       );
     await tx.$executeRaw`SET CONSTRAINTS ALL DEFERRED`;
+    if (!actingUser.isSuperAdmin) await verifyBrandAdmission(tx, destOrgId);
     await this.prepareLearningRelocation(
       tx,
       brandId,

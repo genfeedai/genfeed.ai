@@ -33,6 +33,7 @@ import type { PopulateOption } from '@genfeedai/contracts/interfaces';
 import { ConfigService } from '@libs/config/config.service';
 import { AggregationOptions } from '@libs/interfaces/query.interface';
 import { LoggerService } from '@libs/logger/logger.service';
+import { mayShareCache } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, Optional } from '@nestjs/common';
 
@@ -373,7 +374,7 @@ export abstract class BaseService<
       const projection = select ? { select } : include ? { include } : {};
 
       const cacheKey =
-        enableCache && this.cacheService
+        enableCache && this.cacheService && mayShareCache()
           ? generateQueryCacheKey(
               this.collectionName,
               {

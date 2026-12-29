@@ -1,5 +1,6 @@
 import { ProviderGenerationFailedError } from '@api/collections/ingredients/errors/provider-generation-failed.error';
 import { EventDeliveryEmailService } from '@api/events/event-delivery-email.service';
+import type { EventEmailImage } from '@api/events/event-email.template';
 import { classifyEventFailure } from '@api/events/event-failure-kind.util';
 import { EventLibraryImportService } from '@api/events/event-library-import.service';
 import {
@@ -9,10 +10,7 @@ import {
 } from '@api/events/event-look-generation';
 import { readMetaConsent } from '@api/events/event-meta-consent';
 import { EventPurchaseQueueService } from '@api/events/event-purchase-queue.service';
-import {
-  EVENT_READY_EMAIL_MAX_PHOTOS,
-  type EventReadyEmailPhoto,
-} from '@api/events/event-ready-email.template';
+import { EVENT_READY_EMAIL_MAX_PHOTOS } from '@api/events/event-ready-email.template';
 import { ServerFunnelCaptureService } from '@api/services/analytics/server-funnel-capture.service';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import type {
@@ -110,7 +108,10 @@ export class EventFulfilmentService implements OnModuleInit, OnModuleDestroy {
       });
       return;
     }
-    if (session.payment_status !== 'paid') {
+    const isFree =
+      session.payment_status === 'no_payment_required' &&
+      session.amount_total === 0;
+    if (session.payment_status !== 'paid' && !isFree) {
       this.loggerService.warn('Event checkout completed without payment', {
         sessionId: session.id,
         status: session.payment_status,
@@ -123,7 +124,11 @@ export class EventFulfilmentService implements OnModuleInit, OnModuleDestroy {
     if (!paid.checkout.filmTier) this.advanceInBackground(orderId);
     void this.captureFirstPayment(orderId);
     if (!paid.firstPayment) return;
-    if (readMetaConsent(paid.checkout.metaConsent)) {
+    // A free order is no purchase for an ad to learn from.
+    if (
+      session.amount_total !== 0 &&
+      readMetaConsent(paid.checkout.metaConsent)
+    ) {
       try {
         await this.purchases.enqueue({
           orderId,
@@ -277,6 +282,9 @@ export class EventFulfilmentService implements OnModuleInit, OnModuleDestroy {
       if (claimed.count === 0) {
         return false;
       }
+      // Two payments on one order add their looks one after the other.
+      // sql-risk-audit: ignore raw-sql-review -- Locks one event order row by its own id until this payment commits.
+      await tx.$queryRaw`SELECT "id" FROM "event_orders" WHERE "id" = ${orderId} FOR UPDATE`;
 
       const checkout = await tx.eventOrderCheckout.findUniqueOrThrow({
         where: { id: checkoutId },
@@ -314,7 +322,9 @@ export class EventFulfilmentService implements OnModuleInit, OnModuleDestroy {
           typeof session.payment_intent === 'string'
             ? session.payment_intent
             : session.payment_intent?.id;
-        if (!intent) throw new Error('Missing film payment intent');
+        // Stripe makes no payment intent when a discount covers the whole price.
+        if (!intent && paidCents > 0)
+          throw new Error('Missing film payment intent');
         await tx.eventOrderCheckout.update({
           where: { id: checkout.id },
           data: { amountCents: paidCents, paymentIntentId: intent },
@@ -356,6 +366,8 @@ export class EventFulfilmentService implements OnModuleInit, OnModuleDestroy {
           // A new payment owes the buyer a new ready email.
           deliveryEmailSentAt: null,
           expiresAt: new Date(now.getTime() + config.linkTtlDays * DAY_MS),
+          // A delayed payment can settle after cleanup retired the unpaid order.
+          isDeleted: false,
           lookKeys: [...order.lookKeys, ...added],
           status: 'generating',
         },
@@ -560,7 +572,7 @@ export class EventFulfilmentService implements OnModuleInit, OnModuleDestroy {
         order.sourceKey,
       );
     const data = await this.media.generateImage({
-      input: eventImageInput({ ...generation, sourceUrl }),
+      input: eventImageInput({ ...generation, sourceUrls: [sourceUrl] }),
       model: generation.model,
       onSubmitted,
       requestId: order.id,
@@ -665,7 +677,7 @@ export class EventFulfilmentService implements OnModuleInit, OnModuleDestroy {
     id: string;
     lookKeys: string[];
     slug: string;
-  }): Promise<EventReadyEmailPhoto[]> {
+  }): Promise<EventEmailImage[]> {
     try {
       // sql-risk-audit: ignore unbounded-read -- Bounded by one order's images.
       const ready = await this.prisma.eventOrderImage.findMany({

@@ -127,6 +127,21 @@ describe('PerformanceInterceptor', () => {
       },
     );
 
+    it('keeps a key in the request address out of the reported route', async () => {
+      mockExecutionContext.getRequest.mockReturnValue({
+        ...mockRequest,
+        url: '/v1/public/events/orders/kQzNwXyRtPbLmVcD',
+      });
+      mockCallHandler.handle.mockReturnValue(of('result'));
+
+      await interceptRequest();
+
+      expect(Sentry.setTag).toHaveBeenCalledWith(
+        'api.route',
+        '/v1/public/events/orders/[REDACTED]',
+      );
+    });
+
     it('retains the slow severity for an expected execution lookup miss', async () => {
       const error = new NotFoundException('Execution');
       mockExecutionContext.getRequest.mockReturnValue({

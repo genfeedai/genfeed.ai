@@ -1,708 +1,493 @@
+import { reportScheduleRefusals } from '@api/collections/posts/services/post-schedule-refusal.util';
+import { PublishingPaymentRequiredException } from '@api/exceptions/business-logic.exception';
 import { BrandedGenerationBlockedException } from '@api/helpers/exceptions/branded-generation-blocked/branded-generation-blocked.exception';
 import { ClientClosedRequestException } from '@api/helpers/exceptions/client-closed-request/client-closed-request.exception';
 import { PersistedVideoGenerationException } from '@api/helpers/exceptions/persisted-video-generation/persisted-video-generation.exception';
 import { ResearchScanLimitReachedException } from '@api/helpers/exceptions/research-scan-limit/research-scan-limit.exception';
 import { WorkflowMissingInputException } from '@api/helpers/exceptions/workflow-missing-input/workflow-missing-input.exception';
-import { createMockExecutionContext } from '@api-test/mocks/controller.mocks';
+import { HttpExceptionFilter } from '@api/helpers/filters/http-exception/http-exception.filter';
+import { FalOutOfCreditError } from '@api/services/integrations/fal/errors/fal-out-of-credit.error';
+import { CredentialPlatform } from '@genfeedai/contracts';
 import { runWithWideEvent } from '@libs/logger/wide-event/wide-event.context';
 import { startWideEvent } from '@libs/logger/wide-event/wide-event.lifecycle';
 import { type ArgumentsHost, HttpException, HttpStatus } from '@nestjs/common';
 
-const jsonApiSerializerMock = {
-  Error: class JsonApiError {
-    errors: unknown[];
-
-    constructor(payload: unknown) {
-      this.errors = [payload];
-    }
-  },
-};
-
-vi.mock('jsonapi-serializer', () => ({
-  ...jsonApiSerializerMock,
-  default: jsonApiSerializerMock,
-}));
-
+/** What was reported to Sentry, with its grouping. */
+const reported = vi.hoisted(
+  () => [] as Array<{ error: unknown; fingerprint?: string[] }>,
+);
 vi.mock('@sentry/nestjs', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@sentry/nestjs')>()),
-  captureException: vi.fn(),
+  captureException: (error: unknown, hint?: { fingerprint?: string[] }) => {
+    reported.push({ error, ...hint });
+  },
 }));
 
-type FilterInstance = {
-  catch(exception: HttpException, host: ArgumentsHost): void;
+type JsonApiError = Record<string, unknown> & {
+  meta?: Record<string, unknown>;
 };
-/** Runs a filter inside a request's wide event and returns the event. */
-function catchWithWideEvent(
-  filter: FilterInstance,
-  exception: HttpException,
-  host: ArgumentsHost,
+
+/** The HTTP answer, wide event and Sentry reports one exception leads to. */
+function answer(
+  exception: unknown,
+  { environment = 'production', path = '/v1/posts' } = {},
 ) {
+  const sent = { body: undefined as unknown, status: 0 };
+  const response = {
+    json: (body: unknown) => {
+      // What the client parses, not the object the filter built.
+      sent.body = JSON.parse(JSON.stringify(body));
+      return response;
+    },
+    setHeader: () => response,
+    status: (status: number) => {
+      sent.status = status;
+      return response;
+    },
+  };
+  const filter = new HttpExceptionFilter(
+    { warn: () => undefined } as never,
+    {
+      get: (key: string) =>
+        key === 'SENTRY_ENVIRONMENT' ? environment : undefined,
+    } as never,
+  );
   const { event } = startWideEvent({
     identity: { service: 'api' },
     kind: 'http',
     requestId: 'req-1',
     trace: { spanId: 'span-1', traceId: 'trace-1' },
   });
-  runWithWideEvent(event, () => filter.catch(exception, host));
-  return event;
+  runWithWideEvent(event, () =>
+    filter.catch(
+      exception as HttpException,
+      {
+        switchToHttp: () => ({
+          getRequest: () => ({ headers: {}, originalUrl: path, path }),
+          getResponse: () => response,
+        }),
+      } as unknown as ArgumentsHost,
+    ),
+  );
+  const { errors = [] } = sent.body as { errors?: JsonApiError[] };
+  return { ...sent, error: errors[0], errors, event };
 }
 
-type FilterConstructor = new (
-  loggerService: unknown,
-  configService: unknown,
-) => FilterInstance;
-
 describe('HttpExceptionFilter', () => {
-  let HttpExceptionFilterClass: FilterConstructor;
-  let Sentry: typeof import('@sentry/nestjs');
-  let filter: FilterInstance;
-  let mockLoggerService: {
-    debug: ReturnType<typeof vi.fn>;
-    error: ReturnType<typeof vi.fn>;
-    log: ReturnType<typeof vi.fn>;
-    warn: ReturnType<typeof vi.fn>;
-  };
-  let mockConfigService: {
-    get: ReturnType<typeof vi.fn>;
-    isProduction?: boolean;
-  };
-  let mockArgumentsHost: ArgumentsHost;
-  let mockResponse: {
-    status: ReturnType<typeof vi.fn>;
-    json: ReturnType<typeof vi.fn>;
-  };
-  let mockRequest: {
-    body: Record<string, unknown>;
-    headers: Record<string, string>;
-    method: string;
-    originalUrl: string;
-    url: string;
-  };
-
-  beforeAll(async () => {
-    const module = await import(
-      '@api/helpers/filters/http-exception/http-exception.filter'
+  it('names the refused and scheduled channels in the JSON:API detail, preserving the approval rule', () => {
+    const error = new HttpException(
+      {
+        code: 'youtube_member_approval_required',
+        message: 'A member must approve this post.',
+      },
+      403,
     );
-    HttpExceptionFilterClass =
-      module.HttpExceptionFilter as unknown as FilterConstructor;
-    Sentry = await import('@sentry/nestjs');
+    expect(() =>
+      reportScheduleRefusals([{ targetId: 'a', error }], {
+        release: {
+          id: 'r',
+          targets: [
+            {
+              id: 'a',
+              platform: CredentialPlatform.YOUTUBE,
+              credentialId: 'yt',
+            },
+            {
+              id: 'b',
+              platform: CredentialPlatform.TWITTER,
+              credentialId: 'x',
+            },
+          ],
+        },
+        mode: 'scheduled',
+        approvedIds: ['b'],
+      }),
+    ).toThrow(/YouTube.*member.*X is still scheduled.*Do not send/);
+    expect(answer(error)).toMatchObject({
+      status: 403,
+      error: {
+        code: 'youtube_member_approval_required',
+        detail: expect.stringMatching(
+          /YouTube.*member.*X is still scheduled.*Do not send/,
+        ),
+        meta: {
+          approvedTargetIds: ['b'],
+          refusedTargets: [
+            { targetId: 'a', reason: 'A member must approve this post.' },
+          ],
+        },
+      },
+    });
+  });
+  it('keeps individual schedule refusals on the wire without changing the first status', () => {
+    const error = new HttpException('Needs member approval.', 403);
+    expect(() =>
+      reportScheduleRefusals([
+        { targetId: 'a', error },
+        { targetId: 'b', error: new HttpException('Video too long.', 422) },
+      ]),
+    ).toThrow(error);
+    expect(answer(error)).toMatchObject({
+      status: 403,
+      error: {
+        meta: {
+          refusedTargets: [
+            { targetId: 'a', reason: 'Needs member approval.' },
+            { targetId: 'b', reason: 'Video too long.' },
+          ],
+        },
+      },
+    });
   });
 
   beforeEach(() => {
-    vi.clearAllMocks();
-
-    mockLoggerService = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    };
-
-    mockConfigService = {
-      get: vi.fn((key: string) => {
-        if (key === 'GENFEEDAI_API_URL') {
-          return 'http://api.example.com';
-        }
-        if (key === 'SENTRY_ENVIRONMENT') {
-          return 'production';
-        }
-        if (key === 'SENTRY_DSN') {
-          return 'https://test@sentry.io/123';
-        }
-        return null;
-      }),
-    };
-
-    mockRequest = {
-      body: {},
-      headers: {},
-      method: 'GET',
-      originalUrl: '/test',
-      url: '/test',
-    };
-
-    mockResponse = {
-      json: vi.fn().mockReturnThis(),
-      status: vi.fn().mockReturnThis(),
-    };
-
-    mockArgumentsHost = createMockExecutionContext({
-      request: mockRequest,
-      response: mockResponse,
-    });
-
-    filter = new HttpExceptionFilterClass(mockLoggerService, mockConfigService);
+    reported.length = 0;
   });
 
-  it('should handle HttpException with string message', () => {
-    const exception = new HttpException('Test error', HttpStatus.BAD_REQUEST);
+  it.each([
+    [HttpStatus.BAD_REQUEST, false],
+    [HttpStatus.UNAUTHORIZED, false],
+    [HttpStatus.FORBIDDEN, false],
+    [HttpStatus.NOT_FOUND, false],
+    [HttpStatus.CONFLICT, false],
+    [HttpStatus.UNPROCESSABLE_ENTITY, false],
+    [HttpStatus.TOO_MANY_REQUESTS, false],
+    [HttpStatus.INTERNAL_SERVER_ERROR, true],
+    [HttpStatus.BAD_GATEWAY, true],
+    [HttpStatus.SERVICE_UNAVAILABLE, true],
+  ])(
+    'answers %i in JSON:API form and reports it to Sentry: %s',
+    (status, isReported) => {
+      const exception = new HttpException('Something is wrong', status);
 
-    const event = catchWithWideEvent(filter, exception, mockArgumentsHost);
+      const { body, event, ...sent } = answer(exception);
 
-    expect(event.error).toMatchObject({
-      message: 'Test error',
-      status: HttpStatus.BAD_REQUEST,
-    });
-    expect(Sentry.captureException).not.toHaveBeenCalled();
-    expect(mockResponse.status).toHaveBeenCalledWith(HttpStatus.BAD_REQUEST);
-    expect(mockResponse.json).toHaveBeenCalledWith(
-      expect.objectContaining({
-        errors: expect.arrayContaining([
-          expect.objectContaining({
-            code: HttpStatus.BAD_REQUEST.toString(),
-            detail: 'Test error',
-            source: expect.any(Object),
-            title: 'HTTP Exception', // Default title when response is string
-          }),
-        ]),
-      }),
-    );
-  });
-
-  it('should handle HttpException with object response', () => {
-    const errorResponse = {
-      errors: ['Field is required'],
-      message: 'Validation failed',
-    };
-    const exception = new HttpException(errorResponse, HttpStatus.BAD_REQUEST);
-
-    filter.catch(exception, mockArgumentsHost);
-
-    expect(Sentry.captureException).not.toHaveBeenCalled();
-    expect(mockResponse.status).toHaveBeenCalledWith(HttpStatus.BAD_REQUEST);
-    expect(mockResponse.json).toHaveBeenCalledWith(
-      expect.objectContaining({
-        errors: expect.arrayContaining([
-          expect.objectContaining({
-            code: HttpStatus.BAD_REQUEST.toString(),
-            detail: 'Validation failed',
-            source: expect.any(Object),
-            title: 'HttpException', // exception.name when no title/error in response
-          }),
-        ]),
-      }),
-    );
-  });
-
-  it('preserves built-in ValidationPipe message arrays', () => {
-    filter.catch(
-      new HttpException(
-        {
-          error: 'Bad Request',
-          message: ['name must be a string', 'email must be an email'],
-        },
-        HttpStatus.BAD_REQUEST,
-      ),
-      mockArgumentsHost,
-    );
-    expect(mockResponse.json).toHaveBeenCalledWith(
-      expect.objectContaining({
-        errors: expect.arrayContaining([
-          expect.objectContaining({
-            detail: 'name must be a string; email must be an email',
-          }),
-        ]),
-      }),
-    );
-  });
-
-  it('keeps ValidationPipe field errors on the JSON:API error array', () => {
-    const exception = new HttpException(
-      {
+      expect(sent.status).toBe(status);
+      expect(body).toEqual({
         errors: [
           {
-            constraints: { isString: 'prompt must be a string' },
-            property: 'prompt',
+            code: String(status),
+            detail: 'Something is wrong',
+            source: { pointer: '/v1/posts' },
+            status: String(status),
+            title: 'HTTP Exception',
           },
         ],
-        message: 'Validation failed',
-      },
-      HttpStatus.BAD_REQUEST,
+      });
+      expect(event.error).toMatchObject({
+        message: 'Something is wrong',
+        status,
+        type: 'HttpException',
+      });
+      expect(reported).toEqual(isReported ? [{ error: exception }] : []);
+    },
+  );
+
+  it('keeps a server error out of Sentry in development, and on the wide event', () => {
+    const { event } = answer(new HttpException('Development error', 500), {
+      environment: 'development',
+    });
+
+    expect(event.error).toMatchObject({
+      message: 'Development error',
+      status: 500,
+    });
+    expect(reported).toEqual([]);
+  });
+
+  it('answers a client-closed download with its stage and no Sentry event (API-GENFEED-AI-91)', () => {
+    const { event, status } = answer(
+      new ClientClosedRequestException('awaiting-upstream'),
     );
 
-    filter.catch(exception, mockArgumentsHost);
+    expect(status).toBe(499);
+    expect(event.error).toMatchObject({ status: 499 });
+    expect(reported).toEqual([]);
+  });
 
-    expect(mockResponse.status).toHaveBeenCalledWith(HttpStatus.BAD_REQUEST);
-    expect(mockResponse.json).toHaveBeenCalledWith({
-      errors: [
-        {
-          code: '400',
-          detail: 'prompt must be a string',
-          source: { pointer: '/prompt' },
-          status: '400',
-          title: 'Validation failed',
-        },
-      ],
+  it('names an empty fal account and groups it into one Sentry issue', () => {
+    const exception = PersistedVideoGenerationException.from(
+      new FalOutOfCreditError({ isCustomerKey: false }),
+      ['saved'],
+    );
+
+    expect(answer(exception).error).toMatchObject({
+      detail: 'fal reported insufficient credit for this request.',
+      status: '502',
+      title: 'Provider out of credit',
+    });
+    expect(reported).toMatchObject([
+      { error: exception, fingerprint: ['provider-balance', 'fal'] },
+    ]);
+  });
+
+  it('answers an OAuth address in the form OAuth clients read', () => {
+    const { body } = answer(new HttpException('Bad token request', 400), {
+      path: '/v1/oauth/token',
+    });
+
+    expect(body).toEqual({
+      error: 'invalid_request',
+      error_description: 'Bad token request',
     });
   });
 
-  describe('HTTP Status Code Validation', () => {
-    const statusTestCases = [
-      { message: 'Bad Request', status: HttpStatus.BAD_REQUEST },
-      { message: 'Unauthorized', status: HttpStatus.UNAUTHORIZED },
-      { message: 'Forbidden', status: HttpStatus.FORBIDDEN },
-      { message: 'Not Found', status: HttpStatus.NOT_FOUND },
-      { message: 'Conflict', status: HttpStatus.CONFLICT },
-      { message: 'Validation Error', status: HttpStatus.UNPROCESSABLE_ENTITY },
-      { message: 'Rate Limited', status: HttpStatus.TOO_MANY_REQUESTS },
-      {
-        message: 'Internal Server Error',
-        status: HttpStatus.INTERNAL_SERVER_ERROR,
-      },
-      { message: 'External Service Error', status: HttpStatus.BAD_GATEWAY },
-      {
-        message: 'Service Unavailable',
-        status: HttpStatus.SERVICE_UNAVAILABLE,
-      },
-    ];
-
-    statusTestCases.forEach(({ status, message }) => {
-      it(`should return correct HTTP status ${status} for ${message}`, () => {
-        const exception = new HttpException(message, status);
-
-        filter.catch(exception, mockArgumentsHost);
-
-        if (status >= HttpStatus.INTERNAL_SERVER_ERROR) {
-          expect(Sentry.captureException).toHaveBeenCalledWith(exception);
-        } else {
-          expect(Sentry.captureException).not.toHaveBeenCalled();
-        }
-        expect(mockResponse.status).toHaveBeenCalledWith(status);
-        expect(mockResponse.json).toHaveBeenCalledWith(
-          expect.objectContaining({
-            errors: expect.arrayContaining([
-              expect.objectContaining({
-                code: status.toString(),
-                detail: message,
-              }),
-            ]),
-          }),
-        );
-      });
-    });
-
-    it('should handle custom error objects with proper status codes', () => {
-      const customError = {
-        detail: 'Email format is invalid',
-        source: { pointer: '/data/attributes/email' },
-        title: 'Validation Error',
-      };
-      const exception = new HttpException(
-        customError,
-        HttpStatus.UNPROCESSABLE_ENTITY,
-      );
-
-      filter.catch(exception, mockArgumentsHost);
-
-      expect(mockResponse.status).toHaveBeenCalledWith(
-        HttpStatus.UNPROCESSABLE_ENTITY,
-      );
-      expect(mockResponse.json).toHaveBeenCalledWith(
-        expect.objectContaining({
-          errors: expect.arrayContaining([
-            expect.objectContaining({
-              code: HttpStatus.UNPROCESSABLE_ENTITY.toString(),
-              detail: 'Email format is invalid',
-              title: 'Validation Error',
-            }),
-          ]),
-        }),
-      );
-    });
-
-    it('preserves a stable, non-generic code an exception attaches to its own response body (#5080)', () => {
-      const exception = new HttpException(
+  describe('the words of the answer', () => {
+    it.each<[string, Record<string, unknown>, JsonApiError]>([
+      [
+        'its own title, detail and source',
+        {
+          detail: 'Email format is invalid',
+          source: { pointer: '/data/attributes/email' },
+          title: 'Validation Error',
+        },
+        {
+          code: '422',
+          detail: 'Email format is invalid',
+          source: { pointer: '/data/attributes/email' },
+          title: 'Validation Error',
+        },
+      ],
+      [
+        'its own stable code (#5080)',
         {
           code: 'BRAND_SCRAPE_INVALID_URL',
           detail: 'That is not a valid URL',
           title: 'Invalid URL',
         },
-        HttpStatus.BAD_REQUEST,
-      );
-
-      filter.catch(exception, mockArgumentsHost);
-
-      expect(mockResponse.json).toHaveBeenCalledWith(
-        expect.objectContaining({
-          errors: expect.arrayContaining([
-            expect.objectContaining({
-              code: 'BRAND_SCRAPE_INVALID_URL',
-              detail: 'That is not a valid URL',
-              title: 'Invalid URL',
-            }),
-          ]),
-        }),
-      );
+        {
+          code: 'BRAND_SCRAPE_INVALID_URL',
+          detail: 'That is not a valid URL',
+          title: 'Invalid URL',
+        },
+      ],
+      [
+        'the message when there is no detail',
+        { errors: ['Field is required'], message: 'Validation failed' },
+        { code: '422', detail: 'Validation failed', title: 'HttpException' },
+      ],
+      [
+        'every message of a list',
+        {
+          error: 'Bad Request',
+          message: ['name must be a string', 'email must be an email'],
+        },
+        {
+          detail: 'name must be a string; email must be an email',
+          title: 'Bad Request',
+        },
+      ],
+    ])('uses %s', (_label, response, expected) => {
+      expect(answer(new HttpException(response, 422)).error).toMatchObject({
+        ...expected,
+        status: '422',
+      });
     });
 
-    it('falls back to the HTTP status string when no code is attached', () => {
-      const exception = new HttpException(
-        { detail: 'Something went wrong', title: 'Error' },
-        HttpStatus.BAD_REQUEST,
-      );
+    it('stays readable when the exception says nothing', () => {
+      expect(
+        answer(new HttpException(null as unknown as string, 500)).error,
+      ).toMatchObject({ detail: 'An error occurred', status: '500' });
+    });
+  });
 
-      filter.catch(exception, mockArgumentsHost);
-
-      expect(mockResponse.json).toHaveBeenCalledWith(
-        expect.objectContaining({
-          errors: expect.arrayContaining([
-            expect.objectContaining({
-              code: HttpStatus.BAD_REQUEST.toString(),
-            }),
-          ]),
-        }),
-      );
+  describe('field errors', () => {
+    const field = (name: string, detail: string) => ({
+      code: '400',
+      detail,
+      source: { pointer: `/${name}` },
+      status: '400',
+      title: 'Validation failed',
     });
 
-    it('should preserve original error structure in response', () => {
-      const exception = new HttpException(
-        'Resource not found',
-        HttpStatus.NOT_FOUND,
+    it('answers one error per field from the validation pipe', () => {
+      const { errors } = answer(
+        new HttpException(
+          {
+            errors: [
+              {
+                constraints: {
+                  isString: 'prompt must be a string',
+                  maxLength: 'prompt is too long',
+                },
+                property: 'prompt',
+              },
+              { constraints: {}, property: 'ignored' },
+              {
+                constraints: { isInt: 'count must be whole' },
+                property: 'count',
+              },
+            ],
+            message: 'Validation failed',
+          },
+          400,
+        ),
       );
 
-      filter.catch(exception, mockArgumentsHost);
+      expect(errors).toEqual([
+        field('prompt', 'prompt must be a string; prompt is too long'),
+        field('count', 'count must be whole'),
+      ]);
+    });
 
-      const callArgs = mockResponse.json.mock.calls[0][0];
-      expect(callArgs).toMatchObject({
+    it('places the saved videos only on the first field error', () => {
+      const { errors } = answer(
+        PersistedVideoGenerationException.from(
+          new HttpException(
+            {
+              validationErrors: [
+                { field: 'text', message: 'Required' },
+                { field: 'model', message: 'Required' },
+              ],
+            },
+            400,
+          ),
+          ['saved'],
+        ),
+      );
+
+      expect(errors).toEqual([
+        {
+          ...field('text', 'Required'),
+          meta: { persistedVideoIngredientIds: ['saved'] },
+        },
+        field('model', 'Required'),
+      ]);
+    });
+  });
+
+  describe('what never leaves the server', () => {
+    it('a key in the request address', () => {
+      expect(
+        answer(new HttpException('Missing', 404), {
+          path: '/v1/public/events/orders/kQzNwXyRtPbLmVcD',
+        }).error?.source,
+      ).toEqual({ pointer: '/v1/public/events/orders/[REDACTED]' });
+    });
+
+    it('the stack trace, and anything else on the response body', () => {
+      const exception = new HttpException(
+        {
+          apiKey: 'sk-secret-api-key',
+          message: 'Authentication failed',
+          meta: { arbitrary: 'private' },
+          password: 'user-password-123',
+        },
+        500,
+      );
+      exception.stack = 'Error: Test\n    at /app/src/secret/file.js:123:45';
+
+      expect(answer(exception).body).toEqual({
         errors: [
           {
-            code: HttpStatus.NOT_FOUND.toString(),
-            detail: 'Resource not found',
-            source: expect.objectContaining({
-              pointer: mockRequest.originalUrl,
-            }),
-            title: 'HTTP Exception',
+            code: '500',
+            detail: 'Authentication failed',
+            source: { pointer: '/v1/posts' },
+            status: '500',
+            title: 'HttpException',
           },
         ],
       });
     });
   });
 
-  describe('Error Message Formatting', () => {
-    it('should format error messages consistently', () => {
-      const exception = new HttpException(
-        'Invalid input parameters',
-        HttpStatus.BAD_REQUEST,
-      );
-
-      filter.catch(exception, mockArgumentsHost);
-
-      expect(mockResponse.json).toHaveBeenCalledWith(
-        expect.objectContaining({
-          errors: expect.arrayContaining([
-            expect.objectContaining({
-              code: expect.any(String),
-              detail: 'Invalid input parameters',
-              source: expect.any(Object),
-              title: expect.any(String),
-            }),
-          ]),
+  describe('details only a typed exception may add', () => {
+    it.each<[string, HttpException, JsonApiError]>([
+      [
+        'the videos that were saved',
+        PersistedVideoGenerationException.from(
+          new HttpException(
+            {
+              code: 'VIDEO_INPUT',
+              detail: 'Review input',
+              meta: { arbitrary: 'private' },
+            },
+            422,
+          ),
+          ['saved'],
+        ) as HttpException,
+        {
+          code: 'VIDEO_INPUT',
+          detail: 'Review input',
+          meta: { persistedVideoIngredientIds: ['saved'] },
+          status: '422',
+        },
+      ],
+      [
+        'the receipt of a stopped branded generation',
+        new BrandedGenerationBlockedException(
+          422,
+          'channel_limit_exceeded',
+          'receipt-1',
+        ),
+        {
+          code: 'channel_limit_exceeded',
+          detail: 'Branded generation stopped: channel_limit_exceeded',
+          meta: { brandedGenerationReceiptId: 'receipt-1' },
+          status: '422',
+        },
+      ],
+      [
+        'when the next scan opens',
+        new ResearchScanLimitReachedException({
+          hasPlan: false,
+          library: 'ads',
+          limit: { maxScans: 1, windowMs: 604_800_000 },
+          nextAvailableAt: new Date('2026-12-04T10:00:00.000Z'),
         }),
-      );
-    });
-
-    it('should handle null and undefined error messages', () => {
-      const exception = new HttpException(
-        null as unknown as string,
-        HttpStatus.INTERNAL_SERVER_ERROR,
-      );
-
-      // Should not throw when handling null messages
-      expect(() => {
-        filter.catch(exception, mockArgumentsHost);
-      }).not.toThrow();
-
-      expect(mockResponse.status).toHaveBeenCalledWith(
-        HttpStatus.INTERNAL_SERVER_ERROR,
-      );
-      expect(mockResponse.json).toHaveBeenCalled();
-    });
-
-    it('should handle complex nested error objects', () => {
-      const complexError = {
-        errors: [
-          { field: 'email', message: 'Invalid email format' },
-          { field: 'password', message: 'Password too weak' },
-        ],
-        message: 'Multiple validation errors',
-        timestamp: new Date().toISOString(),
-      };
-      const exception = new HttpException(complexError, HttpStatus.BAD_REQUEST);
-
-      filter.catch(exception, mockArgumentsHost);
-
-      expect(mockResponse.status).toHaveBeenCalledWith(HttpStatus.BAD_REQUEST);
-      expect(mockResponse.json).toHaveBeenCalledWith(
-        expect.objectContaining({
-          errors: expect.arrayContaining([
-            expect.objectContaining({
-              code: HttpStatus.BAD_REQUEST.toString(),
-              detail: 'Multiple validation errors',
-            }),
-          ]),
-        }),
-      );
-    });
-
-    it('should capture 5xx exceptions to Sentry in production', () => {
-      const exception = new HttpException(
-        'Internal Server Error',
-        HttpStatus.INTERNAL_SERVER_ERROR,
-      );
-
-      filter.catch(exception, mockArgumentsHost);
-
-      expect(Sentry.captureException).toHaveBeenCalledWith(exception);
-    });
-  });
-
-  describe('Logging Behavior', () => {
-    it('records 4xx errors on the wide event without paging Sentry in production', () => {
-      // Production environment setup is already done in beforeEach
-      const exception = new HttpException('Test error', HttpStatus.BAD_REQUEST);
-
-      const event = catchWithWideEvent(filter, exception, mockArgumentsHost);
-
-      expect(event.error).toMatchObject({
-        message: 'Test error',
-        status: HttpStatus.BAD_REQUEST,
-        type: 'HttpException',
-      });
-      expect(Sentry.captureException).not.toHaveBeenCalled();
-    });
-
-    it('answers a client-closed download with its stage and no Sentry event (API-GENFEED-AI-91)', () => {
-      const event = catchWithWideEvent(
-        filter,
-        new ClientClosedRequestException('awaiting-upstream'),
-        mockArgumentsHost,
-      );
-
-      expect(Sentry.captureException).not.toHaveBeenCalled();
-      expect(event.error).toMatchObject({ status: 499 });
-      expect(mockResponse.status).toHaveBeenCalledWith(499);
-    });
-
-    it('records 5xx errors on the wide event in development', () => {
-      // Create a new filter with development environment
-      mockConfigService.get = vi.fn((key: string) => {
-        if (key === 'SENTRY_ENVIRONMENT') {
-          return 'development';
-        }
-        if (key === 'GENFEEDAI_API_URL') {
-          return 'http://localhost:3000';
-        }
-        return null;
-      });
-
-      const devFilter = new HttpExceptionFilterClass(
-        mockLoggerService,
-        mockConfigService,
-      );
-      const exception = new HttpException(
-        'Development error',
-        HttpStatus.INTERNAL_SERVER_ERROR,
-      );
-
-      const event = catchWithWideEvent(devFilter, exception, mockArgumentsHost);
-
-      expect(event.error).toMatchObject({
-        message: 'Development error',
-        status: HttpStatus.INTERNAL_SERVER_ERROR,
-      });
-      expect(Sentry.captureException).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('Security Considerations', () => {
-    it('should not expose sensitive system information in production', () => {
-      const exception = new HttpException(
-        'Database connection failed: Connection refused to localhost:5432',
-        HttpStatus.INTERNAL_SERVER_ERROR,
-      );
-
-      filter.catch(exception, mockArgumentsHost);
-
-      const responseCall = mockResponse.json.mock.calls[0][0];
-      // In production, we want to ensure internal error details are not exposed
-      expect(responseCall.errors[0].detail).toBeDefined();
-    });
-
-    it('should sanitize stack traces in production', () => {
-      const exception = new HttpException(
-        'Internal server error',
-        HttpStatus.INTERNAL_SERVER_ERROR,
-      );
-      exception.stack = 'Error: Test\n    at /app/src/secret/file.js:123:45';
-
-      filter.catch(exception, mockArgumentsHost);
-
-      const responseCall = mockResponse.json.mock.calls[0][0];
-      // Should not expose stack trace in the response
-      expect(JSON.stringify(responseCall)).not.toContain(
-        '/app/src/secret/file.js',
-      );
-      expect(JSON.stringify(responseCall)).not.toContain('123:45');
-    });
-
-    it('should handle errors with sensitive data appropriately', () => {
-      const sensitiveError = {
-        apiKey: 'sk-secret-api-key',
-        message: 'Authentication failed',
-        password: 'user-password-123',
-        token: 'jwt-secret-token-123',
-      };
-      const exception = new HttpException(
-        sensitiveError,
-        HttpStatus.UNAUTHORIZED,
-      );
-
-      filter.catch(exception, mockArgumentsHost);
-
-      const responseCall = mockResponse.json.mock.calls[0][0];
-      const responseStr = JSON.stringify(responseCall);
-
-      // Sensitive data should not be in the response
-      expect(responseStr).not.toContain('jwt-secret-token-123');
-      expect(responseStr).not.toContain('sk-secret-api-key');
-      expect(responseStr).not.toContain('user-password-123');
-    });
-  });
-
-  it('serializes only the typed persisted identity and preserves semantic code/status', () => {
-    const original = new HttpException(
-      {
-        code: 'VIDEO_INPUT',
-        detail: 'Review input',
-        meta: { arbitrary: 'private' },
-      },
-      422,
-    );
-    filter.catch(
-      PersistedVideoGenerationException.from(original, [
-        'saved',
-      ]) as HttpException,
-      mockArgumentsHost,
-    );
-    expect(mockResponse.json.mock.calls[0][0].errors[0]).toMatchObject({
-      status: '422',
-      code: 'VIDEO_INPUT',
-      detail: 'Review input',
-      meta: { persistedVideoIngredientIds: ['saved'] },
-    });
-    expect(
-      mockResponse.json.mock.calls[0][0].errors[0].meta.arbitrary,
-    ).toBeUndefined();
-    filter.catch(original, mockArgumentsHost);
-    expect(mockResponse.json.mock.calls[1][0].errors[0].meta).toBeUndefined();
-  });
-  it('places persisted identity only on the first validation member', () => {
-    const original = new HttpException(
-      {
-        validationErrors: [
-          { field: 'text', message: 'Required' },
-          { field: 'model', message: 'Required' },
-        ],
-      },
-      400,
-    );
-    filter.catch(
-      PersistedVideoGenerationException.from(original, [
-        'saved',
-      ]) as HttpException,
-      mockArgumentsHost,
-    );
-    const errors = mockResponse.json.mock.calls[0][0].errors;
-    expect(errors[0].meta).toEqual({ persistedVideoIngredientIds: ['saved'] });
-    expect(errors[1].meta).toBeUndefined();
-  });
-  it('exposes only the branded receipt id with the stable reason code', () => {
-    filter.catch(
-      new BrandedGenerationBlockedException(
-        422,
-        'channel_limit_exceeded',
-        'receipt-1',
-      ),
-      mockArgumentsHost,
-    );
-    expect(mockResponse.json.mock.calls[0][0].errors[0]).toMatchObject({
-      status: '422',
-      code: 'channel_limit_exceeded',
-      detail: 'Branded generation stopped: channel_limit_exceeded',
-      meta: { brandedGenerationReceiptId: 'receipt-1' },
-    });
-    expect(
-      mockResponse.json.mock.calls[0][0].errors[0].meta
-        .persistedVideoIngredientIds,
-    ).toBeUndefined();
-    filter.catch(
-      new HttpException(
-        { code: 'x', meta: { brandedGenerationReceiptId: 'forged' } },
-        409,
-      ),
-      mockArgumentsHost,
-    );
-    expect(mockResponse.json.mock.calls[1][0].errors[0].meta).toBeUndefined();
-  });
-  it('tells a refused scan when the next one opens, and nothing a forged body could add', () => {
-    filter.catch(
-      new ResearchScanLimitReachedException({
-        hasPlan: false,
-        library: 'ads',
-        limit: { maxScans: 1, windowMs: 604_800_000 },
-        nextAvailableAt: new Date('2026-12-04T10:00:00.000Z'),
-      }),
-      mockArgumentsHost,
-    );
-    expect(mockResponse.json.mock.calls[0][0].errors[0]).toMatchObject({
-      status: '429',
-      code: 'research_scan_limit_reached',
-      title: 'Scan limit reached',
-      meta: {
-        hasPlan: false,
-        maxScans: 1,
-        nextAvailableAtMs: Date.parse('2026-12-04T10:00:00.000Z'),
-        windowMs: 604_800_000,
-      },
-    });
-    filter.catch(
-      new HttpException(
-        { code: 'x', meta: { nextAvailableAtMs: 1, hasPlan: true } },
-        429,
-      ),
-      mockArgumentsHost,
-    );
-    expect(mockResponse.json.mock.calls[1][0].errors[0].meta).toBeUndefined();
-  });
-  it('answers a missing workflow input with a typed 400 that lists every missing input', () => {
-    filter.catch(
-      new WorkflowMissingInputException([
-        { label: 'Visual angle', name: 'visualAngle', type: 'text' },
-        { label: 'Visual style', name: 'visualStyle', type: 'text' },
-      ]),
-      mockArgumentsHost,
-    );
-
-    expect(mockResponse.status).toHaveBeenCalledWith(400);
-    expect(mockResponse.json.mock.calls[0][0].errors[0]).toMatchObject({
-      code: 'WORKFLOW_MISSING_INPUT',
-      detail: 'Missing required workflow inputs: visualAngle, visualStyle',
-      meta: {
-        missingInputs: [
+        {
+          code: 'research_scan_limit_reached',
+          meta: {
+            hasPlan: false,
+            maxScans: 1,
+            nextAvailableAtMs: Date.parse('2026-12-04T10:00:00.000Z'),
+            windowMs: 604_800_000,
+          },
+          status: '429',
+          title: 'Scan limit reached',
+        },
+      ],
+      [
+        'every missing workflow input',
+        new WorkflowMissingInputException([
           { label: 'Visual angle', name: 'visualAngle', type: 'text' },
           { label: 'Visual style', name: 'visualStyle', type: 'text' },
-        ],
-      },
-      status: '400',
-    });
+        ]),
+        {
+          code: 'WORKFLOW_MISSING_INPUT',
+          detail: 'Missing required workflow inputs: visualAngle, visualStyle',
+          meta: {
+            missingInputs: [
+              { label: 'Visual angle', name: 'visualAngle', type: 'text' },
+              { label: 'Visual style', name: 'visualStyle', type: 'text' },
+            ],
+          },
+          status: '400',
+        },
+      ],
+      [
+        'where an unpaid organization pays',
+        new PublishingPaymentRequiredException('acme'),
+        {
+          code: 'publishing_payment_required',
+          meta: {
+            upgradeUrl:
+              'https://app.genfeed.ai/onboarding/plans?organization=acme',
+          },
+          status: '402',
+        },
+      ],
+    ])('%s', (_label, exception, expected) => {
+      const { error } = answer(exception);
+      expect(error).toMatchObject(expected);
+      expect(error?.meta).toEqual(expected.meta);
 
-    filter.catch(
-      new HttpException(
-        { code: 'WORKFLOW_MISSING_INPUT', meta: { missingInputs: [] } },
-        400,
-      ),
-      mockArgumentsHost,
-    );
-    expect(mockResponse.json.mock.calls[1][0].errors[0].meta).toBeUndefined();
+      // The same details on an ordinary exception are not passed on.
+      const forged = new HttpException(
+        { code: expected.code, meta: expected.meta },
+        exception.getStatus(),
+      );
+      expect(answer(forged).error).not.toHaveProperty('meta');
+    });
   });
 });

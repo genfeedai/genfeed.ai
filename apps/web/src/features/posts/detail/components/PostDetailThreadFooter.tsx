@@ -138,7 +138,6 @@ export default function PostDetailThreadFooter({
                 icon={<Plus className="size-4" />}
                 variant={ButtonVariant.SECONDARY}
                 size={ButtonSize.SM}
-                textTransform="none"
                 isDisabled={!canSubmitReply}
                 isLoading={isAddingReply}
                 onClick={() => void submitReply()}
@@ -233,7 +232,6 @@ export default function PostDetailThreadFooter({
           label={translate('addFirstComment')}
           icon={<MessageSquarePlus className="size-4" />}
           variant={ButtonVariant.SECONDARY}
-          textTransform="none"
           className="w-full justify-start border-dashed"
           isLoading={isTogglingFirstComment}
           onClick={() => void handleToggleFirstComment(true)}
@@ -257,7 +255,6 @@ export default function PostDetailThreadFooter({
             label={translate('remove')}
             variant={ButtonVariant.GHOST}
             size={ButtonSize.SM}
-            textTransform="none"
             className="ml-auto"
             isDisabled={isTogglingFirstComment}
             onClick={() => void handleToggleFirstComment(false)}

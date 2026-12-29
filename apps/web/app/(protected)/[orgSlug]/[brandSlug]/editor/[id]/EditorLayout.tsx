@@ -54,7 +54,7 @@ export default function EditorLayout({
   const translate = useTranslations('pages.studioEditor');
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-background">
+    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
       <EditorToolbar
         projectName={project.name}
         format={project.settings.format}

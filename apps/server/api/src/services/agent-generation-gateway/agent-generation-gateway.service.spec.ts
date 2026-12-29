@@ -15,7 +15,11 @@ import {
   CREDITS_KEY,
 } from '@api/helpers/decorators/credits/credits.decorator';
 import { ROLES_KEY } from '@api/helpers/decorators/roles/roles.decorator';
-import { ValidateModel } from '@api/helpers/guards/models/models.guard';
+import { CreditsGuard } from '@api/helpers/guards/credits/credits.guard';
+import {
+  ModelsGuard,
+  ValidateModel,
+} from '@api/helpers/guards/models/models.guard';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { SubscriptionGuard } from '@api/helpers/guards/subscription/subscription.guard';
 import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
@@ -23,6 +27,8 @@ import type { AgentEndpoint } from '@api/services/agent-generation-gateway/agent
 import { AgentEndpointInvoker } from '@api/services/agent-generation-gateway/agent-endpoint-invoker.service';
 import { AgentGenerationGatewayService } from '@api/services/agent-generation-gateway/agent-generation-gateway.service';
 import type { AgentGenerationResourceInput } from '@api/services/agent-orchestrator/gateway/agent-generation-gateway.interface';
+import { RATE_LIMIT_KEY } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import type { MemberRole } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
 import type { Type } from '@nestjs/common';
@@ -201,6 +207,50 @@ function controllerRoutePattern(
   );
   return new RegExp(`^${pattern}$`);
 }
+
+describe('AgentGenerationGatewayService article model override', () => {
+  it('rejects an image-reading model for article generation', async () => {
+    const endpoints: AgentEndpoint<object, unknown>[] = [];
+    const service = new AgentGenerationGatewayService(
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {
+        invoke: (endpoint: AgentEndpoint<object, unknown>) => {
+          endpoints.push(endpoint);
+          return Promise.resolve({});
+        },
+      } as unknown as AgentEndpointInvoker,
+      {
+        findOne: vi.fn().mockResolvedValue({
+          capabilities: ['brand-ocr'],
+          category: 'text',
+          key: 'fal-ai/florence-2-large',
+        }),
+      } as never,
+      {} as never,
+      generationKindsWithOff(),
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+    const principal = { organizationId: ORGANIZATION_ID, userId: USER_ID };
+    await service.generateArticle({ body: {}, principal });
+
+    await expect(
+      endpoints[0].handle({
+        user: principal,
+        dto: { model: 'fal-ai/florence-2-large', prompt: 'Write' },
+        request: {},
+      } as never),
+    ).rejects.toMatchObject({ status: 400 });
+  });
+});
 
 describe('AgentGenerationGatewayService decorator parity', () => {
   let service: AgentGenerationGatewayService;
@@ -480,6 +530,27 @@ describe('AgentGenerationGatewayService decorator parity', () => {
       ).toBe(false);
     }
   });
+
+  // Any key or app that may create media calls these routes directly, so they
+  // hold the balance and refuse unpriced or disabled models like the tools do.
+  it.each(['generateImage', 'generateVideo'])(
+    '%s answers direct calls behind the credit, model and rate limit checks',
+    (gatewayMethod) => {
+      const { controller, methodName } = ROUTES[gatewayMethod];
+      const handler = getHandler(controller, methodName);
+
+      expect(Reflect.getMetadata(GUARDS_METADATA, handler)).toEqual([
+        CreditsGuard,
+        ModelsGuard,
+      ]);
+      expect(getMethodInterceptors(handler)).toContain(CreditsInterceptor);
+      expect(Reflect.getMetadata(RATE_LIMIT_KEY, handler)).toEqual({
+        limit: 30,
+        scope: 'organization',
+        windowMs: 60 * 1000,
+      });
+    },
+  );
 
   it('resolves every descriptor originalUrl to a real controller route', async () => {
     const captured = await runAllRoutes();

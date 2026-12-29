@@ -3,10 +3,12 @@ import {
   sanitizeAgentUntrustedInput,
   UNTRUSTED_USER_DATA_FRAMING,
 } from '@api/services/agent-orchestrator/utils/agent-untrusted-content.util';
+import { isRecord, readRecord } from '@genfeedai/utils/data/extract.util';
 import {
   AGENT_EVENT_RUN_DAILY_CAP_DEFAULT,
   AGENT_EVENT_RUN_DAILY_CAP_MAX,
   AGENT_EVENT_TEXT_MAX_LENGTH,
+  AGENT_EVENT_WAITING_REASON,
 } from './agent-event-run.constants';
 
 /**
@@ -53,4 +55,31 @@ export function resolveAgentEventDailyCap(value: unknown): number {
     return AGENT_EVENT_RUN_DAILY_CAP_DEFAULT;
   }
   return Math.min(cap, AGENT_EVENT_RUN_DAILY_CAP_MAX);
+}
+
+/** Whether the step's output says its event still waits for credits. */
+export function isWaitingAgentEventOutput(output: unknown): boolean {
+  return (
+    typeof output === 'object' &&
+    output !== null &&
+    (output as { reason?: unknown }).reason === AGENT_EVENT_WAITING_REASON
+  );
+}
+
+/** The steps of a stored workflow graph that run this agent. */
+export function findAgentStepIds(
+  graph: unknown,
+  strategyId: string,
+): Set<string> {
+  const { nodes } = readRecord(graph);
+  const stepIds = new Set<string>();
+  for (const node of Array.isArray(nodes) ? nodes : []) {
+    if (!isRecord(node) || typeof node.id !== 'string') continue;
+    const config = readRecord(readRecord(node.data).config);
+    // An action step keeps its settings under `parameters`.
+    const stepStrategyId =
+      readRecord(config.parameters).strategyId ?? config.strategyId;
+    if (stepStrategyId === strategyId) stepIds.add(node.id);
+  }
+  return stepIds;
 }

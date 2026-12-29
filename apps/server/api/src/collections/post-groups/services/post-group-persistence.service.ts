@@ -1,3 +1,4 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import type {
   CreateAttachmentPostsParams,
   CreatePostGroupParams,
@@ -27,7 +28,11 @@ import {
   SCHEDULER_POST_GROUP_SELECT,
   SCHEDULER_POST_TARGET_SELECT,
 } from '@api/collections/post-groups/services/post-group-scheduler-select.constant';
-import { retireSourceDraft } from '@api/collections/post-groups/services/post-group-source-draft.util';
+import {
+  retireSourceDraft,
+  withSavedFollowUps,
+} from '@api/collections/post-groups/services/post-group-source-draft.util';
+import { admitAgentPost } from '@api/collections/posts/services/agent-post-limit.util';
 import { postCategoryForIngredientCategories } from '@api/collections/posts/services/channel-target-schedule-validation.util';
 import {
   attachableMediaWhere,
@@ -54,6 +59,7 @@ import type {
   IReleaseGroup,
 } from '@genfeedai/contracts/interfaces';
 import { Prisma } from '@genfeedai/prisma';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
@@ -91,6 +97,9 @@ function isSchedulerPostTarget(
 /** Delivery history shown in the article and newsletter editors. */
 const SOURCE_RELEASE_LIMIT = 20;
 
+/** Releases read for one idempotency key prefix: a card and its retries. */
+const KEY_PREFIX_RELEASE_LIMIT = 20;
+
 @Traced()
 @Injectable()
 export class PostGroupPersistenceService {
@@ -102,8 +111,9 @@ export class PostGroupPersistenceService {
 
   async createPostGroup(
     tx: SchedulerTx,
-    params: CreatePostGroupParams,
+    request: CreatePostGroupParams,
   ): Promise<IReleaseGroup> {
+    let params = request;
     const credentials = await this.resolveCredentials(
       tx,
       params.organizationId,
@@ -147,6 +157,15 @@ export class PostGroupPersistenceService {
       }
       return validation;
     });
+    if (params.input.draftPostId) {
+      const saved = await retireSourceDraft(
+        tx,
+        params.organizationId,
+        brandId,
+        params.input.draftPostId,
+      );
+      params = { ...params, input: withSavedFollowUps(params.input, saved) };
+    }
     const transition = this.contractService.buildTransition(
       null,
       params.status,
@@ -177,6 +196,16 @@ export class PostGroupPersistenceService {
         title: params.input.title,
       },
     })) as SchedulerPostGroup;
+    await admitAgentPost(
+      tx,
+      {
+        ...params.provenance,
+        description: params.input.baseContent,
+        groupId: group.id,
+        organizationId: params.organizationId,
+      },
+      { replacesDraftId: params.provenance?.replacesDraftId },
+    );
 
     const targets = await this.createPostGroupTargets(tx, params, {
       brandId,
@@ -185,15 +214,6 @@ export class PostGroupPersistenceService {
       readinessByCredential,
       validations,
     });
-
-    if (params.input.draftPostId) {
-      await retireSourceDraft(
-        tx,
-        params.organizationId,
-        brandId,
-        params.input.draftPostId,
-      );
-    }
 
     return this.contractService.toReleaseGroup(group, targets);
   }
@@ -395,10 +415,30 @@ export class PostGroupPersistenceService {
       where: scopedWhere(organizationId, { idempotencyKey }),
     })) as SchedulerPostGroup | null;
 
-    if (!group) {
-      return undefined;
-    }
+    return group ? this.hydrateReleaseGroup(organizationId, group) : undefined;
+  }
 
+  /** The latest releases whose key starts with `keyPrefix`, newest first. */
+  async listByIdempotencyKeyPrefix(
+    organizationId: string,
+    keyPrefix: string,
+  ): Promise<IReleaseGroup[]> {
+    const groups = (await this.prisma.postGroup.findMany({
+      orderBy: { createdAt: 'desc' },
+      where: scopedWhere(organizationId, {
+        idempotencyKey: { startsWith: keyPrefix },
+      }),
+      take: KEY_PREFIX_RELEASE_LIMIT,
+    })) as SchedulerPostGroup[];
+    return Promise.all(
+      groups.map((group) => this.hydrateReleaseGroup(organizationId, group)),
+    );
+  }
+
+  private async hydrateReleaseGroup(
+    organizationId: string,
+    group: SchedulerPostGroup,
+  ): Promise<IReleaseGroup> {
     const targets = await this.getTargets(
       this.prisma,
       organizationId,
@@ -451,8 +491,10 @@ export class PostGroupPersistenceService {
     const page = query.page ?? 1;
     const limit = query.limit ?? DEFAULT_RELEASE_LIST_PAGE_SIZE;
     // sql-risk-audit: ignore raw-sql-review -- Every read is bound to organizationId and isDeleted = false; the rollup is served by posts_group_target_execution_idx and the statement returns one page of ids, never the release history.
-    const rows = await this.prisma.$queryRaw<ReleaseListPageRow[]>(
-      buildReleaseListPageSql(query, { limit, offset: (page - 1) * limit }),
+    const rows = await runHandledRawSql('brand-filtered', () =>
+      this.prisma.$queryRaw<ReleaseListPageRow[]>(
+        buildReleaseListPageSql(query, { limit, offset: (page - 1) * limit }),
+      ),
     );
     const totalDocs = await this.resolveReleaseListTotal(query, page, rows);
     const pageEntries = rows.map((row) => ({
@@ -496,9 +538,11 @@ export class PostGroupPersistenceService {
       return 0;
     }
     // sql-risk-audit: ignore raw-sql-review -- Same tenant-bound statement as the page query, reduced to a count for out-of-range pages.
-    const [counted] = await this.prisma.$queryRaw<
-      Pick<ReleaseListPageRow, 'totalDocs'>[]
-    >(buildReleaseListCountSql(query));
+    const [counted] = await runHandledRawSql('brand-filtered', () =>
+      this.prisma.$queryRaw<Pick<ReleaseListPageRow, 'totalDocs'>[]>(
+        buildReleaseListCountSql(query),
+      ),
+    );
     return Number(counted?.totalDocs ?? 0);
   }
 
@@ -644,6 +688,8 @@ export class PostGroupPersistenceService {
           `Credential ${target.credentialId} is not connected.`,
         );
       }
+      // Creating, validating and retargeting a release all pass here.
+      assertPlatformAvailable(credential.platform);
     }
 
     return byId;
@@ -801,12 +847,14 @@ export class PostGroupPersistenceService {
 
     let rows: SchedulerPostAnalytics[];
     try {
-      rows = await client.$queryRaw<SchedulerPostAnalytics[]>(Prisma.sql`
+      rows = await runHandledRawSql('checked-records', () =>
+        client.$queryRaw<SchedulerPostAnalytics[]>(Prisma.sql`
         SELECT DISTINCT ON ("postId")
           "brandId",
           "date",
           "engagementRate",
           "id",
+          "impressions",
           "organizationId",
           "platform"::text AS "platform",
           "postId",
@@ -822,7 +870,8 @@ export class PostGroupPersistenceService {
           AND "postId" IN (${Prisma.join(targetIds)})
           AND "platform"::text IN (${Prisma.join(platforms)})
         ORDER BY "postId", "date" DESC, "updatedAt" DESC, "id"
-      `);
+      `),
+      );
     } catch {
       return new Map();
     }

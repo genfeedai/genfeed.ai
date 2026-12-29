@@ -1,3 +1,4 @@
+import type { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import type { MembersService } from '@api/collections/members/services/members.service';
 import { TagsController } from '@api/collections/tags/controllers/tags.controller';
 import type { TagsQueryDto } from '@api/collections/tags/dto/tags-query.dto';
@@ -12,6 +13,7 @@ describe('TagsController', () => {
   let controller: TagsController;
   let tagsService: Record<string, ReturnType<typeof vi.fn>>;
   let membersService: { findOne: ReturnType<typeof vi.fn> };
+  const brandAccess = { assert: vi.fn() };
   const request = { originalUrl: '/tags' } as Request;
 
   const mockLogger = createMockLogger();
@@ -56,6 +58,7 @@ describe('TagsController', () => {
       tagsService as unknown as TagsService,
       mockLogger,
       membersService as unknown as MembersService,
+      brandAccess as unknown as BrandAccessService,
     );
   });
 
@@ -354,7 +357,8 @@ describe('TagsController', () => {
       });
     });
 
-    it('refuses another brand’s tag list to a member', async () => {
+    it('refuses the tag list of a brand the member may not access', async () => {
+      brandAccess.assert.mockRejectedValueOnce(new ForbiddenException());
       await expect(
         controller.findLibrary(request, mockUser, {
           brandId: testId('brand', 2),
