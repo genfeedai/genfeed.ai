@@ -1,466 +1,925 @@
-import type { BrandDataMapper } from '@api/collections/brands/services/brand-data.mapper';
-import { BrandKitAssetsService } from '@api/collections/brands/services/brand-kit-assets.service';
-import { BrandsService } from '@api/collections/brands/services/brands.service';
-import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
-import type { CacheInvalidationService } from '@api/common/services/cache-invalidation.service';
-import { AdminWarmupAccountsService } from '@api/endpoints/admin/warmup-accounts/warmup-accounts.service';
-import { WarmupPreparationService } from '@api/endpoints/admin/warmup-accounts/warmup-preparation.service';
-import type { BrandScraperService } from '@api/services/brand-scraper/brand-scraper.service';
-import type { CacheService } from '@api/services/cache/cache.service';
-import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
+import type { PrepareWarmupAccountDto } from '@api/endpoints/admin/warmup-accounts/dto/prepare-warmup-account.dto';
+import {
+  createPreparationWorld,
+  PREPARATION_CONTEXT,
+  PREPARATION_NOW,
+  STARTER_CANDIDATE,
+  STARTER_KEY,
+} from '@api/endpoints/admin/warmup-accounts/warmup-preparation.testing';
+import type { Row } from '@api/shared/testing/in-memory-tables';
 import type { IWarmupPreparation } from '@genfeedai/contracts/interfaces';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
-import type { Prisma, WarmupAccount } from '@genfeedai/prisma';
-import type { ConfigService } from '@libs/config/config.service';
-import { asPrismaService } from '@libs/prisma/prisma.mock';
-import type { ModuleRef } from '@nestjs/core';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock(
-  '@api/endpoints/admin/warmup-accounts/warmup-workspace',
-  async (importOriginal) => ({
-    ...(await importOriginal<
-      typeof import('@api/endpoints/admin/warmup-accounts/warmup-workspace')
-    >()),
-    lockWarmup: vi.fn(),
-    reconcileWarmupWorkspace: vi.fn().mockResolvedValue({
-      balance: { balance: 500, heldAmount: 0, version: 1 },
-    }),
-    creditWarmupWallet: vi
-      .fn()
-      .mockResolvedValue({ id: 'grant-1', createdAt: new Date('2026-09-08') }),
-  }),
-);
+vi.unmock('@genfeedai/prisma');
 
-function fixture(preparation: IWarmupPreparation = {}) {
-  const account = {
-    id: 'warmup-1',
-    organizationId: 'org-1',
-    brandId: 'brand-1',
-    customerUserId: 'customer-1',
-    operatorUserId: 'operator-1',
-    status: 'PROVISIONED',
-    auditEvents: [],
-    diagnostics: { steps: [], preparation },
-  } as unknown as WarmupAccount;
-  const tx = {
-    warmupAccount: {
-      findFirst: vi.fn().mockResolvedValue(account),
-      findFirstOrThrow: vi.fn().mockResolvedValue(account),
-      update: vi.fn(),
-    },
-    workflowExecution: { findFirst: vi.fn().mockResolvedValue(null) },
-    asset: {
-      findFirst: vi.fn().mockResolvedValue(null),
-      create: vi.fn().mockResolvedValue({ id: 'starter-1' }),
-      update: vi.fn(),
-    },
-    article: { findFirst: vi.fn().mockResolvedValue(null), update: vi.fn() },
-    invitation: { updateMany: vi.fn() },
-    member: { updateMany: vi.fn() },
-  };
-  const transactions = { open: 0 };
-  const prisma = {
-    ...tx,
-    $transaction: vi.fn(
-      async (callback: (client: typeof tx) => Promise<unknown>) => {
-        transactions.open += 1;
-        try {
-          return await callback(tx);
-        } finally {
-          transactions.open -= 1;
-        }
-      },
-    ),
-  };
-  const cache = {
-    withLock: vi.fn((_key: string, operation: () => Promise<unknown>) =>
-      operation(),
-    ),
-  };
-  const brands = {
-    crawlWebsiteBrandKitDraft: vi.fn(),
-    applyBrandKitDraft: vi.fn().mockResolvedValue({
-      status: 'accepted',
-      appliedFields: ['description'],
-    }),
-    findOne: vi.fn().mockResolvedValue({ id: 'brand-1' }),
-  };
-  const assets = new BrandKitAssetsService(
-    asPrismaService(prisma),
-    {} as CacheInvalidationService,
-    {
-      uploadToS3: vi
-        .fn()
-        .mockResolvedValue({ size: 1024, contentType: 'image/png' }),
-    } as unknown as FilesClientService,
-    {} as ConfigService,
-  );
-  const workflows = {
-    enqueueWorkflow: vi.fn().mockResolvedValue({ executionId: 'run-1' }),
-  };
-  const resume = vi.fn();
-  const service = new WarmupPreparationService(
-    asPrismaService(prisma),
-    {
-      get: vi.fn().mockResolvedValue(account),
-    } as unknown as AdminWarmupAccountsService,
-    brands as unknown as BrandsService,
-    workflows as unknown as SystemWorkflowRunnerService,
-    {
-      get: () => ({ continueExistingExecution: resume }),
-    } as unknown as ModuleRef,
-    {} as BrandScraperService,
-    {} as BrandDataMapper,
-    assets,
-    cache as unknown as CacheService,
-  );
-  return {
-    account,
-    tx,
-    prisma,
-    brands,
-    workflows,
-    resume,
-    service,
-    cache,
-    transactions,
-  };
-}
+const SITE = 'https://northstar.example/';
 
-const grant: NonNullable<IWarmupPreparation['grant']> = {
-  amount: 500,
-  actorUserId: 'operator-1',
-  reason: 'Evaluation',
-  grantedAt: '2026-09-08',
-  transactionId: 'grant-1',
+const minutesAgo = (minutes: number) =>
+  new Date(PREPARATION_NOW.getTime() - minutes * 60_000).toISOString();
+
+/** An account whose grant and context are done and whose starter is not. */
+const UNSTARTED: IWarmupPreparation = {
+  articleId: undefined,
+  assetId: undefined,
+  context: PREPARATION_CONTEXT,
 };
 
-describe('warm-up preparation orchestration', () => {
-  beforeEach(() => vi.clearAllMocks());
+const steps = ({ account }: ReturnType<typeof createPreparationWorld>) =>
+  (account.diagnostics as { steps: Row[] }).steps.map(({ message, status }) => [
+    status,
+    message,
+  ]);
 
-  it('rejects content authored through a different operator identity', async () => {
-    const { service, brands } = fixture();
-    await expect(
-      service.prepare('warmup-1', 'other-operator', {
-        action: 'preview-context',
-        sourceUrl: 'https://example.com',
-      }),
-    ).rejects.toThrow('recorded preparation operator');
-    expect(brands.crawlWebsiteBrandKitDraft).not.toHaveBeenCalled();
+describe('WarmupPreparationService', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: PREPARATION_NOW, toFake: ['Date'] });
   });
 
-  it('does not apply context after claim wins the lock', async () => {
-    const { service, brands, tx, account } = fixture();
-    tx.warmupAccount.findFirstOrThrow.mockResolvedValue({
-      ...account,
-      status: 'CLAIMED',
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  describe('who may prepare what', () => {
+    it.each<
+      [
+        string,
+        string,
+        (world: ReturnType<typeof createPreparationWorld>) => void,
+      ]
+    >([
+      ['is deleted', 'not found', ({ account }) => (account.isDeleted = true)],
+      [
+        'is claimed',
+        'no longer in preparation',
+        ({ account }) => (account.status = 'CLAIMED'),
+      ],
+      [
+        'is archived',
+        'no longer in preparation',
+        ({ account }) => (account.status = 'ARCHIVED'),
+      ],
+      [
+        'has no workspace',
+        'missing warm-up workspace',
+        ({ account }) => (account.brandId = null),
+      ],
+    ])('refuses an account that %s', async (_, message, change) => {
+      const world = createPreparationWorld();
+      change(world);
+      const before = structuredClone(world.account);
+
+      await expect(world.prepare({ action: 'repair' })).rejects.toThrow(
+        message,
+      );
+      expect(world.account).toEqual(before);
     });
-    await expect(
-      service.prepare('warmup-1', 'operator-1', {
-        action: 'apply-context',
-        contextDecisions: {
-          fields: {
-            description: {
-              action: 'accept',
-              value: 'Public company description',
-            },
-          },
+
+    it.each<[string, PrepareWarmupAccountDto]>([
+      [
+        'apply-context',
+        {
+          action: 'apply-context',
+          contextDecisions: { fields: { description: { action: 'accept' } } },
         },
-      }),
-    ).rejects.toThrow('no longer in preparation');
-    expect(brands.applyBrandKitDraft).not.toHaveBeenCalled();
+      ],
+      ['fund', { action: 'fund', amount: 500, reason: 'Evaluation' }],
+      ['repair', { action: 'repair' }],
+      ['starter-content', { action: 'starter-content' }],
+    ])('refuses to %s once the account changed hands', async (_, dto) => {
+      for (const change of [{ status: 'CLAIMED' }, { isDeleted: true }]) {
+        const world = createPreparationWorld({
+          articleId: undefined,
+          context: PREPARATION_CONTEXT,
+        });
+        world.meanwhile.push(() => Object.assign(world.account, change));
+        const before = structuredClone(world.account.diagnostics);
+
+        await expect(world.prepare(dto)).rejects.toThrow();
+        expect(world.account.diagnostics).toEqual(before);
+        expect(world.applied).toEqual([]);
+        expect(world.queued).toEqual([]);
+      }
+    });
+
+    it('refuses anyone but the recorded operator', async () => {
+      const world = createPreparationWorld();
+
+      await expect(
+        world.prepare({ action: 'archive' }, 'operator-2'),
+      ).rejects.toThrow('recorded preparation operator');
+      expect(world.account.status).toBe('INVITED');
+    });
+
+    it('writes a failed step down and keeps what was done', async () => {
+      const world = createPreparationWorld();
+      Object.assign(world.account.diagnostics as Row, { source: 'referral' });
+      const before = structuredClone(world.preparation());
+
+      await expect(world.prepare({ action: 'fund' })).rejects.toThrow(
+        'amount and grant reason',
+      );
+
+      const message =
+        'Warm-up fund failed; completed resources were preserved. Inspect the step and retry repair.';
+      expect(world.account).toMatchObject({
+        auditEvents: [
+          {
+            actorUserId: 'operator',
+            message,
+            timestamp: PREPARATION_NOW.toISOString(),
+          },
+        ],
+        diagnostics: { error: message, preparation: before },
+      });
+
+      await world.prepare({ action: 'repair' });
+      expect(world.account.diagnostics).not.toHaveProperty('error');
+      expect(world.account.diagnostics).toHaveProperty('source', 'referral');
+      await expect(world.prepare({ action: 'fund' })).rejects.toThrow();
+      expect(world.account.auditEvents).toHaveLength(3);
+    });
   });
 
-  it('applies reviewed context as the operator so the logo can be imported', async () => {
-    const { service, brands } = fixture({
-      context: { id: 'draft-1' } as IWarmupPreparation['context'],
+  describe('importing context', () => {
+    it('stores a new draft that has to be reviewed again', async () => {
+      const world = createPreparationWorld({ contextReviewedBy: 'operator' });
+
+      await world.prepare({ action: 'preview-context', sourceUrl: SITE });
+
+      expect(world.preparation()).toMatchObject({
+        assetId: 'asset-1',
+        context: {
+          assetCandidates: [STARTER_CANDIDATE],
+          brandId: 'brand-1',
+          organizationId: 'org-1',
+          url: SITE,
+        },
+      });
+      expect(world.preparation()).not.toHaveProperty('contextReviewedAt');
+      expect(world.preparation()).not.toHaveProperty('contextReviewedBy');
+      expect(world.scraped).toEqual([]);
+      expect(steps(world)).toEqual([
+        ['done', 'Imported public brand context for review.'],
+      ]);
     });
-    const decisions = {
+
+    it('uses the website of the account and needs one', async () => {
+      const world = createPreparationWorld();
+      await expect(
+        world.prepare({ action: 'preview-context' }),
+      ).rejects.toThrow('website URL is required');
+
+      world.account.websiteUrl = SITE;
+      await world.prepare({ action: 'preview-context' });
+      expect(world.preparation().context).toMatchObject({ url: SITE });
+    });
+
+    it.each([
+      ['linkedinUrl', 'https://www.linkedin.com/company/northstar'],
+      ['xProfileUrl', 'https://x.com/northstar'],
+    ])('adds a public profile found by its %s', async (field, url) => {
+      const world = createPreparationWorld();
+
+      await world.prepare({
+        action: 'preview-context',
+        publicProfileUrl: url,
+        sourceUrl: SITE,
+      });
+
+      expect(world.scraped).toEqual([
+        expect.objectContaining({ [field]: url, websiteUrl: SITE }),
+      ]);
+      expect(
+        world.preparation().context?.fields.description?.proposedValue,
+      ).toBe('From the public profile');
+      expect(world.preparation().context?.evidence.at(-1)).toMatchObject({
+        url,
+      });
+    });
+
+    it('refuses other profiles, a deleted brand and a failed import', async () => {
+      const world = createPreparationWorld();
+      const preview = (publicProfileUrl?: string) =>
+        world.prepare({
+          action: 'preview-context',
+          publicProfileUrl,
+          sourceUrl: SITE,
+        });
+
+      await expect(preview('https://example.com/me')).rejects.toThrow(
+        'LinkedIn or X profile',
+      );
+      world.world.crawled.diagnostics = [{ severity: 'warning' }];
+      await preview();
+      world.world.crawled.diagnostics = [{ severity: 'error' }];
+      await expect(preview()).rejects.toThrow('import failed');
+      world.brand.organizationId = 'org-2';
+      await expect(preview('https://x.com/northstar')).rejects.toThrow(
+        'Prepared brand is unavailable',
+      );
+      Object.assign(world.brand, { isDeleted: true, organizationId: 'org-1' });
+      await expect(preview('https://x.com/northstar')).rejects.toThrow(
+        'Prepared brand is unavailable',
+      );
+    });
+  });
+
+  describe('applying context', () => {
+    const contextDecisions = {
       fields: { description: { action: 'accept' as const, value: 'About us' } },
     };
-    await service.prepare('warmup-1', 'operator-1', {
-      action: 'apply-context',
-      contextDecisions: decisions,
+    const apply = (world: ReturnType<typeof createPreparationWorld>) =>
+      world.prepare({ action: 'apply-context', contextDecisions });
+
+    it('applies the decisions as the operator and adds up the fields', async () => {
+      const world = createPreparationWorld({
+        appliedContextFields: ['label'],
+        context: PREPARATION_CONTEXT,
+        contextReviewedAt: undefined,
+      });
+
+      await apply(world);
+
+      expect(world.applied).toEqual([
+        ['brand-1', 'org-1', contextDecisions, 'operator'],
+      ]);
+      expect(world.preparation()).toMatchObject({
+        appliedContextFields: ['label', 'description'],
+        contextReviewedAt: PREPARATION_NOW.toISOString(),
+        contextReviewedBy: 'operator',
+        grant: { amount: 500 },
+      });
     });
-    expect(brands.applyBrandKitDraft).toHaveBeenCalledWith(
-      'brand-1',
-      'org-1',
-      decisions,
-      'operator-1',
-    );
+
+    it('needs decisions and an imported draft', async () => {
+      const world = createPreparationWorld({ contextReviewedAt: undefined });
+
+      await expect(world.prepare({ action: 'apply-context' })).rejects.toThrow(
+        'Select the imported context fields',
+      );
+      await expect(apply(world)).rejects.toThrow('Import context before');
+      expect(world.applied).toEqual([]);
+    });
+
+    it.each([
+      { appliedFields: [], status: 'accepted' },
+      { appliedFields: ['description'], status: 'blocked' },
+    ])('is not reviewed after %o', async (result) => {
+      const world = createPreparationWorld({
+        context: PREPARATION_CONTEXT,
+        contextReviewedAt: undefined,
+      });
+      world.world.applyResult = result;
+
+      await expect(apply(world)).rejects.toThrow('No accepted brand context');
+      expect(world.preparation()).not.toHaveProperty('contextReviewedAt');
+    });
   });
 
-  it('requires an explicit reviewed context decision rather than automatic apply', async () => {
-    const { service, brands, tx } = fixture();
-    await expect(
-      service.prepare('warmup-1', 'operator-1', { action: 'apply-context' }),
-    ).rejects.toThrow('Select the imported context fields');
-    expect(brands.applyBrandKitDraft).not.toHaveBeenCalled();
-    expect(tx.warmupAccount.findFirst).toHaveBeenLastCalledWith({
-      where: { id: 'warmup-1', organizationId: 'org-1', isDeleted: false },
-      select: {
-        auditEvents: true,
-        diagnostics: true,
-        organizationId: true,
-        status: true,
-      },
+  describe('funding', () => {
+    const fund = (
+      world: ReturnType<typeof createPreparationWorld>,
+      amount?: number,
+    ) => world.prepare({ action: 'fund', amount, reason: ' Evaluation ' });
+
+    it('grants the handoff credits once', async () => {
+      const world = createPreparationWorld({ grant: undefined });
+      world.grant.isDeleted = true;
+      world.wallet.balance = 0;
+
+      const view = await fund(world, 750);
+      await fund(world, 750);
+
+      const ledger = world.table('creditTransaction').slice(2);
+      expect(ledger).toEqual([
+        expect.objectContaining({
+          amount: 750,
+          description: 'Evaluation',
+          idempotencyKey: 'warmup:warmup-1:grant',
+          organizationId: 'org-1',
+        }),
+      ]);
+      expect(world.wallet.balance).toBe(750);
+      expect(world.preparation().grant).toEqual({
+        actorUserId: 'operator',
+        amount: 750,
+        grantedAt: PREPARATION_NOW.toISOString(),
+        reason: 'Evaluation',
+        transactionId: ledger[0].id,
+      });
+      expect(view.readiness).toMatchObject({
+        availableCredits: 750,
+        ready: true,
+      });
     });
-    expect(tx.warmupAccount.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { id: 'warmup-1', organizationId: 'org-1', isDeleted: false },
-      }),
-    );
+
+    it('refuses another amount, no amount and no reason', async () => {
+      const world = createPreparationWorld();
+
+      await expect(fund(world, 1000)).rejects.toThrow('already configured');
+      await expect(fund(world)).rejects.toThrow('amount and grant reason');
+      await expect(
+        world.prepare({ action: 'fund', amount: 500, reason: '  ' }),
+      ).rejects.toThrow('amount and grant reason');
+      expect(world.wallet.balance).toBe(500);
+    });
   });
 
-  it('rejects replacing an existing promised grant with a different amount', async () => {
-    const { service } = fixture({ grant });
-    await expect(
-      service.prepare('warmup-1', 'operator-1', {
-        action: 'fund',
-        amount: 1000,
-        reason: 'Retry',
-      }),
-    ).rejects.toThrow('already configured');
-  });
+  describe('starting the starter content', () => {
+    const start = (
+      world: ReturnType<typeof createPreparationWorld>,
+      values: Partial<PrepareWarmupAccountDto> = {},
+    ) =>
+      world.prepare({
+        action: 'starter-content',
+        assetCandidateId: 'banner:2',
+        ...values,
+      });
 
-  it('does not generate before context has been reviewed', async () => {
-    const { service, workflows } = fixture({ grant });
-    await expect(
-      service.prepare('warmup-1', 'operator-1', { action: 'starter-content' }),
-    ).rejects.toThrow('Review brand context');
-    expect(workflows.enqueueWorkflow).not.toHaveBeenCalled();
-  });
+    it('saves the image, then queues one private article as the operator', async () => {
+      const world = createPreparationWorld(UNSTARTED);
 
-  it('repairs a stalled starter beside an occupied master banner using the reviewed candidate', async () => {
-    const candidate = {
-      candidateId: 'banner:2',
-      role: 'banner',
-      sourceType: 'website',
-      url: 'https://example.com/card.png',
-      width: 1200,
-      height: 630,
-    } as const;
-    const { service, brands, tx, workflows } = fixture({
-      grant,
-      contextReviewedAt: '2026-09-08',
-      context: {
-        assetCandidates: [candidate],
-      } as IWarmupPreparation['context'],
-      generation: {
-        key: 'warmup:warmup-1:starter-article',
-        status: 'running',
-        assetCandidateId: candidate.candidateId,
-        startedAt: new Date(Date.now() - 180000).toISOString(),
-      },
-    });
-    tx.asset.findFirst.mockImplementation(async ({ where }) =>
-      where.category === 'BANNER' && !where.origin ? { id: 'master' } : null,
-    );
-    await service.prepare('warmup-1', 'operator-1', { action: 'repair' });
+      await start(world, { prompt: 'Write about our launch' });
 
-    expect(brands.findOne).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'brand-1', organizationId: 'org-1' }),
-    );
-    expect(tx.asset.create.mock.calls[0][0].data).toMatchObject({
-      category: 'WARMUP_STARTER',
-      externalId: 'warmup-1',
-      origin: candidate.url,
-      parentBrandId: 'brand-1',
-      parentOrgId: 'org-1',
-      userId: 'operator-1',
-    });
-    expect(
-      tx.warmupAccount.update.mock.calls[0][0].data.diagnostics.preparation
-        .assetId,
-    ).toBe('starter-1');
-    expect(workflows.enqueueWorkflow).toHaveBeenCalledWith(
-      expect.objectContaining({
-        idempotencyKey: 'warmup:warmup-1:starter-article',
-      }),
-      expect.anything(),
-    );
-  });
-
-  it('queues exactly one private article with a durable key and the real operator', async () => {
-    const { service, workflows } = fixture({
-      grant,
-      assetId: 'asset-1',
-      contextReviewedAt: '2026-09-08',
-    });
-    await service.prepare('warmup-1', 'operator-1', {
-      action: 'starter-content',
-    });
-    expect(workflows.enqueueWorkflow).toHaveBeenCalledWith(
-      expect.objectContaining({
-        idempotencyKey: 'warmup:warmup-1:starter-article',
-        organizationId: 'org-1',
-        userId: 'operator-1',
-        inputValues: {
-          brandId: 'brand-1',
-          dto: expect.objectContaining({
-            category: 'linkedin-article',
-            count: 1,
-            generateHeaderImage: false,
-          }),
+      const asset = world.table('asset').at(-1);
+      expect(asset).toMatchObject({
+        category: 'WARMUP_STARTER',
+        externalId: 'warmup-1',
+        origin: STARTER_CANDIDATE.url,
+        parentBrandId: 'brand-1',
+        parentOrgId: 'org-1',
+        parentType: 'BRAND',
+        userId: 'operator',
+      });
+      expect(asset?.cloudObjectKey).toBeTruthy();
+      expect(world.queued).toEqual([
+        {
+          input: {
+            actionType: 'generate_content',
+            canonicalId: 'article.generation',
+            idempotencyKey: STARTER_KEY,
+            inputValues: {
+              brandId: 'brand-1',
+              dto: {
+                category: 'linkedin-article',
+                count: 1,
+                generateHeaderImage: false,
+                prompt: 'Write about our launch',
+              },
+            },
+            metadata: {
+              brandId: 'brand-1',
+              preparedByUserId: 'operator',
+              warmupAccountId: 'warmup-1',
+            },
+            organizationId: 'org-1',
+            source: 'WarmupPreparationService',
+            userId: 'operator',
+          },
+          options: { dispatchClass: SystemWorkflowDispatchClass.INTERACTIVE },
         },
-      }),
-      expect.objectContaining({
-        dispatchClass: SystemWorkflowDispatchClass.INTERACTIVE,
-      }),
-    );
-    expect(workflows.enqueueWorkflow).toHaveBeenCalledTimes(1);
-  });
-
-  it('imports the starter and queues the article with no database transaction open', async () => {
-    const candidate = {
-      candidateId: 'banner:2',
-      role: 'banner',
-      sourceType: 'website',
-      url: 'https://example.com/card.png',
-      width: 1200,
-      height: 630,
-    } as const;
-    const { service, tx, workflows, transactions } = fixture({
-      grant,
-      contextReviewedAt: '2026-09-08',
-      context: {
-        assetCandidates: [candidate],
-      } as IWarmupPreparation['context'],
-    });
-    const openAt: Record<string, number> = {};
-    tx.asset.create.mockImplementation(async () => {
-      openAt.import = transactions.open;
-      return { id: 'starter-1' };
-    });
-    workflows.enqueueWorkflow.mockImplementation(async () => {
-      openAt.enqueue = transactions.open;
-      return { executionId: 'run-1' };
+      ]);
+      expect(world.preparation()).toMatchObject({
+        assetId: asset?.id,
+        generation: {
+          assetCandidateId: 'banner:2',
+          key: STARTER_KEY,
+          prompt: 'Write about our launch',
+          startedAt: PREPARATION_NOW.toISOString(),
+          status: 'running',
+          workflowExecutionId: 'run-1',
+        },
+      });
+      // The upload and the queue must not hold a database transaction open.
+      expect(world.transactions.seen).toEqual([0, 0]);
     });
 
-    await service.prepare('warmup-1', 'operator-1', {
-      action: 'starter-content',
-      assetCandidateId: candidate.candidateId,
+    it('needs no candidate when an asset is attached, and has its own prompt', async () => {
+      const world = createPreparationWorld({ articleId: undefined });
+
+      await start(world, { assetCandidateId: undefined });
+
+      expect(world.table('asset')).toHaveLength(2);
+      expect(world.queued[0].input).toMatchObject({
+        inputValues: {
+          dto: { prompt: expect.stringContaining('unpublished draft') },
+        },
+      });
     });
 
-    expect(openAt).toEqual({ import: 0, enqueue: 0 });
-  });
+    it.each<[string, string, IWarmupPreparation, string | undefined]>([
+      [
+        'context nobody reviewed',
+        'Review brand context',
+        { ...UNSTARTED, contextReviewedAt: undefined },
+        'banner:2',
+      ],
+      [
+        'no grant',
+        'Review brand context',
+        { ...UNSTARTED, grant: undefined },
+        'banner:2',
+      ],
+      ['no image', 'Select a reviewed', UNSTARTED, undefined],
+      ['an unknown image', 'Select a reviewed', UNSTARTED, 'banner:9'],
+    ])('refuses %s', async (_, message, preparation, assetCandidateId) => {
+      const world = createPreparationWorld(preparation);
 
-  it('leaves a dispatch already in flight to finish instead of queueing again', async () => {
-    const { service, workflows, cache } = fixture({
-      grant,
-      assetId: 'asset-1',
-      contextReviewedAt: '2026-09-08',
-      generation: {
-        key: 'starter-key',
-        status: 'running',
-        startedAt: '2020-01-01T00:00:00.000Z',
-      },
+      await expect(start(world, { assetCandidateId })).rejects.toThrow(message);
+      expect(world.queued).toEqual([]);
+      expect(world.preparation()).not.toHaveProperty('generation');
     });
-    cache.withLock.mockResolvedValue(null);
 
-    await service.prepare('warmup-1', 'operator-1', { action: 'repair' });
+    it('queues one article when two requests start at once', async () => {
+      const world = createPreparationWorld(UNSTARTED);
 
-    expect(workflows.enqueueWorkflow).not.toHaveBeenCalled();
-  });
+      const results = await Promise.allSettled([start(world), start(world)]);
 
-  it('rejects a concurrent starter request when a durable operation already exists', async () => {
-    const { service, workflows, tx, account } = fixture({
-      grant,
-      assetId: 'asset-1',
-      contextReviewedAt: '2026-09-08',
-    });
-    tx.warmupAccount.findFirstOrThrow.mockResolvedValue({
-      ...account,
-      diagnostics: {
-        preparation: { generation: { status: 'running', key: 'existing' } },
-      },
-    });
-    await expect(
-      service.prepare('warmup-1', 'operator-1', { action: 'starter-content' }),
-    ).rejects.toThrow('already running');
-    expect(workflows.enqueueWorkflow).not.toHaveBeenCalled();
-  });
-
-  it('refuses foreign or published starter identifiers', async () => {
-    const { service, tx } = fixture();
-    await expect(
-      service.prepare('warmup-1', 'operator-1', {
-        action: 'attach-starters',
-        assetId: 'foreign-asset',
-        articleId: 'foreign-article',
-      }),
-    ).rejects.toThrow('must belong');
-    expect(tx.article.update).not.toHaveBeenCalled();
-  });
-
-  it('does not archive while a starter workflow can still write outputs', async () => {
-    const { service, tx } = fixture({
-      assetId: 'asset-1',
-      generation: {
-        key: 'starter-key',
-        status: 'running',
-        startedAt: new Date().toISOString(),
-      },
-    });
-    await expect(
-      service.prepare('warmup-1', 'operator-1', { action: 'archive' }),
-    ).rejects.toThrow('Wait for generation');
-    expect(tx.invitation.updateMany).not.toHaveBeenCalled();
-  });
-
-  it('preserves an existing queued workflow during repair instead of creating a replacement', async () => {
-    const { service, tx, workflows } = fixture({
-      generation: {
-        key: 'starter-key',
-        status: 'running',
-        startedAt: '2020-01-01T00:00:00.000Z',
-      },
-    });
-    tx.workflowExecution.findFirst.mockResolvedValue({
-      id: 'existing-run',
-      status: 'QUEUED',
-      nodeResults: [],
-    } as never);
-    await service.prepare('warmup-1', 'operator-1', { action: 'repair' });
-    expect(workflows.enqueueWorkflow).not.toHaveBeenCalled();
-    expect(tx.warmupAccount.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          diagnostics: expect.objectContaining({
-            preparation: expect.objectContaining({
-              generation: expect.objectContaining({ key: 'starter-key' }),
-            }),
+      expect(results).toEqual([
+        expect.objectContaining({ status: 'fulfilled' }),
+        expect.objectContaining({
+          reason: expect.objectContaining({
+            message: expect.stringContaining('already running'),
           }),
         }),
-      }),
-    );
+      ]);
+      expect(world.queued).toHaveLength(1);
+    });
+
+    it('does not queue again while an article is running', async () => {
+      const world = createPreparationWorld(UNSTARTED);
+      await start(world);
+      world.addRun({ status: 'RUNNING' });
+
+      await start(world);
+
+      expect(world.queued).toHaveLength(1);
+      expect(steps(world).at(-1)).toEqual([
+        'done',
+        'Warm-up repair completed.',
+      ]);
+    });
+
+    it('says so when another request holds the dispatch', async () => {
+      const world = createPreparationWorld(UNSTARTED);
+      world.held.add('warmup:starter-dispatch:warmup-1');
+
+      await expect(start(world)).rejects.toThrow('Try again in a moment');
+      expect(world.queued).toEqual([]);
+      expect(world.preparation().generation?.status).toBe('running');
+    });
+
+    it('keeps the start for a repair when the image cannot be saved', async () => {
+      const world = createPreparationWorld(UNSTARTED);
+      Object.assign(world.imported, { contentType: 'text/html' });
+
+      await expect(start(world, { prompt: 'Ours' })).rejects.toThrow(
+        'starter import failed',
+      );
+      expect(world.queued).toEqual([]);
+      expect(world.preparation().generation?.prompt).toBe('Ours');
+
+      Object.assign(world.imported, { contentType: 'image/png' });
+      vi.setSystemTime(PREPARATION_NOW.getTime() + 3 * 60_000);
+      await world.prepare({ action: 'repair' });
+      expect(world.queued).toHaveLength(1);
+      expect(world.preparation().assetId).toBeTruthy();
+    });
   });
 
-  it('recovers a pre-queue interruption after the bounded lease instead of leaving it permanently running', async () => {
-    const { service, tx, workflows } = fixture({
-      grant,
-      contextReviewedAt: '2026-09-08',
-      assetId: 'asset-1',
-      generation: {
-        key: 'starter-key',
-        status: 'running',
-        startedAt: '2020-01-01T00:00:00.000Z',
-      },
+  describe('repairing', () => {
+    const generation = (
+      values: Partial<NonNullable<IWarmupPreparation['generation']>> = {},
+    ) => ({
+      key: STARTER_KEY,
+      startedAt: minutesAgo(3),
+      status: 'running' as const,
+      ...values,
     });
-    await service.prepare('warmup-1', 'operator-1', { action: 'repair' });
-    const data = tx.warmupAccount.update.mock.calls[0][0].data as {
-      diagnostics: Prisma.JsonObject;
+
+    it.each([
+      [3, 1],
+      [2, 0],
+    ])(
+      'queues a start lost %i minutes ago %i times',
+      async (minutes, times) => {
+        const world = createPreparationWorld({
+          ...UNSTARTED,
+          generation: generation({
+            assetCandidateId: 'banner:2',
+            key: 'first-key',
+            prompt: 'The first prompt',
+            startedAt: minutesAgo(minutes),
+          }),
+        });
+
+        await world.prepare({ action: 'repair' });
+
+        expect(world.queued).toHaveLength(times);
+        for (const { input } of world.queued)
+          expect(input).toMatchObject({
+            idempotencyKey: 'first-key',
+            inputValues: { dto: { prompt: 'The first prompt' } },
+          });
+        expect(world.preparation().generation).toMatchObject({
+          assetCandidateId: 'banner:2',
+          key: 'first-key',
+          prompt: 'The first prompt',
+          status: 'running',
+        });
+      },
+    );
+
+    it.each<[string, IWarmupPreparation]>([
+      ['Review brand context', { contextReviewedAt: undefined }],
+      ['Review brand context', { grant: undefined }],
+      ['Select the reviewed starter asset', { assetId: undefined }],
+    ])('asks to "%s" before it queues a lost start', async (message, lost) => {
+      const world = createPreparationWorld({
+        generation: generation(),
+        ...lost,
+      });
+
+      await expect(world.prepare({ action: 'repair' })).rejects.toThrow(
+        message,
+      );
+      expect(world.queued).toEqual([]);
+    });
+
+    it('uses an image saved before the interruption', async () => {
+      const world = createPreparationWorld({
+        ...UNSTARTED,
+        generation: generation({ assetCandidateId: 'banner:2' }),
+      });
+      const saved = { ...world.asset };
+      Object.assign(world.asset, {
+        category: 'WARMUP_STARTER',
+        externalId: 'warmup-1',
+        origin: STARTER_CANDIDATE.url,
+      });
+
+      await world.prepare({ action: 'repair' });
+
+      expect(world.preparation().assetId).toBe(saved.id);
+      expect(world.table('asset')).toHaveLength(2);
+    });
+
+    it('leaves a dispatch in flight and a finished starter alone', async () => {
+      const world = createPreparationWorld({ generation: generation() });
+      world.held.add('warmup:starter-dispatch:warmup-1');
+      await world.prepare({ action: 'repair' });
+
+      world.held.clear();
+      Object.assign(world.preparation(), {
+        generation: generation({ status: 'completed' }),
+      });
+      await world.prepare({ action: 'repair' });
+
+      expect(world.queued).toEqual([]);
+    });
+
+    it('takes over the article of a finished run', async () => {
+      const world = createPreparationWorld({
+        articleId: undefined,
+        generation: generation({ error: 'old' }),
+      });
+      Object.assign(world.article, { category: 'post', scope: 'USER' });
+      world.addRun({ status: 'COMPLETED' }, [
+        { nodeId: 'other', output: { articles: [{ id: 'article-2' }] } },
+        {
+          nodeId: 'invalidate-cache',
+          output: { articles: [{ id: 'article-1' }] },
+        },
+      ]);
+
+      const view = await world.prepare({ action: 'repair' });
+
+      expect(world.article).toMatchObject({
+        category: 'linkedin-article',
+        scope: 'ORGANIZATION',
+      });
+      expect(world.preparation()).toMatchObject({
+        articleId: 'article-1',
+        generation: {
+          key: STARTER_KEY,
+          status: 'completed',
+          workflowExecutionId: 'run-1',
+        },
+      });
+      expect(world.preparation().generation).not.toHaveProperty('error');
+      expect(view.readiness?.ready).toBe(true);
+    });
+
+    it.each<[string, unknown]>([
+      ['no output', undefined],
+      ['a list', [{ id: 'article-1' }]],
+      ['no articles', { articles: [] }],
+      ['an article without an id', { articles: [{ id: 1 }] }],
+    ])('refuses a finished run with %s', async (_, output) => {
+      const world = createPreparationWorld({ generation: generation() });
+      world.addRun({ status: 'COMPLETED' }, [
+        { nodeId: 'invalidate-cache', output },
+      ]);
+
+      await expect(world.prepare({ action: 'repair' })).rejects.toThrow(
+        'no article output',
+      );
+    });
+
+    it.each([
+      { brandId: 'brand-2' },
+      { isDeleted: true },
+      { organizationId: 'org-2' },
+      { publishedAt: PREPARATION_NOW },
+      { status: 'PUBLISHED' },
+      { userId: 'customer-1' },
+    ])('refuses the article of a run once it has %o', async (values) => {
+      const world = createPreparationWorld({ generation: generation() });
+      Object.assign(world.article, { scope: 'USER' }, values);
+      world.addRun({ status: 'COMPLETED' }, [
+        {
+          nodeId: 'invalidate-cache',
+          output: { articles: [{ id: 'article-1' }] },
+        },
+      ]);
+
+      await expect(world.prepare({ action: 'repair' })).rejects.toThrow(
+        'no longer a private draft',
+      );
+      expect(world.article.scope).toBe('USER');
+    });
+
+    it.each<[string, Row, string]>([
+      ['its own error', { error: 'Out of credits' }, 'Out of credits'],
+      ['the error of the failed step', {}, 'Model refused'],
+      [
+        'its status',
+        { failedNodeId: null, status: 'CANCELLED' },
+        'Starter article workflow cancelled',
+      ],
+    ])('explains a failed run with %s', async (_, values, reason) => {
+      const world = createPreparationWorld({ generation: generation() });
+      world.addRun({ failedNodeId: 'write', status: 'FAILED', ...values }, [
+        { error: 'Unrelated', nodeId: 'read' },
+        { error: 'Model refused', nodeId: 'write' },
+      ]);
+
+      await world.prepare({ action: 'repair' });
+
+      expect(world.preparation()).toMatchObject({
+        articleId: 'article-1',
+        generation: {
+          error: reason,
+          key: STARTER_KEY,
+          status: 'failed',
+          workflowExecutionId: 'run-1',
+        },
+      });
+      expect(steps(world)).toEqual([
+        ['failed', `Starter article generation failed: ${reason}`],
+        ['done', 'Warm-up repair completed.'],
+      ]);
+      expect(world.queued).toEqual([]);
+
+      await world.prepare({ action: 'repair' });
+      expect(steps(world).map(([status]) => status)).toEqual([
+        'failed',
+        'done',
+        'done',
+      ]);
+    });
+
+    it('resumes a run at its failed step, and only its own', async () => {
+      const world = createPreparationWorld({ generation: generation() });
+      const run = world.addRun({ failedNodeId: 'write', status: 'FAILED' });
+      const resumed = [
+        [
+          'run-1',
+          {
+            data: {},
+            organizationId: 'org-1',
+            platform: 'manual',
+            type: 'resume',
+            userId: 'operator',
+          },
+        ],
+      ];
+
+      await world.prepare({ action: 'repair' });
+      expect(world.resumed).toEqual(resumed);
+
+      run.failedNodeId = null;
+      await world.prepare({ action: 'repair' });
+      run.failedNodeId = 'write';
+      run.status = 'RUNNING';
+      await world.prepare({ action: 'repair' });
+      expect(world.resumed).toEqual(resumed);
+    });
+
+    it('does not resume the run of someone else', async () => {
+      const world = createPreparationWorld({
+        generation: generation({ startedAt: minutesAgo(1) }),
+      });
+      world.addRun({
+        failedNodeId: 'write',
+        status: 'FAILED',
+        userId: 'customer-1',
+      });
+
+      await world.prepare({ action: 'repair' });
+
+      expect(world.resumed).toEqual([]);
+    });
+
+    it.each([
+      { idempotencyKey: 'other' },
+      { isDeleted: true },
+      { organizationId: 'org-2' },
+    ])('does not mistake a run with %o for the starter', async (values) => {
+      const world = createPreparationWorld({
+        generation: generation({ startedAt: minutesAgo(1) }),
+      });
+      world.addRun({ failedNodeId: 'write', status: 'FAILED', ...values });
+
+      await world.prepare({ action: 'repair' });
+
+      expect(world.resumed).toEqual([]);
+      expect(world.preparation().generation?.status).toBe('running');
+    });
+
+    it('restores the promised credits, each time by what was spent', async () => {
+      const world = createPreparationWorld({ preparationCredits: 10 });
+      world.wallet.balance = 460;
+      await world.prepare({ action: 'repair' });
+      await world.prepare({ action: 'repair' });
+      world.wallet.balance = 495;
+      await world.prepare({ action: 'repair' });
+
+      expect(world.wallet.balance).toBe(500);
+      expect(world.preparation().preparationCredits).toBe(55);
+      expect(
+        world
+          .table('creditTransaction')
+          .slice(2)
+          .map(({ amount, idempotencyKey }) => [amount, idempotencyKey]),
+      ).toEqual([
+        [40, 'warmup:warmup-1:preparation:1'],
+        [5, 'warmup:warmup-1:preparation:2'],
+      ]);
+    });
+
+    it.each<[string, IWarmupPreparation, Row]>([
+      ['credits are held', {}, { heldAmount: 5 }],
+      ['nothing was promised', { grant: undefined }, {}],
+      [
+        'the starter is running',
+        { generation: generation({ startedAt: minutesAgo(1) }) },
+        {},
+      ],
+    ])('adds no credits while %s', async (_, preparation, wallet) => {
+      const world = createPreparationWorld(preparation);
+      Object.assign(world.wallet, { balance: 460, ...wallet });
+
+      await world.prepare({ action: 'repair' });
+
+      expect(world.wallet.balance).toBe(460);
+    });
+  });
+
+  describe('attaching starters', () => {
+    const attach = (
+      world: ReturnType<typeof createPreparationWorld>,
+      values: Partial<PrepareWarmupAccountDto> = {},
+    ) =>
+      world.prepare({
+        action: 'attach-starters',
+        articleId: 'article-1',
+        assetId: 'asset-1',
+        ...values,
+      });
+
+    it('shares the draft with the organization', async () => {
+      const world = createPreparationWorld({
+        articleId: undefined,
+        assetId: undefined,
+      });
+      world.article.scope = 'USER';
+      world.customerMember.isActive = true;
+
+      const view = await attach(world);
+
+      // Every step puts the workspace itself right as well.
+      expect(world.customerMember.isActive).toBe(false);
+
+      expect(world.article.scope).toBe('ORGANIZATION');
+      expect(world.preparation()).toMatchObject({
+        articleId: 'article-1',
+        assetId: 'asset-1',
+      });
+      expect(view.readiness?.ready).toBe(true);
+    });
+
+    it('needs both', async () => {
+      const world = createPreparationWorld();
+
+      for (const missing of [{ articleId: undefined }, { assetId: undefined }])
+        await expect(attach(world, missing)).rejects.toThrow('Select both');
+    });
+
+    it.each<['article' | 'asset', Row]>([
+      ['asset', { cloudObjectKey: null }],
+      ['asset', { isDeleted: true }],
+      ['asset', { parentBrandId: 'brand-2' }],
+      ['asset', { parentOrgId: 'org-2' }],
+      ['asset', { userId: 'customer-1' }],
+      ['article', { brandId: 'brand-2' }],
+      ['article', { category: 'post' }],
+      ['article', { isDeleted: true }],
+      ['article', { organizationId: 'org-2' }],
+      ['article', { publishedAt: PREPARATION_NOW }],
+      ['article', { status: 'PUBLISHED' }],
+      ['article', { userId: 'customer-1' }],
+    ])('refuses an %s with %o', async (kind, values) => {
+      const world = createPreparationWorld({
+        articleId: undefined,
+        assetId: undefined,
+      });
+      world.article.scope = 'USER';
+      Object.assign(world[kind], values);
+
+      await expect(attach(world)).rejects.toThrow('must belong');
+      expect(world.article.scope).toBe('USER');
+      expect(world.preparation()).not.toHaveProperty('articleId');
+    });
+  });
+
+  describe('archiving', () => {
+    const addInvitation = (
+      world: ReturnType<typeof createPreparationWorld>,
+      id: string,
+      values: Row = {},
+    ) => {
+      const row: Row = {
+        acceptedAt: null,
+        id,
+        isDeleted: false,
+        organizationId: 'org-1',
+        status: 'delivered',
+        ...values,
+      };
+      world.table('invitation').push(row);
+      return row;
     };
-    expect(workflows.enqueueWorkflow).toHaveBeenCalledWith(
-      expect.objectContaining({ idempotencyKey: 'starter-key' }),
-      expect.objectContaining({
-        dispatchClass: SystemWorkflowDispatchClass.INTERACTIVE,
-      }),
-    );
-    expect(data.diagnostics.preparation).toHaveProperty(
-      'generation.key',
-      'starter-key',
-    );
+
+    it('withdraws the invitation and the access of the operator', async () => {
+      const world = createPreparationWorld();
+      const own = addInvitation(world, 'invite-1');
+      const colleague = addInvitation(world, 'invite-9');
+      const member: Row = { ...world.operatorMember, userId: 'colleague' };
+      world.table('member').push(member);
+
+      await world.prepare({ action: 'archive' });
+
+      expect(world.account.status).toBe('ARCHIVED');
+      expect(own).toMatchObject({
+        revokedAt: PREPARATION_NOW,
+        status: 'revoked',
+      });
+      expect(colleague.status).toBe('delivered');
+      expect(world.operatorMember.isActive).toBe(false);
+      expect(member.isActive).toBe(true);
+      expect(world.other.operatorMember.isActive).toBe(true);
+      expect(world.other.account.status).toBe('INVITED');
+    });
+
+    it.each([
+      { acceptedAt: PREPARATION_NOW },
+      { isDeleted: true },
+      { organizationId: 'org-2' },
+    ])('leaves an invitation with %o as it is', async (values) => {
+      const world = createPreparationWorld();
+      const invitation = addInvitation(world, 'invite-1', values);
+
+      await world.prepare({ action: 'archive' });
+
+      expect(invitation.status).toBe('delivered');
+    });
+
+    it('waits for a starter that can still write', async () => {
+      const world = createPreparationWorld({
+        generation: {
+          key: STARTER_KEY,
+          startedAt: minutesAgo(1),
+          status: 'running',
+        },
+      });
+      const invitation = addInvitation(world, 'invite-1');
+
+      await expect(world.prepare({ action: 'archive' })).rejects.toThrow(
+        'Wait for generation',
+      );
+      expect(invitation.status).toBe('delivered');
+      expect(world.operatorMember.isActive).toBe(true);
+    });
   });
 });
