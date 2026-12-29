@@ -281,6 +281,92 @@ describe('sign in from a computer', () => {
     },
   );
 
+  describe('while the session is being written', () => {
+    const stored = new Map<string, string>();
+    let finishWriting: () => void;
+
+    beforeEach(() => {
+      stored.clear();
+      const written = new Promise<void>((resolve) => {
+        finishWriting = resolve;
+      });
+      // The phone session's two writes are slow, any later write is not.
+      let slowWrites = 2;
+      vi.mocked(SecureStore.setItemAsync).mockImplementation(
+        async (key, value) => {
+          if (slowWrites-- > 0) await written;
+          stored.set(key, value);
+        },
+      );
+      vi.mocked(SecureStore.deleteItemAsync).mockImplementation(async (key) => {
+        stored.delete(key);
+      });
+      mockJsonResponse(
+        {
+          session: {
+            cookieName: 'better-auth.session_token',
+            cookieValue: 'phone',
+          },
+        },
+        '',
+      );
+      mockJsonResponse({ user: { id: 'u1' } }, '');
+    });
+
+    afterEach(() => {
+      vi.mocked(SecureStore.setItemAsync).mockReset();
+      vi.mocked(SecureStore.deleteItemAsync).mockReset();
+    });
+
+    it('removes and ends the session when the person leaves', async () => {
+      const wait = new AbortController();
+      const signIn = mobileAuthService.signInWithComputer(
+        CLAIM,
+        wait.signal,
+        () => true,
+      );
+      await vi.advanceTimersByTimeAsync(0);
+      expect(SecureStore.setItemAsync).toHaveBeenCalledTimes(2);
+      mockJsonResponse({}, '');
+      wait.abort();
+      finishWriting();
+
+      await expect(signIn).resolves.toBeNull();
+      expect([...stored]).toEqual([]);
+      const [url, init] = mockFetch.mock.calls[2];
+      expect(url).toMatch(/\/sign-out$/);
+      expect(init.headers.Cookie).toBe('better-auth.session_token=phone');
+    });
+
+    it('keeps the session of another sign-in that took over', async () => {
+      let isCurrent = true;
+      const signIn = mobileAuthService.signInWithComputer(
+        CLAIM,
+        new AbortController().signal,
+        () => isCurrent,
+      );
+      await vi.advanceTimersByTimeAsync(0);
+      expect(SecureStore.setItemAsync).toHaveBeenCalledTimes(2);
+      isCurrent = false;
+      mockJsonResponse({ user: { id: 'u2' } });
+      const email = mobileAuthService.signInWithEmail({
+        email: 'a@b.co',
+        password: 'pw',
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      mockJsonResponse({}, '');
+      finishWriting();
+
+      await expect(signIn).resolves.toBeNull();
+      await email;
+      const values = [...stored.values()].join();
+      expect(values).toContain('session-123');
+      expect(values).toContain('u2');
+      expect(values).not.toContain('phone');
+      expect(values).not.toContain('u1');
+    });
+  });
+
   it('gives up on a request that never answers', async () => {
     mockFetch.mockImplementation(
       (_url: string, { signal }: RequestInit) =>

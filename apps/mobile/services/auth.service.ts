@@ -37,6 +37,11 @@ interface BetterAuthSessionResponse {
   user?: BetterAuthUserResponse | null;
 }
 
+interface StoredSession {
+  cookieHeader: string;
+  user: MobileAuthUser;
+}
+
 interface IssuedSession {
   cookieName: string;
   cookieValue: string;
@@ -174,10 +179,7 @@ async function authFetch<T>(
 
 export const mobileAuthService = {
   async clearStoredSession(): Promise<void> {
-    await Promise.all([
-      SecureStore.deleteItemAsync(SESSION_COOKIE_KEY),
-      SecureStore.deleteItemAsync(USER_KEY),
-    ]);
+    await inStorageOrder(deleteSession);
   },
 
   async getJwt(cookieHeader: string): Promise<string | null> {
@@ -221,8 +223,12 @@ export const mobileAuthService = {
       data?.session?.activeOrganizationId ?? null,
     );
 
-    if (user && shouldPersist()) {
-      await SecureStore.setItemAsync(USER_KEY, JSON.stringify(user));
+    if (user) {
+      await inStorageOrder(async () => {
+        if (shouldPersist()) {
+          await SecureStore.setItemAsync(USER_KEY, JSON.stringify(user));
+        }
+      });
     }
 
     return user;
@@ -398,6 +404,46 @@ export const mobileAuthService = {
   },
 };
 
+let lastStorageStep: Promise<unknown> = Promise.resolve();
+
+/** One change to the stored session at a time, so the newest one stays. */
+function inStorageOrder<T>(step: () => Promise<T>): Promise<T> {
+  const result = lastStorageStep.then(step);
+  lastStorageStep = result.catch(() => null);
+  return result;
+}
+
+async function deleteSession(): Promise<void> {
+  await Promise.all([
+    SecureStore.deleteItemAsync(SESSION_COOKIE_KEY),
+    SecureStore.deleteItemAsync(USER_KEY),
+  ]);
+}
+
+async function writeSession({
+  cookieHeader,
+  user,
+}: StoredSession): Promise<void> {
+  await Promise.all([
+    SecureStore.setItemAsync(SESSION_COOKIE_KEY, cookieHeader),
+    SecureStore.setItemAsync(USER_KEY, JSON.stringify(user)),
+  ]);
+}
+
+/** Null when the sign-in was abandoned, also while its session was written. */
+function persistSession(
+  session: StoredSession,
+  isCurrent: () => boolean,
+): Promise<StoredSession | null> {
+  return inStorageOrder(async () => {
+    if (!isCurrent()) return null;
+    await writeSession(session);
+    if (isCurrent()) return session;
+    await deleteSession();
+    return null;
+  });
+}
+
 async function collectComputerSession(
   { phoneSecret, requestId }: IPhoneSignInClaim,
   signal: AbortSignal,
@@ -439,12 +485,7 @@ async function storeIssuedSession(
     signal,
   );
   if (!user) throw new Error('Your session expired. Try again.');
-  if (!isCurrent()) return null;
-  await Promise.all([
-    SecureStore.setItemAsync(SESSION_COOKIE_KEY, cookieHeader),
-    SecureStore.setItemAsync(USER_KEY, JSON.stringify(user)),
-  ]);
-  return { cookieHeader, user };
+  return persistSession({ cookieHeader, user }, isCurrent);
 }
 
 async function createSession(path: string, body: Record<string, unknown>) {
@@ -458,10 +499,7 @@ async function createSession(path: string, body: Record<string, unknown>) {
     throw new Error('Sign in did not return a usable Better Auth session.');
   }
 
-  await Promise.all([
-    SecureStore.setItemAsync(SESSION_COOKIE_KEY, cookieHeader),
-    SecureStore.setItemAsync(USER_KEY, JSON.stringify(user)),
-  ]);
-
-  return { cookieHeader, user };
+  const session = { cookieHeader, user };
+  await inStorageOrder(() => writeSession(session));
+  return session;
 }
