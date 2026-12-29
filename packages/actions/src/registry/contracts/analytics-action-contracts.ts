@@ -140,11 +140,14 @@ const AWAITED_COLLECTION = closedObjectSchema(
 );
 const WINDOW = closedObjectSchema(
   {
+    after: closedObjectSchema({ date: STRING_SCHEMA, id: STRING_SCHEMA }, [
+      'date',
+      'id',
+    ]),
     brandId: STRING_SCHEMA,
     isYoutubeExcluded: BOOLEAN_SCHEMA,
     organizationId: STRING_SCHEMA,
     since: STRING_SCHEMA,
-    youtubeSince: STRING_SCHEMA,
   },
   ['organizationId'],
 );
@@ -183,9 +186,10 @@ const CONTRACTS: Readonly<Record<string, ActionContractSchemas>> = {
   },
   'analytics.generic.discover': {
     inputSchema: closedObjectSchema({ window: WINDOW }, ['window']),
-    outputSchema: closedObjectSchema({ items: arraySchema(SYNC_ITEM) }, [
-      'items',
-    ]),
+    outputSchema: closedObjectSchema(
+      { continuations: arraySchema(WINDOW), items: arraySchema(SYNC_ITEM) },
+      ['continuations', 'items'],
+    ),
   },
   'analytics.generic.persist': {
     inputSchema: closedObjectSchema({ item: SYNC_ITEM }, ['item']),
@@ -194,6 +198,7 @@ const CONTRACTS: Readonly<Record<string, ActionContractSchemas>> = {
   'analytics.generic.resolve-window': {
     inputSchema: closedObjectSchema({
       brandId: STRING_SCHEMA,
+      continuation: WINDOW,
       isYoutubeExcluded: BOOLEAN_SCHEMA,
       since: STRING_SCHEMA,
     }),

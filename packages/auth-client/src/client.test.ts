@@ -25,6 +25,7 @@ import {
   getBetterAuthToken,
   getBetterAuthTokenContextKey,
   signOut,
+  TOKEN_REQUEST_TIMEOUT_MS,
 } from './client';
 import { subscribeSignedOut } from './signed-out-sync';
 
@@ -304,6 +305,52 @@ describe('getBetterAuthToken', () => {
     await expect(plain).rejects.toThrow('rate limited');
     await expect(forced).resolves.toBe('new');
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  describe('when a request is never answered', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('asks again and gives every waiting caller the token', async () => {
+      fetchMock
+        .mockReturnValueOnce(new Promise(() => undefined))
+        .mockResolvedValueOnce({ token: 'second-answer' });
+
+      const callers = Promise.all([getBetterAuthToken(), getBetterAuthToken()]);
+      await vi.advanceTimersByTimeAsync(TOKEN_REQUEST_TIMEOUT_MS);
+
+      await expect(callers).resolves.toEqual([
+        'second-answer',
+        'second-answer',
+      ]);
+      expect(fetchMock.mock.calls[0]?.[1].signal.aborted).toBe(true);
+    });
+
+    it('gives up after two attempts, and a later call starts over', async () => {
+      fetchMock.mockReturnValue(new Promise(() => undefined));
+
+      const stalled = expect(getBetterAuthToken()).rejects.toMatchObject({
+        name: 'TokenRequestTimeoutError',
+      });
+      await vi.advanceTimersByTimeAsync(2 * TOKEN_REQUEST_TIMEOUT_MS);
+      await stalled;
+
+      fetchMock.mockReset();
+      fetchMock.mockResolvedValue({ token: 'after-retry' });
+      await expect(getBetterAuthToken()).resolves.toBe('after-retry');
+    });
+
+    it('does not ask again when the server refused', async () => {
+      fetchMock.mockRejectedValue(new Error('refused'));
+
+      await expect(getBetterAuthToken()).rejects.toThrow('refused');
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('does not let one consumer cancellation abort the shared exchange', async () => {

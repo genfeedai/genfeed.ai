@@ -2,6 +2,7 @@ import { once } from 'node:events';
 import { type AddressInfo, connect } from 'node:net';
 import { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
 import { ArticlesOperationsController } from '@api/collections/articles/controllers/operations/articles-operations.controller';
+import { ArticleGenerationActivityService } from '@api/collections/articles/services/article-generation-activity.service';
 import { ArticleGenerationCreditsService } from '@api/collections/articles/services/article-generation-credits.service';
 import { ArticlesService } from '@api/collections/articles/services/articles.service';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
@@ -35,7 +36,11 @@ import { TextTaskModelService } from '@api/services/text-task-model/text-task-mo
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
 import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
-import { CreditTransactionCategory, ModelCategory } from '@genfeedai/contracts';
+import {
+  ActivityKey,
+  CreditTransactionCategory,
+  ModelCategory,
+} from '@genfeedai/contracts';
 import type { CreditDeductionJobData } from '@genfeedai/contracts/queue';
 import { LoggerService } from '@libs/logger/logger.service';
 import type { INestApplication } from '@nestjs/common';
@@ -65,6 +70,9 @@ describe('the charge of an article generation', () => {
   let processor: CreditDeductionProcessor;
   let runs: ArticleRun[];
   let port: number;
+  /** The run's activity entry, and whether it still takes writes. */
+  let entry: Record<string, unknown>;
+  let isActivityBroken: boolean;
 
   beforeEach(async () => {
     // The request limit is an interval; sockets keep their own real timers.
@@ -74,10 +82,13 @@ describe('the charge of an article generation', () => {
     });
     world = createGenerationBillingWorld();
     runs = [];
+    entry = {};
+    isActivityBroken = false;
 
     const module = await Test.createTestingModule({
       controllers: [ArticlesOperationsController],
       providers: [
+        ArticleGenerationActivityService,
         ArticleGenerationCreditsService,
         CreditsGuard,
         TextGenerationCreditsService,
@@ -105,8 +116,12 @@ describe('the charge of an article generation', () => {
         {
           provide: ActivityRecorderService,
           useValue: {
-            record: async () => ({ id: 'activity-1' }),
-            update: async () => ({ id: 'activity-1' }),
+            record: async (input: object) => {
+              if (isActivityBroken) throw new Error('database is away');
+              return Object.assign({ id: 'activity-1' }, input);
+            },
+            update: async (_ref: unknown, input: object) =>
+              Object.assign(entry, input),
           },
         },
         {
@@ -117,7 +132,10 @@ describe('the charge of an article generation', () => {
                 runs.push({
                   finish: () =>
                     resolve({
-                      articles: [{ id: 'article-1', label: 'Article' }],
+                      articles: [
+                        { id: 'article-1', label: 'First' },
+                        { id: 'article-2', label: 'Second' },
+                      ],
                       billedCredits: BILLED,
                     }),
                   stop: (reason) => reject(new Error(reason)),
@@ -205,7 +223,8 @@ describe('the charge of an article generation', () => {
       headers: { 'content-type': 'application/json' },
       method: 'POST',
     });
-  const started = () => vi.waitFor(() => expect(runs).toHaveLength(1));
+  const started = (count = 1) =>
+    vi.waitFor(() => expect(runs).toHaveLength(count));
   /** Lets everything that waits on the finished run go on. */
   const settled = async () => {
     for (let turn = 0; turn < 20; turn += 1)
@@ -247,6 +266,34 @@ describe('the charge of an article generation', () => {
     runs[0].finish();
 
     expect((await response).status).toBe(201);
+    await expectOneCharge();
+  });
+
+  it('is taken once when recording a saved article fails', async () => {
+    const response = generate();
+    await started();
+    isActivityBroken = true;
+    runs[0].finish();
+
+    expect((await response).status).toBe(201);
+    await expectOneCharge();
+    expect(entry).toMatchObject({
+      entityId: 'article-1',
+      key: ActivityKey.ARTICLE_GENERATED,
+    });
+  });
+
+  it('is taken once when a failed run is tried again', async () => {
+    const failed = generate();
+    await started();
+    runs[0].stop('Failed to generate content from AI service');
+    expect((await failed).status).toBe(500);
+
+    const retried = generate();
+    await started(2);
+    runs[1].finish();
+
+    expect((await retried).status).toBe(201);
     await expectOneCharge();
   });
 

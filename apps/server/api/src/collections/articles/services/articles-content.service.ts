@@ -446,6 +446,9 @@ export class ArticlesContentService {
   ): ArticleGenerationDraft[] {
     let generatedArticles: GeneratedArticleData[];
     if (response?.articles && Array.isArray(response.articles)) {
+      if (response.articles.length === 0) {
+        throw new Error('The model returned no articles');
+      }
       generatedArticles = response.articles;
     } else if (response?.slug || response?.title || response?.label) {
       generatedArticles = [response as GeneratedArticleData];

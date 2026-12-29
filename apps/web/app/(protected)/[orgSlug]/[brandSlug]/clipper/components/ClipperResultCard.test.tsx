@@ -389,4 +389,33 @@ describe('ClipperResultCard', () => {
     expect(screen.queryByTestId('video-player')).toBeNull();
     expect(screen.queryByRole('button')).toBeNull();
   });
+
+  it('says the clip was deleted, and offers it again once restored', () => {
+    const clip = makeClip({
+      ingredientId: 'library-clip',
+      libraryLinkStatus: 'linked',
+      status: 'completed',
+      videoUrl: 'https://cdn.example.com/video.mp4',
+    });
+    const card = (fields: Partial<ClipperResult>) => (
+      <ClipperResultCard
+        clip={{ ...clip, ...fields }}
+        clipsService={clipsService as never}
+        projectId="project-1"
+      />
+    );
+    const { rerender } = render(card({ isDeletedFromLibrary: true }));
+
+    expect(screen.getByText('Deleted from the Library')).toBeVisible();
+    expect(screen.queryByText('In Library')).toBeNull();
+    expect(screen.queryByText('Ready')).toBeNull();
+    expect(screen.queryByTestId('video-player')).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+
+    rerender(card({}));
+    expect(screen.queryByText('Deleted from the Library')).toBeNull();
+    expect(screen.getByText('Ready')).toBeVisible();
+    expect(screen.getByTestId('video-player')).toBeVisible();
+    expect(screen.getAllByRole('button').length).toBeGreaterThan(0);
+  });
 });

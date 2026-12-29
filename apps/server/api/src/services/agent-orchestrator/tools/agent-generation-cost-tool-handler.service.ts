@@ -1,4 +1,8 @@
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
+import {
+  hasOnlyNativeSound,
+  NATIVE_SOUND_MESSAGE,
+} from '@api/collections/models/utils/native-sound.util';
 import { VoiceGenerationService } from '@api/collections/voices/services/voice-generation.service';
 import { resolveVideoQuoteResolution } from '@api/helpers/utils/credits/video-quote-selectors.util';
 import { interactiveUserId } from '@api/services/agent-orchestrator/tools/agent-media-model.util';
@@ -126,6 +130,19 @@ export class AgentGenerationCostToolHandler {
     }
 
     const concreteModelKey = pickedModelKey ?? modelKey.value;
+    if (
+      type === 'video' &&
+      params.isAudioEnabled === false &&
+      concreteModelKey &&
+      hasOnlyNativeSound(concreteModelKey)
+    )
+      return this.result(balance, {
+        credits: null,
+        status: 'unavailable',
+        unavailableDetail: NATIVE_SOUND_MESSAGE,
+        unavailableReason:
+          AgentGenerationQuoteUnavailableReason.MISSING_SETTING,
+      });
     // The composer defaults for omitted inputs; dimensions come from the same
     // function Studio submits with, so megapixel tariffs quote identically.
     const resolvedAspectRatio =

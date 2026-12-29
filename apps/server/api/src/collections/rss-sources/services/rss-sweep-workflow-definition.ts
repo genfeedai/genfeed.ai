@@ -33,6 +33,13 @@ export function buildRssSweepWorkflowDefinition(): SystemWorkflowGraphDefinition
           target: 'process-sources',
           targetHandle: 'items',
         },
+        {
+          id: 'discover-next-page',
+          source: 'discover-sources',
+          sourceHandle: 'continuations',
+          target: 'sweep-next-page',
+          targetHandle: 'items',
+        },
       ],
       inputVariables: [
         {
@@ -56,14 +63,19 @@ export function buildRssSweepWorkflowDefinition(): SystemWorkflowGraphDefinition
           maxConcurrency: 3,
           mode: 'await',
         }),
+        actionNode('workflow.for-each', 'sweep-next-page', 360, [], {
+          childWorkflowId: RSS_SWEEP_WORKFLOW_IDS.SWEEP,
+          itemInputKey: 'request',
+          mode: 'scheduled',
+        }),
       ],
     },
     description:
-      'Discovers enabled RSS sources and processes each through a child workflow.',
+      'Discovers a page of enabled RSS sources, processes each through a child workflow, and queues the next page.',
     label: 'RSS Source Sweep',
     resultNodeId: 'process-sources',
     retention: SystemWorkflowRetention.BACKGROUND,
-    version: 1,
+    version: 2,
   };
 }
 

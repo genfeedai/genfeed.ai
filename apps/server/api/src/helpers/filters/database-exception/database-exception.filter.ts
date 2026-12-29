@@ -1,4 +1,5 @@
 import { AllExceptionFilter } from '@api/helpers/filters/all-exception/all-exception.filter';
+import { isTransientDatabaseFailure } from '@api/shared/utils/transient-database-failure.util';
 import { redactSensitiveString } from '@genfeedai/helpers/security/redact-sensitive-value.helper';
 import { recordWideEventError } from '@libs/logger/wide-event/wide-event.context';
 import { type ArgumentsHost, Catch, HttpStatus } from '@nestjs/common';
@@ -56,9 +57,12 @@ export class DatabaseExceptionFilter extends AllExceptionFilter {
   }
 
   private isPrismaError(exception: DatabaseException): boolean {
+    // The driver adapter raises its own error for a write conflict or a dropped
+    // connection outside a Prisma call, such as while committing.
     return (
       typeof exception.name === 'string' &&
-      exception.name.startsWith('PrismaClient')
+      (exception.name.startsWith('PrismaClient') ||
+        exception.name === 'DriverAdapterError')
     );
   }
 
@@ -86,7 +90,8 @@ export class DatabaseExceptionFilter extends AllExceptionFilter {
           status: HttpStatus.NOT_FOUND,
           title: 'Record Not Found',
         };
-      default:
+      default: {
+        const isTransient = isTransientDatabaseFailure(exception);
         return {
           // Never expose raw Prisma/DB error messages in production — they can contain
           // schema details, table names, and constraint names.
@@ -95,13 +100,18 @@ export class DatabaseExceptionFilter extends AllExceptionFilter {
             : typeof exception.message === 'string'
               ? exception.message
               : 'Database operation failed',
-          status: HttpStatus.BAD_REQUEST,
+          // The caller did nothing wrong. A conflict or a lost connection passes
+          // on its own; anything else is a fault in our query or schema.
+          status: isTransient
+            ? HttpStatus.SERVICE_UNAVAILABLE
+            : HttpStatus.INTERNAL_SERVER_ERROR,
           title: this.isProduction
             ? 'Database Error'
             : typeof exception.name === 'string'
               ? exception.name
               : 'Database Error',
         };
+      }
     }
   }
 }

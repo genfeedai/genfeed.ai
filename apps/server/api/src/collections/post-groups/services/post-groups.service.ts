@@ -20,6 +20,7 @@ import { PostGroupReadinessService } from '@api/collections/post-groups/services
 import {
   bindPostToRelease,
   buildReleaseMedia,
+  ensureInstagramPlacement,
   findBoundGroupId,
   ReleaseBindingLostError,
 } from '@api/collections/post-groups/services/post-group-release-binding.util';
@@ -33,6 +34,7 @@ import {
 } from '@api/collections/post-groups/services/post-group-release-transition.util';
 import {
   assertFailedRescheduleSafe,
+  assertNoOpenApproval,
   assertNotAwaitingReview,
   isFailedReschedule,
 } from '@api/collections/post-groups/services/post-group-schedule-lock.util';
@@ -328,6 +330,7 @@ export class PostGroupsService {
         'Schedule the thread root. Replies cannot be scheduled as their own release.',
       );
     }
+    await ensureInstagramPlacement(this.prisma, organizationId, post);
     if (post.groupId) {
       const existing = await this.prisma.postGroup.findFirst({
         where: scopedWhere(organizationId, { id: post.groupId }),
@@ -631,7 +634,8 @@ export class PostGroupsService {
   /**
    * Puts paused targets back on their schedule and approves them. With a
    * `targetId` only that target is resumed and approved: a member who reviewed
-   * one post must not approve a held sibling they never saw.
+   * one post must not approve a held sibling they never saw. Without one, a
+   * post with an open approval refuses the resume.
    */
   async resume(
     organizationId: string,
@@ -885,6 +889,9 @@ export class PostGroupsService {
         if (!targets.some((target) => target.id === targetId)) {
           throw new NotFoundException('Post', targetId);
         }
+      }
+      if (nextState === TargetExecutionState.SCHEDULED && !targetIds) {
+        await assertNoOpenApproval(tx, organizationId, targets);
       }
       for (const target of targets) {
         if (targetIds && !targetIds.includes(target.id)) {

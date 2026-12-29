@@ -1,6 +1,13 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
+import { Alert } from 'react-native';
 import { beforeEach, expect, it, vi } from 'vitest';
 import Agent from '@/app/(protected)/(tabs)/agent';
 import Welcome from '@/app/(protected)/welcome';
@@ -26,6 +33,14 @@ const workspace = {
     creditsBalance: 12,
   },
 };
+const answerConsent = (answer: 'Allow' | 'Cancel') => {
+  const button = vi
+    .mocked(Alert.alert)
+    .mock.calls.at(-1)?.[2]
+    ?.find(({ text }) => text === answer);
+  expect(button).toBeDefined();
+  act(() => button?.onPress?.());
+};
 beforeEach(() => {
   Object.assign(Constants.expoConfig?.extra ?? {}, { guestTrialEnabled: true });
   vi.clearAllMocks();
@@ -49,6 +64,13 @@ it('makes one free image from a suggestion with no paid request', async () => {
   fireEvent.click(screen.getByText('Product ad'));
   expect(tryImage).not.toHaveBeenCalled();
   fireEvent.click(screen.getByLabelText('Generate free image'));
+  answerConsent('Cancel');
+  expect(screen.queryByText('Making your image…')).toBeNull();
+  expect(screen.getByLabelText('Prompt').getAttribute('value')).toBe(
+    'Make a product ad photo for ',
+  );
+  fireEvent.click(screen.getByLabelText('Generate free image'));
+  answerConsent('Allow');
   expect(await screen.findByLabelText('Your free image')).toBeTruthy();
   expect(tryImage).toHaveBeenCalledWith('Make a product ad photo for');
   expect(screen.queryByLabelText('Generate free image')).toBeNull();
@@ -74,6 +96,7 @@ it('requires login after a redeemed trial and keeps the prompt', async () => {
   );
   fireEvent.click(screen.getByText('Banner'));
   fireEvent.click(screen.getByLabelText('Generate free image'));
+  answerConsent('Allow');
   fireEvent.click(await screen.findByLabelText('Sign in to send'));
   expect(push).toHaveBeenCalledWith('/login');
   expect(tryImage).toHaveBeenCalledTimes(1);
@@ -131,6 +154,7 @@ it('prefills the native brand form and requires a separate action to generate', 
     target: { value: 'example.com' },
   });
   fireEvent.click(screen.getByText('Scan website'));
+  answerConsent('Allow');
   expect(await screen.findByDisplayValue('Design tools')).toBeTruthy();
   expect(apiRequest).toHaveBeenLastCalledWith(
     'session',

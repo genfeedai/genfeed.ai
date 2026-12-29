@@ -1,265 +1,242 @@
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
-const mockAccess = vi.fn();
-const mockCopyFile = vi.fn();
-const mockLstat = vi.fn();
-const mockMkdir = vi.fn();
-const mockReaddir = vi.fn();
-const mockStat = vi.fn();
-const mockUnlink = vi.fn();
-const mockWriteFile = vi.fn();
-
-vi.mock('node:fs', () => ({
-  existsSync: vi.fn(() => true),
-  mkdirSync: vi.fn(),
-}));
-
-vi.mock('node:fs/promises', () => ({
-  access: (...args: unknown[]) => mockAccess(...args),
-  copyFile: (...args: unknown[]) => mockCopyFile(...args),
-  lstat: (...args: unknown[]) => mockLstat(...args),
-  mkdir: (...args: unknown[]) => mockMkdir(...args),
-  readdir: (...args: unknown[]) => mockReaddir(...args),
-  stat: (...args: unknown[]) => mockStat(...args),
-  unlink: (...args: unknown[]) => mockUnlink(...args),
-  writeFile: (...args: unknown[]) => mockWriteFile(...args),
-}));
-
 import { LocalStorageProvider } from './local-storage.provider';
 
-const BASE_DIR = '/srv/genfeed/files';
-
 /**
- * Electron's `userData` on macOS — spaces and all. On desktop the storage root
- * sits on the user's real disk, one level under the app's data directory, so
- * `..` walks straight into the PGlite database and then the home folder.
+ * The storage root sits inside the app's data directory, as on desktop: `..`
+ * walks straight into the database folder and then the user's own files.
  */
-const USER_DATA_DIR = '/Users/example/Library/Application Support/Genfeed';
-const USER_DATA_BASE_DIR = `${USER_DATA_DIR}/files`;
+let dataDir: string;
+let baseDir: string;
+let workDir: string;
+let provider: LocalStorageProvider;
 
-const enoent = Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
+/** Every file below the test's disk, with its content. */
+async function readDisk(): Promise<Record<string, string>> {
+  const root = path.dirname(dataDir);
+  const entries = await readdir(root, { recursive: true, withFileTypes: true });
+  const files = entries
+    .filter((entry) => entry.isFile())
+    .map((entry) => path.join(entry.parentPath, entry.name))
+    .sort();
+  return Object.fromEntries(
+    await Promise.all(
+      files.map(async (file) => [
+        path.relative(root, file),
+        await readFile(file, 'utf8'),
+      ]),
+    ),
+  );
+}
 
-/** No entry exists, which is the normal state for an upload target. */
-const mockMissingEntries = () => {
-  mockLstat.mockRejectedValue(enoent);
-};
-
-/** Every walked segment is a symlink, standing in for a planted link. */
-const mockSymlinkedEntries = () => {
-  mockLstat.mockResolvedValue({ isSymbolicLink: () => true });
-};
-
-/**
- * Each of these escapes the storage root once `path.join` is done with it —
- * either by walking up with `../` or, for the absolute forms, by replacing the
- * root outright under `path.resolve`.
- */
-const ESCAPING_PATHS = [
-  '../escaped.txt',
-  '../../etc/passwd',
-  'nested/../../escaped.txt',
-  '..',
-  '/etc/passwd',
-  '/srv/genfeed/files-sibling/escaped.txt',
-];
-
-describe('LocalStorageProvider path containment', () => {
-  let provider: LocalStorageProvider;
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockReaddir.mockResolvedValue([]);
-    mockMissingEntries();
-    provider = new LocalStorageProvider(BASE_DIR);
-  });
-
-  describe('upload', () => {
-    it.each(ESCAPING_PATHS)('rejects %s', async (filePath) => {
-      await expect(
-        provider.upload(Buffer.from('payload'), filePath),
-      ).rejects.toThrow(/must stay within/);
-
-      expect(mockWriteFile).not.toHaveBeenCalled();
-      expect(mockMkdir).not.toHaveBeenCalled();
-    });
-
-    it('writes inside the storage root for an ordinary path', async () => {
-      await provider.upload(Buffer.from('payload'), 'nested/ok.txt');
-
-      expect(mockWriteFile).toHaveBeenCalledWith(
-        `${BASE_DIR}/nested/ok.txt`,
-        expect.any(Buffer),
-      );
-    });
-  });
-
-  describe('uploadFromFile', () => {
-    it.each(ESCAPING_PATHS)('rejects %s', async (filePath) => {
-      await expect(
-        provider.uploadFromFile(filePath, '/tmp/source.txt', '/tmp'),
-      ).rejects.toThrow(/must stay within/);
-
-      expect(mockCopyFile).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('download', () => {
-    it.each(ESCAPING_PATHS)('rejects %s', async (filePath) => {
-      await expect(
-        provider.download(filePath, '/tmp/destination.txt', '/tmp'),
-      ).rejects.toThrow(/must stay within/);
-
-      expect(mockCopyFile).not.toHaveBeenCalled();
-    });
-
-    it.each(ESCAPING_PATHS)('rejects destination %s', async (localPath) => {
-      await expect(
-        provider.download('nested/ok.txt', localPath, '/tmp'),
-      ).rejects.toThrow(/must stay within/);
-
-      expect(mockCopyFile).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('delete', () => {
-    it.each(ESCAPING_PATHS)('rejects %s', async (filePath) => {
-      await expect(provider.delete(filePath)).rejects.toThrow(
-        /must stay within/,
-      );
-
-      expect(mockUnlink).not.toHaveBeenCalled();
-    });
-
-    it('unlinks inside the storage root for an ordinary path', async () => {
-      await provider.delete('nested/ok.txt');
-
-      expect(mockUnlink).toHaveBeenCalledWith(`${BASE_DIR}/nested/ok.txt`);
-    });
-  });
-
-  describe('list', () => {
-    it.each(ESCAPING_PATHS)('rejects %s', async (prefix) => {
-      await expect(provider.list(prefix)).rejects.toThrow(/must stay within/);
-
-      expect(mockReaddir).not.toHaveBeenCalled();
-    });
-
-    it('reads the resolved directory for an ordinary prefix', async () => {
-      await provider.list('images');
-
-      expect(mockReaddir).toHaveBeenCalledWith(`${BASE_DIR}/images`, {
-        withFileTypes: true,
-      });
-    });
-  });
-
-  describe('listObjects', () => {
-    it.each(ESCAPING_PATHS)('rejects %s', async (prefix) => {
-      await expect(provider.listObjects(prefix)).rejects.toThrow(
-        /must stay within/,
-      );
-
-      expect(mockReaddir).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('exists', () => {
-    it.each(ESCAPING_PATHS)(
-      'rejects %s rather than probing it',
-      async (filePath) => {
-        await expect(provider.exists(filePath)).rejects.toThrow(
-          /must stay within/,
-        );
-
-        expect(mockAccess).not.toHaveBeenCalled();
-      },
-    );
-  });
-
-  it('rejects a non-string path', async () => {
-    await expect(
-      provider.upload(Buffer.from('payload'), null as unknown as string),
-    ).rejects.toThrow(/must be a string/);
-
-    expect(mockWriteFile).not.toHaveBeenCalled();
-  });
+beforeEach(async () => {
+  const root = await realpath(await mkdtemp(path.join(tmpdir(), 'storage-')));
+  dataDir = path.join(root, 'Application Support');
+  baseDir = path.join(dataDir, 'files');
+  workDir = path.join(root, 'work');
+  for (const dir of [
+    path.join(baseDir, 'images/nested'),
+    path.join(dataDir, 'files-sibling'),
+    path.join(dataDir, 'pglite-db'),
+    workDir,
+  ]) {
+    await mkdir(dir, { recursive: true });
+  }
+  await writeFile(path.join(baseDir, 'images/photo.png'), 'photo');
+  await writeFile(path.join(baseDir, 'images/clip.mp4'), 'clip!!');
+  await writeFile(path.join(baseDir, 'images/nested/deep.png'), 'deep');
+  await writeFile(path.join(dataDir, 'files-sibling/secret.txt'), 'sibling');
+  await writeFile(path.join(dataDir, 'pglite-db/postgres'), 'database');
+  await writeFile(path.join(workDir, 'source.txt'), 'source');
+  provider = new LocalStorageProvider(baseDir);
 });
 
-describe('LocalStorageProvider rooted at the desktop userData directory', () => {
-  let provider: LocalStorageProvider;
+afterEach(async () => {
+  vi.unstubAllEnvs();
+  await rm(path.dirname(dataDir), { force: true, recursive: true });
+});
 
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.unstubAllEnvs();
-    mockReaddir.mockResolvedValue([]);
-    mockMissingEntries();
-    provider = new LocalStorageProvider(USER_DATA_BASE_DIR);
+describe('LocalStorageProvider', () => {
+  it('stores an upload and says where it is', async () => {
+    await expect(
+      provider.upload(Buffer.from('payload'), 'new/folder/ok.txt'),
+    ).resolves.toBe('new/folder/ok.txt');
+
+    expect(
+      await readFile(path.join(baseDir, 'new/folder/ok.txt'), 'utf8'),
+    ).toBe('payload');
+    expect(await provider.exists('new/folder/ok.txt')).toBe(true);
   });
 
-  afterEach(() => {
-    vi.unstubAllEnvs();
+  it('copies a file in from the work folder and out again', async () => {
+    const source = path.join(workDir, 'source.txt');
+    const copy = path.join(workDir, 'out/copy.txt');
+
+    await provider.uploadFromFile('copied/in.txt', source, workDir);
+    await provider.download('copied/in.txt', copy, workDir);
+
+    expect(await readFile(copy, 'utf8')).toBe('source');
   });
 
-  it('resolves the userData root from the desktop data directory', async () => {
-    vi.stubEnv('GENFEED_DESKTOP_DATA_DIR', USER_DATA_DIR);
+  it('deletes one file, and does not mind one that is gone', async () => {
+    await provider.delete('images/photo.png');
+    await expect(provider.delete('images/photo.png')).resolves.toBeUndefined();
+
+    expect(await provider.exists('images/photo.png')).toBe(false);
+    expect(await provider.exists('images/clip.mp4')).toBe(true);
+  });
+
+  it('lists the files of one folder, by type and by page', async () => {
+    const paths = async (...args: Parameters<typeof provider.list>) =>
+      (await provider.list(...args)).map((file) => file.path);
+
+    expect((await paths('images')).sort()).toEqual([
+      'images/clip.mp4',
+      'images/photo.png',
+    ]);
+    expect(await provider.list('images', { type: 'image' })).toEqual([
+      {
+        modifiedAt: expect.any(Date),
+        name: 'photo.png',
+        path: 'images/photo.png',
+        size: 5,
+        type: 'image',
+        url: '/local/images/photo.png',
+      },
+    ]);
+    const pages = [
+      ...(await paths('images', { limit: 1 })),
+      ...(await paths('images', { limit: 1, offset: 1 })),
+    ];
+    expect(pages.sort()).toEqual(['images/clip.mp4', 'images/photo.png']);
+    expect(await paths('missing')).toEqual([]);
+  });
+
+  it('lists every object below a prefix', async () => {
+    const objects = await provider.listObjects('images');
+
+    expect(objects.map(({ key, size }) => [key, size] as const).sort()).toEqual(
+      [
+        ['images/clip.mp4', 6],
+        ['images/nested/deep.png', 4],
+        ['images/photo.png', 5],
+      ],
+    );
+    expect(await provider.listObjects('missing')).toEqual([]);
+  });
+
+  it('keeps files under the desktop data directory by default', async () => {
+    vi.stubEnv('GENFEED_DESKTOP_DATA_DIR', dataDir);
     vi.stubEnv('NEXT_PUBLIC_DESKTOP_SHELL', '1');
     vi.stubEnv('GENFEED_CLOUD', '');
     vi.stubEnv('GENFEED_STORAGE_PATH', '');
 
     await new LocalStorageProvider().upload(
       Buffer.from('payload'),
-      'ingredients/images/photo.png',
+      'photo.png',
     );
 
-    expect(mockWriteFile).toHaveBeenCalledWith(
-      `${USER_DATA_BASE_DIR}/ingredients/images/photo.png`,
-      expect.any(Buffer),
+    expect(await readFile(path.join(baseDir, 'photo.png'), 'utf8')).toBe(
+      'payload',
     );
   });
+});
 
-  it('writes inside the userData root for an ordinary path', async () => {
-    await provider.upload(Buffer.from('payload'), 'ingredients/photo.png');
+describe('LocalStorageProvider path containment', () => {
+  const absolute = (name: string) => () => path.join(dataDir, name);
 
-    expect(mockWriteFile).toHaveBeenCalledWith(
-      `${USER_DATA_BASE_DIR}/ingredients/photo.png`,
-      expect.any(Buffer),
-    );
-  });
+  /** Each of these leaves the storage root; all but two name a real file. */
+  const ESCAPING_PATHS: [string, () => string][] = [
+    ['the database', () => '../pglite-db/postgres'],
+    ['a sibling with the same prefix', () => '../files-sibling/secret.txt'],
+    ['a detour through a folder', () => 'images/../../pglite-db/postgres'],
+    ['the parent folder', () => '..'],
+    ['an absolute sibling path', absolute('files-sibling/secret.txt')],
+    ['an absolute system path', () => '/etc/passwd'],
+  ];
 
-  it.each([
-    // The PGlite database lives beside the storage root.
-    '../pglite-db/postgres',
-    // Two levels up is the user's Application Support directory.
-    '../../Preferences/com.apple.finder.plist',
-    'ingredients/../../../.ssh/id_rsa',
-    '/etc/passwd',
-    `${USER_DATA_DIR}/files-sibling/escaped.png`,
-  ])('rejects %s rather than touching the real disk', async (filePath) => {
-    await expect(
-      provider.upload(Buffer.from('payload'), filePath),
-    ).rejects.toThrow(/must stay within/);
-    await expect(provider.delete(filePath)).rejects.toThrow(/must stay within/);
-    await expect(provider.exists(filePath)).rejects.toThrow(/must stay within/);
+  it.each(ESCAPING_PATHS)(
+    'refuses %s and leaves the disk alone',
+    async (_, target) => {
+      const before = await readDisk();
+      const escaping = target();
+      const source = path.join(workDir, 'source.txt');
+      const outside = /must stay within/;
 
-    expect(mockWriteFile).not.toHaveBeenCalled();
-    expect(mockUnlink).not.toHaveBeenCalled();
-    expect(mockAccess).not.toHaveBeenCalled();
-  });
+      await expect(
+        provider.upload(Buffer.from('payload'), escaping),
+      ).rejects.toThrow(outside);
+      await expect(
+        provider.uploadFromFile(escaping, source, workDir),
+      ).rejects.toThrow(outside);
+      await expect(
+        provider.download(escaping, path.join(workDir, 'out.txt'), workDir),
+      ).rejects.toThrow(outside);
+      await expect(provider.delete(escaping)).rejects.toThrow(outside);
+      await expect(provider.list(escaping)).rejects.toThrow(outside);
+      await expect(provider.listObjects(escaping)).rejects.toThrow(outside);
+      await expect(provider.exists(escaping)).rejects.toThrow(outside);
 
-  it.each(['linked.png', 'linked-dir/photo.png'])(
-    'rejects %s once a symlink is planted under the root',
+      expect(await readDisk()).toEqual(before);
+    },
+  );
+
+  it.each(ESCAPING_PATHS)(
+    'copies nothing between storage and %s',
+    async (_, target) => {
+      const before = await readDisk();
+      // The work folder is the limit here, so aim out of that one.
+      const escaping = path.resolve(baseDir, target());
+
+      await expect(
+        provider.download('images/photo.png', escaping, workDir),
+      ).rejects.toThrow(/must stay within/);
+      await expect(
+        provider.uploadFromFile('stolen.txt', escaping, workDir),
+      ).rejects.toThrow(/must stay within/);
+
+      expect(await readDisk()).toEqual(before);
+    },
+  );
+
+  it.each(['linked.txt', 'linked-dir/postgres'])(
+    'does not follow the symbolic link in %s',
     async (filePath) => {
-      mockSymlinkedEntries();
+      const database = path.join(dataDir, 'pglite-db');
+      await symlink(
+        path.join(database, 'postgres'),
+        path.join(baseDir, 'linked.txt'),
+      );
+      await symlink(database, path.join(baseDir, 'linked-dir'));
+      const before = await readDisk();
+      const linked = /must not traverse a symbolic link/;
 
       await expect(
         provider.upload(Buffer.from('payload'), filePath),
-      ).rejects.toThrow(/must not traverse a symbolic link/);
+      ).rejects.toThrow(linked);
       await expect(
-        provider.download(filePath, '/tmp/out.png', '/tmp'),
-      ).rejects.toThrow(/must not traverse a symbolic link/);
+        provider.download(filePath, path.join(workDir, 'out.txt'), workDir),
+      ).rejects.toThrow(linked);
+      await expect(provider.delete(filePath)).rejects.toThrow(linked);
 
-      expect(mockWriteFile).not.toHaveBeenCalled();
-      expect(mockCopyFile).not.toHaveBeenCalled();
+      expect(await readDisk()).toEqual(before);
     },
   );
+
+  it('refuses a path that is not text', async () => {
+    await expect(
+      provider.upload(Buffer.from('payload'), null as unknown as string),
+    ).rejects.toThrow(/must be a string/);
+  });
 });

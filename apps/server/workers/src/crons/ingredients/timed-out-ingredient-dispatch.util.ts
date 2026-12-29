@@ -1,8 +1,12 @@
+import { buildImageGenerationJobId } from '@api/collections/images/services/image-generation-job.util';
+import { IngredientCategory } from '@genfeedai/contracts';
+import type { ImageGenerationJobData } from '@genfeedai/contracts/queue';
 import type {
   MediaGenerationDispatch,
   WorkflowNodeContinuation,
 } from '@genfeedai/prisma';
 import type { PrismaService } from '@libs/prisma/prisma.service';
+import type { Queue } from 'bullmq';
 
 /** What the alert needs to tell a lost webhook from a stall or a crash. */
 export interface TimedOutIngredientDoc {
@@ -27,6 +31,8 @@ export interface TimedOutIngredientDoc {
  *   running there, so it must not be sent again.
  * - `failed`: the request was recorded as failed and no job was accepted.
  * - `queued`: the output was admitted and no provider request began.
+ * - `picked-up`: as `queued`, and a worker took the job, so it stalled in the
+ *   worker and not in the queue.
  * - `claimed`: the request was claimed but stopped before this output was
  *   admitted.
  * - `unrecorded`: no durable state says how far it got.
@@ -36,6 +42,7 @@ type IngredientDispatchState =
   | 'claimed'
   | 'failed'
   | 'outcome-unknown'
+  | 'picked-up'
   | 'queued'
   | 'unrecorded';
 
@@ -49,9 +56,11 @@ type IngredientDispatchPrisma = Pick<
   'mediaGenerationDispatch' | 'workflowNodeContinuation'
 >;
 
+type ImageJobs = Pick<Queue<ImageGenerationJobData>, 'getJob'>;
+
 type DispatchClaim = Pick<
   MediaGenerationDispatch,
-  'ingredientId' | 'ingredientIds' | 'state' | 'submission'
+  'category' | 'ingredientId' | 'ingredientIds' | 'state' | 'submission'
 >;
 type Continuation = Pick<
   WorkflowNodeContinuation,
@@ -85,9 +94,29 @@ function fromClaim(
   return { state: isAdmitted ? 'queued' : 'claimed' };
 }
 
+/** Only image requests wait in a queue between admission and the provider. */
+async function readPickedUpImages(
+  jobs: ImageJobs,
+  claims: readonly DispatchClaim[],
+): Promise<Set<string>> {
+  const waiting = claims.filter(
+    (claim) =>
+      claim.category === IngredientCategory.IMAGE &&
+      claim.submission === 'pending',
+  );
+  const pickedUp = await Promise.all(
+    waiting.map(async ({ ingredientId }) => {
+      const job = await jobs.getJob(buildImageGenerationJobId(ingredientId));
+      return job?.processedOn ? [ingredientId] : [];
+    }),
+  );
+  return new Set(pickedUp.flat());
+}
+
 /** Reads how far each timed-out output got. Never changes or resends one. */
 export async function readIngredientDispatches(
   prisma: IngredientDispatchPrisma,
+  imageJobs: ImageJobs,
   docs: readonly TimedOutIngredientDoc[],
 ): Promise<Map<string, IngredientDispatch>> {
   const organizationIds = [
@@ -127,6 +156,8 @@ export async function readIngredientDispatches(
     }),
   ]);
 
+  const pickedUp = await readPickedUpImages(imageJobs, claims);
+
   return new Map(
     docs.map((doc): [string, IngredientDispatch] => {
       const id = String(doc.id);
@@ -143,7 +174,14 @@ export async function readIngredientDispatches(
           row.category === doc.category &&
           row.ingredientIds.includes(id),
       );
-      return [id, claim ? fromClaim(claim, id) : { state: 'unrecorded' }];
+      if (!claim) return [id, { state: 'unrecorded' }];
+      const dispatch = fromClaim(claim, id);
+      return [
+        id,
+        dispatch.state === 'queued' && pickedUp.has(claim.ingredientId)
+          ? { state: 'picked-up' }
+          : dispatch,
+      ];
     }),
   );
 }

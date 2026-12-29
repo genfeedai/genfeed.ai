@@ -55,14 +55,15 @@ const mocks = vi.hoisted(() => ({
   rateFeedback: vi.fn(),
   listReadiness: vi.fn(),
   patchPost: vi.fn(),
+  findPost: vi.fn(),
   ensureFromPost: vi.fn(),
   scheduleTarget: vi.fn(),
+  publishTargetNow: vi.fn(),
   connectPlatform: vi.fn(),
   connectOptions: vi.fn(),
   search: new URLSearchParams(),
   steps: ['brand'] as string[],
   isNeverPaid: false,
-  isMac: false,
   openCheckout: vi.fn(),
   captureEvent: vi.fn(),
 }));
@@ -85,12 +86,6 @@ vi.mock('@contexts/user/brand-context/brand-context', () => ({
     refreshBrands: mocks.refreshBrands,
     selectedBrand: mocks.selectedBrand,
   }),
-}));
-vi.mock('@/hooks/ui/use-is-mac-browser/use-is-mac-browser', () => ({
-  useIsMacBrowser: () => mocks.isMac,
-}));
-vi.mock('@/hooks/ui/use-is-desktop-client/use-is-desktop-client', () => ({
-  useIsDesktopClient: () => false,
 }));
 vi.mock(
   '@/hooks/data/subscription/use-start-checkout/use-start-checkout',
@@ -197,18 +192,38 @@ vi.mock('@hooks/auth/use-authed-query/use-authed-query', async () => {
       service: (token: string) => TService;
     }) => {
       const [data, setData] = useState<TData | undefined>(undefined);
-      useEffect(() => {
-        const controller = new AbortController();
-        queryFn(service('token'), controller.signal).then(
-          (value) => setData(value),
-          () => undefined,
+      const [isError, setIsError] = useState(false);
+      const refetch = () =>
+        queryFn(service('token'), new AbortController().signal).then(
+          (value) => {
+            setIsError(false);
+            setData(value);
+          },
+          () => setIsError(true),
         );
-        return () => controller.abort();
+      useEffect(() => {
+        void refetch();
       }, []);
-      return { data };
+      return { data, isError, isLoading: !data && !isError, refetch };
     },
   };
 });
+vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
+  useAuthedService: (factory: (token: string) => unknown) => async () =>
+    factory('token'),
+}));
+vi.mock('@ui/primitives/date-time-picker', () => ({
+  default: ({ timezone, value }: { timezone?: string; value: string }) => (
+    <time data-testid="when" dateTime={value}>
+      {/* The real picker works in UTC when it gets no time zone. */}
+      {new Date(value).toLocaleString('en-US', { timeZone: timezone ?? 'UTC' })}
+    </time>
+  ),
+}));
+vi.mock(
+  '@genfeedai/hooks/ui/use-viewer-time-zone/use-viewer-time-zone',
+  () => ({ useViewerTimeZone: () => 'Asia/Tokyo' }),
+);
 vi.mock('@helpers/auth/auth.helper', () => ({
   resolveAuthToken: () => Promise.resolve('token'),
 }));
@@ -243,12 +258,15 @@ vi.mock('@services/social/brands.service', () => ({
   BrandsService: { getInstance: () => ({ patch: mocks.patchBrand }) },
 }));
 vi.mock('@services/content/posts.service', () => ({
-  PostsService: { getInstance: () => ({ patch: mocks.patchPost }) },
+  PostsService: {
+    getInstance: () => ({ findOne: mocks.findPost, patch: mocks.patchPost }),
+  },
 }));
 vi.mock('@services/content/release-groups.service', () => ({
   ReleaseGroupsService: {
     getInstance: () => ({
       ensureFromPost: mocks.ensureFromPost,
+      publishTargetNow: mocks.publishTargetNow,
       scheduleTarget: mocks.scheduleTarget,
     }),
   },
@@ -330,6 +348,7 @@ vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@/../tests/next-intl.stub');
   const cache = new Map<string, ReturnType<typeof translateFromCatalog>>();
   return {
+    useFormatter: () => ({ dateTime: (date: Date) => date.toISOString() }),
     useTranslations: (namespace: string) => {
       const translate = cache.get(namespace) ?? translateFromCatalog(namespace);
       cache.set(namespace, translate);
@@ -406,6 +425,32 @@ async function goToChannels() {
   await screen.findByTestId('connect-row-instagram');
 }
 
+async function goToPublish() {
+  await goToChannels();
+  fireEvent.click(
+    await screen.findByRole('button', { name: /^(Skip|Continue)$/ }),
+  );
+  await screen.findByRole('heading', { name: 'Your first posts are ready' });
+}
+
+/** The saved post behind each draft, as the API returns it. */
+function savePosts(overrides: Record<string, Record<string, unknown>> = {}) {
+  mocks.findPost.mockImplementation((id: string) =>
+    Promise.resolve({
+      description: `${id} text`,
+      id,
+      targetExecutionState: 'draft',
+      ...overrides[id],
+    }),
+  );
+}
+
+const INSTAGRAM_READY = {
+  canSchedule: true,
+  credentialId: 'cred-1',
+  providerKey: 'instagram',
+};
+
 function savedRun() {
   return {
     id: 'run-1',
@@ -432,7 +477,6 @@ describe('FirstDraftsOnboarding', () => {
     mocks.steps = ['brand'];
     mocks.search = new URLSearchParams();
     mocks.isNeverPaid = false;
-    mocks.isMac = false;
     mocks.openCheckout.mockResolvedValue(undefined);
     mocks.completeOnboarding.mockResolvedValue(undefined);
     mocks.handleStepComplete.mockResolvedValue(undefined);
@@ -443,6 +487,11 @@ describe('FirstDraftsOnboarding', () => {
     mocks.withdrawFeedback.mockResolvedValue(undefined);
     mocks.listReadiness.mockResolvedValue([]);
     mocks.connectPlatform.mockResolvedValue(undefined);
+    savePosts();
+    mocks.patchPost.mockResolvedValue({});
+    mocks.ensureFromPost.mockResolvedValue({ id: 'group-1' });
+    mocks.publishTargetNow.mockResolvedValue({ targets: [] });
+    mocks.scheduleTarget.mockResolvedValue({ targets: [] });
     mocks.refreshBrands.mockResolvedValue(undefined);
     mocks.patchBrand.mockResolvedValue({});
     localStorage.clear();
@@ -598,7 +647,6 @@ describe('FirstDraftsOnboarding', () => {
 
   it('renders the real app shell topbar without a wizard stepper before any run exists', async () => {
     mocks.isNeverPaid = true;
-    mocks.isMac = true;
     render(<FirstDraftsOnboarding />);
     await screen.findByRole('textbox');
     expect(screen.getByTestId('onboarding-topbar')).toBeInTheDocument();
@@ -882,13 +930,10 @@ describe('FirstDraftsOnboarding', () => {
     expect(mocks.patchPost).not.toHaveBeenCalled();
   });
 
-  it('finishes from the channels outside a Mac onto the drafts they just reviewed', async () => {
+  it('finishes from the last step onto the drafts they just reviewed', async () => {
     mocks.readDrafts.mockResolvedValue(savedRun());
     render(<FirstDraftsOnboarding />);
-    await goToChannels();
-    expect(
-      screen.queryByRole('button', { name: 'Get the desktop app' }),
-    ).not.toBeInTheDocument();
+    await goToPublish();
     fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
     await waitFor(() =>
       expect(mocks.completeOnboarding).toHaveBeenCalledWith({
@@ -1486,6 +1531,37 @@ describe('FirstDraftsOnboarding', () => {
       ).not.toBeInTheDocument();
     });
 
+    it('leaves the member on the last step when the remaining posts finish', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        mocks.search = new URLSearchParams('checkout=success');
+        let finish: (value: IOnboardingFirstDraftsResult) => void = () => {};
+        mocks.generateDrafts.mockReturnValue(
+          new Promise<IOnboardingFirstDraftsResult>((resolve) => {
+            finish = resolve;
+          }),
+        );
+        render(<FirstDraftsOnboarding />);
+        await waitFor(() => expect(mocks.generateDrafts).toHaveBeenCalled());
+        const all = drafts();
+        mocks.readDrafts.mockResolvedValue({
+          ...savedRun(),
+          result: { ...all, drafts: all.drafts.slice(0, 1) },
+          status: 'running',
+        });
+        await act(async () => vi.advanceTimersByTimeAsync(2_100));
+        await goToPublish();
+
+        await act(async () => finish(all));
+
+        expect(
+          screen.getByRole('heading', { name: 'Your first posts are ready' }),
+        ).toBeInTheDocument();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('waits for the wallet to show the payment before writing', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       try {
@@ -1571,23 +1647,172 @@ describe('FirstDraftsOnboarding', () => {
     });
   });
 
-  it('ends on a Mac with the desktop app and its Agent screen', async () => {
-    mocks.isMac = true;
-    mocks.readDrafts.mockResolvedValue(savedRun());
-    render(<FirstDraftsOnboarding />);
-    await goToChannels();
-    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
-    expect(
-      await screen.findByRole('heading', { name: 'Get the desktop app' }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('link', { name: 'Download for Mac' }),
-    ).toHaveAttribute('href', 'https://genfeed.ai/download/mac');
-    expect(
-      screen.getByRole('img', { name: /Genfeed Desktop on the Agent screen/ }),
-    ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
-    await waitFor(() => expect(mocks.completeOnboarding).toHaveBeenCalled());
+  describe('publishing the first posts', () => {
+    beforeEach(() => mocks.readDrafts.mockResolvedValue(savedRun()));
+    const card = async (platform: string) =>
+      within(await screen.findByTestId(`onboarding-publish-${platform}`));
+
+    it('sends nothing by itself and publishes only the post that was clicked', async () => {
+      mocks.listReadiness.mockResolvedValue([INSTAGRAM_READY]);
+      render(<FirstDraftsOnboarding />);
+      await goToPublish();
+      const instagram = await card('instagram');
+      expect(mocks.patchPost).not.toHaveBeenCalled();
+      expect(mocks.ensureFromPost).not.toHaveBeenCalled();
+      expect(mocks.publishTargetNow).not.toHaveBeenCalled();
+
+      savePosts({
+        'post-instagram': {
+          targetExecutionState: 'published',
+          url: 'https://instagram.com/p/1',
+        },
+      });
+      fireEvent.click(
+        instagram.getByRole('button', { name: 'Publish now on Instagram' }),
+      );
+      expect(await instagram.findByText('Published')).toBeInTheDocument();
+      expect(
+        instagram.getByRole('link', { name: 'View on Instagram' }),
+      ).toHaveAttribute('href', 'https://instagram.com/p/1');
+      expect(mocks.patchPost.mock.calls).toEqual([
+        ['post-instagram', { credentialId: 'cred-1' }],
+      ]);
+      expect(mocks.publishTargetNow.mock.calls).toEqual([
+        ['group-1', 'post-instagram', undefined],
+      ]);
+      expect(mocks.scheduleTarget).not.toHaveBeenCalled();
+    });
+
+    it('brings the step into view once its posts are there', async () => {
+      const shown: string[] = [];
+      Element.prototype.scrollIntoView = function (this: Element) {
+        shown.push(this.querySelector('h2')?.textContent ?? '');
+      };
+      try {
+        render(<FirstDraftsOnboarding />);
+        await goToPublish();
+        await card('instagram');
+        expect(shown).toEqual(['Your first posts are ready']);
+      } finally {
+        Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+      }
+    });
+
+    it('schedules only after a time is confirmed', async () => {
+      mocks.listReadiness.mockResolvedValue([INSTAGRAM_READY]);
+      render(<FirstDraftsOnboarding />);
+      await goToPublish();
+      const instagram = await card('instagram');
+      fireEvent.click(
+        instagram.getByRole('button', { name: 'Schedule for Instagram' }),
+      );
+      const when = instagram.getByTestId('when').getAttribute('datetime') ?? '';
+      expect(instagram.getByTestId('when')).toHaveTextContent(
+        new Date(when).toLocaleString('en-US', { timeZone: 'Asia/Tokyo' }),
+      );
+      expect(Date.parse(when)).toBeGreaterThan(Date.now());
+      expect(mocks.scheduleTarget).not.toHaveBeenCalled();
+
+      savePosts({
+        'post-instagram': {
+          scheduledDate: when,
+          targetExecutionState: 'scheduled',
+        },
+      });
+      fireEvent.click(instagram.getByRole('button', { name: 'Schedule post' }));
+      expect(
+        await instagram.findByText(`Goes out ${when}`),
+      ).toBeInTheDocument();
+      expect(mocks.scheduleTarget).toHaveBeenCalledWith(
+        'group-1',
+        'post-instagram',
+        when,
+      );
+      expect(mocks.publishTargetNow).not.toHaveBeenCalled();
+    });
+
+    it('offers Connect for a missing channel and comes back to this step', async () => {
+      render(<FirstDraftsOnboarding />);
+      await goToPublish();
+      const linkedin = await card('linkedin');
+      expect(
+        linkedin.queryByRole('button', { name: /Publish now/ }),
+      ).not.toBeInTheDocument();
+      fireEvent.click(
+        linkedin.getByRole('button', { name: 'Connect LinkedIn' }),
+      );
+      await waitFor(() =>
+        expect(mocks.connectPlatform).toHaveBeenCalledWith(
+          'linkedin',
+          undefined,
+        ),
+      );
+      expect(mocks.connectOptions).toHaveBeenCalledWith({
+        brandId: 'brand-1',
+        returnTo: '/onboarding/brand?step=publish',
+      });
+    });
+
+    it('does not guess between two accounts on one channel', async () => {
+      mocks.listReadiness.mockResolvedValue([
+        INSTAGRAM_READY,
+        { ...INSTAGRAM_READY, credentialId: 'cred-2' },
+      ]);
+      render(<FirstDraftsOnboarding />);
+      await goToPublish();
+      const instagram = await card('instagram');
+      expect(instagram.getByText(/Several accounts/)).toBeInTheDocument();
+      expect(instagram.queryByRole('button')).not.toBeInTheDocument();
+    });
+
+    it('leaves out a rejected post', async () => {
+      mocks.readDrafts.mockResolvedValue({
+        ...savedRun(),
+        verdicts: { 'post-linkedin': 'down' },
+      });
+      render(<FirstDraftsOnboarding />);
+      await goToPublish();
+      await card('instagram');
+      expect(
+        screen.queryByTestId('onboarding-publish-linkedin'),
+      ).not.toBeInTheDocument();
+    });
+
+    it('shows why the server refused and keeps the post ready to send', async () => {
+      mocks.listReadiness.mockResolvedValue([INSTAGRAM_READY]);
+      mocks.publishTargetNow.mockResolvedValue({
+        targets: [
+          {
+            error: { message: 'Instagram needs an image.' },
+            id: 'post-instagram',
+          },
+        ],
+      });
+      render(<FirstDraftsOnboarding />);
+      await goToPublish();
+      const instagram = await card('instagram');
+      fireEvent.click(
+        instagram.getByRole('button', { name: 'Publish now on Instagram' }),
+      );
+      expect(
+        await instagram.findByText('Instagram needs an image.'),
+      ).toBeInTheDocument();
+      await waitFor(() =>
+        expect(
+          instagram.getByRole('button', { name: 'Publish now on Instagram' }),
+        ).toBeEnabled(),
+      );
+    });
+
+    it('opens on this step when the provider sends the member back', async () => {
+      mocks.search = new URLSearchParams('step=publish');
+      render(<FirstDraftsOnboarding />);
+      expect(
+        await screen.findByRole('heading', {
+          name: 'Your first posts are ready',
+        }),
+      ).toBeInTheDocument();
+    });
   });
 
   it('resumes the step a member left from', async () => {
@@ -1600,19 +1825,20 @@ describe('FirstDraftsOnboarding', () => {
     expect(
       await screen.findByTestId('connect-row-instagram'),
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Finish' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Skip' })).toBeInTheDocument();
   });
 
-  it('falls back to the channels when the saved step is not offered', async () => {
+  it('opens on the drafts when the saved step no longer exists', async () => {
     mocks.readDrafts.mockResolvedValue(savedRun());
     sessionStorage.setItem(
       'genfeed.onboarding.view.["user-1","org-1","brand-1"]',
       JSON.stringify({ phase: 'desktop', url: 'acme.co' }),
     );
     render(<FirstDraftsOnboarding />);
+    expect(await screen.findByText('twitter draft text')).toBeInTheDocument();
     expect(
-      await screen.findByTestId('connect-row-instagram'),
-    ).toBeInTheDocument();
+      screen.queryByTestId('connect-row-instagram'),
+    ).not.toBeInTheDocument();
   });
 
   it('requires a skip confirmation and lets the user keep reviewing', async () => {
@@ -2240,7 +2466,7 @@ describe('FirstDraftsOnboarding', () => {
     it('reports the way from the link to a finished onboarding, and only the step and action', async () => {
       render(<FirstDraftsOnboarding />);
       await startFromLink();
-      await goToChannels();
+      await goToPublish();
       fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
       await waitFor(() =>
         expect(steps()).toEqual([
@@ -2251,8 +2477,11 @@ describe('FirstDraftsOnboarding', () => {
           'review entered',
           'review completed',
           'channels entered',
-          // Finished with no account connected.
+          // Left with no account connected.
           'channels skipped',
+          'publish entered',
+          // Finished with nothing published or scheduled.
+          'publish skipped',
         ]),
       );
       for (const [event, properties] of mocks.captureEvent.mock.calls)
@@ -2271,7 +2500,7 @@ describe('FirstDraftsOnboarding', () => {
       render(<FirstDraftsOnboarding />);
       await goToChannels();
       await screen.findByRole('button', { name: 'Instagram connected' });
-      fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
       await waitFor(() => expect(steps()).toContain('channels completed'));
       expect(steps()).not.toContain('channels skipped');
     });
@@ -2353,7 +2582,7 @@ describe('FirstDraftsOnboarding', () => {
       mocks.isCompleted = true;
       mocks.readDrafts.mockResolvedValue(savedRun());
       render(<FirstDraftsOnboarding />);
-      await goToChannels();
+      await goToPublish();
       fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
       await waitFor(() => expect(mocks.completeOnboarding).toHaveBeenCalled());
       expect(steps()).toEqual([]);

@@ -54,7 +54,6 @@ export type AdPresetRequestInput = {
   params: Omit<AdPresetParams, 'referenceRoles'>;
   preset: AdPreset;
   presetId: string;
-  isDialogueCheckEnabled?: boolean;
 };
 
 export type AdPresetRequestPlan =
@@ -153,9 +152,6 @@ export function planAdPresetRequest(
       submission: adPresetSubmissionSchema.parse({
         presetId: input.presetId,
         params,
-        ...(input.isDialogueCheckEnabled === false
-          ? { isDialogueCheckEnabled: false }
-          : {}),
       }),
     };
   } catch (error) {

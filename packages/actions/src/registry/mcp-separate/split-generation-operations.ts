@@ -58,6 +58,7 @@ export const GENERATION_SPLIT_TOOLS: readonly McpSplitToolSpec[] = [
           'sourceVideoId',
           'videoReferences',
           'briefId',
+          'isSeparateVideo',
           'keepWording',
           'idempotencyKey',
           'brandMode',
@@ -406,7 +407,7 @@ export const GENERATION_SPLIT_TOOLS: readonly McpSplitToolSpec[] = [
         },
         description:
           'Write or rewrite the shots of a storyboard video, following an optional instruction.',
-        fields: [...REVISION, 'instruction'],
+        fields: [...REVISION, 'instruction', 'shotCount'],
         required: REVISION,
       },
       {
@@ -421,9 +422,9 @@ export const GENERATION_SPLIT_TOOLS: readonly McpSplitToolSpec[] = [
         value: 'edit_shots',
         name: 'edit_storyboard_video_shots',
         description:
-          'Change individual shots of a storyboard video, such as the action, dialogue, length or sound.',
-        fields: [...REVISION, 'shots'],
-        required: [...REVISION, 'shots'],
+          'Change individual shots of a storyboard video, such as the action, dialogue, length or sound, or remove shots.',
+        fields: [...REVISION, 'shots', 'removeShotIds'],
+        required: REVISION,
       },
       {
         value: 'assets',

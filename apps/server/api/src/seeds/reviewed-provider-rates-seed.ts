@@ -17,6 +17,7 @@ import {
   FAL_HAPPY_WAN_IMAGE_INPUT_SCHEMA,
   FAL_HAPPY_WAN_REFERENCE_INPUT_SCHEMA,
   FAL_HAPPY_WAN_TEXT_INPUT_SCHEMA,
+  FAL_IMAGE_STANDBY_REGISTRATIONS,
   FAL_SYNC_LIPSYNC_V2_INPUT_SCHEMA,
   MEDIA_OFFER_REGISTRATIONS,
   REPLICATE_GPT_IMAGE_2_6_INPUT_SCHEMA,
@@ -37,10 +38,10 @@ import minimaxH3LiteOpenapi from '@api/services/prompt-builder/builders/replicat
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ModelProvider } from '@genfeedai/contracts';
 import {
+  GPT_IMAGE_26_OFFERS,
   KLING_45_OFFER,
   LYRIA_PRO_OFFER,
   MEDIA_OFFERS,
-  STANDBY_OFFERS,
 } from '@genfeedai/contracts/constants';
 import {
   hashReviewedRateSheetEntry,
@@ -160,7 +161,11 @@ const FAL_GPT_IMAGE_2_6_INPUT_SCHEMA = {
  */
 const ADOPTABLE_OFFERS = [
   { ...LYRIA_PRO_OFFER, category: 'music' },
-  ...STANDBY_OFFERS.map((offer) => ({ ...offer, category: 'image' })),
+  ...GPT_IMAGE_26_OFFERS.map((offer) => ({ ...offer, category: 'image' })),
+  ...FAL_IMAGE_STANDBY_REGISTRATIONS.map(({ key, ...registration }) => ({
+    ...registration,
+    executionModelKey: key,
+  })),
   { ...MEDIA_OFFERS.SEEDANCE_2_6, category: 'video' },
 ];
 
@@ -464,7 +469,7 @@ const SCHEMA_FIXTURES: Readonly<Record<string, SchemaFixture>> = {
     FAL_GPT_IMAGE_2_6_INPUT_SCHEMA,
   ),
   ...Object.fromEntries(
-    STANDBY_OFFERS.map(({ endpoint }) => [
+    GPT_IMAGE_26_OFFERS.map(({ endpoint }) => [
       endpoint,
       {
         schemaFamily: 'replicate-image-v1',
@@ -482,6 +487,14 @@ const SCHEMA_FIXTURES: Readonly<Record<string, SchemaFixture>> = {
         },
       },
     ]),
+  ),
+  ...Object.fromEntries(
+    FAL_IMAGE_STANDBY_REGISTRATIONS.map(
+      ({ endpoint, schemaFamily, schema }) => [
+        endpoint,
+        falImageFixture(schemaFamily, schema),
+      ],
+    ),
   ),
   'fal-ai/flux/schnell': falImageFixture(
     'image-text-v1',

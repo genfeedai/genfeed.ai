@@ -1,4 +1,5 @@
 import { ArticlesOperationsController } from '@api/collections/articles/controllers/operations/articles-operations.controller';
+import { ArticleGenerationActivityService } from '@api/collections/articles/services/article-generation-activity.service';
 import { ImagesOperationsController } from '@api/collections/images/controllers/operations/images-operations.controller';
 import { ImagesReframeController } from '@api/collections/images/controllers/transformations/images-reframe.controller';
 import { ImagesUpscaleController } from '@api/collections/images/controllers/transformations/images-upscale.controller';
@@ -29,8 +30,9 @@ import { AgentGenerationGatewayService } from '@api/services/agent-generation-ga
 import type { AgentGenerationResourceInput } from '@api/services/agent-orchestrator/gateway/agent-generation-gateway.interface';
 import { RATE_LIMIT_KEY } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
-import type { MemberRole } from '@genfeedai/contracts';
+import { ActivityKey, type MemberRole } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { Type } from '@nestjs/common';
 import {
   GUARDS_METADATA,
@@ -237,7 +239,6 @@ describe('AgentGenerationGatewayService article model override', () => {
       {} as never,
       {} as never,
       {} as never,
-      {} as never,
     );
     const principal = { organizationId: ORGANIZATION_ID, userId: USER_ID };
     await service.generateArticle({ body: {}, principal });
@@ -249,6 +250,92 @@ describe('AgentGenerationGatewayService article model override', () => {
         request: {},
       } as never),
     ).rejects.toMatchObject({ status: 400 });
+  });
+});
+
+describe('AgentGenerationGatewayService article activity', () => {
+  const principal = {
+    brandId: testId('brand'),
+    id: USER_ID,
+    organizationId: ORGANIZATION_ID,
+    userId: USER_ID,
+  };
+
+  /** Runs the article handler over a stored activity that can stop accepting writes. */
+  async function runArticle(options: {
+    articles: { id: string }[];
+    isRecordBroken?: boolean;
+  }) {
+    const entry: Record<string, unknown> = { id: 'activity-1' };
+    let entries = 0;
+    const endpoints: AgentEndpoint<object, unknown>[] = [];
+    const gateway = new AgentGenerationGatewayService(
+      new ArticleGenerationActivityService(
+        {
+          record: async (input: object) => {
+            entries += 1;
+            if (entries > 1 && options.isRecordBroken)
+              throw new Error('database is away');
+            return entries === 1 ? Object.assign(entry, input) : input;
+          },
+          update: async (_ref: unknown, input: object) =>
+            Object.assign(entry, input),
+        } as never,
+        createMockLogger(),
+        { publishBackgroundTaskUpdate: async () => undefined } as never,
+      ),
+      {
+        generateArticles: async () => ({
+          articles: options.articles,
+          billedCredits: 7,
+        }),
+      } as never,
+      { admitGeneration: async () => undefined } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {
+        invoke: (endpoint: AgentEndpoint<object, unknown>) => {
+          endpoints.push(endpoint);
+          return Promise.resolve({});
+        },
+      } as unknown as AgentEndpointInvoker,
+      {} as never,
+      {} as never,
+      generationKindsWithOff(),
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+    await gateway.generateArticle({ body: {}, principal });
+    const request = {
+      creditsConfig: { amount: 0, deferred: true },
+      originalUrl: '/v1/articles/generations',
+      query: {},
+    };
+    const response = await endpoints[0].handle({
+      dto: { count: 2, prompt: 'Write' },
+      request,
+      user: principal,
+    } as never);
+    return { entry, request, response };
+  }
+
+  it('returns and charges saved articles when recording the second one fails', async () => {
+    const { entry, request, response } = await runArticle({
+      articles: [{ id: 'article-1' }, { id: 'article-2' }],
+      isRecordBroken: true,
+    });
+
+    expect(response).toMatchObject({
+      data: [{ id: 'article-1' }, { id: 'article-2' }],
+    });
+    expect(request.creditsConfig).toMatchObject({ amount: 7, deferred: false });
+    expect(entry).toMatchObject({
+      entityId: 'article-1',
+      key: ActivityKey.ARTICLE_GENERATED,
+    });
   });
 });
 
@@ -275,7 +362,6 @@ describe('AgentGenerationGatewayService decorator parity', () => {
       {} as never,
       {} as never,
       { invoke } as unknown as AgentEndpointInvoker,
-      {} as never,
       {} as never,
       {} as never,
       {} as never,
@@ -485,7 +571,6 @@ describe('AgentGenerationGatewayService decorator parity', () => {
       {} as never,
       {} as never,
       { findOne: vi.fn().mockResolvedValue({ id: 'ingredient-1' }) } as never,
-      {} as never,
       {} as never,
     );
     await gateway.generateAvatarVideo({

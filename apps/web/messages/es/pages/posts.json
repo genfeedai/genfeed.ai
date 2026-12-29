@@ -148,6 +148,7 @@
       "overdueDescription": "Ya pasó la hora programada.",
       "pendingReviewAction": "Revisar",
       "pendingReviewDescription": "Pendiente de revisión antes de poder publicarse.",
+      "qualityCheckDescription": "Revisa esta publicación antes de que salga",
       "title": "Te necesita"
     },
     "notFound": "Publicación no encontrada",

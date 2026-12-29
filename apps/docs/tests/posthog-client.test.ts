@@ -1,35 +1,45 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildDocsPosthogOptions } from '../lib/analytics/posthog-client';
 
-const mocks = vi.hoisted(() => ({
-  posthogImport: vi.fn(),
-  posthogInit: vi.fn(),
+/** What the analytics SDK did in the reader's browser. */
+const sdk = vi.hoisted(() => ({
+  downloads: 0,
+  projects: [] as Array<{ key: string; options: unknown }>,
 }));
 
 vi.mock('posthog-js', () => {
-  mocks.posthogImport();
-  return { default: { init: mocks.posthogInit } };
+  sdk.downloads += 1;
+  return {
+    default: {
+      init: (key: string, options: unknown) => {
+        sdk.projects.push({ key, options });
+      },
+    },
+  };
 });
 
-async function loadInstrumentationClient(): Promise<void> {
+let idleWork: Array<() => void> = [];
+
+async function openDocsPage(): Promise<void> {
   vi.resetModules();
   await import('../instrumentation-client');
-  await new Promise((resolve) => setImmediate(resolve));
+}
+
+async function letBrowserGoIdle(): Promise<void> {
+  for (const run of idleWork.splice(0)) run();
+  await vi.dynamicImportSettled();
 }
 
 beforeEach(() => {
-  vi.clearAllMocks();
-  // The SDK load is scheduled through `requestIdleCallback` so it stays off
-  // the pre-LCP critical path. The stubbed window has to provide it — without
-  // it the module falls back to `window.setTimeout`, which a bare object does
-  // not have. Running the callback inline models a fully idle browser.
+  sdk.downloads = 0;
+  sdk.projects = [];
+  idleWork = [];
   vi.stubGlobal('window', {
-    requestIdleCallback: (callback: () => void): number => {
-      callback();
-      return 1;
-    },
+    requestIdleCallback: (callback: () => void): number =>
+      idleWork.push(callback),
   });
   vi.stubEnv('NEXT_PUBLIC_POSTHOG_KEY', 'phc_test123');
+  vi.stubEnv('NEXT_PUBLIC_POSTHOG_HOST', '');
 });
 
 afterEach(() => {
@@ -62,25 +72,50 @@ describe('docs PostHog client', () => {
     });
   });
 
-  it('imports and initializes PostHog for a valid project token', async () => {
-    await loadInstrumentationClient();
+  it('starts analytics for the configured project once the browser is idle', async () => {
+    await openDocsPage();
+    await vi.dynamicImportSettled();
+    expect(sdk).toEqual({ downloads: 0, projects: [] });
 
-    expect(mocks.posthogImport).toHaveBeenCalledTimes(1);
-    expect(mocks.posthogInit).toHaveBeenCalledWith(
-      'phc_test123',
-      expect.objectContaining({ capture_pageview: 'history_change' }),
-    );
+    await letBrowserGoIdle();
+
+    expect(sdk).toEqual({
+      downloads: 1,
+      projects: [
+        {
+          key: 'phc_test123',
+          options: buildDocsPosthogOptions('https://eu.i.posthog.com'),
+        },
+      ],
+    });
+  });
+
+  it('starts analytics after a short delay where the browser cannot report idle time', async () => {
+    const delays: number[] = [];
+    vi.stubGlobal('window', {
+      setTimeout: (callback: () => void, delay: number): number => {
+        delays.push(delay);
+        return idleWork.push(callback);
+      },
+    });
+
+    await openDocsPage();
+    await letBrowserGoIdle();
+
+    expect(delays).toEqual([1500]);
+    expect(sdk.projects.map(({ key }) => key)).toEqual(['phc_test123']);
   });
 
   it.each([
     ['a placeholder', '-'],
     ['empty', ''],
     ['a non-PostHog value', 'project_123'],
-  ])('never imports PostHog when the key is %s', async (_label, key) => {
+  ])('never downloads the SDK when the key is %s', async (_label, key) => {
     vi.stubEnv('NEXT_PUBLIC_POSTHOG_KEY', key);
-    await loadInstrumentationClient();
 
-    expect(mocks.posthogImport).not.toHaveBeenCalled();
-    expect(mocks.posthogInit).not.toHaveBeenCalled();
+    await openDocsPage();
+    await letBrowserGoIdle();
+
+    expect(sdk).toEqual({ downloads: 0, projects: [] });
   });
 });

@@ -29,6 +29,8 @@ const BLANK_RANGE = 3;
 const SHOT_MIN_SIMILARITY = 0.5;
 /** What the merge worker uses when a request names a transition but no length. */
 const DEFAULT_TRANSITION_SECONDS = 0.5;
+/** Enough to find the place in the file without printing a whole script. */
+const MAX_LISTED_WORDS = 10;
 /** Stage directions such as [whispers] or <break/> are not spoken. */
 const UNSPOKEN_PATTERN = /\[[^\]]*\]|<[^<>]*>/g;
 
@@ -47,7 +49,7 @@ function toFileVerdict(
   };
 }
 
-function isWholeLength(
+export function isWholeLength(
   segments: readonly VideoQaSegment[],
   durationSeconds: number | null,
 ): boolean {
@@ -96,7 +98,7 @@ function durationCheck(
 }
 
 /** True when one flat colour fills the picture; null when it was not measured. */
-function isBlankPicture(detectLog: string): boolean | null {
+export function isBlankPicture(detectLog: string): boolean | null {
   const ranges = ['Y', 'U', 'V'].map((channel) => {
     const [low, high] = ['MIN', 'MAX'].map((edge) =>
       Number(
@@ -143,21 +145,12 @@ export function buildImageVerdict(
   );
 }
 
-/**
- * `transcript` is what was heard, or null when the voice could not be
- * transcribed. A script in a language the comparison cannot split into words
- * is left unmeasured rather than failed.
- */
 export function buildVoiceVerdict(
   report: VideoQaReport,
   isDecoded: boolean,
-  speech: { script: string; transcript: string | null } | undefined,
 ): OutputFileVerdict {
-  const hasSound = report.streams.some(
-    (stream) => stream.codecType === 'audio',
-  );
+  const hasSound = hasSoundTrack(report);
   const isSilent = isSilentReport(report);
-  const words = speech ? wordsCheck(speech) : undefined;
   return toFileVerdict(
     [
       openCheck(isDecoded && hasSound),
@@ -172,10 +165,33 @@ export function buildVoiceVerdict(
             },
           ]
         : []),
-      ...(words ? [words.check] : []),
     ],
-    !hasSound || isSilent || words?.isMissingWords === true,
+    !hasSound || isSilent,
   );
+}
+
+/**
+ * Adds how far the speech is from its script. `transcript` is what was heard,
+ * or null when nothing was transcribed. A script in a language the comparison
+ * cannot split into words is left unmeasured rather than failed.
+ */
+export function withSpokenWords(
+  verdict: OutputFileVerdict,
+  speech: { script: string; transcript: string | null },
+): OutputFileVerdict {
+  const { check, isMissingWords } = wordsCheck(speech);
+  return toFileVerdict(
+    [...verdict.checks, check],
+    verdict.isBroken || isMissingWords,
+  );
+}
+
+export function hasAudibleSound(report: VideoQaReport): boolean {
+  return hasSoundTrack(report) && !isSilentReport(report);
+}
+
+export function hasSoundTrack(report: VideoQaReport): boolean {
+  return report.streams.some((stream) => stream.codecType === 'audio');
 }
 
 export function isSilentReport(report: VideoQaReport): boolean {
@@ -240,9 +256,7 @@ export function buildFinishedVideoVerdict(
   const isCompared = shots?.similarities.some((value) => value !== null);
   const hasClipSound = shots?.hasSourceSound === true;
   const isSoundExpected = isMusicAdded || (hasClipSound && !isMuted);
-  const hasSound =
-    report.streams.some((stream) => stream.codecType === 'audio') &&
-    !isSilentReport(report);
+  const hasSound = hasAudibleSound(report);
   const checks: OutputFileCheck[] = [
     ...(isCompared
       ? [
@@ -282,6 +296,12 @@ function openCheck(passed: boolean): OutputFileCheck {
   };
 }
 
+function wordList(label: string, words: readonly string[]): string {
+  if (words.length === 0) return '';
+  const rest = words.length - MAX_LISTED_WORDS;
+  return `${label}: ${words.slice(0, MAX_LISTED_WORDS).join(', ')}${rest > 0 ? ` and ${rest} more` : ''}.`;
+}
+
 function wordsCheck({
   script,
   transcript,
@@ -307,8 +327,20 @@ function wordsCheck({
     check: {
       code: 'words',
       message: passed
-        ? 'The voice says its script.'
-        : `The voice differs from its script: ${diff.removed.length} words missing, ${diff.changed.length} changed, ${diff.added.length} added of ${diff.expectedWordCount}.`,
+        ? 'The speech follows its script.'
+        : [
+            `The speech differs from its script of ${diff.expectedWordCount} words.`,
+            wordList('Missing', diff.removed),
+            wordList(
+              'Changed',
+              diff.changed.map(
+                ({ actual, expected }) => `${expected} to ${actual}`,
+              ),
+            ),
+            wordList('Added', diff.added),
+          ]
+            .filter(Boolean)
+            .join(' '),
       passed,
       score: Math.round(diff.wordErrorRate * 1000) / 1000,
       threshold: AD_DIALOGUE_MAX_WORD_ERROR_RATE,

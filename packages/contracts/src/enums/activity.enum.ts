@@ -102,6 +102,8 @@ export enum ActivityKey {
   POST_MANUAL_POST_NEEDED = 'content-publish-manual',
   /** The platform never confirmed whether a publish went out; check the account. */
   POST_PUBLISH_UNVERIFIED = 'content-publish-unverified',
+  /** The free check found something in a post that has not gone out yet. */
+  POST_CHECK_FOUND = 'post-check-found',
   POST_SCHEDULED = 'content-publish-scheduled',
   POST_PUBLISHED = 'content-publish-published',
   POST_CREATED = 'content-created',

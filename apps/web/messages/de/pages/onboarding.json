@@ -261,7 +261,6 @@
       "continue": "Wir konnten die Einrichtung nicht abschließen. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
       "retry": "Erneut versuchen",
       "connect": "Wir konnten die Verbindung nicht starten. Versuchen Sie es erneut.",
-      "schedule": "Wir konnten einige Beiträge nicht planen. Versuchen Sie es erneut oder schließen Sie es in Ihrem Arbeitsbereich ab.",
       "recovery": "Wir konnten den vollständigen Lauf nicht wiederherstellen. Ihre gespeicherten Inhalte werden nicht erneut erzeugt.",
       "feedback": "Wir konnten Ihre Auswahl nicht speichern. Versuchen Sie es erneut.",
       "mediaRetry": "Wir konnten die Medien nicht erstellen. Ihre Entwürfe sind gespeichert. Versuchen Sie es erneut.",
@@ -279,27 +278,12 @@
       "kept": "Behalten",
       "undo": "Rückgängig"
     },
-    "schedule": {
-      "title": "Verbinden und planen",
-      "description": "Verbinden Sie die Konten für die Beiträge, die Sie nutzen möchten. Wir planen sie für die nächsten Tage. Sie können später jederzeit etwas ändern.",
-      "connect": "{platform} verbinden",
-      "when": "Wird veröffentlicht {date}",
-      "submit": "{count, plural, one {# Beitrag} other {# Beiträge}} planen",
-      "skip": "Überspringen",
-      "finish": "Zu meinem Arbeitsbereich",
-      "state": {
-        "ready": "Konto verbunden",
-        "scheduled": "Geplant",
-        "failed": "Planung nicht möglich",
-        "unsupported": "In Ihrem Arbeitsbereich erstellen"
-      }
-    },
     "steps": {
       "brand": "Deine Marke",
       "trial": "Teste los",
       "posts": "Deine ersten Posts",
       "channels": "Kanäle verbinden",
-      "desktop": "Desktop-App holen"
+      "publish": "Posts veröffentlichen"
     },
     "actions": {
       "label": "Onboarding-Aktionen",
@@ -318,7 +302,8 @@
     "connections": {
       "connected": "Verbunden",
       "connect": "Verbinden",
-      "connectedLabel": "{platform} verbunden"
+      "connectedLabel": "{platform} verbunden",
+      "connectPlatform": "{platform} verbinden"
     },
     "progress": "Onboarding-Fortschritt",
     "gettingStarted": "Erste Schritte",
@@ -345,36 +330,29 @@
       "kitRead": "Gelesen von {link}",
       "kitManual": "Aus deinen Antworten erstellt"
     },
-    "desktop": {
-      "title": "Desktop-App holen",
-      "description": "In Genfeed Desktop erstellt Ihr Agent die Inhalte. Ihre Marke und die eben geprüften Beiträge warten dort auf Sie.",
-      "download": "Für Mac herunterladen",
-      "learnMore": "Mehr erfahren",
-      "preview": {
-        "label": "Genfeed Desktop im Agent-Bildschirm bei der Arbeit an einer Kampagne für {brand}",
-        "app": "Genfeed",
-        "agent": "Agent",
-        "threads": "Threads",
-        "working": "In Arbeit · 1",
-        "runningThread": "Reel aus Ihrem ersten Beitrag",
-        "earlier": "Früher · 1",
-        "doneThread": "Ihre erste Kampagne",
-        "tools": "Tools",
-        "request": "Mach ein Reel aus dem Instagram-Beitrag.",
-        "version": "Version {number}",
-        "completed": "FERTIG",
-        "chosen": "GEWÄHLT",
-        "use": "{version} nutzen",
-        "generateMore": "3 weitere erstellen",
-        "storyboard": "Im Storyboard öffnen",
-        "onComputer": "Auf diesem Computer · Version 2 wird fertig",
-        "captionsStep": "Untertitel in der Markenschrift einbrennen",
-        "captionsTool": "ffmpeg",
-        "exportStep": "Export 1080 × 1920",
-        "processing": "LÄUFT",
-        "waiting": "WARTET",
-        "composer": "Bitten Sie den Agent, etwas zu erstellen"
-      }
+    "publish": {
+      "title": "Ihre ersten Beiträge sind fertig",
+      "description": "Veröffentlichen Sie jetzt einen, wählen Sie eine Zeit oder lassen Sie sie als Entwürfe. Ohne Ihren Klick geht nichts raus.",
+      "empty": "Sie haben keinen dieser Beiträge behalten. Gehen Sie zurück und wählen Sie einen, oder schließen Sie ab und schreiben Sie neue in Ihrem Arbeitsbereich.",
+      "channel": {
+        "missing": "Nicht verbunden",
+        "ready": "Verbunden",
+        "reconnect": "Zum Veröffentlichen neu verbinden",
+        "several": "Mehrere Konten. Wählen Sie eines am Beitrag in Ihrem Arbeitsbereich."
+      },
+      "now": "Jetzt veröffentlichen",
+      "nowOn": "Jetzt auf {platform} veröffentlichen",
+      "schedule": "Planen",
+      "scheduleOn": "Für {platform} planen",
+      "confirmSchedule": "Beitrag planen",
+      "cancel": "Abbrechen",
+      "publishing": "Wird veröffentlicht…",
+      "published": "Veröffentlicht",
+      "scheduledFor": "Geht raus: {date}",
+      "failed": "Dieser Beitrag ging nicht raus. Versuchen Sie es erneut.",
+      "requestFailed": "Der Server ist nicht erreichbar. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
+      "loadFailed": "Wir konnten Ihre Beiträge nicht laden. Sie sind gespeichert.",
+      "view": "Auf {platform} ansehen"
     },
     "agents": {
       "title": "Wo arbeiten Sie?",

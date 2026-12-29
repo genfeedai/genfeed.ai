@@ -8,6 +8,7 @@ import { CronLifecycleEmailsService } from '@workers/crons/lifecycle-emails/cron
 import { CronListeningTopicsService } from '@workers/crons/listening-topics/cron.listening-topics.service';
 import { CronNotificationRetentionService } from '@workers/crons/notification-retention/cron.notification-retention.service';
 import { CronOAuthClientCleanupService } from '@workers/crons/oauth-client-cleanup/cron.oauth-client-cleanup.service';
+import { CronStreaksService } from '@workers/crons/streaks/cron.streaks.service';
 import { EditorRenderBacklogService } from '@workers/monitoring/editor-render-backlog.service';
 import { QueueMetricsService } from '@workers/monitoring/queue-metrics.service';
 import { ChannelHistoryService } from '@workers/scheduling/channel-history.service';
@@ -18,7 +19,7 @@ import {
 import { PlatformSearchSchedulesService } from '@workers/scheduling/platform-search-schedules.service';
 import { DailyBriefScheduleService } from './daily-brief-schedule.service';
 
-/** Billing, credential, email, admin recap, social listening, X mention subscription, notification-retention and queue-metrics tasks. */
+/** Billing, credential, email, admin recap, social listening, X mention subscription, streak, notification-retention and queue-metrics tasks. */
 @Injectable()
 export class PlatformAccountTaskHandlers {
   constructor(
@@ -36,6 +37,7 @@ export class PlatformAccountTaskHandlers {
     private readonly history: ChannelHistoryService,
     private readonly listeningTopics: CronListeningTopicsService,
     private readonly xMentions: XMentionSubscriptionService,
+    private readonly streaks: CronStreaksService,
   ) {}
 
   createHandlers() {
@@ -73,6 +75,8 @@ export class PlatformAccountTaskHandlers {
         this.queueMetrics.publishQueueMetrics(),
       [PLATFORM_SCHEDULED_TASKS.REFERRAL_REWARD_SETTLEMENT]: () =>
         this.credits.settleReferralRewards(),
+      [PLATFORM_SCHEDULED_TASKS.STREAK_MAINTENANCE]: () =>
+        this.streaks.processStreaks(),
       [PLATFORM_SCHEDULED_TASKS.X_MENTION_SUBSCRIPTION]: () =>
         this.xMentions.reconcile(),
     } satisfies Partial<

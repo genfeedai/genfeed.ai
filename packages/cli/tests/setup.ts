@@ -1,4 +1,10 @@
+import { mkdtempSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { vi } from 'vitest';
+
+// The config store reads and writes ~/.gf: tests get their own home folder.
+process.env.HOME = mkdtempSync(path.join(os.tmpdir(), 'gf-home-'));
 
 // Mock chalk to return plain strings in tests
 vi.mock('chalk', () => ({
