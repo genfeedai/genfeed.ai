@@ -22,6 +22,7 @@ import {
   channelDocumentCapabilitySchema,
   LINKEDIN_DOCUMENT_CAPABILITY,
 } from './channel-document-capability.contract';
+import { validateMedia } from './channel-media.contract';
 import { validateProviderConstraints } from './channel-provider-constraints.contract';
 import {
   type ChannelSettingDefinition,
@@ -300,15 +301,10 @@ export const PRODUCTIZED_SCHEDULER_PLATFORMS = [
 export type ProductizedSchedulerPlatform =
   (typeof PRODUCTIZED_SCHEDULER_PLATFORMS)[number];
 
-/** Shown when a YouTube post carries images instead of a video. */
-export const YOUTUBE_IMAGE_POSTS_OFF =
-  'YouTube image posts are off until Google opens them to Genfeed. Post a video instead.';
-
 const channelCapabilities = [
   {
     caption: { maxLength: 5_000, required: false },
-    description:
-      'Long-form or Shorts video publishing with explicit visibility settings.',
+    description: 'Videos and Shorts with explicit visibility settings.',
     helpers: [
       {
         key: 'youtube.credential',
@@ -1050,7 +1046,7 @@ export function validateChannelTargetSettings(
   );
   errors.push(...validateCaption(parsedInput.data, captionCapability));
   warnings.push(...collectCaptionWarnings(parsedInput.data, captionCapability));
-  errors.push(...validateMedia(parsedInput.data, capability));
+  errors.push(...validateMedia(parsedInput.data.media ?? [], capability));
   errors.push(...validatePublishMode(parsedInput.data, capability));
   errors.push(...validateSettings(parsedInput.data, capability));
   errors.push(...validateVisibility(parsedInput.data, capability));
@@ -1308,65 +1304,6 @@ function invalidResult(
     validationState: TargetValidationState.INVALID,
     warnings: [],
   };
-}
-
-function validateMedia(
-  input: ValidateChannelTargetSettingsInput,
-  capability: ChannelCapability,
-): ChannelValidationIssue[] {
-  const media = input.media ?? [];
-  const isImagePost =
-    media.length > 0 &&
-    media.every((item) => item.kind === 'image' || item.kind === 'carousel');
-  if (capability.platform === CredentialPlatform.YOUTUBE && isImagePost) {
-    return [
-      {
-        code: 'channel_target.unsupported_media_kind',
-        field: 'media.0.kind',
-        message: YOUTUBE_IMAGE_POSTS_OFF,
-        severity: 'error',
-      },
-    ];
-  }
-
-  const errors: ChannelValidationIssue[] = [];
-  // A post of only images follows the channel's photo limits when it has any.
-  const limits =
-    capability.media.images && isImagePost
-      ? capability.media.images
-      : capability.media;
-
-  if (typeof limits.minItems === 'number' && media.length < limits.minItems) {
-    errors.push({
-      code: 'channel_target.media_required',
-      field: 'media',
-      message: `${capability.label} requires at least ${limits.minItems} media item(s).`,
-      severity: 'error',
-    });
-  }
-
-  if (typeof limits.maxItems === 'number' && media.length > limits.maxItems) {
-    errors.push({
-      code: 'channel_target.too_many_media_items',
-      field: 'media',
-      message: `${capability.label} allows at most ${limits.maxItems} media item(s).`,
-      severity: 'error',
-    });
-  }
-
-  const supportedKinds = new Set(capability.media.kinds);
-  for (const [index, item] of media.entries()) {
-    if (!supportedKinds.has(item.kind)) {
-      errors.push({
-        code: 'channel_target.unsupported_media_kind',
-        field: `media.${index}.kind`,
-        message: `${capability.label} does not support ${item.kind} media.`,
-        severity: 'error',
-      });
-    }
-  }
-
-  return errors;
 }
 
 /**
