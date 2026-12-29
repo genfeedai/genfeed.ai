@@ -719,11 +719,13 @@ export class AgentOrchestratorUiActionMutationService {
   }
 }
 
+const APPROVAL_RUNNING_RESULT_SUMMARY = 'Approved, running';
+
 /**
  * The tool call that produced a proposal card was saved as "Waiting for your
- * approval". Once the user decides, it reports the outcome instead, so the
- * transcript does not contradict the card next to it. Returns undefined when
- * there is nothing to change.
+ * approval". Once the user decides, it says the action runs, and then reports
+ * the outcome, so the transcript does not contradict the card next to it.
+ * Returns undefined when there is nothing to change.
  */
 function settleApprovalToolCall(
   toolCalls: unknown,
@@ -732,10 +734,12 @@ function settleApprovalToolCall(
   result: AgentToolResult | undefined,
 ): unknown {
   if (!Array.isArray(toolCalls)) return undefined;
+  const expected = result
+    ? APPROVAL_RUNNING_RESULT_SUMMARY
+    : APPROVAL_PENDING_RESULT_SUMMARY;
   const index = toolCalls.findIndex(
     (candidate) =>
-      record(record(candidate).result).summary ===
-        APPROVAL_PENDING_RESULT_SUMMARY &&
+      record(record(candidate).result).summary === expected &&
       humanize(String(record(candidate).toolName)) === cardTitle,
   );
   if (index < 0) return undefined;
@@ -743,7 +747,7 @@ function settleApprovalToolCall(
     status === 'declined'
       ? 'Declined'
       : !result
-        ? 'Approved, running'
+        ? APPROVAL_RUNNING_RESULT_SUMMARY
         : result.success
           ? (approvedImageMessage(result) ?? 'Approved and completed')
           : (result.error ?? 'Approved, but it failed');
