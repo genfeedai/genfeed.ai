@@ -12,7 +12,7 @@ const FORMATS: BreakoutMediaFormat[] = ['image', 'carousel', 'video', 'short'];
 describe('breakout media format capability', () => {
   // The expected matrix mirrors the channel capability catalog the scheduler validates against.
   const supported: Record<string, BreakoutMediaFormat[]> = {
-    youtube: ['image', 'carousel', 'video', 'short'],
+    youtube: ['video', 'short'],
     tiktok: ['carousel', 'video', 'short'],
     instagram: ['image', 'carousel', 'video', 'short'],
     twitter: ['image', 'carousel', 'video'],

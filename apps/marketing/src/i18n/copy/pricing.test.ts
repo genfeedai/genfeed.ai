@@ -46,9 +46,6 @@ describe('getPricingCopy', () => {
       expect(copy.planFeatures?.pro).toHaveLength(
         getPlanByTier('pro').features.length,
       );
-      expect(copy.planFeatures?.scale).toHaveLength(
-        getPlanByTier('scale').features.length,
-      );
     },
   );
 

@@ -59,6 +59,7 @@ import {
   getPostMediaRequirement,
   getUnmetPostMediaRequirements,
   isPostMediaRequirementMet,
+  isYoutubeImagePost,
   mergePostMedia,
 } from './post-media.helper';
 import {
@@ -270,11 +271,10 @@ export default function ModalPost({
       // Delivering (now or later) needs the media each destination demands; a
       // draft never does. The post stays as the user left it when this fails.
       if (isScheduling || intent === 'publish') {
-        const requirement = getPostMediaRequirement(
-          platformsToCheck.filter((platform): platform is Platform =>
-            Boolean(platform),
-          ),
+        const platforms = platformsToCheck.filter(
+          (platform): platform is Platform => Boolean(platform),
         );
+        const requirement = getPostMediaRequirement(platforms);
         const hasMedia = (formData.ingredients ?? []).length > 0;
         const hasVideo = isPostMediaRequirementMet(
           'video',
@@ -289,7 +289,13 @@ export default function ModalPost({
           throw new Error('Media required to publish or schedule this post');
         }
         if (requirement === 'video' && !isEditMode && !hasVideo) {
-          notificationsService.error(composerTranslate('videoRequired'));
+          notificationsService.error(
+            composerTranslate(
+              isYoutubeImagePost(platforms, selectedMediaRef.current)
+                ? 'youtubeImagesOff'
+                : 'videoRequired',
+            ),
+          );
           throw new Error('Video required to publish or schedule this post');
         }
       }
@@ -816,15 +822,24 @@ export default function ModalPost({
       mediaTargetPlatforms,
       selectedMedia,
     );
+    const isYoutubeImagesOff = isYoutubeImagePost(
+      mediaTargetPlatforms,
+      selectedMedia,
+    );
     const namesFor = (requirement: 'media' | 'video') =>
       unmet
-        .filter((entry) => entry.requirement === requirement)
+        .filter(
+          (entry) =>
+            entry.requirement === requirement &&
+            !(isYoutubeImagesOff && entry.platform === Platform.YOUTUBE),
+        )
         .map((entry) => formatPlatformLabel(entry.platform))
         .join(', ');
     const videoNames = namesFor('video');
     const mediaNames = namesFor('media');
     return (
       [
+        isYoutubeImagesOff ? composerTranslate('youtubeImagesOff') : '',
         videoNames
           ? composerTranslate('videoNeeded', { platforms: videoNames })
           : '',

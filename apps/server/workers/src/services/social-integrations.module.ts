@@ -22,7 +22,6 @@ import { YoutubeAnalyticsService } from '@api/services/integrations/youtube/serv
 import { YoutubeAuthService } from '@api/services/integrations/youtube/services/modules/youtube-auth.service';
 import { YoutubeCommentsService } from '@api/services/integrations/youtube/services/modules/youtube-comments.service';
 import { YoutubeMetadataService } from '@api/services/integrations/youtube/services/modules/youtube-metadata.service';
-import { YoutubePostsService } from '@api/services/integrations/youtube/services/modules/youtube-posts.service';
 import { YoutubeService } from '@api/services/integrations/youtube/services/youtube.service';
 import { ConfigModule } from '@libs/config/config.module';
 import { LoggerModule } from '@libs/logger/logger.module';
@@ -78,7 +77,6 @@ const SOCIAL_SERVICES = [
     YoutubeAuthService,
     YoutubeCommentsService,
     YoutubeMetadataService,
-    YoutubePostsService,
     {
       provide: SERVER_TOKENS.linkedInTrends,
       useExisting: WorkerLinkedInTrendResolver,

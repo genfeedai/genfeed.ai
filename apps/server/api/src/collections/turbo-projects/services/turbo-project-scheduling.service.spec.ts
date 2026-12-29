@@ -1,913 +1,416 @@
 import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
 import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
-import { TurboProjectSchedulingService } from '@api/collections/turbo-projects/services/turbo-project-scheduling.service';
+import type { ScheduleTurboProjectDto } from '@api/collections/turbo-projects/dto/schedule-turbo-project.dto';
+import {
+  createTurboProjectsWorld,
+  SCOPE,
+  type TurboProjectsWorld,
+} from '@api/collections/turbo-projects/services/turbo-projects.world.testing';
+import { NotFoundException } from '@api/exceptions/not-found.exception';
+import {
+  CREDENTIAL,
+  LATER,
+  OTHER_ORG,
+} from '@api/services/turbo-run/turbo-run.world.testing';
 import {
   IngredientCategory,
   PostCategory,
   TargetExecutionState,
-  TurboProjectItemStatus,
-  TurboProjectKind,
   TurboProjectStatus,
   TurboProjectStep,
 } from '@genfeedai/contracts';
+import type { IScheduleTurboProjectResult } from '@genfeedai/contracts/interfaces';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-type Row = Record<string, unknown>;
+vi.unmock('@genfeedai/prisma');
 
-const scope = { organizationId: 'org-1', userId: 'user-1' };
-const now = new Date('2026-09-28T12:00:00Z');
+const SECOND = 'credential-2';
+const first = { credentialId: CREDENTIAL, platform: 'twitter' };
+const second = { credentialId: SECOND, platform: 'twitter' };
 
-function makeProject(overrides: Row = {}): Row {
-  return {
+let world: TurboProjectsWorld;
+beforeEach(() => {
+  world = createTurboProjectsWorld();
+  world.seed('credential', {
     brandId: 'brand-1',
-    createdAt: now,
-    id: 'project-1',
-    isDeleted: false,
-    kind: TurboProjectKind.WORKFLOW,
-    name: 'Product shots',
+    id: SECOND,
+    isConnected: true,
     organizationId: 'org-1',
-    reviewTurboRunId: null,
-    settings: {},
-    status: TurboProjectStatus.DRAFT,
-    step: TurboProjectStep.INPUTS,
-    updatedAt: now,
-    userId: 'user-1',
-    workflowId: 'workflow-1',
-    ...overrides,
-  };
-}
+    platform: 'TWITTER',
+  });
+  world.project({ status: TurboProjectStatus.REVIEWING });
+});
 
-function makeItem(overrides: Row = {}): Row {
-  return {
-    caption: null,
-    createdAt: now,
-    dispatchedAt: null,
-    error: null,
-    id: 'item-1',
-    idea: null,
-    inputCategory: IngredientCategory.IMAGE,
-    inputIngredientId: 'input-1',
-    isDeleted: false,
-    organizationId: 'org-1',
-    outputCategory: null,
-    outputIngredientId: null,
-    position: 0,
-    postId: null,
-    projectId: 'project-1',
-    reviewTurboRunId: null,
-    retryCount: 0,
-    reviewItemId: null,
-    scheduledAt: null,
-    scheduledTargets: [],
-    status: TurboProjectItemStatus.PENDING,
-    updatedAt: now,
-    workflowExecutionId: null,
-    workflowItemIndex: null,
-    ...overrides,
-  };
-}
+const approvedItem = (overrides: Record<string, unknown> = {}) =>
+  world.reviewedItem('item-1', 'approved', overrides);
+const schedule = (
+  targets: ScheduleTurboProjectDto['targets'] = [first],
+  captions?: Record<string, string>,
+): Promise<IScheduleTurboProjectResult> =>
+  world.scheduling.schedule('project-1', { captions, targets }, SCOPE);
+const item = () => world.row('turboProjectItem', 'item-1');
+const post = (id: string) => world.row('post', id);
+const reviewPost = () => post('post-item-1');
+/** The drafts written for further destinations. */
+const extraPosts = () =>
+  world.rows('post').filter(({ id }) => id !== 'post-item-1');
+const bindings = () =>
+  item().scheduledTargets as Array<Record<string, unknown>>;
+const sentTo = () =>
+  bindings().map(({ credentialId, postId, status }) => [
+    credentialId,
+    postId,
+    status,
+  ]);
+const mediaOf = (postId: unknown) =>
+  world
+    .rows('postIngredient')
+    .filter((link) => link.postId === postId && !link.isDeleted)
+    .map((link) => link.ingredientId);
 
-describe('TurboProjectSchedulingService', () => {
-  const prisma = {
-    $transaction: vi.fn(async (operations: unknown) =>
-      typeof operations === 'function'
-        ? operations(prisma)
-        : Promise.all(operations as unknown[]),
-    ),
-    turboProject: {
-      count: vi.fn(),
-      create: vi.fn(),
-      findFirst: vi.fn(),
-      findMany: vi.fn(),
-      updateMany: vi.fn(),
+describe('scheduling approved items', () => {
+  it('sends the review draft to the first account and a draft of its own to the next', async () => {
+    approvedItem({ outputCategory: IngredientCategory.VIDEO });
+    world.row('ingredient', 'image-post-item-1').category = 'VIDEO';
+
+    const result = await schedule(
+      [{ ...first, scheduledDate: LATER }, second],
+      { 'item-1': 'Edited caption' },
+    );
+
+    expect(result).toEqual({ failedCount: 0, scheduledCount: 2 });
+    const [clone] = extraPosts();
+    expect(reviewPost()).toMatchObject({
+      credentialId: CREDENTIAL,
+      description: 'Edited caption',
+      scheduledDate: new Date(LATER),
+      targetExecutionState: TargetExecutionState.SCHEDULED,
+    });
+    expect(clone).toMatchObject({
+      brandId: 'brand-1',
+      category: PostCategory.VIDEO,
+      credentialId: SECOND,
+      sourceActionId: 'turbo-project-item:item-1',
+      targetExecutionState: TargetExecutionState.SCHEDULED,
+      targetIdempotencyKey: `turbo-project-item:item-1:${SECOND}`,
+    });
+    expect(mediaOf(clone?.id)).toEqual(['image-post-item-1']);
+    expect(sentTo()).toEqual([
+      [CREDENTIAL, 'post-item-1', 'scheduled'],
+      [SECOND, clone?.id, 'scheduled'],
+    ]);
+    expect(item().scheduledAt).toBeInstanceOf(Date);
+    expect(world.row('turboProject', 'project-1')).toMatchObject({
+      settings: {
+        schedule: {
+          targets: [
+            expect.objectContaining({ credentialId: CREDENTIAL }),
+            expect.objectContaining({ credentialId: SECOND }),
+          ],
+        },
+      },
+      step: TurboProjectStep.SCHEDULE,
+    });
+    // Both posts went out under a publish approval.
+    expect(reviewPost().publishApprovalId).toEqual(expect.any(String));
+    expect(clone?.publishApprovalId).toEqual(expect.any(String));
+  });
+
+  it.each([
+    ['swapped in the inbox', false],
+    ['deleted from the Library since', true],
+  ])(
+    'publishes the media the draft carries now, %s',
+    async (_label, isDeleted) => {
+      approvedItem();
+      world.seed('ingredient', {
+        category: 'IMAGE',
+        id: 'swapped',
+        isDeleted,
+        organizationId: 'org-1',
+      });
+      world.rows('postIngredient')[0].ingredientId = 'swapped';
+
+      // A new draft for another account may not pick up deleted media.
+      await schedule(isDeleted ? [first] : [first, second]);
+
+      expect(mediaOf('post-item-1')).toEqual(['swapped']);
+      for (const { id } of extraPosts())
+        expect(mediaOf(id)).toEqual(['swapped']);
     },
-    turboProjectItem: {
-      createMany: vi.fn(),
-      findFirst: vi.fn(),
-      findMany: vi.fn(),
-      updateMany: vi.fn(),
-    },
-    brand: { findFirst: vi.fn() },
-    credential: { findMany: vi.fn() },
-    ingredient: { findFirst: vi.fn(), findMany: vi.fn() },
-    organizationSetting: { findFirst: vi.fn() },
-    turboRunItem: { findMany: vi.fn() },
-    post: { findFirst: vi.fn(), findMany: vi.fn(), updateMany: vi.fn() },
-  };
-  const reviewPost = {
-    credentialId: null,
-    description: 'Stored caption',
-    id: 'review-post-1',
-    ingredientLinks: [{ ingredient: { id: 'output-1' } }],
-    targetExecutionState: TargetExecutionState.DRAFT,
-  };
-  /** The review draft for caption/approval reads; nothing else scheduled. */
-  function postsReading(
-    overrides: { reviewPosts?: Row[]; scheduledPosts?: Row[] } = {},
-  ) {
-    return async (args: { select?: Record<string, unknown> }) =>
-      args.select?.description
-        ? (overrides.reviewPosts ?? [reviewPost])
-        : (overrides.scheduledPosts ?? []);
-  }
-  const logger = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
-  const reconcileService = {
-    reconcileProject: vi.fn(),
-    runExclusive: vi.fn(
-      async (_projectId: string, operation: () => Promise<unknown>) =>
-        await operation(),
-    ),
-    refreshProjectStatus: vi.fn(),
-    syncReviewDecisions: vi.fn(),
-  };
-  const postsService = { batchSchedule: vi.fn(), create: vi.fn() };
-  const turboRunService = { linkDestinationPosts: vi.fn() };
-  const reviewLocks = {
-    assertActive: vi.fn(),
-    run: vi.fn(
-      async (_ids: string[], _org: string, operation: () => Promise<unknown>) =>
-        operation(),
-    ),
-  };
-  const service = new TurboProjectSchedulingService(
-    prisma as never,
-    logger as never,
-    reconcileService as never,
-    postsService as never,
-    turboRunService as never,
-    reviewLocks as never,
   );
 
-  function useProject(project: Row, items: Row[] = []) {
-    prisma.turboProject.findFirst.mockResolvedValue({ ...project, items });
-  }
+  it('keeps the caption approved in the inbox when none is given', async () => {
+    approvedItem();
+    reviewPost().description = 'Rewritten in the inbox';
 
-  beforeEach(() => {
-    vi.clearAllMocks();
-    prisma.turboProject.updateMany.mockResolvedValue({ count: 1 });
-    prisma.turboProjectItem.updateMany.mockResolvedValue({ count: 1 });
-    prisma.turboProjectItem.createMany.mockResolvedValue({ count: 1 });
-    prisma.turboProjectItem.findMany.mockResolvedValue([]);
-    prisma.brand.findFirst.mockResolvedValue({ id: 'brand-1' });
-    prisma.post.findFirst.mockResolvedValue(null);
-    prisma.post.findMany.mockImplementation(postsReading());
-    prisma.post.updateMany.mockResolvedValue({ count: 1 });
-    prisma.turboRunItem.findMany.mockResolvedValue([
-      { id: 'review-item-1', reviewDecision: 'APPROVED', status: 'COMPLETED' },
+    await schedule();
+
+    expect(reviewPost().description).toBe('Rewritten in the inbox');
+  });
+
+  it('uses a review draft already aimed at the same account', async () => {
+    approvedItem();
+    reviewPost().credentialId = CREDENTIAL;
+
+    await schedule();
+
+    expect(extraPosts()).toEqual([]);
+    expect(sentTo()).toEqual([[CREDENTIAL, 'post-item-1', 'scheduled']]);
+  });
+
+  it.each([
+    ['aimed at another account', TargetExecutionState.DRAFT],
+    ['already scheduled outside the project', TargetExecutionState.SCHEDULED],
+  ])('leaves a review draft %s where it is', async (_label, state) => {
+    approvedItem();
+    Object.assign(reviewPost(), {
+      credentialId: SECOND,
+      targetExecutionState: state,
+    });
+
+    await schedule();
+
+    expect(reviewPost()).toMatchObject({
+      credentialId: SECOND,
+      targetExecutionState: state,
+    });
+    expect(sentTo()).toEqual([[CREDENTIAL, extraPosts()[0]?.id, 'scheduled']]);
+  });
+
+  it('reuses, and restores, the draft already written for an account', async () => {
+    approvedItem();
+    world.seedPost('clone', {
+      credentialId: null,
+      isDeleted: true,
+      targetIdempotencyKey: `turbo-project-item:item-1:${SECOND}`,
+    });
+
+    await schedule([first, second]);
+
+    expect(world.rows('post')).toHaveLength(2);
+    expect(post('clone')).toMatchObject({
+      isDeleted: false,
+      targetExecutionState: TargetExecutionState.SCHEDULED,
+    });
+  });
+
+  it('records every extra draft on the review item before it can go out', async () => {
+    approvedItem();
+    let linked: unknown;
+    world.world.onQuery = (statement) => {
+      if (statement === 'publishApproval.create' && extraPosts().length)
+        linked ??= structuredClone(
+          world.reviewItem('review-item-1').destinationPostIds,
+        );
+    };
+
+    await schedule([first, second]);
+
+    const ids = [extraPosts()[0]?.id];
+    expect(linked).toEqual(ids);
+    expect(world.reviewItem('review-item-1').destinationPostIds).toEqual(ids);
+  });
+
+  it('schedules once when two requests arrive together', async () => {
+    approvedItem();
+
+    const results = await Promise.all([schedule(), schedule()]);
+
+    expect(results).toEqual([
+      { failedCount: 0, scheduledCount: 1 },
+      { failedCount: 0, scheduledCount: 0 },
+    ]);
+    expect(world.rows('publishApproval')).toHaveLength(1);
+  });
+});
+
+describe('scheduling again', () => {
+  const bound = (credentialId: string, status: string) => ({
+    credentialId,
+    postId: 'post-item-1',
+    status,
+  });
+  const wentOut = (state = TargetExecutionState.SCHEDULED) => {
+    Object.assign(reviewPost(), {
+      credentialId: CREDENTIAL,
+      publishApprovalId: 'approval-1',
+      targetExecutionState: state,
+    });
+  };
+
+  it('sends only to the accounts that have not gone out', async () => {
+    approvedItem({ scheduledTargets: [bound(CREDENTIAL, 'scheduled')] });
+    wentOut();
+
+    const result = await schedule([first, second]);
+
+    expect(result).toEqual({ failedCount: 0, scheduledCount: 1 });
+    expect(sentTo().map(([credentialId]) => credentialId)).toEqual([
+      CREDENTIAL,
+      SECOND,
+    ]);
+    expect(world.rows('publishApproval')).toHaveLength(1);
+  });
+
+  it('sends again a post a review decision pulled back to draft', async () => {
+    approvedItem({
+      scheduledAt: new Date('2026-09-28T11:00:00Z'),
+      scheduledTargets: [bound(CREDENTIAL, 'scheduled')],
+    });
+    reviewPost().credentialId = CREDENTIAL;
+
+    const result = await schedule();
+
+    expect(result).toEqual({ failedCount: 0, scheduledCount: 1 });
+    expect(reviewPost().targetExecutionState).toBe(
+      TargetExecutionState.SCHEDULED,
+    );
+  });
+
+  it('records, without resending, a publish whose outcome was never saved', async () => {
+    approvedItem({ scheduledTargets: [bound(CREDENTIAL, 'pending')] });
+    wentOut(TargetExecutionState.PUBLISHED);
+
+    const result = await schedule();
+
+    expect(result).toEqual({ failedCount: 0, scheduledCount: 1 });
+    expect(world.rows('publishApproval')).toEqual([]);
+    expect(sentTo()).toEqual([[CREDENTIAL, 'post-item-1', 'scheduled']]);
+  });
+
+  it('reuses the post bound to an account whose first attempt failed', async () => {
+    approvedItem({ scheduledTargets: [bound(SECOND, 'failed')] });
+
+    await schedule([first, second]);
+
+    expect(reviewPost().credentialId).toBe(SECOND);
+    expect(extraPosts().map(({ credentialId }) => credentialId)).toEqual([
+      CREDENTIAL,
+    ]);
+  });
+});
+
+describe('a post already sitting on the account', () => {
+  it('is scheduled again when no publish approval covers it', async () => {
+    approvedItem();
+    Object.assign(reviewPost(), {
+      credentialId: CREDENTIAL,
+      scheduledDate: new Date(LATER),
+      targetExecutionState: TargetExecutionState.SCHEDULED,
+    });
+
+    await schedule();
+
+    expect(reviewPost().publishApprovalId).toEqual(expect.any(String));
+  });
+});
+
+describe('a destination that fails', () => {
+  it('counts an account the channel refuses as failed', async () => {
+    approvedItem();
+
+    const result = await schedule([first], { 'item-1': 'x'.repeat(100_000) });
+
+    expect(result).toEqual({ failedCount: 1, scheduledCount: 0 });
+    expect(sentTo()).toEqual([[CREDENTIAL, 'post-item-1', 'failed']]);
+    expect(item().scheduledAt).toBeNull();
+  });
+
+  it('keeps the other accounts going when one call fails', async () => {
+    approvedItem();
+    let calls = 0;
+    world.world.onQuery = (statement) => {
+      if (statement === 'publishApproval.create' && ++calls === 1)
+        throw new Error('Media readiness failed for one approval');
+    };
+
+    const result = await schedule([first, second]);
+
+    expect(result).toEqual({ failedCount: 1, scheduledCount: 1 });
+    expect(bindings().map(({ status }) => status)).toEqual([
+      'failed',
+      'scheduled',
     ]);
   });
 
-  describe('schedule', () => {
-    const approvedItem = makeItem({
-      caption: 'Stored caption',
-      outputCategory: IngredientCategory.VIDEO,
-      outputIngredientId: 'output-1',
-      postId: 'review-post-1',
-      reviewTurboRunId: 'review-run-1',
-      reviewItemId: 'review-item-1',
-      status: TurboProjectItemStatus.APPROVED,
+  it('counts what really went out when the call fails after committing', async () => {
+    approvedItem();
+    vi.mocked(world.logger.log).mockImplementation((message: unknown) => {
+      if (message === 'Batch scheduled posts') throw new Error('log sink down');
     });
 
-    beforeEach(() => {
-      useProject(makeProject({ status: TurboProjectStatus.REVIEWING }), [
-        approvedItem,
-      ]);
-      prisma.credential.findMany.mockResolvedValue([
-        { id: 'credential-tiktok', platform: 'TIKTOK' },
-        { id: 'credential-instagram', platform: 'INSTAGRAM' },
-      ]);
-      postsService.create.mockResolvedValue({ id: 'clone-post-1' });
-      postsService.batchSchedule.mockImplementation(async (items) => ({
-        refusedTargets: [],
-        missingPostIds: [],
-        posts: items.map((item: { postId: string }) => ({ id: item.postId })),
-      }));
-    });
+    const result = await schedule();
 
-    it('schedules each destination through the shared path with its own time', async () => {
-      const result = await service.schedule(
-        'project-1',
-        {
-          captions: { 'item-1': 'Edited caption' },
-          targets: [
-            {
-              credentialId: 'credential-tiktok',
-              platform: 'tiktok',
-              scheduledDate: '2026-10-01T09:00:00.000Z',
-            },
-            { credentialId: 'credential-instagram', platform: 'instagram' },
-          ],
-        },
-        scope,
-      );
+    expect(result).toEqual({ failedCount: 0, scheduledCount: 1 });
+    expect(sentTo()).toEqual([[CREDENTIAL, 'post-item-1', 'scheduled']]);
+  });
+});
 
-      expect(result).toEqual({ failedCount: 0, scheduledCount: 2 });
-      expect(prisma.credential.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({
-            brandId: 'brand-1',
-            isDeleted: false,
-            organizationId: 'org-1',
-          }),
-        }),
-      );
-      expect(postsService.batchSchedule).toHaveBeenNthCalledWith(
-        1,
-        [
-          {
-            ingredientIds: ['output-1'],
-            postId: 'review-post-1',
-            scheduledDate: '2026-10-01T09:00:00.000Z',
-            text: 'Edited caption',
-          },
-        ],
-        'org-1',
-        { credentialId: 'credential-tiktok', platform: 'tiktok' },
-        'user-1',
-      );
-      expect(postsService.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          brandId: 'brand-1',
-          category: PostCategory.VIDEO,
-          ingredients: ['output-1'],
-          sourceActionId: 'turbo-project-item:item-1',
-          targetExecutionState: TargetExecutionState.DRAFT,
-        }),
-      );
-      const [secondItems] = postsService.batchSchedule.mock.calls[1];
-      expect(secondItems[0].postId).toBe('clone-post-1');
-      expect(Date.parse(secondItems[0].scheduledDate)).not.toBeNaN();
-      expect(prisma.turboProjectItem.updateMany).toHaveBeenCalledWith({
-        data: {
-          scheduledAt: expect.any(Date),
-          scheduledTargets: [
-            expect.objectContaining({
-              credentialId: 'credential-tiktok',
-              postId: 'review-post-1',
-              status: 'scheduled',
-            }),
-            expect.objectContaining({
-              credentialId: 'credential-instagram',
-              postId: 'clone-post-1',
-              status: 'scheduled',
-            }),
-          ],
-        },
-        where: expect.objectContaining({ id: 'item-1' }),
-      });
-    });
+describe('what may be scheduled', () => {
+  const nothingSent = () => {
+    expect(world.rows('publishApproval')).toEqual([]);
+    expect(extraPosts()).toEqual([]);
+  };
 
-    it('schedules the media the review draft carries now, on every destination', async () => {
-      prisma.post.findMany.mockImplementation(
-        postsReading({
-          reviewPosts: [
-            {
-              ...reviewPost,
-              ingredientLinks: [{ ingredient: { id: 'swapped-1' } }],
-            },
-          ],
-        }),
-      );
+  it('reads the inbox decision only once the review lock is held', async () => {
+    approvedItem();
+    world.world.onReviewLock = () => {
+      world.row('turboRunItem', 'review-item-1').reviewDecision = 'REJECTED';
+    };
 
-      await service.schedule(
-        'project-1',
-        {
-          targets: [
-            { credentialId: 'credential-tiktok', platform: 'tiktok' },
-            { credentialId: 'credential-instagram', platform: 'instagram' },
-          ],
-        },
-        scope,
-      );
-
-      const [firstItems] = postsService.batchSchedule.mock.calls[0];
-      expect(firstItems[0]).toEqual(
-        expect.objectContaining({
-          ingredientIds: ['swapped-1'],
-          postId: 'review-post-1',
-        }),
-      );
-      expect(postsService.create).toHaveBeenCalledWith(
-        expect.objectContaining({ ingredients: ['swapped-1'] }),
-      );
-      const [secondItems] = postsService.batchSchedule.mock.calls[1];
-      expect(secondItems[0].ingredientIds).toEqual(['swapped-1']);
-    });
-
-    it('schedules media deleted from the Library after the review draft used it', async () => {
-      const links = [{ ingredient: { id: 'trashed-1', isDeleted: true } }];
-      prisma.post.findMany.mockImplementation(
-        async (args: {
-          select?: {
-            description?: boolean;
-            ingredientLinks?: {
-              where: { ingredient: { isDeleted?: boolean } };
-            };
-          };
-        }) => {
-          if (!args.select?.description) return [];
-          const wanted =
-            args.select.ingredientLinks?.where.ingredient.isDeleted;
-          return [
-            {
-              ...reviewPost,
-              ingredientLinks: links.filter(
-                ({ ingredient }) =>
-                  wanted === undefined || ingredient.isDeleted === wanted,
-              ),
-            },
-          ];
-        },
-      );
-
-      await service.schedule(
-        'project-1',
-        {
-          targets: [
-            { credentialId: 'credential-tiktok', platform: 'tiktok' },
-            { credentialId: 'credential-instagram', platform: 'instagram' },
-          ],
-        },
-        scope,
-      );
-
-      const [items] = postsService.batchSchedule.mock.calls[0];
-      expect(items[0].ingredientIds).toEqual(['trashed-1']);
-      expect(postsService.create).toHaveBeenCalledWith(
-        expect.objectContaining({ ingredients: ['trashed-1'] }),
-      );
-    });
-
-    it('never retargets a draft review post already aimed at another account', async () => {
-      prisma.post.findMany.mockImplementation(
-        postsReading({
-          reviewPosts: [
-            {
-              ...reviewPost,
-              credentialId: 'credential-elsewhere',
-              targetExecutionState: TargetExecutionState.DRAFT,
-            },
-          ],
-        }),
-      );
-
-      await service.schedule(
-        'project-1',
-        {
-          targets: [{ credentialId: 'credential-tiktok', platform: 'tiktok' }],
-        },
-        scope,
-      );
-
-      const [items] = postsService.batchSchedule.mock.calls[0];
-      expect(items.map((item: { postId: string }) => item.postId)).toEqual([
-        'clone-post-1',
-      ]);
-    });
-
-    it('reuses a draft review post already aimed at the same account', async () => {
-      prisma.post.findMany.mockImplementation(
-        postsReading({
-          reviewPosts: [
-            {
-              ...reviewPost,
-              credentialId: 'credential-tiktok',
-              targetExecutionState: TargetExecutionState.DRAFT,
-            },
-          ],
-        }),
-      );
-
-      await service.schedule(
-        'project-1',
-        {
-          targets: [{ credentialId: 'credential-tiktok', platform: 'tiktok' }],
-        },
-        scope,
-      );
-
-      expect(postsService.create).not.toHaveBeenCalled();
-      const [items] = postsService.batchSchedule.mock.calls[0];
-      expect(items[0].postId).toBe('review-post-1');
-    });
-
-    it('never retargets a review draft already scheduled outside the project', async () => {
-      prisma.post.findMany.mockImplementation(
-        postsReading({
-          reviewPosts: [
-            {
-              ...reviewPost,
-              credentialId: 'credential-elsewhere',
-              targetExecutionState: TargetExecutionState.SCHEDULED,
-            },
-          ],
-        }),
-      );
-
-      await service.schedule(
-        'project-1',
-        {
-          targets: [{ credentialId: 'credential-tiktok', platform: 'tiktok' }],
-        },
-        scope,
-      );
-
-      expect(postsService.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          targetIdempotencyKey: 'turbo-project-item:item-1:credential-tiktok',
-        }),
-      );
-      const [items] = postsService.batchSchedule.mock.calls[0];
-      expect(items.map((item: { postId: string }) => item.postId)).toEqual([
-        'clone-post-1',
-      ]);
-    });
-
-    it('schedules under the project lock', async () => {
-      await service.schedule(
-        'project-1',
-        {
-          targets: [{ credentialId: 'credential-tiktok', platform: 'tiktok' }],
-        },
-        scope,
-      );
-
-      expect(reconcileService.runExclusive).toHaveBeenCalledWith(
-        'project-1',
-        expect.any(Function),
-      );
-    });
-
-    it('keys every extra destination draft by item and account and reuses it', async () => {
-      prisma.post.findFirst.mockResolvedValue({
-        id: 'existing-clone',
-        isDeleted: false,
-      });
-
-      await service.schedule(
-        'project-1',
-        {
-          targets: [
-            { credentialId: 'credential-tiktok', platform: 'tiktok' },
-            { credentialId: 'credential-instagram', platform: 'instagram' },
-          ],
-        },
-        scope,
-      );
-
-      expect(prisma.post.findFirst).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({
-            organizationId: 'org-1',
-            targetIdempotencyKey:
-              'turbo-project-item:item-1:credential-instagram',
-          }),
-        }),
-      );
-      expect(postsService.create).not.toHaveBeenCalled();
-      const [secondItems] = postsService.batchSchedule.mock.calls[1];
-      expect(secondItems[0].postId).toBe('existing-clone');
-    });
-
-    it('creates a missing destination draft under its item/account key', async () => {
-      await service.schedule(
-        'project-1',
-        {
-          targets: [
-            { credentialId: 'credential-tiktok', platform: 'tiktok' },
-            { credentialId: 'credential-instagram', platform: 'instagram' },
-          ],
-        },
-        scope,
-      );
-
-      expect(postsService.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          targetIdempotencyKey:
-            'turbo-project-item:item-1:credential-instagram',
-        }),
-      );
-    });
-
-    it('records every destination draft on its review item before scheduling it', async () => {
-      await service.schedule(
-        'project-1',
-        {
-          targets: [
-            { credentialId: 'credential-tiktok', platform: 'tiktok' },
-            { credentialId: 'credential-instagram', platform: 'instagram' },
-          ],
-        },
-        scope,
-      );
-
-      expect(turboRunService.linkDestinationPosts).toHaveBeenCalledTimes(1);
-      expect(turboRunService.linkDestinationPosts).toHaveBeenCalledWith(
-        'review-run-1',
-        'review-item-1',
-        ['clone-post-1'],
-        'org-1',
-      );
-      expect(
-        turboRunService.linkDestinationPosts.mock.invocationCallOrder[0],
-      ).toBeLessThan(postsService.batchSchedule.mock.invocationCallOrder[1]);
-    });
-
-    it('schedules again a destination whose post a review decision pulled back', async () => {
-      useProject(makeProject({ status: TurboProjectStatus.REVIEWING }), [
-        {
-          ...approvedItem,
-          scheduledAt: new Date('2026-09-28T11:00:00Z'),
-          scheduledTargets: [
-            {
-              credentialId: 'credential-tiktok',
-              postId: 'review-post-1',
-              scheduledAt: '2026-09-28T11:00:00.000Z',
-              status: 'scheduled',
-            },
-          ],
-        },
-      ]);
-
-      const result = await service.schedule(
-        'project-1',
-        {
-          targets: [{ credentialId: 'credential-tiktok', platform: 'tiktok' }],
-        },
-        scope,
-      );
-
-      expect(result).toEqual({ failedCount: 0, scheduledCount: 1 });
-      expect(postsService.batchSchedule).toHaveBeenCalledWith(
-        [expect.objectContaining({ postId: 'review-post-1' })],
-        'org-1',
-        { credentialId: 'credential-tiktok', platform: 'tiktok' },
-        'user-1',
-      );
-    });
-
-    it('retries only the destinations that have not scheduled yet', async () => {
-      useProject(makeProject({ status: TurboProjectStatus.PARTIAL_FAILURE }), [
-        {
-          ...approvedItem,
-          scheduledAt: new Date('2026-09-28T11:00:00Z'),
-          scheduledTargets: [
-            {
-              credentialId: 'credential-tiktok',
-              postId: 'review-post-1',
-              scheduledAt: '2026-09-28T11:00:00.000Z',
-              status: 'scheduled',
-            },
-          ],
-        },
-      ]);
-      prisma.post.findMany.mockImplementation(
-        postsReading({
-          scheduledPosts: [
-            {
-              credentialId: 'credential-tiktok',
-              id: 'review-post-1',
-              publishApprovalId: 'approval-1',
-              targetExecutionState: TargetExecutionState.SCHEDULED,
-            },
-          ],
-        }),
-      );
-
-      const result = await service.schedule(
-        'project-1',
-        {
-          targets: [
-            { credentialId: 'credential-tiktok', platform: 'tiktok' },
-            { credentialId: 'credential-instagram', platform: 'instagram' },
-          ],
-        },
-        scope,
-      );
-
-      expect(result).toEqual({ failedCount: 0, scheduledCount: 1 });
-      expect(postsService.batchSchedule).toHaveBeenCalledTimes(1);
-      expect(postsService.batchSchedule).toHaveBeenCalledWith(
-        [expect.objectContaining({ postId: 'clone-post-1' })],
-        'org-1',
-        { credentialId: 'credential-instagram', platform: 'instagram' },
-        'user-1',
-      );
-    });
-
-    it('keeps the caption the review inbox approved when there is no override', async () => {
-      prisma.post.findMany.mockImplementation(
-        postsReading({
-          reviewPosts: [
-            { ...reviewPost, description: 'Rewritten in the inbox' },
-          ],
-        }),
-      );
-
-      await service.schedule(
-        'project-1',
-        {
-          targets: [
-            {
-              credentialId: 'credential-tiktok',
-              platform: 'tiktok',
-              scheduledDate: '2026-10-01T09:00:00.000Z',
-            },
-          ],
-        },
-        scope,
-      );
-
-      expect(postsService.batchSchedule).toHaveBeenCalledWith(
-        [expect.objectContaining({ text: 'Rewritten in the inbox' })],
-        'org-1',
-        expect.anything(),
-        'user-1',
-      );
-    });
-
-    it('binds each post to its destination before scheduling and keeps partial successes', async () => {
-      postsService.batchSchedule.mockRejectedValueOnce(
-        new Error('Media readiness failed for one approval'),
-      );
-      prisma.post.findMany.mockImplementation(
-        async (args: { select?: Record<string, unknown> }) => {
-          if (args.select?.description) {
-            return [reviewPost];
-          }
-          // Nothing had gone out before the call; the call then half-commits.
-          return postsService.batchSchedule.mock.calls.length === 0
-            ? []
-            : [
-                {
-                  credentialId: 'credential-tiktok',
-                  id: 'review-post-1',
-                  publishApprovalId: 'approval-1',
-                  targetExecutionState: TargetExecutionState.SCHEDULED,
-                },
-              ];
-        },
-      );
-
-      const result = await service.schedule(
-        'project-1',
-        {
-          targets: [
-            { credentialId: 'credential-tiktok', platform: 'tiktok' },
-            { credentialId: 'credential-instagram', platform: 'instagram' },
-          ],
-        },
-        scope,
-      );
-
-      const bindingWrite = prisma.turboProjectItem.updateMany.mock.calls.find(
-        ([args]) =>
-          Array.isArray(args.data.scheduledTargets) &&
-          args.data.scheduledTargets.some(
-            (entry: { status: string }) => entry.status === 'pending',
-          ),
-      );
-      expect(bindingWrite).toBeDefined();
-      expect(
-        prisma.turboProjectItem.updateMany.mock.invocationCallOrder[0],
-      ).toBeLessThan(postsService.batchSchedule.mock.invocationCallOrder[0]);
-      expect(result).toEqual({ failedCount: 0, scheduledCount: 2 });
-      const [secondItems] = postsService.batchSchedule.mock.calls[1];
-      expect(secondItems[0].postId).toBe('clone-post-1');
-    });
-
-    it('reuses the post bound to a destination whose first attempt failed', async () => {
-      useProject(makeProject({ status: TurboProjectStatus.PARTIAL_FAILURE }), [
-        {
-          ...approvedItem,
-          scheduledTargets: [
-            {
-              credentialId: 'credential-instagram',
-              postId: 'review-post-1',
-              status: 'failed',
-            },
-          ],
-        },
-      ]);
-
-      await service.schedule(
-        'project-1',
-        {
-          targets: [
-            { credentialId: 'credential-tiktok', platform: 'tiktok' },
-            { credentialId: 'credential-instagram', platform: 'instagram' },
-          ],
-        },
-        scope,
-      );
-
-      const calls = postsService.batchSchedule.mock.calls.map(
-        ([items, , target]) => [items[0].postId, target.credentialId],
-      );
-      expect(calls).toEqual([
-        ['clone-post-1', 'credential-tiktok'],
-        ['review-post-1', 'credential-instagram'],
-      ]);
-    });
-
-    it('reads canonical approvals only after acquiring the common review lock', async () => {
-      reviewLocks.run.mockImplementationOnce(async (_ids, _org, operation) => {
-        expect(prisma.turboRunItem.findMany).not.toHaveBeenCalled();
-        prisma.turboRunItem.findMany.mockResolvedValue([
-          {
-            id: 'review-item-1',
-            reviewDecision: 'REJECTED',
-            status: 'SKIPPED',
-          },
-        ]);
-        return operation();
-      });
-      await expect(
-        service.schedule(
-          'project-1',
-          {
-            targets: [
-              { credentialId: 'credential-tiktok', platform: 'tiktok' },
-            ],
-          },
-          scope,
-        ),
-      ).rejects.toThrow('Approve at least one item');
-      expect(reviewLocks.run).toHaveBeenCalledWith(
-        expect.arrayContaining(['review-run-1']),
-        'org-1',
-        expect.any(Function),
-      );
-      expect(postsService.batchSchedule).not.toHaveBeenCalled();
-    });
-
-    it('refuses an item the review inbox rejected after Turbo approved it', async () => {
-      prisma.turboRunItem.findMany.mockResolvedValue([
-        { id: 'review-item-1', reviewDecision: 'REJECTED', status: 'SKIPPED' },
-      ]);
-
-      await expect(
-        service.schedule(
-          'project-1',
-          {
-            targets: [
-              { credentialId: 'credential-tiktok', platform: 'tiktok' },
-              { credentialId: 'credential-instagram', platform: 'instagram' },
-            ],
-          },
-          scope,
-        ),
-      ).rejects.toThrow('Approve at least one item before scheduling');
-      expect(prisma.turboRunItem.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({
-            id: { in: ['review-item-1'] },
-            isDeleted: false,
-            organizationId: 'org-1',
-          }),
-        }),
-      );
-      expect(postsService.create).not.toHaveBeenCalled();
-      expect(postsService.batchSchedule).not.toHaveBeenCalled();
-    });
-
-    it('refuses an item whose review draft is gone', async () => {
-      prisma.post.findMany.mockImplementation(
-        postsReading({ reviewPosts: [] }),
-      );
-
-      await expect(
-        service.schedule(
-          'project-1',
-          {
-            targets: [
-              { credentialId: 'credential-tiktok', platform: 'tiktok' },
-              { credentialId: 'credential-instagram', platform: 'instagram' },
-            ],
-          },
-          scope,
-        ),
-      ).rejects.toThrow('Approve at least one item before scheduling');
-      expect(postsService.create).not.toHaveBeenCalled();
-      expect(postsService.batchSchedule).not.toHaveBeenCalled();
-    });
-
-    it('does not schedule again a destination whose bound post already went out', async () => {
-      useProject(makeProject({ status: TurboProjectStatus.REVIEWING }), [
-        {
-          ...approvedItem,
-          scheduledTargets: [
-            {
-              credentialId: 'credential-tiktok',
-              postId: 'review-post-1',
-              status: 'pending',
-            },
-          ],
-        },
-      ]);
-      prisma.post.findMany.mockImplementation(
-        postsReading({
-          scheduledPosts: [
-            {
-              credentialId: 'credential-tiktok',
-              id: 'review-post-1',
-              publishApprovalId: 'approval-1',
-              targetExecutionState: TargetExecutionState.PUBLISHED,
-            },
-          ],
-        }),
-      );
-
-      const result = await service.schedule(
-        'project-1',
-        {
-          targets: [{ credentialId: 'credential-tiktok', platform: 'tiktok' }],
-        },
-        scope,
-      );
-
-      expect(postsService.batchSchedule).not.toHaveBeenCalled();
-      expect(result).toEqual({ failedCount: 0, scheduledCount: 1 });
-      expect(prisma.turboProjectItem.updateMany).toHaveBeenCalledWith({
-        data: expect.objectContaining({
-          scheduledTargets: [
-            expect.objectContaining({
-              credentialId: 'credential-tiktok',
-              postId: 'review-post-1',
-              status: 'scheduled',
-            }),
-          ],
-        }),
-        where: expect.objectContaining({ id: 'item-1' }),
-      });
-    });
-
-    it('counts a destination the channel rejects as failed', async () => {
-      postsService.batchSchedule.mockResolvedValue({
-        refusedTargets: [{ targetId: 'review-post-1', reason: 'Add a video.' }],
-        missingPostIds: [],
-        posts: [],
-      });
-
-      const result = await service.schedule(
-        'project-1',
-        {
-          targets: [{ credentialId: 'credential-tiktok', platform: 'tiktok' }],
-        },
-        scope,
-      );
-
-      expect(result).toEqual({ failedCount: 1, scheduledCount: 0 });
-      expect(prisma.turboProjectItem.updateMany).toHaveBeenLastCalledWith({
-        data: {
-          scheduledAt: null,
-          scheduledTargets: [
-            {
-              credentialId: 'credential-tiktok',
-              postId: 'review-post-1',
-              status: 'failed',
-            },
-          ],
-        },
-        where: expect.objectContaining({ id: 'item-1' }),
-      });
-    });
-
-    it('rejects an account that is not connected to the brand', async () => {
-      prisma.credential.findMany.mockResolvedValue([]);
-
-      await expect(
-        service.schedule(
-          'project-1',
-          {
-            targets: [{ credentialId: 'credential-other', platform: 'tiktok' }],
-          },
-          scope,
-        ),
-      ).rejects.toThrow('not connected to this brand');
-      expect(postsService.batchSchedule).not.toHaveBeenCalled();
-    });
-
-    it.each(OUTSIDE_CALLERS)(
-      'refuses %s a YouTube destination',
-      async (_name, caller) => {
-        prisma.credential.findMany.mockResolvedValue([
-          { id: 'credential-youtube', platform: 'YOUTUBE' },
-        ]);
-        await expect(
-          runWithActionOrigin(caller, () =>
-            service.schedule(
-              'project-1',
-              {
-                targets: [
-                  { credentialId: 'credential-youtube', platform: 'youtube' },
-                ],
-              },
-              scope,
-            ),
-          ),
-        ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
-        expect(postsService.batchSchedule).not.toHaveBeenCalled();
-      },
+    await expect(schedule([first, second])).rejects.toThrow(
+      'Approve at least one item before scheduling',
     );
+    expect(world.reviewLocks).toEqual([
+      { organizationId: 'org-1', turboRunIds: ['run-item-1'] },
+    ]);
+    nothingSent();
+  });
+
+  it('refuses an item whose review draft is gone', async () => {
+    approvedItem();
+    reviewPost().isDeleted = true;
+
+    await expect(schedule([first, second])).rejects.toThrow(
+      'Approve at least one item before scheduling',
+    );
+    expect(world.rows('publishApproval')).toEqual([]);
+  });
+
+  it.each([
+    ['another brand', { brandId: 'brand-2' }],
+    ['another organization', { organizationId: OTHER_ORG }],
+  ])('refuses an account of %s', async (_label, overrides) => {
+    approvedItem();
+    Object.assign(world.row('credential', SECOND), overrides);
+
+    await expect(schedule([second])).rejects.toThrow(
+      'not connected to this brand',
+    );
+    nothingSent();
+  });
+
+  it.each(OUTSIDE_CALLERS)(
+    'refuses %s a YouTube destination',
+    async (_name, caller) => {
+      approvedItem();
+      world.row('credential', SECOND).platform = 'YOUTUBE';
+
+      await expect(
+        runWithActionOrigin(caller, () =>
+          schedule([{ credentialId: SECOND, platform: 'youtube' }]),
+        ),
+      ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+      nothingSent();
+    },
+  );
+
+  it('cannot reach a project of another organization', async () => {
+    approvedItem();
+    world.row('turboProject', 'project-1').organizationId = OTHER_ORG;
+
+    await expect(schedule()).rejects.toThrow(NotFoundException);
+    nothingSent();
   });
 });
