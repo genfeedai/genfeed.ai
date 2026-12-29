@@ -1,4 +1,5 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
+import { OrganizationLogoService } from '@api/collections/organizations/services/organization-logo.service';
 import { PersonasService } from '@api/collections/personas/services/personas.service';
 import { isPersonaAvailableToBrand } from '@api/collections/personas/utils/persona-availability.util';
 import {
@@ -11,6 +12,7 @@ import { resolveApiKeyEffectiveMemberRole } from '@api/helpers/utils/auth/api-ke
 import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { MemberRole, PersonaAvailabilityMode } from '@genfeedai/contracts';
+import type { GrantableOrganization } from '@genfeedai/contracts/interfaces';
 import {
   crossOrgUnsafe,
   runWithTenantContext,
@@ -45,6 +47,7 @@ export class PersonaGrantsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly personas: PersonasService,
+    private readonly organizationLogos: OrganizationLogoService,
   ) {}
 
   /** Organizations other than the current one that the actor owns or administers. */
@@ -52,13 +55,7 @@ export class PersonaGrantsService {
     apiKeyContext?: ApiKeyRoleContext;
     organizationId: string;
     userId: string;
-  }): Promise<
-    Array<{
-      brands: Array<{ id: string; label: string }>;
-      id: string;
-      label: string;
-    }>
-  > {
+  }): Promise<GrantableOrganization[]> {
     // The actor's memberships in every OTHER organization: userId-scoped
     // discovery that spans tenants by design.
     const memberships = await crossOrgUnsafe(
@@ -98,12 +95,38 @@ export class PersonaGrantsService {
           },
         }),
     );
-    return administered.map((member) => ({
-      brands: brands
-        .filter((brand) => brand.organizationId === member.organizationId)
-        .map(({ id, label }) => ({ id, label })),
+    const organizations = administered.map((member) => ({
+      brands: brands.filter(
+        (brand) => brand.organizationId === member.organizationId,
+      ),
       id: member.organization.id,
       label: member.organization.label,
+    }));
+    const [logoUrls, brandLogoUrls] = await crossOrgUnsafe(
+      async () =>
+        await Promise.all([
+          this.organizationLogos.resolveLogoUrls(
+            organizations.map(({ id }) => id),
+          ),
+          this.organizationLogos.resolveBrandLogoUrls(
+            new Map(
+              organizations.map((organization) => [
+                organization.id,
+                organization.brands.map(({ id }) => id),
+              ]),
+            ),
+          ),
+        ]),
+    );
+    return organizations.map((organization) => ({
+      brands: organization.brands.map(({ id, label }) => ({
+        id,
+        label,
+        logoUrl: brandLogoUrls.get(id) ?? null,
+      })),
+      id: organization.id,
+      label: organization.label,
+      logoUrl: logoUrls.get(organization.id) ?? null,
     }));
   }
 
