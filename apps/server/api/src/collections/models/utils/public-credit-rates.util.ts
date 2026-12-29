@@ -11,6 +11,7 @@ import {
   listPublicCreditRates,
 } from '@genfeedai/pricing';
 import type { Prisma } from '@genfeedai/prisma';
+import { traced } from '@libs/tracing/traced';
 
 const PRICED_MODEL_SELECT = {
   category: true,
@@ -42,87 +43,93 @@ const PRICED_MODEL_SELECT = {
  * admission would consider for a customer without own keys; a standby offer
  * never sets the price.
  */
-export async function findPublicModelCreditRates(
-  prisma: PrismaService,
-  modelIds: readonly string[],
-): Promise<Map<string, PublicModelCreditRate[]>> {
-  if (!modelIds.length) return new Map();
-  // tenant-scope-ignore: exact platform rows (organizationId:null) the public catalog already selected
-  const models = await prisma.model.findMany({
-    select: {
-      ...PRICED_MODEL_SELECT,
-      providerOffers: {
-        orderBy: [{ priority: 'asc' }, { id: 'asc' }],
-        select: {
-          executionModel: { select: PRICED_MODEL_SELECT },
-          isActive: true,
+export const findPublicModelCreditRates = traced(
+  'findPublicModelCreditRates',
+  async (
+    prisma: PrismaService,
+    modelIds: readonly string[],
+  ): Promise<Map<string, PublicModelCreditRate[]>> => {
+    if (!modelIds.length) return new Map();
+    // tenant-scope-ignore: exact platform rows (organizationId:null) the public catalog already selected
+    const models = await prisma.model.findMany({
+      select: {
+        ...PRICED_MODEL_SELECT,
+        providerOffers: {
+          orderBy: [{ priority: 'asc' }, { id: 'asc' }],
+          select: {
+            executionModel: { select: PRICED_MODEL_SELECT },
+            isActive: true,
+          },
         },
       },
-    },
-    take: modelIds.length,
-    where: {
-      id: { in: [...modelIds] },
-      isDeleted: false,
-      organizationId: null,
-    },
-  });
-  const settings = await prisma.providerRoutingSetting.findMany({
-    select: { provider: true },
-    where: {
-      isActive: false,
-      provider: {
-        in: models.flatMap((model) => [
+      take: modelIds.length,
+      where: {
+        id: { in: [...modelIds] },
+        isDeleted: false,
+        organizationId: null,
+      },
+    });
+    const providers = [
+      ...new Set(
+        models.flatMap((model) => [
           model.provider,
           ...model.providerOffers.map((offer) => offer.executionModel.provider),
         ]),
-      },
-    },
-  });
-  const disabled = new Set(settings.map(({ provider }) => provider));
-  const sourcesByModel = new Map(
-    models.map((model) => [
-      model.id,
-      (model.providerOffers.length
-        ? model.providerOffers
-            .filter(
-              (offer) =>
-                offer.isActive &&
-                !isStandbyOffer(model.key, offer.executionModel.key),
-            )
-            .map((offer) => offer.executionModel)
-        : [model]
-      ).filter(
-        (source) =>
-          source.isActive &&
-          !source.isDeleted &&
-          source.lifecycle !== 'RETIRED' &&
-          source.organizationId === null &&
-          source.category === model.category &&
-          !disabled.has(source.provider) &&
-          !isRetiredGenerationModel(source.endpoint) &&
-          (!model.pinnedProvider || model.pinnedProvider === source.provider),
       ),
-    ]),
-  );
-  const contracts = await loadCurrentPricingContracts(prisma, [
-    ...new Map(
-      [...sourcesByModel.values()].flat().map((source) => [source.id, source]),
-    ).values(),
-  ]);
-  const margin = getRuntimeMarginMultiplier();
-  return new Map(
-    models.map((model) => [
-      model.id,
-      listPublicCreditRates(
-        model.key,
-        (sourcesByModel.get(model.id) ?? []).map((source) =>
-          projectModelBillablePricingProfile(
-            source,
-            contracts.get(source.id) ?? [],
-          ),
+    ];
+    const settings = await prisma.providerRoutingSetting.findMany({
+      select: { provider: true },
+      take: providers.length,
+      where: { isActive: false, provider: { in: providers } },
+    });
+    const disabled = new Set(settings.map(({ provider }) => provider));
+    const sourcesByModel = new Map(
+      models.map((model) => [
+        model.id,
+        (model.providerOffers.length
+          ? model.providerOffers
+              .filter(
+                (offer) =>
+                  offer.isActive &&
+                  !isStandbyOffer(model.key, offer.executionModel.key),
+              )
+              .map((offer) => offer.executionModel)
+          : [model]
+        ).filter(
+          (source) =>
+            source.isActive &&
+            !source.isDeleted &&
+            source.lifecycle !== 'RETIRED' &&
+            source.organizationId === null &&
+            source.category === model.category &&
+            !disabled.has(source.provider) &&
+            !isRetiredGenerationModel(source.endpoint) &&
+            (!model.pinnedProvider || model.pinnedProvider === source.provider),
         ),
-        margin,
-      ),
-    ]),
-  );
-}
+      ]),
+    );
+    const contracts = await loadCurrentPricingContracts(prisma, [
+      ...new Map(
+        [...sourcesByModel.values()]
+          .flat()
+          .map((source) => [source.id, source]),
+      ).values(),
+    ]);
+    const margin = getRuntimeMarginMultiplier();
+    return new Map(
+      models.map((model) => [
+        model.id,
+        listPublicCreditRates(
+          model.key,
+          (sourcesByModel.get(model.id) ?? []).map((source) =>
+            projectModelBillablePricingProfile(
+              source,
+              contracts.get(source.id) ?? [],
+            ),
+          ),
+          margin,
+        ),
+      ]),
+    );
+  },
+);
