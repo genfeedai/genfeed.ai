@@ -137,8 +137,10 @@ describe('PostGroupsController', () => {
               })),
             }),
             validate: async () => [{ index: 1, message: 'no channel' }],
-            validateRelease: async (org: string, release: { title?: string }) =>
-              release.title ? null : `${org} needs a title`,
+            validateRelease: async (
+              org: string,
+              release: { title?: string },
+            ) => (release.title ? null : `${org} needs a title`),
           },
         },
         {
