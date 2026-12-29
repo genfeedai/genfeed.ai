@@ -68,9 +68,9 @@ describe('MCP failure logs (#14864)', () => {
   });
 
   it('never puts the id of a record in a log line', () => {
-    expect(
-      offenders(LOGGER_CALL, (call) => ID_IN_TEMPLATE.test(call)),
-    ).toEqual([]);
+    expect(offenders(LOGGER_CALL, (call) => ID_IN_TEMPLATE.test(call))).toEqual(
+      [],
+    );
   });
 
   it('never puts the id of a record in an operation name', () => {
