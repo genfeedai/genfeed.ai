@@ -317,6 +317,21 @@ describe('a destination that fails', () => {
     expect(item().scheduledAt).toBeNull();
   });
 
+  it('keeps what went out when the media of an item is gone for the next account', async () => {
+    approvedItem();
+    world.row('ingredient', 'image-post-item-1').isDeleted = true;
+
+    const result = await schedule([first, second]);
+
+    expect(result).toEqual({ failedCount: 1, scheduledCount: 1 });
+    expect(sentTo()).toEqual([[CREDENTIAL, 'post-item-1', 'scheduled']]);
+    expect(extraPosts()).toEqual([]);
+    expect(world.row('turboProject', 'project-1')).toMatchObject({
+      settings: { schedule: { targets: [first, second] } },
+      step: TurboProjectStep.SCHEDULE,
+    });
+  });
+
   it('keeps the other accounts going when one call fails', async () => {
     approvedItem();
     let calls = 0;
