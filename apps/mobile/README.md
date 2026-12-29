@@ -1,6 +1,6 @@
 # Genfeed Mobile (`@genfeedai/mobile`)
 
-Guests can draft prompts and use bundled presets. Signed-in users can generate images or five-second videos with credits and switch tabs while jobs run. The free guest trial is enabled for iPhone in app.config.js. The native DeviceCheck module requests a trial image from the public API. The preview and prompt stay in memory across login and are cleared at sign-out. No paid request is replayed. Returning accounts open Agent or resume their guest prompt in Create. New accounts can scan a public brand website, generate first drafts using credits, or skip setup. Apps contains Create, Review, Analytics, appearance and sign-out.
+Guests see one prompt with a few image suggestions and no tabs. Preset covers ship with the app. Signed-in users can generate images or five-second videos with credits and switch tabs while jobs run. The free guest trial is enabled for iPhone in app.config.js. The native DeviceCheck module requests a trial image from the public API. The preview and prompt stay in memory across login and are cleared at sign-out. No paid request is replayed. Returning accounts open Agent with their guest prompt filled in. New accounts can scan a public brand website, generate first drafts using credits, or skip setup. Apps contains Create, Review, Analytics, appearance and sign-out.
 
 ## iPhone image trial
 

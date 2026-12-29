@@ -12,9 +12,9 @@ vi.mock('@/contexts/theme-context', () => ({
   useMobileTheme: useMobileThemeMock,
 }));
 
-import Settings from '@/app/(protected)/(tabs)/settings';
+import More from '@/app/(protected)/(tabs)/more';
 
-describe('mobile Settings', () => {
+describe('mobile More', () => {
   beforeEach(() => {
     setPreferenceMock.mockReset();
     setPreferenceMock.mockResolvedValue(undefined);
@@ -26,20 +26,22 @@ describe('mobile Settings', () => {
     });
   });
 
-  it('keeps the account, legal pages and sign out, and leaves the rest to the web', () => {
+  it('keeps the Library, account, legal pages and sign out, and leaves the rest to the web', () => {
     const push = vi.fn();
     vi.mocked(useRouter).mockReturnValue({ ...useRouter(), push });
-    render(<Settings />);
+    render(<More />);
     expect(screen.queryAllByRole('link')).toHaveLength(0);
     expect(
       screen.getAllByRole('button').map((button) => button.textContent),
     ).toEqual([
+      'Library',
       'Notifications',
       'Privacy Policy',
       'Terms of Service',
       'Sign out',
     ]);
     for (const [label, route] of [
+      ['Library', '/library'],
       ['Notifications', '/notifications'],
       ['Privacy Policy', '/legal/privacy'],
       ['Terms of Service', '/legal/terms'],
@@ -50,7 +52,7 @@ describe('mobile Settings', () => {
   });
 
   it('offers accessible System, Light, and Dark appearance controls', () => {
-    render(<Settings />);
+    render(<More />);
 
     expect(
       screen
@@ -64,7 +66,7 @@ describe('mobile Settings', () => {
   });
 
   it('applies the selected preference', async () => {
-    render(<Settings />);
+    render(<More />);
 
     fireEvent.click(screen.getByRole('radio', { name: 'Light appearance' }));
 
