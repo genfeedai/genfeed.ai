@@ -10,6 +10,7 @@ import type {
   SourceUrlImport,
   SourceUrlImportScope,
 } from '@api/services/agent-source-ingest/agent-source-ingest.interface';
+import { TRASH_PURGE_DELETE_WINDOW_MS } from '@api/services/trash-purge/trash-purge.constants';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { IngredientOrigin } from '@genfeedai/contracts';
 import {
@@ -256,7 +257,7 @@ export class AgentSourceIngestService {
       ) {
         if (await this.reviveDeletedSource(input.ingredientId, context)) return;
         throw new ConflictException(
-          'This source import already exists. Reopen it before retrying.',
+          'This source import already exists, or its old files are still being deleted. Reopen it, or try again in 10 minutes.',
         );
       }
       throw error;
@@ -265,7 +266,8 @@ export class AgentSourceIngestService {
 
   /**
    * Imports again into the ingredient of the same source that was deleted from
-   * the Library: its id is fixed, so a second row can never be added.
+   * the Library: its id is fixed, so a second row can never be added. Not while
+   * the trash purge may still delete its files: it would delete the new one too.
    */
   private async reviveDeletedSource(
     ingredientId: string,
@@ -277,6 +279,14 @@ export class AgentSourceIngestService {
         organizationId: context.organizationId,
         brandId: context.brandId ?? null,
         isDeleted: true,
+        OR: [
+          { storagePurgedAt: null },
+          {
+            storagePurgedAt: {
+              lt: new Date(Date.now() - TRASH_PURGE_DELETE_WINDOW_MS),
+            },
+          },
+        ],
       },
       data: {
         isDeleted: false,

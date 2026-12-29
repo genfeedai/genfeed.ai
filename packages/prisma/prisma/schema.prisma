@@ -2852,7 +2852,8 @@ model Ingredient {
   /// path stamps it. The trash purge counts its 30 days from here.
   trashedAt             DateTime?
   /// Set when the trash purge deleted this row's stored files. The row stays so
-  /// posts and receipts still resolve; it is hidden from the Trash. Never cleared.
+  /// posts and receipts still resolve; it is hidden from the Trash. Cleared
+  /// only when a delete failed, or when the same source is imported again.
   storagePurgedAt       DateTime?
   postedTo              String[]                 @default([])
   qualityScore          Float?

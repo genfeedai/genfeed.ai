@@ -49,6 +49,7 @@ const METADATA = {
   size: 10_000.4,
   width: 1920.2,
 };
+const MINUTE = 60 * 1000;
 const FAILED_MESSAGE =
   'Source import failed. Retry this source from the same thread.';
 
@@ -599,7 +600,7 @@ describe('AgentSourceIngestService', () => {
           generationStage: 'source-job:old',
           isDeleted: true,
           status,
-          storagePurgedAt: new Date(),
+          storagePurgedAt: new Date(Date.now() - 11 * MINUTE),
         });
         world.storage.clear();
         let duringDownload: Row = {};
@@ -624,6 +625,31 @@ describe('AgentSourceIngestService', () => {
         expect(world.tables.table('metadata')).toHaveLength(1);
       },
     );
+
+    it('is imported again when the trash purge never reached it', async () => {
+      const world = createWorld();
+      await world.importShared();
+      Object.assign(world.only(), { isDeleted: true, storagePurgedAt: null });
+      await world.importShared();
+      expect(world.only()).toMatchObject({
+        isDeleted: false,
+        status: 'UPLOADED',
+      });
+    });
+
+    it('waits while the trash purge may still delete its files', async () => {
+      const world = createWorld();
+      world.store({
+        isDeleted: true,
+        storagePurgedAt: new Date(Date.now() - 9 * MINUTE),
+      });
+      const before = structuredClone(world.only());
+      await expect(world.importShared()).rejects.toThrow(
+        'old files are still being deleted',
+      );
+      expect(world.only()).toEqual(before);
+      expect(world.web.fetched).toEqual([]);
+    });
   });
 
   describe('the same id in another organization or brand', () => {
