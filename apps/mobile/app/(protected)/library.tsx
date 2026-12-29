@@ -83,7 +83,7 @@ function MediaCard({
   );
 }
 
-export default function Content() {
+export default function Library() {
   const styles = useThemedStyles(createStyles);
   const videosQuery = useIngredients({ category: 'video', limit: 10 });
   const imagesQuery = useIngredients({ category: 'image', limit: 10 });
@@ -120,16 +120,6 @@ export default function Content() {
       style={styles.container}
       contentContainerStyle={styles.contentContainer}
     >
-      <View style={styles.hero}>
-        <Text style={styles.heroKicker}>This week on Genfeed</Text>
-        <Text style={styles.heroTitle}>
-          Latest creations from your workspace
-        </Text>
-        <Text style={styles.heroSubtitle}>
-          View your generated images and videos.
-        </Text>
-      </View>
-
       {videos.length > 0 && (
         <View style={styles.section}>
           <SectionHeader label="Videos" />
@@ -206,28 +196,6 @@ const createStyles = (colors: NativeThemeColors) =>
       gap: 32,
       padding: 24,
       paddingBottom: 48,
-    },
-    hero: {
-      backgroundColor: colors.bgTertiary,
-      borderRadius: borderRadius.xxxl,
-      gap: 12,
-      padding: 24,
-    },
-    heroKicker: {
-      color: colors.agent,
-      fontSize: 14,
-      letterSpacing: 1,
-      textTransform: 'uppercase',
-    },
-    heroSubtitle: {
-      color: colors.textPrimary,
-      fontSize: 15,
-      lineHeight: 22,
-    },
-    heroTitle: {
-      color: colors.textPrimary,
-      fontSize: 24,
-      fontWeight: '600',
     },
     placeholder: {
       alignItems: 'center',

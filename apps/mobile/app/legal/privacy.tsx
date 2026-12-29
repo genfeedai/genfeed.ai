@@ -83,7 +83,7 @@ export default function PrivacyPolicy() {
           <Text style={styles.paragraph}>
             We retain your personal information for as long as your account is
             active or as needed to provide services. You may request deletion of
-            your account and data at any time under Account → Delete account.
+            your account and data at any time under More → Delete account.
             Certain information may be retained as required by law.
           </Text>
         </View>
