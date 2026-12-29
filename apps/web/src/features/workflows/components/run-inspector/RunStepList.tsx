@@ -1,3 +1,4 @@
+import { isTerminalWorkflowExecutionStatus } from '@genfeedai/contracts';
 import CollectionList from '@ui/collection/CollectionList';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { useTranslations } from 'next-intl';
@@ -16,7 +17,15 @@ export default function RunStepList({ execution }: RunSectionProps) {
   const pendingApproval = getPendingApproval(execution);
 
   if (steps.length === 0) {
-    return <EmptyState title={translate('noSteps')} />;
+    return (
+      <EmptyState
+        title={translate(
+          isTerminalWorkflowExecutionStatus(execution.status)
+            ? 'noStepsRan'
+            : 'noSteps',
+        )}
+      />
+    );
   }
 
   return (
