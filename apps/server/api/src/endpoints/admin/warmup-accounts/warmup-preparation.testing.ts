@@ -13,6 +13,7 @@ import {
   createWarmupTables,
 } from '@api/endpoints/admin/warmup-accounts/warmup-accounts.testing';
 import { WarmupPreparationService } from '@api/endpoints/admin/warmup-accounts/warmup-preparation.service';
+import { warmupDiagnostics } from '@api/endpoints/admin/warmup-accounts/warmup-workspace';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { BrandScraperService } from '@api/services/brand-scraper/brand-scraper.service';
 import type { CacheService } from '@api/services/cache/cache.service';
@@ -85,14 +86,13 @@ export function createPreparationWorld(preparation: IWarmupPreparation = {}) {
     /** What the brand service was asked to apply. */
     applied: [] as unknown[],
     applyResult: { appliedFields: ['description'], status: 'accepted' },
-    crawled: structuredClone(PREPARATION_CONTEXT) as Row,
+    crawled: { ...structuredClone(PREPARATION_CONTEXT) } as Row,
     held: new Set<string>(),
     imported: { contentType: 'image/png', size: 1024 },
     meanwhile,
     other,
-    preparation: () =>
-      (warmup.account.diagnostics as { preparation: IWarmupPreparation })
-        .preparation,
+    preparation: (): IWarmupPreparation =>
+      warmupDiagnostics(warmup.account).preparation ?? {},
     queued: [] as Array<{ input: Row; options: unknown }>,
     resumed: [] as unknown[],
     scraped: [] as unknown[],
@@ -134,7 +134,12 @@ export function createPreparationWorld(preparation: IWarmupPreparation = {}) {
       organizationId: string,
       { url }: { url: string },
     ) => ({ ...structuredClone(world.crawled), brandId, organizationId, url }),
-    findOne: (where: Row) => client.brand.findFirst({ where }),
+    findOne: async (where: Row) =>
+      tables
+        .table('brand')
+        .find((row) =>
+          Object.entries(where).every(([field, value]) => row[field] === value),
+        ) ?? null,
   } as unknown as BrandsService;
   const files = {
     uploadToS3: async () => {
