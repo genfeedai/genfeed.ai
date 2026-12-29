@@ -78,7 +78,7 @@ export class ImageEditDto {
 
   @IsString()
   @IsOptional()
-  @IsEnum(['Foreground', 'Background', 'All', 'None '])
+  @IsEnum(['Foreground', 'Background', 'All', 'None'])
   @ApiProperty({
     default: 'Foreground',
     description: 'Subject detection mode',
