@@ -4,6 +4,7 @@ import {
   type IngredientCharacterFilterService,
   resolveCharacterFilter,
 } from '@api/collections/ingredients/services/ingredient-character-filter.service';
+import { buildVisibleMediaFilter } from '@api/collections/ingredients/utils/media-sharing.util';
 import { brandOrUnbrandedClauses } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import type { CategoryPrismaUtil } from '@api/helpers/utils/category-prisma/category-prisma.util';
 import { CollectionFilterUtil } from '@api/helpers/utils/collection-filter/collection-filter.util';
@@ -117,6 +118,7 @@ export async function buildImageListAggregate(
         originFilter,
         IngredientFilterUtil.buildStoryboardStillExclusion(),
         characterFilter,
+        tenant.isOrganizationOverride ? {} : buildVisibleMediaFilter(user),
         IngredientFilterUtil.buildTagFilter(query.tags, query.tagMatch),
       ],
     },

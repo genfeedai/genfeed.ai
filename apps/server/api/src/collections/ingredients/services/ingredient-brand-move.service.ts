@@ -4,9 +4,9 @@ import {
   BrandAccessService,
 } from '@api/authorization/brand-access/brand-access.service';
 import {
-  canEditAssetTags,
-  type TagEditor,
-} from '@api/collections/ingredients/utils/ingredient-tag-edit-access.util';
+  type AssetManager,
+  findManageableAssetIds,
+} from '@api/collections/ingredients/utils/ingredient-manage-access.util';
 import {
   isFolderKeptForTarget,
   isTagVisibleToTarget,
@@ -43,7 +43,7 @@ import { ForbiddenException, Injectable } from '@nestjs/common';
 export interface MoveIngredientsToBrandParams {
   /** The caller, acting in the source organization. */
   actor: Omit<BrandAccessActor, 'organizationId'>;
-  editor: TagEditor;
+  editor: AssetManager;
   ids: string[];
   /** The source organization: the request's own. */
   organizationId: string;
@@ -66,7 +66,8 @@ type MoveClient = Prisma.TransactionClient;
  * Library assets moved to another brand, of this organization or of another
  * one the caller belongs to (#13016).
  *
- * The caller must be able to edit each asset (the bulk delete and tag rule)
+ * The caller must be able to manage each asset (the bulk delete rule: its
+ * creator or an organization admin)
  * and must reach the target brand through a live membership of its
  * organization. Each asset moves in its own transaction, so one refusal or
  * failure never holds back the rest, and every asset is reported.
@@ -370,6 +371,12 @@ export class IngredientBrandMoveService {
         ...(isBrandRequired ? { brandId: { not: null } } : {}),
       }),
     });
+    const manageableIds = await findManageableAssetIds(
+      this.prisma,
+      sourceOrganizationId,
+      rows,
+      editor,
+    );
     const rowById = new Map(rows.map((row) => [row.id, row]));
 
     const candidates: MoveCandidate[] = [];
@@ -377,7 +384,7 @@ export class IngredientBrandMoveService {
       const row = rowById.get(id);
       const reason: LibraryAssetMoveRefusalReason | null = !row
         ? 'not_found'
-        : !canEditAssetTags(row, editor)
+        : !manageableIds.has(row.id)
           ? 'not_editable'
           : row.brandId === target.brandId &&
               sourceOrganizationId === target.organizationId

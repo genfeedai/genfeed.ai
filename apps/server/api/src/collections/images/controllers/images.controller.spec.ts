@@ -1,3 +1,4 @@
+import { toAssetManager } from '@api/collections/ingredients/utils/ingredient-manage-access.util';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 
 vi.mock('@api/helpers/utils/response/response.util', () => ({
@@ -96,7 +97,7 @@ describe('ImagesController', () => {
     findAll: ReturnType<typeof vi.fn>;
     findOne: ReturnType<typeof vi.fn>;
     findOneSelect: ReturnType<typeof vi.fn>;
-    remove: ReturnType<typeof vi.fn>;
+    softDeleteOneScoped: ReturnType<typeof vi.fn>;
   };
 
   const characterFilterService = {
@@ -125,7 +126,7 @@ describe('ImagesController', () => {
       findAll: vi.fn().mockResolvedValue({ docs: [mockImage], totalDocs: 1 }),
       findOne: vi.fn().mockResolvedValue(mockImage),
       findOneSelect: delegateFindOneSelect(),
-      remove: vi.fn().mockResolvedValue(mockImage),
+      softDeleteOneScoped: vi.fn().mockResolvedValue(mockImage),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -522,7 +523,11 @@ describe('ImagesController', () => {
         category: 'IMAGE',
         isDeleted: false,
       });
-      expect(imagesService.remove).toHaveBeenCalledWith(mockImage.id);
+      expect(imagesService.softDeleteOneScoped).toHaveBeenCalledWith({
+        editor: toAssetManager(mockUser),
+        id: mockImage.id,
+        organizationId: mockUser.organizationId,
+      });
       expect(serializeSingle).toHaveBeenCalledWith(
         mockRequest,
         IngredientSerializer,
@@ -536,7 +541,7 @@ describe('ImagesController', () => {
       await expect(
         controller.remove(mockRequest, mockImage.id, mockUser),
       ).rejects.toMatchObject({ status: HttpStatus.NOT_FOUND });
-      expect(imagesService.remove).not.toHaveBeenCalled();
+      expect(imagesService.softDeleteOneScoped).not.toHaveBeenCalled();
       expect(serializeSingle).not.toHaveBeenCalled();
     });
   });

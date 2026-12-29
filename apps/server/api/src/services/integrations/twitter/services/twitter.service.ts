@@ -37,6 +37,8 @@ import {
   TwitterInboxService,
   type TwitterInboxTweet,
   type TwitterMentionsPage,
+  type XConversationRepliesPage,
+  type XConversationWindow,
 } from './twitter-inbox.service';
 import {
   type CreateXArticleDraftResult,
@@ -610,6 +612,24 @@ export class TwitterService {
       tweetId,
       options,
       credentialId,
+    );
+  }
+
+  /** One page of the replies in several of the account's conversations. */
+  public async listConversationReplies(
+    organizationId: string,
+    brandId: string,
+    window: XConversationWindow,
+    credentialId?: string,
+  ): Promise<XConversationRepliesPage> {
+    return observeXRequest(
+      this.creditAlerts,
+      this.inboxService.listConversationReplies(
+        organizationId,
+        brandId,
+        window,
+        credentialId,
+      ),
     );
   }
 

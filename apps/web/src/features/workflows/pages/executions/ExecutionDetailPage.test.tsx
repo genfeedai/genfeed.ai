@@ -9,9 +9,20 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ExecutionDetailPage from './ExecutionDetailPage';
 
 const mocks = vi.hoisted(() => ({
+  findIngredients: (ids: string[]) =>
+    new Map(
+      ids.flatMap((id) => {
+        const ingredient = mocks.ingredients.get(id);
+        return ingredient ? [[id, ingredient]] : [];
+      }),
+    ),
+  isLoadingMedia: false,
   getExecution: vi.fn(),
   getService: vi.fn(),
+  download: vi.fn(),
+  ingredients: new Map<string, unknown>(),
   notifyError: vi.fn(),
+  openPostBatchModal: vi.fn(),
   resumeExecution: vi.fn(),
   submitApproval: vi.fn(),
   listExecutionOutputs: vi.fn(),
@@ -33,8 +44,44 @@ vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
 
 vi.mock(
   '@genfeedai/contexts/providers/global-modals/global-modals.hooks',
-  () => ({ useConfirmModal: () => ({ openConfirm: vi.fn() }) }),
+  () => ({
+    useConfirmModal: () => ({ openConfirm: vi.fn() }),
+    usePostModal: () => ({ openPostBatchModal: mocks.openPostBatchModal }),
+  }),
 );
+
+vi.mock(
+  '@genfeedai/hooks/ui/ingredient/use-ingredient-actions/use-ingredient-actions',
+  () => ({
+    useIngredientActions: ({
+      onPublishIngredient,
+    }: {
+      onPublishIngredient: (ingredient: unknown) => void;
+    }) => ({
+      handlers: {
+        handleDownload: mocks.download,
+        handlePublish: onPublishIngredient,
+      },
+      loadingStates: { isDownloading: false },
+    }),
+  }),
+);
+
+vi.mock('@/hooks/media/use-ingredients-by-id', () => ({
+  useIngredientLookup: (ids: string[]) => ({
+    ingredients: mocks.findIngredients(ids),
+    isLoading: mocks.isLoadingMedia,
+  }),
+  useIngredientsById: (ids: string[]) => mocks.findIngredients(ids),
+}));
+
+vi.mock('@genfeedai/hooks/media/use-authorized-media-preview', () => ({
+  useAuthorizedMediaPreview: () => null,
+}));
+
+vi.mock('@hooks/media/use-authorized-media-preview', () => ({
+  useAuthorizedMediaPreview: () => null,
+}));
 
 vi.mock('@services/core/logger.service', () => ({
   logger: { error: vi.fn(), info: vi.fn() },
@@ -55,11 +102,10 @@ vi.mock('next-intl', async () => {
 vi.mock('next/link', () => ({
   default: ({
     children,
-    href,
-  }: {
-    children?: React.ReactNode;
-    href: string;
-  }) => <a href={href}>{children}</a>,
+    ...props
+  }: React.AnchorHTMLAttributes<HTMLAnchorElement>) => (
+    <a {...props}>{children}</a>
+  ),
 }));
 
 const completedRun = {
@@ -153,6 +199,7 @@ function renderRun(executionId = 'exec-1', client = createTestQueryClient()) {
 describe('ExecutionDetailPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.ingredients.clear();
     mocks.getExecution.mockResolvedValue(completedRun);
     mocks.listExecutionOutputs.mockResolvedValue([]);
     mocks.resumeExecution.mockResolvedValue({
@@ -212,7 +259,9 @@ describe('ExecutionDetailPage', () => {
     ).toBeInTheDocument();
 
     resolveExecution(completedRun);
-    expect(await screen.findByText('Daily digest')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Daily digest' }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('status', { name: 'Loading run' })).toBeNull();
     expect(linksToRuns()).toEqual([]);
   });
@@ -227,7 +276,9 @@ describe('ExecutionDetailPage', () => {
     renderRun('system-run');
 
     expect(await screen.findByText('Workflow unavailable')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'View workflow' })).toBeNull();
+    expect(
+      screen.queryByRole('link', { name: /automation\/workflows/ }),
+    ).toBeNull();
     expect(screen.queryByRole('button', { name: 'Resume run' })).toBeNull();
   });
 
@@ -350,11 +401,26 @@ describe('ExecutionDetailPage', () => {
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
   });
 
+  it.each([
+    ['CANCELLED', 'This run was cancelled by a person.'],
+    ['TIMEOUT', 'This run was cancelled because it did not start in time.'],
+    [null, 'This run was cancelled. The reason was not saved.'],
+  ])('says why a run was cancelled (%s)', async (failureReason, message) => {
+    mocks.getExecution.mockResolvedValue({
+      ...completedRun,
+      failureReason,
+      status: 'CANCELLED',
+    });
+    renderRun();
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+  });
+
   it('links a finished run to its workflow and offers no resume', async () => {
     renderRun();
 
     expect(
-      await screen.findByRole('link', { name: 'View workflow' }),
+      await screen.findByRole('link', { name: 'Daily digest' }),
     ).toHaveAttribute(
       'href',
       '/demo/FUDNEWS/automation/workflows/wf-1?execution=exec-1',
@@ -494,7 +560,7 @@ describe('ExecutionDetailPage', () => {
       .spyOn(HTMLAnchorElement.prototype, 'click')
       .mockImplementation(() => {});
     renderRun();
-    await screen.findByText('Daily digest');
+    await screen.findByRole('heading', { name: 'Daily digest' });
 
     await userEvent.click(screen.getByRole('button', { name: /more/i }));
     await userEvent.click(
@@ -510,13 +576,230 @@ describe('ExecutionDetailPage', () => {
   it('paints a run it already loaded straight away when you come back', async () => {
     const client = createTestQueryClient();
     const firstVisit = renderRun('exec-1', client);
-    expect(await screen.findByText('Daily digest')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Daily digest' }),
+    ).toBeInTheDocument();
     firstVisit.unmount();
 
     mocks.getExecution.mockReturnValue(new Promise(() => {}));
     renderRun('exec-1', client);
 
-    expect(screen.getByText('Daily digest')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Daily digest' }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('status', { name: 'Loading run' })).toBeNull();
+  });
+
+  describe('what the run made', () => {
+    const videoId = 'cmf0video000000000000001';
+    const referenceId = 'cmf0picture0000000000001';
+    const videoRun = {
+      ...completedRun,
+      inputValues: { prompt: 'A lighthouse in a storm', image: referenceId },
+      nodeResults: [
+        {
+          completedAt: '2026-08-19T09:04:00.000Z',
+          nodeId: 'teaser',
+          nodeType: 'videoGen',
+          output: { id: videoId },
+          startedAt: '2026-08-19T09:00:00.000Z',
+          status: 'COMPLETED',
+        },
+        {
+          completedAt: '2026-08-19T09:05:00.000Z',
+          nodeId: 'caption',
+          nodeType: 'llm',
+          output: { text: 'Storm season is here.' },
+          startedAt: '2026-08-19T09:04:00.000Z',
+          status: 'COMPLETED',
+        },
+      ],
+    };
+    const video = {
+      category: 'VIDEO',
+      createdAt: '2026-08-19T09:04:00.000Z',
+      id: videoId,
+      ingredientUrl: 'https://media.example.com/teaser.mp4',
+      metadataLabel: 'Lighthouse teaser',
+      status: 'GENERATED',
+    };
+    const output = {
+      category: 'VIDEO',
+      id: videoId,
+      isDeleted: false,
+      nodeIds: ['teaser'],
+    };
+
+    beforeEach(() => {
+      mocks.getExecution.mockResolvedValue(videoRun);
+      mocks.listExecutionOutputs.mockResolvedValue([output]);
+      mocks.ingredients.set(videoId, video);
+    });
+
+    it('plays the video before anything else and offers what to do with it', async () => {
+      const { container } = renderRun();
+      await screen.findByText('Lighthouse teaser');
+
+      const headings = screen
+        .getAllByRole('heading', { level: 2 })
+        .map((heading) => heading.textContent);
+      expect(headings).toEqual(['Outputs', 'What went in', 'Steps']);
+      expect(container.querySelector('video')).not.toBeNull();
+      expect(
+        screen.getByRole('link', { name: 'Open in Library' }),
+      ).toHaveAttribute('href', expect.stringContaining(videoId));
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Use in a post' }),
+      );
+      expect(mocks.openPostBatchModal).toHaveBeenCalledWith(video);
+      await userEvent.click(screen.getByRole('button', { name: 'Download' }));
+      expect(mocks.download).toHaveBeenCalledWith(video);
+    });
+
+    it('shows the text it wrote as a result and beside its step', async () => {
+      renderRun();
+
+      expect(await screen.findAllByText('Storm season is here.')).toHaveLength(
+        2,
+      );
+      expect(
+        screen.getByRole('button', { name: 'Copy Caption' }),
+      ).toBeInTheDocument();
+    });
+
+    it('shows the prompt and the picture it was given', async () => {
+      mocks.ingredients.set(referenceId, {
+        category: 'IMAGE',
+        createdAt: '2026-08-01T09:00:00.000Z',
+        id: referenceId,
+        ingredientUrl: 'https://media.example.com/lighthouse.png',
+        metadataLabel: 'Lighthouse photo',
+        status: 'GENERATED',
+      });
+      renderRun();
+
+      expect(
+        await screen.findByRole('link', { name: 'Lighthouse photo' }),
+      ).toHaveAttribute('href', expect.stringContaining(referenceId));
+      expect(screen.getByText('A lighthouse in a storm')).toBeInTheDocument();
+    });
+
+    it('does not call a result missing while it still loads', async () => {
+      mocks.ingredients.clear();
+      mocks.isLoadingMedia = true;
+      const { unmount } = renderRun();
+      const missing = 'This result could not be loaded.';
+      await screen.findByText('Video');
+      expect(screen.queryByText(missing)).toBeNull();
+      unmount();
+
+      mocks.isLoadingMedia = false;
+      renderRun();
+      expect(await screen.findByText(missing)).toBeInTheDocument();
+    });
+
+    it('says a result was deleted and offers nothing to do with it', async () => {
+      mocks.listExecutionOutputs.mockResolvedValue([
+        { ...output, isDeleted: true },
+      ]);
+      renderRun();
+
+      expect(
+        // The step that made it says the same.
+        await screen.findAllByText('This result was deleted from the Library.'),
+      ).toHaveLength(2);
+      expect(
+        screen.queryByRole('link', { name: 'Open in Library' }),
+      ).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Download' })).toBeNull();
+    });
+
+    describe('when it made several things', () => {
+      const grid = (container: HTMLElement) =>
+        container.querySelector('.grid.items-start') as HTMLElement;
+      const add = (id: string, metadataLabel: string) =>
+        mocks.ingredients.set(id, {
+          ...video,
+          category: 'IMAGE',
+          id,
+          metadataLabel,
+        });
+
+      it('gives the final result the page and puts what led to it below', async () => {
+        add(referenceId, 'Opening frame');
+        mocks.listExecutionOutputs.mockResolvedValue([
+          output,
+          {
+            ...output,
+            category: 'IMAGE',
+            id: referenceId,
+            nodeIds: ['frame'],
+          },
+        ]);
+        const { container } = renderRun();
+        await screen.findByText('Lighthouse teaser');
+
+        expect(grid(container)).toHaveTextContent('Opening frame');
+        expect(grid(container)).not.toHaveTextContent('Lighthouse teaser');
+      });
+
+      it('shows the versions of one step side by side', async () => {
+        add(referenceId, 'Second version');
+        mocks.listExecutionOutputs.mockResolvedValue([
+          output,
+          { ...output, category: 'IMAGE', id: referenceId },
+        ]);
+        const { container } = renderRun();
+        await screen.findByText('Lighthouse teaser');
+
+        expect(grid(container)).toHaveTextContent('Lighthouse teaser');
+        expect(grid(container)).toHaveTextContent('Second version');
+      });
+    });
+
+    it('does not count the wait for a late answer as time a step worked', async () => {
+      mocks.getExecution.mockResolvedValue({
+        ...videoRun,
+        completedAt: '2026-08-19T09:01:35.000Z',
+        nodeResults: [
+          {
+            ...videoRun.nodeResults[0],
+            completedAt: '2026-08-22T02:01:35.000Z',
+          },
+        ],
+        status: 'FAILED',
+      });
+      const { container } = renderRun();
+
+      expect(
+        await screen.findByText('Finished after the run had already ended.'),
+      ).toBeInTheDocument();
+      expect(container).toHaveTextContent('1m 35s');
+      expect(container).not.toHaveTextContent('2d 17h');
+    });
+  });
+
+  it.each([
+    ['COMPLETED', 'This run finished without saving a result.'],
+    ['FAILED', 'This run stopped before it made anything.'],
+    ['CANCELLED', 'This run was cancelled before it made anything.'],
+    ['RUNNING', 'Results appear here as steps finish.'],
+  ])('says why a %s run has nothing to show', async (status, message) => {
+    mocks.getExecution.mockResolvedValue({ ...completedRun, status });
+    renderRun();
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+  });
+
+  it('does not promise steps for a run that ended without any', async () => {
+    mocks.getExecution.mockResolvedValue({
+      ...completedRun,
+      nodeResults: [],
+      status: 'CANCELLED',
+    });
+    renderRun();
+
+    expect(await screen.findByText('No step ran.')).toBeInTheDocument();
   });
 });

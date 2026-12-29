@@ -1,5 +1,8 @@
 import { buildFolderScope } from '@api/collections/folders/utils/folder-scope.util';
-import { canEditAssetTags } from '@api/collections/ingredients/utils/ingredient-tag-edit-access.util';
+import {
+  findManageableAssetIds,
+  isOrganizationAssetAdmin,
+} from '@api/collections/ingredients/utils/ingredient-manage-access.util';
 import {
   buildLibraryAutoSortCacheKey,
   classifyLibraryAssetByRule,
@@ -69,7 +72,8 @@ const LATER_SLIDE = { position: { gt: 0 }, post: { isDeleted: false } };
  * vision answer is reused, and only the rest reaches the vision model, at
  * most {@link LIBRARY_AUTO_SORT_MAX_VISION_CALLS} per click and billed to the
  * organization through `onBilling`. Apply and undo only ever touch unfiled
- * assets of the member's brand that the member may edit.
+ * assets of the member's brand that the member may move: their own, or any
+ * shared one for an organization admin.
  */
 @Traced()
 @Injectable()
@@ -215,7 +219,7 @@ export class LibraryAutoSortService {
       if (ids.length === 0) continue;
       // Only what is still in the folder the sort put it in goes back.
       const stillFiled = await this.prisma.ingredient.findMany({
-        select: { id: true },
+        select: { brandId: true, id: true, scope: true, userId: true },
         where: {
           brandId: actor.brandId,
           folderId: move.folderId,
@@ -224,7 +228,14 @@ export class LibraryAutoSortService {
           organizationId: actor.organizationId,
         },
       });
-      const restore = stillFiled.map((row) => row.id);
+      const restore = [
+        ...(await findManageableAssetIds(
+          this.prisma,
+          actor.organizationId,
+          stillFiled,
+          actor.editor,
+        )),
+      ];
       if (restore.length === 0) continue;
       await this.prisma.ingredient.updateMany({
         data: { folderId: null },
@@ -252,6 +263,12 @@ export class LibraryAutoSortService {
   private async loadCandidates(
     actor: LibraryAutoSortActor,
   ): Promise<LibraryAutoSortCandidate[]> {
+    // Never bill for suggestions the member could not apply.
+    const isAdmin = await isOrganizationAssetAdmin(
+      this.prisma,
+      actor.organizationId,
+      actor.editor,
+    );
     const rows = await this.prisma.ingredient.findMany({
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       select: {
@@ -272,6 +289,7 @@ export class LibraryAutoSortService {
         organizationId: actor.organizationId,
         origin: { in: [IngredientOrigin.UPLOADED, IngredientOrigin.IMPORTED] },
         postLinks: { none: LATER_SLIDE },
+        userId: isAdmin ? undefined : actor.userId,
       },
     });
 
@@ -488,7 +506,7 @@ export class LibraryAutoSortService {
     return new Set(rows.map((row) => row.id));
   }
 
-  /** Requested assets the member may file: unfiled, live, in their brand, editable. */
+  /** Requested assets the member may file: unfiled, live, in their brand, theirs to move. */
   private async findMovable(
     actor: LibraryAutoSortActor,
     ids: readonly string[],
@@ -504,10 +522,11 @@ export class LibraryAutoSortService {
         organizationId: actor.organizationId,
       },
     });
-    return new Set(
-      rows
-        .filter((row) => canEditAssetTags(row, actor.editor))
-        .map((row) => row.id),
+    return findManageableAssetIds(
+      this.prisma,
+      actor.organizationId,
+      rows,
+      actor.editor,
     );
   }
 
@@ -565,10 +584,11 @@ export class LibraryAutoSortService {
         organizationId: actor.organizationId,
       },
     });
-    const movableSlides = new Set(
-      slides
-        .filter((slide) => canEditAssetTags(slide, actor.editor))
-        .map((slide) => slide.id),
+    const movableSlides = await findManageableAssetIds(
+      this.prisma,
+      actor.organizationId,
+      slides,
+      actor.editor,
     );
 
     for (const cover of coverLinks) {

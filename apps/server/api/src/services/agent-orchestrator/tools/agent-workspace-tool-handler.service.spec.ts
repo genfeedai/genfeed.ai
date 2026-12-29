@@ -650,6 +650,7 @@ describe('AgentWorkspaceToolHandler.listAssets library assets', () => {
       offset: 0,
       organizationId: 'org-1',
       origin: undefined,
+      viewerId: baseCtx.userId,
     });
     expect(result.data).toEqual({
       assets: [
