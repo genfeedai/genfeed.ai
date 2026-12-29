@@ -55,7 +55,9 @@ export function installFakeHttpRoutes(
     const route = routes[key];
     return {
       data:
-        typeof route === 'function' ? (route as FakeRouteHandler)(body) : route,
+        typeof route === 'function'
+          ? await (route as FakeRouteHandler)(body)
+          : route,
     };
   };
 

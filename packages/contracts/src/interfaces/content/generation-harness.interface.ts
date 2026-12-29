@@ -111,9 +111,9 @@ export interface GenerationHarnessReceipt {
    */
   brandPalette?: GenerationBrandPaletteReceipt;
   /**
-   * The spoken dialogue of an ad preset output checked against its script
-   * (#7927). Absent unless the generation locked an audio reference and the
-   * check was not turned off for the request.
+   * The script of an ad preset output that locked an audio reference, and how
+   * the speech compared with it on outputs made while that check ran on its
+   * own. New outputs are `not_checked`.
    */
   adDialogue?: GenerationAdDialogueReceipt;
   /** The end frame the request asked the clip to land on, kept so the output can be compared with it. */
@@ -121,7 +121,9 @@ export interface GenerationHarnessReceipt {
   /**
    * The free checks run on a finished video (#12701): decode, black frames,
    * freezes, bars or gutters, and the last frame against the requested end
-   * frame. Advisory: nothing is rendered again on its own.
+   * frame. Written when a post with the video is scheduled or sent for
+   * approval; absent on a video that was never in such a post. Advisory:
+   * nothing is rendered again on its own.
    */
   judge?: GenerationJudgeVerdict;
   /**
@@ -191,16 +193,10 @@ export interface GenerationJudgeVerdict {
 }
 
 /**
- * Evidence, not a gate: a take that does not match the script is held for
- * review, never regenerated, and a check that could not run never fails the
- * generation.
+ * Nothing compares the speech with the script on its own any more. Receipts
+ * from when it did can still say `pending`; that check never comes (#15082).
  */
 export type GenerationAdDialogueReceipt =
-  | {
-      status: 'pending';
-      /** The script as submitted, kept so the take can be compared once it completes. */
-      script: string;
-    }
   | {
       status: 'matched' | 'needs_review';
       script: string;
@@ -219,8 +215,9 @@ export type GenerationAdDialogueReceipt =
     }
   | {
       status: 'not_checked';
+      /** The script as submitted, kept so an operator can compare the take with it. */
       script: string;
-      /** Why the speech could not be compared, for example `transcription_unavailable`. */
+      /** Why the speech was not compared: `not_requested` or `transcription_unavailable`. */
       reasonCode: string;
     };
 

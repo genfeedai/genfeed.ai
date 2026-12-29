@@ -53,9 +53,16 @@ export interface WorkflowTemplateEstimate {
   credits: number | null;
   /** Credits for a run with one variation, when the workflow has variations. */
   oneVariationCredits?: number | null;
-  /** Media steps that carry no model or whose price is unavailable. */
+  /** Steps that can spend credits and have no price here: no model, or none known. */
   unpricedNodeIds: string[];
   status: WorkflowTemplateEstimateStatus;
+}
+
+/** A step other than a media step that can spend credits. Null means it has no price here. */
+export interface WorkflowTemplateOtherPaidStep {
+  credits: number | null;
+  nodeId: string;
+  variationIndex?: number;
 }
 
 /** The fields of a template or a saved workflow the summary reads. */
@@ -175,47 +182,54 @@ export function summarizeWorkflowTemplate(
 }
 
 /**
- * Adds up the price of a template's media steps. `creditsFor` is the caller's
+ * Adds up the price of a template's paid steps. `creditsFor` is the caller's
  * price lookup (the API quotes the model tariff; the marketing site reads its
- * own model data) and returns null for a step it cannot price. A step with no
- * model is never priced here: the router picks the model when the run starts.
+ * own model data) and returns null for a step it cannot price. A media step
+ * with no model is never priced here: the router picks the model when the run
+ * starts. `otherPaidSteps` are the steps the media list leaves out, such as lip
+ * sync: a template is only free when it has neither.
  */
 export function estimateWorkflowTemplateCredits(
   summary: Pick<WorkflowTemplateSummary, 'mediaNodes' | 'variations'>,
   creditsFor: (node: WorkflowTemplateMediaNodeSummary) => number | null,
+  otherPaidSteps: readonly WorkflowTemplateOtherPaidStep[] = [],
 ): WorkflowTemplateEstimate {
-  if (summary.mediaNodes.length === 0) {
+  const steps: WorkflowTemplateOtherPaidStep[] = [
+    ...summary.mediaNodes.map((node) => ({
+      credits: node.model ? creditsFor(node) : null,
+      nodeId: node.nodeId,
+      variationIndex: node.variationIndex,
+    })),
+    ...otherPaidSteps,
+  ];
+  if (steps.length === 0) {
     return { credits: 0, status: 'free', unpricedNodeIds: [] };
   }
 
-  const priced = new Map<string, number>();
-  const unpricedNodeIds: string[] = [];
-  for (const node of summary.mediaNodes) {
-    const credits = node.model ? creditsFor(node) : null;
-    if (credits === null || !Number.isFinite(credits)) {
-      unpricedNodeIds.push(node.nodeId);
-    } else {
-      priced.set(node.nodeId, credits);
-    }
-  }
+  const priced = steps.flatMap(({ credits, variationIndex }) =>
+    credits !== null && Number.isFinite(credits)
+      ? [{ credits, variationIndex }]
+      : [],
+  );
+  const unpricedNodeIds = steps
+    .filter(({ credits }) => credits === null || !Number.isFinite(credits))
+    .map(({ nodeId }) => nodeId);
 
-  const sum = (nodes: readonly WorkflowTemplateMediaNodeSummary[]) =>
-    nodes.reduce((total, node) => total + (priced.get(node.nodeId) ?? 0), 0);
+  const sum = (items: typeof priced) =>
+    items.reduce((total, { credits }) => total + credits, 0);
   const status: WorkflowTemplateEstimateStatus =
-    priced.size === 0
+    priced.length === 0
       ? 'unavailable'
       : unpricedNodeIds.length > 0
         ? 'partial'
         : 'quoted';
 
   return {
-    credits: priced.size === 0 ? null : sum(summary.mediaNodes),
-    ...(summary.variations > 1 && priced.size > 0
+    credits: priced.length === 0 ? null : sum(priced),
+    ...(summary.variations > 1 && priced.length > 0
       ? {
           oneVariationCredits: sum(
-            summary.mediaNodes.filter(
-              (node) => (node.variationIndex ?? 1) <= 1,
-            ),
+            priced.filter(({ variationIndex }) => (variationIndex ?? 1) <= 1),
           ),
         }
       : {}),

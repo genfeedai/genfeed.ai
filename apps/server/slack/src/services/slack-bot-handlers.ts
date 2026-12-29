@@ -209,16 +209,15 @@ export function registerSlackBotHandlers(
       session.currentInputIndex++;
       handlers.setSession(file.user, session);
 
-      const channel =
-        file.channels && file.channels.length > 0
-          ? file.channels[0]
-          : undefined;
-      if (channel) {
-        await client.chat.postMessage({
+      // The event names the conversation; `file.channels` is empty in a DM.
+      const channel = event.channel_id;
+      await client.chat.postMessage({ channel, text: 'Image received.' });
+      await handlers.promptNextInput(file.user, (message) =>
+        client.chat.postMessage({
           channel,
-          text: 'Image received.',
-        });
-      }
+          ...(typeof message === 'string' ? { text: message } : message),
+        }),
+      );
     } catch (error) {
       handlers.logFileError(error);
     }

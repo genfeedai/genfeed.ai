@@ -319,6 +319,25 @@ describe('useOutreachCampaignDetail — cached campaign', () => {
     expect(result.current.campaign?.label).toBe('Sequence');
   });
 
+  it('says why the server refused to start', async () => {
+    mocks.start.mockRejectedValue({
+      response: {
+        data: {
+          errors: [{ detail: 'Sending is turned off.', status: '409' }],
+        },
+      },
+    });
+    const { result } = renderDetail();
+    await waitFor(() => expect(result.current.campaign).not.toBeNull());
+    await act(async () => {
+      await result.current.handleStartCampaign();
+    });
+    expect(mocks.notificationsError).toHaveBeenCalledWith(
+      'Sending is turned off.',
+    );
+    expect(result.current.campaign?.status).toBe('draft');
+  });
+
   it('shows the started campaign status from the start response', async () => {
     mocks.start.mockResolvedValue({
       campaignType: 'manual',

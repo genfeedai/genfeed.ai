@@ -675,7 +675,11 @@
       "approve": "Aprobar",
       "reject": "Rechazar",
       "approvalFailed": "No se pudo guardar tu decisión. Inténtalo de nuevo.",
-      "panelTabs": "Secciones de la ejecución"
+      "panelTabs": "Secciones de la ejecución",
+      "cancelled": "Esta ejecución se canceló. No se guardó el motivo.",
+      "cancelledByPerson": "Una persona canceló esta ejecución.",
+      "cancelledNotStarted": "Esta ejecución se canceló porque no empezó a tiempo.",
+      "cancelledNotAllowed": "Esta ejecución se canceló porque esta función no está disponible para tu organización."
     },
     "runConfirm": {
       "title": "¿Ejecutar ahora?",

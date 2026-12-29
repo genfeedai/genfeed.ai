@@ -20,7 +20,11 @@ import {
   readModuleAccessDenial,
 } from '@api/common/organization-modules/module-access-denial.util';
 import { runWithActionOrigin } from '@api/index';
-import { ActionOrigin, WorkflowExecutionStatus } from '@genfeedai/contracts';
+import {
+  ActionOrigin,
+  AgentFailureReason,
+  WorkflowExecutionStatus,
+} from '@genfeedai/contracts';
 import { WORKFLOW_EXECUTION_QUEUE } from '@genfeedai/contracts/queue';
 import { withLongJobWorkerOptions } from '@libs/jobs/bullmq-worker-lock.options';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -346,6 +350,7 @@ export class WorkflowExecutionProcessor extends WorkerHost {
       await this.workflowExecutions.cancelExecution(
         priorExecution.executionId,
         systemRun.input.organizationId,
+        AgentFailureReason.ACTION_NOT_ALLOWED,
       );
     }
     this.logger.warn(
@@ -398,6 +403,7 @@ export class WorkflowExecutionProcessor extends WorkerHost {
       await this.workflowExecutions.cancelExecution(
         priorExecution.executionId,
         systemRun.input.organizationId,
+        AgentFailureReason.TIMEOUT,
       );
     }
     this.logger.warn(`${this.logContext} dropped expired system workflow`, {

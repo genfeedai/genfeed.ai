@@ -36,7 +36,6 @@ export default function OnboardingDraftsTurn({
   hasTrial,
   isContinuing,
   isGenerating,
-  isLastStep,
   isPaymentPending,
   maxRounds,
   onAdvance,
@@ -245,7 +244,7 @@ export default function OnboardingDraftsTurn({
                 onClick={onAdvance}
                 withWrapper={false}
               >
-                {t(isLastStep ? 'actions.finish' : 'actions.continue')}
+                {t('actions.continue')}
                 <ArrowRight aria-hidden="true" className="size-4" />
               </Button>
             </div>

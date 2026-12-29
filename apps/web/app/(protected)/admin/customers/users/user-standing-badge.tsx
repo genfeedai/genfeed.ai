@@ -13,6 +13,11 @@ export default function UserStandingBadge({ user }: { user: IUser }) {
   const translate = useTranslations('pages.adminUsers.standing');
   const standing = getUserStanding(user);
   return (
-    <Badge variant={STANDING_VARIANT[standing]}>{translate(standing)}</Badge>
+    <span className="inline-flex flex-wrap gap-1">
+      <Badge variant={STANDING_VARIANT[standing]}>{translate(standing)}</Badge>
+      {user.deletionRequestedAt ? (
+        <Badge variant="destructive">{translate('deletionRequested')}</Badge>
+      ) : null}
+    </span>
   );
 }

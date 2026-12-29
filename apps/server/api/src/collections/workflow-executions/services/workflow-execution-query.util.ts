@@ -128,13 +128,13 @@ const PROACTIVE_AGENT_TURN = {
 } satisfies Prisma.WorkflowExecutionWhereInput;
 
 /**
- * A proactive turn records its brand only in `result.metadata`. The brand stays
- * a JSON path rather than a promoted column: a `brandId` column would make the
- * execution brand-keyed for relocation, and these turns run on the shared
- * system workflow, so they do not move with the brand. The partial index keys
- * this exact expression, so reads never detoast `result`.
+ * A proactive turn or a batch run records its brand only in `result.metadata`.
+ * The brand stays a JSON path rather than a promoted column: a `brandId` column
+ * would make the execution brand-keyed for relocation, and these runs sit on a
+ * shared system workflow, so they do not move with the brand. The partial index
+ * of proactive turns keys this exact expression, so reads never detoast `result`.
  */
-function proactiveBrandPath(
+function recordedBrandPath(
   brandId: string,
 ): Prisma.WorkflowExecutionWhereInput['result'] {
   return { path: ['metadata', 'brandId'], equals: brandId };
@@ -143,15 +143,15 @@ function proactiveBrandPath(
 /**
  * Agent and batch runs sit on shared system workflows, which have no brand, so
  * the brand limit does not reach them through their workflow. A limited caller
- * gets the agent runs recorded for one of their brands. A batch run records no
- * brand, so they get only the ones they started. Empty without a limit.
+ * gets the agent runs recorded for one of their brands, and only the batch runs
+ * they started: a batch run may record no brand. Empty without a limit.
  */
 function agentRunsWithinLimit(): Prisma.WorkflowExecutionWhereInput {
   const brandIds = getBrandLimit();
   if (!brandIds) return {};
   // Prisma drops a nested empty OR, which would match every run.
   return brandIds.length > 0
-    ? { OR: brandIds.map((id) => ({ result: proactiveBrandPath(id) })) }
+    ? { OR: brandIds.map((id) => ({ result: recordedBrandPath(id) })) }
     : { id: { in: [] } };
 }
 
@@ -211,10 +211,7 @@ export const resolveCustomerExecutionWorkflowIds = traced(
         }),
       }),
       systemWorkflowIds('agent.turn.execute', prisma),
-      // A brand-filtered view never includes batch runs (they record no brand).
-      query.brandId
-        ? Promise.resolve([])
-        : systemWorkflowIds(BATCH_WORKFLOW_EXECUTION_ID, prisma),
+      systemWorkflowIds(BATCH_WORKFLOW_EXECUTION_ID, prisma),
     ]);
 
     return {
@@ -237,7 +234,7 @@ function buildCustomerExecutionIdsWhere(
   const proactive: Prisma.WorkflowExecutionWhereInput = {
     ...PROACTIVE_AGENT_TURN,
     ...agentRunsWithinLimit(),
-    ...(query.brandId ? { result: proactiveBrandPath(query.brandId) } : {}),
+    ...(query.brandId ? { result: recordedBrandPath(query.brandId) } : {}),
     workflowId: { in: ids.agentTurn },
   };
 
@@ -253,14 +250,13 @@ function buildCustomerExecutionIdsWhere(
         OR: [
           { workflowId: { in: ids.authored } },
           proactive,
-          ...(query.brandId
-            ? []
-            : [
-                {
-                  ...batchRunsWithinLimit(query),
-                  workflowId: { in: ids.batch },
-                },
-              ]),
+          {
+            ...batchRunsWithinLimit(query),
+            ...(query.brandId
+              ? { result: recordedBrandPath(query.brandId) }
+              : {}),
+            workflowId: { in: ids.batch },
+          },
         ],
       },
       ...(query.strategyId ? [{ strategyId: query.strategyId }] : []),
@@ -295,14 +291,13 @@ export function buildCustomerExecutionSql(
       AND "strategyId" IS NOT NULL
       ${brandIds ? isRecordedFor(brandIds) : Prisma.empty}
       ${query.brandId ? isRecordedFor([query.brandId]) : Prisma.empty})`,
-    ...(query.brandId
-      ? []
-      : [
-          brandIds
-            ? Prisma.sql`(${isWorkflowIn(ids.batch)}
-      AND "userId" = ANY(${query.viewerId ? [query.viewerId] : []}::text[]))`
-            : isWorkflowIn(ids.batch),
-        ]),
+    Prisma.sql`(${isWorkflowIn(ids.batch)}
+      ${
+        brandIds
+          ? Prisma.sql`AND "userId" = ANY(${query.viewerId ? [query.viewerId] : []}::text[])`
+          : Prisma.empty
+      }
+      ${query.brandId ? isRecordedFor([query.brandId]) : Prisma.empty})`,
   ];
   const filters = [
     Prisma.sql`"organizationId" = ${organizationId}`,
@@ -421,12 +416,8 @@ export function buildCustomerExecutionWhere(
   // the unconditional top-level `organizationId` + `isDeleted`), but its
   // `workflow` relation is the shared `workflow.batch.execute` system
   // workflow, so it matched neither branch above and was invisible to every
-  // real customer. `BatchWorkflowExecutionService.startBatchExecution`
-  // never records a brand (`StartBatchWorkflowExecutionInput` has no
-  // `brandId`, and neither its `inputValues` nor its `metadata.batchExecution`
-  // payload carries one), so — unlike `proactive` — there is no brand to
-  // match against; a brand-filtered query correctly excludes batch runs
-  // rather than guessing one.
+  // real customer. It records the brand of the workflow it repeats; one
+  // without a brand stays out of every brand-filtered query.
   const batch: Prisma.WorkflowExecutionWhereInput = {
     ...batchRunsWithinLimit(query),
     workflow: {
@@ -467,7 +458,8 @@ export function buildCustomerExecutionWhere(
                     brandId: query.brandId,
                   },
                 },
-                { ...proactive, result: proactiveBrandPath(query.brandId) },
+                { ...proactive, result: recordedBrandPath(query.brandId) },
+                { ...batch, result: recordedBrandPath(query.brandId) },
               ],
             },
           ]

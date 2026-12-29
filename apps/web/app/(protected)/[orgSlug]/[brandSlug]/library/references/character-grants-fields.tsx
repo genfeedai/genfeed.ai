@@ -3,12 +3,13 @@
 import { ButtonVariant, PersonaAvailabilityMode } from '@genfeedai/contracts';
 import type { BrandCharacterListItem } from '@genfeedai/contracts/interfaces';
 import { Button } from '@ui/primitives/button';
-import { Checkbox } from '@ui/primitives/checkbox';
 import { Label } from '@ui/primitives/label';
+import { OptionMultiSelect, OptionSelect } from '@ui/primitives/option-select';
 import { RadioGroup, RadioGroupItem } from '@ui/primitives/radio-group';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 
+import { toBrandOptions } from './character-brand-options';
 import { useCharacterGrants } from './use-character-grants';
 
 /**
@@ -21,6 +22,9 @@ export default function CharacterGrantsFields({
   character: BrandCharacterListItem;
 }) {
   const translate = useTranslations('common.settings.characters.grants');
+  const translateAvailability = useTranslations(
+    'common.settings.characters.availability',
+  );
   const { grant, grants, isLoading, isWorking, organizations, revoke } =
     useCharacterGrants(character);
   const [organizationId, setOrganizationId] = useState('');
@@ -37,13 +41,6 @@ export default function CharacterGrantsFields({
   if (!isLoading && organizations.length === 0 && grants.length === 0) {
     return null;
   }
-
-  const toggleBrand = (brandId: string, isChecked: boolean) =>
-    setBrandIds((current) =>
-      isChecked
-        ? [...new Set([...current, brandId])]
-        : current.filter((id) => id !== brandId),
-    );
 
   return (
     <div className="flex flex-col gap-3" data-testid="character-grants">
@@ -84,29 +81,22 @@ export default function CharacterGrantsFields({
       {organizations.length > 0 ? (
         <div className="flex flex-col gap-3">
           <p className="text-xs font-medium">{translate('organization')}</p>
-          <RadioGroup
-            aria-label={translate('organization')}
-            disabled={isWorking}
+          <OptionSelect
+            ariaLabel={translate('organization')}
+            className="w-full"
+            isCompact
+            isDisabled={isWorking}
+            noMatchLabel={translateAvailability('noMatch')}
             onValueChange={(value) => {
               setOrganizationId(value);
               setBrandIds([]);
             }}
+            options={toBrandOptions(organizations)}
+            placeholder={translate('organizationPlaceholder')}
+            searchLabel={translate('searchOrganizations')}
+            testId="character-grant-organization"
             value={organizationId}
-          >
-            {organizations.map((item) => (
-              <Label
-                className="flex items-center gap-2 text-sm font-normal leading-normal"
-                htmlFor={`character-grant-org-${item.id}`}
-                key={item.id}
-              >
-                <RadioGroupItem
-                  id={`character-grant-org-${item.id}`}
-                  value={item.id}
-                />
-                <span>{item.label}</span>
-              </Label>
-            ))}
-          </RadioGroup>
+          />
 
           {selected ? (
             <>
@@ -142,23 +132,19 @@ export default function CharacterGrantsFields({
                 ))}
               </RadioGroup>
               {isSelectedMode ? (
-                <fieldset className="flex flex-col gap-2 rounded border border-border p-3">
-                  <legend className="sr-only">
-                    {translate('brandsLabel')}
-                  </legend>
-                  {selected.brands.map((brand) => (
-                    <Checkbox
-                      isChecked={brandIds.includes(brand.id)}
-                      isDisabled={isWorking}
-                      key={brand.id}
-                      label={brand.label}
-                      name={`character-grant-brand-${brand.id}`}
-                      onCheckedChange={(checked) =>
-                        toggleBrand(brand.id, checked === true)
-                      }
-                    />
-                  ))}
-                </fieldset>
+                <OptionMultiSelect
+                  ariaLabel={translate('brandsLabel')}
+                  className="w-full"
+                  isCompact
+                  isDisabled={isWorking}
+                  noMatchLabel={translateAvailability('noMatch')}
+                  onValueChange={setBrandIds}
+                  options={toBrandOptions(selected.brands)}
+                  placeholder={translateAvailability('brandsPlaceholder')}
+                  searchLabel={translateAvailability('searchBrands')}
+                  testId="character-grant-brands"
+                  value={brandIds}
+                />
               ) : null}
             </>
           ) : null}

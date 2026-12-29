@@ -4,6 +4,7 @@ import { ApiKeysService } from '@api/collections/api-keys/services/api-keys.serv
 import { ArticlesOperationsController } from '@api/collections/articles/controllers/operations/articles-operations.controller';
 import type { GenerateArticlesDto } from '@api/collections/articles/dto/generate-articles.dto';
 import type { Article } from '@api/collections/articles/schemas/article.schema';
+import { ArticleGenerationActivityService } from '@api/collections/articles/services/article-generation-activity.service';
 import { ArticleGenerationCreditsService } from '@api/collections/articles/services/article-generation-credits.service';
 import { ArticlesService } from '@api/collections/articles/services/articles.service';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
@@ -33,6 +34,8 @@ import {
 } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { testId } from '@helpers/testing/test-id.helper';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { LoggerService } from '@libs/logger/logger.service';
 import { HttpStatus } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Test, type TestingModule } from '@nestjs/testing';
@@ -212,6 +215,8 @@ describe('ArticlesOperationsController', () => {
             getOrganizationCreditsBalance: vi.fn().mockResolvedValue(0),
           },
         },
+        ArticleGenerationActivityService,
+        { provide: LoggerService, useValue: createMockLogger() },
         {
           provide: MembersService,
           useValue: mockMembersService,

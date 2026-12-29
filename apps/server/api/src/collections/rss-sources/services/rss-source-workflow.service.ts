@@ -21,6 +21,12 @@ import { Injectable, type OnModuleInit } from '@nestjs/common';
 const SYSTEM_MAINTENANCE_PRINCIPAL_ID = 'genfeed-public-tools';
 const RSS_SWEEP_INTERVAL_MS = 15 * 60 * 1000;
 
+type RssSweepRequest = {
+  /** The last feed of the page before; absent on the first page. */
+  afterId?: string;
+  requestedAt: string;
+};
+
 @Traced()
 @Injectable()
 export class RssSourceWorkflowService implements OnModuleInit {
@@ -31,8 +37,9 @@ export class RssSourceWorkflowService implements OnModuleInit {
   ) {}
 
   onModuleInit(): void {
-    this.runner.registerAction(RSS_SWEEP_ACTION_IDS.DISCOVER_SOURCES, () =>
-      this.discoverSources(),
+    this.runner.registerAction(
+      RSS_SWEEP_ACTION_IDS.DISCOVER_SOURCES,
+      ({ input }) => this.discoverSources(input.request as RssSweepRequest),
     );
     this.runner.registerAction(RSS_SWEEP_ACTION_IDS.FETCH_ITEMS, ({ input }) =>
       this.rssSources.fetchWorkflowItems(
@@ -126,11 +133,21 @@ export class RssSourceWorkflowService implements OnModuleInit {
     );
   }
 
-  private async discoverSources(): Promise<{
+  /**
+   * One page of feeds, and the request for the page after it when there is one.
+   * That page is a sweep run of its own, so no number of feeds stops a sweep.
+   */
+  private async discoverSources({
+    afterId,
+    requestedAt,
+  }: RssSweepRequest): Promise<{
+    continuations: RssSweepRequest[];
     items: RssSourceWorkflowRequest[];
   }> {
-    const sources = await this.rssSources.listEnabledForSweep();
+    const { nextAfterId, sources } =
+      await this.rssSources.listEnabledForSweep(afterId);
     return {
+      continuations: nextAfterId ? [{ afterId: nextAfterId, requestedAt }] : [],
       items: sources.map((source) => ({
         ...(source.brandId ? { brandId: source.brandId } : {}),
         organizationId: source.organizationId,

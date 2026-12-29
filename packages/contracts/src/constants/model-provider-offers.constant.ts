@@ -21,11 +21,7 @@ export const HEYGEN_VIDEO_OFFER = {
   endpoint: MODEL_KEYS.HEYGEN_VIDEO,
 } as const;
 
-/**
- * Offers that only take work the model's own provider refused. They never win
- * on price, so adding one does not change what a customer pays.
- */
-export const STANDBY_OFFERS = [
+export const GPT_IMAGE_26_OFFERS = [
   // Same OpenAI model and text input on both. Replicate bills more per picture
   // than fal, so it only runs when fal refuses (pages read 2026-12-28).
   {
@@ -40,6 +36,48 @@ export const STANDBY_OFFERS = [
     provider: 'replicate',
     endpoint: 'openai/gpt-image-2.6-sunburst',
   },
+] as const;
+
+/**
+ * Same Google and Black Forest Labs models on fal, which splits them by task
+ * (fal OpenAPI read 2026-12-29). A registration belongs to one logical model,
+ * so fal's FLUX.3 edit endpoint backs FLUX.3 Edit, and FLUX.3 with reference
+ * images stays on Replicate.
+ */
+export const FAL_IMAGE_STANDBY_OFFERS = {
+  NANO_BANANA_PRO_TEXT: {
+    modelKey: MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_PRO,
+    executionModelKey: 'fal-ai/nano-banana-pro',
+    provider: 'fal',
+    endpoint: 'fal-ai/nano-banana-pro',
+  },
+  NANO_BANANA_PRO_EDIT: {
+    modelKey: MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_PRO,
+    executionModelKey: 'fal-ai/nano-banana-pro/edit',
+    provider: 'fal',
+    endpoint: 'fal-ai/nano-banana-pro/edit',
+  },
+  FLUX_3_TEXT: {
+    modelKey: MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_3_IMAGE,
+    executionModelKey: 'fal/blackforestlabs/flux-3/text-to-image',
+    provider: 'fal',
+    endpoint: 'blackforestlabs/flux-3/text-to-image',
+  },
+  FLUX_3_EDIT: {
+    modelKey: MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_3_IMAGE_EDIT,
+    executionModelKey: 'fal/blackforestlabs/flux-3/edit-image',
+    provider: 'fal',
+    endpoint: 'blackforestlabs/flux-3/edit-image',
+  },
+} as const;
+
+/**
+ * Offers that only take work the model's own provider refused. They never win
+ * on price, so adding one does not change what a customer pays.
+ */
+export const STANDBY_OFFERS = [
+  ...GPT_IMAGE_26_OFFERS,
+  ...Object.values(FAL_IMAGE_STANDBY_OFFERS),
 ] as const;
 
 export function isStandbyOffer(

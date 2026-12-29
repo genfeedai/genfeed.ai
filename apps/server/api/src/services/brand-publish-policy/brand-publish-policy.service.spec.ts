@@ -141,6 +141,18 @@ describe('BrandPublishPolicyService', () => {
     });
   });
 
+  it('finds banned phrases by literal match, without the paid judge', async () => {
+    const judge = makeJudge();
+    const find = (text: string) =>
+      makeService(db, judge).findBannedPhrasesIn({ ...FACTS, text });
+
+    await expect(find('Pure Synergy for founders')).resolves.toEqual([
+      'synergy',
+    ]);
+    await expect(find('A calm note')).resolves.toEqual([]);
+    expect(judge.judge).not.toHaveBeenCalled();
+  });
+
   it('reads the approved revision of the brand within the tenant', async () => {
     await makeService(db).buildEvaluation(FACTS, { isJudgeEnabled: false });
 

@@ -2,6 +2,7 @@ import { StalePendingSystemExecutionFinderService } from '@api/collections/workf
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
 import { WorkflowExecutionQueueService } from '@api/collections/workflows/services/workflow-execution-queue.service';
 import { AgentExecutionRecoveryEventService } from '@api/services/agent-threading/services/agent-execution-recovery-event.service';
+import { AgentFailureReason } from '@genfeedai/contracts';
 import type {
   StalePendingSystemExecutionCohortFinder,
   StalePendingSystemExecutionLap,
@@ -419,6 +420,8 @@ export class PendingWorkflowExecutionReconcileService {
       await this.workflowExecutions.cancelExecution(
         candidate.id,
         candidate.organizationId,
+        // The deploy drain removed the job; the run did not wait too long.
+        candidate.cancelRequestedAt ? undefined : AgentFailureReason.TIMEOUT,
       );
       this.logger.log(
         candidate.cancelRequestedAt

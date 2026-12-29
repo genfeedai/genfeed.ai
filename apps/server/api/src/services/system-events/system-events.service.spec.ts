@@ -89,17 +89,24 @@ function createWorld() {
     createInMemoryPrisma(tables, {
       methods: {
         $executeRaw: async () => 0,
-        // The one raw query: recent accounts without a signup event.
+        // The one raw query: accounts without a signup event, and deletion
+        // requests without theirs.
         $queryRaw: async (_sql: TemplateStringsArray, since: Date) =>
-          tables
-            .table('user')
-            .filter(
-              ({ createdAt, id, isDeleted }) =>
-                !isDeleted &&
-                (createdAt as Date) >= since &&
-                !events().some((event) => event.id === `user.created/${id}`),
-            )
-            .map(({ id }) => ({ id })),
+          [
+            { column: 'createdAt', type: 'user.created' },
+            { column: 'deletionRequestedAt', type: 'user.deletion_requested' },
+          ].flatMap(({ column, type }) =>
+            tables
+              .table('user')
+              .filter(
+                ({ [column]: at, id, isDeleted }) =>
+                  !isDeleted &&
+                  at instanceof Date &&
+                  at >= since &&
+                  !events().some((event) => event.id === `${type}/${id}`),
+              )
+              .map(({ id }) => ({ id, type })),
+          ),
       },
       onQuery: (statement) => {
         const happen = beforeQuery.get(statement);
@@ -218,6 +225,44 @@ describe('system event outbox', () => {
   });
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  describe('account deletion requests', () => {
+    const old = new Date('2025-01-01T00:00:00Z');
+
+    it('alerts the operator once about a request on an old account', async () => {
+      const { addDestination, sender, service, tables } = createWorld();
+      addDestination({ eventTypes: ['user.deletion_requested'] });
+      tables.insert('user', {
+        createdAt: old,
+        deletionRequestedAt: NOW,
+        email: 'leaving@example.com',
+        id: 'u1',
+      });
+      tables.insert('user', { createdAt: old, id: 'u2' });
+      await service.recover();
+      await service.recover();
+      expect(sender.sent.map(({ event }) => event)).toEqual([
+        {
+          data: { email: 'leaving@example.com', objectId: 'u1' },
+          id: 'user.deletion_requested/u1',
+          occurredAt: NOW.toISOString(),
+          type: 'user.deletion_requested',
+          version: 1,
+        },
+      ]);
+    });
+
+    it('stays silent about a request made before recording began', async () => {
+      const { events, service, tables } = createWorld();
+      tables.insert('user', {
+        createdAt: old,
+        deletionRequestedAt: new Date(SINCE.getTime() - 1),
+        id: 'u1',
+      });
+      await service.recover();
+      expect(events()).toHaveLength(0);
+    });
   });
 
   describe('recording', () => {

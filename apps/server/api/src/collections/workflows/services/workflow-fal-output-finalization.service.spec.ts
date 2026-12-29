@@ -50,6 +50,7 @@ describe('accepted Fal file finalization recovery', () => {
     const ingredient = {
       id: 'output',
       generationError: null as string | null,
+      isDeleted: false,
       s3Key: 'outputs/video.mp4',
       status: IngredientStatus.PROCESSING,
       metadata: {
@@ -74,7 +75,24 @@ describe('accepted Fal file finalization recovery', () => {
           .fn()
           .mockResolvedValue([{ id: 'continuation', organizationId: 'org' }]),
       },
-      ingredient: { findFirst: vi.fn().mockResolvedValue(ingredient) },
+      ingredient: {
+        findFirst: vi.fn(
+          async ({ where }: { where: { isDeleted?: boolean } }) =>
+            where.isDeleted === undefined ||
+            where.isDeleted === ingredient.isDeleted
+              ? ingredient
+              : null,
+        ),
+        updateMany: vi.fn(async ({ data }: { data: object }) => {
+          if (
+            !ingredient.isDeleted ||
+            ingredient.status !== IngredientStatus.PROCESSING
+          )
+            return { count: 0 };
+          Object.assign(ingredient, data);
+          return { count: 1 };
+        }),
+      },
       workflowExecution: {
         findFirst: vi.fn().mockResolvedValue({
           generationBilling: {
@@ -209,6 +227,20 @@ describe('accepted Fal file finalization recovery', () => {
     expect(f.webhooks.processMediaForIngredient).not.toHaveBeenCalled();
     expect(f.continuations.recordProviderSettlement).toHaveBeenCalledOnce();
   });
+  it('charges a stored output that was deleted before its step was settled', async () => {
+    const f = fixture();
+    f.ingredient.status = IngredientStatus.GENERATED;
+    f.ingredient.isDeleted = true;
+    await expect(f.service.finalize('continuation', 'org')).resolves.toBe(true);
+    expect(f.saved).toEqual({ durations: [8], settled: [true] });
+  });
+  it('fails the step of an accepted output deleted before it was stored', async () => {
+    const f = fixture();
+    f.ingredient.isDeleted = true;
+    await expect(f.service.finalize('continuation', 'org')).resolves.toBe(true);
+    expect(f.webhooks.processMediaForIngredient).not.toHaveBeenCalled();
+    expect(f.saved).toEqual({ durations: [], settled: [false] });
+  });
   it('keeps an accepted output recoverable if storage finalization loses ownership', async () => {
     const f = fixture();
     f.webhooks.processMediaForIngredient.mockResolvedValueOnce(undefined);
@@ -320,6 +352,16 @@ describe('accepted Fal file finalization recovery', () => {
     it('measures and completes the video once the poll stored it', async () => {
       const f = polledFixture();
       f.ingredient.status = IngredientStatus.GENERATED;
+      await expect(f.service.finalize('continuation', 'org')).resolves.toBe(
+        true,
+      );
+      expect(f.saved).toEqual({ durations: [8], settled: [true] });
+    });
+
+    it('charges a polled video that was stored and then deleted', async () => {
+      const f = polledFixture();
+      f.ingredient.status = IngredientStatus.GENERATED;
+      f.ingredient.isDeleted = true;
       await expect(f.service.finalize('continuation', 'org')).resolves.toBe(
         true,
       );

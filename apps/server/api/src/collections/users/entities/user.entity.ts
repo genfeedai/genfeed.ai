@@ -20,6 +20,7 @@ export class UserEntity
   declare readonly banned: User['banned'];
   declare readonly banReason: User['banReason'];
   declare readonly banExpires: User['banExpires'];
+  declare readonly deletionRequestedAt: Date | null;
 
   declare readonly isInvited: boolean;
 

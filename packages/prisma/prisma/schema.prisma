@@ -675,6 +675,7 @@ enum SocialWarmupSignalSource {
 // ═══════════════════════════════════════════════════════════════
 
 model User {
+  deletionRequestedAt      DateTime?
   marketplaceRequests MarketplacePurchaseRequest[] @relation("marketplace_requester")
   marketplaceDecisions MarketplacePurchaseRequest[] @relation("marketplace_decider")
   dailyCoach AnalyticsDailyCoach?
@@ -3491,6 +3492,11 @@ learningCheckpoints ContentLearningCheckpoint[]
   // Brand Policy rules (#7339) this draft broke at its last unattended
   // evaluation, shown on its review item. Empty when it broke none.
   policyViolations               Json               @default("[]")
+  // What the free look at this post's media and text found (PostCheckResult),
+  // and the `updatedAt` it covers. The sweep reads posts that changed since on
+  // the partial index posts_quality_check_due_idx, which is SQL-only.
+  qualityCheck                   Json?
+  qualityCheckedAt               DateTime?
   publishApprovalId              String?            @unique(map: "posts_publishApprovalId_key")
   publishApproval                PublishApproval?   @relation("active_publish_approval", fields: [publishApprovalId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   publishApprovals               PublishApproval[]  @relation("post_publish_approvals")
@@ -6671,8 +6677,8 @@ model Workflow {
 
   // Denormalized for the partial unique constraint that enforces at-most-one
   // default recurring workflow per (brand, org, contentType). NULL for every
-  // non-default-recurring workflow. Set by `DefaultRecurringContentService`
-  // on creation; enforced by the DB-level partial unique index
+  // non-default-recurring workflow. No code sets it any more: only workflows
+  // made before #14734 carry it. Enforced by the DB-level partial unique index
   // `workflows_default_recurring_brand_org_type_uidx` (see migration
   // 20260629202231). Prisma cannot express partial unique indexes in schema.prisma,
   // so the index lives only in the migration; this field documents its purpose.

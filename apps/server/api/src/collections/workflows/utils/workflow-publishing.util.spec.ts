@@ -19,10 +19,14 @@ const children = new Map<string, PublishingGraph>(
     ...AUTOMATION_CHILD_WORKFLOWS,
   ].map((child) => [child.canonicalId, child.definition]),
 );
-const resolveChild = async (workflowId: string) => children.get(workflowId);
+const catalog = listInstallableSystemWorkflowCatalog();
+// A run resolves every system workflow, the one being read included.
+const resolveChild = async (workflowId: string) =>
+  children.get(workflowId) ??
+  catalog.find((entry) => entry.canonicalId === workflowId);
 
 describe('assessWorkflowPublishing over the installable catalog', () => {
-  const scheduled = listInstallableSystemWorkflowCatalog().filter(
+  const scheduled = catalog.filter(
     (entry) => entry.isScheduleEnabled && entry.schedule,
   );
 

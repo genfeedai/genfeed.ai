@@ -112,6 +112,7 @@
     "characters": {
       "availability": {
         "brandsLabel": "Marcas que pueden usar este personaje",
+        "brandsPlaceholder": "Elegir marcas",
         "cancel": "Cancelar",
         "column": "Disponibilidad",
         "description": "Elige qué marcas de esta organización pueden usar a {name}. Las marcas que pierden el acceso conservan los recursos que ya generaron.",
@@ -133,8 +134,10 @@
             "label": "Marcas seleccionadas"
           }
         },
+        "noMatch": "Sin resultados",
         "owner": "{brand} (propietaria)",
         "save": "Guardar disponibilidad",
+        "searchBrands": "Buscar marcas",
         "sharedBadge": "Compartido · {brand} · {count, plural, one {# marca} other {# marcas}}",
         "sharedBadgeAllBrands": "Compartido por {brand} con todas las marcas",
         "sharedBadgeAllBrandsUnnamed": "Compartido con todas las marcas",
@@ -157,10 +160,12 @@
         "grantedByBadge": "Concedido por {organization}",
         "grantedTo": "Concedido a",
         "organization": "Organización",
+        "organizationPlaceholder": "Elegir una organización",
         "revoke": "Revocar",
         "revokeError": "No se pudo revocar la concesión.",
         "revokeFor": "Revocar la concesión a {name}",
         "revoked": "Concesión revocada.",
+        "searchOrganizations": "Buscar organizaciones",
         "selectedBrands": "Marcas seleccionadas",
         "success": "Personaje concedido.",
         "title": "Conceder a otra organización"
@@ -169,6 +174,7 @@
         "description": "{brand} es propietaria de este personaje. Transfiere la propiedad a otra marca que pueda usarlo, por ejemplo antes de eliminar {brand}.",
         "error": "No se pudo transferir la propiedad. Comprueba que el nuevo propietario no tenga un personaje con el mismo @identificador.",
         "move": "Transferir propiedad",
+        "placeholder": "Elegir una marca",
         "success": "Propiedad transferida.",
         "title": "Marca propietaria"
       },
@@ -1030,6 +1036,7 @@
       "skipped": "{operation, select, import {Importación de las publicaciones existentes desde {articleSubject} omitida} other {{articleSubject} omitido}}"
     },
     "post": {
+      "check_found": "Revisa esta publicación antes de que salga",
       "manual": "Publica esto a mano",
       "ready": "El contenido está listo para revisar",
       "transition": "{fromState, select, none {Estado de la publicación cambiado} other {Publicación movida de {fromState} a {toState}}}",
@@ -1921,6 +1928,10 @@
     "loading": "Cargando… {count} hasta ahora",
     "noPreview": "Sin vista previa",
     "videoBadge": "Vídeo"
+  },
+  "videoDeleted": {
+    "title": "Eliminado de la biblioteca",
+    "description": "Restáuralo desde la papelera en un plazo de {days} días para volver a reproducirlo aquí."
   },
   "videoRetention": {
     "title": "Vídeo caducado",

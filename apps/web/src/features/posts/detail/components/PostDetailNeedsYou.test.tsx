@@ -72,6 +72,7 @@ vi.mock('next-intl', () => ({
         overdueDescription: 'The scheduled time has passed.',
         pendingReviewAction: 'Review',
         pendingReviewDescription: 'Awaiting review before it can publish.',
+        qualityCheckDescription: 'Check this post before it goes out',
         title: 'Needs you',
       })[key] ?? key
     ).replace(/\{(\w+)\}/g, (_match, name) => values?.[name] ?? ''),
@@ -380,6 +381,41 @@ describe('PostDetailNeedsYou', () => {
     expect(onPublishNow).toHaveBeenCalledTimes(1);
   });
 
+  it('shows what the free check found until the post is published', () => {
+    const post = buildPost({
+      qualityCheck: {
+        attempts: 0,
+        checkedAt: '2026-12-29T10:00:00.000Z',
+        findings: [
+          { code: 'silent', message: 'Nothing can be heard.' },
+          { code: 'banned_words', message: 'The text uses a word.' },
+        ],
+        fingerprint: 'abc',
+        state: 'found',
+        version: 1,
+      },
+    });
+    const view = (isPublished: boolean) => (
+      <PostDetailNeedsYou
+        isPublished={isPublished}
+        onPublishNow={vi.fn()}
+        scheduleCheckedAt={Date.now()}
+        onReviewHref="/review"
+        post={post}
+      />
+    );
+    const { rerender } = render(view(false));
+    expect(
+      screen.getByTestId('post-needs-you-row-quality-check'),
+    ).toHaveTextContent(
+      'Check this post before it goes outNothing can be heard. The text uses a word.',
+    );
+    rerender(view(true));
+    expect(
+      screen.queryByTestId('post-needs-you-row-quality-check'),
+    ).not.toBeInTheDocument();
+  });
+
   describe('a post a publish hold paused', () => {
     const heldPost = () =>
       buildPost({
@@ -445,6 +481,32 @@ describe('PostDetailNeedsYou', () => {
       expect(
         screen.getByRole('button', { name: 'Approve and schedule' }),
       ).toBeInTheDocument();
+    });
+
+    it('approves a paused post whose review has no decision from the page', () => {
+      const onApproveHeld = vi.fn();
+      render(
+        <PostDetailNeedsYou
+          isPublished={false}
+          onApproveHeld={onApproveHeld}
+          onReviewHref="/review"
+          post={buildPost({
+            reviewDecision: ReviewDecision.UNSET,
+            reviewItemId: 'review-1',
+            targetExecutionState: TargetExecutionState.PAUSED,
+          })}
+        />,
+      );
+
+      expect(
+        screen.getByText('Awaiting review before it can publish.'),
+      ).toBeInTheDocument();
+      // Approvals takes drafts only, so a link there would lead nowhere.
+      expect(screen.queryByRole('link', { name: 'Review' })).toBeNull();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Approve and schedule' }),
+      );
+      expect(onApproveHeld).toHaveBeenCalledTimes(1);
     });
 
     it('does not offer approval for a pause nothing held', () => {

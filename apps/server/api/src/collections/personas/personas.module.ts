@@ -1,4 +1,5 @@
 import { BrandAccessModule } from '@api/authorization/brand-access/brand-access.module';
+import { OrganizationLogoService } from '@api/collections/organizations/services/organization-logo.service';
 import { CharacterImageInspectionController } from '@api/collections/personas/controllers/character-image-inspection.controller';
 import { CharacterLifecycleController } from '@api/collections/personas/controllers/character-lifecycle.controller';
 import { PersonaGrantsController } from '@api/collections/personas/controllers/persona-grants.controller';
@@ -12,6 +13,7 @@ import { CharacterOwnershipService } from '@api/collections/personas/services/ch
 import { PersonaGrantsService } from '@api/collections/personas/services/persona-grants.service';
 import { PostsModule } from '@api/collections/posts/posts.module';
 import { OpenRouterModule } from '@api/services/integrations/openrouter/openrouter.module';
+import { MediaUrlsModule } from '@api/services/media-urls/media-urls.module';
 import { PersonaContentModule } from '@api/services/persona-content/persona-content.module';
 import { Module } from '@nestjs/common';
 
@@ -27,6 +29,7 @@ import { Module } from '@nestjs/common';
   exports: [PersonasCoreModule],
   imports: [
     BrandAccessModule,
+    MediaUrlsModule,
     PersonasCoreModule,
     PersonaContentModule,
     PostsModule,
@@ -36,6 +39,7 @@ import { Module } from '@nestjs/common';
     CharacterImageInspectionService,
     CharacterLifecycleService,
     CharacterOwnershipService,
+    OrganizationLogoService,
     PersonaGrantsService,
   ],
 })

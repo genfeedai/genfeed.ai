@@ -3,7 +3,9 @@
 import { ButtonVariant, CardGap } from '@genfeedai/contracts';
 import Card from '@ui/card/Card';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
-import ExpiredVideoNotice from '@ui/masonry/shared/ExpiredVideoNotice';
+import ExpiredVideoNotice, {
+  DeletedVideoNotice,
+} from '@ui/masonry/shared/ExpiredVideoNotice';
 import MediaPlayer from '@ui/media-player/MediaPlayer';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
@@ -74,6 +76,11 @@ export default function ClipperSourcePreview({
         </Button>
       ) : source?.storageExpiredAt ? (
         <ExpiredVideoNotice
+          className="static"
+          ingredientId={source.ingredientId ?? ''}
+        />
+      ) : source?.isDeletedFromLibrary ? (
+        <DeletedVideoNotice
           className="static"
           ingredientId={source.ingredientId ?? ''}
         />

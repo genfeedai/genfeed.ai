@@ -261,7 +261,6 @@
       "continue": "We couldn't finish setup. Check your connection and try again.",
       "retry": "Try again",
       "connect": "We couldn't start the connection. Try again.",
-      "schedule": "We couldn't schedule some posts. Try again, or finish in your workspace.",
       "recovery": "We couldn’t recover the complete run. Your saved content won’t be generated again.",
       "feedback": "We couldn’t save your choice. Try again.",
       "mediaRetry": "We couldn’t create the media. Your drafts are saved. Try again.",
@@ -279,27 +278,12 @@
       "kept": "Kept",
       "undo": "Undo"
     },
-    "schedule": {
-      "title": "Connect and schedule",
-      "description": "Connect the accounts for the posts you'd use. We schedule them for the next few days. You can change any time later.",
-      "connect": "Connect {platform}",
-      "when": "Goes out {date}",
-      "submit": "Schedule {count, plural, one {# post} other {# posts}}",
-      "skip": "Skip",
-      "finish": "Go to my workspace",
-      "state": {
-        "ready": "Account connected",
-        "scheduled": "Scheduled",
-        "failed": "Couldn't schedule",
-        "unsupported": "Create it in your workspace"
-      }
-    },
     "steps": {
       "brand": "Your brand",
       "trial": "Start your trial",
       "posts": "Your first posts",
       "channels": "Connect your channels",
-      "desktop": "Get the desktop app"
+      "publish": "Publish your posts"
     },
     "actions": {
       "label": "Onboarding actions",
@@ -318,7 +302,8 @@
     "connections": {
       "connected": "Connected",
       "connect": "Connect",
-      "connectedLabel": "{platform} connected"
+      "connectedLabel": "{platform} connected",
+      "connectPlatform": "Connect {platform}"
     },
     "progress": "Onboarding progress",
     "gettingStarted": "Getting started",
@@ -345,36 +330,29 @@
       "kitRead": "Read from {link}",
       "kitManual": "Built from your answers"
     },
-    "desktop": {
-      "title": "Get the desktop app",
-      "description": "Genfeed Desktop is where your agent makes the content. Your brand and the posts you just reviewed are waiting there.",
-      "download": "Download for Mac",
-      "learnMore": "Learn more",
-      "preview": {
-        "label": "Genfeed Desktop on the Agent screen, working on a campaign for {brand}",
-        "app": "Genfeed",
-        "agent": "Agent",
-        "threads": "Threads",
-        "working": "Working · 1",
-        "runningThread": "Reel from your first post",
-        "earlier": "Earlier · 1",
-        "doneThread": "Your first campaign",
-        "tools": "Tools",
-        "request": "Make a Reel from the Instagram post.",
-        "version": "Version {number}",
-        "completed": "COMPLETED",
-        "chosen": "CHOSEN",
-        "use": "Use {version}",
-        "generateMore": "Generate 3 more",
-        "storyboard": "Open in storyboard",
-        "onComputer": "On this computer · finishing version 2",
-        "captionsStep": "Burn captions in the brand font",
-        "captionsTool": "ffmpeg",
-        "exportStep": "Export 1080 × 1920",
-        "processing": "PROCESSING",
-        "waiting": "WAITING",
-        "composer": "Ask the agent to make something"
-      }
+    "publish": {
+      "title": "Your first posts are ready",
+      "description": "Publish one now, pick a time, or leave them as drafts. Nothing goes out until you click.",
+      "empty": "You kept none of these posts. Go back to pick one, or finish and write new ones in your workspace.",
+      "channel": {
+        "missing": "Not connected",
+        "ready": "Connected",
+        "reconnect": "Connect again to publish",
+        "several": "Several accounts. Choose one on the post in your workspace."
+      },
+      "now": "Publish now",
+      "nowOn": "Publish now on {platform}",
+      "schedule": "Schedule",
+      "scheduleOn": "Schedule for {platform}",
+      "confirmSchedule": "Schedule post",
+      "cancel": "Cancel",
+      "publishing": "Publishing…",
+      "published": "Published",
+      "scheduledFor": "Goes out {date}",
+      "failed": "This post did not go out. Try again.",
+      "requestFailed": "We couldn’t reach the server. Check your connection and try again.",
+      "loadFailed": "We couldn’t load your posts. They are saved.",
+      "view": "View on {platform}"
     },
     "agents": {
       "title": "Where do you do your work?",

@@ -1,4 +1,5 @@
 import { OutreachCampaignsService } from '@api/collections/outreach-campaigns/services/outreach-campaigns.service';
+import type { OutreachDispatcherService } from '@api/collections/outreach-campaigns/services/outreach-dispatcher.service';
 import { REPLY_SLOT_HOUR_MS } from '@api/collections/outreach-campaigns/services/outreach-reply-slot.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import {
@@ -62,7 +63,11 @@ describe('OutreachCampaignsService', () => {
     return {
       logger,
       prisma,
-      service: new OutreachCampaignsService(asPrismaService(prisma), logger),
+      service: new OutreachCampaignsService(
+        asPrismaService(prisma),
+        logger,
+        {} as OutreachDispatcherService,
+      ),
     };
   };
 
@@ -414,7 +419,7 @@ describe('OutreachCampaignsService', () => {
           status: CampaignStatus.DRAFT,
         }),
       )
-      .mockResolvedValueOnce(
+      .mockResolvedValue(
         makeRow({
           campaignType: CampaignType.MANUAL,
           config: { label: 'Renamed' },
@@ -818,6 +823,7 @@ describe('OutreachCampaignsService', () => {
       const service = new OutreachCampaignsService(
         asPrismaService(prisma),
         createMockLogger(),
+        {} as OutreachDispatcherService,
       );
 
       const results = await Promise.all(
