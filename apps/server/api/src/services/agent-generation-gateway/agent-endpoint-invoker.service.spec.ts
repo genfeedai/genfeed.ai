@@ -296,6 +296,30 @@ describe('AgentEndpointInvoker', () => {
       expect(world.charges).toEqual([]);
     });
 
+    it.each([
+      ['a body the endpoint refuses', { text: 42 }],
+      ['a retired model', { model: 'vendor/retired', text: 'A cat' }],
+    ])('gives the hold back for %s', async (_name, body) => {
+      const world = createWorld();
+      world.models.retired = 'vendor/retired';
+
+      await reasonOf(
+        world.invoker.invoke(
+          world.endpoint({
+            modelValidation: { category: ModelCategory.IMAGE },
+          }),
+          {
+            ...invocation,
+            body,
+          },
+        ),
+      );
+
+      expect(world.handled).toEqual([]);
+      expect(world.held()).toBe(0);
+      expect(world.charges).toEqual([]);
+    });
+
     it('labels the charge for the calling surface without changing the price', async () => {
       const world = createWorld();
 
