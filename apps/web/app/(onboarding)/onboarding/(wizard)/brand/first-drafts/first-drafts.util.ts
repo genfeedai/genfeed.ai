@@ -65,13 +65,10 @@ export function toStepId(
 }
 
 /**
- * The steps this member sees, and the screen they are on. Genfeed Desktop is
- * built for Apple silicon, so only a Mac browser is sent there. A step saved or
- * linked to that this member does not see falls back to the channels, which
- * every member has.
+ * The steps this member sees, and the screen they are on. A saved step that
+ * this member does not see falls back to the channels, which every member has.
  */
 export function resolveSteps({
-  hasDesktop,
   hasTrial,
   savedPhase,
   workingStep,
@@ -84,7 +81,7 @@ export function resolveSteps({
     ...(hasTrial ? (['trial'] as const) : []),
     'posts',
     'channels',
-    ...(hasDesktop ? (['desktop'] as const) : []),
+    'publish',
   ];
   return {
     phase: stepIds.includes(toStepId(savedPhase, workingStep))
