@@ -495,7 +495,9 @@
     "statsCancelled": "Canceladas",
     "statsFailed": "Fallidas",
     "statsDegraded": "Las estadísticas pueden estar desactualizadas; reintentando.",
-    "paginationLabel": "ejecuciones"
+    "paginationLabel": "ejecuciones",
+    "runningNow": "En curso",
+    "pastRuns": "Terminadas"
   },
   "workflowRun": {
     "bindingPreview": "La vista previa de la vinculación aún lista: {slots}; los valores del formulario las rellenarán al enviar.",
@@ -549,9 +551,6 @@
     },
     "detail": {
       "loadingEditor": "Cargando el editor…"
-    },
-    "executions": {
-      "viewDetails": "Ver detalles"
     },
     "library": {
       "autopilot": "Agente",
@@ -654,9 +653,7 @@
       "currentStep": "Paso actual",
       "timeLeft": "Tiempo restante",
       "stepDetails": "Detalles",
-      "output": "Resultado",
       "model": "Modelo",
-      "provider": "Proveedor",
       "retries": "{count, plural, one {# reintento} other {# reintentos}}",
       "statusSkipped": "Omitido",
       "cancel": "Cancelar ejecución",
@@ -676,6 +673,35 @@
       "reject": "Rechazar",
       "approvalFailed": "No se pudo guardar tu decisión. Inténtalo de nuevo.",
       "panelTabs": "Secciones de la ejecución",
+      "workflow": "Flujo de trabajo",
+      "text": "Texto",
+      "prompt": "Prompt",
+      "inputs": "Datos de entrada",
+      "references": "Referencias",
+      "format": "Formato",
+      "length": "Duración",
+      "copyText": "Copiar {label}",
+      "showAll": "Mostrar todo",
+      "showLess": "Mostrar menos",
+      "useInPost": "Usar en una publicación",
+      "download": "Descargar",
+      "openInLibrary": "Abrir en la biblioteca",
+      "outputDeleted": "Este resultado se eliminó de la biblioteca.",
+      "outputUnavailable": "No se pudo cargar este resultado.",
+      "outputFailed": "No se pudo crear este resultado.",
+      "outputProcessing": "Este resultado aún se está creando.",
+      "emptyRunning": "Los resultados aparecen aquí a medida que terminan los pasos.",
+      "emptyWaiting": "Los resultados aparecerán aquí cuando decidas sobre el paso de arriba.",
+      "emptyCancelled": "Esta ejecución se canceló antes de crear nada.",
+      "emptyFailed": "Esta ejecución se detuvo antes de crear nada.",
+      "emptyCompleted": "Esta ejecución terminó sin guardar un resultado.",
+      "stepWaiting": "Espera al paso anterior.",
+      "stepRunning": "En proceso ahora.",
+      "stepAwaitingApproval": "Espera tu decisión.",
+      "stepNotStarted": "No se ejecutó porque la ejecución terminó antes.",
+      "stepInterrupted": "Se detuvo antes de terminar.",
+      "stepFailed": "Falló, así que no hay resultado.",
+      "stepFinishedLate": "Terminó cuando la ejecución ya había acabado.",
       "cancelled": "Esta ejecución se canceló. No se guardó el motivo.",
       "cancelledByPerson": "Una persona canceló esta ejecución.",
       "cancelledNotStarted": "Esta ejecución se canceló porque no empezó a tiempo.",
@@ -706,8 +732,9 @@
       "day": "Día",
       "week": "Semana",
       "month": "Mes",
-      "runs": "Historial de ejecuciones",
-      "schedules": "Horarios"
+      "runs": "Lista",
+      "schedules": "Horarios",
+      "calendar": "Calendario"
     },
     "new": {
       "label": "Nuevo",
@@ -736,6 +763,15 @@
       "showPaused": "Ver los que están en pausa",
       "truncated": "Este período tiene demasiadas ejecuciones para mostrarlas todas. Faltan las más antiguas.",
       "schedulesFailed": "No se pudieron cargar algunos horarios, así que pueden faltar próximas ejecuciones."
+    },
+    "planned": {
+      "title": "Planificadas",
+      "description": "Las programaciones inician estas ejecuciones.",
+      "all": "Todas las programaciones"
+    },
+    "runs": {
+      "title": "Ejecuciones",
+      "description": "Cada ejecución es una vez que un flujo de trabajo hizo su tarea."
     }
   }
 }

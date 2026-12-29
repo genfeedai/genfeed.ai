@@ -78,6 +78,10 @@ vi.mock('../autopilot/ContentPlansSection', () => ({
   default: () => <div>Recent plans</div>,
 }));
 
+vi.mock('@/hooks/media/use-ingredients-by-id', () => ({
+  useIngredientsById: () => new Map(),
+}));
+
 vi.mock('@tanstack/react-query', () => ({
   useQuery: () => ({
     data: {

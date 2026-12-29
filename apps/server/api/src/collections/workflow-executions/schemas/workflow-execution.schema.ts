@@ -31,6 +31,8 @@ export interface WorkflowExecutionDocument
   isResumable?: boolean;
   creditsUsed?: number;
   durationMs?: number;
+  /** The asset a list shows for the run. Only lists read it. */
+  outputPreview?: { category: string; id: string } | null;
   result?: Record<string, unknown> | null;
   [key: string]: unknown;
 }

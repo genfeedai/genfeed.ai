@@ -9,30 +9,35 @@ import {
 } from '@ui/primitives/collapsible';
 import { MetaLine } from '@ui/typography/meta-line';
 import { useTranslations } from 'next-intl';
-import RecordFactLine from '@/components/record-detail/RecordFactLine';
 import { formatExecutionDuration } from '@/features/automation/utils/workflow-execution.helpers';
+import RunStepResult from '@/features/workflows/components/run-detail/RunStepResult';
 import RunStatusBadge from '@/features/workflows/components/run-inspector/RunStatusBadge';
 import type { ExecutionStepRowProps } from '@/features/workflows/props/execution-detail.props';
 import {
   getElapsedMs,
   getExecutionStepLabel,
 } from '@/features/workflows/utils/execution-steps';
+import { isFinishedAfterRun } from '@/features/workflows/utils/run-content';
 
+/** One step: what it did, its result in the open, and the raw data on demand. */
 export default function ExecutionStepRow({
   accounting,
+  execution,
+  ingredients,
   isAwaitingApproval,
+  outputs,
   step,
 }: ExecutionStepRowProps) {
   const translate = useTranslations('pages.automation.workflows.runDetail');
   const { title, typeLabel } = getExecutionStepLabel(step);
-  const elapsedMs = getElapsedMs(step.startedAt, step.completedAt);
+  // The wait for a late answer is not work time, so it is not shown as such.
+  const elapsedMs = isFinishedAfterRun(step, execution)
+    ? undefined
+    : getElapsedMs(step.startedAt, step.completedAt);
   const hasOutput =
     step.output !== undefined &&
     step.output !== null &&
     Object.keys(step.output).length > 0;
-  const hasDetails = Boolean(
-    hasOutput || accounting?.model || accounting?.provider,
-  );
 
   return (
     <div className="border-b border-border last:border-b-0">
@@ -42,6 +47,8 @@ export default function ExecutionStepRow({
           <MetaLine
             items={[
               typeLabel,
+              accounting?.model,
+              accounting?.provider,
               elapsedMs ? formatExecutionDuration(elapsedMs) : null,
               step.retryCount
                 ? translate('retries', { count: step.retryCount })
@@ -63,7 +70,15 @@ export default function ExecutionStepRow({
           )
         }
       />
-      {hasDetails ? (
+      <div className="px-4 pb-4 empty:hidden">
+        <RunStepResult
+          execution={execution}
+          ingredients={ingredients}
+          outputs={outputs}
+          step={step}
+        />
+      </div>
+      {hasOutput ? (
         <Collapsible className="px-4 pb-4">
           <CollapsibleTrigger
             aria-label={`${translate('stepDetails')}: ${title}`}
@@ -72,30 +87,9 @@ export default function ExecutionStepRow({
             {translate('stepDetails')}
           </CollapsibleTrigger>
           <CollapsibleContent>
-            <div className="space-y-3 pt-3">
-              <RecordFactLine
-                facts={[
-                  {
-                    id: 'model',
-                    label: translate('model'),
-                    value: accounting?.model,
-                  },
-                  {
-                    id: 'provider',
-                    label: translate('provider'),
-                    value: accounting?.provider,
-                  },
-                ]}
-              />
-              {hasOutput ? (
-                <div className="space-y-1">
-                  <p className="text-sm text-foreground">
-                    {translate('output')}
-                  </p>
-                  <Pre size="md">{JSON.stringify(step.output, null, 2)}</Pre>
-                </div>
-              ) : null}
-            </div>
+            <Pre className="mt-3" size="md">
+              {JSON.stringify(step.output, null, 2)}
+            </Pre>
           </CollapsibleContent>
         </Collapsible>
       ) : null}

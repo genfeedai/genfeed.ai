@@ -70,6 +70,7 @@ import { emitWorkflowExecutionTerminal } from '@api/collections/workflow-executi
 import { isWorkflowExecutionResumable } from '@api/collections/workflows/services/workflow-claim-reconciliation.util';
 import { retryTransactionStart } from '@api/collections/workflows/utils/serializable-retry.util';
 import type { WorkflowGenerationAdmissionCaptureInput } from '@api/collections/workflows/utils/workflow-generation-admission-capture.util';
+import { withWorkflowRunPreviews } from '@api/collections/workflows/utils/workflow-run-output-ingredient.util';
 import {
   parseWorkflowExecutionRetention,
   readRunRetention,
@@ -979,17 +980,17 @@ export class WorkflowExecutionsService extends BaseService<
     return withLedgerCredits(this.prisma, organizationId, runs);
   }
 
-  /** A page of customer activity, with charges. */
+  /** A page of customer activity, with charges and what each run made. */
   async findCustomerPage(
     organizationId: string,
     input: unknown,
     options: AggregationOptions,
   ): Promise<AggregatePaginateResult<WorkflowExecutionDocument>> {
     const page = await this.findAll(input, options);
-    return {
+    return withWorkflowRunPreviews(this.prisma, organizationId, {
       ...page,
       docs: await this.withCharges(organizationId, page.docs),
-    };
+    });
   }
 
   @HandleErrors('get execution stats', 'workflow-executions')
