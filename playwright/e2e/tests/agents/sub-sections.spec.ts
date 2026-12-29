@@ -104,7 +104,7 @@ test.describe('Agents — Sub-Sections', () => {
     await expect(authenticatedPage).toHaveURL(/automation\/runs/);
     await expect(pageIdentity(authenticatedPage, 'Runs')).toBeVisible();
     await expect(
-      authenticatedPage.getByRole('heading', {
+      authenticatedPage.getByRole('table', {
         exact: true,
         name: 'Recent runs',
       }),
