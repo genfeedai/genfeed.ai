@@ -675,7 +675,11 @@
       "approve": "Genehmigen",
       "reject": "Ablehnen",
       "approvalFailed": "Deine Entscheidung konnte nicht gespeichert werden. Versuche es erneut.",
-      "panelTabs": "Bereiche der Ausführung"
+      "panelTabs": "Bereiche der Ausführung",
+      "cancelled": "Dieser Lauf wurde abgebrochen. Der Grund wurde nicht gespeichert.",
+      "cancelledByPerson": "Dieser Lauf wurde von einer Person abgebrochen.",
+      "cancelledNotStarted": "Dieser Lauf wurde abgebrochen, weil er nicht rechtzeitig gestartet ist.",
+      "cancelledNotAllowed": "Dieser Lauf wurde abgebrochen, weil diese Funktion für deine Organisation nicht verfügbar ist."
     },
     "runConfirm": {
       "title": "Jetzt ausführen?",

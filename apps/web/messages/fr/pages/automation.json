@@ -675,7 +675,11 @@
       "approve": "Approuver",
       "reject": "Rejeter",
       "approvalFailed": "Votre décision n’a pas pu être enregistrée. Réessayez.",
-      "panelTabs": "Sections de l’exécution"
+      "panelTabs": "Sections de l’exécution",
+      "cancelled": "Cette exécution a été annulée. Le motif n’a pas été enregistré.",
+      "cancelledByPerson": "Cette exécution a été annulée par une personne.",
+      "cancelledNotStarted": "Cette exécution a été annulée, car elle n’a pas démarré à temps.",
+      "cancelledNotAllowed": "Cette exécution a été annulée, car cette fonctionnalité n’est pas disponible pour votre organisation."
     },
     "runConfirm": {
       "title": "Exécuter maintenant ?",

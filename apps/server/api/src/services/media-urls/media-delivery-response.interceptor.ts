@@ -70,7 +70,7 @@ export class MediaDeliveryResponseInterceptor implements NestInterceptor {
     isPlatformAdmin: boolean,
     request: Request,
   ): Promise<unknown> {
-    const { assetIds, ingredientIds } = inventory;
+    const { assetIds, clipperIngredientIds, ingredientIds } = inventory;
     // Unauthenticated/public resources never receive an original grant.
     if (!user?.organizationId) {
       const [projections, assets] = await Promise.all([
@@ -107,7 +107,7 @@ export class MediaDeliveryResponseInterceptor implements NestInterceptor {
         : sessionScope;
     // A platform admin's cross-organization views (admin Library and
     // Generations) list other tenants' assets; those need grants too.
-    const [projections, assets] = await Promise.all([
+    const [projections, assets, deletedIds] = await Promise.all([
       ingredientIds.length > 0
         ? isPlatformAdmin
           ? this.issuer.projectIngredientsForPlatformAdmin(scope, ingredientIds)
@@ -116,7 +116,16 @@ export class MediaDeliveryResponseInterceptor implements NestInterceptor {
       assetIds.length > 0
         ? this.issuer.projectAssets(scope, assetIds)
         : Promise.resolve([]),
+      clipperIngredientIds.length > 0
+        ? this.issuer.readDeletedIngredientIds(scope, clipperIngredientIds)
+        : Promise.resolve([]),
     ]);
-    return projectMediaResponse(response, projections, true, assets);
+    return projectMediaResponse(
+      response,
+      projections,
+      true,
+      assets,
+      deletedIds,
+    );
   }
 }

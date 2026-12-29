@@ -26,6 +26,8 @@ import {
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import {
   HIGGSFIELD_POLL_MAX_ATTEMPTS,
+  IMAGE_GENERATION_QUEUE,
+  type ImageGenerationJobData,
   REPLICATE_POLL_MAX_ATTEMPTS,
   VIDEO_PROVIDER_POLL_MAX_ATTEMPTS,
   VOYAGER_POLL_MAX_ATTEMPTS,
@@ -33,6 +35,7 @@ import {
 import { LoggerService } from '@libs/logger/logger.service';
 import { PrismaService } from '@libs/prisma/prisma.service';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
+import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
 import { ConfigService } from '@workers/config/config.service';
@@ -41,6 +44,7 @@ import {
   readIngredientDispatches,
   type TimedOutIngredientDoc,
 } from '@workers/crons/ingredients/timed-out-ingredient-dispatch.util';
+import type { Queue } from 'bullmq';
 
 const PREDICTION_ID_WITH_INDEX_PATTERN = /^(.+)_(\d+)$/;
 
@@ -141,6 +145,8 @@ export class CronIngredientsService {
     private readonly videoProviderPollQueue: VideoProviderPollQueueService,
     private readonly voyagerPollQueue: VoyagerPollQueueService,
     private readonly prisma: PrismaService,
+    @InjectQueue(IMAGE_GENERATION_QUEUE)
+    private readonly imageJobs: Queue<ImageGenerationJobData>,
   ) {}
 
   /**
@@ -569,7 +575,11 @@ export class CronIngredientsService {
 
     let dispatches = new Map<string, IngredientDispatch>();
     try {
-      dispatches = await readIngredientDispatches(this.prisma, docs);
+      dispatches = await readIngredientDispatches(
+        this.prisma,
+        this.imageJobs,
+        docs,
+      );
     } catch (error: unknown) {
       // The alert and the activity updates must not depend on this detail.
       this.logger.error(

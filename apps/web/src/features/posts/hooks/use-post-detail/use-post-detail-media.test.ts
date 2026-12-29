@@ -1,450 +1,327 @@
+import { createMessageLog } from '@app-tests/message-log.fake';
+import {
+  createFakePostsApi,
+  DRAFT_POST,
+  type StoredPost,
+} from '@app-tests/post-detail.harness';
 import {
   CredentialPlatform,
   IngredientCategory,
+  IngredientFormat,
+  Platform,
   PostCategory,
 } from '@genfeedai/contracts';
 import type { IIngredient, IPost } from '@genfeedai/contracts/interfaces';
+import type { GlobalModalGalleryConfig } from '@genfeedai/props/modals/global-modals.props';
 import { act, renderHook } from '@testing-library/react';
+import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { usePostDetailMedia } from '@/features/posts/hooks/use-post-detail/use-post-detail-media';
 
-const { mockOpenGallery, mockOpenGenerateIllustration } = vi.hoisted(() => ({
-  mockOpenGallery: vi.fn(),
-  mockOpenGenerateIllustration: vi.fn(),
+/** The media dialogs the page has open. */
+const dialogs = vi.hoisted(() => ({
+  gallery: null as unknown,
+  illustration: null as {
+    initialPrompt?: string;
+    onConfirm: (imageId: string) => Promise<void>;
+    platform?: string;
+    postId?: string;
+  } | null,
 }));
 
 vi.mock(
   '@genfeedai/contexts/providers/global-modals/global-modals.hooks',
   () => ({
-    useGalleryModal: vi.fn(() => ({
-      openGallery: mockOpenGallery,
-    })),
-    useGenerateIllustrationModal: vi.fn(() => ({
-      openGenerateIllustration: mockOpenGenerateIllustration,
-    })),
+    useGalleryModal: () => ({
+      openGallery: (options: unknown) => {
+        dialogs.gallery = options;
+      },
+    }),
+    useGenerateIllustrationModal: () => ({
+      openGenerateIllustration: (options: typeof dialogs.illustration) => {
+        dialogs.illustration = options;
+      },
+    }),
   }),
 );
-
-vi.mock('@genfeedai/services/content/posts.service', () => ({
-  PostsService: {
-    getInstance: vi.fn(),
-  },
-}));
-
 vi.mock('@genfeedai/services/core/logger.service', () => ({
-  logger: {
-    debug: vi.fn(),
-    error: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-  },
+  logger: { debug: vi.fn(), error: vi.fn(), info: vi.fn(), warn: vi.fn() },
 }));
 
-vi.mock('@genfeedai/utils/carousel-validation', () => ({
-  getCarouselLimits: vi.fn(() => ({ max: 10, min: 1 })),
-}));
+const image = (id: string) =>
+  ({ category: IngredientCategory.IMAGE, id }) as IIngredient;
+const video = (id: string) =>
+  ({ category: IngredientCategory.VIDEO, id }) as IIngredient;
+const ids = (ingredients: Array<{ id: string }> = []) =>
+  ingredients.map(({ id }) => id);
 
-vi.mock('@/features/posts/hooks/use-post-detail/use-post-detail-state', () => ({
-  getFormatForPlatform: vi.fn(() => 'landscape'),
-}));
+function renderMedia(post: Partial<StoredPost> = {}) {
+  const api = createFakePostsApi([
+    {
+      ...DRAFT_POST,
+      ingredients: ['old'],
+      platform: CredentialPlatform.INSTAGRAM,
+      ...post,
+    },
+    {
+      description: 'Reply',
+      id: 'child-1',
+      ingredients: [],
+      order: 1,
+      parentId: 'post-1',
+      platform: CredentialPlatform.INSTAGRAM,
+    },
+  ]);
+  const log = createMessageLog();
+  const saving: boolean[] = [];
+  const view = renderHook(() => {
+    const [current, setPost] = useState<IPost | null>(api.read('post-1'));
+    const [selected, setSelected] = useState<IIngredient[]>([image('old')]);
+    const [isSaving, setIsSaving] = useState(false);
+    const media = usePostDetailMedia({
+      fetchPost: async () => setPost(api.read('post-1')),
+      getPostsService: api.getPostsService,
+      handleUpdateChild: (childId, updates) =>
+        setPost(
+          (previous) =>
+            previous && {
+              ...previous,
+              children: previous.children?.map((child) =>
+                child.id === childId ? { ...child, ...updates } : child,
+              ),
+            },
+        ),
+      notificationsService: log.notificationsService,
+      post: current,
+      setIsSavingIngredients: (next) => {
+        saving.push(next === true);
+        setIsSaving(next);
+      },
+      setPost,
+      setSelectedIngredients: setSelected,
+      sortedChildren: current?.children ?? [],
+    });
+    return { isSaving, media, post: current, selected };
+  });
 
-interface GalleryOptions {
-  category: string;
-  maxSelectableItems: number;
-  onSelect: (selected: Array<{ id: string }> | null) => Promise<void>;
-  selectedId?: string;
-  selectedReferences?: string[];
-}
-
-interface IllustrationOptions {
-  initialPrompt: string;
-  onConfirm: (imageId: string) => Promise<void>;
-  postId: string;
-}
-
-const PARENT_POST = {
-  credential: { id: 'cred-1', platform: 'INSTAGRAM' },
-  id: 'post-1',
-} as unknown as IPost;
-
-const CHILD_POST = {
-  credential: { id: 'cred-1', platform: 'INSTAGRAM' },
-  id: 'child-1',
-} as unknown as IPost;
-
-function ingredient(id: string): IIngredient {
-  return { category: 'image', id } as unknown as IIngredient;
+  return {
+    ...view,
+    api,
+    messages: log.messages,
+    /** Whether the page was ever told that it is saving. */
+    wasSaving: () => saving.includes(true),
+    openGallery: (postId: string, current: IIngredient[] = []) => {
+      act(() => view.result.current.media.handleSelectMedia(postId, current));
+      return dialogs.gallery as GlobalModalGalleryConfig | null;
+    },
+    pick: async (...picked: IIngredient[]) => {
+      const gallery = dialogs.gallery as {
+        onSelect: (selected: IIngredient[]) => Promise<void>;
+      };
+      await act(() => gallery.onSelect(picked));
+    },
+  };
 }
 
 describe('usePostDetailMedia', () => {
-  const mockServicePatch = vi.fn();
-  const mockGetPostsService = vi.fn();
-  const mockNotificationsService = {
-    error: vi.fn(),
-    success: vi.fn(),
-  };
-  const mockFetchPost = vi.fn();
-  const mockHandleUpdateChild = vi.fn();
-  const mockSetPost = vi.fn();
-  const mockSetSelectedIngredients = vi.fn();
-  const mockSetIsSavingIngredients = vi.fn();
-
-  const baseProps = {
-    fetchPost: mockFetchPost,
-    getPostsService: mockGetPostsService,
-    handleUpdateChild: mockHandleUpdateChild,
-    notificationsService: mockNotificationsService as never,
-    post: PARENT_POST,
-    setIsSavingIngredients: mockSetIsSavingIngredients,
-    setPost: mockSetPost,
-    setSelectedIngredients: mockSetSelectedIngredients,
-    sortedChildren: [CHILD_POST],
-  };
-
   beforeEach(() => {
-    vi.clearAllMocks();
-    mockServicePatch.mockResolvedValue({});
-    mockGetPostsService.mockResolvedValue({ patch: mockServicePatch });
-    mockFetchPost.mockResolvedValue(undefined);
+    dialogs.gallery = null;
+    dialogs.illustration = null;
   });
 
-  it('returns required handler functions', () => {
-    const { result } = renderHook(() => usePostDetailMedia(baseProps));
-    expect(result.current).toHaveProperty('handleSelectMedia');
-    expect(result.current).toHaveProperty('handleGenerateIllustration');
-    expect(typeof result.current.handleSelectMedia).toBe('function');
-    expect(typeof result.current.handleGenerateIllustration).toBe('function');
-  });
-
-  it.each([CredentialPlatform.TIKTOK, CredentialPlatform.YOUTUBE])(
-    'opens videos for an empty %s draft without a hydrated credential',
-    (platform) => {
-      const { result } = renderHook(() =>
-        usePostDetailMedia({
-          ...baseProps,
-          post: { ...PARENT_POST, credential: undefined, platform },
-        }),
-      );
-      act(() => result.current.handleSelectMedia('post-1', []));
-      expect(mockOpenGallery).toHaveBeenCalledWith(
-        expect.objectContaining({
+  describe('what the gallery offers', () => {
+    it.each([CredentialPlatform.TIKTOK, CredentialPlatform.YOUTUBE])(
+      'offers one video for an empty %s draft',
+      (platform) => {
+        expect(renderMedia({ platform }).openGallery('post-1')).toMatchObject({
           category: IngredientCategory.VIDEO,
           maxSelectableItems: 1,
-        }),
-      );
-    },
-  );
-
-  it('keeps images for a TikTok photo carousel instead of forcing a video', () => {
-    const { result } = renderHook(() =>
-      usePostDetailMedia({
-        ...baseProps,
-        post: {
-          ...PARENT_POST,
-          credential: undefined,
-          platform: CredentialPlatform.TIKTOK,
-        },
-      }),
+        });
+      },
     );
-    act(() => {
-      result.current.handleSelectMedia(
-        'post-1',
-        ['ing-1', 'ing-2'].map(
-          (id) =>
-            ({
-              category: IngredientCategory.IMAGE,
-              id,
-            }) as unknown as IIngredient,
+
+    it('keeps offering images for a TikTok photo carousel', () => {
+      const gallery = renderMedia({
+        platform: CredentialPlatform.TIKTOK,
+      }).openGallery('post-1', [image('a'), image('b')]);
+
+      expect(gallery).toMatchObject({
+        category: IngredientCategory.IMAGE,
+        selectedReferences: ['a', 'b'],
+      });
+      expect(gallery?.maxSelectableItems).toBeGreaterThan(1);
+    });
+
+    it('offers square images up to the Instagram carousel limit, with the current one selected', () => {
+      const gallery = renderMedia().openGallery('post-1', [image('a')]);
+
+      expect(gallery).toMatchObject({
+        category: IngredientCategory.IMAGE,
+        format: IngredientFormat.SQUARE,
+        maxSelectableItems: 20,
+        selectedId: 'a',
+      });
+      expect(gallery?.selectedReferences).toBeUndefined();
+    });
+
+    it("reads the platform from the post's account when the post has none", () => {
+      const gallery = renderMedia({
+        credential: {
+          platform: CredentialPlatform.YOUTUBE,
+        } as IPost['credential'],
+        platform: undefined,
+      }).openGallery('post-1');
+
+      expect(gallery?.category).toBe(IngredientCategory.VIDEO);
+    });
+
+    it('does not open for a post that is not on the page', () => {
+      expect(renderMedia().openGallery('missing')).toBeNull();
+    });
+  });
+
+  describe('attaching what was picked', () => {
+    it('saves the slides in the arranged order, each once', async () => {
+      const page = renderMedia();
+      page.openGallery('post-1');
+
+      await page.pick(image('c'), image('a'), image('c'), image('b'));
+
+      expect(page.api.find('post-1')).toMatchObject({
+        ingredients: ['c', 'a', 'b'],
+      });
+      expect(page.api.find('post-1').category).toBeUndefined();
+      expect(ids(page.result.current.selected)).toEqual(['c', 'a', 'b']);
+      expect(ids(page.result.current.post?.ingredients)).toEqual([
+        'c',
+        'a',
+        'b',
+      ]);
+      expect(page.wasSaving()).toBe(true);
+      expect(page.result.current.isSaving).toBe(false);
+    });
+
+    it('saves media picked for a reply on the reply only', async () => {
+      const page = renderMedia();
+      page.openGallery('child-1');
+
+      await page.pick(image('a'));
+
+      expect(page.api.find('child-1').ingredients).toEqual(['a']);
+      expect(page.api.find('post-1').ingredients).toEqual(['old']);
+      expect(ids(page.result.current.post?.children?.[0].ingredients)).toEqual([
+        'a',
+      ]);
+      expect(ids(page.result.current.selected)).toEqual(['old']);
+    });
+
+    it.each(['post-1', 'child-1'])(
+      'detaches everything from %s when the selection is emptied',
+      async (postId) => {
+        const page = renderMedia();
+        page.api.find(postId).ingredients = ['a'];
+        page.openGallery(postId, [image('a')]);
+
+        await page.pick();
+
+        expect(page.api.find(postId).ingredients).toEqual([]);
+      },
+    );
+
+    it.each([
+      [CredentialPlatform.TIKTOK, [image('a'), image('b')], PostCategory.IMAGE],
+      [CredentialPlatform.TIKTOK, [video('a')], PostCategory.VIDEO],
+      [CredentialPlatform.TIKTOK, [], PostCategory.TEXT],
+      [CredentialPlatform.YOUTUBE, [video('a')], PostCategory.VIDEO],
+    ])(
+      'makes a %s post holding %j a %s post',
+      async (platform, picked, category) => {
+        const page = renderMedia({ platform });
+        page.openGallery('post-1');
+
+        await page.pick(...picked);
+
+        expect(page.api.find('post-1')).toMatchObject({
+          category,
+          ingredients: ids(picked),
+        });
+        expect(page.result.current.post?.category).toBe(category);
+      },
+    );
+  });
+
+  describe('reordering in the editor', () => {
+    it('saves the new order without opening the gallery', async () => {
+      const page = renderMedia();
+
+      await act(() =>
+        page.result.current.media.handleChangeMedia('post-1', [
+          image('b'),
+          image('a'),
+        ]),
+      );
+
+      expect(dialogs.gallery).toBeNull();
+      expect(page.api.find('post-1').ingredients).toEqual(['b', 'a']);
+      expect(ids(page.result.current.selected)).toEqual(['b', 'a']);
+    });
+
+    it('says so and keeps the old order when saving fails', async () => {
+      const page = renderMedia();
+      page.api.refuse = () => new Error('down');
+
+      await act(() =>
+        page.result.current.media.handleChangeMedia('post-1', [image('a')]),
+      );
+
+      expect(page.messages).toEqual([['error', 'Failed to update post media']]);
+      expect(ids(page.result.current.selected)).toEqual(['old']);
+      expect(page.result.current.isSaving).toBe(false);
+    });
+  });
+
+  describe('generating an illustration', () => {
+    const generate = async (page: ReturnType<typeof renderMedia>) => {
+      act(() =>
+        page.result.current.media.handleGenerateIllustration(
+          'post-1',
+          'draw a fox',
+          Platform.INSTAGRAM,
         ),
       );
-    });
-
-    expect(mockOpenGallery).toHaveBeenCalledWith(
-      expect.objectContaining({
-        category: IngredientCategory.IMAGE,
-        maxSelectableItems: 10,
-      }),
-    );
-  });
-
-  it('opens the gallery with carousel limits and current selection', () => {
-    const { result } = renderHook(() => usePostDetailMedia(baseProps));
-
-    act(() => {
-      result.current.handleSelectMedia('post-1', [ingredient('ing-1')]);
-    });
-
-    const options = mockOpenGallery.mock.calls[0][0] as GalleryOptions;
-    expect(options.category).toBe('image');
-    expect(options.maxSelectableItems).toBe(10);
-    expect(options.selectedId).toBe('ing-1');
-    expect(options.selectedReferences).toBeUndefined();
-  });
-
-  it('passes multiple selections as references', () => {
-    const { result } = renderHook(() => usePostDetailMedia(baseProps));
-
-    act(() => {
-      result.current.handleSelectMedia('post-1', [
-        ingredient('ing-1'),
-        ingredient('ing-2'),
-      ]);
-    });
-
-    const options = mockOpenGallery.mock.calls[0][0] as GalleryOptions;
-    expect(options.selectedId).toBeUndefined();
-    expect(options.selectedReferences).toEqual(['ing-1', 'ing-2']);
-  });
-
-  it('does nothing for an unknown target post', () => {
-    const { result } = renderHook(() => usePostDetailMedia(baseProps));
-
-    act(() => {
-      result.current.handleSelectMedia('missing-post', []);
-    });
-
-    expect(mockOpenGallery).not.toHaveBeenCalled();
-  });
-
-  it('saves deduplicated selections to the parent post', async () => {
-    const { result } = renderHook(() => usePostDetailMedia(baseProps));
-
-    act(() => {
-      result.current.handleSelectMedia('post-1', []);
-    });
-
-    const options = mockOpenGallery.mock.calls[0][0] as GalleryOptions;
-
-    await act(async () => {
-      await options.onSelect([
-        { id: 'ing-1' },
-        { id: 'ing-1' },
-        { id: 'ing-2' },
-      ]);
-    });
-
-    expect(mockServicePatch).toHaveBeenCalledWith('post-1', {
-      ingredients: ['ing-1', 'ing-2'],
-    });
-    expect(mockSetSelectedIngredients).toHaveBeenCalledWith([
-      { id: 'ing-1' },
-      { id: 'ing-2' },
-    ]);
-    expect(mockSetPost).toHaveBeenCalled();
-    expect(mockSetIsSavingIngredients).toHaveBeenNthCalledWith(1, true);
-    expect(mockSetIsSavingIngredients).toHaveBeenLastCalledWith(false);
-  });
-
-  it.each([
-    [CredentialPlatform.TIKTOK, IngredientCategory.IMAGE, PostCategory.IMAGE],
-    [CredentialPlatform.TIKTOK, IngredientCategory.VIDEO, PostCategory.VIDEO],
-    [CredentialPlatform.YOUTUBE, IngredientCategory.VIDEO, PostCategory.VIDEO],
-  ])(
-    'saves a %s post holding %s media as category %s',
-    async (platform, mediaCategory, expectedCategory) => {
-      const { result } = renderHook(() =>
-        usePostDetailMedia({
-          ...baseProps,
-          post: { ...PARENT_POST, credential: undefined, platform },
-        }),
-      );
-      act(() => {
-        result.current.handleSelectMedia('post-1', []);
+      expect(dialogs.illustration).toMatchObject({
+        initialPrompt: 'draw a fox',
+        platform: Platform.INSTAGRAM,
+        postId: 'post-1',
       });
-      const options = mockOpenGallery.mock.calls[0][0] as GalleryOptions;
+      await act(async () => dialogs.illustration?.onConfirm('image-1'));
+    };
 
-      await act(async () => {
-        await options.onSelect([
-          { category: mediaCategory, id: 'ing-1' },
-          { category: mediaCategory, id: 'ing-2' },
-        ] as unknown as Array<{ id: string }>);
-      });
+    it('attaches the generated image and shows it on the post', async () => {
+      const page = renderMedia();
 
-      expect(mockServicePatch).toHaveBeenCalledWith('post-1', {
-        category: expectedCategory,
-        ingredients: ['ing-1', 'ing-2'],
-      });
-    },
-  );
+      await generate(page);
 
-  it('saves the slides in the order the user arranged them', async () => {
-    const { result } = renderHook(() => usePostDetailMedia(baseProps));
-
-    act(() => {
-      result.current.handleSelectMedia('post-1', []);
-    });
-
-    const options = mockOpenGallery.mock.calls[0][0] as GalleryOptions;
-
-    await act(async () => {
-      await options.onSelect([
-        { id: 'ing-3' },
-        { id: 'ing-1' },
-        { id: 'ing-3' },
-        { id: 'ing-2' },
+      expect(page.api.find('post-1').ingredients).toEqual(['image-1']);
+      expect(ids(page.result.current.post?.ingredients)).toEqual(['image-1']);
+      expect(page.messages).toEqual([
+        ['success', 'Illustration generated and attached!'],
       ]);
+      expect(page.wasSaving()).toBe(true);
+      expect(page.result.current.isSaving).toBe(false);
     });
 
-    expect(mockServicePatch).toHaveBeenCalledWith('post-1', {
-      ingredients: ['ing-3', 'ing-1', 'ing-2'],
-    });
-    expect(mockSetSelectedIngredients).toHaveBeenCalledWith([
-      { id: 'ing-3' },
-      { id: 'ing-1' },
-      { id: 'ing-2' },
-    ]);
-  });
+    it('says so when it could not be attached', async () => {
+      const page = renderMedia();
+      page.api.refuse = () => new Error('down');
 
-  it('saves a reorder from the editor strip without opening the gallery', async () => {
-    const { result } = renderHook(() => usePostDetailMedia(baseProps));
+      await generate(page);
 
-    await act(async () => {
-      await result.current.handleChangeMedia('post-1', [
-        ingredient('ing-2'),
-        ingredient('ing-1'),
+      expect(page.messages).toEqual([
+        ['error', 'Failed to attach illustration to post'],
       ]);
+      expect(ids(page.result.current.post?.ingredients)).toEqual(['old']);
+      expect(page.result.current.isSaving).toBe(false);
     });
-
-    expect(mockOpenGallery).not.toHaveBeenCalled();
-    expect(mockServicePatch).toHaveBeenCalledWith('post-1', {
-      ingredients: ['ing-2', 'ing-1'],
-    });
-    expect(mockSetSelectedIngredients).toHaveBeenCalledWith([
-      ingredient('ing-2'),
-      ingredient('ing-1'),
-    ]);
-    expect(mockFetchPost).toHaveBeenCalledWith();
-  });
-
-  it('keeps a child post reorder on the child', async () => {
-    const { result } = renderHook(() => usePostDetailMedia(baseProps));
-
-    await act(async () => {
-      await result.current.handleChangeMedia('child-1', [ingredient('ing-1')]);
-    });
-
-    expect(mockHandleUpdateChild).toHaveBeenCalledWith('child-1', {
-      ingredients: [ingredient('ing-1')],
-    });
-    expect(mockSetSelectedIngredients).not.toHaveBeenCalled();
-  });
-
-  it('tells the user when saving the new order fails', async () => {
-    mockServicePatch.mockRejectedValueOnce(new Error('boom'));
-    const { result } = renderHook(() => usePostDetailMedia(baseProps));
-
-    await act(async () => {
-      await result.current.handleChangeMedia('post-1', [ingredient('ing-1')]);
-    });
-
-    expect(mockNotificationsService.error).toHaveBeenCalledWith(
-      'Failed to update post media',
-    );
-    expect(mockSetIsSavingIngredients).toHaveBeenLastCalledWith(false);
-  });
-
-  it('routes child selections through handleUpdateChild', async () => {
-    const { result } = renderHook(() => usePostDetailMedia(baseProps));
-
-    act(() => {
-      result.current.handleSelectMedia('child-1', []);
-    });
-
-    const options = mockOpenGallery.mock.calls[0][0] as GalleryOptions;
-
-    await act(async () => {
-      await options.onSelect([{ id: 'ing-1' }]);
-    });
-
-    expect(mockServicePatch).toHaveBeenCalledWith('child-1', {
-      ingredients: ['ing-1'],
-    });
-    expect(mockHandleUpdateChild).toHaveBeenCalledWith('child-1', {
-      ingredients: [{ id: 'ing-1' }],
-    });
-    expect(mockSetPost).not.toHaveBeenCalled();
-  });
-
-  it('clears ingredients when the selection is emptied', async () => {
-    const { result } = renderHook(() => usePostDetailMedia(baseProps));
-
-    act(() => {
-      result.current.handleSelectMedia('post-1', [ingredient('ing-1')]);
-    });
-
-    const options = mockOpenGallery.mock.calls[0][0] as GalleryOptions;
-
-    await act(async () => {
-      await options.onSelect([]);
-    });
-
-    expect(mockServicePatch).toHaveBeenCalledWith('post-1', {
-      ingredients: [],
-    });
-    expect(mockSetSelectedIngredients).toHaveBeenCalledWith([]);
-  });
-
-  it('clears child ingredients when the selection is emptied', async () => {
-    const { result } = renderHook(() => usePostDetailMedia(baseProps));
-
-    act(() => {
-      result.current.handleSelectMedia('child-1', [ingredient('ing-1')]);
-    });
-
-    const options = mockOpenGallery.mock.calls[0][0] as GalleryOptions;
-
-    await act(async () => {
-      await options.onSelect([]);
-    });
-
-    expect(mockHandleUpdateChild).toHaveBeenCalledWith('child-1', {
-      ingredients: [],
-    });
-  });
-
-  it('attaches a generated illustration and refreshes the post', async () => {
-    const { result } = renderHook(() => usePostDetailMedia(baseProps));
-
-    act(() => {
-      result.current.handleGenerateIllustration('post-1', 'draw a fox');
-    });
-
-    const options = mockOpenGenerateIllustration.mock
-      .calls[0][0] as IllustrationOptions;
-    expect(options.initialPrompt).toBe('draw a fox');
-    expect(options.postId).toBe('post-1');
-
-    await act(async () => {
-      await options.onConfirm('image-1');
-    });
-
-    expect(mockServicePatch).toHaveBeenCalledWith('post-1', {
-      ingredients: ['image-1'],
-    });
-    expect(mockNotificationsService.success).toHaveBeenCalledWith(
-      'Illustration generated and attached!',
-    );
-    expect(mockFetchPost).toHaveBeenCalledWith();
-  });
-
-  it('notifies when attaching the illustration fails', async () => {
-    mockServicePatch.mockRejectedValue(new Error('boom'));
-    const { result } = renderHook(() => usePostDetailMedia(baseProps));
-
-    act(() => {
-      result.current.handleGenerateIllustration('post-1', 'draw a fox');
-    });
-
-    const options = mockOpenGenerateIllustration.mock
-      .calls[0][0] as IllustrationOptions;
-
-    await act(async () => {
-      await options.onConfirm('image-1');
-    });
-
-    expect(mockNotificationsService.error).toHaveBeenCalledWith(
-      'Failed to attach illustration to post',
-    );
-    expect(mockSetIsSavingIngredients).toHaveBeenLastCalledWith(false);
   });
 });

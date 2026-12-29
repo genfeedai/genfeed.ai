@@ -20,6 +20,7 @@ import { PostGroupReadinessService } from '@api/collections/post-groups/services
 import {
   bindPostToRelease,
   buildReleaseMedia,
+  ensureInstagramPlacement,
   findBoundGroupId,
   ReleaseBindingLostError,
 } from '@api/collections/post-groups/services/post-group-release-binding.util';
@@ -329,6 +330,7 @@ export class PostGroupsService {
         'Schedule the thread root. Replies cannot be scheduled as their own release.',
       );
     }
+    await ensureInstagramPlacement(this.prisma, organizationId, post);
     if (post.groupId) {
       const existing = await this.prisma.postGroup.findFirst({
         where: scopedWhere(organizationId, { id: post.groupId }),

@@ -151,6 +151,7 @@ async function recoveryHarness(
       { recover: async () => undefined } as never,
       { schedule: async () => undefined } as never,
       {} as never,
+      {} as never,
     );
   }
   async function submit() {

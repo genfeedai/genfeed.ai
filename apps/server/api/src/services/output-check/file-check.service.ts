@@ -1,6 +1,5 @@
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
-import type { VideoQaInspectionParams } from '@api/services/files-microservice/client/video-qa-inspection.types';
 import { buildGenerationJudgeVerdict } from '@api/services/generation-judge/generation-judge-verdict.util';
 import { MediaVendorCostLedgerService } from '@api/services/media-vendor-cost/media-vendor-cost-ledger.service';
 import {
@@ -8,9 +7,15 @@ import {
   buildFinishedVideoVerdict,
   buildImageVerdict,
   buildVoiceVerdict,
-  isSilentReport,
+  hasAudibleSound,
   shotOverlapSeconds,
+  withSpokenWords,
 } from '@api/services/output-check/file-check.util';
+import {
+  type FileLook,
+  findEndFrameUrl,
+  lookAtFile,
+} from '@api/services/output-check/file-look.util';
 import {
   isCostAccepted,
   notStarted,
@@ -25,17 +30,11 @@ import { TRANSCRIPTION_MODEL_KEY } from '@genfeedai/contracts/constants/system-m
 import type {
   GenerationHarnessReceipt,
   IVideoMergeSettings,
-  OutputCheckPaidPart,
   OutputFileCheckReport,
+  OutputFileVerdict,
   RequestedFile,
 } from '@genfeedai/contracts/interfaces';
-import {
-  buildVideoQaReport,
-  DEFAULT_VIDEO_QA_BLACK_DURATION_SECONDS,
-  DEFAULT_VIDEO_QA_FREEZE_DURATION_SECONDS,
-  DEFAULT_VIDEO_QA_LOUDNESS_TARGET_LUFS,
-  DEFAULT_VIDEO_QA_LOUDNESS_TOLERANCE_LUFS,
-} from '@genfeedai/workflows/video-qa';
+import type { VideoQaReport } from '@genfeedai/contracts/types';
 import { LoggerService } from '@libs/logger/logger.service';
 import { readIngredientMediaUrl } from '@libs/media/media-url.util';
 import { Traced } from '@libs/tracing/traced';
@@ -61,7 +60,7 @@ const TRANSCRIPTION_EXPECTED_MICROS = 40_000;
 const TRANSCRIPTION_MAXIMUM_MICROS = 100_000;
 const TRANSCRIPTION_MAXIMUM_SECONDS = 30 * 60;
 const PAID_PART =
-  'The voice is transcribed and compared with its script. The provider reports no price per run, so this is an estimate.';
+  'The speech is transcribed and compared with its script. The provider reports no price per run, so this is an estimate.';
 
 export interface FileCheckInput {
   acceptedCostUsd?: number;
@@ -70,15 +69,16 @@ export interface FileCheckInput {
   ingredientId: string;
   organizationId: string;
   requested?: RequestedFile;
-  /** What a voice was given to say; its receipt is read when this is absent. */
+  /** What is said in a voice or a clip; the receipt is read when this is absent. */
   script?: string;
 }
 
-interface VoiceFile {
+interface SpokenFile {
   brandId: string | null;
   id: string;
   organizationId: string;
   s3Key: string | null;
+  url: string;
 }
 
 function readReceipt(value: unknown): Partial<GenerationHarnessReceipt> {
@@ -89,7 +89,7 @@ function readReceipt(value: unknown): Partial<GenerationHarnessReceipt> {
 
 /**
  * Checks one finished file because a person asked for it; nothing else may call
- * this. Looking at the file is free. Only comparing a voice with its script
+ * this. Looking at the file is free. Only comparing speech with its script
  * costs money, and that runs when the caller accepted its maximum cost. The
  * result is returned and stored nowhere, so the file and its owner see nothing.
  */
@@ -130,13 +130,27 @@ export class FileCheckService {
       };
     }
     const receipt = readReceipt(row.generationHarness);
-    if (kind === 'voice')
-      return this.checkVoice(
-        { brandId: row.brandId, id: row.id, organizationId, s3Key: row.s3Key },
-        url,
+    const file: SpokenFile = {
+      brandId: row.brandId,
+      id: row.id,
+      organizationId,
+      s3Key: row.s3Key,
+      url,
+    };
+    if (kind === 'voice') {
+      const { inspection, report } = await this.inspect({
+        isAudio: true,
+        videoUrl: url,
+      });
+      const spoken = await this.compareWords(
+        buildVoiceVerdict(report, inspection.decodeOk),
+        report,
+        file,
         input.script ?? receipt.enhancedPrompt,
         input.acceptedCostUsd,
       );
+      return { ...spoken, kind };
+    }
 
     const settings = readVideoMergeSettings(row.mergeSettings);
     const shots = await this.plannedShots(
@@ -144,7 +158,8 @@ export class FileCheckService {
       input.clipIds,
       settings,
     );
-    const endFrameUrl = await this.endFrameUrl(
+    const endFrameUrl = await findEndFrameUrl(
+      this.prisma,
       organizationId,
       receipt.requestedEndFrameId,
     );
@@ -154,7 +169,7 @@ export class FileCheckService {
       ...(shots ? { shots } : {}),
       videoUrl: url,
     });
-    const verdict = buildClipVerdict(
+    const clip = buildClipVerdict(
       buildGenerationJudgeVerdict(
         {
           ...inspection,
@@ -166,87 +181,62 @@ export class FileCheckService {
       report,
       requested,
     );
-    if (!shots && Object.keys(settings).length === 0)
-      return { ...verdict, kind, paid: null };
-    return {
-      ...buildFinishedVideoVerdict(verdict, report, {
-        isMusicAdded: Boolean(settings.music),
-        isMuted: settings.isMuteVideoAudio === true,
-        shots: inspection.shots,
-      }),
-      kind: 'finished_video',
-      paid: null,
-    };
+    const isJoined = Boolean(shots) || Object.keys(settings).length > 0;
+    const verdict = isJoined
+      ? buildFinishedVideoVerdict(clip, report, {
+          isMusicAdded: Boolean(settings.music),
+          isMuted: settings.isMuteVideoAudio === true,
+          shots: inspection.shots,
+        })
+      : clip;
+    const spoken = await this.compareWords(
+      verdict,
+      report,
+      file,
+      input.script ?? receipt.adDialogue?.script,
+      input.acceptedCostUsd,
+    );
+    return { ...spoken, kind: isJoined ? 'finished_video' : kind };
   }
 
-  private async checkVoice(
-    file: VoiceFile,
-    url: string,
+  /** Adds the paid part, or nothing when there is no speech or no script to compare. */
+  private async compareWords(
+    verdict: OutputFileVerdict,
+    report: VideoQaReport,
+    file: SpokenFile,
     script: string | undefined,
     acceptedCostUsd: number | undefined,
-  ): Promise<OutputFileCheckReport> {
-    const { inspection, report } = await this.inspect({
-      isAudio: true,
-      videoUrl: url,
-    });
+  ): Promise<Omit<OutputFileCheckReport, 'kind'>> {
     const seconds = report.durationSeconds ?? 0;
-    const canBeCompared =
-      Boolean(script?.trim()) &&
-      report.streams.some((stream) => stream.codecType === 'audio') &&
-      !isSilentReport(report) &&
-      seconds <= TRANSCRIPTION_MAXIMUM_SECONDS;
-    if (!script || !canBeCompared)
-      return {
-        ...buildVoiceVerdict(report, inspection.decodeOk, undefined),
-        kind: 'voice',
-        paid: null,
-      };
+    if (
+      !script?.trim() ||
+      !hasAudibleSound(report) ||
+      seconds > TRANSCRIPTION_MAXIMUM_SECONDS
+    )
+      return { ...verdict, paid: null };
 
     const quote = notStarted(
       PAID_PART,
       TRANSCRIPTION_EXPECTED_MICROS,
       TRANSCRIPTION_MAXIMUM_MICROS,
     );
-    const isAccepted = isCostAccepted(quote, acceptedCostUsd);
-    const transcript = isAccepted ? await this.transcribe(file, seconds) : null;
-    const paid: OutputCheckPaidPart = isAccepted
-      ? { ...quote, state: transcript === null ? 'unavailable' : 'done' }
-      : quote;
+    if (!isCostAccepted(quote, acceptedCostUsd))
+      return {
+        ...withSpokenWords(verdict, { script, transcript: null }),
+        paid: quote,
+      };
+    const transcript = await this.transcribe(file, seconds);
     return {
-      ...buildVoiceVerdict(report, inspection.decodeOk, { script, transcript }),
-      kind: 'voice',
-      paid,
+      ...withSpokenWords(verdict, { script, transcript }),
+      paid: { ...quote, state: transcript === null ? 'unavailable' : 'done' },
     };
   }
 
   private async inspect(
-    params: Pick<
-      VideoQaInspectionParams,
-      | 'endFrameUrl'
-      | 'isAudio'
-      | 'isBorderCheckEnabled'
-      | 'isStill'
-      | 'shots'
-      | 'videoUrl'
-    >,
-  ) {
+    params: Parameters<typeof lookAtFile>[1],
+  ): Promise<FileLook> {
     try {
-      const inspection = await this.files.inspectVideoQa({
-        blackDurationSeconds: DEFAULT_VIDEO_QA_BLACK_DURATION_SECONDS,
-        freezeDurationSeconds: DEFAULT_VIDEO_QA_FREEZE_DURATION_SECONDS,
-        isContactSheetEnabled: false,
-        ...params,
-      });
-      return {
-        inspection,
-        report: buildVideoQaReport({
-          contract: {
-            loudnessTargetLufs: DEFAULT_VIDEO_QA_LOUDNESS_TARGET_LUFS,
-            loudnessToleranceLufs: DEFAULT_VIDEO_QA_LOUDNESS_TOLERANCE_LUFS,
-          },
-          inspection,
-        }),
-      };
+      return await lookAtFile(this.files, params);
     } catch (error: unknown) {
       this.logger.warn('A file could not be inspected', {
         ...this.context,
@@ -256,20 +246,6 @@ export class FileCheckService {
         'The file could not be inspected. Nothing was spent.',
       );
     }
-  }
-
-  private async endFrameUrl(
-    organizationId: string,
-    endFrameId: string | undefined,
-  ): Promise<string | undefined> {
-    if (!endFrameId) return undefined;
-    const frame = await this.prisma.ingredient.findFirst({
-      where: scopedWhere(organizationId, {
-        category: IngredientCategory.IMAGE,
-        id: endFrameId,
-      }),
-    });
-    return readIngredientMediaUrl(frame);
   }
 
   private async plannedShots(
@@ -299,14 +275,18 @@ export class FileCheckService {
   }
 
   private async transcribe(
-    { brandId, id, organizationId, s3Key }: VoiceFile,
+    { brandId, id, organizationId, s3Key, url }: SpokenFile,
     seconds: number,
   ): Promise<string | null> {
     let srt: string;
     try {
-      srt = await this.whisper.generateCaptions(id, { s3Key }, organizationId);
+      srt = await this.whisper.generateCaptions(
+        id,
+        { metadata: { result: url }, s3Key },
+        organizationId,
+      );
     } catch (error: unknown) {
-      this.logger.warn('A voice could not be compared with its script', {
+      this.logger.warn('Speech could not be compared with its script', {
         ...this.context,
         error,
         ingredientId: id,
@@ -317,7 +297,7 @@ export class FileCheckService {
     try {
       await this.costLedger.record({
         brandId,
-        category: 'voice-check-transcription',
+        category: 'speech-check-transcription',
         costEvidence: 'unknown',
         ingredientId: id,
         isByok: false,
@@ -329,7 +309,7 @@ export class FileCheckService {
         vendorCostMicros: 0,
       });
     } catch (error: unknown) {
-      this.logger.warn('The cost of a voice check was not recorded', {
+      this.logger.warn('The cost of a speech check was not recorded', {
         ...this.context,
         error,
         ingredientId: id,

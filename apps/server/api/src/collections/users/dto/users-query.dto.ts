@@ -2,7 +2,12 @@ import { BaseQueryDto } from '@api/helpers/dto/base-query.dto';
 import { ApiProperty } from '@nestjs/swagger';
 import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 
-const USER_STANDINGS = ['active', 'churned', 'banned'] as const;
+const USER_STANDINGS = [
+  'active',
+  'churned',
+  'banned',
+  'deletionRequested',
+] as const;
 export type UserStanding = (typeof USER_STANDINGS)[number];
 
 /**

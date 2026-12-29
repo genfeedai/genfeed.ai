@@ -37,7 +37,12 @@ import UserStandingBadge from './user-standing-badge';
 
 const USER_SORT_KEYS = ['name', 'email', 'createdAt', 'lastActiveAt'];
 const ALL_STANDINGS = 'all';
-const STANDING_FILTERS = ['active', 'churned', 'banned'] as const;
+const STANDING_FILTERS = [
+  'active',
+  'churned',
+  'banned',
+  'deletionRequested',
+] as const;
 type StandingFilter = (typeof STANDING_FILTERS)[number];
 
 function readStandingFilter(value: string | null): StandingFilter | undefined {

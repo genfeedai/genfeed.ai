@@ -14,3 +14,6 @@ export function videoRetentionDays(isSubscriber: boolean): number {
     ? VIDEO_RETENTION_DAYS.SUBSCRIBER
     : VIDEO_RETENTION_DAYS.PAYG;
 }
+
+/** Days an asset stays in the Library's Trash before its file is removed. */
+export const TRASH_RETENTION_DAYS = 30;

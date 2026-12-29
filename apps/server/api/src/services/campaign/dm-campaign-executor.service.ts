@@ -26,6 +26,12 @@ import {
   CAMPAIGN_DM_BATCH_WORKFLOW_ID,
 } from '@api/services/campaign/campaign-dm-workflow-definition';
 import { resolveCampaignScope } from '@api/services/campaign/campaign-scope.util';
+import {
+  failCampaignTarget,
+  failTargetOnError,
+  findSendableTargets,
+  skipCampaignTarget,
+} from '@api/services/campaign/campaign-target-progress.util';
 import { isCampaignOutreachPairExecutable } from '@api/services/campaign/outreach-capability.util';
 import { toReplyBotCredentialData } from '@api/services/campaign/reply-bot-credential.util';
 import { BotActionExecutorService } from '@api/services/reply-bot/bot-action-executor.service';
@@ -79,6 +85,13 @@ export class DmCampaignExecutorService implements OnModuleInit {
     private readonly systemWorkflowRunner: SystemWorkflowRunnerService,
   ) {}
 
+  private get services() {
+    return {
+      campaigns: this.campaignsService,
+      targets: this.campaignTargetsService,
+    };
+  }
+
   onModuleInit(): void {
     this.systemWorkflowRunner.registerWorkflow(
       buildCampaignDmWorkflowDefinition(),
@@ -94,11 +107,25 @@ export class DmCampaignExecutorService implements OnModuleInit {
       [CAMPAIGN_DM_ACTION_IDS.CLAIM, this.claimTargetAction.bind(this)],
       [
         CAMPAIGN_DM_ACTION_IDS.RESOLVE_CONTEXT,
-        this.resolveContextAction.bind(this),
+        failTargetOnError(
+          this.loggerService,
+          this.resolveContextAction.bind(this),
+        ),
       ],
-      [CAMPAIGN_DM_ACTION_IDS.GENERATE, this.generateDmAction.bind(this)],
-      [CAMPAIGN_DM_ACTION_IDS.RESERVE, this.reserveDmAction.bind(this)],
-      [CAMPAIGN_DM_ACTION_IDS.SEND, this.sendDmAction.bind(this)],
+      [
+        CAMPAIGN_DM_ACTION_IDS.GENERATE,
+        failTargetOnError(this.loggerService, this.generateDmAction.bind(this)),
+      ],
+      [
+        CAMPAIGN_DM_ACTION_IDS.RESERVE,
+        failTargetOnError(this.loggerService, this.reserveDmAction.bind(this)),
+      ],
+      [
+        CAMPAIGN_DM_ACTION_IDS.SEND,
+        failTargetOnError(this.loggerService, this.sendDmAction.bind(this), {
+          isSending: true,
+        }),
+      ],
       [CAMPAIGN_DM_ACTION_IDS.FINALIZE, this.finalizeDmAction.bind(this)],
     ] as const;
     registerRunOrganizationActions(this.systemWorkflowRunner, actions);
@@ -216,11 +243,7 @@ export class DmCampaignExecutorService implements OnModuleInit {
       typeof request.limit === 'number'
         ? Math.max(1, Math.min(100, Math.floor(request.limit)))
         : 10;
-    const targets = await this.campaignTargetsService.getPendingTargets(
-      campaignId,
-      organizationId,
-      limit,
-    );
+    const targets = await findSendableTargets(this.services, campaign, limit);
     return {
       interItemDelayMs:
         Math.max(0, campaign.rateLimits?.delayBetweenRepliesSeconds ?? 0) *
@@ -246,7 +269,11 @@ export class DmCampaignExecutorService implements OnModuleInit {
       return { ...state, outcome: { error: refusal.message, success: false } };
     }
     if (campaign.status !== CampaignStatus.ACTIVE) {
-      await this.skipTarget(state, CampaignSkipReason.CAMPAIGN_PAUSED);
+      await skipCampaignTarget(
+        this.services,
+        state,
+        CampaignSkipReason.CAMPAIGN_PAUSED,
+      );
       return {
         ...state,
         outcome: {
@@ -261,7 +288,7 @@ export class DmCampaignExecutorService implements OnModuleInit {
         state.organizationId,
       ))
     ) {
-      await this.skipTarget(state, CampaignSkipReason.RATE_LIMITED);
+      // Stays pending, for when the account has a free slot again.
       return {
         ...state,
         outcome: {
@@ -330,7 +357,8 @@ export class DmCampaignExecutorService implements OnModuleInit {
         ? `User not found: @${target.recipientUsername}`
         : 'No recipient username or userId';
       if (target.recipientUsername) {
-        await this.skipTarget(
+        await skipCampaignTarget(
+          this.services,
           state,
           CampaignSkipReason.USER_NOT_FOUND,
           CampaignTargetStatus.PROCESSING,
@@ -377,10 +405,9 @@ export class DmCampaignExecutorService implements OnModuleInit {
       state.organizationId,
     );
     if (reservation.reserved) return state;
-    await this.skipTarget(
-      state,
-      CampaignSkipReason.RATE_LIMITED,
-      CampaignTargetStatus.PROCESSING,
+    await this.campaignTargetsService.releaseClaim(
+      state.targetId,
+      state.organizationId,
     );
     return {
       ...state,
@@ -427,7 +454,7 @@ export class DmCampaignExecutorService implements OnModuleInit {
     const state = this.readWorkflowState(action.input);
     if (state.outcome) {
       if (state.outcome.error && !state.outcome.skipReason) {
-        await this.failTarget(state, state.outcome.error);
+        await failCampaignTarget(this.services, state, state.outcome.error);
       }
       return state.outcome;
     }
@@ -438,7 +465,8 @@ export class DmCampaignExecutorService implements OnModuleInit {
         error.includes('cannot send messages') ||
         error.includes('Direct message');
       if (isNotAllowed) {
-        await this.skipTarget(
+        await skipCampaignTarget(
+          this.services,
           state,
           CampaignSkipReason.DM_NOT_ALLOWED,
           CampaignTargetStatus.PROCESSING,
@@ -449,18 +477,20 @@ export class DmCampaignExecutorService implements OnModuleInit {
           success: false,
         };
       }
-      await this.failTarget(state, error);
+      await failCampaignTarget(this.services, state, error);
       return { error, success: false };
     }
-    await this.campaignTargetsService.markAsSent(
+    const marked = await this.campaignTargetsService.markAsSent(
       state.targetId,
       state.organizationId,
       { dmText: this.requiredString(state.dmText, 'dmText') },
     );
-    await this.campaignsService.incrementDmCounter(
-      state.campaignId,
-      state.organizationId,
-    );
+    if (marked) {
+      await this.campaignsService.incrementDmCounter(
+        state.campaignId,
+        state.organizationId,
+      );
+    }
     return { success: true };
   }
 
@@ -505,44 +535,6 @@ export class DmCampaignExecutorService implements OnModuleInit {
     return (
       Object.keys(state).length > 0 ? state : input
     ) as CampaignDmWorkflowState;
-  }
-
-  private async skipTarget(
-    state: CampaignDmWorkflowState,
-    reason: CampaignSkipReason,
-    expectedStatus?: CampaignTargetStatus,
-  ): Promise<void> {
-    await this.campaignTargetsService.markAsSkipped(
-      state.targetId,
-      state.organizationId,
-      reason,
-      expectedStatus,
-    );
-    await this.campaignsService.incrementSkippedCounter(
-      state.campaignId,
-      state.organizationId,
-    );
-  }
-
-  private async failTarget(
-    state: CampaignDmWorkflowState,
-    error: string,
-  ): Promise<void> {
-    const target = await this.campaignTargetsService.findById(
-      state.targetId,
-      state.organizationId,
-      state.campaignId,
-    );
-    await this.campaignTargetsService.markAsFailed(
-      state.targetId,
-      state.organizationId,
-      error,
-      (target?.retryCount || 0) + 1,
-    );
-    await this.campaignsService.incrementFailedCounter(
-      state.campaignId,
-      state.organizationId,
-    );
   }
 
   private readRecord(value: unknown): Record<string, unknown> {

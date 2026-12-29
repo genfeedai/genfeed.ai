@@ -150,6 +150,66 @@ describe('FileCheckService', () => {
     expect(report).toMatchObject({ isBroken: true, paid: { state: 'done' } });
   });
 
+  describe('a clip that speaks a script', () => {
+    const row = {
+      generationHarness: {
+        // As stored on a video that was waiting for the check that ran by itself.
+        adDialogue: { script: 'Try this serum today.', status: 'pending' },
+      },
+    };
+
+    it('gives the price of comparing the speech and does not transcribe it', async () => {
+      const { check, generateCaptions } = build({ category: 'VIDEO', row });
+      expect(await check()).toMatchObject({
+        kind: 'clip',
+        paid: { maximumCostUsd: 0.1, state: 'not_started' },
+        state: 'unavailable',
+      });
+      expect(await check({ acceptedCostUsd: 0.09 })).toMatchObject({
+        paid: { state: 'not_started' },
+      });
+      expect(generateCaptions).not.toHaveBeenCalled();
+    });
+
+    it('names the words that differ when the price is accepted', async () => {
+      const { check, update } = build({
+        category: 'VIDEO',
+        row,
+        transcript: 'Try this cream today please',
+      });
+      const report = await check({ acceptedCostUsd: 0.1 });
+      expect(failed(report)).toEqual(['words']);
+      expect(report.checks.at(-1)?.message).toBe(
+        'The speech differs from its script of 4 words. Changed: serum to cream. Added: please.',
+      );
+      expect(report.paid?.state).toBe('done');
+      expect(update).not.toHaveBeenCalled();
+    });
+
+    it('says the speech was not compared when the provider is down', async () => {
+      const { check } = build({
+        category: 'VIDEO',
+        row,
+        transcript: new Error('provider down'),
+      });
+      expect(await check({ acceptedCostUsd: 0.1 })).toMatchObject({
+        isBroken: false,
+        paid: { state: 'unavailable' },
+        state: 'unavailable',
+      });
+    });
+
+    it('has nothing to pay for in a clip without sound', async () => {
+      const { check, generateCaptions } = build({
+        category: 'VIDEO',
+        row,
+        streams: [picture],
+      });
+      expect((await check({ acceptedCostUsd: 1 })).paid).toBeNull();
+      expect(generateCaptions).not.toHaveBeenCalled();
+    });
+  });
+
   it('has no paid part for a voice without a script', async () => {
     const { check } = build({ category: 'VOICE', streams: [sound] });
     expect(await check({ acceptedCostUsd: 1 })).toMatchObject({

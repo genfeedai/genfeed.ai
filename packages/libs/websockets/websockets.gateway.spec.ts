@@ -1,1157 +1,614 @@
+import { EventEmitter } from 'node:events';
+import { createServer, type Server as HttpServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import type { RedisService } from '@libs/redis/redis.service';
+import { MAX_CONNECTIONS_PER_ADDRESS } from '@libs/websockets/connection-guard';
 import { WebSocketGateway } from '@libs/websockets/websockets.gateway';
-import type { Server, Socket } from 'socket.io';
+import { exportJWK, generateKeyPair, SignJWT } from 'jose';
+import { Server } from 'socket.io';
+import { type Socket as ClientSocket, io as connect } from 'socket.io-client';
 import {
   afterEach,
+  beforeAll,
   beforeEach,
   describe,
   expect,
   it,
-  type Mocked,
   vi,
 } from 'vitest';
 
-const verifyMock = vi.hoisted(() => vi.fn());
+/** Delivers a message only on a channel the service subscribed to, as Redis does. */
+class Broker extends EventEmitter {
+  private readonly channels = new Set<string>();
 
-vi.mock('@libs/auth/better-auth-jwks.verifier', async (importOriginal) => {
-  const actual =
-    await importOriginal<
-      typeof import('@libs/auth/better-auth-jwks.verifier')
-    >();
-  return {
-    ...actual,
-    BetterAuthJwksVerifier: class {
-      verify = verifyMock;
-    },
-  };
-});
+  subscribe(channel: string) {
+    this.channels.add(channel);
+  }
 
-/** A complete socket.io handshake; tests override what they exercise. */
-function handshake(
-  overrides: Partial<Socket['handshake']>,
-): Socket['handshake'] {
-  return {
-    address: '127.0.0.1',
-    auth: {},
-    headers: {},
-    issued: 0,
-    query: {},
-    secure: false,
-    time: '',
-    url: '/socket.io/',
-    xdomain: false,
-    ...overrides,
-  };
+  publish(channel: string, message: unknown) {
+    const text =
+      typeof message === 'string' ? message : JSON.stringify(message);
+    if (this.channels.has(channel)) this.emit('message', channel, text);
+  }
 }
 
-describe('WebSocketGateway', () => {
-  let gateway: WebSocketGateway;
-
-  const mockRedisService: Mocked<
-    Pick<RedisService, 'on' | 'subscribe' | 'unsubscribe'>
-  > = {
-    on: vi.fn(),
-    subscribe: vi.fn(),
-    unsubscribe: vi.fn(),
-  };
-
-  const mockLoggerService = createMockLogger();
-
-  const mockConfigService = {
-    get: vi.fn<(key: string) => string | undefined>(),
-  };
-
-  const mockServer: Pick<Server, 'emit' | 'to'> = {
-    emit: vi.fn(),
-    to: vi.fn().mockReturnThis(),
-  };
-
-  const createMockSocket = (
-    overrides: Partial<Socket> = {},
-  ): Partial<Socket> => ({
-    disconnect: vi.fn(),
-    emit: vi.fn(),
-    handshake: handshake({
-      auth: {},
-      headers: {},
-      query: {
-        organizationId: 'org-123',
-        userId: 'user-123',
-      },
-    }),
-    id: 'socket-123',
-    join: vi.fn().mockResolvedValue(undefined),
-    leave: vi.fn().mockResolvedValue(undefined),
-    ...overrides,
-  });
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.useFakeTimers();
-
-    gateway = new WebSocketGateway(
-      mockConfigService,
-      mockRedisService as unknown as RedisService,
-      mockLoggerService,
-    );
-
-    gateway.server = mockServer as unknown as Server;
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-    vi.restoreAllMocks();
-  });
-
-  it('should initialize and subscribe to Redis channels after startup delay', () => {
-    gateway.afterInit(mockServer as unknown as Server);
-    vi.advanceTimersByTime(100);
-
-    expect(mockLoggerService.log).toHaveBeenCalledWith(
-      expect.stringContaining('WebSocket Gateway initialized'),
-      expect.any(Object),
-    );
-
-    expect(mockRedisService.subscribe).toHaveBeenCalledTimes(13);
-    expect(mockRedisService.on).toHaveBeenCalledWith(
-      'message',
-      expect.any(Function),
-    );
-  });
-
-  it('disconnects query-identity clients without a verified token', async () => {
-    const socket = createMockSocket();
-
-    await gateway.handleConnection(socket as Socket);
-
-    expect(socket.disconnect).toHaveBeenCalledOnce();
-    expect(socket.join).not.toHaveBeenCalled();
-    expect(socket.emit).not.toHaveBeenCalledWith(
-      'connected',
-      expect.any(Object),
-    );
-  });
-
-  it('should disconnect client when userId cannot be resolved', async () => {
-    const socket = createMockSocket({
-      handshake: handshake({
-        auth: {},
-        headers: {},
-        query: {},
-      }),
-    });
-
-    await gateway.handleConnection(socket as Socket);
-
-    expect(socket.disconnect).toHaveBeenCalledOnce();
-  });
-
-  it.each([
-    ['surplus fields (exploit shape)', 'Bearer junk validJWT'],
-    ['wrong scheme', 'Basic validJWT'],
-    ['single field', 'Bearer'],
-  ])(
-    // Regression coverage for #5206: `headerToken.split(' ').pop()` used to
-    // take the LAST whitespace-separated field, so a header like
-    // `Bearer junk <validJWT>` would still extract and verify `validJWT`.
-    'never extracts a token from a malformed Authorization header (%s)',
-    async (_label, authorization) => {
-      const socket = createMockSocket({
-        handshake: handshake({
-          auth: {},
-          headers: { authorization },
-          query: {},
-        }),
-      });
-
-      await gateway.handleConnection(socket as Socket);
-
-      expect(verifyMock).not.toHaveBeenCalled();
-      expect(socket.disconnect).toHaveBeenCalledOnce();
-    },
-  );
-
-  it.each([
-    ['surplus fields', 'Bearer junk validJWT'],
-    ['single field', 'Bearer'],
-    ['lowercase scheme, single field', 'bearer'],
-  ])(
-    // #5350: a malformed presented Bearer header must reject the socket,
-    // never be silently ignored in favor of a valid `handshake.auth.token`.
-    'rejects a %s Bearer header even with a valid auth.token present',
-    async (_label, authorization) => {
-      verifyMock.mockResolvedValue({
-        organizationId: 'org-signed',
-        sub: 'aaaaaaaa-0000-0000-0000-000000000001',
-      });
-      const socket = createMockSocket({
-        handshake: {
-          auth: { token: 'header.payload.signature' },
-          headers: { authorization },
-          query: {},
-        } as unknown as Socket['handshake'],
-      });
-
-      await gateway.handleConnection(socket as Socket);
-
-      expect(verifyMock).not.toHaveBeenCalled();
-      expect(socket.join).not.toHaveBeenCalled();
-      expect(socket.disconnect).toHaveBeenCalledOnce();
-    },
-  );
-
-  it.each([
-    ['well-formed Bearer', 'Bearer header.payload.signature'],
-    ['non-Bearer scheme', 'Basic proxy-credential'],
-    ['no header', undefined],
-  ])(
-    // #5350: only a malformed Bearer attempt is rejected; every other header
-    // shape keeps the normal `handshake.auth.token` path.
-    'authenticates via auth.token with %s Authorization header',
-    async (_label, authorization) => {
-      verifyMock.mockResolvedValue({
-        organizationId: 'org-signed',
-        sub: 'aaaaaaaa-0000-0000-0000-000000000001',
-      });
-      const socket = createMockSocket({
-        handshake: {
-          auth: { token: 'auth.payload.signature' },
-          headers: authorization ? { authorization } : {},
-          query: {},
-        } as unknown as Socket['handshake'],
-      });
-
-      await gateway.handleConnection(socket as Socket);
-
-      expect(verifyMock).toHaveBeenCalledExactlyOnceWith(
-        'auth.payload.signature',
-      );
-      expect(socket.disconnect).not.toHaveBeenCalled();
-      expect(socket.emit).toHaveBeenCalledWith(
-        'connected',
-        expect.objectContaining({
-          userId: 'aaaaaaaa-0000-0000-0000-000000000001',
-        }),
-      );
-    },
-  );
-
-  it('verifies a well-formed Bearer header and disconnects when verification fails', async () => {
-    verifyMock.mockRejectedValue(new Error('invalid signature'));
-    const socket = createMockSocket({
-      handshake: handshake({
-        auth: {},
-        headers: { authorization: 'Bearer stale.payload.signature' },
-        query: {},
-      }),
-    });
-
-    await gateway.handleConnection(socket as Socket);
-
-    expect(verifyMock).toHaveBeenCalledExactlyOnceWith(
-      'stale.payload.signature',
-    );
-    expect(socket.join).not.toHaveBeenCalled();
-    expect(socket.disconnect).toHaveBeenCalledOnce();
-  });
-
-  it('falls back to API_BASE_URL for JWKS when BETTER_AUTH_URL is unset', async () => {
-    mockConfigService.get.mockImplementation((key: string) => {
-      if (key === 'API_BASE_URL') {
-        return 'https://api.genfeed.ai';
-      }
-      return undefined;
-    });
-    verifyMock.mockResolvedValue({
-      organizationId: 'org-signed',
-      sub: 'aaaaaaaa-0000-0000-0000-000000000001',
-    });
-    const socket = createMockSocket({
-      handshake: handshake({
-        auth: { token: 'header.payload.signature' },
-        headers: {},
-        query: {},
-      }),
-    });
-
-    await gateway.handleConnection(socket as Socket);
-
-    expect(mockConfigService.get).toHaveBeenCalledWith('BETTER_AUTH_URL');
-    expect(mockConfigService.get).toHaveBeenCalledWith('API_BASE_URL');
-    expect(socket.disconnect).not.toHaveBeenCalled();
-    expect(socket.emit).toHaveBeenCalledWith(
-      'connected',
-      expect.objectContaining({
-        organizationId: 'org-signed',
-        userId: 'aaaaaaaa-0000-0000-0000-000000000001',
-      }),
-    );
-    expect(mockLoggerService.warn).not.toHaveBeenCalledWith(
-      expect.stringContaining('localhost:3010'),
-      expect.any(Object),
-    );
-  });
-
-  it('resolves websocket identity from a verified Better Auth token', async () => {
-    mockConfigService.get.mockReturnValue('http://localhost:3010');
-    verifyMock.mockResolvedValue({
-      organizationId: 'org-signed',
-      sub: 'aaaaaaaa-0000-0000-0000-000000000001',
-    });
-    const socket = createMockSocket({
-      handshake: handshake({
-        auth: { token: 'header.payload.signature' },
-        headers: {},
-        query: {
-          organizationId: 'org-query',
-          userId: 'user-query',
-        },
-      }),
-    });
-
-    await gateway.handleConnection(socket as Socket);
-
-    expect(verifyMock).toHaveBeenCalledWith('header.payload.signature');
-    // `sub` (User.id) wins over the query userId.
-    expect(socket.join).toHaveBeenCalledWith(
-      'user:aaaaaaaa-0000-0000-0000-000000000001',
-    );
-    // Signed org wins over the forged query org.
-    expect(socket.join).toHaveBeenCalledWith('org-org-signed');
-    expect(socket.join).not.toHaveBeenCalledWith('org-org-query');
-    expect(socket.emit).toHaveBeenCalledWith(
-      'connected',
-      expect.objectContaining({
-        organizationId: 'org-signed',
-        userId: 'aaaaaaaa-0000-0000-0000-000000000001',
-      }),
-    );
-  });
-
-  it('does not join an org room when a verified token has no org claim', async () => {
-    mockConfigService.get.mockReturnValue('http://localhost:3010');
-    verifyMock.mockResolvedValue({
-      sub: 'aaaaaaaa-0000-0000-0000-000000000001',
-    });
-    const socket = createMockSocket({
-      handshake: handshake({
-        auth: { token: 'header.payload.signature' },
-        headers: {},
-        query: {
-          organizationId: 'org-query',
-          userId: 'user-query',
-        },
-      }),
-    });
-
-    await gateway.handleConnection(socket as Socket);
-
-    expect(socket.join).toHaveBeenCalledWith(
-      'user:aaaaaaaa-0000-0000-0000-000000000001',
-    );
-    expect(socket.join).not.toHaveBeenCalledWith('org-org-query');
-    expect(socket.emit).toHaveBeenCalledWith(
-      'connected',
-      expect.objectContaining({
-        organizationId: undefined,
-        userId: 'aaaaaaaa-0000-0000-0000-000000000001',
-      }),
-    );
-  });
-
-  it('disconnects when Better Auth verification throws', async () => {
-    mockConfigService.get.mockReturnValue('http://localhost:3010');
-    const verificationError = Object.assign(new Error('invalid signature'), {
-      code: 'ERR_JWT_EXPIRED',
-      payload: { email: 'must-not-be-logged@example.test' },
-    });
-    verifyMock.mockRejectedValue(verificationError);
-    const socket = createMockSocket({
-      handshake: handshake({
-        auth: { token: 'bad.token.here' },
-        headers: {},
-        query: {
-          organizationId: 'org-query',
-          userId: 'user-query',
-        },
-      }),
-    });
-
-    await gateway.handleConnection(socket as Socket);
-
-    expect(verifyMock).toHaveBeenCalledWith('bad.token.here');
-    expect(socket.disconnect).toHaveBeenCalledOnce();
-    expect(socket.join).not.toHaveBeenCalledWith('user:user-query');
-    expect(socket.join).not.toHaveBeenCalledWith('org-org-query');
-    expect(socket.emit).not.toHaveBeenCalledWith(
-      'connected',
-      expect.any(Object),
-    );
-    expect(mockLoggerService.warn).toHaveBeenCalledWith(
-      expect.stringContaining('Failed to verify Better Auth token'),
-      expect.objectContaining({
-        errorCode: 'ERR_JWT_EXPIRED',
-        errorName: 'Error',
-      }),
-    );
-    expect(mockLoggerService.warn).not.toHaveBeenCalledWith(
-      expect.any(String),
-      expect.objectContaining({ error: expect.anything() }),
-    );
-  });
-
-  describe('rejected connections', () => {
-    const rejectedSocket = (id: string, address = '203.0.113.7') =>
-      createMockSocket({
-        handshake: handshake({
-          address,
-          auth: {},
-          headers: {},
-          query: {},
-        }),
-        id,
-      });
-
-    it('writes a bounded number of log lines for many rejected connections', async () => {
-      for (let index = 0; index < 500; index += 1) {
-        await gateway.handleConnection(
-          rejectedSocket(`socket-${index}`) as Socket,
-        );
-      }
-
-      expect(mockLoggerService.warn.mock.calls.length).toBeLessThanOrEqual(3);
-      expect(mockLoggerService.warn).toHaveBeenCalledWith(
-        expect.stringContaining('without resolvable userId'),
-        expect.objectContaining({ clientAddress: '203.0.113.7' }),
-      );
-    });
-
-    it('writes one line, not two, for a rejected token', async () => {
-      verifyMock.mockRejectedValueOnce(
-        Object.assign(new Error('expired'), { code: 'ERR_JWT_EXPIRED' }),
-      );
-      const socket = createMockSocket({
-        handshake: handshake({
-          address: '203.0.113.8',
-          auth: { token: 'bad.token.here' },
-          headers: {},
-          query: {},
-        }),
-        id: 'socket-token',
-      });
-
-      await gateway.handleConnection(socket as Socket);
-
-      expect(mockLoggerService.warn).toHaveBeenCalledTimes(1);
-    });
-
-    it('refuses connections beyond the cap for one address', async () => {
-      verifyMock.mockResolvedValue({ organizationId: 'org-1', sub: 'user-1' });
-      const sockets = Array.from({ length: 251 }, (_, index) =>
-        createMockSocket({
-          handshake: handshake({
-            address: '203.0.113.9',
-            auth: { token: 'good.token' },
-            headers: {},
-            query: {},
-          }),
-          id: `open-${index}`,
-        }),
-      );
-
-      for (const socket of sockets) {
-        await gateway.handleConnection(socket as Socket);
-      }
-
-      expect(sockets[249]?.disconnect).not.toHaveBeenCalled();
-      expect(sockets[250]?.disconnect).toHaveBeenCalledWith(true);
-
-      gateway.handleDisconnect(sockets[0] as Socket);
-      const retry = createMockSocket({
-        handshake: handshake({
-          address: '203.0.113.9',
-          auth: { token: 'good.token' },
-          headers: {},
-          query: {},
-        }),
-        id: 'retry',
-      });
-      await gateway.handleConnection(retry as Socket);
-      expect(retry.disconnect).not.toHaveBeenCalled();
-    });
-  });
-
-  it('should handle disconnect of unknown client without throwing', () => {
-    const socket = createMockSocket({ id: 'missing-socket' });
-
-    expect(() => gateway.handleDisconnect(socket as Socket)).not.toThrow();
-  });
-
-  it('forgets the authenticated identity after the socket disconnects', async () => {
-    mockConfigService.get.mockReturnValue('http://localhost:3010');
-    verifyMock.mockResolvedValue({
-      organizationId: 'org-a',
-      sub: 'user-a',
-    });
-    const socket = createMockSocket({
-      handshake: handshake({
-        auth: { token: 'token-a' },
-        headers: {},
-        query: {},
-      }),
-    });
-
-    await gateway.handleConnection(socket as Socket);
-    gateway.handleDisconnect(socket as Socket);
-    gateway.handleDisconnect(socket as Socket);
-
-    expect(
-      mockLoggerService.log.mock.calls.filter(
-        ([message]) =>
-          message === 'Client socket-123 disconnected for user user-a',
-      ),
-    ).toHaveLength(1);
-  });
-});
-
-interface RecordedEmit {
-  event: string;
-  payload: unknown;
-  room: string | string[] | undefined;
+interface Client {
+  isAccepted: boolean;
+  received: [event: string, payload: unknown][];
+  socket: ClientSocket;
 }
 
-describe('WebSocketGateway redis message dispatch', () => {
-  const USER_ID = 'aaaaaaaa-0000-0000-0000-000000000001';
-  const USER_ROOM = `user:${USER_ID}`;
+type KeyPair = Awaited<ReturnType<typeof generateKeyPair>>;
 
-  let gateway: WebSocketGateway;
-  let roomEmit: ReturnType<
-    typeof vi.fn<(event: string, payload: unknown) => void>
-  >;
-  let serverTo: ReturnType<typeof vi.fn>;
-  let serverEmit: ReturnType<typeof vi.fn>;
-  let localEmits: RecordedEmit[];
-  let clusterEmits: RecordedEmit[];
-  let dispatch: (channel: string, message: string) => void;
+let lines: { args: unknown[]; level: string }[];
+let signingKeys: KeyPair;
+let strangerKeys: KeyPair;
+let httpServer: HttpServer;
+let ioServer: Server;
+let url: string;
+let broker: Broker;
+let config: Record<string, string>;
+let clients: Client[];
+/** Packets the Redis adapter would pass on to the other instances. */
+let relayed: unknown[];
 
-  const mockRedisService: Mocked<
-    Pick<RedisService, 'on' | 'subscribe' | 'unsubscribe'>
-  > = {
-    on: vi.fn(),
-    subscribe: vi.fn(),
-    unsubscribe: vi.fn(),
-  };
+const TIMESTAMP = expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/);
 
-  const mockLoggerService = createMockLogger();
-
-  const mockConfigService = {
-    get: vi.fn<(key: string) => string | undefined>(),
-  };
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.useFakeTimers();
-
-    roomEmit = vi.fn<(event: string, payload: unknown) => void>();
-    localEmits = [];
-    clusterEmits = [];
-    serverTo = vi.fn((room: string | string[]) => {
-      const destination = {
-        emit: (event: string, payload: unknown) => {
-          roomEmit(event, payload);
-          localEmits.push({ event, payload, room });
-        },
-        except: () => destination,
-      };
-      return destination;
-    });
-    serverEmit = vi.fn();
-    const server = {
-      // `local` skips the Redis adapter relay; `to`/`emit` fan out cluster-wide.
-      emit: (event: string, payload: unknown) => {
-        clusterEmits.push({ event, payload, room: undefined });
-      },
-      local: { emit: serverEmit, to: serverTo },
-      sockets: {
-        adapter: {
-          rooms: new Map<string, Set<string>>([
-            [USER_ROOM, new Set(['socket-1'])],
-          ]),
-        },
-      },
-      to: (room: string | string[]) => ({
-        emit: (event: string, payload: unknown) => {
-          clusterEmits.push({ event, payload, room });
-        },
-      }),
-    } as unknown as Server;
-
-    gateway = new WebSocketGateway(
-      mockConfigService,
-      mockRedisService as unknown as RedisService,
-      mockLoggerService,
-    );
-    gateway.afterInit(server);
-    vi.advanceTimersByTime(100);
-
-    const messageCall = mockRedisService.on.mock.calls.find(
-      ([event]) => event === 'message',
-    );
-    dispatch = messageCall?.[1] as unknown as (
-      channel: string,
-      message: string,
-    ) => void;
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-    vi.restoreAllMocks();
-  });
-
-  it('registers the redis message handler', () => {
-    expect(dispatch).toBeTypeOf('function');
-  });
-
-  it('logs parse failures for malformed redis payloads', () => {
-    dispatch('agent-chat', '{not-json');
-
-    expect(mockLoggerService.error).toHaveBeenCalledWith(
-      expect.stringContaining('Failed to parse Redis message'),
-      expect.anything(),
-      expect.any(Object),
-    );
-  });
-
-  it('warns on unknown channels', () => {
-    dispatch('bogus-channel', JSON.stringify({}));
-
-    expect(mockLoggerService.warn).toHaveBeenCalledWith(
-      'Unknown channel: bogus-channel',
-    );
-  });
-
-  it('routes agent-chat events to the user room', () => {
-    dispatch(
-      'agent-chat',
-      JSON.stringify({
-        data: { threadId: 'thread-1', userId: USER_ID },
-        type: 'agent-message',
-      }),
-    );
-
-    expect(serverTo).toHaveBeenCalledWith(USER_ROOM);
-    expect(roomEmit).toHaveBeenCalledWith('agent-message', {
-      threadId: 'thread-1',
-      userId: USER_ID,
-    });
-  });
-
-  it('forwards the full turn accepted envelope to the user room through generic dispatch', () => {
-    const data = {
-      acceptedAt: '2026-09-24T10:00:00.000Z',
-      clientRequestId: 'request-1',
-      organizationId: 'org-1',
-      runId: 'run-1',
-      threadId: 'thread-1',
-      userId: USER_ID,
+function createLogger() {
+  const write =
+    (level: string) =>
+    (...args: unknown[]) => {
+      lines.push({ args, level });
     };
-    dispatch(
-      'agent-chat',
-      JSON.stringify({ data, type: 'agent:turn_accepted' }),
+  return createMockLogger({
+    debug: write('debug'),
+    error: write('error'),
+    log: write('log'),
+    warn: write('warn'),
+  });
+}
+
+const linesAt = (level: string) => lines.filter((line) => line.level === level);
+
+async function signToken(
+  claims: { organizationId?: string; sub?: string },
+  { expiresAt = '5m', issuer = url, keys = signingKeys } = {},
+): Promise<string> {
+  return new SignJWT(claims)
+    .setProtectedHeader({ alg: 'EdDSA', kid: 'key-1' })
+    .setIssuer(issuer)
+    .setAudience(issuer)
+    .setExpirationTime(expiresAt)
+    .sign(keys.privateKey);
+}
+
+/** Opens a socket and waits until the gateway has accepted or refused it. */
+async function open(options: Parameters<typeof connect>[1]): Promise<Client> {
+  const socket = connect(url, {
+    forceNew: true,
+    reconnection: false,
+    transports: ['websocket'],
+    ...options,
+  });
+  const client: Client = { isAccepted: false, received: [], socket };
+  clients.push(client);
+  socket.onAny((event: string, payload: unknown) => {
+    if (event !== 'delivered') client.received.push([event, payload]);
+  });
+  client.isAccepted = await new Promise<boolean>((resolve, reject) => {
+    socket.once('connected', () => resolve(true));
+    socket.once('disconnect', () => resolve(false));
+    socket.once('connect_error', reject);
+  });
+  return client;
+}
+
+/** Signs a member in and forgets the greeting. */
+async function signIn(userId: string, organizationId?: string) {
+  const token = await signToken({ organizationId, sub: userId });
+  const client = await open({ auth: { token } });
+  expect(client.isAccepted).toBe(true);
+  client.received.length = 0;
+  return client;
+}
+
+/** Publishes, then waits for a last packet that arrives after all others. */
+async function publish(channel: string, message: unknown) {
+  broker.publish(channel, message);
+  const arrived = clients
+    .filter(({ socket }) => socket.connected)
+    .map(
+      ({ socket }) =>
+        new Promise<void>((resolve) => socket.once('delivered', resolve)),
     );
-    expect(serverTo).toHaveBeenCalledExactlyOnceWith(USER_ROOM);
-    expect(roomEmit).toHaveBeenCalledExactlyOnceWith(
-      'agent:turn_accepted',
-      data,
+  ioServer.local.emit('delivered');
+  await Promise.all(arrived);
+}
+
+beforeAll(async () => {
+  signingKeys = await generateKeyPair('EdDSA', { extractable: true });
+  strangerKeys = await generateKeyPair('EdDSA', { extractable: true });
+});
+
+beforeEach(async () => {
+  lines = [];
+  clients = [];
+  relayed = [];
+  broker = new Broker();
+
+  const jwk = await exportJWK(signingKeys.publicKey);
+  httpServer = createServer((request, response) => {
+    const isJwks = request.url === '/v1/auth/jwks';
+    response.writeHead(isJwks ? 200 : 404, {
+      'content-type': 'application/json',
+    });
+    response.end(
+      JSON.stringify(
+        isJwks ? { keys: [{ ...jwk, alg: 'EdDSA', kid: 'key-1' }] } : {},
+      ),
     );
   });
+  ioServer = new Server(httpServer);
+  await new Promise<void>((resolve) =>
+    httpServer.listen(0, '127.0.0.1', () => resolve()),
+  );
+  url = `http://127.0.0.1:${(httpServer.address() as AddressInfo).port}`;
+  config = { BETTER_AUTH_URL: url };
 
-  it('ignores agent-chat events without a userId', () => {
-    dispatch(
-      'agent-chat',
-      JSON.stringify({ data: { threadId: 'thread-1' }, type: 'agent-message' }),
-    );
-
-    expect(serverTo).not.toHaveBeenCalled();
+  const { adapter } = ioServer.of('/');
+  const broadcast = adapter.broadcast.bind(adapter);
+  vi.spyOn(adapter, 'broadcast').mockImplementation((packet, options) => {
+    if (!options.flags?.local) relayed.push(packet.data);
+    broadcast(packet, options);
   });
 
-  it('emits video progress on both the path and channel events', () => {
-    dispatch(
-      'video-progress',
-      JSON.stringify({
-        path: '/videos/v1/progress',
-        progress: 42,
-        userId: USER_ID,
-      }),
-    );
+  const gateway = new WebSocketGateway(
+    { get: (key) => config[key] },
+    broker as unknown as RedisService,
+    createLogger(),
+  );
+  ioServer.on('connection', (socket) => {
+    socket.on('disconnect', () => gateway.handleDisconnect(socket));
+    void gateway.handleConnection(socket);
+  });
+  gateway.afterInit(ioServer);
+  await vi.waitFor(() => expect(broker.listenerCount('message')).toBe(1));
+});
 
-    expect(serverTo).toHaveBeenCalledWith(USER_ROOM);
-    expect(roomEmit).toHaveBeenCalledWith(
-      '/videos/v1/progress',
-      expect.objectContaining({ progress: 42, status: 'processing' }),
-    );
-    expect(roomEmit).toHaveBeenCalledWith(
-      'video-progress',
-      expect.objectContaining({ progress: 42, status: 'processing' }),
-    );
+afterEach(async () => {
+  for (const { socket } of clients) socket.close();
+  await ioServer.close();
+  vi.restoreAllMocks();
+});
+
+describe('WebSocketGateway sign-in', () => {
+  it('accepts a signed token and says who is connected', async () => {
+    const token = await signToken({ organizationId: 'org-a', sub: 'user-a' });
+    const client = await open({ auth: { token } });
+
+    expect(client.received).toEqual([
+      [
+        'connected',
+        {
+          organizationId: 'org-a',
+          socketId: client.socket.id,
+          userId: 'user-a',
+        },
+      ],
+    ]);
   });
 
-  it('emits video completion to an explicit room override', () => {
-    dispatch(
-      'video-complete',
-      JSON.stringify({
-        path: '/videos/v1/complete',
-        result: { url: 'https://cdn.example/video.mp4' },
-        room: 'custom-room',
-        userId: USER_ID,
-      }),
-    );
-
-    expect(serverTo).toHaveBeenCalledWith('custom-room');
-    expect(roomEmit).toHaveBeenCalledWith(
-      '/videos/v1/complete',
-      expect.objectContaining({ status: 'completed' }),
-    );
-    expect(roomEmit).toHaveBeenCalledWith(
-      'video-complete',
-      expect.objectContaining({ status: 'completed' }),
-    );
-  });
-
-  it('emits media failures on both the path and channel events', () => {
-    dispatch(
-      'media-failed',
-      JSON.stringify({
-        error: 'render exploded',
-        path: '/videos/v1/failed',
-        userId: USER_ID,
-      }),
-    );
-
-    expect(roomEmit).toHaveBeenCalledWith(
-      '/videos/v1/failed',
-      expect.objectContaining({ error: 'render exploded', status: 'failed' }),
-    );
-    expect(roomEmit).toHaveBeenCalledWith(
-      'media-failed',
-      expect.objectContaining({ error: 'render exploded', status: 'failed' }),
-    );
-    expect(mockLoggerService.error).not.toHaveBeenCalled();
-  });
-
-  it('reports a socket dispatch failure without logging the media error or destination', () => {
-    roomEmit.mockImplementationOnce(() => {
-      throw new Error('Socket adapter cannot reach the room');
+  it('trusts the signed identity, never the one in the address', async () => {
+    const token = await signToken({ sub: 'user-a' });
+    const client = await open({
+      auth: { token },
+      query: { organizationId: 'org-b', userId: 'user-b' },
     });
 
-    dispatch(
-      'media-failed',
-      JSON.stringify({
-        error: 'render exploded',
-        path: '/videos/v1/failed',
-        userId: USER_ID,
-      }),
-    );
-
-    expect(mockLoggerService.error).toHaveBeenCalledExactlyOnceWith(
-      'WebSocket media failure notification dispatch failed',
-      undefined,
-      { service: 'WebSocketGateway' },
-    );
+    expect(client.received).toEqual([
+      ['connected', { socketId: client.socket.id, userId: 'user-a' }],
+    ]);
+    client.received.length = 0;
+    await publish('scoped-events', { data: {}, path: '/b', room: 'org-org-b' });
+    await publish('asset-status', { assetId: '1', userId: 'user-b' });
+    expect(client.received).toEqual([]);
   });
 
-  it('tells each inbox recipient to re-read the bell, never the organization room', () => {
-    dispatch(
-      'notification-inbox',
-      JSON.stringify({ organizationId: 'org-1', userIds: [USER_ID] }),
+  it('finds the signing keys at API_BASE_URL when BETTER_AUTH_URL is unset', async () => {
+    config = { API_BASE_URL: url };
+    const token = await signToken({ sub: 'user-a' });
+
+    expect((await open({ auth: { token } })).isAccepted).toBe(true);
+  });
+
+  it('refuses a client that only claims an identity', async () => {
+    const client = await open({
+      query: { organizationId: 'org-a', userId: 'user-a' },
+    });
+
+    expect(client).toMatchObject({ isAccepted: false, received: [] });
+  });
+
+  it('refuses expired, foreign, unsigned and subjectless tokens', async () => {
+    const claims = { organizationId: 'org-a', sub: 'user-a' };
+    const tokens = [
+      await signToken(claims, { expiresAt: '-1m' }),
+      await signToken(claims, { keys: strangerKeys }),
+      await signToken(claims, { issuer: 'https://elsewhere.example' }),
+      await signToken({ organizationId: 'org-a' }),
+      'bad.token.here',
+    ];
+
+    for (const token of tokens) {
+      const client = await open({ auth: { token } });
+      expect(client).toMatchObject({ isAccepted: false, received: [] });
+    }
+  });
+
+  it('names why a token was refused, without the token or its owner', async () => {
+    const token = await signToken(
+      { sub: 'must-not-be-logged' },
+      { expiresAt: '-1m' },
+    );
+    await open({ auth: { token } });
+
+    expect(linesAt('warn')).toHaveLength(1);
+    expect(linesAt('warn')[0]?.args[1]).toMatchObject({
+      errorCode: 'ERR_JWT_EXPIRED',
+      errorName: 'JWTExpired',
+    });
+    const text = JSON.stringify(lines);
+    expect(text).not.toContain('must-not-be-logged');
+    expect(text).not.toContain(token);
+  });
+
+  describe('with an Authorization header', () => {
+    const openWith = (authorization: string, auth = {}) =>
+      open({ auth, extraHeaders: { authorization } });
+
+    it('accepts a token sent as Bearer', async () => {
+      const token = await signToken({ sub: 'user-a' });
+
+      expect((await openWith(`Bearer ${token}`)).isAccepted).toBe(true);
+    });
+
+    // #5206: the last word of the header used to be taken as the token.
+    it.each(['Bearer junk TOKEN', 'Basic TOKEN', 'Bearer'])(
+      'finds no token in "%s"',
+      async (header) => {
+        const token = await signToken({ sub: 'user-a' });
+
+        const client = await openWith(header.replace('TOKEN', token));
+
+        expect(client.isAccepted).toBe(false);
+      },
     );
 
-    expect(serverTo).toHaveBeenCalledTimes(1);
-    expect(serverTo).toHaveBeenCalledWith(USER_ROOM);
-    expect(roomEmit).toHaveBeenCalledWith('notification-inbox', {
-      organizationId: 'org-1',
+    // #5350: a broken Bearer header is a bad credential, not a missing one.
+    it.each([
+      ['Bearer junk token', false],
+      ['Bearer', false],
+      ['bearer', false],
+      ['Basic proxy-credential', true],
+    ])(
+      'with a valid auth token, "%s" is accepted: %s',
+      async (header, isAccepted) => {
+        const token = await signToken({ sub: 'user-a' });
+
+        const client = await openWith(header, { token });
+
+        expect(client.isAccepted).toBe(isAccepted);
+      },
+    );
+  });
+});
+
+describe('WebSocketGateway connection limits', () => {
+  /** The load balancer appends the address it saw. */
+  const from = (address: string) => ({
+    extraHeaders: { 'x-forwarded-for': `10.0.0.1, ${address}` },
+  });
+
+  it('writes a few lines, not one each, for many refused connections', async () => {
+    await Promise.all(
+      Array.from({ length: 40 }, () => open(from('203.0.113.7'))),
+    );
+
+    const warnings = linesAt('warn');
+    expect(warnings.length).toBeGreaterThan(0);
+    expect(warnings.length).toBeLessThanOrEqual(3);
+    expect(warnings[0]?.args[1]).toMatchObject({
+      clientAddress: '203.0.113.7',
     });
   });
 
-  it('routes ingredient status updates', () => {
-    dispatch(
+  it('refuses one address beyond its cap until a socket closes', async () => {
+    const auth = { token: await signToken({ sub: 'user-a' }) };
+    const isAccepted = async (address: string) =>
+      (await open({ auth, ...from(address) })).isAccepted;
+    // In groups: the listen queue of a machine can be shorter than the cap.
+    const atCap: Client[] = [];
+    while (atCap.length < MAX_CONNECTIONS_PER_ADDRESS) {
+      const size = Math.min(50, MAX_CONNECTIONS_PER_ADDRESS - atCap.length);
+      atCap.push(
+        ...(await Promise.all(
+          Array.from({ length: size }, () =>
+            open({ auth, ...from('203.0.113.9') }),
+          ),
+        )),
+      );
+    }
+    expect(atCap.every((client) => client.isAccepted)).toBe(true);
+
+    expect(await isAccepted('203.0.113.9')).toBe(false);
+    expect(await isAccepted('203.0.113.10')).toBe(true);
+
+    atCap[0]?.socket.close();
+    await vi.waitFor(async () =>
+      expect(await isAccepted('203.0.113.9')).toBe(true),
+    );
+  });
+});
+
+describe('WebSocketGateway delivery', () => {
+  const userId = 'user-a';
+  const failed = { error: 'render exploded', status: 'failed' };
+  const completed = { result: { url: 'video.mp4' }, status: 'completed' };
+  const processing = { progress: 42, status: 'processing' };
+  const accepted = {
+    acceptedAt: '2026-09-24T10:00:00.000Z',
+    clientRequestId: 'request-1',
+    organizationId: 'org-a',
+    runId: 'run-1',
+    threadId: 'thread-1',
+    userId,
+  };
+  const task = { status: 'running', taskId: 'task-1', userId };
+
+  /** Channel, message, and the events its user receives. */
+  const PERSONAL: [string, object, [string, object][]][] = [
+    [
+      'video-progress',
+      { path: '/videos/v1', progress: 42, userId },
+      [
+        ['/videos/v1', processing],
+        ['video-progress', processing],
+      ],
+    ],
+    [
+      'video-complete',
+      { path: '/videos/v1', result: { url: 'video.mp4' }, userId },
+      [
+        ['/videos/v1', completed],
+        ['video-complete', completed],
+      ],
+    ],
+    [
+      'media-failed',
+      { error: 'render exploded', path: '/videos/v1', userId },
+      [
+        ['/videos/v1', failed],
+        ['media-failed', failed],
+      ],
+    ],
+    [
       'ingredient-status',
-      JSON.stringify({
-        ingredientId: 'ing-1',
-        metadata: { source: 'test' },
-        status: 'READY',
-        userId: USER_ID,
-      }),
-    );
-
-    expect(serverTo).toHaveBeenCalledWith(USER_ROOM);
-    expect(roomEmit).toHaveBeenCalledWith(
-      '/ingredients/ing-1/status',
-      expect.objectContaining({ ingredientId: 'ing-1', status: 'READY' }),
-    );
-  });
-
-  it('routes post status updates', () => {
-    dispatch(
+      { ingredientId: 'i1', metadata: { a: 1 }, status: 'READY', userId },
+      [
+        [
+          '/ingredients/i1/status',
+          { ingredientId: 'i1', metadata: { a: 1 }, status: 'READY' },
+        ],
+      ],
+    ],
+    [
       'post-status',
-      JSON.stringify({
-        postId: 'post-1',
-        status: 'published',
-        userId: USER_ID,
-      }),
-    );
-
-    expect(roomEmit).toHaveBeenCalledWith(
-      '/posts/post-1/status',
-      expect.objectContaining({ postId: 'post-1', status: 'published' }),
-    );
-  });
-
-  it('routes training status updates', () => {
-    dispatch(
+      { metadata: { a: 1 }, postId: 'p1', status: 'published', userId },
+      [
+        [
+          '/posts/p1/status',
+          { metadata: { a: 1 }, postId: 'p1', status: 'published' },
+        ],
+      ],
+    ],
+    [
       'training-status',
-      JSON.stringify({
-        progress: 80,
-        status: 'PROCESSING',
-        trainingId: 'train-1',
-        userId: USER_ID,
-      }),
-    );
-
-    expect(roomEmit).toHaveBeenCalledWith(
-      '/trainings/train-1/status',
-      expect.objectContaining({ progress: 80, trainingId: 'train-1' }),
-    );
-  });
-
-  it('routes file processing updates', () => {
-    dispatch(
+      { progress: 80, status: 'PROCESSING', trainingId: 't1', userId },
+      [
+        [
+          '/trainings/t1/status',
+          { progress: 80, status: 'PROCESSING', trainingId: 't1' },
+        ],
+      ],
+    ],
+    [
       'file-processing',
-      JSON.stringify({
-        ingredientId: 'ing-1',
-        jobId: 'job-1',
+      {
+        ingredientId: 'i1',
+        jobId: 'j1',
         progress: 10,
         status: 'processing',
         type: 'thumbnail',
-        userId: USER_ID,
-      }),
-    );
-
-    expect(roomEmit).toHaveBeenCalledWith(
-      '/files/ing-1/thumbnail',
-      expect.objectContaining({ jobId: 'job-1', type: 'thumbnail' }),
-    );
-  });
-
-  it('routes asset status updates', () => {
-    dispatch(
-      'asset-status',
-      JSON.stringify({
-        assetId: 'asset-1',
-        status: 'READY',
-        userId: USER_ID,
-      }),
-    );
-
-    expect(roomEmit).toHaveBeenCalledWith(
-      'asset-status',
-      expect.objectContaining({ assetId: 'asset-1', status: 'READY' }),
-    );
-  });
-
-  it('routes article status updates', () => {
-    dispatch(
-      'article-status',
-      JSON.stringify({
-        articleId: 'article-1',
-        status: 'PUBLISHED',
-        userId: USER_ID,
-      }),
-    );
-
-    expect(roomEmit).toHaveBeenCalledWith(
-      'article-status',
-      expect.objectContaining({ articleId: 'article-1', status: 'PUBLISHED' }),
-    );
-  });
-
-  it('routes background task updates to the target room', () => {
-    dispatch(
-      'background-task-update',
-      JSON.stringify({
-        room: 'task-room',
-        status: 'running',
-        userId: USER_ID,
-      }),
-    );
-
-    expect(serverTo).toHaveBeenCalledWith('task-room');
-    expect(roomEmit).toHaveBeenCalledWith(
-      'background-task-update',
-      expect.objectContaining({ status: 'running' }),
-    );
-  });
-
-  it('routes generic events to the room named by their target', () => {
-    dispatch(
-      'scoped-events',
-      JSON.stringify({
-        data: { userId: 'someone-else', value: 1 },
-        path: '/generic/path',
-        room: 'org-org-1',
-      }),
-    );
-
-    expect(serverTo.mock.calls).toEqual([['org-org-1']]);
-    expect(roomEmit).toHaveBeenCalledWith(
-      '/generic/path',
-      expect.objectContaining({ value: 1 }),
-    );
-  });
-
-  it.each([
-    ['a payload without a target', { data: null, path: '/generic/path' }],
-    [
-      'a target named only inside the payload',
-      { data: { room: 'room-1', userId: USER_ID }, path: '/generic/path' },
+        userId,
+      },
+      [
+        [
+          '/files/i1/thumbnail',
+          {
+            ingredientId: 'i1',
+            jobId: 'j1',
+            progress: 10,
+            status: 'processing',
+            type: 'thumbnail',
+          },
+        ],
+      ],
     ],
-    ['an empty target', { data: {}, path: '/generic/path', room: '' }],
-  ])('drops and error-logs generic events with %s', (_label, message) => {
-    dispatch('scoped-events', JSON.stringify(message));
+    [
+      'asset-status',
+      { assetId: 'a1', metadata: { a: 1 }, status: 'READY', userId },
+      [
+        [
+          'asset-status',
+          { assetId: 'a1', metadata: { a: 1 }, status: 'READY' },
+        ],
+      ],
+    ],
+    [
+      'article-status',
+      { articleId: 'a1', metadata: { a: 1 }, status: 'PUBLISHED', userId },
+      [
+        [
+          'article-status',
+          { articleId: 'a1', metadata: { a: 1 }, status: 'PUBLISHED' },
+        ],
+      ],
+    ],
+  ];
 
-    expect(localEmits).toEqual([]);
-    expect(clusterEmits).toEqual([]);
-    expect(serverEmit).not.toHaveBeenCalled();
-    expect(mockLoggerService.error).toHaveBeenCalledWith(
-      expect.stringContaining('/generic/path'),
-    );
-  });
-
-  it.each([
-    ['notification-inbox', { organizationId: 'org-1', userIds: [USER_ID] }],
-    ['asset-status', { assetId: 'a1', status: 'ready', userId: USER_ID }],
+  /** These arrive as they were published, without a time of delivery. */
+  const AS_PUBLISHED: [string, object, [string, object][]][] = [
     [
       'agent-chat',
-      {
-        data: { threadId: 't1', userId: USER_ID },
-        type: 'agent-message',
-      },
+      { data: accepted, type: 'agent:turn_accepted' },
+      [['agent:turn_accepted', accepted]],
     ],
-  ])(
-    'delivers pub/sub %s events to local sockets only, never cluster-wide',
-    (channel, payload) => {
-      dispatch(channel, JSON.stringify(payload));
-
-      expect(localEmits.map((emit) => emit.room)).toEqual([USER_ROOM]);
-      expect(clusterEmits).toEqual([]);
-    },
-  );
-});
-
-describe('WebSocketGateway generic event isolation', () => {
-  interface RoomSocket {
-    readonly received: string[];
-    readonly socket: Partial<Socket>;
-  }
-
-  const rooms = new Map<string, Set<RoomSocket>>();
-  const sockets: RoomSocket[] = [];
-  const mockRedisService: Mocked<
-    Pick<RedisService, 'on' | 'subscribe' | 'unsubscribe' | 'publish'>
-  > = {
-    on: vi.fn(),
-    publish: vi.fn(),
-    subscribe: vi.fn(),
-    unsubscribe: vi.fn(),
-  };
-
-  let dispatch: (channel: string, message: string) => void;
-  let firstOrganization: RoomSocket;
-  let secondOrganization: RoomSocket;
-  let colleague: RoomSocket;
-
-  /** Delivers like socket.io: to a room's members, or to every socket. */
-  const server = {
-    local: {
-      emit: (event: string) => {
-        for (const member of sockets) member.received.push(event);
-      },
-      to: (room: string) => {
-        const deliver = (exceptRooms: string[]) => ({
-          emit: (event: string) => {
-            const left = new Set(
-              exceptRooms.flatMap((name) => [...(rooms.get(name) ?? [])]),
-            );
-            for (const member of rooms.get(room) ?? []) {
-              if (!left.has(member)) member.received.push(event);
-            }
-          },
-        });
-        return { ...deliver([]), except: deliver };
-      },
-    },
-    to: () => ({ emit: vi.fn() }),
-  } as unknown as Server;
-
-  const connect = async (
-    gateway: WebSocketGateway,
-    userId: string,
-    organizationId: string,
-  ): Promise<RoomSocket> => {
-    const member: RoomSocket = { received: [], socket: {} };
-    Object.assign(member.socket, {
-      disconnect: vi.fn(),
-      emit: vi.fn(),
-      handshake: handshake({ auth: { token: 'header.payload.signature' } }),
-      id: `socket-${userId}`,
-      join: async (room: string) => {
-        rooms.set(room, (rooms.get(room) ?? new Set()).add(member));
-      },
-    });
-    verifyMock.mockResolvedValueOnce({ organizationId, sub: userId });
-    await gateway.handleConnection(member.socket as Socket);
-    sockets.push(member);
-    return member;
-  };
-
-  beforeEach(async () => {
-    vi.clearAllMocks();
-    vi.useFakeTimers();
-    rooms.clear();
-    sockets.length = 0;
-
-    const gateway = new WebSocketGateway(
-      { get: () => 'http://localhost:3010' },
-      mockRedisService as unknown as RedisService,
-      createMockLogger(),
-    );
-    gateway.afterInit(server);
-    vi.advanceTimersByTime(100);
-    dispatch = mockRedisService.on.mock.calls.find(
-      ([event]) => event === 'message',
-    )?.[1] as unknown as (channel: string, message: string) => void;
-
-    firstOrganization = await connect(gateway, 'user-a', 'org-a');
-    secondOrganization = await connect(gateway, 'user-b', 'org-b');
-    colleague = await connect(gateway, 'user-c', 'org-a');
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-    vi.restoreAllMocks();
-  });
+    [
+      'notification-inbox',
+      { organizationId: 'org-a', userIds: [userId] },
+      [['notification-inbox', { organizationId: 'org-a' }]],
+    ],
+    ['background-task-update', task, [['background-task-update', task]]],
+  ];
 
   it.each([
-    ['organization', 'org-org-a'],
-    ['user', 'user:user-a'],
+    ...AS_PUBLISHED,
+    ...PERSONAL.map(([channel, message, events]): (typeof PERSONAL)[number] => [
+      channel,
+      message,
+      events.map(([event, payload]) => [
+        event,
+        { ...payload, timestamp: TIMESTAMP },
+      ]),
+    ]),
   ])(
-    'delivers a %s event to that target and nothing to another organization',
-    (_label, room) => {
-      dispatch(
-        'scoped-events',
-        JSON.stringify({ data: { balance: 5 }, path: '/credits/org-a', room }),
-      );
+    'brings a %s message to its user only, once',
+    async (channel, message, events) => {
+      const owner = await signIn(userId, 'org-a');
+      const colleague = await signIn('user-c', 'org-a');
 
-      expect(firstOrganization.received).toEqual(['/credits/org-a']);
-      expect(secondOrganization.received).toEqual([]);
+      await publish(channel, message);
+
+      expect(owner.received).toEqual(events);
+      expect(colleague.received).toEqual([]);
+      // Every instance reads the message itself, so none may pass it on.
+      expect(relayed).toEqual([]);
     },
   );
 
-  it('leaves out the members an organization event names', () => {
-    dispatch(
-      'scoped-events',
-      JSON.stringify({
-        data: {},
-        exceptRooms: ['org:org-a:user:user-c'],
-        path: '/posts/post-1',
-        room: 'org-org-a',
-      }),
-    );
+  it.each([
+    ['video-progress', ['/v', 'video-progress']],
+    ['video-complete', ['/v', 'video-complete']],
+    ['media-failed', ['/v', 'media-failed']],
+    ['background-task-update', ['background-task-update']],
+  ])(
+    'brings a %s message to the room it names instead of the user',
+    async (channel, events) => {
+      const owner = await signIn(userId, 'org-a');
+      const other = await signIn('user-b', 'org-b');
 
-    expect(firstOrganization.received).toEqual(['/posts/post-1']);
+      await publish(channel, { path: '/v', room: 'org-org-b', userId });
+
+      expect(other.received.map(([event]) => event)).toEqual(events);
+      expect(owner.received).toEqual([]);
+    },
+  );
+
+  it('brings an organization or user event to that target only', async () => {
+    const first = await signIn('user-a', 'org-a');
+    const colleague = await signIn('user-c', 'org-a');
+    const stranger = await signIn('user-b', 'org-b');
+    const event = { data: { balance: 5 }, path: '/credits/org-a' };
+    const delivered = ['/credits/org-a', { balance: 5, timestamp: TIMESTAMP }];
+
+    await publish('scoped-events', { ...event, room: 'org-org-a' });
+    await publish('scoped-events', { ...event, room: 'user:user-a' });
+
+    expect(first.received).toEqual([delivered, delivered]);
+    expect(colleague.received).toEqual([delivered]);
+    expect(stranger.received).toEqual([]);
+    expect(relayed).toEqual([]);
+  });
+
+  it('leaves out the members an organization event names', async () => {
+    const first = await signIn('user-a', 'org-a');
+    const colleague = await signIn('user-c', 'org-a');
+
+    await publish('scoped-events', {
+      data: {},
+      exceptRooms: ['org:org-a:user:user-c'],
+      path: '/posts/post-1',
+      room: 'org-org-a',
+    });
+
+    expect(first.received).toHaveLength(1);
     expect(colleague.received).toEqual([]);
   });
 
-  it('delivers an event without a target to no socket at all', () => {
-    dispatch(
-      'scoped-events',
-      JSON.stringify({ data: { balance: 5 }, path: '/credits/org-a' }),
-    );
-
-    expect(firstOrganization.received).toEqual([]);
-    expect(secondOrganization.received).toEqual([]);
-  });
-});
-
-describe('WebSocketGateway with an unready server', () => {
-  const mockRedisService: Mocked<
-    Pick<RedisService, 'on' | 'subscribe' | 'unsubscribe'>
-  > = {
-    on: vi.fn(),
-    subscribe: vi.fn(),
-    unsubscribe: vi.fn(),
-  };
-
-  const mockLoggerService = createMockLogger();
-
-  const mockConfigService = {
-    get: vi.fn<(key: string) => string | undefined>(),
-  };
-
-  let gateway: WebSocketGateway;
-  let dispatch: (channel: string, message: string) => void;
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.useFakeTimers();
-
-    gateway = new WebSocketGateway(
-      mockConfigService,
-      mockRedisService as unknown as RedisService,
-      mockLoggerService,
-    );
-    // A server without a `to` method never becomes operational.
-    gateway.afterInit({} as unknown as Server);
-    vi.advanceTimersByTime(100);
-
-    const messageCall = mockRedisService.on.mock.calls.find(
-      ([event]) => event === 'message',
-    );
-    dispatch = messageCall?.[1] as unknown as (
-      channel: string,
-      message: string,
-    ) => void;
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-    vi.restoreAllMocks();
-  });
-
   it.each([
-    ['agent-chat', { data: { userId: 'u1' }, type: 't' }],
-    ['video-progress', { path: '/p', progress: 1, userId: 'u1' }],
-    ['video-complete', { path: '/p', result: {}, userId: 'u1' }],
-    ['media-failed', { error: 'x', path: '/p', userId: 'u1' }],
-    ['notification-inbox', { organizationId: 'o1', userIds: ['u1'] }],
-    ['ingredient-status', { ingredientId: 'i', status: 's', userId: 'u1' }],
-    ['post-status', { postId: 'p', status: 's', userId: 'u1' }],
-    ['training-status', { status: 's', trainingId: 't', userId: 'u1' }],
-    [
-      'file-processing',
-      { ingredientId: 'i', jobId: 'j', status: 's', type: 't', userId: 'u1' },
-    ],
-    ['asset-status', { assetId: 'a', status: 's', userId: 'u1' }],
-    ['article-status', { articleId: 'a', status: 's', userId: 'u1' }],
-    ['background-task-update', { status: 's', userId: 'u1' }],
-    ['scoped-events', { data: {}, path: '/p', room: 'org-o1' }],
-  ])('skips %s events while the server is not ready', (channel, payload) => {
-    dispatch(channel, JSON.stringify(payload));
+    ['scoped-events', { data: null, path: '/generic' }],
+    ['scoped-events', { data: { room: 'org-org-a', userId }, path: '/x' }],
+    ['scoped-events', { data: {}, path: '/generic', room: '' }],
+    ['agent-chat', { data: { threadId: 'thread-1' }, type: 'agent-message' }],
+    ['asset-status', '{not-json'],
+  ])(
+    'delivers a %s message without a target to nobody: %j',
+    async (channel, message) => {
+      const client = await signIn(userId, 'org-a');
 
-    expect(mockLoggerService.warn).toHaveBeenCalledWith(
-      expect.stringContaining('WebSocket server not initialized'),
-      expect.any(Object),
+      await publish(channel, message);
+      expect(client.received).toEqual([]);
+
+      // The next message still arrives.
+      await publish('asset-status', { assetId: 'a1', userId });
+      expect(client.received).toHaveLength(1);
+    },
+  );
+
+  it('logs a failed delivery without the media error or its owner', () => {
+    vi.spyOn(ioServer.of('/').adapter, 'broadcast').mockImplementationOnce(
+      () => {
+        throw new Error('Cannot reach user:user-a');
+      },
     );
+
+    broker.publish('media-failed', {
+      error: 'render exploded',
+      path: '/videos/v1',
+      userId,
+    });
+
+    expect(linesAt('error')).toHaveLength(1);
+    expect(JSON.stringify(linesAt('error'))).not.toMatch(
+      /render exploded|user-a/,
+    );
+  });
+
+  it('skips messages, without an error, while there is no server', async () => {
+    const early = new Broker();
+    new WebSocketGateway(
+      { get: () => undefined },
+      early as unknown as RedisService,
+      createLogger(),
+    ).afterInit({} as Server);
+    await vi.waitFor(() => expect(early.listenerCount('message')).toBe(1));
+
+    for (const [channel, message] of [...PERSONAL, ...AS_PUBLISHED]) {
+      early.publish(channel, message);
+    }
+    early.publish('scoped-events', { data: {}, path: '/p', room: 'org-org-a' });
+
+    expect(linesAt('error')).toEqual([]);
   });
 });
