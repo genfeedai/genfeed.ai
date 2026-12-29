@@ -217,6 +217,48 @@ describe('WorkflowTemplateSummaryService', () => {
     ).toEqual({ status: 'quoted', credits: 450, unpricedNodeIds: [] });
   });
 
+  it('never calls a workflow free when it lip-syncs', async () => {
+    const summary = await service.get('localize-existing-ad', 'org-1');
+
+    expect(summary?.estimate).toEqual({
+      credits: null,
+      status: 'unavailable',
+      unpricedNodeIds: ['lips'],
+    });
+  });
+
+  it('calls exactly the workflows with no paid step free', async () => {
+    quoteByKey.mockResolvedValue(1);
+
+    const free = (await service.list('org-1'))
+      .filter(({ estimate }) => estimate.status === 'free')
+      .map(({ key }) => key)
+      .sort();
+
+    expect(free).toEqual([
+      'ad-remix-review',
+      'assemble-dialogue-scenes',
+      'compose-video-scenes',
+      'content-loop',
+      'daily-trend-loop',
+      'daily-trends-digest',
+      'founder-newsletter',
+      'founder-x-post',
+      'founder-x-thread',
+      'launch-kit',
+      'local-footage-to-reel',
+      'provider-integration-post',
+      'release-loop',
+      'release-x-post',
+      'source-maintenance',
+      'story-film-script',
+      'story-film-speech',
+      'story-picture-book',
+      'youtube-recap-thumbnail',
+      'youtube-shorts-cover',
+    ]);
+  });
+
   it('says the price is unavailable when the tariff cannot be quoted', async () => {
     quoteByKey.mockRejectedValue(new Error('Pricing is unavailable'));
 

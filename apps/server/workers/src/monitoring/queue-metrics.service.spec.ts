@@ -1,617 +1,497 @@
-import { ALL_QUEUE_NAMES } from '@genfeedai/contracts/queue';
-import { LoggerService } from '@libs/logger/logger.service';
-import { RedisService } from '@libs/redis/redis.service';
-import { Test, type TestingModule } from '@nestjs/testing';
-import { ConfigService } from '@workers/config/config.service';
-import type { QueueHealthNotification } from '@workers/monitoring/queue-health.types';
+import {
+  ALL_QUEUE_NAMES,
+  SCHEDULED_PUBLISH_QUEUE,
+} from '@genfeedai/contracts/queue';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { QueueHealthAlertNotifierService } from '@workers/monitoring/queue-health-alert-notifier.service';
 import { QueueHealthMonitorService } from '@workers/monitoring/queue-health-monitor.service';
 import { QueueMetricsService } from '@workers/monitoring/queue-metrics.service';
+import { createMonitoringRedis } from '@workers/monitoring/queue-monitoring-redis.testing';
 
-const mockCloudWatchSend = vi.fn();
-const mockCloudWatchDestroy = vi.fn();
-const mockQueueClose = vi.fn().mockResolvedValue(undefined);
-const mockGetJobCounts = vi.fn();
-const mockGetJobs = vi.fn();
-const createdQueueNames: string[] = [];
-const mockIncidentState =
-  vi.fn<(key: string) => Promise<Partial<Record<string, string>>>>();
+type StoredJob = {
+  data?: unknown;
+  opts?: { delay?: number };
+  state: string;
+  timestamp: number;
+};
+type Metric = {
+  Dimensions: Array<{ Name: string; Value: string }>;
+  MetricName: string;
+  Value: number;
+};
 
-vi.mock('@aws-sdk/client-cloudwatch', () => {
-  class MockPutMetricDataCommand {
-    constructor(public readonly input: unknown) {}
-  }
+/** What BullMQ holds and what CloudWatch received. */
+const outside = vi.hoisted(() => ({
+  closed: [] as string[],
+  isClientOpen: true,
+  jobs: new Map<string, unknown[]>(),
+  onRead: (_queue: string, _states: string[]): void => {},
+  onSend: (): void => {},
+  opened: [] as string[],
+  sent: [] as Array<{ MetricData: unknown[]; Namespace: string }>,
+}));
 
-  class MockCloudWatchClient {
+vi.mock('@aws-sdk/client-cloudwatch', () => ({
+  CloudWatchClient: class {
     destroy() {
-      mockCloudWatchDestroy();
+      outside.isClientOpen = false;
     }
-
-    send(...args: unknown[]) {
-      return mockCloudWatchSend(...args);
+    async send({ input }: { input: (typeof outside.sent)[number] }) {
+      outside.onSend();
+      outside.sent.push(input);
     }
-  }
-
-  return {
-    CloudWatchClient: MockCloudWatchClient,
-    PutMetricDataCommand: MockPutMetricDataCommand,
-  };
-});
+  },
+  PutMetricDataCommand: class {
+    constructor(readonly input: unknown) {}
+  },
+}));
 
 vi.mock('bullmq', () => ({
-  Queue: class MockQueue {
-    constructor(public readonly name: string) {
-      createdQueueNames.push(name);
+  Queue: class {
+    constructor(readonly name: string) {
+      outside.opened.push(name);
     }
-
-    close() {
-      return mockQueueClose();
+    async close() {
+      outside.closed.push(this.name);
     }
-
-    getJobCounts() {
-      return mockGetJobCounts(this.name);
+    private read(states: string[]) {
+      outside.onRead(this.name, states);
+      return ((outside.jobs.get(this.name) ?? []) as StoredJob[]).filter(
+        ({ state }) => states.includes(state),
+      );
     }
-
-    getJobs() {
-      return mockGetJobs(this.name);
+    async getJobCounts(...states: string[]) {
+      return Object.fromEntries(
+        states.map((state) => [state, this.read([state]).length]),
+      );
     }
-
+    async getJobs(states: string[], start: number, end: number) {
+      return this.read(states)
+        .sort((one, other) => one.timestamp - other.timestamp)
+        .slice(start, end + 1);
+    }
     toKey(suffix: string) {
       return `bull:${this.name}:${suffix}`;
     }
   },
 }));
 
-describe('QueueMetricsService', () => {
-  let service: QueueMetricsService;
+const NOW = Date.parse('2026-08-12T00:00:00.000Z');
+const SECOND = 1000;
+const HOUR = 3600 * SECOND;
+const WEBHOOK = 'https://alerts.example/hook';
+const WORKFLOW = 'workflow-execution';
+const DELIVERY = 'notification-delivery';
 
-  const mockRedisPublisher = {
-    del: vi.fn(),
-    expire: vi.fn(),
-    hdel: vi.fn(),
-    eval: vi.fn(),
-    hset: vi.fn(),
-    set: vi.fn(),
-    xrange: vi.fn(),
-  };
-  const mockRedisService = {
-    getPublisher: vi.fn(
-      (): typeof mockRedisPublisher | null => mockRedisPublisher,
-    ),
-  };
-  const mockLogger = {
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
-  const mockAlertNotifier = {
-    notify: vi.fn<(notification: QueueHealthNotification) => Promise<void>>(),
-  };
-  const mockConfig = {
-    get: vi.fn((key: string) =>
-      key === 'AWS_REGION' ? 'us-west-1' : undefined,
-    ),
+/** Workers on one Redis; `alerts` are the texts the webhook accepted. */
+function createWorld() {
+  const redis = createMonitoringRedis();
+  const logger = createMockLogger();
+  const alerts: string[] = [];
+  const config = {
+    get: () => undefined,
     isProduction: true,
-    queueHealthAlertThrottleMs: 60 * 60 * 1000,
+    queueHealthAlertThrottleMs: HOUR,
+    queueHealthAlertWebhookUrl: WEBHOOK,
     queueHealthMaxFailed: 25,
-    queueHealthMaxOldestWaitingAgeSeconds: 15 * 60,
+    queueHealthMaxOldestWaitingAgeSeconds: 900,
     queueHealthMaxWaiting: 100,
   };
+  const world = {
+    alerts,
+    config,
+    isRedisUp: true,
+    logger,
+    onAlert: (_text: string): number => 200,
+    redis,
+  };
+  vi.stubGlobal('fetch', async (_url: string, { body }: { body: string }) => {
+    const { text } = JSON.parse(body) as { text: string };
+    const status = world.onAlert(text);
+    if (status === 200) alerts.push(text);
+    return new Response(null, { status });
+  });
+  const createWorker = () =>
+    new QueueMetricsService(
+      config as never,
+      {
+        getPublisher: () => (world.isRedisUp ? redis.client : null),
+      } as never,
+      logger,
+      new QueueHealthMonitorService(
+        config as never,
+        logger,
+        new QueueHealthAlertNotifierService(config as never, logger),
+      ),
+    );
+  return Object.assign(world, { createWorker, service: createWorker() });
+}
 
-  beforeEach(async () => {
-    vi.clearAllMocks();
-    createdQueueNames.length = 0;
-    mockConfig.isProduction = true;
-    mockRedisService.getPublisher.mockReturnValue(mockRedisPublisher);
-    mockGetJobCounts.mockResolvedValue({
-      active: 1,
-      delayed: 2,
-      failed: 4,
-      waiting: 3,
+const fill = (queue: string, count: number, job: Partial<StoredJob> = {}) => {
+  outside.jobs.set(queue, [
+    ...(outside.jobs.get(queue) ?? []),
+    ...Array.from({ length: count }, () => ({
+      state: 'waiting',
+      timestamp: NOW,
+      ...job,
+    })),
+  ]);
+};
+
+/** Adds BullMQ events of a queue, as its event stream holds them. */
+const happen = (
+  { redis }: ReturnType<typeof createWorld>,
+  queue: string,
+  event: string,
+  jobIds: string[],
+  at = NOW,
+) => {
+  const key = `bull:${queue}:events`;
+  redis.streams.set(key, [
+    ...(redis.streams.get(key) ?? []),
+    ...jobIds.map((jobId, index): [string, string[]] => [
+      `${at}-${index}`,
+      ['event', event, 'jobId', jobId],
+    ]),
+  ]);
+};
+
+const storedSnapshot = (
+  { redis }: ReturnType<typeof createWorld>,
+  queue: string,
+) =>
+  JSON.parse(
+    String(
+      redis.get(`genfeed:monitoring:queue-health:snapshot:${queue}`) ?? 'null',
+    ),
+  );
+
+/** The metrics of the last report with exactly these dimension values. */
+const metrics = (...dimensions: string[]) =>
+  Object.fromEntries(
+    ((outside.sent.at(-1)?.MetricData ?? []) as Metric[])
+      .filter(
+        ({ Dimensions }) =>
+          Dimensions.map(({ Value }) => Value).join() ===
+          ['workers', ...dimensions].join(),
+      )
+      .map(({ MetricName, Value }) => [MetricName, Value]),
+  );
+
+describe('QueueMetricsService', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
+    Object.assign(outside, {
+      closed: [],
+      isClientOpen: true,
+      jobs: new Map(),
+      onRead: () => {},
+      onSend: () => {},
+      opened: [],
+      sent: [],
     });
-    mockGetJobs.mockResolvedValue([{ timestamp: Date.now() - 60_000 }]);
-    mockRedisPublisher.set.mockResolvedValue('OK');
-    mockIncidentState.mockResolvedValue({});
-    mockRedisPublisher.eval.mockImplementation(
-      async (_script: string, _count: number, ...keys: string[]) =>
-        Promise.all(
-          keys.map(async (key) => {
-            const state = await mockIncidentState(key);
-            return [
-              key,
-              [
-                state.alerted ?? null,
-                state.breachStartedAt ?? null,
-                state.lastAlertAt ?? null,
-                state.status ?? null,
-              ],
-            ];
-          }),
-        ),
-    );
-    mockRedisPublisher.hset.mockResolvedValue(1);
-    mockRedisPublisher.hdel.mockResolvedValue(1);
-    mockRedisPublisher.expire.mockResolvedValue(1);
-    mockRedisPublisher.del.mockResolvedValue(1);
-    mockRedisPublisher.xrange.mockResolvedValue([
-      ['1-0', ['event', 'failed', 'jobId', 'job-failed-1']],
-      ['2-0', ['event', 'stalled', 'jobId', 'job-stalled-1']],
-    ]);
-    mockCloudWatchSend.mockResolvedValue({});
-    mockAlertNotifier.notify.mockResolvedValue(undefined);
-
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        QueueMetricsService,
-        QueueHealthMonitorService,
-        { provide: ConfigService, useValue: mockConfig },
-        { provide: RedisService, useValue: mockRedisService },
-        { provide: LoggerService, useValue: mockLogger },
-        {
-          provide: QueueHealthAlertNotifierService,
-          useValue: mockAlertNotifier,
-        },
-      ],
-    }).compile();
-
-    service = module.get<QueueMetricsService>(QueueMetricsService);
   });
-
   afterEach(() => {
-    vi.restoreAllMocks();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 
-  it('automatically constructs a monitor for every canonical queue', async () => {
-    await service.publishQueueMetrics();
+  it('stores the state of every queue', async () => {
+    const world = createWorld();
 
-    for (const queueName of ALL_QUEUE_NAMES) {
-      expect(createdQueueNames).toContain(queueName);
-      expect(mockRedisPublisher.set).toHaveBeenCalledWith(
-        `genfeed:monitoring:queue-health:snapshot:${queueName}`,
-        expect.any(String),
-        'EX',
-        15 * 60,
-      );
-    }
-    expect(new Set(createdQueueNames).size).toBe(createdQueueNames.length);
-    expect(mockRedisPublisher.eval).toHaveBeenCalledTimes(1);
+    await world.service.publishQueueMetrics();
+
+    for (const queueName of ALL_QUEUE_NAMES)
+      expect(storedSnapshot(world, queueName)).toMatchObject({ queueName });
   });
 
-  it('persists counts and oldest-waiting age without job payloads', async () => {
-    const now = Date.parse('2026-08-12T00:00:00.000Z');
-    vi.spyOn(Date, 'now').mockReturnValue(now);
-    mockGetJobCounts.mockImplementation(async (name: string) =>
-      name === 'workflow-execution'
-        ? { active: 7, delayed: 6, failed: 5, waiting: 4 }
-        : { active: 0, delayed: 0, failed: 0, waiting: 0 },
-    );
-    mockGetJobs.mockImplementation(async (name: string) =>
-      name === 'workflow-execution'
-        ? [{ data: { secret: 'must-not-leak' }, timestamp: now - 90_000 }]
-        : [],
-    );
+  it('stores counts, age and recent events, but nothing a job carries', async () => {
+    const world = createWorld();
+    const data = { secret: 'must-not-leak' };
+    fill(WORKFLOW, 3, { data, timestamp: NOW - 60 * SECOND });
+    fill(WORKFLOW, 1, {
+      data,
+      state: 'prioritized',
+      timestamp: NOW - 90 * SECOND,
+    });
+    for (const [state, count] of [
+      ['active', 7],
+      ['delayed', 6],
+      ['failed', 5],
+    ] as const)
+      fill(WORKFLOW, count, { data, state, timestamp: 0 });
+    happen(world, WORKFLOW, 'failed', ['old'], NOW - 5 * 60 * SECOND - 1);
+    happen(world, WORKFLOW, 'failed', ['job-1']);
+    happen(world, WORKFLOW, 'completed', ['job-2']);
+    happen(world, WORKFLOW, 'stalled', ['job-3']);
 
-    await service.publishQueueMetrics();
+    await world.service.publishQueueMetrics();
 
-    const snapshotCall = mockRedisPublisher.set.mock.calls.find(
-      ([key]) =>
-        key === 'genfeed:monitoring:queue-health:snapshot:workflow-execution',
-    );
-    expect(snapshotCall).toBeDefined();
-    const persisted = JSON.parse(String(snapshotCall?.[1]));
-    expect(persisted).toEqual({
+    expect(storedSnapshot(world, WORKFLOW)).toEqual({
       active: 7,
       capturedAt: '2026-08-12T00:00:00.000Z',
       delayed: 6,
       failed: 5,
       failedEvents: 1,
       oldestWaitingAgeSeconds: 90,
-      queueName: 'workflow-execution',
+      queueName: WORKFLOW,
       stalledEvents: 1,
-      stalledJobIds: ['job-stalled-1'],
+      stalledJobIds: ['job-3'],
       waiting: 4,
     });
-    expect(JSON.stringify(persisted)).not.toContain('must-not-leak');
-  });
-
-  it('alerts once with every breached threshold', async () => {
-    const now = Date.parse('2026-08-12T00:00:00.000Z');
-    vi.spyOn(Date, 'now').mockReturnValue(now);
-    mockGetJobCounts.mockImplementation(async (name: string) =>
-      name === 'workflow-execution'
-        ? { active: 1, delayed: 2, failed: 4, waiting: 101 }
-        : { active: 0, delayed: 0, failed: 0, waiting: 0 },
-    );
-    mockGetJobs.mockImplementation(async (name: string) =>
-      name === 'workflow-execution' ? [{ timestamp: now - 901_000 }] : [],
-    );
-    mockRedisPublisher.xrange.mockImplementation(async (key: string) =>
-      key.includes('workflow-execution')
-        ? Array.from({ length: 26 }, (_, index) => [
-            `${index}-0`,
-            ['event', 'failed', 'jobId', `job-${index}`],
-          ])
-        : [],
-    );
-
-    await service.publishQueueMetrics();
-
-    expect(mockAlertNotifier.notify).toHaveBeenCalledTimes(1);
-    expect(mockAlertNotifier.notify).toHaveBeenCalledWith(
-      expect.objectContaining({
-        breaches: expect.arrayContaining([
-          { actual: 101, kind: 'waiting', threshold: 100 },
-          {
-            actual: 901,
-            kind: 'oldest-waiting-age-seconds',
-            threshold: 900,
-          },
-          { actual: 26, kind: 'failed', threshold: 25 },
-        ]),
-        kind: 'breach',
-        snapshot: expect.objectContaining({ queueName: 'workflow-execution' }),
-      }),
-    );
-  });
-
-  it.each([
-    { alerts: 0, name: 'has just become due', waitedMs: 1_000 },
-    { alerts: 1, name: 'is really stuck', waitedMs: 901_000 },
-  ])('alerts $alerts times for an hourly job that $name', async (testCase) => {
-    const now = Date.parse('2026-12-28T00:00:00.000Z');
-    const hour = 3_600_000;
-    vi.spyOn(Date, 'now').mockReturnValue(now);
-    mockGetJobCounts.mockResolvedValue({ failed: 0, waiting: 1 });
-    mockRedisPublisher.xrange.mockResolvedValue([]);
-    // Created when the previous run fired, to run one hour later.
-    mockGetJobs.mockImplementation(async (name: string) =>
-      name === 'workflow-execution'
-        ? [
-            {
-              delay: 0,
-              opts: { delay: hour },
-              timestamp: now - hour - testCase.waitedMs,
-            },
-          ]
-        : [],
-    );
-
-    await service.publishQueueMetrics();
-
-    expect(mockAlertNotifier.notify).toHaveBeenCalledTimes(testCase.alerts);
-  });
-
-  it('throttles an already-alerted incident', async () => {
-    const now = Date.now();
-    mockGetJobCounts.mockImplementation(async (name: string) => ({
-      active: 0,
-      delayed: 0,
-      failed: 0,
-      waiting: name === 'workflow-execution' ? 101 : 0,
-    }));
-    mockIncidentState.mockImplementation(async (key: string) =>
-      key.endsWith(':workflow-execution')
-        ? {
-            alerted: '1',
-            breachStartedAt: String(now - 10_000),
-            lastAlertAt: String(now - 1_000),
-            status: 'breached',
-          }
-        : {},
-    );
-
-    await service.publishQueueMetrics();
-
-    expect(mockAlertNotifier.notify).not.toHaveBeenCalled();
-  });
-
-  it('deduplicates an alert when another worker owns its alert lock', async () => {
-    mockGetJobCounts.mockImplementation(async (name: string) => ({
-      active: 0,
-      delayed: 0,
-      failed: 0,
-      waiting: name === 'workflow-execution' ? 101 : 0,
-    }));
-    mockRedisPublisher.set.mockImplementation(async (key: string) =>
-      key.includes(':alert:breach:') ? null : 'OK',
-    );
-
-    await service.publishQueueMetrics();
-
-    expect(mockAlertNotifier.notify).not.toHaveBeenCalled();
-  });
-
-  it('sends one recovery notice after a delivered incident clears', async () => {
-    const incidentStartedAt = Date.now() - 120_000;
-    mockGetJobCounts.mockResolvedValue({
-      active: 0,
-      delayed: 0,
-      failed: 0,
-      waiting: 0,
-    });
-    mockGetJobs.mockResolvedValue([]);
-    mockIncidentState.mockImplementation(async (key: string) =>
-      key.endsWith(':workflow-execution')
-        ? {
-            alerted: '1',
-            breachStartedAt: String(incidentStartedAt),
-            lastAlertAt: String(incidentStartedAt),
-            status: 'breached',
-          }
-        : {},
-    );
-
-    await service.publishQueueMetrics();
-
-    expect(mockAlertNotifier.notify).toHaveBeenCalledTimes(1);
-    expect(mockAlertNotifier.notify).toHaveBeenCalledWith(
-      expect.objectContaining({
-        breaches: [],
-        incidentStartedAt: new Date(incidentStartedAt).toISOString(),
-        kind: 'recovery',
-        snapshot: expect.objectContaining({ queueName: 'workflow-execution' }),
-      }),
-    );
-  });
-
-  it('continues metrics and other alerts when one alert transport fails', async () => {
-    mockGetJobCounts.mockImplementation(async (name: string) => ({
-      active: 0,
-      delayed: 0,
-      failed: 0,
-      waiting:
-        name === 'workflow-execution' || name === 'notification-delivery'
-          ? 101
-          : 0,
-    }));
-    mockAlertNotifier.notify.mockImplementation(async (notification) => {
-      if (notification.snapshot.queueName === 'workflow-execution') {
-        throw new Error('transport unavailable');
-      }
-    });
-
-    await service.publishQueueMetrics();
-
-    expect(mockAlertNotifier.notify).toHaveBeenCalledTimes(2);
-    expect(mockCloudWatchSend).toHaveBeenCalledTimes(1);
-    expect(mockLogger.error).toHaveBeenCalledWith(
-      expect.stringContaining('workflow-execution'),
-      expect.any(Error),
-      expect.any(Object),
-    );
-  });
-
-  it('publishes successful snapshots when one queue collection fails', async () => {
-    mockGetJobCounts.mockImplementation(async (name: string) => {
-      if (name === 'workflow-execution') {
-        throw new Error('queue unavailable');
-      }
-      return { active: 0, delayed: 0, failed: 0, waiting: 0 };
-    });
-
-    await service.publishQueueMetrics();
-
-    expect(mockCloudWatchSend).toHaveBeenCalledTimes(1);
-    expect(mockLogger.warn).toHaveBeenCalledWith(
-      expect.stringContaining('1 queue failures'),
-      expect.any(Object),
-    );
-  });
-
-  it('keeps the existing five fixed-dimension CloudWatch metrics', async () => {
-    await service.publishQueueMetrics();
-
-    expect(mockCloudWatchSend).toHaveBeenCalledTimes(1);
-    const command = mockCloudWatchSend.mock.calls[0]?.[0] as {
-      input: {
-        MetricData: Array<{
-          Dimensions: Array<{ Name: string; Value: string }>;
-          MetricName: string;
-          Value: number;
-        }>;
-        Namespace: string;
-      };
-    };
-
-    const aggregateMetrics = command.input.MetricData.filter(
-      (metric) => metric.Dimensions.length === 1,
-    );
-
-    expect(command.input.Namespace).toBe('Genfeed/Queues');
-    expect(aggregateMetrics).toHaveLength(5);
     expect(
-      aggregateMetrics.every(
-        (metric) =>
-          metric.Dimensions[0]?.Name === 'Service' &&
-          metric.Dimensions[0]?.Value === 'workers',
-      ),
-    ).toBe(true);
+      JSON.stringify([
+        world.alerts,
+        outside.sent,
+        world.logger.warn.mock.calls,
+      ]),
+    ).not.toContain('must-not-leak');
   });
 
-  it('publishes the scheduled-publish queue depth per provider', async () => {
-    const now = Date.now();
-    mockGetJobs.mockImplementation(async (queueName: string) =>
-      queueName === 'scheduled-publish'
-        ? [
-            { data: { publishProvider: 'twitter' }, timestamp: now },
-            { data: { publishProvider: 'twitter' }, timestamp: now },
-            { data: { publishProvider: 'youtube' }, timestamp: now },
-            { data: {}, timestamp: now },
-          ]
-        : [{ timestamp: now - 60_000 }],
+  it('alerts with every limit that is exceeded, then tells when it is over', async () => {
+    const world = createWorld();
+    fill(WORKFLOW, 101, { timestamp: NOW - 901 * SECOND });
+    happen(
+      world,
+      WORKFLOW,
+      'failed',
+      Array.from({ length: 26 }, (_, index) => `job-${index}`),
     );
 
-    await service.publishQueueMetrics();
+    await world.service.publishQueueMetrics();
+    expect(world.alerts).toEqual([
+      expect.stringMatching(
+        /BREACHED\] workflow-execution .*thresholds: waiting=101 \(max 100\), oldest-waiting-age-seconds=901 \(max 900\), failed=26 \(max 25\)/,
+      ),
+    ]);
 
-    const command = mockCloudWatchSend.mock.calls[0]?.[0] as {
-      input: {
-        MetricData: Array<{
-          Dimensions: Array<{ Name: string; Value: string }>;
-          MetricName: string;
-          Value: number;
-        }>;
-      };
-    };
-    const depths = command.input.MetricData.filter(
-      (metric) => metric.MetricName === 'PublishQueueDepth',
-    ).map((metric) => ({
-      provider: metric.Dimensions.find((d) => d.Name === 'Provider')?.Value,
-      queue: metric.Dimensions.find((d) => d.Name === 'Queue')?.Value,
-      value: metric.Value,
-    }));
-
-    expect(depths).toEqual([
-      { provider: 'twitter', queue: 'scheduled-publish', value: 2 },
-      { provider: 'youtube', queue: 'scheduled-publish', value: 1 },
-      { provider: 'unknown', queue: 'scheduled-publish', value: 1 },
+    outside.jobs.clear();
+    vi.setSystemTime(NOW + 10 * 60 * SECOND);
+    await world.service.publishQueueMetrics();
+    expect(world.alerts.slice(1)).toEqual([
+      expect.stringContaining('RECOVERED] workflow-execution'),
     ]);
   });
 
-  it('keeps an unconsumed queue out of the aggregate alarm metrics but names it per-queue', async () => {
-    const now = Date.parse('2026-08-12T00:00:00.000Z');
-    vi.spyOn(Date, 'now').mockReturnValue(now);
-    // `default` has producers and no @Processor, so its backlog only grows. Feeding
-    // it into the aggregate MAX is what latched
-    // `genfeed-production-queues-oldest-waiting` on 2026-08-10 with no way back to OK.
-    mockGetJobCounts.mockImplementation(async (name: string) =>
-      name === 'default'
-        ? { active: 0, delayed: 0, failed: 0, waiting: 345 }
-        : { active: 0, delayed: 0, failed: 0, waiting: 0 },
+  it.each([
+    ['has just become due', 1, 0],
+    ['is really stuck', 901, 1],
+  ])(
+    'counts the wait of an hourly job that %s from when it was due',
+    async (_, waited, alerts) => {
+      const world = createWorld();
+      // Created when the previous run fired, to run one hour later.
+      fill(WORKFLOW, 1, {
+        opts: { delay: HOUR },
+        timestamp: NOW - HOUR - waited * SECOND,
+      });
+
+      await world.service.publishQueueMetrics();
+
+      expect(storedSnapshot(world, WORKFLOW).oldestWaitingAgeSeconds).toBe(
+        waited,
+      );
+      expect(world.alerts).toHaveLength(alerts);
+    },
+  );
+
+  it('sends the totals of all queues a worker serves', async () => {
+    const world = createWorld();
+    fill(WORKFLOW, 2, { timestamp: NOW - 60 * SECOND });
+    fill(DELIVERY, 3, { timestamp: NOW - 30 * SECOND });
+    // `default` has no consumer: its oldest job would hold the alarm forever.
+    fill('default', 345, { timestamp: NOW - 6_005_399 * SECOND });
+    happen(world, WORKFLOW, 'failed', ['job-1']);
+    happen(world, DELIVERY, 'failed', ['job-2']);
+    happen(world, DELIVERY, 'stalled', ['job-3', 'job-4']);
+
+    await world.service.publishQueueMetrics();
+
+    expect(outside.sent.map(({ Namespace }) => Namespace)).toEqual([
+      'Genfeed/Queues',
+    ]);
+    expect(metrics()).toEqual({
+      FailedJobs5m: 2,
+      Heartbeat: 1,
+      OldestWaitingAgeSeconds: 60,
+      StalledJobs5m: 2,
+      WaitingJobs: 5,
+    });
+    // The queue without a consumer is still named, only not alarmed on.
+    expect(metrics('default')).toEqual({
+      OldestWaitingAgeSeconds: 6_005_399,
+      WaitingJobs: 345,
+    });
+    expect(metrics(DELIVERY)).toEqual({
+      OldestWaitingAgeSeconds: 30,
+      StalledJobs5m: 2,
+      WaitingJobs: 3,
+    });
+    expect(world.alerts).toEqual([]);
+  });
+
+  it('names the job and queue of each stall in the log', async () => {
+    const world = createWorld();
+    happen(world, WORKFLOW, 'stalled', ['job-1', 'job-2']);
+    happen(world, DELIVERY, 'stalled', ['']);
+
+    await world.service.publishQueueMetrics();
+
+    const service = 'QueueMetricsService';
+    const stalls = world.logger.warn.mock.calls
+      .filter(([message]) => message === 'BullMQ job stalled')
+      .map(([, context]) => context);
+    expect(stalls).toHaveLength(3);
+    expect(stalls).toEqual(
+      expect.arrayContaining([
+        { jobId: 'job-1', queueName: WORKFLOW, service },
+        { jobId: 'job-2', queueName: WORKFLOW, service },
+        { queueName: DELIVERY, service, stalledEvents: 1 },
+      ]),
     );
-    mockGetJobs.mockImplementation(async (name: string) =>
-      name === 'default' ? [{ timestamp: now - 6_005_399_000 }] : [],
-    );
+  });
 
-    await service.publishQueueMetrics();
-
-    expect(mockAlertNotifier.notify).not.toHaveBeenCalled();
-
-    const command = mockCloudWatchSend.mock.calls[0]?.[0] as {
-      input: {
-        MetricData: Array<{
-          Dimensions: Array<{ Name: string; Value: string }>;
-          MetricName: string;
-          Value: number;
-        }>;
-      };
+  describe('publishes waiting per provider', () => {
+    const fillPublishes = () => {
+      fill(SCHEDULED_PUBLISH_QUEUE, 1, {
+        data: { publishProvider: 'twitter' },
+      });
+      fill(SCHEDULED_PUBLISH_QUEUE, 1, {
+        data: { publishProvider: 'twitter' },
+        state: 'delayed',
+      });
+      fill(SCHEDULED_PUBLISH_QUEUE, 1, {
+        data: { publishProvider: 'youtube' },
+        state: 'prioritized',
+      });
+      fill(SCHEDULED_PUBLISH_QUEUE, 1, { data: {} });
+      fill(SCHEDULED_PUBLISH_QUEUE, 1, {
+        data: { publishProvider: 'youtube' },
+        state: 'active',
+      });
     };
-    const aggregateOldest = command.input.MetricData.find(
-      (metric) =>
-        metric.MetricName === 'OldestWaitingAgeSeconds' &&
-        !metric.Dimensions.some((dimension) => dimension.Name === 'Queue'),
-    );
-    expect(aggregateOldest?.Value).toBe(0);
 
-    // The gap still has to be visible, just not as an unrecoverable alarm.
-    const perQueue = command.input.MetricData.filter((metric) =>
-      metric.Dimensions.some(
-        (dimension) =>
-          dimension.Name === 'Queue' && dimension.Value === 'default',
-      ),
-    );
-    expect(
-      perQueue.find((metric) => metric.MetricName === 'WaitingJobs')?.Value,
-    ).toBe(345);
-    expect(
-      perQueue.find((metric) => metric.MetricName === 'OldestWaitingAgeSeconds')
-        ?.Value,
-    ).toBe(6_005_399);
-  });
+    it('are reported, also those held back', async () => {
+      const world = createWorld();
+      fillPublishes();
 
-  it('logs and publishes per-queue stall telemetry without job payloads', async () => {
-    mockGetJobs.mockImplementation(async (name: string) =>
-      name === 'workflow-execution'
-        ? [{ data: { secret: 'must-not-leak' }, timestamp: Date.now() }]
-        : [],
-    );
+      await world.service.publishQueueMetrics();
 
-    await service.publishQueueMetrics();
+      expect(
+        ['twitter', 'youtube', 'unknown'].map(
+          (provider) =>
+            metrics(SCHEDULED_PUBLISH_QUEUE, provider).PublishQueueDepth,
+        ),
+      ).toEqual([2, 1, 1]);
+    });
 
-    const command = mockCloudWatchSend.mock.calls[0]?.[0] as {
-      input: {
-        MetricData: Array<{
-          Dimensions: Array<{ Name: string; Value: string }>;
-          MetricName: string;
-          Value: number;
-        }>;
+    it('are left out when they cannot be read', async () => {
+      const world = createWorld();
+      fillPublishes();
+      outside.onRead = (_queue, states) => {
+        if (states.length > 1) throw new Error('queue unavailable');
       };
-    };
-    const perQueueStalls = command.input.MetricData.filter(
-      (metric) =>
-        metric.MetricName === 'StalledJobs5m' &&
-        metric.Dimensions.some((dimension) => dimension.Name === 'Queue'),
+
+      await world.service.publishQueueMetrics();
+
+      expect(metrics(SCHEDULED_PUBLISH_QUEUE, 'twitter')).toEqual({});
+      expect(metrics()).toMatchObject({ Heartbeat: 1 });
+    });
+  });
+
+  describe('when one part fails', () => {
+    it('reports the other queues when a queue cannot be read', async () => {
+      const world = createWorld();
+      fill(DELIVERY, 101);
+      outside.onRead = (queue) => {
+        if (queue === WORKFLOW) throw new Error('queue unavailable');
+      };
+
+      await world.service.publishQueueMetrics();
+
+      expect(storedSnapshot(world, WORKFLOW)).toBeNull();
+      expect(metrics()).toMatchObject({ WaitingJobs: 101 });
+      expect(world.alerts).toHaveLength(1);
+    });
+
+    it('sends no heartbeat when no queue can be read', async () => {
+      const world = createWorld();
+      outside.onRead = () => {
+        throw new Error('queue unavailable');
+      };
+
+      await world.service.publishQueueMetrics();
+
+      expect(outside.sent).toEqual([]);
+    });
+
+    it('sends the metrics and the other alerts when an alert fails', async () => {
+      const world = createWorld();
+      fill(WORKFLOW, 101);
+      fill(DELIVERY, 101);
+      world.onAlert = (text) => (text.includes(WORKFLOW) ? 500 : 200);
+
+      await world.service.publishQueueMetrics();
+
+      expect(world.alerts).toEqual([expect.stringContaining(DELIVERY)]);
+      expect(metrics()).toMatchObject({ WaitingJobs: 202 });
+    });
+
+    it('still alerts when CloudWatch is down', async () => {
+      const world = createWorld();
+      fill(WORKFLOW, 101);
+      outside.onSend = () => {
+        throw new Error('CloudWatch unavailable');
+      };
+
+      await world.service.publishQueueMetrics();
+
+      expect(world.alerts).toHaveLength(1);
+    });
+  });
+
+  it.each([
+    ['outside production', { isProduction: false }, true],
+    ['without Redis', {}, false],
+  ])('does nothing %s', async (_, config, isRedisUp) => {
+    const world = createWorld();
+    Object.assign(world.config, config);
+    world.isRedisUp = isRedisUp;
+
+    await world.service.publishQueueMetrics();
+
+    expect(outside.opened).toEqual([]);
+    expect(outside.sent).toEqual([]);
+  });
+
+  it('reports once per five minutes, however many workers run', async () => {
+    const world = createWorld();
+    const other = world.createWorker();
+
+    await Promise.all([
+      world.service.publishQueueMetrics(),
+      other.publishQueueMetrics(),
+    ]);
+    expect(outside.sent).toHaveLength(1);
+
+    vi.setSystemTime(NOW + 5 * 60 * SECOND);
+    await other.publishQueueMetrics();
+    expect(outside.sent).toHaveLength(2);
+  });
+
+  it('opens each queue once and closes everything on shutdown', async () => {
+    const world = createWorld();
+    await world.service.publishQueueMetrics();
+    vi.setSystemTime(NOW + 5 * 60 * SECOND);
+    await world.service.publishQueueMetrics();
+
+    await world.service.onModuleDestroy();
+
+    expect(new Set(outside.opened).size).toBe(outside.opened.length);
+    expect(outside.opened).toEqual(
+      expect.arrayContaining([...ALL_QUEUE_NAMES]),
     );
-
-    expect(perQueueStalls.length).toBeGreaterThan(0);
-    expect(
-      perQueueStalls.every(
-        (metric) =>
-          metric.Dimensions.some(
-            (dimension) =>
-              dimension.Name === 'Service' && dimension.Value === 'workers',
-          ) &&
-          metric.Dimensions.some((dimension) => dimension.Name === 'Queue'),
-      ),
-    ).toBe(true);
-    expect(mockLogger.warn).toHaveBeenCalledWith(
-      'BullMQ job stalled',
-      expect.objectContaining({
-        jobId: 'job-stalled-1',
-        queueName: 'workflow-execution',
-      }),
-    );
-    const stallContexts = mockLogger.warn.mock.calls
-      .filter((call) => call[0] === 'BullMQ job stalled')
-      .map((call) => call[1]);
-    expect(stallContexts.length).toBeGreaterThan(0);
-    expect(
-      stallContexts.every(
-        (context) =>
-          context !== null &&
-          typeof context === 'object' &&
-          !Object.hasOwn(context, 'worker'),
-      ),
-    ).toBe(true);
-    expect(
-      mockLogger.warn.mock.calls.some((call) =>
-        JSON.stringify(call).includes('must-not-leak'),
-      ),
-    ).toBe(false);
-  });
-
-  it('does not publish outside production', async () => {
-    mockConfig.isProduction = false;
-
-    await service.publishQueueMetrics();
-
-    expect(mockCloudWatchSend).not.toHaveBeenCalled();
-  });
-
-  it('does not publish when Redis is unavailable', async () => {
-    mockRedisService.getPublisher.mockReturnValueOnce(null);
-
-    await service.publishQueueMetrics();
-
-    expect(mockCloudWatchSend).not.toHaveBeenCalled();
-    expect(mockLogger.warn).toHaveBeenCalledWith(
-      expect.stringContaining('Redis is unavailable'),
-      expect.any(Object),
-    );
-  });
-
-  it('publishes only once per collection window across worker replicas', async () => {
-    mockRedisPublisher.set.mockResolvedValueOnce(null);
-
-    await service.publishQueueMetrics();
-
-    expect(mockCloudWatchSend).not.toHaveBeenCalled();
-  });
-
-  it('closes queue wrappers and the CloudWatch client on shutdown', async () => {
-    await service.publishQueueMetrics();
-    await service.onModuleDestroy();
-
-    expect(mockQueueClose).toHaveBeenCalled();
-    expect(mockCloudWatchDestroy).toHaveBeenCalledTimes(1);
+    expect(outside.closed).toEqual(outside.opened);
+    expect(outside.isClientOpen).toBe(false);
   });
 });

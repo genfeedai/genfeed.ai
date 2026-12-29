@@ -28,7 +28,7 @@ const FREE_ACTION_CATEGORIES = new Set([
   'output',
   'processing',
 ]);
-/** AI and automation steps that never charge the balance. */
+/** AI and automation steps, and the step that collects a result, never charge the balance. */
 const UNCHARGED_ACTION_IDS = new Set([
   'brandCover',
   'cinematicColorGrade',
@@ -55,6 +55,7 @@ const UNCHARGED_ACTION_IDS = new Set([
   'videoQa',
   'videoStitch',
   'voiceChange',
+  'workflow.collect-output',
 ]);
 
 /** The step prices a workflow carries itself: those of a held clip-chain run. */

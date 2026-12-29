@@ -1,10 +1,12 @@
-import type { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import {
-  admitBreakoutGenerationContinuation,
-  type BreakoutGenerationAdmission,
-} from '@api/collections/outliers/services/breakout-generation-admission.util';
+  BRAND,
+  createCreditsWorld,
+  MEMBER,
+  NOW,
+  ORG,
+} from '@api/collections/credits/services/credits.world.testing';
+import type { BreakoutGenerationAdmission } from '@api/collections/outliers/services/breakout-generation-admission.util';
 import type { BreakoutOutputQualityService } from '@api/collections/outliers/services/breakout-output-quality.service';
-import { bindBreakoutPostArtifact } from '@api/collections/outliers/services/breakout-output-recovery.util';
 import type { BreakoutReviewHandoffService } from '@api/collections/outliers/services/breakout-review-handoff.service';
 import {
   type BreakoutTextOutputGenerationRequest,
@@ -17,24 +19,37 @@ import type {
   BrandedTextGenerationRequestV1,
 } from '@api/services/branded-text-generation/branded-text-generation.types';
 import type { TextGenerationCreditsService } from '@api/services/byok/text-generation-credits.service';
+import type { Row } from '@api/shared/testing/in-memory-tables';
 import {
   ByokProvider,
-  CreditReservationStatus,
   Platform,
   PostFormat,
   TargetExecutionState,
 } from '@genfeedai/contracts';
 import { GENERATE_CONTENT_TEXT_CREDITS } from '@genfeedai/contracts/constants';
-import type { Prisma } from '@genfeedai/prisma';
-import { asPrismaService } from '@libs/prisma/prisma.mock';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.unmock('@genfeedai/prisma');
+
+/**
+ * What the response state says about the output. Both checks read far more
+ * state than this service does and have their own specs.
+ */
+const response = vi.hoisted(() => ({
+  bindings: [] as unknown[],
+  /** Set to the reason a draft cannot be linked to its output. */
+  bindingHold: null as string | null,
+  /** Set to refuse further generation for the response. */
+  continuationRefusal: null as Error | null,
+}));
 
 vi.mock(
   '@api/collections/outliers/services/breakout-generation-admission.util',
   () => ({
-    admitBreakoutGenerationContinuation: vi.fn(async () => undefined),
+    admitBreakoutGenerationContinuation: async () => {
+      if (response.continuationRefusal) throw response.continuationRefusal;
+    },
     runWithBreakoutGenerationAdmission: async <T>(
-      _tx: unknown,
+      _prisma: unknown,
       _admission: unknown,
       run: () => Promise<T>,
     ) => run(),
@@ -43,420 +58,504 @@ vi.mock(
 vi.mock(
   '@api/collections/outliers/services/breakout-output-recovery.util',
   () => ({
-    bindBreakoutPostArtifact: vi.fn(async () => ({ status: 'bound' })),
+    bindBreakoutPostArtifact: async (_tx: unknown, binding: unknown) => {
+      if (response.bindingHold)
+        return { reason: response.bindingHold, status: 'held' };
+      response.bindings.push(binding);
+      return { status: 'bound' };
+    },
   }),
 );
 
-function fixture(thread = false) {
-  const reauthorize = vi.fn(async (_tx: Prisma.TransactionClient) => undefined);
-  const admission: BreakoutGenerationAdmission = {
-    scope: {
-      version: 1,
-      organizationId: 'org-a',
-      brandId: 'brand-a',
-      strategyId: 'strategy-a',
-      platform: Platform.TWITTER,
-      format: thread ? 'thread' : 'text',
-    },
+const PRICE = GENERATE_CONTENT_TEXT_CREDITS;
+const WORKLOAD = 'generation-a:caption';
+/** Stands for the organization's own provider credential. */
+const OWN_CREDENTIAL = 'org-owned';
+
+type Outcome = BrandedTextGenerationOutcomeV1;
+
+function createWorld({ thread = false } = {}) {
+  const credits = createCreditsWorld();
+  credits.seed('breakoutResponseOutput', {
+    brandId: BRAND,
     credentialId: 'account-a',
+    generationKey: 'generation-a',
+    id: 'output-a',
+    organizationId: ORG,
     responseId: 'response-a',
+  });
+  /** Set to take the actor's access away. */
+  const actor = { revoked: null as Error | null };
+  const admission: BreakoutGenerationAdmission = {
+    actorUserId: MEMBER,
+    componentKey: WORKLOAD,
+    credentialId: 'account-a',
     outputId: 'output-a',
-    actorUserId: 'user-a',
+    reauthorize: async () => {
+      if (actor.revoked) throw actor.revoked;
+    },
+    responseId: 'response-a',
+    scope: {
+      brandId: BRAND,
+      format: thread ? 'thread' : 'text',
+      organizationId: ORG,
+      platform: Platform.TWITTER,
+      strategyId: 'strategy-a',
+      version: 1,
+    },
     workflowExecutionId: 'execution-a',
-    componentKey: 'generation-a:caption',
-    reauthorize,
   };
   const request: BreakoutTextOutputGenerationRequest = {
-    admission,
-    label: 'Follow-up',
     acceptSegment: (text) => text.length <= 280,
+    admission,
     input: {
-      schemaVersion: 1,
-      organizationId: 'org-a',
-      brandId: 'brand-a',
-      actorId: 'user-a',
-      requestKey: 'generation-a',
+      actorId: MEMBER,
+      brandId: BRAND,
       candidateIndex: 0,
-      surface: 'workflow',
       contentType: thread ? 'thread' : 'post',
-      format: admission.scope.format,
-      mode: 'approved_brand',
-      originalPrompt: 'Make a useful original follow-up',
-      provider: 'openrouter',
-      model: 'openai/gpt-4o-mini',
-      generationParameters: { maxTokens: 500, temperature: 0.8 },
-      platform: Platform.TWITTER,
       destinationCredentialId: 'account-a',
-      workflowExecutionId: 'execution-a',
+      format: admission.scope.format,
+      generationParameters: { maxTokens: 500, temperature: 0.8 },
       knowledgeSourceIds: [],
       knowledgeSpaceIds: [],
+      mode: 'approved_brand',
+      model: 'openai/gpt-4o-mini',
+      organizationId: ORG,
+      originalPrompt: 'Make a useful original follow-up',
+      platform: Platform.TWITTER,
+      provider: 'openrouter',
+      requestKey: 'generation-a',
+      schemaVersion: 1,
+      surface: 'workflow',
+      workflowExecutionId: 'execution-a',
     },
+    label: 'Follow-up',
     privateLearning:
       null as unknown as BrandedTextGenerationRequestV1['privateLearning'],
   };
-  const tx = {
-    breakoutResponseOutput: {
-      findFirst: vi.fn(async () => ({ generationKey: 'generation-a' })),
+
+  /** The text model: what it writes, and what its receipt says of it. */
+  const model = {
+    blockedBy: '',
+    receipt: {
+      compliance: 'passed',
+      execution: { providerAttemptRef: 'openrouter:actual-1' },
+      state: 'ready',
+    } as Outcome['receipt'],
+    text: thread ? 'First segment\n\nSecond segment' : 'One useful follow-up',
+  };
+  /** The calls that reached the model, with the credential each one used. */
+  const modelCalls: Array<{ credential: unknown; kind: string }> = [];
+  const write =
+    (kind: string) =>
+    async (normal: BrandedTextGenerationRequestV1): Promise<Outcome> => {
+      const credential = await normal.resolveApiKey(normal.input.model);
+      await normal.admitDispatch?.();
+      modelCalls.push({ credential, kind });
+      if (!normal.acceptText(model.text)) throw new Error('channel_limit');
+      const { postId } = await normal.persistText(model.text);
+      const { receipt, blockedBy, text } = model;
+      return blockedBy
+        ? {
+            hasNewDispatch: true,
+            kind: 'stopped',
+            postId,
+            reasonCode: blockedBy,
+            receipt,
+          }
+        : { hasNewDispatch: true, kind: 'completed', postId, receipt, text };
+    };
+  const generation = {
+    generate: write('text'),
+    generateThread: write('thread'),
+  };
+  const ownProvider = { isConnected: false };
+
+  /** Set to fail the write of one draft, counting from 1. */
+  const drafts = { failAt: 0 };
+  let written = 0;
+  const posts = {
+    create: async (data: Row) => {
+      written += 1;
+      if (written === drafts.failAt) throw new Error('segment write failed');
+      return credits.seed('post', { breakoutOutputId: null, ...data });
     },
-    post: { updateMany: vi.fn(async () => ({ count: 1 })) },
-  } as unknown as Prisma.TransactionClient;
-  const prisma = {
-    ...tx,
-    $transaction: vi.fn(
-      async <T>(run: (tx: Prisma.TransactionClient) => Promise<T>) => run(tx),
-    ),
   };
-  const posts = { create: vi.fn(async () => ({ id: 'post-a' })) };
-  const credits = {
-    reserveCredits: vi.fn(async () => ({
-      id: 'hold-a',
-      status: CreditReservationStatus.RESERVED,
-    })),
-    findReservationForWorkload: vi.fn(
-      async (): Promise<{ id: string } | null> => null,
-    ),
-    settleReservation: vi.fn(async () => undefined),
-  };
-  const textCredits = {
-    resolveDispatch: vi.fn<TextGenerationCreditsService['resolveDispatch']>(
-      async () => undefined,
-    ),
-  };
-  const receipt = {
-    state: 'ready',
-    compliance: 'passed',
-    execution: { providerAttemptRef: 'openrouter:actual-1' },
-  } as BrandedTextGenerationOutcomeV1['receipt'];
-  const run = async (
-    normal: BrandedTextGenerationRequestV1,
-  ): Promise<BrandedTextGenerationOutcomeV1> => {
-    await normal.resolveApiKey(normal.input.model);
-    await normal.admitDispatch?.();
-    const text = thread
-      ? 'First segment\n\nSecond segment'
-      : 'One useful follow-up';
-    if (!normal.acceptText(text)) throw new Error('channel_limit');
-    const { postId } = await normal.persistText(text);
-    return { kind: 'completed', receipt, postId, text, hasNewDispatch: true };
-  };
-  const generation = { generate: vi.fn(run), generateThread: vi.fn(run) };
-  const quality = {
-    evaluate: vi.fn(async () => ({
-      state: 'approved',
-      scoreId: 'actual-score',
-    })),
-  };
-  const review = {
-    queue: vi.fn(async () => ({ turboRunId: 'review-run-a' })),
-  };
+  /** Review hand-offs and quality runs, in order. */
+  const followUps: unknown[][] = [];
   const service = new BreakoutTextOutputGenerationService(
-    asPrismaService(prisma),
+    credits.prisma,
     generation as unknown as BrandedTextGenerationService,
-    textCredits as unknown as TextGenerationCreditsService,
-    credits as unknown as CreditsUtilsService,
+    {
+      resolveDispatch: async () =>
+        ownProvider.isConnected
+          ? { keys: { [ByokProvider.OPENROUTER]: OWN_CREDENTIAL } }
+          : undefined,
+    } as unknown as TextGenerationCreditsService,
+    credits.service,
     posts as unknown as PostsService,
-    quality as unknown as BreakoutOutputQualityService,
-    review as unknown as BreakoutReviewHandoffService,
+    {
+      evaluate: async ({ postId }: { postId: string }) => {
+        followUps.push(['quality', postId]);
+      },
+    } as unknown as BreakoutOutputQualityService,
+    {
+      queue: async (_admission: unknown, draft: unknown) => {
+        followUps.push(['review', draft]);
+      },
+    } as unknown as BreakoutReviewHandoffService,
   );
+  const reserve = () =>
+    credits.service.reserveCredits({
+      actorUserId: MEMBER,
+      amount: PRICE,
+      brandId: BRAND,
+      description: 'Breakout response text generation',
+      expiresAt: new Date(NOW.getTime() + 3_600_000),
+      idempotencyKey: `generation:${WORKLOAD}`,
+      organizationId: ORG,
+      workloadId: WORKLOAD,
+      workloadType: 'generation',
+    });
   return {
-    service,
-    request,
-    reauthorize,
-    prisma,
-    tx,
-    posts,
+    actor,
     credits,
-    textCredits,
+    drafts,
+    followUps,
+    generate: () => service.generate(request),
     generation,
-    receipt,
-    quality,
-    review,
+    model,
+    modelCalls,
+    ownProvider,
+    posts: () => credits.rows('post'),
+    request,
+    reserve,
   };
 }
 
-describe('breakout text provider consumer', () => {
-  beforeEach(() => vi.clearAllMocks());
-  it('uses the original actor, deterministic paid component and ordinary draft before binding quote lineage', async () => {
-    const h = fixture();
-    await h.service.generate(h.request);
-    expect(h.quality.evaluate).toHaveBeenCalledWith({
-      admission: h.request.admission,
-      postId: 'post-a',
-    });
-    expect(h.credits.reserveCredits).toHaveBeenCalledWith(
-      expect.objectContaining({
-        amount: GENERATE_CONTENT_TEXT_CREDITS,
-        actorUserId: 'user-a',
-        brandId: 'brand-a',
-        workloadId: 'generation-a:caption',
-        idempotencyKey: 'generation:generation-a:caption',
-      }),
-    );
-    expect(h.posts.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        userId: 'user-a',
-        platform: Platform.TWITTER,
-        credentialId: 'account-a',
-        targetExecutionState: TargetExecutionState.DRAFT,
-        ingredients: [],
-      }),
-      [],
-      { skipsDailyPace: true },
-    );
-    expect(h.credits.settleReservation).toHaveBeenCalledWith(
-      expect.objectContaining({
-        reservationId: 'hold-a',
-        actualAmount: GENERATE_CONTENT_TEXT_CREDITS,
-        settlementIdempotencyKey: 'generation-a:caption:settled',
-      }),
-    );
-    expect(bindBreakoutPostArtifact).toHaveBeenCalledWith(
-      h.tx,
-      expect.objectContaining({
-        responseId: 'response-a',
-        outputId: 'output-a',
-        postId: 'post-a',
-      }),
-    );
+const visible = (world: ReturnType<typeof createWorld>) =>
+  world.posts().filter((post) => !post.isDeleted);
+
+describe('BreakoutTextOutputGenerationService', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
+    response.continuationRefusal = null;
+    response.bindingHold = null;
+    response.bindings.length = 0;
   });
-  it('queues a draft the receipt left for brand review, keeps it linked and still scores it', async () => {
-    const h = fixture();
-    Object.assign(h.receipt, {
-      state: 'needs_review',
-      compliance: 'unverified',
-    });
-    const order: string[] = [];
-    h.review.queue.mockImplementation(async () => {
-      order.push('review');
-      return { turboRunId: 'review-run-a' };
-    });
-    h.quality.evaluate.mockImplementation(async () => {
-      order.push('quality');
-      return { state: 'approved', scoreId: 'actual-score' };
-    });
-    expect(await h.service.generate(h.request)).toMatchObject({
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("charges once and stores a draft of the actor's account, linked to its output", async () => {
+    const world = createWorld();
+
+    await expect(world.generate()).resolves.toMatchObject({
       kind: 'completed',
-      postId: 'post-a',
     });
-    expect(bindBreakoutPostArtifact).toHaveBeenCalledOnce();
-    expect(h.review.queue).toHaveBeenCalledWith(h.request.admission, {
-      postId: 'post-a',
-      generationKey: 'generation-a',
+
+    const [post] = world.posts();
+    expect(world.posts()).toHaveLength(1);
+    expect(post).toMatchObject({
+      brandId: BRAND,
+      credentialId: 'account-a',
+      description: 'One useful follow-up',
+      ingredients: [],
+      organizationId: ORG,
+      platform: Platform.TWITTER,
+      targetExecutionState: TargetExecutionState.DRAFT,
+      userId: MEMBER,
+      workflowExecutionId: 'execution-a',
     });
-    expect(order).toEqual(['review', 'quality']);
-    expect(h.tx.post.updateMany).not.toHaveBeenCalled();
+    expect(response.bindings).toEqual([
+      expect.objectContaining({
+        outputId: 'output-a',
+        postId: post?.id,
+        responseId: 'response-a',
+      }),
+    ]);
+    expect(world.credits.wallet).toMatchObject({
+      balance: 100 - PRICE,
+      heldAmount: 0,
+    });
+    expect(world.followUps).toEqual([['quality', post?.id]]);
   });
-  it('does not queue a draft the receipt cleared', async () => {
-    const h = fixture();
-    await h.service.generate(h.request);
-    expect(h.review.queue).not.toHaveBeenCalled();
+
+  it('charges nothing more when the same generation is asked again', async () => {
+    const world = createWorld();
+    await world.generate();
+
+    await expect(world.generate()).rejects.toThrow('hold_not_dispatchable');
+
+    expect(world.credits.wallet.balance).toBe(100 - PRICE);
+    expect(world.modelCalls).toHaveLength(1);
   });
-  it('keeps a brand-blocked draft linked and held without review or scoring', async () => {
-    const h = fixture();
-    h.generation.generate.mockImplementation(async (normal) => {
-      await normal.resolveApiKey(normal.input.model);
-      await normal.admitDispatch?.();
-      const { postId } = await normal.persistText('One useful follow-up');
-      return {
-        kind: 'stopped',
-        receipt: h.receipt,
-        postId,
-        reasonCode: 'brand_validation_blocked',
-        hasNewDispatch: true,
-      };
+
+  it('settles the hold an earlier attempt left when its accepted call is replayed', async () => {
+    const world = createWorld();
+    await world.reserve();
+    const { receipt } = world.model;
+    world.generation.generate = async () => ({
+      hasNewDispatch: false,
+      kind: 'completed',
+      postId: undefined as unknown as string,
+      receipt,
+      text: 'One useful follow-up',
     });
-    expect(await h.service.generate(h.request)).toMatchObject({
+
+    await world.generate();
+
+    expect(world.credits.wallet).toMatchObject({
+      balance: 100 - PRICE,
+      heldAmount: 0,
+    });
+  });
+
+  it('does no new work while the same generation is in progress', async () => {
+    const world = createWorld();
+    world.generation.generate = async () => ({
+      hasNewDispatch: false,
+      kind: 'in_progress',
+      receipt: { execution: null } as Outcome['receipt'],
+    });
+
+    await expect(world.generate()).resolves.toMatchObject({
+      kind: 'in_progress',
+    });
+
+    expect(world.posts()).toEqual([]);
+    expect(world.credits.wallet).toMatchObject({
+      balance: 100,
+      heldAmount: 0,
+    });
+  });
+
+  it('starts no model call on a hold that was released', async () => {
+    const world = createWorld();
+    const hold = await world.reserve();
+    await world.credits.service.releaseReservation({
+      organizationId: ORG,
+      reservationId: hold.id,
+    });
+
+    await expect(world.generate()).rejects.toThrow('hold_not_dispatchable');
+
+    expect(world.modelCalls).toEqual([]);
+    expect(world.posts()).toEqual([]);
+    expect(world.credits.wallet.balance).toBe(100);
+  });
+
+  it("uses the organization's own provider account without holding or charging credits", async () => {
+    const world = createWorld();
+    world.ownProvider.isConnected = true;
+
+    await world.generate();
+
+    expect(world.modelCalls).toEqual([
+      { credential: OWN_CREDENTIAL, kind: 'text' },
+    ]);
+    expect(world.credits.rows('creditReservation')).toEqual([]);
+    expect(world.credits.wallet.balance).toBe(100);
+  });
+
+  it('refuses a response that may not continue, even on an own provider account', async () => {
+    const world = createWorld();
+    world.ownProvider.isConnected = true;
+    response.continuationRefusal = new Error('growth stopped');
+
+    await expect(world.generate()).rejects.toThrow('growth stopped');
+
+    expect(world.modelCalls).toEqual([]);
+  });
+
+  describe('a request that does not match what was admitted', () => {
+    it.each([
+      ['another actor', { actorId: 'creator-is-not-the-actor' }],
+      ['another organization', { organizationId: 'org-2' }],
+      ['another brand', { brandId: 'brand-2' }],
+      ['another account', { destinationCredentialId: 'account-b' }],
+      ['another run', { workflowExecutionId: 'execution-b' }],
+      ['another platform', { platform: Platform.LINKEDIN }],
+      ['another generation', { requestKey: 'generation-b' }],
+    ])('is refused for %s before any model call', async (_name, values) => {
+      const world = createWorld();
+      Object.assign(world.request.input, values);
+
+      await expect(world.generate()).rejects.toThrow('request_scope_changed');
+
+      expect(world.modelCalls).toEqual([]);
+      expect(world.credits.wallet.balance).toBe(100);
+    });
+
+    it('is refused when the output now belongs to another generation', async () => {
+      const world = createWorld();
+      Object.assign(world.credits.rows('breakoutResponseOutput')[0] ?? {}, {
+        generationKey: 'generation-b',
+      });
+
+      await expect(world.generate()).rejects.toThrow('generation_key_changed');
+
+      expect(world.modelCalls).toEqual([]);
+    });
+  });
+
+  it.each([
+    ['is not ready', { state: 'needs_review' }],
+    ['has unverified claims', { compliance: 'unverified' }],
+  ])(
+    'sends a draft whose receipt %s to review before scoring it',
+    async (_name, verdict) => {
+      const world = createWorld();
+      Object.assign(world.model.receipt, verdict);
+
+      await expect(world.generate()).resolves.toMatchObject({
+        kind: 'completed',
+      });
+
+      const postId = world.posts()[0]?.id;
+      expect(world.followUps).toEqual([
+        ['review', { generationKey: 'generation-a', postId }],
+        ['quality', postId],
+      ]);
+      expect(visible(world)).toHaveLength(1);
+    },
+  );
+
+  it('keeps a brand-blocked draft linked without review or scoring', async () => {
+    const world = createWorld();
+    world.model.blockedBy = 'brand_validation_blocked';
+
+    await expect(world.generate()).resolves.toMatchObject({
       kind: 'stopped',
       reasonCode: 'brand_validation_blocked',
     });
-    expect(bindBreakoutPostArtifact).toHaveBeenCalledOnce();
-    expect(h.review.queue).not.toHaveBeenCalled();
-    expect(h.quality.evaluate).not.toHaveBeenCalled();
-    expect(h.tx.post.updateMany).not.toHaveBeenCalled();
+
+    expect(response.bindings).toHaveLength(1);
+    expect(world.followUps).toEqual([]);
+    expect(visible(world)).toHaveLength(1);
+    expect(world.credits.wallet.balance).toBe(100 - PRICE);
   });
-  it('discards a paid draft it cannot link instead of orphaning it and reports why', async () => {
-    const h = fixture();
-    vi.mocked(bindBreakoutPostArtifact).mockResolvedValueOnce({
-      status: 'held',
-      reason: 'receipt_invalid',
-    });
-    expect(await h.service.generate(h.request)).toMatchObject({
+
+  it('discards a paid draft it cannot link, and reports why', async () => {
+    const world = createWorld();
+    response.bindingHold = 'receipt_invalid';
+
+    await expect(world.generate()).resolves.toMatchObject({
       kind: 'stopped',
       postId: null,
       reasonCode: 'breakout_artifact_binding_held:receipt_invalid',
     });
-    expect(h.tx.post.updateMany).toHaveBeenCalledWith({
-      where: expect.objectContaining({
-        organizationId: 'org-a',
-        brandId: 'brand-a',
-        credentialId: 'account-a',
-        breakoutOutputId: null,
-        targetExecutionState: TargetExecutionState.DRAFT,
-        OR: [{ id: 'post-a' }, { parentId: 'post-a' }],
-        isDeleted: false,
-      }),
-      data: { isDeleted: true },
-    });
-    expect(h.review.queue).not.toHaveBeenCalled();
-    expect(h.quality.evaluate).not.toHaveBeenCalled();
+
+    expect(visible(world)).toEqual([]);
+    expect(world.followUps).toEqual([]);
+    expect(world.credits.wallet.balance).toBe(100 - PRICE);
   });
-  describe('caption of a visual output', () => {
-    function caption(
-      format: 'image' | 'carousel' | 'video' | 'short' = 'image',
-    ) {
-      const h = fixture();
-      Object.assign(h.request.admission.scope, { format });
-      h.request.isVisualCaption = true;
-      h.request.input.format = 'text';
-      return h;
-    }
-    it('writes a plain text draft but neither binds, queues nor scores it: composition does', async () => {
-      const h = caption('carousel');
-      expect(await h.service.generate(h.request)).toMatchObject({
-        kind: 'completed',
-        postId: 'post-a',
+
+  describe('a thread', () => {
+    it('stores every segment in order under the first', async () => {
+      const world = createWorld({ thread: true });
+
+      await world.generate();
+
+      const [root, reply] = world.posts();
+      expect(world.modelCalls).toEqual([
+        expect.objectContaining({ kind: 'thread' }),
+      ]);
+      expect(world.posts()).toHaveLength(2);
+      expect(root).toMatchObject({
+        description: 'First segment',
+        format: PostFormat.THREAD,
+        order: 0,
       });
-      expect(h.posts.create).toHaveBeenCalledWith(
+      expect(reply).toMatchObject({
+        description: 'Second segment',
+        format: PostFormat.THREAD,
+        order: 1,
+        parentId: root?.id,
+      });
+    });
+
+    it('discards the segments already written when a later one fails', async () => {
+      const world = createWorld({ thread: true });
+      world.drafts.failAt = 2;
+
+      await expect(world.generate()).rejects.toThrow('segment write failed');
+
+      expect(world.posts()).toHaveLength(1);
+      expect(visible(world)).toEqual([]);
+      expect(world.followUps).toEqual([]);
+    });
+
+    it.each([
+      ['a single segment', 'Only one'],
+      ['ten segments', Array(10).fill('Part').join('\n\n')],
+      ['a segment over the channel limit', `Fine\n\n${'x'.repeat(281)}`],
+    ])('stores nothing for %s', async (_name, text) => {
+      const world = createWorld({ thread: true });
+      world.model.text = text;
+
+      await expect(world.generate()).rejects.toThrow('channel_limit');
+
+      expect(world.posts()).toEqual([]);
+    });
+  });
+
+  describe('the caption of a visual output', () => {
+    const createCaptionWorld = (
+      format: 'image' | 'carousel' | 'video' | 'short' = 'image',
+    ) => {
+      const world = createWorld();
+      Object.assign(world.request.admission.scope, { format });
+      Object.assign(world.request.input, { format: 'text' });
+      world.request.isVisualCaption = true;
+      return world;
+    };
+
+    it('is a plain paid text draft that composition will link, review and score', async () => {
+      const world = createCaptionWorld('carousel');
+
+      await expect(world.generate()).resolves.toMatchObject({
+        kind: 'completed',
+      });
+
+      expect(visible(world)).toEqual([
         expect.objectContaining({
           category: 'TEXT',
           format: PostFormat.STANDARD,
-          targetExecutionState: TargetExecutionState.DRAFT,
           ingredients: [],
+          targetExecutionState: TargetExecutionState.DRAFT,
         }),
-        [],
-        { skipsDailyPace: true },
-      );
-      expect(bindBreakoutPostArtifact).not.toHaveBeenCalled();
-      expect(h.review.queue).not.toHaveBeenCalled();
-      expect(h.quality.evaluate).not.toHaveBeenCalled();
-      expect(h.credits.reserveCredits).toHaveBeenCalledWith(
-        expect.objectContaining({ workloadId: 'generation-a:caption' }),
-      );
+      ]);
+      expect(response.bindings).toEqual([]);
+      expect(world.followUps).toEqual([]);
+      expect(world.credits.wallet.balance).toBe(100 - PRICE);
     });
-    it('discards a caption the receipt stopped, since nothing will compose it', async () => {
-      const h = caption();
-      h.generation.generate.mockImplementation(async (normal) => {
-        await normal.resolveApiKey(normal.input.model);
-        await normal.admitDispatch?.();
-        const { postId } = await normal.persistText('One useful follow-up');
-        return {
-          kind: 'stopped',
-          receipt: h.receipt,
-          postId,
-          reasonCode: 'brand_validation_blocked',
-          hasNewDispatch: true,
-        };
-      });
-      expect(await h.service.generate(h.request)).toMatchObject({
+
+    it('is discarded when the receipt stops it', async () => {
+      const world = createCaptionWorld();
+      world.model.blockedBy = 'brand_validation_blocked';
+
+      await expect(world.generate()).resolves.toMatchObject({
         kind: 'stopped',
       });
-      expect(h.tx.post.updateMany).toHaveBeenCalledWith({
-        where: expect.objectContaining({
-          OR: [{ id: 'post-a' }, { parentId: 'post-a' }],
-          breakoutOutputId: null,
-        }),
-        data: { isDeleted: true },
-      });
-      expect(bindBreakoutPostArtifact).not.toHaveBeenCalled();
+
+      expect(world.posts()).toHaveLength(1);
+      expect(visible(world)).toEqual([]);
     });
-    it('refuses a caption request that is not a text post of a visual output', async () => {
-      const h = fixture();
-      h.request.isVisualCaption = true;
-      await expect(h.service.generate(h.request)).rejects.toThrow(
+
+    it('is refused for a text output or a thread input', async () => {
+      const textOutput = createWorld();
+      textOutput.request.isVisualCaption = true;
+      const thread = createCaptionWorld();
+      Object.assign(thread.request.input, { format: 'thread' });
+
+      await expect(textOutput.generate()).rejects.toThrow(
         'request_scope_changed',
       );
-      const thread = caption();
-      thread.request.input.format = 'thread';
-      await expect(thread.service.generate(thread.request)).rejects.toThrow(
-        'request_scope_changed',
-      );
-      expect(thread.posts.create).not.toHaveBeenCalled();
+      await expect(thread.generate()).rejects.toThrow('request_scope_changed');
+
+      expect(thread.modelCalls).toEqual([]);
     });
-  });
-  it('saves every accepted thread segment with the canonical root relationship', async () => {
-    const h = fixture(true);
-    await h.service.generate(h.request);
-    expect(h.generation.generate).not.toHaveBeenCalled();
-    expect(h.posts.create).toHaveBeenNthCalledWith(
-      1,
-      expect.objectContaining({
-        format: PostFormat.THREAD,
-        description: 'First segment',
-        order: 0,
-      }),
-      [],
-      { skipsDailyPace: true },
-    );
-    expect(h.posts.create).toHaveBeenNthCalledWith(
-      2,
-      expect.objectContaining({
-        format: PostFormat.THREAD,
-        description: 'Second segment',
-        parentId: 'post-a',
-        order: 1,
-      }),
-      [],
-    );
-  });
-  it('discards a partly written thread instead of leaving paid segments nothing refers to', async () => {
-    const h = fixture(true);
-    h.posts.create
-      .mockResolvedValueOnce({ id: 'post-a' })
-      .mockRejectedValueOnce(new Error('segment write failed'));
-    await expect(h.service.generate(h.request)).rejects.toThrow(
-      'segment write failed',
-    );
-    expect(h.tx.post.updateMany).toHaveBeenCalledWith({
-      where: expect.objectContaining({
-        OR: [{ id: 'post-a' }, { parentId: 'post-a' }],
-        breakoutOutputId: null,
-      }),
-      data: { isDeleted: true },
-    });
-    expect(h.quality.evaluate).not.toHaveBeenCalled();
-  });
-  it('uses one real BYOK resolution while retaining fresh growth admission and skipping a platform hold', async () => {
-    const h = fixture();
-    h.textCredits.resolveDispatch.mockResolvedValue({
-      keys: { [ByokProvider.OPENROUTER]: 'fixture-private-key' },
-    });
-    await h.service.generate(h.request);
-    expect(admitBreakoutGenerationContinuation).toHaveBeenCalled();
-    expect(h.textCredits.resolveDispatch).toHaveBeenCalledOnce();
-    expect(h.credits.reserveCredits).not.toHaveBeenCalled();
-    expect(h.credits.settleReservation).not.toHaveBeenCalled();
-  });
-  it('never reissues a hold or provider call when the normal receipt is already in progress', async () => {
-    const h = fixture();
-    h.generation.generate.mockResolvedValue({
-      kind: 'in_progress',
-      receipt: { execution: null } as BrandedTextGenerationOutcomeV1['receipt'],
-      hasNewDispatch: false,
-    });
-    await h.service.generate(h.request);
-    expect(h.credits.reserveCredits).not.toHaveBeenCalled();
-    expect(h.credits.settleReservation).not.toHaveBeenCalled();
-    expect(h.posts.create).not.toHaveBeenCalled();
-  });
-  it('holds an expired/released price receipt without starting new provider work or creating a draft', async () => {
-    const h = fixture();
-    h.credits.reserveCredits.mockResolvedValue({
-      id: 'hold-a',
-      status: CreditReservationStatus.RELEASED,
-    });
-    await expect(h.service.generate(h.request)).rejects.toThrow(
-      'hold_not_dispatchable',
-    );
-    expect(h.posts.create).not.toHaveBeenCalled();
-    expect(h.credits.settleReservation).not.toHaveBeenCalled();
-  });
-  it('requires the exact persisted generation key and captured actor before private model/key reads', async () => {
-    const h = fixture();
-    h.request.input.actorId = 'creator-is-not-the-actor';
-    await expect(h.service.generate(h.request)).rejects.toThrow(
-      'request_scope_changed',
-    );
-    expect(h.textCredits.resolveDispatch).not.toHaveBeenCalled();
-    expect(h.posts.create).not.toHaveBeenCalled();
   });
 });

@@ -5,6 +5,7 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { runIdempotent } from '@api/helpers/utils/idempotency/idempotency.util';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { readOptionalString } from '@api/services/agent-orchestrator/tools/agent-tool-parameter-readers';
+import { resolveToolSchedulePrincipal } from '@api/services/agent-orchestrator/utils/agent-initiating-principal.util';
 import { CacheService } from '@api/services/cache/cache.service';
 import { requireExecutableOutreachPair } from '@api/services/campaign/outreach-capability.util';
 import {
@@ -334,6 +335,7 @@ export class AgentCampaignToolHandler {
                 campaignId,
                 ctx.organizationId,
                 ctx.brandId,
+                resolveToolSchedulePrincipal(ctx),
               )
             : await this.campaignsService.pause(
                 campaignId,

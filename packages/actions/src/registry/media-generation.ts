@@ -85,6 +85,7 @@ export const MEDIA_GENERATION_TYPE_PARAMETERS: Readonly<
     'endFrame',
     'imageUrl',
     'isDraft',
+    'isSeparateVideo',
     'videoReferences',
     'sourceVideoId',
   ]),

@@ -14,6 +14,7 @@ export const userAttributes = createEntityAttributes([
   'banned',
   'banReason',
   'banExpires',
+  'deletionRequestedAt',
   'isOnboardingCompleted',
   'onboardingStartedAt',
   'onboardingCompletedAt',

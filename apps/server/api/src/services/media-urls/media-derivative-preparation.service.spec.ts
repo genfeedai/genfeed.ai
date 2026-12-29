@@ -1,396 +1,448 @@
-import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
-import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
-import { mediaSourceIdentity } from '@api/services/media-urls/media-delivery-policy.util';
-import { MediaDerivativePreparationService } from '@api/services/media-urls/media-derivative-preparation.service';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import type { MediaDeliverySource } from '@genfeedai/contracts/interfaces';
-import { MEDIA_DELIVERY_QUEUE } from '@genfeedai/contracts/queue';
-import { testId } from '@helpers/testing/test-id.helper';
-import { ConfigService } from '@libs/config/config.service';
-import { getQueueToken } from '@nestjs/bullmq';
-import { Test } from '@nestjs/testing';
+import { createVariantWorld } from '@api/services/media-urls/media-variant.world.testing';
+import type { Row } from '@api/shared/testing/in-memory-tables';
+import { PostVisibility } from '@genfeedai/contracts';
 import * as Sentry from '@sentry/nestjs';
-import {
-  AxiosError,
-  AxiosHeaders,
-  type InternalAxiosRequestConfig,
-} from 'axios';
+import { AxiosError, AxiosHeaders } from 'axios';
 
+vi.unmock('@genfeedai/prisma');
 vi.mock('axios', async (original) => original());
-
 vi.mock('@sentry/nestjs', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@sentry/nestjs')>()),
   captureException: vi.fn(),
 }));
 
-vi.mock('@genfeedai/config', async (original) => ({
-  ...(await original<typeof import('@genfeedai/config')>()),
-  isCloudDeployment: () => true,
-}));
+const NOW = new Date('2026-10-23T12:00:00.000Z');
+const SCOPE = { organizationId: 'org-1', userId: 'creator' };
 
-const source: MediaDeliverySource = {
-  brandId: null,
-  category: 'IMAGE',
-  fileSize: 100,
-  generationCompletedAt: null,
-  id: testId('ingredient', 1),
-  isPublic: false,
-  metadataId: null,
-  mimeType: 'image/png',
-  organizationId: testId('org', 1),
-  s3Key: 'ingredients/images/random-source.png',
-  scope: 'USER',
-  userId: testId('user', 1),
-  version: 1,
-};
-const data = {
-  organizationId: source.organizationId as string,
-  ingredientId: source.id,
-  sourceIdentity: mediaSourceIdentity(source),
-  purpose: 'public-share' as const,
-};
-
-function filesFailure(status: number, body: unknown): AxiosError<unknown> {
-  return new AxiosError(
+/** The files service refusing a copy. */
+const refusal = (status: number, data: unknown) =>
+  new AxiosError(
     `Request failed with status code ${status}`,
     undefined,
     undefined,
     undefined,
     {
       config: { headers: new AxiosHeaders() },
-      data: body,
+      data,
       headers: {},
       status,
       statusText: 'Refused',
     },
   );
-}
 
-async function setup() {
-  const prisma = {
-    mediaDeliveryVariant: {
-      upsert: vi
-        .fn()
-        .mockResolvedValue({ id: testId('variant', 1), state: 'PENDING' }),
-      findFirst: vi.fn().mockResolvedValue({ state: 'PENDING' }),
-      findMany: vi.fn().mockResolvedValue([]),
-      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
-    },
-  };
-  const config = {
-    isAuthorizedMediaDeliveryEnabled: true,
-    isAuthorizedMediaPreparationEnabled: false,
-  };
-  const issuer = {
-    hasPublicPermission: vi.fn().mockResolvedValue(true),
-    readPublicSources: vi.fn().mockResolvedValue([source]),
-    readSources: vi.fn().mockResolvedValue([source]),
-  };
-  const files = {
-    copyInS3: vi.fn().mockResolvedValue(undefined),
-  };
-  const queue = { add: vi.fn() };
-  const module = await Test.createTestingModule({
-    providers: [
-      MediaDerivativePreparationService,
-      { provide: ConfigService, useValue: config },
-      { provide: PrismaService, useValue: prisma },
-      { provide: AuthorizedMediaUrlService, useValue: issuer },
-      { provide: FilesClientService, useValue: files },
-      { provide: getQueueToken(MEDIA_DELIVERY_QUEUE), useValue: queue },
-    ],
-  }).compile();
+function createWorld() {
+  const world = createVariantWorld();
   return {
-    service: module.get(MediaDerivativePreparationService),
-    prisma,
-    issuer,
-    files,
-    queue,
-    config,
+    ...world,
+    enqueue: (
+      id = 'picture',
+      purpose: 'public-social' | 'public-share' = 'public-share',
+    ) => world.preparation.enqueue('org-1', id, purpose),
+    /** Runs the queued jobs as the worker does. */
+    work: async () => {
+      for (const { data } of world.queue.jobs.splice(0))
+        await world.preparation.process(data);
+    },
+    queued: () => world.queue.jobs.map(({ data }) => data.ingredientId),
   };
 }
 
-describe('protected derivative preparation', () => {
-  it('does no queue or rendering work before activation', async () => {
-    const { service, config, prisma, queue, files } = await setup();
-    config.isAuthorizedMediaDeliveryEnabled = false;
-    await service.enqueue(data.organizationId, source.id, 'public-share');
-    await service.process(data);
-    expect(prisma.mediaDeliveryVariant.upsert).not.toHaveBeenCalled();
-    expect(queue.add).not.toHaveBeenCalled();
-    expect(files.copyInS3).not.toHaveBeenCalled();
-  });
-  it('supports explicit prewarming before delivery activation', async () => {
-    const { service, config, queue } = await setup();
-    config.isAuthorizedMediaDeliveryEnabled = false;
-    config.isAuthorizedMediaPreparationEnabled = true;
-    await service.enqueue(data.organizationId, source.id, 'public-share');
-    expect(queue.add).toHaveBeenCalledOnce();
+describe('MediaDerivativePreparationService', () => {
+  beforeEach(() => {
+    vi.stubEnv('GENFEED_CLOUD', 'true');
+    vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
+    vi.clearAllMocks();
   });
 
-  it('recovers a pending public variant after a failed enqueue using the same durable job identity', async () => {
-    const { service, issuer, prisma, queue } = await setup();
-    issuer.hasPublicPermission.mockResolvedValue(true);
-    prisma.mediaDeliveryVariant.findMany.mockResolvedValue([
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
+
+  describe('switched on', () => {
+    it.each([
+      ['for signed delivery', true, false, true],
+      ['ahead of signed delivery', false, true, true],
+      ['by neither flag', false, false, false],
+    ])('%s', async (_case, isDelivered, isPrepared, isEnabled) => {
+      const world = createWorld();
+      world.addMedia('picture');
+      Object.assign(world.flags, {
+        isAuthorizedMediaDeliveryEnabled: isDelivered,
+        isAuthorizedMediaPreparationEnabled: isPrepared,
+      });
+
+      await world.enqueue();
+      await world.preparation.enqueuePublicMissing(['picture'], 'public-og');
+
+      expect(world.queued()).toHaveLength(isEnabled ? 2 : 0);
+      expect(world.variants()).toHaveLength(isEnabled ? 2 : 0);
+    });
+
+    it('never on a self-hosted installation', async () => {
+      vi.stubEnv('GENFEED_CLOUD', '');
+      const world = createWorld();
+      world.addMedia('picture');
+
+      await world.enqueue();
+
+      expect(world.variants()).toEqual([]);
+    });
+
+    it('not for a job that was queued before it was switched off', async () => {
+      const world = createWorld();
+      world.addMedia('picture');
+      await world.enqueue();
+      world.flags.isAuthorizedMediaDeliveryEnabled = false;
+
+      await world.work();
+
+      expect(world.storage.copies).toEqual([]);
+    });
+  });
+
+  it('copies public media to an object of its own', async () => {
+    const world = createWorld();
+    world.addMedia('picture');
+
+    await world.enqueue();
+    expect(world.variants()).toMatchObject([
       {
-        ingredientId: source.id,
-        sourceIdentity: data.sourceIdentity,
+        ingredientId: 'picture',
+        organizationId: 'org-1',
+        policyVersion: 2,
+        purpose: 'public-share',
+        sourceKey: 'ingredients/images/picture.png',
+        sourceVersion: 1,
         state: 'PENDING',
       },
     ]);
-    await service.enqueuePublicMissing([source.id], 'public-share');
-    expect(queue.add).toHaveBeenCalledOnce();
-    prisma.mediaDeliveryVariant.findMany.mockResolvedValue([
-      {
-        ingredientId: source.id,
-        sourceIdentity: data.sourceIdentity,
-        state: 'FAILED',
-      },
+    expect(world.storage.copies).toEqual([]);
+    await world.work();
+
+    const [variant] = world.variants();
+    const copy = `public/media/org-1/public-share/${variant.sourceIdentity}.png`;
+    expect(world.storage.copies).toEqual([
+      ['ingredients/images/picture.png', copy],
     ]);
-    await service.enqueuePublicMissing([source.id], 'public-share');
-    expect(queue.add).toHaveBeenCalledOnce();
-  });
-
-  it('reads the variants of a whole public listing in one query per organization', async () => {
-    const { service, issuer, prisma, queue } = await setup();
-    const second: MediaDeliverySource = {
-      ...source,
-      id: testId('ingredient', 2),
-      s3Key: 'ingredients/images/second-source.png',
-    };
-    const third: MediaDeliverySource = {
-      ...source,
-      id: testId('ingredient', 3),
-      s3Key: 'ingredients/images/third-source.png',
-    };
-    issuer.readPublicSources.mockResolvedValue([source, second, third]);
-    prisma.mediaDeliveryVariant.findMany.mockResolvedValue([
-      {
-        ingredientId: source.id,
-        sourceIdentity: mediaSourceIdentity(source),
-        state: 'READY',
-      },
-      {
-        ingredientId: second.id,
-        sourceIdentity: mediaSourceIdentity(second),
-        state: 'FAILED',
-      },
-    ]);
-
-    await service.enqueuePublicMissing(
-      [source.id, second.id, third.id],
-      'public-share',
-    );
-
-    expect(prisma.mediaDeliveryVariant.findMany).toHaveBeenCalledOnce();
-    expect(prisma.mediaDeliveryVariant.findFirst).not.toHaveBeenCalled();
-    // Only the item with no variant row is queued: READY and FAILED are left.
-    expect(queue.add).toHaveBeenCalledOnce();
-    expect(queue.add).toHaveBeenCalledWith(
-      'prepare',
-      expect.objectContaining({ ingredientId: third.id }),
-      expect.anything(),
-    );
-  });
-
-  it('deduplicates durable source/policy identity and performs no rendering at enqueue', async () => {
-    const { service, prisma, queue, files } = await setup();
-    await service.enqueue(data.organizationId, source.id, 'public-share');
-    expect(prisma.mediaDeliveryVariant.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        create: expect.objectContaining({
-          sourceIdentity: data.sourceIdentity,
-          policyVersion: 2,
-          purpose: 'public-share',
-          sourceKey: source.s3Key,
-        }),
-      }),
-    );
-    expect(queue.add).toHaveBeenCalledWith(
-      'prepare',
-      data,
-      expect.objectContaining({
-        jobId: `media-delivery-${testId('variant', 1)}`,
-      }),
-    );
-    expect(files.copyInS3).not.toHaveBeenCalled();
-  });
-
-  it('queues a failed preview again on request, but not within the cooldown', async () => {
-    const { service, prisma, queue } = await setup();
-    prisma.mediaDeliveryVariant.upsert.mockResolvedValue({
-      id: testId('variant', 1),
-      state: 'FAILED',
-      updatedAt: new Date(Date.now() - 5_000),
+    expect(variant).toMatchObject({
+      failureCode: null,
+      state: 'READY',
+      storageKey: copy,
     });
-    await service.enqueue(data.organizationId, source.id, 'public-share');
-    expect(queue.add).not.toHaveBeenCalled();
-
-    prisma.mediaDeliveryVariant.upsert.mockResolvedValue({
-      id: testId('variant', 1),
-      state: 'FAILED',
-      updatedAt: new Date(Date.now() - 120_000),
-    });
-    await service.enqueue(data.organizationId, source.id, 'public-share');
-    expect(queue.add).toHaveBeenCalledOnce();
-  });
-
-  it.each(['READY', 'UNSUPPORTED'])(
-    'does not enqueue, reopen or render an unchanged %s variant',
-    async (state) => {
-      const { service, prisma, files, queue } = await setup();
-      prisma.mediaDeliveryVariant.upsert.mockResolvedValue({
-        id: testId('variant', 1),
-        state,
-      });
-      prisma.mediaDeliveryVariant.findFirst.mockResolvedValue({ state });
-      await service.enqueue(data.organizationId, source.id, 'public-share');
-      await service.process(data);
-      await service.enqueue(data.organizationId, source.id, 'public-share');
-      await service.process(data);
-      expect(queue.add).not.toHaveBeenCalled();
-      expect(files.copyInS3).not.toHaveBeenCalled();
-      expect(prisma.mediaDeliveryVariant.updateMany).not.toHaveBeenCalled();
-    },
-  );
-
-  it('allows a new source identity after an unsupported variant', async () => {
-    const { service, issuer, prisma, queue } = await setup();
-    prisma.mediaDeliveryVariant.upsert.mockResolvedValueOnce({
-      id: testId('variant', 1),
-      state: 'UNSUPPORTED',
-    });
-    await service.enqueue(data.organizationId, source.id, 'public-share');
-    expect(queue.add).not.toHaveBeenCalled();
-
-    const revised = { ...source, version: 2 };
-    issuer.readSources.mockResolvedValue([revised]);
-    await service.enqueue(data.organizationId, source.id, 'public-share');
-    expect(queue.add).toHaveBeenCalledWith(
-      'prepare',
-      { ...data, sourceIdentity: mediaSourceIdentity(revised) },
-      expect.any(Object),
-    );
   });
 
   it.each([
-    filesFailure(400, { message: 'Invalid stored object key' }),
-    filesFailure(401, { message: 'Unauthorized' }),
-    filesFailure(404, { message: 'Stored object not found' }),
-    filesFailure(503, { message: 'Storage unavailable' }),
-    new AxiosError('Connection reset', 'ECONNRESET'),
-    new Error('copy failed'),
-  ])('marks the variant failed and reports a copy error: %s', async (error) => {
-    const { service, prisma, files } = await setup();
-    files.copyInS3.mockRejectedValue(error);
-    await expect(service.process(data)).rejects.toBe(error);
-    expect(prisma.mediaDeliveryVariant.updateMany).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        data: {
-          failureCode: 'PREPARATION_FAILED',
-          state: 'FAILED',
-          storageKey: null,
-        },
-      }),
-    );
-    expect(Sentry.captureException).toHaveBeenCalledWith(
-      error,
-      expect.objectContaining({ tags: { queue: 'media-delivery' } }),
-    );
+    ['IMAGE', 'ingredients/images/one.JPG', '.jpg'],
+    ['IMAGE_EDIT', 'ingredients/images/one', '.png'],
+    ['VIDEO', 'ingredients/videos/one.webm', '.webm'],
+    ['VIDEO_EDIT', 'ingredients/videos/one', '.mp4'],
+  ])('names the copy of %s %s with %s', async (category, s3Key, ending) => {
+    const world = createWorld();
+    world.addMedia('picture', { category, s3Key });
+
+    await world.enqueue();
+    await world.work();
+
+    const [[from, to]] = world.storage.copies;
+    expect(from).toBe(s3Key);
+    expect(to.endsWith(ending)).toBe(true);
   });
 
-  it('copies the picture to a separate public object with no platform mark', async () => {
-    const { service, prisma, files } = await setup();
-    await service.process(data);
-    expect(files.copyInS3).toHaveBeenCalledOnce();
-    expect(files.copyInS3).toHaveBeenCalledWith(
-      source.s3Key,
-      `public/media/${data.organizationId}/public-share/${data.sourceIdentity}.png`,
-    );
-    expect(prisma.mediaDeliveryVariant.updateMany).toHaveBeenLastCalledWith({
-      data: {
+  it('makes one copy however often it is asked', async () => {
+    const world = createWorld();
+    world.addMedia('picture');
+
+    await world.enqueue();
+    await world.enqueue();
+    expect(world.queued()).toEqual(['picture']);
+    const [job] = world.queue.jobs;
+    await world.work();
+    await world.enqueue();
+    await world.preparation.process(job.data);
+
+    expect(world.queued()).toEqual([]);
+    expect(world.variants()).toHaveLength(1);
+    expect(world.storage.copies).toHaveLength(1);
+  });
+
+  it.each<[string, Row]>([
+    ['of another kind', { category: 'MUSIC' }],
+    ['without a file', { s3Key: null }],
+    ['stored elsewhere', { s3Key: 'https://elsewhere.example/a.png' }],
+  ])('makes no copy of media %s, until that changes', async (_case, values) => {
+    const world = createWorld();
+    const media = world.addMedia('picture', values);
+
+    await world.enqueue();
+    await world.enqueue();
+    expect(world.variants()).toMatchObject([{ state: 'UNSUPPORTED' }]);
+    expect(world.queued()).toEqual([]);
+
+    Object.assign(media, {
+      category: 'IMAGE',
+      s3Key: 'ingredients/images/new.png',
+      version: 2,
+    });
+    await world.enqueue();
+    await world.work();
+    expect(world.variants()).toMatchObject([
+      { state: 'UNSUPPORTED' },
+      { state: 'READY' },
+    ]);
+  });
+
+  describe('permission', () => {
+    it('comes from the media itself or from a public post', async () => {
+      const world = createWorld();
+      world.addMedia('shared', { isPublic: false, scope: 'PUBLIC' });
+      world.addMedia('posted', { isPublic: false });
+      world.addPost('posted');
+
+      await world.enqueue('shared');
+      await world.enqueue('posted');
+
+      expect(world.queued()).toEqual(['shared', 'posted']);
+    });
+
+    it.each<[string, Row | null]>([
+      ['is in no post', null],
+      ['is in a private post', { visibility: PostVisibility.PRIVATE }],
+      ['is in a deleted post', { isDeleted: true }],
+      ['is in a post of another organization', { organizationId: 'org-2' }],
+    ])('is missing when private media %s', async (_case, post) => {
+      const world = createWorld();
+      world.addMedia('picture', { isPublic: false });
+      if (post) world.addPost('picture', post);
+
+      await expect(world.enqueue()).rejects.toThrow('no public-delivery');
+      await expect(
+        world.preparation.prepare(SCOPE, ['picture'], 'public-share'),
+      ).rejects.toThrow('no public-delivery');
+      expect(world.variants()).toEqual([]);
+    });
+
+    it('is never given for a copy to a social platform', async () => {
+      const world = createWorld();
+      world.addMedia('picture');
+
+      await expect(world.enqueue('picture', 'public-social')).rejects.toThrow(
+        'no public-delivery',
+      );
+      await expect(
+        world.preparation.prepare(SCOPE, ['picture'], 'public-social'),
+      ).rejects.toThrow('no public-delivery');
+      expect(world.variants()).toEqual([]);
+    });
+
+    it('is checked again when the job runs', async () => {
+      const world = createWorld();
+      const media = world.addMedia('picture');
+      await world.enqueue();
+      const [{ data }] = world.queue.jobs;
+
+      media.isPublic = false;
+      await world.preparation.process(data);
+      media.isPublic = true;
+      await world.preparation.process({ ...data, purpose: 'public-social' });
+      await world.preparation.process({ ...data, organizationId: 'org-2' });
+      media.version = 2;
+      await world.preparation.process(data);
+      media.version = 1;
+      media.isDeleted = true;
+      await world.preparation.process(data);
+
+      expect(world.storage.copies).toEqual([]);
+      expect(world.variants()).toMatchObject([{ state: 'PENDING' }]);
+    });
+  });
+
+  describe('asked for by a member', () => {
+    it('prepares everything that was asked for', async () => {
+      const world = createWorld();
+      world.addMedia('one');
+      world.addMedia('two', { scope: 'PUBLIC', userId: 'colleague' });
+
+      await world.preparation.prepare(
+        SCOPE,
+        ['one', 'two', 'one'],
+        'public-share',
+      );
+
+      expect(world.queued()).toEqual(['one', 'two']);
+    });
+
+    it.each<[string, Row]>([
+      ['is not theirs', { userId: 'colleague' }],
+      ['is deleted', { isDeleted: true }],
+      ['is of another organization', { organizationId: 'org-2' }],
+    ])('prepares nothing when one of them %s', async (_case, values) => {
+      const world = createWorld();
+      world.addMedia('one');
+      world.addMedia('two', values);
+
+      await expect(
+        world.preparation.prepare(SCOPE, ['one', 'two'], 'public-share'),
+      ).rejects.toThrow('Media is unavailable');
+      expect(world.queued()).toEqual([]);
+    });
+  });
+
+  describe('a public page', () => {
+    it('queues only what has no copy yet, or whose job was lost', async () => {
+      const world = createWorld();
+      for (const id of ['ready', 'failed', 'waiting']) {
+        world.addMedia(id);
+        await world.enqueue(id);
+      }
+      const [ready, failed] = world.variants();
+      ready.state = 'READY';
+      failed.state = 'FAILED';
+      failed.updatedAt = new Date(0);
+      world.queue.jobs.length = 0;
+      world.addMedia('new');
+      world.addMedia('foreign', { organizationId: 'org-2' });
+      world.addMedia('song', { category: 'MUSIC' });
+      world.addMedia('private', { isPublic: false });
+      world.addMedia('ownerless', { organizationId: null });
+
+      await world.preparation.enqueuePublicMissing(
+        [
+          'ready',
+          'failed',
+          'waiting',
+          'new',
+          'foreign',
+          'song',
+          'private',
+          'ownerless',
+        ],
+        'public-share',
+      );
+
+      expect(world.queued()).toEqual(['waiting', 'new', 'foreign']);
+    });
+
+    it('looks for the copy of the current file and purpose', async () => {
+      const world = createWorld();
+      const media = world.addMedia('picture');
+      await world.enqueue();
+      await world.work();
+
+      await world.preparation.enqueuePublicMissing(['picture'], 'public-og');
+      expect(world.queue.jobs).toMatchObject([
+        { data: { purpose: 'public-og' } },
+      ]);
+      await world.work();
+
+      media.version = 2;
+      await world.preparation.enqueuePublicMissing(['picture'], 'public-og');
+      expect(world.queued()).toEqual(['picture']);
+    });
+
+    it('reads the copies of a whole page at once, up to fifty', async () => {
+      const world = createWorld();
+      const ids = Array.from({ length: 51 }, (_, index) => `media-${index}`);
+      for (const id of ids) world.addMedia(id);
+
+      await world.preparation.enqueuePublicMissing(ids, 'public-share');
+
+      expect(world.queued()).toEqual(ids.slice(0, 50));
+      expect(
+        world.statements.filter(
+          (statement) => statement === 'mediaDeliveryVariant.findMany',
+        ),
+      ).toHaveLength(1);
+    });
+  });
+
+  describe('a copy that fails', () => {
+    it('is marked, reported and tried again by the queue', async () => {
+      const world = createWorld();
+      world.addMedia('picture');
+      const foreign = world.addVariant('foreign', {
+        ingredientId: 'picture',
+        organizationId: 'org-2',
+      });
+      await world.enqueue();
+      const [{ data }] = world.queue.jobs;
+      const error = refusal(400, { message: 'Not a supported image' });
+      world.storage.onCopy = () => {
+        throw error;
+      };
+
+      await expect(world.preparation.process(data)).rejects.toBe(error);
+
+      expect(foreign.state).toBe('PENDING');
+      expect(world.variants()[1]).toMatchObject({
+        failureCode: 'PREPARATION_FAILED',
+        state: 'FAILED',
+        storageKey: null,
+      });
+      expect(Sentry.captureException).toHaveBeenCalledExactlyOnceWith(error, {
+        extra: {
+          filesReason: 'Not a supported image',
+          filesStatus: 400,
+          ingredientId: 'picture',
+          organizationId: 'org-1',
+          purpose: 'public-share',
+        },
+        tags: { queue: 'media-delivery' },
+      });
+
+      world.storage.onCopy = () => undefined;
+      await world.preparation.process(data);
+      expect(world.variants()[1]).toMatchObject({
         failureCode: null,
         state: 'READY',
-        storageKey: `public/media/${data.organizationId}/public-share/${data.sourceIdentity}.png`,
-      },
-      where: {
-        ingredientId: source.id,
-        isDeleted: false,
-        organizationId: data.organizationId,
-        policyVersion: 2,
-        purpose: 'public-share',
-        sourceIdentity: data.sourceIdentity,
-      },
-    });
-  });
-
-  it('keeps the original extension on the public copy', async () => {
-    const { service, issuer, files } = await setup();
-    const jpeg = { ...source, s3Key: 'ingredients/images/random-source.JPG' };
-    issuer.readSources.mockResolvedValue([jpeg]);
-    await service.process({
-      ...data,
-      sourceIdentity: mediaSourceIdentity(jpeg),
-    });
-    expect(files.copyInS3).toHaveBeenCalledWith(
-      jpeg.s3Key,
-      `public/media/${data.organizationId}/public-share/${mediaSourceIdentity(jpeg)}.jpg`,
-    );
-  });
-
-  it('rechecks source revision/permission after delay and copies nothing for a stale source or a withdrawn permission', async () => {
-    const { service, issuer, files } = await setup();
-    issuer.readSources.mockResolvedValue([{ ...source, version: 2 }]);
-    await service.process(data);
-    expect(files.copyInS3).not.toHaveBeenCalled();
-    issuer.readSources.mockResolvedValue([source]);
-    issuer.hasPublicPermission.mockResolvedValue(false);
-    await service.process(data);
-    expect(files.copyInS3).not.toHaveBeenCalled();
-  });
-
-  it('reports the files service status and reason when a copy is refused', async () => {
-    const { service, files } = await setup();
-    files.copyInS3.mockRejectedValue(
-      new AxiosError(
-        'Request failed with status code 400',
-        'ERR_BAD_REQUEST',
-        undefined,
-        undefined,
-        {
-          config: {} as InternalAxiosRequestConfig,
-          data: { message: 'Source object is not a supported image' },
-          headers: {},
-          status: 400,
-          statusText: 'Bad Request',
-        },
-      ),
-    );
-    await expect(service.process(data)).rejects.toThrow('status code 400');
-    expect(Sentry.captureException).toHaveBeenCalledWith(
-      expect.any(Error),
-      expect.objectContaining({
-        extra: expect.objectContaining({
-          filesReason: 'Source object is not a supported image',
-          filesStatus: 400,
-          ingredientId: source.id,
-        }),
-      }),
-    );
-  });
-
-  it('scopes every variant bulk write to the job organization and live rows', async () => {
-    const { service, prisma, files } = await setup();
-    await service.process(data);
-    files.copyInS3.mockRejectedValue(new Error('copy failed'));
-    await expect(service.process(data)).rejects.toThrow();
-    const calls = prisma.mediaDeliveryVariant.updateMany.mock.calls;
-    expect(calls.length).toBeGreaterThanOrEqual(3);
-    for (const [args] of calls) {
-      expect(args.where).toMatchObject({
-        isDeleted: false,
-        organizationId: data.organizationId,
       });
-    }
+    });
+
+    it.each<[string, Error, Row]>([
+      [
+        'a long text',
+        refusal(503, 'x'.repeat(400)),
+        { filesReason: 'x'.repeat(300), filesStatus: 503 },
+      ],
+      ['no reason', refusal(500, { code: 7 }), { filesStatus: 500 }],
+      ['no answer', new AxiosError('Connection reset', 'ECONNRESET'), {}],
+      ['another error', new Error('copy failed'), {}],
+    ])('is reported with %s', async (_case, error, details) => {
+      const world = createWorld();
+      world.addMedia('picture');
+      await world.enqueue();
+      world.storage.onCopy = () => {
+        throw error;
+      };
+
+      await expect(world.work()).rejects.toBe(error);
+
+      expect(vi.mocked(Sentry.captureException).mock.calls[0][1]).toEqual({
+        extra: {
+          ...details,
+          ingredientId: 'picture',
+          organizationId: 'org-1',
+          purpose: 'public-share',
+        },
+        tags: { queue: 'media-delivery' },
+      });
+    });
+
+    it('is queued again on request, but not within a minute', async () => {
+      const world = createWorld();
+      world.addMedia('picture');
+      await world.enqueue();
+      world.queue.jobs.length = 0;
+      const [variant] = world.variants();
+      variant.state = 'FAILED';
+
+      variant.updatedAt = new Date(NOW.getTime() - 59_999);
+      await world.enqueue();
+      expect(world.queued()).toEqual([]);
+
+      variant.updatedAt = new Date(NOW.getTime() - 60_000);
+      await world.enqueue();
+      expect(world.queued()).toEqual(['picture']);
+    });
   });
 });

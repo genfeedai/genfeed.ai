@@ -137,6 +137,10 @@ describe('PostGroupsController', () => {
               })),
             }),
             validate: async () => [{ index: 1, message: 'no channel' }],
+            validateRelease: async (
+              org: string,
+              release: { title?: string },
+            ) => (release.title ? null : `${org} needs a title`),
           },
         },
         {
@@ -547,6 +551,15 @@ describe('PostGroupsController', () => {
       ).toEqual({ errors: [{ index: 1, message: 'no channel' }] });
     });
 
+    it('says why one release would be refused, creating none (#11425)', async () => {
+      expect(await controller.validateRelease(user, { release: {} })).toEqual({
+        error: 'org-1 needs a title',
+      });
+      expect(
+        await controller.validateRelease(user, { release: { title: 'Hi' } }),
+      ).toEqual({ error: null });
+    });
+
     it('creates every release under the caller key', async () => {
       expect(
         await controller.createBatch(user, {
@@ -597,6 +610,9 @@ describe('PostGroupsController', () => {
       const limited = { ...user, allowedBrandIds: ['brand-limited'] };
       await expect(
         controller.validateBatch(limited, { releases: [{}] }),
+      ).rejects.toThrow(NotFoundException);
+      await expect(
+        controller.validateRelease(limited, { release: {} }),
       ).rejects.toThrow(NotFoundException);
       await expect(
         controller.previewBatch(limited, { releases: [{}] }),
@@ -702,6 +718,7 @@ describe('PostGroupsController', () => {
     ).toEqual([ApiKeyScope.POSTS_DRAFT, ApiKeyScope.POSTS_SCHEDULE]);
     for (const route of [
       'validateBatch',
+      'validateRelease',
       'previewBatch',
       'previewPolicy',
       'createBatch',

@@ -1,207 +1,182 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  archiveThread,
+  getThread,
+  getThreadEvents,
+  getThreadSnapshot,
+  listThreads,
+  respondToInputRequest,
+  startAgentChatStream,
+  updateThreadContext,
+} from '../../src/api/threads';
+import { type ApiRequest, reply, resource, serveApi } from '../support/fake-api';
 
-const mockGet = vi.fn();
-const mockGetPage = vi.fn();
-const mockPatch = vi.fn();
-const mockPost = vi.fn();
-const mockFlattenCollection = vi.fn();
-const mockFlattenSingle = vi.fn();
+interface StoredThread {
+  brandId?: string | null;
+  contextVersion: number;
+  id: string;
+  status: string;
+}
 
-vi.mock('../../src/api/client', () => ({
-  get: (...args: unknown[]) => mockGet(...args),
-  getPage: (...args: unknown[]) => mockGetPage(...args),
-  patch: (...args: unknown[]) => mockPatch(...args),
-  post: (...args: unknown[]) => mockPost(...args),
-}));
+const snapshot = {
+  lastSequence: 4,
+  pendingInputRequests: [],
+  threadId: 'thread-1',
+  timeline: [],
+};
 
-vi.mock('../../src/api/json-api', () => ({
-  flattenCollection: (...args: unknown[]) => mockFlattenCollection(...args),
-  flattenSingle: (...args: unknown[]) => mockFlattenSingle(...args),
-}));
+let threads: StoredThread[];
+let requests: ApiRequest[];
+
+function answer({ body, method, path, query }: ApiRequest) {
+  const [, , collection, id, action, requestId, responses] = path.split('/');
+  if (collection !== 'threads') return undefined;
+  const changes = (body ?? {}) as Record<string, unknown>;
+
+  if (path.endsWith('/turns/stream') && method === 'POST') {
+    const threadId = id === 'turns' ? 'thread-new' : id;
+    return reply({ contextVersion: 1, runId: 'run-1', threadId });
+  }
+  if (!id) {
+    const found = threads.filter((thread) => !query.status || thread.status === query.status);
+    return reply({ data: found.map((thread) => resource('agent-thread', thread)) });
+  }
+
+  const thread = threads.find((stored) => stored.id === id);
+  if (!thread) return undefined;
+  const single = () => reply({ data: resource('agent-thread', thread) });
+
+  if (!action && method === 'GET') return single();
+  if (!action && method === 'PATCH') {
+    Object.assign(thread, changes);
+    return single();
+  }
+  if (action === 'context' && method === 'PATCH') {
+    if (changes.expectedContextVersion !== thread.contextVersion) {
+      return reply({ message: 'The thread changed' }, { status: 409 });
+    }
+    thread.brandId = changes.brandId as string | null;
+    thread.contextVersion += 1;
+    return single();
+  }
+  if (action === 'snapshot') return reply(snapshot);
+  if (action === 'events') {
+    // Never answers: only aborting ends the request.
+    return new Promise<Response>(() => {});
+  }
+  if (action === 'input-requests' && responses === 'responses' && method === 'POST') {
+    return reply({ ...changes, requestId, status: 'resolved', threadId: id });
+  }
+  return undefined;
+}
 
 describe('api/threads', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    threads = [
+      { contextVersion: 2, id: 'thread-1', status: 'active' },
+      { contextVersion: 1, id: 'thread-2', status: 'archived' },
+    ];
+    ({ requests } = serveApi(answer));
   });
 
-  it('starts stream chat with threadId as the canonical field', async () => {
-    mockPost.mockResolvedValue({
-      runId: 'run-1',
-      startedAt: '2026-03-12T00:00:00.000Z',
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it('continues the given thread with everything the message carries', async () => {
+    const attachments = [{ kind: 'image', url: 'https://cdn.genfeed.ai/example.png' }];
+
+    const started = await startAgentChatStream({
+      attachments,
+      brandId: 'brand-1',
+      clientRequestId: 'request-1',
+      content: 'hello',
+      expectedContextVersion: 2,
+      hostSupportsApproval: true,
+      model: 'claude-3-7-sonnet',
+      source: 'proactive',
       threadId: 'thread-1',
     });
 
-    const { startAgentChatStream } = await import('../../src/api/threads');
-    await startAgentChatStream({
-      attachments: [{ kind: 'image', url: 'https://cdn.genfeed.ai/example.png' }],
+    expect(started.threadId).toBe('thread-1');
+    expect(requests[0].body).toEqual({
+      attachments,
+      brandId: 'brand-1',
       clientRequestId: 'request-1',
       content: 'hello',
+      expectedContextVersion: 2,
+      hostSupportsApproval: true,
       model: 'claude-3-7-sonnet',
-      threadId: 'thread-1',
-    });
-
-    expect(mockPost).toHaveBeenCalledWith('/agent/threads/thread-1/turns/stream', {
-      attachments: [{ kind: 'image', url: 'https://cdn.genfeed.ai/example.png' }],
-      brandId: undefined,
-      clientRequestId: 'request-1',
-      content: 'hello',
-      expectedContextVersion: undefined,
-      hostSupportsApproval: false,
-      model: 'claude-3-7-sonnet',
-      source: 'agent',
-    });
-  });
-
-  it('archives threads through the threads collection endpoint', async () => {
-    mockPatch.mockResolvedValue({ data: { id: 'thread-1' } });
-    mockFlattenSingle.mockReturnValue({ id: 'thread-1', status: 'archived' });
-
-    const { archiveThread } = await import('../../src/api/threads');
-    const result = await archiveThread('thread-1');
-
-    expect(mockPatch).toHaveBeenCalledWith('/agent/threads/thread-1', {
-      status: 'archived',
-    });
-    expect(result).toEqual({ id: 'thread-1', status: 'archived' });
-  });
-
-  it('starts a new stream chat without a threadId', async () => {
-    mockPost.mockResolvedValue({ runId: 'run-2', threadId: 'thread-2' });
-
-    const { startAgentChatStream } = await import('../../src/api/threads');
-    await startAgentChatStream({ content: 'hello', source: 'proactive' });
-
-    expect(mockPost).toHaveBeenCalledWith('/agent/threads/turns/stream', {
-      attachments: undefined,
-      brandId: undefined,
-      clientRequestId: expect.any(String),
-      content: 'hello',
-      expectedContextVersion: undefined,
-      hostSupportsApproval: false,
-      model: undefined,
       source: 'proactive',
     });
   });
 
-  it('lists threads without a status filter', async () => {
-    mockGet.mockResolvedValue({ data: [] });
-    mockFlattenCollection.mockReturnValue([{ contextVersion: 1, id: 'thread-1' }]);
+  it('starts a new thread, and gives each message its own request id', async () => {
+    const started = await startAgentChatStream({ content: 'hello' });
+    await startAgentChatStream({ content: 'hello' });
 
-    const { listThreads } = await import('../../src/api/threads');
-    const result = await listThreads();
-
-    expect(mockGet).toHaveBeenCalledWith('/agent/threads');
-    expect(result).toEqual([{ contextVersion: 1, id: 'thread-1' }]);
+    expect(started.threadId).toBe('thread-new');
+    expect(requests[0].body).toEqual({
+      clientRequestId: expect.any(String),
+      content: 'hello',
+      hostSupportsApproval: false,
+      source: 'agent',
+    });
+    const ids = requests.map(({ body }) => (body as { clientRequestId: string }).clientRequestId);
+    expect(new Set(ids).size).toBe(2);
   });
 
-  it('lists threads filtered by status', async () => {
-    mockGet.mockResolvedValue({ data: [] });
-    mockFlattenCollection.mockReturnValue([]);
-
-    const { listThreads } = await import('../../src/api/threads');
-    await listThreads('active');
-
-    expect(mockGet).toHaveBeenCalledWith('/agent/threads?status=active');
+  it('lists every thread, or only those with a status', async () => {
+    expect((await listThreads()).map((thread) => thread.id)).toEqual(['thread-1', 'thread-2']);
+    expect((await listThreads('archived')).map((thread) => thread.id)).toEqual(['thread-2']);
   });
 
-  it('gets a single thread by id', async () => {
-    mockGet.mockResolvedValue({ data: { id: 'thread-1' } });
-    mockFlattenSingle.mockReturnValue({ contextVersion: 2, id: 'thread-1' });
-
-    const { getThread } = await import('../../src/api/threads');
-    const result = await getThread('thread-1');
-
-    expect(mockGet).toHaveBeenCalledWith('/agent/threads/thread-1');
-    expect(result.contextVersion).toBe(2);
+  it('gets a single thread', async () => {
+    expect(await getThread('thread-1')).toMatchObject({ contextVersion: 2, id: 'thread-1' });
   });
 
-  it('updates thread context with the expected version', async () => {
-    mockPatch.mockResolvedValue({ data: { id: 'thread-1' } });
-    mockFlattenSingle.mockReturnValue({ brandId: 'brand-1', contextVersion: 3, id: 'thread-1' });
+  it('archives a thread', async () => {
+    expect(await archiveThread('thread-1')).toMatchObject({ id: 'thread-1', status: 'archived' });
+    expect(await listThreads('active')).toEqual([]);
+  });
 
-    const { updateThreadContext } = await import('../../src/api/threads');
+  it('changes the brand of the thread version the caller has seen', async () => {
     const result = await updateThreadContext('thread-1', {
       brandId: 'brand-1',
       expectedContextVersion: 2,
     });
 
-    expect(mockPatch).toHaveBeenCalledWith('/agent/threads/thread-1/context', {
-      brandId: 'brand-1',
-      expectedContextVersion: 2,
-    });
-    expect(result.contextVersion).toBe(3);
+    expect(result).toMatchObject({ brandId: 'brand-1', contextVersion: 3 });
+    await expect(
+      updateThreadContext('thread-1', { brandId: 'brand-2', expectedContextVersion: 2 })
+    ).rejects.toThrow('The thread changed');
+    expect(threads[0].brandId).toBe('brand-1');
   });
 
-  it('gets the thread snapshot as a plain payload', async () => {
-    const snapshot = { lastSequence: 4, pendingInputRequests: [], threadId: 'thread-1' };
-    mockGet.mockResolvedValue(snapshot);
-
-    const { getThreadSnapshot } = await import('../../src/api/threads');
-    const result = await getThreadSnapshot('thread-1');
-
-    expect(mockGet).toHaveBeenCalledWith('/agent/threads/thread-1/snapshot');
-    expect(result).toEqual(snapshot);
-    expect(mockFlattenSingle).not.toHaveBeenCalled();
+  it('returns the snapshot as sent', async () => {
+    expect(await getThreadSnapshot('thread-1')).toEqual(snapshot);
   });
 
-  it('gets thread events without afterSequence when it is zero', async () => {
-    mockGetPage.mockResolvedValue({ data: [], hasMore: false });
-
-    const { getThreadEvents } = await import('../../src/api/threads');
-    await getThreadEvents('thread-1', 0);
-
-    expect(mockGetPage).toHaveBeenCalledWith('/agent/threads/thread-1/events?limit=500');
-  });
-
-  it('gets thread events after a positive sequence', async () => {
-    mockGetPage.mockResolvedValue({ data: [], hasMore: false });
-
-    const { getThreadEvents } = await import('../../src/api/threads');
-    await getThreadEvents('thread-1', 7);
-
-    expect(mockGetPage).toHaveBeenCalledWith(
-      '/agent/threads/thread-1/events?limit=500&afterSequence=7'
-    );
-  });
-
-  it('forwards an abort signal while getting thread events', async () => {
+  it('stops reading events when the caller aborts', async () => {
     const controller = new AbortController();
-    mockGetPage.mockResolvedValue({ data: [], hasMore: false });
+    const reading = getThreadEvents('thread-1', 0, controller.signal);
+    controller.abort();
 
-    const { getThreadEvents } = await import('../../src/api/threads');
-    await getThreadEvents('thread-1', 7, controller.signal);
-
-    expect(mockGetPage).toHaveBeenCalledWith(
-      '/agent/threads/thread-1/events?limit=500&afterSequence=7',
-      { signal: controller.signal }
-    );
+    await expect(reading).rejects.toThrow(/abort/i);
   });
 
-  it('responds to an input request with scope', async () => {
-    mockPost.mockResolvedValue({ requestId: 'req-1', status: 'resolved' });
-
-    const { respondToInputRequest } = await import('../../src/api/threads');
-    const result = await respondToInputRequest('thread-1', 'req-1', 'yes', {
+  it('answers an input request, with the thread version when known', async () => {
+    const scoped = await respondToInputRequest('thread-1', 'req-1', 'yes', {
       brandId: null,
       expectedContextVersion: 2,
     });
+    await respondToInputRequest('thread-1', 'req-2', 'no');
 
-    expect(mockPost).toHaveBeenCalledWith(
-      '/agent/threads/thread-1/input-requests/req-1/responses',
-      { answer: 'yes', brandId: null, expectedContextVersion: 2 }
-    );
-    expect(result.status).toBe('resolved');
-  });
-
-  it('responds to an input request without scope', async () => {
-    mockPost.mockResolvedValue({ requestId: 'req-1', status: 'resolved' });
-
-    const { respondToInputRequest } = await import('../../src/api/threads');
-    await respondToInputRequest('thread-1', 'req-1', 'no');
-
-    expect(mockPost).toHaveBeenCalledWith(
-      '/agent/threads/thread-1/input-requests/req-1/responses',
-      { answer: 'no' }
-    );
+    expect(scoped).toMatchObject({ requestId: 'req-1', status: 'resolved' });
+    expect(requests.map((request) => request.body)).toEqual([
+      { answer: 'yes', brandId: null, expectedContextVersion: 2 },
+      { answer: 'no' },
+    ]);
   });
 });

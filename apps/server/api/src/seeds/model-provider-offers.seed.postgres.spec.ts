@@ -408,9 +408,9 @@ describe.skipIf(!connectionString)(
         }),
       }));
 
-      // Two switches, five BeatAPI models, five Fliq, thirteen fal and six Replicate.
+      // Two switches, five BeatAPI models, five Fliq, seventeen fal and six Replicate.
       expect(result).toEqual({
-        first: 31,
+        first: 35,
         kling: {
           isActive: true,
           isPublic: false,
@@ -833,10 +833,10 @@ describe.skipIf(!connectionString)(
         };
       });
 
-      // The BeatAPI switch and models, four Fliq, thirteen fal and six Replicate are new. The
+      // The BeatAPI switch and models, four Fliq, seventeen fal and six Replicate are new. The
       // operator's Fliq switch and Seedance 2.0 model state survive.
       expect(result).toEqual({
-        written: 29,
+        written: 33,
         state: [
           { isActive: true },
           {

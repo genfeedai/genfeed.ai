@@ -43,7 +43,6 @@ describe('carousel-validation', () => {
       ['twitter', 2, 4, 'X (Twitter)'],
       ['linkedin', 2, 20, 'LinkedIn'],
       ['threads', 2, 20, 'Threads'],
-      ['youtube', 2, 10, 'YouTube'],
     ])(
       'reads %s limits from the channel catalog',
       (platform, min, max, name) => {

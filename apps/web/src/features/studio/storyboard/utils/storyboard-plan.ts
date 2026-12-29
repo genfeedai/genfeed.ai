@@ -13,7 +13,7 @@ export function storyboardApprovalProblems(
   plan: StoryboardEditablePlan,
 ): string[] {
   const problems: string[] = [];
-  if (plan.shots.length < 2) problems.push('Add at least two shots.');
+  if (plan.shots.length < 1) problems.push('Add at least one shot.');
   if (plan.runtimeBudgetSeconds === null)
     problems.push('Choose a runtime budget.');
   for (const shot of plan.shots) {

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   type CreateApiKeyInput,
   createApiKey,
@@ -6,139 +6,142 @@ import {
   revokeApiKey,
   rotateApiKey,
 } from '../../src/api/api-keys';
+import { API_KEY, type ApiRequest, reply, resource, serveApi } from '../support/fake-api';
 
-const { mockDel, mockGet, mockPost } = vi.hoisted(() => ({
-  mockDel: vi.fn(),
-  mockGet: vi.fn(),
-  mockPost: vi.fn(),
-}));
+interface StoredKey {
+  category?: string;
+  id: string;
+  isRevoked: boolean;
+  key?: string;
+  label?: string;
+  scopes?: string[];
+}
 
-vi.mock('../../src/api/client', () => ({
-  del: (path: string) => mockDel(path),
-  get: (path: string) => mockGet(path),
-  post: (path: string, body?: Record<string, unknown>) => mockPost(path, body),
-}));
+let keys: StoredKey[];
+let requests: ApiRequest[];
 
-vi.mock('../../src/api/json-api', () => ({
-  extractPagination: (response: { links?: { pagination?: unknown } }) => response.links?.pagination,
-  flattenCollection: <T>(response: { data: T[] }) => response.data,
-  flattenSingle: <T>(response: { data: T }) => response.data,
-}));
+function storeKeys(count: number) {
+  keys = Array.from({ length: count }, (_, index) => ({
+    id: `key-${index + 1}`,
+    isRevoked: false,
+    label: `Key ${index + 1}`,
+  }));
+}
+
+/** The key endpoints: pages of at most 100, and `category` stored as sent. */
+function answer({ body, method, path, query }: ApiRequest) {
+  const single = (key: StoredKey) => reply({ data: resource('api-key', key) });
+
+  if (path === '/api-keys' && method === 'GET') {
+    const limit = Math.min(Number(query.limit ?? 10), 100);
+    const page = Number(query.page ?? 1);
+    return reply({
+      data: keys
+        .slice((page - 1) * limit, page * limit)
+        .map((stored) => resource('api-key', stored)),
+      links: {
+        pagination: { limit, page, pages: Math.ceil(keys.length / limit), total: keys.length },
+      },
+    });
+  }
+  if (path === '/api-keys' && method === 'POST') {
+    const created = {
+      ...(body as Partial<StoredKey>),
+      id: 'key-new',
+      isRevoked: false,
+      key: 'gf_test_created',
+    };
+    keys.push(created);
+    return single(created);
+  }
+
+  const [, collection, id, action] = path.split('/');
+  const stored = collection === 'api-keys' ? keys.find((key) => key.id === id) : undefined;
+  if (!stored) return undefined;
+  if (method === 'DELETE' && !action) {
+    stored.isRevoked = true;
+    return single(stored);
+  }
+  if (method === 'POST' && action === 'rotate') {
+    stored.key = 'gf_test_rotated';
+    return single(stored);
+  }
+  return undefined;
+}
 
 describe('api/api-keys', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    storeKeys(2);
+    ({ requests } = serveApi(answer));
   });
 
-  it('lists active API keys', async () => {
-    mockGet.mockResolvedValue({
-      data: [{ id: 'key-1', label: 'MCP' }],
-    });
-
-    const result = await listApiKeys();
-
-    expect(mockGet).toHaveBeenCalledWith('/api-keys?limit=100&page=1');
-    expect(mockGet).toHaveBeenCalledTimes(1);
-    expect(result).toEqual([{ id: 'key-1', label: 'MCP' }]);
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
 
-  it('paginates through every page until exhausted', async () => {
-    mockGet
-      .mockResolvedValueOnce({
-        data: [{ id: 'key-1', label: 'One' }],
-        links: { pagination: { limit: 100, page: 1, pages: 3, total: 201 } },
-      })
-      .mockResolvedValueOnce({
-        data: [{ id: 'key-2', label: 'Two' }],
-        links: { pagination: { limit: 100, page: 2, pages: 3, total: 201 } },
-      })
-      .mockResolvedValueOnce({
-        data: [{ id: 'key-3', label: 'Three' }],
-        links: { pagination: { limit: 100, page: 3, pages: 3, total: 201 } },
-      });
-
+  it('lists the keys with the saved credentials', async () => {
     const result = await listApiKeys();
 
-    expect(mockGet).toHaveBeenNthCalledWith(1, '/api-keys?limit=100&page=1');
-    expect(mockGet).toHaveBeenNthCalledWith(2, '/api-keys?limit=100&page=2');
-    expect(mockGet).toHaveBeenNthCalledWith(3, '/api-keys?limit=100&page=3');
-    expect(mockGet).toHaveBeenCalledTimes(3);
-    expect(result).toEqual([
-      { id: 'key-1', label: 'One' },
-      { id: 'key-2', label: 'Two' },
-      { id: 'key-3', label: 'Three' },
+    expect(result.map((key) => [key.id, key.label])).toEqual([
+      ['key-1', 'Key 1'],
+      ['key-2', 'Key 2'],
     ]);
+    expect(requests.map((request) => request.authorization)).toEqual([`Bearer ${API_KEY}`]);
   });
 
-  it('stops after the last page when more keys remain than one page', async () => {
-    mockGet
-      .mockResolvedValueOnce({
-        data: [{ id: 'key-1' }],
-        links: { pagination: { limit: 100, page: 1, pages: 2, total: 101 } },
-      })
-      .mockResolvedValueOnce({
-        data: [{ id: 'key-2' }],
-        links: { pagination: { limit: 100, page: 2, pages: 2, total: 101 } },
-      });
+  it.each([
+    [0, 1],
+    [100, 1],
+    [101, 2],
+    [201, 3],
+  ])('returns all %i keys in %i pages', async (count, pages) => {
+    storeKeys(count);
 
-    await listApiKeys();
+    const result = await listApiKeys();
 
-    expect(mockGet).toHaveBeenCalledTimes(2);
-    expect(mockGet).toHaveBeenLastCalledWith('/api-keys?limit=100&page=2');
+    expect(result.map((key) => key.id)).toEqual(keys.map((key) => key.id));
+    expect(requests).toHaveLength(pages);
   });
 
-  it('creates Genfeed API keys', async () => {
-    mockPost.mockResolvedValue({
-      data: { id: 'key-1', key: 'gf_test_123', label: 'MCP' },
-    });
+  it('reads an answer without page numbers as the whole list', async () => {
+    ({ requests } = serveApi(() => reply({ data: [resource('api-key', { id: 'key-1' })] })));
 
-    const result = await createApiKey({
-      label: 'MCP',
-      scopes: ['videos:read'],
-    });
+    expect((await listApiKeys()).map((key) => key.id)).toEqual(['key-1']);
+    expect(requests).toHaveLength(1);
+  });
 
-    expect(mockPost).toHaveBeenCalledWith('/api-keys', {
+  it('creates a Genfeed key and returns its secret', async () => {
+    const result = await createApiKey({ label: 'MCP', scopes: ['videos:read'] });
+
+    expect(result.key).toBe('gf_test_created');
+    expect(keys.at(-1)).toMatchObject({
       category: 'genfeedai',
       label: 'MCP',
       scopes: ['videos:read'],
     });
-    expect(result.key).toBe('gf_test_123');
   });
 
-  it('prevents callers from overriding the Genfeed API key category', async () => {
-    mockPost.mockResolvedValue({
-      data: { id: 'key-1', key: 'gf_test_123', label: 'MCP' },
-    });
-
+  it('does not let a caller choose another key category', async () => {
     await createApiKey({
       category: 'heygen',
       label: 'MCP',
-      scopes: ['videos:read'],
     } as unknown as CreateApiKeyInput);
 
-    expect(mockPost).toHaveBeenCalledWith('/api-keys', {
-      category: 'genfeedai',
-      label: 'MCP',
-      scopes: ['videos:read'],
-    });
+    expect(keys.at(-1)).toMatchObject({ category: 'genfeedai', label: 'MCP' });
   });
 
-  it('revokes API keys', async () => {
-    mockDel.mockResolvedValue({ data: { id: 'key-1', isRevoked: true } });
+  it('revokes only the given key', async () => {
+    const result = await revokeApiKey('key-1');
 
-    await revokeApiKey('key-1');
-
-    expect(mockDel).toHaveBeenCalledWith('/api-keys/key-1');
+    expect(result).toMatchObject({ id: 'key-1', isRevoked: true });
+    expect(keys.map((key) => key.isRevoked)).toEqual([true, false]);
   });
 
-  it('rotates API keys', async () => {
-    mockPost.mockResolvedValue({
-      data: { id: 'key-2', key: 'gf_test_rotated' },
-    });
+  it('rotates only the given key and returns the new secret', async () => {
+    const result = await rotateApiKey('key-2');
 
-    const result = await rotateApiKey('key-1');
-
-    expect(mockPost).toHaveBeenCalledWith('/api-keys/key-1/rotate', undefined);
-    expect(result.key).toBe('gf_test_rotated');
+    expect(result).toMatchObject({ id: 'key-2', key: 'gf_test_rotated' });
+    expect(keys.map((key) => key.key)).toEqual([undefined, 'gf_test_rotated']);
   });
 });

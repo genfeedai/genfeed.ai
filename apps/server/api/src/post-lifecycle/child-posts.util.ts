@@ -6,13 +6,21 @@ import { traced } from '@libs/tracing/traced';
 
 const { CANCELLED, DRAFT, FAILED, PAUSED, SCHEDULED } = TargetExecutionState;
 
+/** The states whose comments and replies are sent once their post is scheduled. */
+export const CHILD_STATES_SENT_WITH_POST: readonly TargetExecutionState[] = [
+  DRAFT,
+  FAILED,
+  PAUSED,
+  SCHEDULED,
+];
+
 /** The states a comment or reply leaves to stay in the queue state of its post. */
 const FOLLOWED_FROM: Partial<Record<string, readonly TargetExecutionState[]>> =
   {
     [CANCELLED]: [DRAFT, FAILED, PAUSED, SCHEDULED],
     [DRAFT]: [CANCELLED, PAUSED, SCHEDULED],
     [PAUSED]: [SCHEDULED],
-    [SCHEDULED]: [DRAFT, FAILED, PAUSED, SCHEDULED],
+    [SCHEDULED]: CHILD_STATES_SENT_WITH_POST,
   };
 
 type ParentPost = Pick<

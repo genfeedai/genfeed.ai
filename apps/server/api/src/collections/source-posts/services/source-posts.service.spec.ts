@@ -3,1063 +3,890 @@ import {
   IN_APP_CALLERS,
   OUTSIDE_CALLERS,
 } from '@api/action-origin/youtube-app-only.testing';
-import { rowsMatchingPlatformWhere } from '@api/action-origin/youtube-rows.testing';
-import { captureAndDetectNativeSourceExposureObservation } from '@api/collections/outliers/services/breakout-collected-signal.util';
+import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import type { BreakoutRemixOfferService } from '@api/collections/outliers/services/breakout-remix-offer.service';
-import { prepareNativeCollectedExposure } from '@api/collections/outliers/services/native-source-exposure-observation.util';
 import type { OutliersService } from '@api/collections/outliers/services/outliers.service';
-import type { SourceCollectResult } from '@api/services/source-collector/source-collector.types';
-import { getActionDefinition } from '@genfeedai/actions';
-import type { BreakoutNativeCaptureInput } from '@genfeedai/contracts/interfaces';
-import type { Prisma } from '@genfeedai/prisma';
-import { compileActionContract } from '@genfeedai/workflows/engine';
-
-vi.mock('@genfeedai/prisma', async () => {
-  const { canonicalPrismaMock } = await import(
-    '@api/shared/testing/prisma-mock'
-  );
-  return canonicalPrismaMock();
-});
-
 import { SourcePostsService } from '@api/collections/source-posts/services/source-posts.service';
+import type { SourceCollectResult } from '@api/services/source-collector/source-collector.types';
+import {
+  createInMemoryPrisma,
+  createInMemoryTables,
+  type Row,
+} from '@api/shared/testing/in-memory-tables';
+import { getActionDefinition } from '@genfeedai/actions';
 import {
   Platform,
   SocialSourcePlatform,
   SocialSourceType,
   SourcePostActionType,
 } from '@genfeedai/contracts';
+import { compileActionContract } from '@genfeedai/workflows/engine';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 
-function assertOutputContract(output: unknown): void {
-  const action = getActionDefinition('attachPostIngredient');
-  if (!action) throw new Error('Missing action attachPostIngredient');
-  compileActionContract('attachPostIngredient', {
-    inputSchema: action.inputSchema as Readonly<Record<string, unknown>>,
-    outputSchema: action.outputSchema as Readonly<Record<string, unknown>>,
-  }).validateOutput(output, {
-    nodeId: 'node',
-    runId: 'run',
-    workflowId: 'workflow',
-    workflowVersionId: 'version',
-  });
-}
+vi.unmock('@genfeedai/prisma');
+
+/**
+ * Whether a collected post's numbers make a breakout. Reading and storing that
+ * evidence has its own specs; here it is what the detector answers.
+ */
+const detector = vi.hoisted(() => ({
+  /** Null when the collected post cannot be evidence. */
+  status: 'captured' as string | null,
+  /** The evidence handed to the detector, oldest first. */
+  captured: [] as unknown[],
+}));
 
 vi.mock(
   '@api/collections/outliers/services/native-source-exposure-observation.util',
-  () => ({ prepareNativeCollectedExposure: vi.fn() }),
+  () => ({
+    prepareNativeCollectedExposure: async (
+      _tx: unknown,
+      scope: unknown,
+      attempt: unknown,
+      evidence: unknown,
+    ) => (detector.status === null ? null : { attempt, evidence, scope }),
+  }),
 );
 vi.mock(
   '@api/collections/outliers/services/breakout-collected-signal.util',
-  () => ({ captureAndDetectNativeSourceExposureObservation: vi.fn() }),
+  () => ({
+    captureAndDetectNativeSourceExposureObservation: async (
+      _tx: unknown,
+      prepared: unknown,
+    ) => {
+      detector.captured.push(prepared);
+      return { status: detector.status };
+    },
+  }),
 );
 
-describe('SourcePostsService', () => {
+const NOW = new Date('2026-10-08T12:00:00.000Z');
+const SCOPE = { brandId: 'brand-1', organizationId: 'org-1' };
+const MEMBER = { ...SCOPE, userId: 'user-1' };
+const daysAgo = (days: number) => new Date(NOW.getTime() - days * 86_400_000);
+
+function createWorld() {
+  const tables = createInMemoryTables({
+    defaults: { sourcePost: { collectedAt: NOW } },
+    relations: {
+      listeningTheme: {
+        evidence: {
+          from: 'id',
+          isMany: true,
+          table: 'listeningThemeEvidence',
+          to: 'themeId',
+        },
+        topic: { from: 'topicId', table: 'listeningTopic', to: 'id' },
+      },
+      listeningThemeEvidence: {
+        evidence: {
+          from: 'evidenceId',
+          table: 'listeningEvidence',
+          to: 'id',
+        },
+      },
+      post: {
+        ingredientLinks: {
+          from: 'id',
+          isMany: true,
+          table: 'postIngredientLink',
+          to: 'postId',
+        },
+      },
+      postIngredientLink: {
+        ingredient: { from: 'ingredientId', table: 'ingredient', to: 'id' },
+      },
+      sourcePost: {
+        source: { from: 'sourceId', table: 'socialSource', to: 'id' },
+      },
+    },
+    unique: {
+      post: ['organizationId', 'targetIdempotencyKey'],
+      postIngredientLink: ['postId', 'ingredientId'],
+      sourcePost: ['sourceId', 'externalId'],
+    },
+  });
+  const prisma = asPrismaService(createInMemoryPrisma(tables) as object);
   const logger = createMockLogger();
+  type Collaborators = ConstructorParameters<typeof CredentialsService>;
+  const credentials = new CredentialsService(
+    prisma,
+    logger,
+    {} as unknown as Collaborators[2],
+    {} as unknown as Collaborators[3],
+    {} as unknown as Collaborators[4],
+    {} as unknown as Collaborators[5],
+    {} as unknown as Collaborators[6],
+  );
+  /** What was asked of the outlier snapshots, in order. */
+  const outlierRuns: unknown[][] = [];
+  const snapshots = { refreshError: null as Error | null };
+  const offers: unknown[][] = [];
+  const service = new SourcePostsService(
+    prisma,
+    logger,
+    credentials,
+    {
+      authorize: async (account: unknown) => {
+        outlierRuns.push(['authorize', account]);
+      },
+      refresh: async (account: unknown) => {
+        if (snapshots.refreshError) throw snapshots.refreshError;
+        outlierRuns.push([
+          'refresh',
+          account,
+          tables.table('sourcePost').length,
+        ]);
+      },
+    } as unknown as OutliersService,
+    {
+      offerAfterCommit: async (actor: unknown, source: unknown) => {
+        offers.push([actor, source]);
+      },
+    } as unknown as BreakoutRemixOfferService,
+  );
+  const addSource = (id: string, values: Row = {}) =>
+    tables.insert('socialSource', {
+      ...SCOPE,
+      credentialId: null,
+      id,
+      sourceType: SocialSourceType.ACCOUNT,
+      ...values,
+    });
+  const addPost = (id: string, values: Row = {}) =>
+    tables.insert('sourcePost', {
+      ...SCOPE,
+      authorHandle: 'genfeed',
+      externalId: `external-${id}`,
+      id,
+      platform: SocialSourcePlatform.TWITTER,
+      publishedAt: daysAgo(1),
+      sourceId: 'source-1',
+      text: 'Interesting AI post',
+      ...values,
+    });
+  const addAccount = (id: string, platform: string, values: Row = {}) =>
+    tables.insert('credential', {
+      ...SCOPE,
+      externalId: `account-${id}`,
+      id,
+      isConnected: true,
+      platform,
+      userId: 'connector-1',
+      ...values,
+    });
+  /** The source the collector reads, as its caller describes it. */
+  const collected = (platform: string = SocialSourcePlatform.TWITTER) => ({
+    ...SCOPE,
+    avatarUrl: 'https://img.test/a.png',
+    followersCount: 900,
+    handle: 'author',
+    id: 'source-1',
+    platform,
+    userId: 'user-1',
+  });
+  const item = (externalId: string, values: Row = {}) => ({
+    ...SCOPE,
+    contentType: 'tweet',
+    externalId,
+    platform: SocialSourcePlatform.TWITTER,
+    sourceId: 'source-1',
+    text: 'Own post',
+    ...values,
+  });
+  return {
+    addAccount,
+    addPost,
+    addSource,
+    collected,
+    insert: tables.insert,
+    item,
+    offers,
+    outlierRuns,
+    posts: () => tables.table('sourcePost'),
+    rows: (name: string) => tables.table(name),
+    service,
+    snapshots,
+  };
+}
 
-  const credentialsService = {
-    findOne: vi.fn(),
-    // Multi-account resolution routes through `resolveBrandAccount`; the
-    // double answers with whatever `findOne` is primed to return so the
-    // existing cases keep describing one connected account.
-    resolveBrandAccount: vi.fn((options: { credentialId?: string | null }) =>
-      credentialsService.findOne(options),
-    ),
-  };
-  const sourcePost = {
-    count: vi.fn(),
-    findFirst: vi.fn(),
-    findMany: vi.fn(),
-    groupBy: vi.fn(),
-    upsert: vi.fn(),
-  };
-  const ingredient = {
-    findFirst: vi.fn(),
-  };
-  const post = {
-    create: vi.fn(),
-    findFirst: vi.fn(),
-    update: vi.fn(),
-    upsert: vi.fn(),
-  };
-  const listeningTheme = {
-    findFirst: vi.fn(),
-  };
+type World = ReturnType<typeof createWorld>;
 
-  const outliers = {
-    authorize: vi.fn().mockResolvedValue({}),
-    refresh: vi.fn().mockResolvedValue([]),
-  };
-  let service: SourcePostsService;
+const ids = (rows: unknown[]) => (rows as Row[]).map((row) => row.id);
 
+describe('SourcePostsService', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-    sourcePost.findMany.mockResolvedValue([]);
-    service = new SourcePostsService(
-      asPrismaService({
-        ingredient,
-        listeningTheme,
-        post,
-        sourcePost,
-        socialSource: {
-          findFirst: vi.fn().mockResolvedValue({ sourceType: 'account' }),
-        },
-      }),
-      logger,
-      credentialsService as never,
-      outliers as unknown as OutliersService,
-    );
+    vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
+    detector.status = 'captured';
+    detector.captured.length = 0;
   });
 
-  it('captures native evidence after normal upsert in the same detector transaction without an owner actor', async () => {
-    const scope = {
-      organizationId: 'org-a',
-      brandId: 'brand-a',
-      credentialId: 'credential-a',
-      platform: Platform.TWITTER,
-    };
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  describe('storing what was collected', () => {
+    it('stores each post once under its source and rejects posts without an id', async () => {
+      const world = createWorld();
+      world.addSource('source-1');
+
+      const result = await world.service.upsertCollectedPosts(
+        world.collected(),
+        [
+          world.item(undefined as unknown as string),
+          world.item('   '),
+          world.item(' tweet-1 '),
+        ],
+      );
+
+      expect(result.rejectedCount).toBe(2);
+      expect(result.posts).toHaveLength(1);
+      expect(world.posts()).toEqual([
+        expect.objectContaining({
+          ...SCOPE,
+          authorAvatarUrl: 'https://img.test/a.png',
+          authorFollowersCount: 900,
+          authorHandle: 'author',
+          externalId: 'tweet-1',
+          sourceId: 'source-1',
+          userId: 'user-1',
+        }),
+      ]);
+    });
+
+    it('updates a post collected again and brings back a removed one', async () => {
+      const world = createWorld();
+      world.addSource('source-1');
+      world.addPost('post-1', { externalId: 'tweet-1', isDeleted: true });
+
+      await world.service.upsertCollectedPosts(world.collected(), [
+        world.item('tweet-1', { metrics: { likes: 9 }, text: 'Edited' }),
+      ]);
+
+      expect(world.posts()).toEqual([
+        expect.objectContaining({
+          id: 'post-1',
+          isDeleted: false,
+          metrics: { likes: 9 },
+          text: 'Edited',
+        }),
+      ]);
+    });
+
+    it('keeps a saved playback copy when the post is collected again', async () => {
+      const world = createWorld();
+      world.addSource('source-1');
+      const copy = {
+        playbackExpiresAtMs: NOW.getTime() + 60_000,
+        playbackKey: 'assets/trend-playback/post-1-1.mp4',
+        playbackUrl: 'https://cdn.test/assets/trend-playback/post-1-1.mp4',
+      };
+      world.addPost('a', {
+        externalId: 'post-1',
+        isDeleted: true,
+        raw: { provider: 'old', ...copy },
+      });
+      world.addPost('b', { externalId: 'post-2', raw: { provider: 'old' } });
+
+      await world.service.upsertCollectedPosts(
+        world.collected(SocialSourcePlatform.TIKTOK),
+        ['post-1', 'post-2'].map((externalId) =>
+          world.item(externalId, { raw: { provider: 'new' } }),
+        ),
+      );
+
+      expect(world.posts().map(({ raw }) => raw)).toEqual([
+        { provider: 'new', ...copy },
+        { provider: 'new' },
+      ]);
+    });
+
+    it('stores nothing for a source of another organization or a removed one', async () => {
+      const world = createWorld();
+      world.addSource('source-1', { organizationId: 'org-2' });
+      const collect = () =>
+        world.service.upsertCollectedPosts(world.collected(), [
+          world.item('tweet-1'),
+        ]);
+
+      await expect(collect()).rejects.toMatchObject({ status: 404 });
+      Object.assign(world.rows('socialSource')[0] ?? {}, {
+        isDeleted: true,
+        organizationId: 'org-1',
+      });
+      await expect(collect()).rejects.toMatchObject({ status: 404 });
+
+      expect(world.posts()).toEqual([]);
+      expect(world.outlierRuns).toEqual([]);
+    });
+
+    it("refreshes an account's outliers after storing the batch", async () => {
+      const world = createWorld();
+      world.addSource('source-1');
+      const account = {
+        ...SCOPE,
+        accountId: 'source-1',
+        accountType: 'social_source',
+      };
+
+      await world.service.upsertCollectedPosts(world.collected(), [
+        world.item('tweet-1'),
+      ]);
+
+      expect(world.outlierRuns).toEqual([
+        ['authorize', account],
+        ['refresh', account, 1],
+      ]);
+    });
+
+    it('leaves outliers alone for a source that is not an account', async () => {
+      const world = createWorld();
+      world.addSource('source-1', { sourceType: SocialSourceType.TIMELINE });
+
+      await world.service.upsertCollectedPosts(world.collected(), [
+        world.item('tweet-1'),
+      ]);
+
+      expect(world.outlierRuns).toEqual([]);
+    });
+
+    it('reports a failed outlier refresh after storing the posts', async () => {
+      const world = createWorld();
+      world.addSource('source-1');
+      world.snapshots.refreshError = new Error('snapshot failed');
+
+      await expect(
+        world.service.upsertCollectedPosts(world.collected(), [
+          world.item('tweet-1'),
+        ]),
+      ).rejects.toThrow('snapshot failed');
+
+      expect(world.posts()).toHaveLength(1);
+    });
+  });
+
+  describe('a breakout on the own account (#7708)', () => {
     const attempt = {
-      ...scope,
-      provider: 'brand-oauth' as const,
-      sourceAttemptId: 'attempt-a',
-      requestStartedAt: new Date('2026-10-08T12:00:00Z'),
-      receivedAt: new Date('2026-10-08T12:00:01Z'),
-    };
-    const evidence = {
-      id: 'tweet-a',
-      text: 'Own post',
-      platform: SocialSourcePlatform.TWITTER,
-      authorId: 'author-a',
-      nativeFormat: 'text' as const,
-    };
-    const collection: SourceCollectResult = {
-      provider: 'brand-oauth',
-      handle: 'author',
-      platform: SocialSourcePlatform.TWITTER,
-      posts: [evidence],
-      breakoutAttempt: attempt,
-    };
-    const prepared: BreakoutNativeCaptureInput = {
-      ...attempt,
-      isPinned: null,
-      isPromoted: null,
-      exposures: {},
-      source: {
-        ...scope,
-        version: 1,
-        sourceKind: 'native_source_post',
-        sourcePostId: 'native-a',
-        externalId: 'tweet-a',
-        format: 'text',
-        publishedAt: '2026-10-08T11:00:00Z',
-        contentDigest: 'content-a',
-        publicationFingerprint: 'publication-a',
-        logicalPostId: 'logical-a',
-        isResponse: false,
-      },
-    };
-    const tx = {} as Prisma.TransactionClient;
-    const transaction = vi.fn(
-      async (callback: (tx: Prisma.TransactionClient) => Promise<void>) =>
-        callback(tx),
-    );
-    const source = {
-      id: 'source-a',
-      organizationId: scope.organizationId,
-      brandId: scope.brandId,
-      platform: scope.platform,
-      handle: 'author',
-      userId: 'legacy-bookkeeping-user',
-    };
-    const currentSource = {
-      sourceType: SocialSourceType.OWN_ACCOUNT,
-      credentialId: scope.credentialId,
-    };
-    service = new SourcePostsService(
-      asPrismaService({
-        sourcePost,
-        socialSource: { findFirst: vi.fn(async () => currentSource) },
-        $transaction: transaction,
-      }),
-      logger,
-      credentialsService as never,
-      outliers as unknown as OutliersService,
-    );
-    sourcePost.upsert.mockResolvedValue({
-      id: 'native-a',
-      externalId: 'tweet-a',
-    });
-    vi.mocked(prepareNativeCollectedExposure).mockResolvedValue(prepared);
-    vi.mocked(
-      captureAndDetectNativeSourceExposureObservation,
-    ).mockResolvedValue({ status: 'captured', observationId: 'observation-a' });
-    const posts = [
-      {
-        organizationId: scope.organizationId,
-        brandId: scope.brandId,
-        sourceId: source.id,
-        platform: scope.platform,
-        externalId: 'tweet-a',
-        contentType: 'tweet',
-        text: evidence.text,
-      },
-    ];
-    await service.upsertCollectedPosts(source, posts, collection);
-    expect(prepareNativeCollectedExposure).toHaveBeenCalledWith(
-      tx,
-      {
-        ...scope,
-        postId: null,
-        nativeSourcePostId: 'native-a',
-        externalId: 'tweet-a',
-      },
-      attempt,
-      evidence,
-    );
-    expect(
-      captureAndDetectNativeSourceExposureObservation,
-    ).toHaveBeenCalledWith(tx, prepared);
-    expect(transaction).toHaveBeenCalledWith(expect.any(Function), {
-      maxWait: 10000,
-      timeout: 60000,
-    });
-    expect(sourcePost.upsert.mock.invocationCallOrder[0]).toBeLessThan(
-      vi.mocked(prepareNativeCollectedExposure).mock.invocationCallOrder[0],
-    );
-    expect(outliers.refresh).toHaveBeenCalledOnce();
-    const captureCalls = vi.mocked(
-      captureAndDetectNativeSourceExposureObservation,
-    );
-    captureCalls.mockClear();
-    currentSource.sourceType = SocialSourceType.ACCOUNT;
-    await service.upsertCollectedPosts(source, posts, collection);
-    expect(captureCalls).not.toHaveBeenCalled();
-    currentSource.sourceType = SocialSourceType.OWN_ACCOUNT;
-    vi.mocked(prepareNativeCollectedExposure).mockResolvedValue(null);
-    await service.upsertCollectedPosts(source, posts, collection);
-    expect(captureCalls).not.toHaveBeenCalled();
-    expect(sourcePost.upsert).toHaveBeenCalledTimes(3);
-  });
-
-  describe('native own-account remix offer (#7708)', () => {
-    const scope = {
-      brandId: 'brand-a',
-      credentialId: 'credential-a',
-      organizationId: 'org-a',
+      ...SCOPE,
+      credentialId: 'credential-1',
       platform: Platform.TWITTER,
+      provider: 'brand-oauth',
+      receivedAt: NOW,
+      requestStartedAt: NOW,
+      sourceAttemptId: 'attempt-1',
     };
+    const evidence = { id: 'tweet-1', nativeFormat: 'text', text: 'Own post' };
     const collection = {
-      breakoutAttempt: {
-        ...scope,
-        provider: 'brand-oauth',
-        receivedAt: new Date('2026-10-08T12:00:01Z'),
-        requestStartedAt: new Date('2026-10-08T12:00:00Z'),
-        sourceAttemptId: 'attempt-a',
-      },
-      handle: 'author',
-      platform: SocialSourcePlatform.TWITTER,
-      posts: [
-        {
-          authorId: 'author-a',
-          id: 'tweet-a',
-          nativeFormat: 'text',
-          platform: SocialSourcePlatform.TWITTER,
-          text: 'Own post',
-        },
-      ],
+      breakoutAttempt: attempt,
+      posts: [evidence],
       provider: 'brand-oauth',
     } as unknown as SourceCollectResult;
-    const posts = [
+
+    const createOwnWorld = (
+      sourceType: SocialSourceType = SocialSourceType.OWN_ACCOUNT,
+    ) => {
+      const world = createWorld();
+      world.addSource('source-1', {
+        credentialId: 'credential-1',
+        sourceType,
+      });
+      world.addAccount('credential-1', 'TWITTER');
+      return world;
+    };
+    const collect = (world: World, result = collection) =>
+      world.service.upsertCollectedPosts(
+        world.collected(),
+        [world.item('tweet-1')],
+        result,
+      );
+    const offer = [
+      { organizationId: 'org-1', userId: 'connector-1' },
       {
-        brandId: scope.brandId,
-        contentType: 'tweet',
-        externalId: 'tweet-a',
-        organizationId: scope.organizationId,
-        platform: scope.platform,
-        sourceId: 'source-a',
-        text: 'Own post',
+        ...SCOPE,
+        credentialId: 'credential-1',
+        externalId: 'tweet-1',
+        platform: Platform.TWITTER,
       },
     ];
-    const source = {
-      brandId: scope.brandId,
-      handle: 'author',
-      id: 'source-a',
-      organizationId: scope.organizationId,
-      platform: scope.platform,
-      userId: 'legacy-bookkeeping-user',
-    };
-    const offerAfterCommit = vi.fn().mockResolvedValue(undefined);
-    const credentialFindFirst = vi.fn();
 
-    function build(capture: { status: string } | null) {
-      vi.mocked(prepareNativeCollectedExposure).mockResolvedValue(
-        capture ? ({} as BreakoutNativeCaptureInput) : null,
-      );
-      vi.mocked(
-        captureAndDetectNativeSourceExposureObservation,
-      ).mockResolvedValue(capture as never);
-      sourcePost.upsert.mockResolvedValue({
-        externalId: 'tweet-a',
-        id: 'native-a',
+    it('records the evidence against the stored post and offers a remix to who connected the account', async () => {
+      const world = createOwnWorld();
+
+      await collect(world);
+
+      expect(detector.captured).toEqual([
+        {
+          attempt,
+          evidence,
+          scope: {
+            ...SCOPE,
+            credentialId: 'credential-1',
+            externalId: 'tweet-1',
+            nativeSourcePostId: world.posts()[0]?.id,
+            platform: Platform.TWITTER,
+            postId: null,
+          },
+        },
+      ]);
+      expect(world.offers).toEqual([offer]);
+    });
+
+    it("records nothing for someone else's account", async () => {
+      const world = createOwnWorld(SocialSourceType.ACCOUNT);
+
+      await collect(world);
+
+      expect(detector.captured).toEqual([]);
+      expect(world.offers).toEqual([]);
+    });
+
+    it('records nothing when another provider collected than the one attempted', async () => {
+      const world = createOwnWorld();
+
+      await collect(world, { ...collection, provider: 'apify' });
+
+      expect(detector.captured).toEqual([]);
+    });
+
+    it.each([
+      ['replayed', 1],
+      ['held', 0],
+    ])(
+      'makes %s evidence offer %s times, the offer service removing repeats',
+      async (status, count) => {
+        const world = createOwnWorld();
+        detector.status = status;
+
+        await collect(world);
+
+        expect(world.offers).toHaveLength(count);
+      },
+    );
+
+    it('offers nothing for a post that cannot be evidence', async () => {
+      const world = createOwnWorld();
+      detector.status = null;
+
+      await collect(world);
+
+      expect(detector.captured).toEqual([]);
+      expect(world.offers).toEqual([]);
+    });
+
+    it.each([
+      ['no member connected the account', { userId: null }],
+      ['the account belongs to another brand', { brandId: 'brand-2' }],
+    ])('offers nothing when %s', async (_name, values) => {
+      const world = createOwnWorld();
+      Object.assign(world.rows('credential')[0] ?? {}, values);
+
+      await expect(collect(world)).resolves.toMatchObject({
+        rejectedCount: 0,
       });
-      return new SourcePostsService(
-        asPrismaService({
-          credential: { findFirst: credentialFindFirst },
-          $transaction: vi.fn(async (callback: (tx: unknown) => unknown) =>
-            callback({}),
-          ),
-          socialSource: {
-            findFirst: vi.fn(async () => ({
-              credentialId: scope.credentialId,
-              sourceType: SocialSourceType.OWN_ACCOUNT,
-            })),
-          },
-          sourcePost,
-        }),
-        logger,
-        credentialsService as never,
-        outliers as unknown as OutliersService,
-        { offerAfterCommit } as unknown as BreakoutRemixOfferService,
-      );
-    }
 
-    beforeEach(() => {
-      credentialFindFirst.mockResolvedValue({ userId: 'member-a' });
-    });
-
-    it('offers the remix to the member who connected the account', async () => {
-      await build({ status: 'captured' }).upsertCollectedPosts(
-        source,
-        posts,
-        collection,
-      );
-
-      expect(offerAfterCommit).toHaveBeenCalledOnce();
-      expect(offerAfterCommit).toHaveBeenCalledWith(
-        { organizationId: 'org-a', userId: 'member-a' },
-        {
-          brandId: 'brand-a',
-          credentialId: 'credential-a',
-          externalId: 'tweet-a',
-          organizationId: 'org-a',
-          platform: Platform.TWITTER,
-        },
-      );
-    });
-
-    it('re-offers on a replayed capture so the offer service dedups, and never on a held one', async () => {
-      await build({ status: 'replayed' }).upsertCollectedPosts(
-        source,
-        posts,
-        collection,
-      );
-      expect(offerAfterCommit).toHaveBeenCalledOnce();
-
-      offerAfterCommit.mockClear();
-      await build({ status: 'held' }).upsertCollectedPosts(
-        source,
-        posts,
-        collection,
-      );
-      expect(offerAfterCommit).not.toHaveBeenCalled();
-    });
-
-    it('offers nothing when no member connected the account, and a failed offer never fails collection', async () => {
-      credentialFindFirst.mockResolvedValue({ userId: null });
-      await build({ status: 'captured' }).upsertCollectedPosts(
-        source,
-        posts,
-        collection,
-      );
-      expect(offerAfterCommit).not.toHaveBeenCalled();
-
-      credentialFindFirst.mockRejectedValue(new Error('db down'));
-      await expect(
-        build({ status: 'captured' }).upsertCollectedPosts(
-          source,
-          posts,
-          collection,
-        ),
-      ).resolves.toMatchObject({ rejectedCount: 0 });
+      expect(world.offers).toEqual([]);
     });
   });
 
-  it('excludes timeline sources from URL import deduplication within the same live tenant and brand', async () => {
-    sourcePost.findFirst.mockResolvedValue(null);
-    await service.findByExternalIdScoped(
-      { organizationId: 'org-1', brandId: 'brand-1' },
-      SocialSourcePlatform.TWITTER,
-      '123',
-      [SocialSourceType.TIMELINE],
-    );
-    expect(sourcePost.findFirst).toHaveBeenCalledWith({
-      where: {
-        organizationId: 'org-1',
-        brandId: 'brand-1',
-        isDeleted: false,
-        externalId: '123',
-        platform: SocialSourcePlatform.TWITTER,
-        source: {
-          is: {
-            organizationId: 'org-1',
-            brandId: 'brand-1',
-            isDeleted: false,
-            sourceType: { notIn: [SocialSourceType.TIMELINE] },
-          },
-        },
-      },
-    });
-  });
-
-  it('propagates outlier refresh failures after storing the account batch', async () => {
-    outliers.refresh.mockRejectedValueOnce(new Error('snapshot failed'));
-    await expect(
-      service.upsertCollectedPosts(
-        {
-          id: 'source',
-          organizationId: 'org',
-          brandId: 'brand',
-          userId: 'user',
-          platform: 'twitter',
-          handle: 'author',
-        },
-        [],
-      ),
-    ).rejects.toThrow('snapshot failed');
-  });
-
-  it('rejects missing and blank external identifiers before the Prisma upsert', async () => {
-    const savedPost = { externalId: 'post-1', id: 'source-post-1' };
-    const postScope = {
-      brandId: 'brand-1',
-      organizationId: 'org-1',
-      sourceId: 'source-1',
+  describe('reading', () => {
+    const createListed = () => {
+      const world = createWorld();
+      world.addSource('source-1', { sourceType: 'post' });
+      world.addSource('timeline', { sourceType: SocialSourceType.TIMELINE });
+      world.addSource('own', { sourceType: SocialSourceType.OWN_ACCOUNT });
+      world.addPost('imported', { publishedAt: daysAgo(3) });
+      world.addPost('timeline-1', {
+        publishedAt: daysAgo(1),
+        sourceId: 'timeline',
+      });
+      world.addPost('own-1', { publishedAt: daysAgo(2), sourceId: 'own' });
+      world.addPost('old', { publishedAt: daysAgo(30) });
+      world.addPost('undated', {
+        collectedAt: daysAgo(2),
+        publishedAt: null,
+      });
+      world.addPost('removed', { isDeleted: true });
+      world.addPost('other-brand', { brandId: 'brand-2' });
+      world.addPost('other-org', { organizationId: 'org-2' });
+      return world;
     };
-    sourcePost.upsert.mockResolvedValue(savedPost);
 
-    const result = await service.upsertCollectedPosts(
-      {
-        brandId: 'brand-1',
-        handle: 'openai',
-        id: 'source-1',
-        organizationId: 'org-1',
-        platform: SocialSourcePlatform.TWITTER,
-        userId: 'user-1',
-      },
+    it("lists the brand's live posts, newest first, one page at a time", async () => {
+      const { service } = createListed();
+
+      const result = await service.listByBrand(SCOPE, { limit: 2, page: 2 });
+
+      expect(result).toMatchObject({ limit: 2, page: 2, pages: 3, total: 5 });
+      expect(ids(result.docs)).toEqual(['own-1', 'imported']);
+    });
+
+    it.each([
+      [{ sourceId: 'own' }, ['own-1']],
+      [{ sourceType: 'post' }, ['undated', 'imported', 'old']],
       [
-        {
-          ...postScope,
-          contentType: 'tweet',
-          externalId: undefined as never,
-          platform: SocialSourcePlatform.TWITTER,
-        },
-        {
-          ...postScope,
-          contentType: 'tweet',
-          externalId: '   ',
-          platform: SocialSourcePlatform.TWITTER,
-        },
-        {
-          ...postScope,
-          contentType: 'tweet',
-          externalId: 'post-1',
-          platform: SocialSourcePlatform.TWITTER,
-        },
+        { excludeSourceTypes: [SocialSourceType.OWN_ACCOUNT] },
+        ['undated', 'timeline-1', 'imported', 'old'],
       ],
-    );
+      [
+        { search: ' GENFEED ' },
+        ['undated', 'timeline-1', 'own-1', 'imported', 'old'],
+      ],
+      [{ search: 'nothing' }, []],
+    ])('narrows the list and its count by %j', async (query, expected) => {
+      const { service } = createListed();
 
-    expect(result).toEqual({ posts: [savedPost], rejectedCount: 2 });
-    expect(sourcePost.upsert).toHaveBeenCalledTimes(1);
-    expect(sourcePost.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: {
-          sourceId_externalId: {
-            externalId: 'post-1',
-            sourceId: 'source-1',
-          },
-        },
-      }),
-    );
-    expect(logger.warn).toHaveBeenCalledWith(
-      'Rejected collected posts without stable external identifiers',
-      { rejectedCount: 2, sourceId: 'source-1' },
-    );
-  });
+      const result = await service.listByBrand(SCOPE, query);
 
-  it('puts a saved playback copy back when a recollection replaces the post', async () => {
-    const copy = {
-      playbackExpiresAtMs: Date.now() + 60_000,
-      playbackKey: 'assets/trend-playback/post-1-1.mp4',
-      playbackUrl: 'https://cdn.test/assets/trend-playback/post-1-1.mp4',
-    };
-    sourcePost.findMany.mockResolvedValue([
-      { externalId: 'post-1', raw: { provider: 'old', ...copy } },
-      { externalId: 'post-2', raw: { provider: 'old' } },
-    ]);
-    sourcePost.upsert.mockResolvedValue({ externalId: 'post-1', id: 'sp-1' });
+      expect(ids(result.docs)).toEqual(expected);
+      expect(result.total).toBe(expected.length);
+    });
 
-    await service.upsertCollectedPosts(
-      {
-        brandId: 'brand-1',
-        handle: 'creator',
-        id: 'source-1',
-        organizationId: 'org-1',
-        platform: SocialSourcePlatform.TIKTOK,
-        userId: 'user-1',
+    it('finds an imported URL by its id, ignoring timeline copies and other tenants', async () => {
+      const { service } = createListed();
+      const find = (externalId: string) =>
+        service.findByExternalIdScoped(
+          SCOPE,
+          SocialSourcePlatform.TWITTER,
+          externalId,
+          [SocialSourceType.TIMELINE],
+        );
+
+      await expect(find('external-imported')).resolves.toMatchObject({
+        id: 'imported',
+      });
+      await expect(find('external-timeline-1')).resolves.toBeNull();
+      await expect(find('external-other-org')).resolves.toBeNull();
+    });
+
+    it.each(['removed', 'other-brand', 'other-org'])(
+      'does not open a %s post',
+      async (id) => {
+        const { service } = createListed();
+
+        await expect(service.findOneScoped(id, SCOPE)).rejects.toMatchObject({
+          status: 404,
+        });
       },
-      ['post-1', 'post-2'].map((externalId) => ({
-        brandId: 'brand-1',
-        contentType: 'video',
-        externalId,
-        organizationId: 'org-1',
-        platform: SocialSourcePlatform.TIKTOK,
-        raw: { provider: 'new' },
-        sourceId: 'source-1',
-      })),
     );
 
-    const rawByPost = sourcePost.upsert.mock.calls.map(([args]) => [
-      args.where.sourceId_externalId.externalId,
-      args.update.raw,
-    ]);
-    expect(rawByPost).toEqual([
-      ['post-1', { provider: 'new', ...copy }],
-      ['post-2', { provider: 'new' }],
-    ]);
-  });
-
-  it('builds a weekly corpus scoped by organization and brand', async () => {
-    sourcePost.findMany.mockResolvedValue([
-      {
+    it("builds the week's corpus from the brand's recent posts", async () => {
+      const world = createListed();
+      world.addPost('rich', {
         authorHandle: 'source',
         metrics: { comments: 2, likes: 10 },
-        platform: 'twitter',
-        publishedAt: new Date('2026-07-08T10:00:00Z'),
+        publishedAt: daysAgo(0),
         sourceUrl: 'https://x.com/source/status/1',
-        text: 'AI content generation is shifting toward operators.',
-      },
-    ]);
+        text: 'AI content is shifting toward operators.',
+      });
 
-    const result = await service.getWeeklyCorpus('org-1', 'brand-1', 7, 25);
+      const result = await world.service.getWeeklyCorpus(
+        'org-1',
+        'brand-1',
+        7,
+        3,
+      );
 
-    expect(sourcePost.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        take: 25,
-        where: expect.objectContaining({
-          brandId: 'brand-1',
-          organizationId: 'org-1',
+      // As in the database, a post without a publication date sorts first.
+      expect(result.count).toBe(3);
+      expect(ids(result.posts)).toEqual(['undated', 'rich', 'timeline-1']);
+      expect(result.corpus).toContain(
+        '2. twitter @source (2026-10-08)\nAI content is shifting toward operators.\nMetrics: 10 likes, 2 comments\nSource: https://x.com/source/status/1',
+      );
+    });
+
+    it.each([
+      [{ sourceIds: ['own', 'timeline'] }, ['timeline-1', 'own-1']],
+      [{ sourceTypes: ['post'] }, ['undated', 'imported']],
+    ])("narrows the week's corpus by %j", async (filter, expected) => {
+      const { service } = createListed();
+
+      const result = await service.getWeeklyCorpus(
+        'org-1',
+        'brand-1',
+        7,
+        50,
+        filter,
+      );
+
+      expect(ids(result.posts)).toEqual(expected);
+    });
+
+    it('says so when nothing was collected', async () => {
+      const world = createWorld();
+
+      await expect(
+        world.service.getWeeklyCorpus('org-1', 'brand-1', 30),
+      ).resolves.toMatchObject({
+        corpus:
+          'No followed source posts were collected for this brand in the last 30 days.',
+        count: 0,
+      });
+    });
+
+    it('counts recent posts per source', async () => {
+      const { service } = createListed();
+
+      await expect(
+        service.countRecentPostsBySource('org-1', 'brand-1', 7),
+      ).resolves.toEqual({ own: 1, 'source-1': 2, timeline: 1 });
+    });
+  });
+
+  describe('drafting from a collected post', () => {
+    const createDraftWorld = (values: Row = {}) => {
+      const world = createWorld();
+      world.addSource('source-1');
+      world.addPost('source-post-1', { externalId: 'tweet-1', ...values });
+      world.addAccount('credential-x', 'TWITTER');
+      world.addAccount('credential-threads', 'THREADS');
+      return world;
+    };
+    const draft = (
+      world: World,
+      input: Parameters<SourcePostsService['createDraftFromPost']>[2],
+    ) => world.service.createDraftFromPost('source-post-1', MEMBER, input);
+
+    it('creates a quote draft for the connected account', async () => {
+      const world = createDraftWorld();
+
+      const result = await draft(world, {
+        actionType: SourcePostActionType.QUOTE,
+      });
+
+      expect(world.rows('post')).toEqual([
+        expect.objectContaining({
+          ...MEMBER,
+          credentialId: 'credential-x',
+          description:
+            'Draft a brand-fit response inspired by: Interesting AI post',
+          id: result.draftId,
+          label: 'Quote: @genfeed',
+          platform: 'twitter',
+          quoteTweetId: 'tweet-1',
+          sourceActionId: 'source-post-1',
         }),
-      }),
-    );
-    expect(result.count).toBe(1);
-    expect(result.corpus).toContain('@source');
-    expect(result.corpus).toContain('AI content generation');
-  });
-
-  it('filters the weekly corpus by explicit sourceIds when provided', async () => {
-    sourcePost.findMany.mockResolvedValue([]);
-
-    await service.getWeeklyCorpus('org-1', 'brand-1', 30, 10, {
-      sourceIds: ['source-1', 'source-2'],
+      ]);
     });
 
-    expect(sourcePost.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          brandId: 'brand-1',
-          organizationId: 'org-1',
-          sourceId: { in: ['source-1', 'source-2'] },
+    it('drafts from a Threads post for the Threads account, not for X', async () => {
+      const world = createDraftWorld({
+        platform: SocialSourcePlatform.THREADS,
+      });
+
+      await draft(world, { actionType: SourcePostActionType.QUOTE });
+
+      expect(world.rows('post')).toEqual([
+        expect.objectContaining({
+          credentialId: 'credential-threads',
+          quoteTweetId: null,
         }),
-      }),
-    );
-  });
-
-  it('filters the weekly corpus by sourceTypes when no explicit sourceIds are given', async () => {
-    sourcePost.findMany.mockResolvedValue([]);
-
-    await service.getWeeklyCorpus('org-1', 'brand-1', 30, 10, {
-      sourceTypes: ['account'],
+      ]);
     });
 
-    expect(sourcePost.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          brandId: 'brand-1',
-          organizationId: 'org-1',
-          source: { is: { sourceType: { in: ['account'] } } },
+    it('labels a repost as one, with the text asked for', async () => {
+      const world = createDraftWorld();
+
+      await draft(world, {
+        actionType: SourcePostActionType.REPOST,
+        text: '  Ship it  ',
+      });
+
+      expect(world.rows('post')).toEqual([
+        expect.objectContaining({
+          description: 'Ship it',
+          label: 'Repost: @genfeed',
+          quoteTweetId: null,
         }),
-      }),
-    );
-  });
-
-  it('counts recent posts grouped by source for the seed preview', async () => {
-    sourcePost.groupBy.mockResolvedValue([
-      { _count: { _all: 4 }, sourceId: 'source-1' },
-      { _count: { _all: 2 }, sourceId: 'source-2' },
-    ]);
-
-    const counts = await service.countRecentPostsBySource(
-      'org-1',
-      'brand-1',
-      30,
-    );
-
-    expect(sourcePost.groupBy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        by: ['sourceId'],
-        where: expect.objectContaining({
-          brandId: 'brand-1',
-          organizationId: 'org-1',
-        }),
-      }),
-    );
-    expect(counts).toEqual({ 'source-1': 4, 'source-2': 2 });
-  });
-
-  it('paginates imported posts after excluding newer non-imports', async () => {
-    sourcePost.findMany.mockResolvedValue([]);
-    sourcePost.count.mockResolvedValue(1);
-
-    await service.listByBrand(
-      { brandId: 'brand-1', organizationId: 'org-1' },
-      { limit: 100, sourceType: 'post' },
-    );
-
-    expect(sourcePost.findMany).toHaveBeenCalledWith({
-      orderBy: [{ publishedAt: 'desc' }, { collectedAt: 'desc' }],
-      skip: 0,
-      take: 100,
-      where: {
-        brandId: 'brand-1',
-        isDeleted: false,
-        organizationId: 'org-1',
-        source: {
-          brandId: 'brand-1',
-          isDeleted: false,
-          organizationId: 'org-1',
-          sourceType: 'post',
-        },
-      },
-    });
-    expect(sourcePost.count).toHaveBeenCalledWith({
-      where: expect.objectContaining({
-        source: expect.objectContaining({ sourceType: 'post' }),
-      }),
-    });
-  });
-
-  it('keeps excluded source types out of the page before take and skip', async () => {
-    sourcePost.findMany.mockResolvedValue([]);
-    sourcePost.count.mockResolvedValue(0);
-
-    await service.listByBrand(
-      { brandId: 'brand-1', organizationId: 'org-1' },
-      { excludeSourceTypes: [SocialSourceType.OWN_ACCOUNT] },
-    );
-
-    const expectedWhere = expect.objectContaining({
-      source: {
-        brandId: 'brand-1',
-        isDeleted: false,
-        organizationId: 'org-1',
-        sourceType: { notIn: [SocialSourceType.OWN_ACCOUNT] },
-      },
-    });
-    expect(sourcePost.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: expectedWhere }),
-    );
-    expect(sourcePost.count).toHaveBeenCalledWith({ where: expectedWhere });
-  });
-
-  it('filters source posts by the canonical sourceId without loading relations', async () => {
-    sourcePost.findMany.mockResolvedValue([]);
-    sourcePost.count.mockResolvedValue(0);
-
-    await service.listByBrand(
-      { brandId: 'brand-1', organizationId: 'org-1' },
-      { sourceId: 'source-1' },
-    );
-
-    expect(sourcePost.findMany).toHaveBeenCalledWith({
-      orderBy: [{ publishedAt: 'desc' }, { collectedAt: 'desc' }],
-      skip: 0,
-      take: 25,
-      where: {
-        brandId: 'brand-1',
-        isDeleted: false,
-        organizationId: 'org-1',
-        sourceId: 'source-1',
-      },
-    });
-  });
-
-  it('creates a quote draft from a scoped source post', async () => {
-    sourcePost.findFirst.mockResolvedValue({
-      brandId: 'brand-1',
-      externalId: 'tweet-1',
-      id: 'source-post-1',
-      organizationId: 'org-1',
-      platform: SocialSourcePlatform.TWITTER,
-      text: 'Interesting AI post',
-    });
-    credentialsService.findOne.mockResolvedValue({
-      id: 'credential-1',
-      platform: 'twitter',
-    });
-    post.create.mockResolvedValue({
-      id: 'draft-1',
-      label: 'Quote: @source',
-      status: 'draft',
+      ]);
     });
 
-    const result = await service.createDraftFromPost(
-      'source-post-1',
-      { brandId: 'brand-1', organizationId: 'org-1', userId: 'user-1' },
-      { actionType: SourcePostActionType.QUOTE },
-    );
+    it('refuses when the brand has no account on that platform', async () => {
+      const world = createDraftWorld({
+        platform: SocialSourcePlatform.LINKEDIN,
+      });
 
-    expect(credentialsService.findOne).toHaveBeenCalledWith(
-      expect.objectContaining({
-        brandId: 'brand-1',
-        organizationId: 'org-1',
-        platform: 'twitter',
-      }),
-    );
-    expect(post.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        brandId: 'brand-1',
-        credentialId: 'credential-1',
-        organizationId: 'org-1',
-        quoteTweetId: 'tweet-1',
-        sourceActionId: 'source-post-1',
-        userId: 'user-1',
-      }),
-    });
-    expect(result.draftId).toBe('draft-1');
-  });
+      await expect(draft(world, {})).rejects.toMatchObject({ status: 400 });
 
-  it('drafts from a Threads post for the Threads account, not for X', async () => {
-    sourcePost.findFirst.mockResolvedValue({
-      brandId: 'brand-1',
-      externalId: 'thread-1',
-      id: 'source-post-1',
-      organizationId: 'org-1',
-      platform: SocialSourcePlatform.THREADS,
-      text: 'Interesting AI post',
-    });
-    credentialsService.findOne.mockResolvedValue({
-      id: 'credential-1',
-      platform: 'threads',
-    });
-    post.create.mockResolvedValue({ id: 'draft-1' });
-
-    await service.createDraftFromPost(
-      'source-post-1',
-      { brandId: 'brand-1', organizationId: 'org-1', userId: 'user-1' },
-      { actionType: SourcePostActionType.QUOTE },
-    );
-
-    expect(credentialsService.findOne).toHaveBeenCalledWith(
-      expect.objectContaining({ platform: 'threads' }),
-    );
-    expect(post.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ quoteTweetId: null }),
-    });
-  });
-
-  it('creates a native repost draft labeled distinctly from quote', async () => {
-    sourcePost.findFirst.mockResolvedValue({
-      authorHandle: 'genfeed',
-      brandId: 'brand-1',
-      externalId: 'tweet-2',
-      id: 'source-post-2',
-      organizationId: 'org-1',
-      platform: SocialSourcePlatform.TWITTER,
-      text: 'Ship it',
-    });
-    credentialsService.findOne.mockResolvedValue({
-      id: 'credential-1',
-      platform: 'twitter',
-    });
-    post.create.mockResolvedValue({
-      id: 'draft-repost',
-      label: 'Repost: @genfeed',
-      status: 'draft',
+      expect(world.rows('post')).toEqual([]);
     });
 
-    const result = await service.createDraftFromPost(
-      'source-post-2',
-      { brandId: 'brand-1', organizationId: 'org-1', userId: 'user-1' },
-      { actionType: SourcePostActionType.REPOST },
-    );
-
-    expect(post.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        label: 'Repost: @genfeed',
-        quoteTweetId: null,
-        sourceActionId: 'source-post-2',
-      }),
-    });
-    expect(result.draftId).toBe('draft-repost');
-  });
-
-  it('validates scoped theme evidence before creating an attributed response draft', async () => {
-    sourcePost.findFirst.mockResolvedValue({
-      brandId: 'brand-1',
-      externalId: 'tweet-3',
-      id: 'source-post-3',
-      organizationId: 'org-1',
-      platform: SocialSourcePlatform.TWITTER,
-      text: 'Theme evidence',
-    });
-    listeningTheme.findFirst.mockResolvedValue({
-      evidence: [
-        {
-          evidence: { id: 'evidence-1', sourcePostId: 'source-post-3' },
-        },
-      ],
-      id: 'theme-1',
-    });
-    credentialsService.findOne.mockResolvedValue({
-      id: 'credential-1',
-      platform: 'twitter',
-    });
-    post.upsert.mockResolvedValue({
-      id: 'draft-attributed',
-      status: 'draft',
-    });
-
-    const result = await service.createDraftFromPost(
-      'source-post-3',
-      { brandId: 'brand-1', organizationId: 'org-1', userId: 'legacyUser42' },
-      {
+    describe('in answer to a listening theme', () => {
+      const attribution = {
         actionType: SourcePostActionType.REPLY,
         listeningEvidenceIds: ['evidence-1'],
         listeningThemeId: 'theme-1',
         listeningTopicId: 'topic-1',
-      },
-    );
+      };
+      const createThemeWorld = (
+        evidence: Row = {},
+        theme: Row = {},
+        topic: Row = {},
+      ) => {
+        const world = createDraftWorld();
+        world.insert('listeningTopic', { ...SCOPE, id: 'topic-1', ...topic });
+        world.insert('listeningTheme', {
+          ...SCOPE,
+          id: 'theme-1',
+          topicId: 'topic-1',
+          ...theme,
+        });
+        world.insert('listeningEvidence', {
+          ...SCOPE,
+          id: 'evidence-1',
+          sourcePostId: 'source-post-1',
+          topicId: 'topic-1',
+          ...evidence,
+        });
+        world.insert('listeningThemeEvidence', {
+          evidenceId: 'evidence-1',
+          themeId: 'theme-1',
+        });
+        return world;
+      };
 
-    expect(listeningTheme.findFirst).toHaveBeenCalledWith({
-      include: {
-        evidence: {
-          include: {
-            evidence: { select: { id: true, sourcePostId: true } },
-          },
-          where: {
-            evidence: {
-              brandId: 'brand-1',
-              id: { in: ['evidence-1'] },
-              isDeleted: false,
-              organizationId: 'org-1',
-              topicId: 'topic-1',
-            },
-          },
-        },
-      },
-      where: {
-        brandId: 'brand-1',
-        id: 'theme-1',
-        isDeleted: false,
-        organizationId: 'org-1',
-        topic: {
-          is: {
-            brandId: 'brand-1',
+      it('stores one draft with its evidence, however often it is asked', async () => {
+        const world = createThemeWorld();
+
+        const first = await draft(world, attribution);
+        Object.assign(world.rows('post')[0] ?? {}, { isDeleted: true });
+        const second = await draft(world, attribution);
+
+        expect(second.draftId).toBe(first.draftId);
+        expect(world.rows('post')).toEqual([
+          expect.objectContaining({
             isDeleted: false,
-            organizationId: 'org-1',
-          },
-        },
-        topicId: 'topic-1',
-      },
-    });
-    expect(post.upsert).toHaveBeenCalledWith({
-      create: expect.objectContaining({
-        listeningEvidenceIds: ['evidence-1'],
-        listeningThemeId: 'theme-1',
-        listeningTopicId: 'topic-1',
-        sourceActionId: 'source-post-3',
-        targetIdempotencyKey: expect.stringMatching(/^listening-response:/),
-        userId: 'legacyUser42',
-      }),
-      update: { isDeleted: false },
-      where: {
-        organizationId_targetIdempotencyKey: {
-          organizationId: 'org-1',
-          targetIdempotencyKey: expect.stringMatching(/^listening-response:/),
-        },
-      },
-    });
-    expect(post.create).not.toHaveBeenCalled();
-    expect(result.draftId).toBe('draft-attributed');
-  });
+            listeningEvidenceIds: ['evidence-1'],
+            listeningThemeId: 'theme-1',
+            listeningTopicId: 'topic-1',
+            targetIdempotencyKey: expect.stringMatching(/^listening-response:/),
+          }),
+        ]);
+      });
 
-  it.each([
-    ['missing evidence', { evidence: [], id: 'theme-1' }],
-    [
-      'foreign evidence',
-      {
-        evidence: [
-          {
-            evidence: {
-              id: 'foreign-evidence',
-              sourcePostId: 'source-post-4',
-            },
-          },
-        ],
-        id: 'theme-1',
-      },
-    ],
-    [
-      'theme evidence for another source post',
-      {
-        evidence: [
-          {
-            evidence: {
-              id: 'evidence-1',
-              sourcePostId: 'other-source-post',
-            },
-          },
-        ],
-        id: 'theme-1',
-      },
-    ],
-  ])('rejects %s before any Post write', async (_label, theme) => {
-    sourcePost.findFirst.mockResolvedValue({
-      brandId: 'brand-1',
-      externalId: 'tweet-4',
-      id: 'source-post-4',
-      organizationId: 'org-1',
-      platform: SocialSourcePlatform.TWITTER,
-      text: 'Untrusted evidence',
-    });
-    listeningTheme.findFirst.mockResolvedValue(theme);
+      it.each([
+        ['evidence for another post', [{ sourcePostId: 'other' }]],
+        ['removed evidence', [{ isDeleted: true }]],
+        ['evidence of another organization', [{ organizationId: 'org-2' }]],
+        ['evidence of another brand', [{ brandId: 'brand-2' }]],
+        ['evidence of another topic', [{ topicId: 'topic-2' }]],
+        ['a theme of another brand', [{}, { brandId: 'brand-2' }]],
+        ['a theme of another topic', [{}, { topicId: 'topic-2' }]],
+        ['a removed topic', [{}, {}, { isDeleted: true }]],
+      ])('refuses %s before writing a post', async (_name, rows) => {
+        const world = createThemeWorld(...(rows as [Row, Row, Row]));
 
-    await expect(
-      service.createDraftFromPost(
-        'source-post-4',
-        { brandId: 'brand-1', organizationId: 'org-1', userId: 'user-1' },
-        {
-          actionType: SourcePostActionType.REPLY,
-          listeningEvidenceIds: ['evidence-1'],
-          listeningThemeId: 'theme-1',
-          listeningTopicId: 'topic-1',
-        },
-      ),
-    ).rejects.toThrow('Listening attribution evidence is unavailable');
+        await expect(draft(world, attribution)).rejects.toThrow(
+          'Listening attribution evidence is unavailable',
+        );
 
-    expect(credentialsService.findOne).not.toHaveBeenCalled();
-    expect(post.create).not.toHaveBeenCalled();
-    expect(post.upsert).not.toHaveBeenCalled();
-  });
+        expect(world.rows('post')).toEqual([]);
+      });
 
-  it('attaches an image ingredient to a scoped post draft', async () => {
-    post.findFirst.mockResolvedValue({
-      id: 'post-1',
-      ingredientLinks: [{ ingredient: { id: 'existing-ingredient' } }],
-    });
-    ingredient.findFirst.mockResolvedValue({ id: 'new-ingredient' });
-    post.update.mockResolvedValue({ id: 'post-1' });
+      it.each([
+        ['one unknown item among the evidence', ['evidence-1', 'evidence-2']],
+        ['no evidence', []],
+      ])('refuses %s', async (_name, listeningEvidenceIds) => {
+        const world = createThemeWorld();
 
-    const attached = await service.attachIngredientToPost(
-      'post-1',
-      'new-ingredient',
-      { brandId: 'brand-1', organizationId: 'org-1' },
-    );
+        await expect(
+          draft(world, { ...attribution, listeningEvidenceIds }),
+        ).rejects.toMatchObject({ status: 400 });
 
-    // The closed contract refuses the post row, so only ids leave the service.
-    assertOutputContract(attached);
-    expect(attached).toEqual({
-      ingredientId: 'new-ingredient',
-      postId: 'post-1',
-    });
-
-    expect(post.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          brandId: 'brand-1',
-          id: 'post-1',
-          organizationId: 'org-1',
-        }),
-      }),
-    );
-    expect(ingredient.findFirst).toHaveBeenCalledWith({
-      select: { id: true },
-      where: {
-        brandId: 'brand-1',
-        id: 'new-ingredient',
-        isDeleted: false,
-        organizationId: 'org-1',
-      },
-    });
-    expect(post.update).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        // The new image joins the end of the slides already attached.
-        ingredientLinks: expect.objectContaining({
-          createMany: {
-            data: [
-              {
-                ingredientId: 'existing-ingredient',
-                position: 0,
-              },
-              {
-                ingredientId: 'new-ingredient',
-                position: 1,
-              },
-            ],
-            skipDuplicates: true,
-          },
-        }),
-      }),
-      where: {
-        brandId: 'brand-1',
-        id: 'post-1',
-        isDeleted: false,
-        organizationId: 'org-1',
-      },
+        expect(world.rows('post')).toEqual([]);
+      });
     });
   });
 
-  it('rejects an image ingredient outside the scoped brand', async () => {
-    post.findFirst.mockResolvedValue({ id: 'post-1', ingredientLinks: [] });
-    ingredient.findFirst.mockResolvedValue(null);
+  describe('attaching an image to a draft', () => {
+    const createAttachWorld = () => {
+      const world = createWorld();
+      world.insert('post', { ...SCOPE, category: 'TEXT', id: 'post-1' });
+      world.insert('ingredient', { ...SCOPE, id: 'first' });
+      world.insert('ingredient', { ...SCOPE, id: 'second' });
+      world.insert('ingredient', {
+        ...SCOPE,
+        brandId: 'brand-2',
+        id: 'other-brand',
+      });
+      world.insert('postIngredientLink', {
+        ingredientId: 'first',
+        position: 0,
+        postId: 'post-1',
+      });
+      return world;
+    };
 
-    await expect(
-      service.attachIngredientToPost('post-1', 'other-brand-ingredient', {
-        brandId: 'brand-1',
-        organizationId: 'org-1',
-      }),
-    ).rejects.toThrow('Image ingredient not found for post attachment');
+    it('adds it after the images already there and answers with ids only', async () => {
+      const world = createAttachWorld();
 
-    expect(post.update).not.toHaveBeenCalled();
+      const attached = await world.service.attachIngredientToPost(
+        'post-1',
+        'second',
+        SCOPE,
+      );
+
+      expect(attached).toEqual({ ingredientId: 'second', postId: 'post-1' });
+      expect(world.rows('post')[0]).toMatchObject({ category: 'IMAGE' });
+      expect(
+        world
+          .rows('postIngredientLink')
+          .map(({ ingredientId, position }) => [ingredientId, position]),
+      ).toEqual([
+        ['first', 0],
+        ['second', 1],
+      ]);
+      // The workflow action's closed contract refuses anything beyond the ids.
+      const action = getActionDefinition('attachPostIngredient');
+      compileActionContract('attachPostIngredient', {
+        inputSchema: action?.inputSchema as Readonly<Record<string, unknown>>,
+        outputSchema: action?.outputSchema as Readonly<Record<string, unknown>>,
+      }).validateOutput(attached, {
+        nodeId: 'node',
+        runId: 'run',
+        workflowId: 'workflow',
+        workflowVersionId: 'version',
+      });
+    });
+
+    it.each([
+      ['an image of another brand', 'post-1', 'other-brand', 'Image'],
+      ['an unknown draft', 'post-2', 'second', 'Post draft'],
+    ])('refuses %s', async (_name, postId, ingredientId, message) => {
+      const world = createAttachWorld();
+
+      await expect(
+        world.service.attachIngredientToPost(postId, ingredientId, SCOPE),
+      ).rejects.toThrow(message);
+
+      expect(world.rows('postIngredientLink')).toHaveLength(1);
+      expect(world.rows('post')[0]).toMatchObject({ category: 'TEXT' });
+    });
   });
 
   describe('YouTube outside the Genfeed app', () => {
-    const scope = { brandId: 'brand-1', organizationId: 'org-1' };
     const refusal = { response: { code: 'youtube_app_only' } };
-    const rows = [
-      { id: 'yt', platform: 'youtube' },
-      { id: 'x', platform: 'twitter' },
-    ];
-
-    beforeEach(() => {
-      sourcePost.findFirst.mockResolvedValue(rows[0]);
-      sourcePost.findMany.mockImplementation(async ({ where }) =>
-        rowsMatchingPlatformWhere(rows, where),
-      );
-      sourcePost.count.mockImplementation(
-        async ({ where }) => rowsMatchingPlatformWhere(rows, where).length,
-      );
-    });
+    const createYoutubeWorld = () => {
+      const world = createWorld();
+      world.addPost('x', { publishedAt: daysAgo(2) });
+      world.addPost('yt', {
+        platform: SocialSourcePlatform.YOUTUBE,
+        publishedAt: daysAgo(1),
+      });
+      return world;
+    };
 
     it.each(OUTSIDE_CALLERS)(
       'refuses %s a stored YouTube post and a YouTube filter',
       async (_name, caller) => {
+        const { service } = createYoutubeWorld();
+
         await expect(
-          runWithActionOrigin(caller, () => service.findOneScoped('yt', scope)),
+          runWithActionOrigin(caller, () => service.findOneScoped('yt', SCOPE)),
         ).rejects.toMatchObject(refusal);
         await expect(
-          runWithActionOrigin(caller, async () =>
-            service.listByBrand(scope, {
+          runWithActionOrigin(caller, () =>
+            service.listByBrand(SCOPE, {
               platform: SocialSourcePlatform.YOUTUBE,
             }),
           ),
@@ -1070,20 +897,30 @@ describe('SourcePostsService', () => {
     it.each([
       ...OUTSIDE_CALLERS.map(([name, caller]) => ({
         caller,
-        ids: ['x'],
+        expected: ['x'],
         name,
       })),
       ...IN_APP_CALLERS.map(([name, caller]) => ({
         caller,
-        ids: ['yt', 'x'],
+        expected: ['yt', 'x'],
         name,
       })),
-    ])('lists $ids for $name', async ({ caller, ids }) => {
-      const result = await runWithActionOrigin(caller, () =>
-        service.listByBrand(scope, {}),
-      );
-      expect(result.docs.map(({ id }) => id)).toEqual(ids);
-      expect(result.total).toBe(ids.length);
-    });
+    ])(
+      'lists $expected for $name, in the list and the corpus',
+      async ({ caller, expected }) => {
+        const { service } = createYoutubeWorld();
+
+        const [list, week] = await runWithActionOrigin(caller, () =>
+          Promise.all([
+            service.listByBrand(SCOPE, {}),
+            service.getWeeklyCorpus('org-1', 'brand-1'),
+          ]),
+        );
+
+        expect(ids(list.docs)).toEqual(expected);
+        expect(list.total).toBe(expected.length);
+        expect(ids(week.posts)).toEqual(expected);
+      },
+    );
   });
 });

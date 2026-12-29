@@ -1,139 +1,153 @@
 // @vitest-environment jsdom
 'use client';
 
+import { createFakePostHog } from '@app-tests/posthog.fake';
 import { render } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  __resetAnalyticsForTests,
+  initAnalytics,
+} from '@/lib/analytics/posthog-client';
 import AnalyticsPublicRouteSync from './AnalyticsPublicRouteSync';
 
-const mocks = vi.hoisted(() => ({
-  authIsLoaded: true,
-  authUser: null as {
-    fullName: string | null;
-    id: string;
-    primaryEmailAddress: { emailAddress: string | null } | null;
-  } | null,
-  capturePageview: vi.fn(),
-  clearOrganization: vi.fn(),
-  ensureAnonymous: vi.fn(),
-  identifyUser: vi.fn(),
-  isAnalyticsEnabled: vi.fn(),
-  pathname: '/login',
-  resetAnalytics: vi.fn(),
-  setSentryAccountContext: vi.fn(),
-}));
+const browser = vi.hoisted(() => {
+  // The analytics client reads its key when it is first imported.
+  process.env.NEXT_PUBLIC_POSTHOG_KEY = 'phc_testkey';
+  return {
+    account: { isLoaded: true, user: null } as {
+      isLoaded: boolean;
+      user: {
+        fullName: string | null;
+        id: string;
+        primaryEmailAddress: { emailAddress: string } | null;
+      } | null;
+    },
+    isSaaS: true,
+    pathname: '/login',
+    /** The tags Sentry puts on the next issue. */
+    sentryTags: {} as Record<string, string | undefined>,
+  };
+});
+const posthog = createFakePostHog();
 
+vi.mock('posthog-js', () => ({ default: posthog.client }));
+vi.mock('@genfeedai/config/deployment', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@genfeedai/config/deployment')>()),
+  isSaaS: () => browser.isSaaS,
+}));
+vi.mock('@sentry/nextjs', () => ({
+  addBreadcrumb: () => {},
+  captureException: () => '',
+  captureMessage: () => '',
+  setTag: (key: string, value?: string) => {
+    browser.sentryTags[key] = value;
+  },
+}));
 vi.mock('@/hooks/auth/use-auth-user', () => ({
-  useAuthUser: () => ({
-    isLoaded: mocks.authIsLoaded,
-    user: mocks.authUser,
-  }),
+  useAuthUser: () => browser.account,
 }));
-
 vi.mock('next/navigation', () => ({
-  usePathname: () => mocks.pathname,
+  usePathname: () => browser.pathname,
 }));
 
-vi.mock('@/lib/analytics', () => ({
-  captureAnalyticsPageview: mocks.capturePageview,
-  clearAnalyticsOrganization: mocks.clearOrganization,
-  ensureAnalyticsAnonymous: mocks.ensureAnonymous,
-  identifyAnalyticsUser: mocks.identifyUser,
-  isAnalyticsEnabled: mocks.isAnalyticsEnabled,
-  resetAnalytics: mocks.resetAnalytics,
-}));
+const ada = {
+  fullName: 'Ada Lovelace',
+  id: 'user-1',
+  primaryEmailAddress: { emailAddress: 'ada@example.com' },
+};
 
-vi.mock('@/lib/analytics/sentry-context', () => ({
-  setSentryAccountContext: mocks.setSentryAccountContext,
-}));
+/** Let the deferred PostHog SDK load, as it does once the page is idle. */
+async function loadAnalyticsSdk(): Promise<void> {
+  initAnalytics();
+  await vi.dynamicImportSettled();
+}
 
 describe('AnalyticsPublicRouteSync', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mocks.isAnalyticsEnabled.mockReturnValue(true);
-    mocks.authIsLoaded = true;
-    mocks.authUser = null;
-    mocks.pathname = '/login';
+  beforeEach(async () => {
+    vi.stubGlobal('requestIdleCallback', (run: () => void) => run());
+    __resetAnalyticsForTests();
+    browser.account = { isLoaded: true, user: null };
+    browser.isSaaS = true;
+    browser.pathname = '/login';
+    browser.sentryTags = {};
+    await loadAnalyticsSdk();
+    posthog.restore();
   });
 
-  it('does not subscribe to auth when analytics is disabled', () => {
-    mocks.isAnalyticsEnabled.mockReturnValue(false);
+  it('counts a signed-out visit for nobody, even after someone used this browser', () => {
+    posthog.restore({ organization: 'org-1', person: 'user-1' });
 
     render(<AnalyticsPublicRouteSync />);
 
-    expect(mocks.ensureAnonymous).not.toHaveBeenCalled();
-    expect(mocks.identifyUser).not.toHaveBeenCalled();
-    expect(mocks.capturePageview).not.toHaveBeenCalled();
+    expect(posthog.state.events).toEqual([
+      { app: 'public', event: '$pageview', organization: null, person: null },
+    ]);
   });
 
-  it('waits for resolved authentication state', () => {
-    mocks.authIsLoaded = false;
-
-    render(<AnalyticsPublicRouteSync />);
-
-    expect(mocks.ensureAnonymous).not.toHaveBeenCalled();
-    expect(mocks.capturePageview).not.toHaveBeenCalled();
-  });
-
-  it('ensures anonymous scope before a signed-out public pageview', () => {
-    render(<AnalyticsPublicRouteSync />);
-
-    expect(mocks.ensureAnonymous).toHaveBeenCalledOnce();
-    expect(mocks.ensureAnonymous.mock.invocationCallOrder[0]).toBeLessThan(
-      mocks.capturePageview.mock.invocationCallOrder[0] as number,
-    );
-    expect(mocks.resetAnalytics).not.toHaveBeenCalled();
-  });
-
-  it('preserves authenticated attribution for signed-in public callbacks', () => {
-    mocks.authUser = {
-      fullName: 'Ada Lovelace',
-      id: 'user-1',
-      primaryEmailAddress: { emailAddress: 'user@example.com' },
-    };
-
-    render(<AnalyticsPublicRouteSync />);
-
-    expect(mocks.identifyUser).toHaveBeenCalledWith({
-      id: 'user-1',
-      isInternal: false,
-      profile: { email: 'user@example.com', name: 'Ada Lovelace' },
-    });
-    expect(mocks.clearOrganization).toHaveBeenCalledOnce();
-    expect(mocks.clearOrganization.mock.invocationCallOrder[0]).toBeLessThan(
-      mocks.capturePageview.mock.invocationCallOrder[0] as number,
-    );
-    expect(mocks.capturePageview).toHaveBeenCalledWith(expect.any(String), {
-      app: 'public',
-    });
-    expect(mocks.setSentryAccountContext).toHaveBeenCalledWith({
-      userId: 'user-1',
-    });
-    expect(mocks.ensureAnonymous).not.toHaveBeenCalled();
-  });
-
-  it('leaves explicit logout lifecycle ownership to the logout page', () => {
-    mocks.authUser = {
-      fullName: null,
-      id: 'user-1',
-      primaryEmailAddress: { emailAddress: 'user@example.com' },
-    };
-    mocks.pathname = '/logout';
-
-    render(<AnalyticsPublicRouteSync />);
-
-    expect(mocks.resetAnalytics).not.toHaveBeenCalled();
-    expect(mocks.identifyUser).not.toHaveBeenCalled();
-    expect(mocks.capturePageview).not.toHaveBeenCalled();
-  });
-
-  it('captures later public routes without rotating anonymous identity again', () => {
+  it('keeps a signed-out visitor the same visitor from page to page', () => {
     const { rerender } = render(<AnalyticsPublicRouteSync />);
 
-    mocks.pathname = '/forgot-password';
+    browser.pathname = '/forgot-password';
     rerender(<AnalyticsPublicRouteSync />);
 
-    expect(mocks.ensureAnonymous).toHaveBeenCalledOnce();
-    expect(mocks.resetAnalytics).not.toHaveBeenCalled();
-    expect(mocks.capturePageview).toHaveBeenCalledTimes(2);
+    expect(posthog.state.events).toHaveLength(2);
+    expect(posthog.state.anonymousVisitor).toBe(1);
+  });
+
+  it('counts a signed-in visit for the person but no organization', () => {
+    posthog.restore({ organization: 'org-1' });
+    browser.account = { isLoaded: true, user: ada };
+
+    render(<AnalyticsPublicRouteSync />);
+
+    expect(posthog.state.events).toEqual([
+      {
+        app: 'public',
+        event: '$pageview',
+        organization: null,
+        person: 'user-1',
+      },
+    ]);
+    expect(posthog.state.persons['user-1']).toEqual({
+      email: 'ada@example.com',
+      is_internal: false,
+      name: 'Ada Lovelace',
+    });
+    expect(browser.sentryTags).toEqual({
+      organization_id: undefined,
+      posthog_distinct_id: 'user-1',
+    });
+  });
+
+  it.each([
+    ['the session is still loading', { isLoaded: false, user: null }, '/login'],
+    [
+      'the logout page owns the reset',
+      { isLoaded: true, user: ada },
+      '/logout',
+    ],
+  ])('leaves analytics alone while %s', (_case, account, pathname) => {
+    posthog.restore({ organization: 'org-1', person: 'user-1' });
+    browser.account = account;
+    browser.pathname = pathname;
+
+    render(<AnalyticsPublicRouteSync />);
+
+    expect(posthog.state).toMatchObject({
+      events: [],
+      groups: { organization: 'org-1' },
+      person: 'user-1',
+      persons: {},
+    });
+    expect(browser.sentryTags).toEqual({});
+  });
+
+  it('sends nothing from a build without analytics', () => {
+    browser.isSaaS = false;
+
+    render(<AnalyticsPublicRouteSync />);
+
+    expect(posthog.state.events).toEqual([]);
+    expect(browser.sentryTags).toEqual({});
   });
 });

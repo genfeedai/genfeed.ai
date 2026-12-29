@@ -1,99 +1,103 @@
 import type { SocialAnalyticsCollectionInput } from '@api/analytics/analytics-collection-action.types';
-import { analyticsCollectionAuthorizationFixture } from '@api/analytics/analytics-collection-authorization.fixture';
-import { learningHash } from '@api/collections/content-learning/services/learning-operation.service';
 import {
-  learningPublicationFinalizationVersionV1,
-  learningPublicationPostVersionV1,
-} from '@api/collections/content-learning/services/learning-publication-source.helper';
+  createAnalyticsCollectionWorld,
+  createPublicationSource,
+  createRevocableAuthorization,
+} from '@api/analytics/services/analytics-collection.world.testing';
+import { AnalyticsSocialCollectionService } from '@api/analytics/services/analytics-social-collection.service';
 import type {
-  ServerCredentialStore,
   ServerInstagramAnalytics,
-  ServerLogger,
-  ServerPostAnalytics,
+  ServerRemovalAwareAnalytics,
+  ServerSocialAnalytics,
 } from '@api/server.dependencies';
 import { CredentialPlatform, Platform } from '@genfeedai/contracts';
-import type { ServerAnalyticsCollectionState } from '@genfeedai/contracts/interfaces';
-import type { LearningPublicationSourceV1 } from '@genfeedai/contracts/interfaces/analytics/outlier-persistence.interface';
-import { AnalyticsSocialCollectionService } from './analytics-social-collection.service';
 
-function createHarness() {
-  const socialAnalytics = {
-    getCommentAnalytics: vi.fn().mockResolvedValue({ comments: 1, likes: 4 }),
-    getMediaAnalytics: vi.fn().mockResolvedValue({ views: 42 }),
-    isAccountReadable: vi.fn().mockResolvedValue(true),
-  } satisfies ServerInstagramAnalytics;
-  const postAnalytics = {
-    prepareLearningObservation: vi
-      .fn<ServerPostAnalytics['prepareLearningObservation']>()
-      .mockResolvedValue(null),
-    processInstagramAnalytics: vi.fn().mockResolvedValue(undefined),
-    processLinkedInAnalytics: vi.fn().mockResolvedValue(undefined),
-    processMastodonAnalytics: vi.fn().mockResolvedValue(undefined),
-    processRedditAnalytics: vi.fn().mockResolvedValue(undefined),
-    processPinterestAnalytics: vi.fn().mockResolvedValue(undefined),
-    processTikTokAnalytics: vi.fn().mockResolvedValue(undefined),
-    processTwitterAnalytics: vi.fn().mockResolvedValue(undefined),
-    processYouTubeAnalytics: vi.fn().mockResolvedValue(undefined),
-  } satisfies ServerPostAnalytics;
-  const collectionState = {
-    markFailed: vi.fn().mockResolvedValue(undefined),
-    markFailedBatch: vi.fn().mockResolvedValue(undefined),
-    markFailedTargets: vi.fn().mockResolvedValue(undefined),
-    markMissing: vi.fn().mockResolvedValue(undefined),
-    markReady: vi.fn().mockResolvedValue(undefined),
-    markReadyBatch: vi.fn().mockResolvedValue(undefined),
-  } satisfies ServerAnalyticsCollectionState;
-  const logger = {
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } satisfies ServerLogger;
-  const findOne = vi.fn().mockResolvedValue({
-    brandId: 'brand-1',
-    id: 'cred-1',
-    organizationId: 'org-1',
-    platform: 'INSTAGRAM',
+vi.unmock('@genfeedai/prisma');
+
+const NOW = new Date('2026-09-30T12:00:00.000Z');
+
+const PLATFORMS = [
+  [CredentialPlatform.INSTAGRAM, 'INSTAGRAM'],
+  [CredentialPlatform.TIKTOK, 'TIKTOK'],
+  [CredentialPlatform.PINTEREST, 'PINTEREST'],
+  [CredentialPlatform.LINKEDIN, 'LINKEDIN'],
+  [CredentialPlatform.MASTODON, 'MASTODON'],
+] as const;
+
+const answerWith = (status: number, error?: Record<string, unknown>) =>
+  Object.assign(new Error('Request failed'), {
+    response: { data: error ? { error } : undefined, status },
   });
-  const credentials = {
-    findAll: vi.fn(),
-    findBrandAccounts: vi.fn(),
-    findConnectedAccounts: vi.fn().mockResolvedValue([{ id: 'cred-1' }]),
-    findOne,
-    mergeWarmupSignals: vi.fn(),
-    patch: vi.fn(),
-    resolveBrandAccount: vi.fn(),
-  } as unknown as ServerCredentialStore;
-  const accountSnapshots = {
-    upsertDailySnapshot: vi.fn().mockResolvedValue(undefined),
-  };
-  const service = new AnalyticsSocialCollectionService(
-    socialAnalytics,
-    socialAnalytics,
-    socialAnalytics,
-    socialAnalytics,
-    socialAnalytics,
-    postAnalytics,
-    collectionState,
-    credentials,
-    logger,
-    accountSnapshots as never,
-    { getPostAnalytics: async () => ({ score: 7, comments: 2 }) },
-  );
-  return {
-    accountSnapshots,
-    collectionState,
-    credentials,
-    findOne,
-    postAnalytics,
-    service,
-    socialAnalytics,
-  };
-}
 
-function input(
-  platform = CredentialPlatform.INSTAGRAM,
-): SocialAnalyticsCollectionInput {
-  return {
+/** What Meta answers for a media id that no longer exists. */
+const missingInstagramMedia = answerWith(400, {
+  code: 100,
+  error_subcode: 33,
+  message:
+    "Unsupported get request. Object with ID 'external-1' does not exist, cannot be loaded due to missing permissions, or does not support this operation.",
+  type: 'GraphMethodException',
+});
+
+function createWorld(
+  platform: CredentialPlatform = CredentialPlatform.INSTAGRAM,
+  stored: string = 'INSTAGRAM',
+) {
+  const world = createAnalyticsCollectionWorld();
+  world.addPost('post-1', { platform });
+  world.addAccount('cred-1', stored);
+
+  /** What was asked of each network. */
+  const reads: unknown[][] = [];
+  const logins: unknown[][] = [];
+  const network = {
+    answer: async (): Promise<Record<string, unknown>> => ({
+      comments: 2,
+      likes: 5,
+      views: 42,
+    }),
+    isReadable: true,
+  };
+  const social = (name: string) => ({
+    getMediaAnalytics: async (...request: unknown[]) => {
+      reads.push([name, 'media', ...request]);
+      return network.answer();
+    },
+  });
+  const removalAware = (name: string) => ({
+    ...social(name),
+    isAccountReadable: async (...request: unknown[]) => {
+      logins.push([name, ...request]);
+      return network.isReadable;
+    },
+  });
+  const instagram = {
+    ...removalAware('instagram'),
+    getCommentAnalytics: async (...request: unknown[]) => {
+      reads.push(['instagram', 'comment', ...request]);
+      return { comments: 1, likes: 4 };
+    },
+  } as unknown as ServerInstagramAnalytics;
+  const service = new AnalyticsSocialCollectionService(
+    instagram,
+    social('linkedin') as unknown as ServerSocialAnalytics,
+    removalAware('mastodon') as unknown as ServerRemovalAwareAnalytics,
+    social('tiktok') as unknown as ServerSocialAnalytics,
+    social('pinterest') as unknown as ServerSocialAnalytics,
+    world.postAnalytics,
+    world.collectionState,
+    world.credentials,
+    world.logger,
+    world.accountSnapshots,
+    {
+      getPostAnalytics: async (externalId: string) => {
+        reads.push(['reddit', 'media', externalId]);
+        return { comments: 2, score: 7 };
+      },
+    },
+  );
+  const input = (
+    values: Partial<SocialAnalyticsCollectionInput['posts'][number]> = {},
+  ): SocialAnalyticsCollectionInput => ({
     attemptKey: 'attempt-1',
     posts: [
       {
@@ -103,144 +107,283 @@ function input(
         id: 'post-1',
         organizationId: 'org-1',
         platform,
+        ...values,
       },
     ],
+  });
+  const access = createRevocableAuthorization();
+  return {
+    ...world,
+    access,
+    collect: (
+      values?: Parameters<typeof input>[0],
+      authorization = access.authorization,
+    ) => service.collect(input(values), authorization),
+    input,
+    logins,
+    network,
+    reads,
+    service,
   };
 }
 
 describe('AnalyticsSocialCollectionService', () => {
-  it('attributes Reddit scores to the selected account', async () => {
-    const h = createHarness();
-    h.findOne.mockResolvedValue({
-      brandId: 'brand-1',
-      organizationId: 'org-1',
-      id: 'cred-1',
-      platform: 'REDDIT',
-    });
-    await h.service.collect(
-      input(CredentialPlatform.REDDIT),
-      analyticsCollectionAuthorizationFixture,
-    );
-    expect(h.postAnalytics.processRedditAnalytics).toHaveBeenCalledWith(
-      'post-1',
-      { score: 7, comments: 2 },
-      expect.objectContaining({
-        credentialId: 'cred-1',
-        brandId: 'brand-1',
-        organizationId: 'org-1',
-      }),
-      analyticsCollectionAuthorizationFixture,
-    );
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
   });
-  it.each([
-    CredentialPlatform.INSTAGRAM,
-    CredentialPlatform.TIKTOK,
-    CredentialPlatform.PINTEREST,
-    CredentialPlatform.LINKEDIN,
-    CredentialPlatform.MASTODON,
-  ])(
-    'propagates a native denial after %s returns without recording provider failure',
-    async (platform) => {
-      const h = createHarness();
-      h.findOne.mockResolvedValue({
-        brandId: 'brand-1',
-        id: 'cred-1',
-        organizationId: 'org-1',
-        platform: platform.toUpperCase(),
-      });
-      const denied = new Error('key_revoked');
-      let revoked = false;
-      const authorization = {
-        ...analyticsCollectionAuthorizationFixture,
-        admit: vi.fn(async () => {
-          if (revoked) throw denied;
-        }),
-      };
-      h.socialAnalytics.getMediaAnalytics.mockImplementation(async () => {
-        revoked = true;
-        return { views: 42 };
-      });
-      await expect(
-        h.service.collect(input(platform), authorization),
-      ).rejects.toBe(denied);
-      expect(h.socialAnalytics.getMediaAnalytics).toHaveBeenCalledOnce();
-      for (const process of [
-        h.postAnalytics.processInstagramAnalytics,
-        h.postAnalytics.processTikTokAnalytics,
-        h.postAnalytics.processPinterestAnalytics,
-        h.postAnalytics.processLinkedInAnalytics,
-        h.postAnalytics.processMastodonAnalytics,
-      ])
-        expect(process).not.toHaveBeenCalled();
-      expect(h.collectionState.markFailed).not.toHaveBeenCalled();
-      expect(h.collectionState.markReady).not.toHaveBeenCalled();
-      expect(h.accountSnapshots.upsertDailySnapshot).not.toHaveBeenCalled();
-    },
-  );
-  describe('media Instagram cannot find', () => {
-    const missingMedia = Object.assign(new Error('Request failed'), {
-      response: {
-        data: {
-          error: {
-            code: 100,
-            error_subcode: 33,
-            message:
-              "Unsupported get request. Object with ID 'external-1' does not exist, cannot be loaded due to missing permissions, or does not support this operation.",
-            type: 'GraphMethodException',
-          },
-        },
-        status: 400,
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  describe('collecting a post', () => {
+    it.each(PLATFORMS)(
+      'stores what %s answers for the account that published the post',
+      async (platform, stored) => {
+        const world = createWorld(platform, stored);
+
+        await expect(world.collect()).resolves.toEqual({
+          brandId: 'brand-1',
+          credentialId: 'cred-1',
+          organizationId: 'org-1',
+        });
+
+        expect(world.reads).toEqual([
+          [platform, 'media', 'org-1', 'brand-1', 'external-1', 'cred-1'],
+        ]);
+        expect(world.metrics()).toEqual([
+          expect.objectContaining({
+            brandId: 'brand-1',
+            credentialId: 'cred-1',
+            organizationId: 'org-1',
+            platform: stored,
+            postId: 'post-1',
+            totalComments: 2,
+            totalLikes: 5,
+          }),
+        ]);
+        expect(world.post()).toMatchObject({
+          analyticsCollectedAt: NOW,
+          analyticsCollectionAttemptKey: null,
+          analyticsCollectionState: 'ready',
+        });
+        expect(world.snapshots()).toEqual([
+          expect.objectContaining({
+            credentialId: 'cred-1',
+            organizationId: 'org-1',
+            platform: stored,
+          }),
+        ]);
       },
+    );
+
+    it('stores Reddit scores under the selected account', async () => {
+      const world = createWorld(CredentialPlatform.REDDIT, 'REDDIT');
+
+      await world.collect();
+
+      expect(world.metrics()).toEqual([
+        expect.objectContaining({
+          credentialId: 'cred-1',
+          organizationId: 'org-1',
+          totalComments: 2,
+          totalLikes: 7,
+        }),
+      ]);
+      expect(world.post()).toMatchObject({ analyticsCollectionState: 'ready' });
     });
 
-    it('records the sighting and keeps asking about the post', async () => {
-      const h = createHarness();
-      h.socialAnalytics.getMediaAnalytics.mockRejectedValue(missingMedia);
+    it('records the follower count an answer carries', async () => {
+      const world = createWorld();
+      world.network.answer = async () => ({
+        comments: 0,
+        followersCount: 840,
+        likes: 0,
+        views: 1,
+      });
 
-      await h.service.collect(input(), analyticsCollectionAuthorizationFixture);
+      await world.collect();
 
-      expect(h.collectionState.markMissing).toHaveBeenCalledWith(
-        expect.objectContaining({ attemptKey: 'attempt-1', id: 'post-1' }),
-        {
-          code: 'analytics.post_missing',
-          isRetryable: true,
-          message: 'Instagram could not find this post.',
-        },
-        expect.any(Function),
+      expect(world.snapshots()).toEqual([
+        expect.objectContaining({ followers: 840 }),
+      ]);
+    });
+
+    it.each([
+      ['REELS', 'reel'],
+      ['CAROUSEL_ALBUM', 'carousel'],
+      ['IMAGE', 'image'],
+      ['VIDEO', 'video'],
+    ])('names an Instagram %s as a %s', async (answered, stored) => {
+      const world = createWorld();
+      world.network.answer = async () => ({
+        comments: 0,
+        learningMetrics: { metrics: {} },
+        likes: 0,
+        mediaType: answered,
+      });
+      const seen: unknown[] = [];
+      const persist = world.postAnalytics.processInstagramAnalytics.bind(
+        world.postAnalytics,
       );
-      expect(h.collectionState.markFailed).not.toHaveBeenCalled();
-      expect(h.collectionState.markReady).not.toHaveBeenCalled();
+      vi.spyOn(
+        world.postAnalytics,
+        'processInstagramAnalytics',
+      ).mockImplementation(async (postId, analytics, context, actor) => {
+        seen.push((analytics as { mediaType?: string }).mediaType);
+        await persist(postId, analytics, context, actor);
+      });
+
+      await world.collect();
+
+      expect(seen).toEqual([stored]);
     });
 
-    it('proves the login with the account the post was published from', async () => {
-      const h = createHarness();
-      h.socialAnalytics.getMediaAnalytics.mockRejectedValue(missingMedia);
-      h.socialAnalytics.isAccountReadable.mockResolvedValue(false);
+    it('reads an Instagram thread child as a comment', async () => {
+      const world = createWorld();
+      world.network.answer = async () => {
+        throw new Error('Tried accessing nonexisting field (comments_count)');
+      };
 
-      await h.service.collect(input(), analyticsCollectionAuthorizationFixture);
+      await world.collect({ isComment: true });
 
-      const isAccountReadable =
-        h.collectionState.markMissing.mock.calls[0]?.[2];
-      await expect(isAccountReadable()).resolves.toBe(false);
-      expect(h.socialAnalytics.isAccountReadable).toHaveBeenCalledWith(
-        'org-1',
-        'brand-1',
-        'cred-1',
-      );
+      expect(world.reads).toEqual([
+        ['instagram', 'comment', 'org-1', 'brand-1', 'external-1', 'cred-1'],
+      ]);
+      expect(world.metrics()).toEqual([
+        expect.objectContaining({ totalComments: 1, totalLikes: 4 }),
+      ]);
+      expect(world.post()).toMatchObject({ analyticsCollectionState: 'ready' });
     });
 
-    it('proves nothing for a post that does not name its account', async () => {
-      const h = createHarness();
-      h.socialAnalytics.getMediaAnalytics.mockRejectedValue(missingMedia);
-      const data = input();
-      for (const post of data.posts) {
-        post.credentialId = undefined;
-      }
+    it('takes exactly one post per run', async () => {
+      const world = createWorld();
+      const batch = world.input();
+      batch.posts.push({ ...world.input().posts[0], id: 'post-2' });
 
       await expect(
-        h.service.collect(data, analyticsCollectionAuthorizationFixture),
-      ).rejects.toBe(missingMedia);
-      expect(h.collectionState.markMissing).not.toHaveBeenCalled();
+        world.service.collect(batch, world.access.authorization),
+      ).rejects.toThrow('requires exactly one post');
+
+      expect(world.reads).toEqual([]);
+    });
+
+    it('rejects a platform it cannot read', async () => {
+      const world = createWorld(CredentialPlatform.YOUTUBE, 'YOUTUBE');
+
+      await expect(world.collect()).rejects.toThrow(
+        'Unsupported social analytics platform',
+      );
+
+      expect(world.post()).toMatchObject({
+        analyticsCollectionState: 'failed',
+      });
+    });
+  });
+
+  describe('choosing the account', () => {
+    it('uses the only connected account for a post that names none', async () => {
+      const world = createWorld();
+
+      await world.collect({ credentialId: undefined });
+
+      expect(world.metrics()).toEqual([
+        expect.objectContaining({ credentialId: 'cred-1' }),
+      ]);
+    });
+
+    it.each([
+      ['another organization', { organizationId: 'org-2' }],
+      ['another brand', { brandId: 'brand-2' }],
+      ['another platform', { platform: 'TIKTOK' }],
+    ])('reads nothing with an account of %s', async (_name, accountValues) => {
+      const world = createWorld();
+      world.addAccount('cred-2', 'INSTAGRAM', accountValues);
+
+      await expect(
+        world.collect({ credentialId: 'cred-2' }),
+      ).rejects.toMatchObject({ status: 409 });
+
+      expect(world.reads).toEqual([]);
+      expect(world.metrics()).toEqual([]);
+      expect(world.post()).toMatchObject({
+        analyticsCollectionError: expect.objectContaining({
+          code: 'analytics.account_mismatch',
+        }),
+        analyticsCollectionState: 'failed',
+      });
+    });
+
+    it('does not guess between two connected accounts', async () => {
+      const world = createWorld();
+      world.addAccount('cred-2', 'INSTAGRAM');
+
+      await expect(
+        world.collect({ credentialId: undefined }),
+      ).rejects.toMatchObject({ status: 409 });
+
+      expect(world.reads).toEqual([]);
+      expect(world.post()).toMatchObject({
+        analyticsCollectionError: expect.objectContaining({
+          code: 'analytics.account_ambiguous',
+        }),
+      });
+    });
+  });
+
+  describe('when access is taken away', () => {
+    it.each(PLATFORMS)(
+      'keeps nothing from %s once the actor lost access during the read',
+      async (platform, stored) => {
+        const world = createWorld(platform, stored);
+        const denied = new Error('key_revoked');
+        world.network.answer = async () => {
+          world.access.revoke(denied);
+          return { comments: 2, likes: 5, views: 42 };
+        };
+
+        await expect(world.collect()).rejects.toBe(denied);
+
+        expect(world.metrics()).toEqual([]);
+        expect(world.snapshots()).toEqual([]);
+        expect(world.post()).toMatchObject({
+          analyticsCollectionError: null,
+          analyticsCollectionState: 'pending',
+        });
+      },
+    );
+
+    it('refuses an actor of another organization before reading', async () => {
+      const world = createWorld();
+
+      await expect(world.collect({ organizationId: 'org-2' })).rejects.toThrow(
+        'analytics_collection_actor_scope_changed',
+      );
+
+      expect(world.reads).toEqual([]);
+    });
+  });
+
+  describe('when the read fails', () => {
+    it('records a rejection as a failure to retry, not the end of the post', async () => {
+      const world = createWorld();
+      const rejected = Object.assign(new Error('provider rejected'), {
+        status: 422,
+      });
+      world.network.answer = async () => {
+        throw rejected;
+      };
+
+      await expect(world.collect()).rejects.toBe(rejected);
+
+      expect(world.post()).toMatchObject({
+        analyticsCollectionError: expect.objectContaining({
+          isRetryable: true,
+        }),
+        analyticsCollectionState: 'failed',
+        analyticsFailureCount: 1,
+        removedFromPlatformAt: null,
+      });
     });
 
     it.each([
@@ -249,302 +392,187 @@ describe('AnalyticsSocialCollectionService', () => {
       ['an outage', { code: 2, type: 'OAuthException' }, 503],
       ['an unknown field', { code: 100, type: 'OAuthException' }, 400],
     ])('does not take %s for a missing post', async (_name, error, status) => {
-      const h = createHarness();
-      const failure = Object.assign(new Error('Request failed'), {
-        response: { data: { error }, status },
-      });
-      h.socialAnalytics.getMediaAnalytics.mockRejectedValue(failure);
+      const world = createWorld();
+      const failure = answerWith(status, error);
+      world.network.answer = async () => {
+        throw failure;
+      };
 
-      await expect(
-        h.service.collect(input(), analyticsCollectionAuthorizationFixture),
-      ).rejects.toBe(failure);
-      expect(h.collectionState.markMissing).not.toHaveBeenCalled();
-      expect(h.collectionState.markFailed).toHaveBeenCalledOnce();
+      await expect(world.collect()).rejects.toBe(failure);
+
+      expect(world.post()).toMatchObject({
+        analyticsCollectionState: 'failed',
+        missingFromPlatformSince: null,
+      });
     });
-  });
 
-  describe('a status Mastodon cannot find', () => {
-    const answer = (status: number) =>
-      Object.assign(new Error('Request failed'), { response: { status } });
+    it.each(PLATFORMS.slice(1, 4))(
+      'never marks a %s post missing: its answer does not prove it',
+      async (platform, stored) => {
+        const world = createWorld(platform, stored);
+        const failure = answerWith(404);
+        world.network.answer = async () => {
+          throw failure;
+        };
 
-    it('records the sighting and proves the login with the same account', async () => {
-      const h = createHarness();
-      h.socialAnalytics.getMediaAnalytics.mockRejectedValue(answer(404));
-      h.findOne.mockResolvedValue({
-        brandId: 'brand-1',
-        id: 'cred-1',
-        organizationId: 'org-1',
-        platform: 'MASTODON',
-      });
+        await expect(world.collect()).rejects.toBe(failure);
 
-      await h.service.collect(
-        input(CredentialPlatform.MASTODON),
-        analyticsCollectionAuthorizationFixture,
-      );
-
-      const [target, failure, isAccountReadable] =
-        h.collectionState.markMissing.mock.calls[0] ?? [];
-      expect(target).toMatchObject({ id: 'post-1' });
-      expect(failure).toMatchObject({
-        message: 'Mastodon could not find this post.',
-      });
-      await isAccountReadable();
-      expect(h.socialAnalytics.isAccountReadable).toHaveBeenCalledWith(
-        'org-1',
-        'brand-1',
-        'cred-1',
-      );
-    });
-  });
-
-  it.each([
-    CredentialPlatform.TIKTOK,
-    CredentialPlatform.PINTEREST,
-    CredentialPlatform.LINKEDIN,
-  ])(
-    'never marks a %s post missing: its answer does not prove it',
-    async (platform) => {
-      const h = createHarness();
-      const failure = Object.assign(new Error('Request failed'), {
-        response: { status: 404 },
-      });
-      h.socialAnalytics.getMediaAnalytics.mockRejectedValue(failure);
-      h.findOne.mockResolvedValue({
-        brandId: 'brand-1',
-        id: 'cred-1',
-        organizationId: 'org-1',
-        platform: platform.toUpperCase(),
-      });
-
-      await expect(
-        h.service.collect(
-          input(platform),
-          analyticsCollectionAuthorizationFixture,
-        ),
-      ).rejects.toBe(failure);
-      expect(h.collectionState.markMissing).not.toHaveBeenCalled();
-    },
-  );
-
-  it('collects and finalizes exactly one action item', async () => {
-    const harness = createHarness();
-
-    await harness.service.collect(
-      input(),
-      analyticsCollectionAuthorizationFixture,
-    );
-
-    expect(harness.socialAnalytics.getMediaAnalytics).toHaveBeenCalledWith(
-      'org-1',
-      'brand-1',
-      'external-1',
-      'cred-1',
-    );
-    expect(
-      harness.postAnalytics.processInstagramAnalytics,
-    ).toHaveBeenCalledWith(
-      'post-1',
-      { mediaType: undefined, views: 42 },
-      {
-        brandId: 'brand-1',
-        credentialId: 'cred-1',
-        learningObservation: {
-          receivedAt: expect.any(Date),
-          requestStartedAt: expect.any(Date),
-          sourceAttemptId: expect.any(String),
-        },
-        organizationId: 'org-1',
+        expect(world.post()).toMatchObject({ missingFromPlatformSince: null });
       },
-      analyticsCollectionAuthorizationFixture,
     );
-    expect(
-      harness.postAnalytics.processInstagramAnalytics.mock.calls[0]?.[2]
-        ?.learningObservation,
-    ).not.toHaveProperty('publicationSource');
-    expect(harness.collectionState.markReady).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'post-1', organizationId: 'org-1' }),
-    );
-    expect(harness.accountSnapshots.upsertDailySnapshot).toHaveBeenCalledWith(
-      expect.objectContaining({
+  });
+
+  describe.each([
+    ['Instagram', PLATFORMS[0], missingInstagramMedia],
+    ['Mastodon', PLATFORMS[4], answerWith(404)],
+  ])('a post %s cannot find', (name, [platform, stored], missing) => {
+    const createMissingWorld = () => {
+      const world = createWorld(platform, stored);
+      world.network.answer = async () => {
+        throw missing;
+      };
+      return world;
+    };
+    const DAY_AGO = new Date(NOW.getTime() - 86_400_000);
+
+    it('is only noted the first time, and the run ends normally', async () => {
+      const world = createMissingWorld();
+
+      await expect(world.collect()).resolves.toEqual({
+        brandId: 'brand-1',
         credentialId: 'cred-1',
         organizationId: 'org-1',
-        platform: CredentialPlatform.INSTAGRAM,
-      }),
-    );
-  });
+      });
 
-  it('saves the metrics a comment has for an Instagram thread child', async () => {
-    const harness = createHarness();
-    harness.socialAnalytics.getMediaAnalytics.mockRejectedValue(
-      new Error('Tried accessing nonexisting field (comments_count)'),
-    );
-    const child = input();
-    child.posts[0].isComment = true;
-
-    await harness.service.collect(
-      child,
-      analyticsCollectionAuthorizationFixture,
-    );
-
-    expect(
-      harness.postAnalytics.processInstagramAnalytics,
-    ).toHaveBeenCalledWith(
-      'post-1',
-      { comments: 1, likes: 4, mediaType: undefined },
-      expect.objectContaining({ credentialId: 'cred-1' }),
-      analyticsCollectionAuthorizationFixture,
-    );
-    expect(harness.collectionState.markReady).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'post-1' }),
-    );
-  });
-
-  it('records a rejection as a failure to retry, not the end of the post', async () => {
-    const harness = createHarness();
-    const error = Object.assign(new Error('provider rejected'), {
-      status: 422,
-    });
-    vi.mocked(harness.socialAnalytics.getMediaAnalytics).mockRejectedValue(
-      error,
-    );
-
-    await expect(
-      harness.service.collect(input(), analyticsCollectionAuthorizationFixture),
-    ).rejects.toBe(error);
-
-    expect(harness.collectionState.markFailed).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'post-1' }),
-      expect.objectContaining({ isRetryable: true }),
-    );
-  });
-
-  it('rejects batch-shaped inputs at the action boundary', async () => {
-    const harness = createHarness();
-    const batch = input();
-    const post = batch.posts[0];
-    if (!post) {
-      throw new Error('test fixture requires a post');
-    }
-    batch.posts.push({ ...post, id: 'post-2' });
-
-    await expect(
-      harness.service.collect(batch, analyticsCollectionAuthorizationFixture),
-    ).rejects.toThrow('requires exactly one post');
-  });
-});
-
-function collectionSource(
-  platform: Platform,
-  organizationId: string,
-  brandId: string,
-  credentialId: string,
-  postId: string,
-  externalId: string,
-): LearningPublicationSourceV1 {
-  const association = {
-    version: 1 as const,
-    organizationId,
-    brandId,
-    credentialId,
-    postId,
-    externalId,
-    platform,
-    approvalId: 'approval',
-    approvalOperationId: 'operation',
-    versionPinId: 'pin',
-    publishedAt: '2026-09-28T12:00:00.000Z',
-    contentDigest: `sha256:v1:${'a'.repeat(64)}`,
-    postSourceVersion: learningPublicationPostVersionV1({
-      organizationId,
-      brandId,
-      credentialId,
-      postId,
-      externalId,
-      platform,
-      publishedAt: '2026-09-28T12:00:00.000Z',
-      description: 'text',
-    }),
-  };
-  return {
-    ...association,
-    finalizationId: 'finalization',
-    finalizationVersion: learningPublicationFinalizationVersionV1(association),
-    approvalVersion: learningHash(['approval']),
-  };
-}
-
-describe('C3 social source preparation', () => {
-  afterEach(() => {
-    vi.useRealTimers();
-    vi.restoreAllMocks();
-  });
-  it('prepares exact resolved attribution before provider and transports canonical proof', async () => {
-    const h = createHarness(),
-      data = input(),
-      post = data.posts[0];
-    if (!post) throw new Error('Missing fixture post');
-    const source = collectionSource(
-        Platform.INSTAGRAM,
-        post.organizationId,
-        post.brandId,
-        'cred-1',
-        post.id,
-        post.externalId,
-      ),
-      trace: string[] = [];
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-09-30T11:59:59Z'));
-    h.postAnalytics.prepareLearningObservation.mockImplementation(async () => {
-      trace.push('prepare');
-      vi.setSystemTime(new Date('2026-09-30T12:00:00Z'));
-      return source;
-    });
-    h.socialAnalytics.getMediaAnalytics.mockImplementation(async () => {
-      trace.push('provider');
-      vi.setSystemTime(new Date('2026-09-30T12:00:01Z'));
-      return { views: 42 };
-    });
-    h.postAnalytics.processInstagramAnalytics.mockImplementation(async () => {
-      trace.push('persist');
-    });
-    await h.service.collect(data, analyticsCollectionAuthorizationFixture);
-    expect(trace).toEqual(['prepare', 'provider', 'persist']);
-    expect(
-      h.postAnalytics.prepareLearningObservation,
-    ).toHaveBeenCalledExactlyOnceWith({
-      organizationId: post.organizationId,
-      brandId: post.brandId,
-      credentialId: 'cred-1',
-      postId: post.id,
-      platform: post.platform,
-      externalId: post.externalId,
-    });
-    expect(h.postAnalytics.processInstagramAnalytics).toHaveBeenCalledWith(
-      post.id,
-      expect.objectContaining({ views: 42 }),
-      expect.objectContaining({
-        learningObservation: expect.objectContaining({
-          publicationSource: source,
+      expect(world.post()).toMatchObject({
+        analyticsCollectionError: expect.objectContaining({
+          code: 'analytics.post_missing',
+          isRetryable: true,
+          message: `${name} could not find this post.`,
         }),
-      }),
-      analyticsCollectionAuthorizationFixture,
-    );
-    expect(
-      h.postAnalytics.processInstagramAnalytics.mock.calls[0]?.[2]
-        ?.learningObservation,
-    ).toMatchObject({
-      requestStartedAt: new Date('2026-09-30T12:00:00Z'),
-      receivedAt: new Date('2026-09-30T12:00:01Z'),
+        analyticsCollectionState: 'failed',
+        missingFromPlatformSince: NOW,
+        removedFromPlatformAt: null,
+      });
+      expect(world.logins).toEqual([]);
     });
-    expect(h.socialAnalytics.getMediaAnalytics).toHaveBeenCalledOnce();
+
+    it('counts as removed when the same account still reads and misses it again', async () => {
+      const world = createMissingWorld();
+      Object.assign(world.post() ?? {}, { missingFromPlatformSince: DAY_AGO });
+
+      await world.collect();
+
+      expect(world.logins).toEqual([[platform, 'org-1', 'brand-1', 'cred-1']]);
+      expect(world.post()).toMatchObject({ removedFromPlatformAt: NOW });
+    });
+
+    it('stays published when the login can no longer read the account', async () => {
+      const world = createMissingWorld();
+      Object.assign(world.post() ?? {}, { missingFromPlatformSince: DAY_AGO });
+      world.network.isReadable = false;
+
+      await world.collect();
+
+      expect(world.post()).toMatchObject({ removedFromPlatformAt: null });
+    });
+
+    it('does not ask about the login for an actor who lost access', async () => {
+      const world = createMissingWorld();
+      Object.assign(world.post() ?? {}, { missingFromPlatformSince: DAY_AGO });
+      const denied = new Error('key_revoked');
+      world.network.answer = async () => {
+        world.access.revoke(denied);
+        throw missing;
+      };
+
+      await expect(world.collect()).rejects.toBe(denied);
+
+      expect(world.logins).toEqual([]);
+      expect(world.post()).toMatchObject({ removedFromPlatformAt: null });
+    });
+
+    it('proves nothing for a post that does not name its account', async () => {
+      const world = createMissingWorld();
+
+      await expect(world.collect({ credentialId: undefined })).rejects.toBe(
+        missing,
+      );
+
+      expect(world.post()).toMatchObject({ missingFromPlatformSince: null });
+    });
   });
-  it('preparation failure prevents provider IO', async () => {
-    const h = createHarness(),
-      error = new Error('preparation DB');
-    h.postAnalytics.prepareLearningObservation.mockRejectedValue(error);
-    await expect(
-      h.service.collect(input(), analyticsCollectionAuthorizationFixture),
-    ).rejects.toBe(error);
-    expect(h.socialAnalytics.getMediaAnalytics).not.toHaveBeenCalled();
+
+  describe('content learning', () => {
+    const learningMetrics = { metrics: {} };
+
+    it('records the publication proof taken before the read, with the read window', async () => {
+      const world = createWorld();
+      const source = createPublicationSource(Platform.INSTAGRAM, 'external-1');
+      const prepared: unknown[] = [];
+      vi.spyOn(
+        world.postAnalytics,
+        'prepareLearningObservation',
+      ).mockImplementation(async (input) => {
+        prepared.push(input);
+        vi.setSystemTime(new Date('2026-09-30T12:00:01Z'));
+        return source;
+      });
+      world.network.answer = async () => {
+        vi.setSystemTime(new Date('2026-09-30T12:00:02Z'));
+        return { comments: 0, learningMetrics, likes: 0, views: 42 };
+      };
+
+      await world.collect();
+
+      expect(prepared).toEqual([
+        {
+          brandId: 'brand-1',
+          credentialId: 'cred-1',
+          externalId: 'external-1',
+          organizationId: 'org-1',
+          platform: CredentialPlatform.INSTAGRAM,
+          postId: 'post-1',
+        },
+      ]);
+      expect(world.observations).toEqual([
+        expect.objectContaining({
+          credentialId: 'cred-1',
+          organizationId: 'org-1',
+          postId: 'post-1',
+          publicationSource: source,
+          receivedAt: new Date('2026-09-30T12:00:02Z'),
+          requestStartedAt: new Date('2026-09-30T12:00:01Z'),
+        }),
+      ]);
+    });
+
+    it('stores metrics without a learning record when there is no proof', async () => {
+      const world = createWorld();
+      world.network.answer = async () => ({
+        comments: 0,
+        learningMetrics,
+        likes: 0,
+        views: 42,
+      });
+
+      await world.collect();
+
+      expect(world.metrics()).toHaveLength(1);
+      expect(world.observations).toEqual([]);
+    });
+
+    it('does not read the network when preparing the proof fails', async () => {
+      const world = createWorld();
+      const failure = new Error('preparation DB');
+      vi.spyOn(
+        world.postAnalytics,
+        'prepareLearningObservation',
+      ).mockRejectedValue(failure);
+
+      await expect(world.collect()).rejects.toBe(failure);
+
+      expect(world.reads).toEqual([]);
+    });
   });
 });

@@ -93,6 +93,7 @@ export * from './onboarding-brand-interview.constant';
 export * from './organization-context.constant';
 export * from './organization-create.constant';
 export * from './organization-modules.constant';
+export * from './outreach-campaigns.constant';
 export * from './pagination.constant';
 export * from './platform-ads-scopes.constant';
 export * from './platform-colors';

@@ -202,6 +202,94 @@ describe('reviewed provider rates seed', () => {
     expect(await seedReviewedProviderRates(prisma as never, [hailuo])).toBe(1);
   });
 
+  describe.each([
+    'black-forest-labs/flux-3-image',
+    'black-forest-labs/flux-3-image-edit',
+    'alibaba/wan-3',
+  ])('%s, whose approved rates came from a provider refresh', (endpoint) => {
+    const entry = REVIEWED_RATE_SHEET_ENTRIES.find(
+      (candidate) =>
+        candidate.provider === 'replicate' && candidate.endpoint === endpoint,
+    );
+    if (!entry) throw new Error(`missing ${endpoint} entry`);
+    const sheet = entry;
+    const fluxRates = [
+      ['768sq', 0.041],
+      ['1k', 0.048],
+      ['1.5k', 0.07],
+      ['2k', 0.1],
+      ['4k', 0.607],
+    ] as const;
+    const wanRates = [
+      ['480p', 0.05],
+      ['720p', 0.1],
+      ['1080p', 0.2],
+    ] as const;
+    const isWan = endpoint === 'alibaba/wan-3';
+    const approved = (
+      reviewedAt: string,
+      reviewedBy: string | null,
+      factor = 1,
+    ) => ({
+      endpoint,
+      mappingStatus: 'supported',
+      pricing: {
+        currency: 'USD',
+        rates: (isWan ? wanRates : fluxRates).map(([resolution, usd]) => ({
+          component: 'output',
+          unit: isWan ? 'second' : 'output',
+          unitPriceUsd: usd * factor,
+          when: { resolution },
+          ...(isWan ? { isPerOutput: true } : {}),
+        })),
+        source: 'replicate-billing-config',
+        sourceUrl: sheet.sourceUrl,
+        verifiedAt: reviewedAt,
+      },
+      provider: 'replicate',
+      reviewStatus: 'approved',
+      reviewedAt: new Date(reviewedAt),
+      reviewedBy,
+      version: 'sha256:provider-refresh',
+    });
+    const seed = async (reviewed: ReturnType<typeof approved>) => {
+      const prisma = harness(
+        modelRow({
+          endpoint,
+          key: endpoint,
+          reviewedProviderContractVersion: reviewed.version,
+        }),
+        reviewed,
+      );
+      return {
+        prisma,
+        written: await seedReviewedProviderRates(prisma as never, [sheet]),
+      };
+    };
+
+    // Nothing but the matching rates protects an approval older than the sheet.
+    it.each(['user-1', null])(
+      'keeps the same rates approved before the sheet date by %s',
+      async (reviewer) => {
+        const { prisma, written } = await seed(
+          approved('2026-09-01T06:00:00.000Z', reviewer),
+        );
+        expect(written).toBe(0);
+        expect(prisma.modelProviderContract.upsert).not.toHaveBeenCalled();
+        expect(prisma.model.updateMany).not.toHaveBeenCalled();
+      },
+    );
+
+    it('keeps a different price an operator approves after the sheet date', async () => {
+      const { prisma, written } = await seed(
+        approved('2026-12-30T06:00:00.000Z', 'user-1', 2),
+      );
+      expect(written).toBe(0);
+      expect(prisma.modelProviderContract.upsert).not.toHaveBeenCalled();
+      expect(prisma.model.updateMany).not.toHaveBeenCalled();
+    });
+  });
+
   describe('re-applied by an operator ("Fix pricing")', () => {
     it('proves every platform Model query to the CLOUD tenant guard inside an admin request', async () => {
       const prisma = harness(modelRow());

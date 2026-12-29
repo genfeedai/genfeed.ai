@@ -13,6 +13,8 @@ export type TwitterInboxTweet = {
   conversationId: string;
   createdAt: Date;
   inReplyToId: string | null;
+  /** The connected account wrote it: a reply to store as sent. */
+  isOwn?: boolean;
   text: string;
   tweetId: string;
 };
@@ -52,12 +54,34 @@ type TwitterMentionsResponse = {
     conversation_id?: string;
     created_at?: string;
     id: string;
+    in_reply_to_user_id?: string;
     referenced_tweets?: Array<{ id: string; type: string }>;
     text?: string;
   }>;
   includes?: { users?: TwitterUserInclude[] };
   meta?: { next_token?: string };
 };
+
+export interface XConversationWindow {
+  conversationIds: readonly string[];
+  /** Inclusive, whole seconds. */
+  from: Date;
+  /** Page size; X takes 10 to 100. */
+  limit: number;
+  /** Exclusive, at least ten seconds ago. */
+  to: Date;
+}
+
+export interface XConversationRepliesPage {
+  /** Posts X returned and charges for, including ones not kept. */
+  billedPosts: number;
+  /** Authors X returned with them. */
+  billedUsers: number;
+  hasMore: boolean;
+  /** When the oldest returned reply was written. */
+  oldestAt: Date | null;
+  tweets: TwitterInboxTweet[];
+}
 
 export interface TwitterMentionsPage {
   /** Present when X has another (older) page for the same query. */
@@ -85,6 +109,7 @@ type TwitterReply = {
   createdAt?: Date;
   id: string;
   inReplyToId: string | null;
+  inReplyToUserId?: string;
   text: string;
 };
 
@@ -114,16 +139,40 @@ function toGraphDate(value?: string): Date {
   return Number.isNaN(parsed.getTime()) ? new Date() : parsed;
 }
 
+/** Recent search covers seven days; the margin keeps a slow request inside. */
+const RECENT_SEARCH_WINDOW_MS = (7 * 24 - 1) * 60 * 60 * 1000;
+
+/** X takes whole seconds only. */
+function toXTime(date: Date): string {
+  return `${date.toISOString().slice(0, 19)}Z`;
+}
+
+/** The account answering itself continues its own thread, which stays a post. */
+function isOwnThreadSegment(
+  authorId: string | undefined,
+  inReplyToUserId: string | undefined,
+  accountId: string,
+): boolean {
+  return authorId === accountId && inReplyToUserId === accountId;
+}
+
 function toInboxTweets(
   result: TwitterMentionsResponse,
   accountId: string,
+  isOwnKept = false,
 ): TwitterInboxTweet[] {
   const usersById = new Map(
     (result.includes?.users ?? []).map((user) => [user.id, user]),
   );
 
   return (result.data ?? []).flatMap((tweet) => {
-    if (!tweet.id || !tweet.text || tweet.author_id === accountId) {
+    const isOwn = tweet.author_id === accountId;
+    if (
+      !tweet.id ||
+      !tweet.text ||
+      (isOwn && !isOwnKept) ||
+      isOwnThreadSegment(tweet.author_id, tweet.in_reply_to_user_id, accountId)
+    ) {
       return [];
     }
     const author = usersById.get(tweet.author_id ?? '');
@@ -139,6 +188,7 @@ function toInboxTweets(
         conversationId: tweet.conversation_id ?? tweet.id,
         createdAt: toGraphDate(tweet.created_at),
         inReplyToId: repliedTo?.id ?? null,
+        ...(isOwn ? { isOwn } : {}),
         text: tweet.text,
         tweetId: tweet.id,
       },
@@ -301,7 +351,7 @@ export class TwitterInboxService {
     });
 
     return replies.flatMap((reply) =>
-      reply.authorId === accountId
+      isOwnThreadSegment(reply.authorId, reply.inReplyToUserId, accountId)
         ? []
         : [
             {
@@ -311,11 +361,63 @@ export class TwitterInboxService {
               conversationId: tweetId,
               createdAt: reply.createdAt ?? new Date(),
               inReplyToId: reply.inReplyToId,
+              ...(reply.authorId === accountId ? { isOwn: true } : {}),
               text: reply.text,
               tweetId: reply.id,
             } satisfies TwitterInboxTweet,
           ],
     );
+  }
+
+  /**
+   * One page of the replies in several of the account's conversations, newest
+   * first. X keeps seven days in recent search; an older window is read from the
+   * full archive, at the same price per post.
+   */
+  @Traced()
+  async listConversationReplies(
+    organizationId: string,
+    brandId: string,
+    window: XConversationWindow,
+    credentialId?: string,
+  ): Promise<XConversationRepliesPage> {
+    const credential = await this.resolveCredential(
+      organizationId,
+      brandId,
+      credentialId,
+    );
+    const accessToken = EncryptionUtil.decrypt(
+      requireString(credential.accessToken, 'accessToken'),
+    );
+    const accountId = requireString(credential.externalId, 'externalId');
+    const isRecent =
+      window.from.getTime() > Date.now() - RECENT_SEARCH_WINDOW_MS;
+    const response = (await new TwitterApi(accessToken).v2.get(
+      isRecent ? 'tweets/search/recent' : 'tweets/search/all',
+      {
+        end_time: toXTime(window.to),
+        expansions: 'author_id',
+        max_results: Math.min(Math.max(window.limit, 10), 100),
+        query: `is:reply (${window.conversationIds
+          .map((id) => `conversation_id:${id}`)
+          .join(' OR ')})`,
+        start_time: toXTime(window.from),
+        'tweet.fields':
+          'author_id,created_at,conversation_id,referenced_tweets,in_reply_to_user_id',
+        'user.fields': 'username,name,profile_image_url',
+      },
+    )) as TwitterMentionsResponse;
+    const returned = response.data ?? [];
+    const times = returned.flatMap((tweet) =>
+      tweet.created_at ? [Date.parse(tweet.created_at)] : [],
+    );
+    return {
+      billedPosts: returned.length,
+      billedUsers: response.includes?.users?.length ?? 0,
+      hasMore: Boolean(response.meta?.next_token),
+      oldestAt: times.length > 0 ? new Date(Math.min(...times)) : null,
+      tweets: toInboxTweets(response, accountId, true),
+    };
   }
 
   @Traced()

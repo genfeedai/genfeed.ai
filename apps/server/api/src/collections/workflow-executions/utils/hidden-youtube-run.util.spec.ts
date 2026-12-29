@@ -86,4 +86,15 @@ describe('withoutHiddenYoutubeRunData', () => {
       ),
     ).toBe(stored);
   });
+
+  it('hides the asset of a run whose YouTube data is hidden', () => {
+    const visible = runWithActionOrigin(OUTSIDE_CALLERS[0][1], () =>
+      withoutHiddenYoutubeRunData(
+        run(youtubeComment, {
+          outputPreview: { category: 'VIDEO', id: 'asset-1' },
+        }),
+      ),
+    );
+    expect(visible.outputPreview).toBeNull();
+  });
 });

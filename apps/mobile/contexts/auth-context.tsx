@@ -23,6 +23,7 @@ interface MobileAuthContextValue {
     email: string;
     password: string;
   }) => Promise<void>;
+  signInWithApple: () => Promise<boolean>;
   signInWithGoogle: () => Promise<boolean>;
   signOut: () => Promise<void>;
   user: MobileAuthUser | null;
@@ -135,6 +136,15 @@ export function MobileAuthProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const signInWithApple = useCallback(async () => {
+    const epoch = ++sessionEpochRef.current;
+    const result = await mobileAuthService.signInWithApple();
+    if (!result || sessionEpochRef.current !== epoch) return false;
+    setCookieHeader(result.cookieHeader);
+    setUser(result.user);
+    return true;
+  }, []);
+
   const signInWithGoogle = useCallback(async () => {
     const epoch = ++sessionEpochRef.current;
     const result = await mobileAuthService.signInWithGoogle();
@@ -168,6 +178,7 @@ export function MobileAuthProvider({ children }: { children: ReactNode }) {
       isSignedIn: Boolean(cookieHeader && user),
       refreshSession,
       signInWithEmail,
+      signInWithApple,
       signInWithGoogle,
       signOut,
       user,
@@ -178,6 +189,7 @@ export function MobileAuthProvider({ children }: { children: ReactNode }) {
       isLoaded,
       refreshSession,
       signInWithEmail,
+      signInWithApple,
       signInWithGoogle,
       signOut,
       user,

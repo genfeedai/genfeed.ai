@@ -59,6 +59,7 @@ function setup() {
         throw new NotFoundException('Workflow');
       }
       return {
+        brandId: 'brand-1',
         id: 'workflow-1',
         inputVariables: [
           { key: 'sourceImage', label: 'Image', required: true, type: 'image' },
@@ -156,6 +157,16 @@ describe('BatchWorkflowExecutionService', () => {
     ]);
   });
 
+  it('records the brand of the workflow it repeats', async () => {
+    const { queued, service } = setup();
+
+    await service.startBatchExecution(batch(['ingredient-1']));
+
+    expect(queued[0]?.execution).toMatchObject({
+      metadata: { brandId: 'brand-1' },
+    });
+  });
+
   it('does not run another organization’s workflow', async () => {
     const { queued, service } = setup();
 
@@ -201,6 +212,7 @@ describe('BatchWorkflowExecutionService', () => {
           }),
           metadata: {
             batchExecution: expect.objectContaining({ itemCount: 1 }),
+            brandId: 'brand-1',
           },
         }),
       }),

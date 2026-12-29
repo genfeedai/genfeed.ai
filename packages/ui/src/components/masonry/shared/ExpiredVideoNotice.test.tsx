@@ -3,9 +3,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const translate = vi.hoisted(() => vi.fn());
 
-vi.mock('next-intl', () => ({ useTranslations: () => translate }));
+vi.mock('next-intl', () => ({
+  useTranslations:
+    (namespace: string) => (key: string, values?: Record<string, number>) =>
+      translate(`${namespace}.${key}`, values),
+}));
 
-import ExpiredVideoNotice from '@ui/masonry/shared/ExpiredVideoNotice';
+import ExpiredVideoNotice, {
+  DeletedVideoNotice,
+} from '@ui/masonry/shared/ExpiredVideoNotice';
 
 describe('ExpiredVideoNotice', () => {
   afterEach(() => {
@@ -18,8 +24,21 @@ describe('ExpiredVideoNotice', () => {
     render(<ExpiredVideoNotice ingredientId="v1" />);
 
     expect(screen.getByTestId('video-expired-v1')).toHaveTextContent(
-      'copy:title',
+      'copy:common.videoRetention.title',
     );
+  });
+
+  it('says a member deleted the file, and how long it can be restored', () => {
+    translate.mockImplementation(
+      (key: string, values?: Record<string, number>) =>
+        `copy:${key}:${values?.days ?? ''}`,
+    );
+
+    render(<DeletedVideoNotice ingredientId="v1" />);
+
+    const notice = screen.getByTestId('video-deleted-v1');
+    expect(notice).toHaveTextContent('copy:common.videoDeleted.title');
+    expect(notice).toHaveTextContent('copy:common.videoDeleted.description:30');
   });
 
   it('renders nothing, instead of throwing, where there is no intl provider', () => {

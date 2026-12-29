@@ -18,6 +18,7 @@ import {
   type OutreachCampaign,
   OutreachCampaignsService,
 } from '@services/automation/outreach-campaigns.service';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { useQueryClient } from '@tanstack/react-query';
@@ -158,7 +159,9 @@ export default function OutreachCampaignsList() {
         );
       } catch (error) {
         logger.error('Failed to start campaign', error);
-        notificationsService.error(translate('notifications.startFailed'));
+        notificationsService.error(
+          getJsonApiErrorMessage(error, translate('notifications.startFailed')),
+        );
       }
     },
     [getService, notificationsService, patchCampaign, translate],

@@ -16,6 +16,7 @@ import { PresignedUploadDto } from '@api/collections/images/dto/presigned-upload
 import { UploadImageDto } from '@api/collections/images/dto/upload-image.dto';
 import { UploadNftDto } from '@api/collections/images/dto/upload-nft.dto';
 import { downloadNftImage } from '@api/collections/images/services/nft-image-download.util';
+import type { IngredientDocument } from '@api/collections/ingredients/schemas/ingredient.schema';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
@@ -36,7 +37,6 @@ import {
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import {
   ApiKeyScope,
-  AssetScope,
   categoryToPlural,
   FileInputType,
   IngredientCategory,
@@ -182,9 +182,42 @@ export class ImagesUploadsController {
     });
   }
 
+  /**
+   * Stores the file of a recorded upload and saves its keys on the record.
+   * When storage fails, the record is marked failed, so the Library does not
+   * show an upload that has no file.
+   */
+  private async storeUpload(
+    ingredient: IngredientDocument,
+    transfer: () => Promise<IFileMetadata>,
+  ): Promise<void> {
+    let uploaded: IFileMetadata;
+    try {
+      uploaded = await transfer();
+    } catch (error: unknown) {
+      await this.ingredientsService
+        .patch(ingredient.id, { status: IngredientStatus.FAILED })
+        .catch((patchError: unknown) =>
+          this.loggerService.error(
+            'Failed upload could not be marked as failed',
+            patchError,
+            { ingredientId: ingredient.id },
+          ),
+        );
+      throw error;
+    }
+    if (!uploaded?.s3Key && !uploaded?.thumbnailKey) return;
+    const storagePatch = {
+      ...(uploaded.s3Key ? { s3Key: uploaded.s3Key } : {}),
+      ...(uploaded.thumbnailKey ? { thumbnailKey: uploaded.thumbnailKey } : {}),
+    };
+    await this.ingredientsService.patch(ingredient.id, storagePatch);
+    Object.assign(ingredient, storagePatch);
+  }
+
   constructor(
     private readonly filesClientService: FilesClientService,
-    readonly _loggerService: LoggerService,
+    private readonly loggerService: LoggerService,
     private readonly presignedUploadService: PresignedUploadService,
     private readonly sharedService: SharedService,
     private readonly solanaService: SolanaService,
@@ -274,7 +307,7 @@ export class ImagesUploadsController {
         category,
         extension,
         label: validatedFile.originalname,
-        scope: AssetScope.USER,
+        scope: uploadDto.scope,
         status: IngredientStatus.UPLOADED,
       },
     );
@@ -283,24 +316,14 @@ export class ImagesUploadsController {
     const resolvedContentType = validatedFile.mimetype || contentType;
 
     try {
-      const uploaded = await this.transferUploadedMedia({
-        contentType: resolvedContentType,
-        file: validatedFile,
-        folder,
-        key: ingredientData.id,
-      });
-      if (uploaded?.s3Key || uploaded?.thumbnailKey) {
-        const storagePatch = {
-          ...(uploaded.s3Key ? { s3Key: uploaded.s3Key } : {}),
-          ...(uploaded.thumbnailKey
-            ? { thumbnailKey: uploaded.thumbnailKey }
-            : {}),
-        };
-        await this.ingredientsService.patch(ingredientData.id, storagePatch);
-        if (uploaded.s3Key) ingredientData.s3Key = uploaded.s3Key;
-        if (uploaded.thumbnailKey)
-          ingredientData.thumbnailKey = uploaded.thumbnailKey;
-      }
+      await this.storeUpload(ingredientData, () =>
+        this.transferUploadedMedia({
+          contentType: resolvedContentType,
+          file: validatedFile,
+          folder,
+          key: ingredientData.id,
+        }),
+      );
     } finally {
       unlinkImageUploadTemp(validatedFile.path);
     }
@@ -332,33 +355,17 @@ export class ImagesUploadsController {
         category: IngredientCategory.IMAGE,
         extension: contentType.split('/').pop() || 'jpg',
         label: nft.name || address,
-        scope: AssetScope.USER,
         status: IngredientStatus.UPLOADED,
       },
     );
 
-    const uploaded = await this.filesClientService.uploadToS3(
-      ingredientData.id,
-      'images',
-      {
+    await this.storeUpload(ingredientData, () =>
+      this.filesClientService.uploadToS3(ingredientData.id, 'images', {
         contentType,
         data,
         type: FileInputType.BUFFER,
-      },
+      }),
     );
-
-    if (uploaded?.s3Key || uploaded?.thumbnailKey) {
-      const storagePatch = {
-        ...(uploaded.s3Key ? { s3Key: uploaded.s3Key } : {}),
-        ...(uploaded.thumbnailKey
-          ? { thumbnailKey: uploaded.thumbnailKey }
-          : {}),
-      };
-      await this.ingredientsService.patch(ingredientData.id, storagePatch);
-      if (uploaded.s3Key) ingredientData.s3Key = uploaded.s3Key;
-      if (uploaded.thumbnailKey)
-        ingredientData.thumbnailKey = uploaded.thumbnailKey;
-    }
 
     return serializeSingle(request, IngredientUploadSerializer, ingredientData);
   }

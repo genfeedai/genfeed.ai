@@ -1,397 +1,397 @@
-import { PUBLISHED_AND_LIVE_WHERE } from '@api/collections/posts/services/post-provider-draft.filter';
 import { XPostingBillingGate } from '@api/common/subscriptions/x-posting-billing-gate.service';
+import {
+  createInMemoryPrisma,
+  type Row,
+} from '@api/shared/testing/in-memory-tables';
 import {
   CredentialPlatform,
   PostCategory,
   TargetExecutionState,
 } from '@genfeedai/contracts';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
+import { createPostTables } from '@workers/services/recurring-posts.testing';
+import { ScheduledPostSweepLockService } from '@workers/services/scheduled-post-sweep-lock.service';
 import { ScheduledPostXBilling } from '@workers/services/scheduled-post-x-billing';
 import { ThreadCommentDeliveryService } from '@workers/services/thread-comment-delivery.service';
 
-type Mocks = ReturnType<typeof createMocks>;
-
 vi.mock('@api/shared/utils/link-preview/link-preview.util', () => ({
-  resolveLinkPreview: vi.fn().mockResolvedValue(null),
+  resolveLinkPreview: async () => null,
 }));
 
+const LOCK = 'genfeed:lock:thread-comment-sweep';
 const SHORTENED_TEXT = /^Read https:\/\/(?!example\.com)\S+\/[\w-]{8}$/;
+const MINUTE = 60_000;
+const { FAILED, PUBLISHED, SCHEDULED } = TargetExecutionState;
+const ago = (ms: number) => new Date(Date.now() - ms);
 
-function createMocks() {
-  return {
-    credits: {
-      checkOrganizationCreditsAvailable: vi.fn().mockResolvedValue(true),
-      deductCreditsFromOrganization: vi.fn().mockResolvedValue(undefined),
-    },
-    credentialsService: {
-      findOne: vi.fn().mockResolvedValue({
-        id: 'cred-1',
-        platform: CredentialPlatform.TWITTER,
-      }),
-    },
-    logger: { error: vi.fn(), log: vi.fn(), warn: vi.fn() },
-    organizationsService: {
-      findOne: vi.fn().mockResolvedValue({ id: 'org-1' }),
-    },
-    prisma: {
-      post: {
-        count: vi.fn().mockResolvedValue(0),
-        findFirst: vi.fn(),
-        findMany: vi.fn().mockResolvedValue([]),
-        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
-      },
-    },
-    publisherFactory: { getPublisher: vi.fn() },
-    sweepLease: {
-      extend: vi.fn().mockResolvedValue(true),
-      release: vi.fn().mockResolvedValue(undefined),
-    },
-    sweepLock: { acquire: vi.fn() },
+type Sent = { id: string; text: string; to: string };
+
+/**
+ * A live post with parked comments. The sweep, its lock, the link shortener and
+ * the X billing are real; the platform, the wallet and Redis are fakes that
+ * keep what they receive.
+ */
+function createWorld(parent: Row = {}) {
+  const tables = createPostTables();
+  const locks = new Map<string, string>();
+  const sent: Sent[] = [];
+  const charges: Row[] = [];
+  const world = {
+    balance: 1000,
+    canPublishComments: true,
+    onPublish: (_child: Row): void => {},
+    onQuery: (_statement: string): void => {},
   };
-}
-
-function createService(mocks: Mocks): ThreadCommentDeliveryService {
-  if (!mocks.sweepLock.acquire.getMockImplementation()) {
-    mocks.sweepLock.acquire.mockResolvedValue(mocks.sweepLease);
-  }
-  return new ThreadCommentDeliveryService(
-    mocks.logger as never,
-    mocks.prisma as never,
-    mocks.organizationsService as never,
-    mocks.credentialsService as never,
-    mocks.publisherFactory as never,
-    mocks.sweepLock as never,
-    new ScheduledPostXBilling(
-      mocks.logger as never,
-      new XPostingBillingGate(mocks.credits as never),
-      mocks.credits as never,
-      mocks.prisma as never,
-      { get: () => 'https://app.genfeed.ai' } as never,
-    ),
+  const prisma = asPrismaService(
+    createInMemoryPrisma(tables, {
+      onQuery: (statement) => world.onQuery(statement),
+    }) as object,
   );
-}
-
-function createParent(overrides: Record<string, unknown> = {}) {
-  return {
+  tables.insert('credential', { id: 'cred-1', organizationId: 'org-1' });
+  tables.insert('organization', { id: 'org-1' });
+  tables.insert('post', {
     brandId: 'brand-1',
     category: PostCategory.TEXT,
-    createdAt: new Date('2026-09-10T11:00:00.000Z'),
     credentialId: 'cred-1',
     description: 'Parent caption',
     externalId: 'parent-external-1',
     id: 'post-1',
-    ingredients: [],
-    label: null,
     organizationId: 'org-1',
+    parentId: null,
     platform: CredentialPlatform.TWITTER,
-    publishedAt: new Date('2026-09-10T12:00:00.000Z'),
-    scheduledDate: new Date('2026-09-10T12:00:00.000Z'),
+    publicationDate: ago(20 * MINUTE),
+    publishedAt: ago(20 * MINUTE),
+    targetExecutionState: PUBLISHED,
     targetSettings: {},
-    visibility: null,
-    ...overrides,
+    userId: 'user-1',
+    ...parent,
+  });
+  const store = (table: string) => ({
+    findOne: async (where: Row) =>
+      tables
+        .table(table)
+        .find((row) =>
+          Object.entries(where).every(([key, value]) => row[key] === value),
+        ) ?? null,
+  });
+  const redis = {
+    eval: async (script: string, _keys: number, key: string, token: string) => {
+      if (locks.get(key) !== token) return 0;
+      if (script.includes('DEL')) locks.delete(key);
+      return 1;
+    },
+    set: async (key: string, token: string) => {
+      if (locks.has(key)) return null;
+      locks.set(key, token);
+      return 'OK';
+    },
   };
-}
-
-function createChild(overrides: Record<string, unknown> = {}) {
-  return {
-    category: PostCategory.TEXT,
-    description: 'Delayed comment',
-    id: 'child-1',
-    ingredients: [],
-    order: 1,
-    organizationId: 'org-1',
-    parentId: 'post-1',
-    retryCount: 0,
-    threadDelayMinutes: 10,
-    ...overrides,
+  const publisher = {
+    publishThreadChildren: async (
+      _context: Row,
+      children: Row[],
+      to: string,
+    ) => {
+      for (const child of children) {
+        world.onPublish(child);
+        const id = String(child.id);
+        sent.push({ id, text: String(child.description), to });
+        const stored = tables.table('post').find((row) => row.id === id);
+        Object.assign(stored ?? {}, {
+          externalId: `${id}-external`,
+          targetExecutionState: PUBLISHED,
+        });
+      }
+    },
   };
+  const logger = createMockLogger();
+  const wallet = {
+    getOrganizationCreditsBalance: async () => world.balance,
+    deductCreditsFromOrganization: async (
+      organizationId: string,
+      userId: string,
+      amount: number,
+      _description: string,
+      _source: string,
+      { idempotencyKey }: Row,
+    ) => {
+      charges.push({ amount, idempotencyKey, organizationId, userId });
+    },
+  } as never;
+  const service = new ThreadCommentDeliveryService(
+    logger,
+    prisma,
+    store('organization') as never,
+    store('credential') as never,
+    {
+      getPublisher: () => ({
+        ...publisher,
+        supportsThreads: world.canPublishComments,
+      }),
+    } as never,
+    new ScheduledPostSweepLockService(
+      { getPublisher: () => redis } as never,
+      logger,
+    ),
+    new ScheduledPostXBilling(
+      logger,
+      new XPostingBillingGate(wallet),
+      wallet,
+      prisma,
+      { get: () => 'https://app.genfeed.ai' } as never,
+    ),
+  );
+  return Object.assign(world, {
+    /** A comment that waited ten minutes and is due now. */
+    addComment: (id: string, columns: Row = {}) =>
+      tables.insert('post', {
+        category: PostCategory.TEXT,
+        description: `Text of ${id}`,
+        externalId: null,
+        id,
+        lastAttemptAt: null,
+        order: 1,
+        organizationId: 'org-1',
+        parentId: 'post-1',
+        retryCount: 0,
+        scheduledDate: ago(MINUTE),
+        targetExecutionState: SCHEDULED,
+        threadDelayMinutes: 10,
+        ...columns,
+      }),
+    charges,
+    locks,
+    sent,
+    sweep: () => service.publishDueThreadComments(),
+  });
 }
 
 describe('ThreadCommentDeliveryService', () => {
-  let mocks: Mocks;
-  let publishThreadChildren: ReturnType<typeof vi.fn>;
+  it.each([
+    ['is due', {}, {}, true],
+    ['is not due yet', { scheduledDate: ago(-MINUTE) }, {}, false],
+    ['was deleted', { isDeleted: true }, {}, false],
+    ['was unscheduled', { targetExecutionState: 'draft' }, {}, false],
+    ['was tried a moment ago', { lastAttemptAt: ago(1000) }, {}, false],
+    // The publish worker sends these together with the parent.
+    ['has no delay and was never tried', { threadDelayMinutes: 0 }, {}, false],
+    [
+      'has no delay and was refused for now',
+      { retryCount: 1, threadDelayMinutes: null },
+      {},
+      true,
+    ],
+    ['has a parent that is not live', {}, { externalId: null }, false],
+    ['has a deleted parent', {}, { isDeleted: true }, false],
+    [
+      'has a parent the platform holds as a draft',
+      {},
+      { publicationDate: null, publishedAt: null },
+      false,
+    ],
+    ['belongs to another organization', { organizationId: 'org-2' }, {}, false],
+  ])('a comment that %s goes out: %o %o %s', async (_, own, parent, isSent) => {
+    const world = createWorld(parent);
+    world.addComment('reply-1', own);
 
-  beforeEach(() => {
-    mocks = createMocks();
-    publishThreadChildren = vi.fn().mockResolvedValue(undefined);
-    mocks.publisherFactory.getPublisher.mockReturnValue({
-      publishThreadChildren,
-      supportsThreads: true,
-    });
+    await world.sweep();
+
+    expect(world.sent.map(({ id }) => id)).toEqual(isSent ? ['reply-1'] : []);
   });
 
-  it('does nothing when no comment is due', async () => {
-    await createService(mocks).publishDueThreadComments();
+  it('chains X replies in order and hangs LinkedIn comments on the post', async () => {
+    const x = createWorld();
+    const linkedIn = createWorld({ platform: CredentialPlatform.LINKEDIN });
+    for (const world of [x, linkedIn]) {
+      world.addComment('reply-2', { order: 2 });
+      world.addComment('reply-1', { order: 1 });
+      await world.sweep();
+    }
 
-    expect(mocks.prisma.post.findFirst).not.toHaveBeenCalled();
-    expect(publishThreadChildren).not.toHaveBeenCalled();
-  });
-
-  it('looks for delayed comments and refused ones behind a live parent, never a provider draft', async () => {
-    await createService(mocks).publishDueThreadComments();
-
-    const where = mocks.prisma.post.findMany.mock.calls[0]?.[0]?.where;
-    expect(where.AND).toContainEqual({
-      OR: [
-        {
-          scheduledDate: { lte: expect.any(Date) },
-          threadDelayMinutes: { gt: 0 },
-        },
-        {
-          OR: [{ threadDelayMinutes: null }, { threadDelayMinutes: 0 }],
-          retryCount: { gt: 0 },
-        },
-      ],
-    });
-    expect(where.parentId).toEqual({ not: null });
-    expect(where.parent.is.externalId).toEqual({ not: null });
-    expect(where.parent.is).toMatchObject(PUBLISHED_AND_LIVE_WHERE);
-  });
-
-  it('continues an X reply chain from the last published sibling', async () => {
-    mocks.prisma.post.findMany.mockResolvedValue([createChild({ order: 2 })]);
-    mocks.prisma.post.findFirst
-      .mockResolvedValueOnce(createParent())
-      .mockResolvedValueOnce({ externalId: 'sibling-external-1' });
-
-    await createService(mocks).publishDueThreadComments();
-
-    expect(publishThreadChildren).toHaveBeenCalledWith(
-      expect.objectContaining({ organizationId: 'org-1', postId: 'post-1' }),
-      [expect.objectContaining({ id: 'child-1' })],
-      'sibling-external-1',
-    );
-  });
-
-  it('sends a comment with its link shortened and leaves the saved text alone', async () => {
-    const child = createChild({ description: 'Read https://example.com/p' });
-    mocks.prisma.post.findMany.mockResolvedValue([child]);
-    mocks.prisma.post.findFirst
-      .mockResolvedValueOnce(createParent())
-      .mockResolvedValueOnce({ externalId: 'sibling-external-1' })
-      .mockResolvedValue({ id: 'child-1' });
-
-    await createService({
-      ...mocks,
-      prisma: {
-        ...mocks.prisma,
-        trackedLink: {
-          create: vi.fn(({ data }) => Promise.resolve({ ...data, id: 'l-1' })),
-          findFirst: vi.fn().mockResolvedValue(null),
-          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
-        },
-      } as never,
-    }).publishDueThreadComments();
-
-    const [, [sent]] = publishThreadChildren.mock.calls[0] ?? [];
-    expect(sent.id).toBe('child-1');
-    expect(sent.description).toMatch(SHORTENED_TEXT);
-    expect(child.description).toBe('Read https://example.com/p');
-  });
-
-  it('charges an X comment once the publisher sent it', async () => {
-    mocks.prisma.post.findMany.mockResolvedValue([
-      createChild({ description: 'Plain follow-up' }),
+    expect(x.sent.map(({ id, to }) => [id, to])).toEqual([
+      ['reply-1', 'parent-external-1'],
+      ['reply-2', 'reply-1-external'],
     ]);
-    mocks.prisma.post.findFirst
-      .mockResolvedValueOnce(createParent({ userId: 'user-1' }))
-      .mockResolvedValueOnce({ externalId: 'sibling-external-1' });
-
-    await createService(mocks).publishDueThreadComments();
-
-    expect(mocks.credits.deductCreditsFromOrganization).toHaveBeenCalledWith(
-      'org-1',
-      'user-1',
-      3,
-      'X post published',
-      expect.anything(),
-      expect.objectContaining({ idempotencyKey: 'x-post-publish:child-1' }),
-    );
-  });
-
-  it('charges nothing for an X comment the publisher did not send', async () => {
-    mocks.prisma.post.findMany
-      .mockResolvedValueOnce([createChild()])
-      .mockResolvedValue([]);
-    mocks.prisma.post.findFirst
-      .mockResolvedValueOnce(createParent())
-      .mockResolvedValueOnce({ externalId: 'sibling-external-1' });
-
-    await createService(mocks).publishDueThreadComments();
-
-    expect(publishThreadChildren).toHaveBeenCalled();
-    expect(mocks.credits.deductCreditsFromOrganization).not.toHaveBeenCalled();
-  });
-
-  it('charges nothing for a comment on another channel', async () => {
-    mocks.credentialsService.findOne.mockResolvedValue({
-      id: 'cred-1',
-      platform: CredentialPlatform.LINKEDIN,
-    });
-    mocks.prisma.post.findMany.mockResolvedValue([createChild()]);
-    mocks.prisma.post.findFirst.mockResolvedValueOnce(
-      createParent({ platform: CredentialPlatform.LINKEDIN }),
-    );
-
-    await createService(mocks).publishDueThreadComments();
-
-    expect(mocks.credits.deductCreditsFromOrganization).not.toHaveBeenCalled();
-  });
-
-  it('anchors a comment channel on the parent post', async () => {
-    mocks.credentialsService.findOne.mockResolvedValue({
-      id: 'cred-1',
-      platform: CredentialPlatform.LINKEDIN,
-    });
-    mocks.prisma.post.findMany.mockResolvedValue([createChild()]);
-    mocks.prisma.post.findFirst.mockResolvedValueOnce(
-      createParent({ platform: CredentialPlatform.LINKEDIN }),
-    );
-
-    await createService(mocks).publishDueThreadComments();
-
-    expect(publishThreadChildren).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.anything(),
-      'parent-external-1',
-    );
-    // A comment never chains, so no sibling lookup happens.
-    expect(mocks.prisma.post.findFirst).toHaveBeenCalledTimes(1);
-  });
-
-  it('holds a comment back while an earlier one is still waiting', async () => {
-    mocks.prisma.post.findMany.mockResolvedValue([createChild({ order: 3 })]);
-    mocks.prisma.post.findFirst.mockResolvedValueOnce(createParent());
-    mocks.prisma.post.count.mockResolvedValue(1);
-
-    await createService(mocks).publishDueThreadComments();
-
-    expect(publishThreadChildren).not.toHaveBeenCalled();
-  });
-
-  it('fails the comments when the parent channel cannot publish them', async () => {
-    mocks.publisherFactory.getPublisher.mockReturnValue({
-      supportsThreads: false,
-    });
-    mocks.prisma.post.findMany.mockResolvedValue([createChild()]);
-    mocks.prisma.post.findFirst.mockResolvedValueOnce(createParent());
-
-    await createService(mocks).publishDueThreadComments();
-
-    expect(mocks.prisma.post.updateMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          targetExecutionState: TargetExecutionState.FAILED,
-        }),
-      }),
-    );
-  });
-
-  it('never sends a delayed comment of a breakout response, whose parent is already published', async () => {
-    mocks.prisma.post.findMany.mockResolvedValue([createChild()]);
-    mocks.prisma.post.findFirst.mockResolvedValueOnce(
-      createParent({ breakoutOutputId: 'output-1' }),
-    );
-
-    await createService(mocks).publishDueThreadComments();
-
-    expect(publishThreadChildren).not.toHaveBeenCalled();
-    expect(mocks.publisherFactory.getPublisher).not.toHaveBeenCalled();
-    expect(mocks.prisma.post.updateMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          targetExecutionState: TargetExecutionState.FAILED,
-        }),
-        where: expect.objectContaining({ id: 'child-1' }),
-      }),
-    );
-  });
-
-  it('still sends the delayed comments of an ordinary post', async () => {
-    mocks.prisma.post.findMany.mockResolvedValue([createChild()]);
-    mocks.prisma.post.findFirst.mockResolvedValueOnce(
-      createParent({ breakoutOutputId: null }),
-    );
-
-    await createService(mocks).publishDueThreadComments();
-
-    expect(publishThreadChildren).toHaveBeenCalledOnce();
-  });
-
-  it('leaves a comment scheduled for another attempt after a provider throw', async () => {
-    publishThreadChildren.mockRejectedValue(new Error('provider down'));
-    mocks.prisma.post.findMany.mockResolvedValue([createChild()]);
-    mocks.prisma.post.findFirst.mockResolvedValueOnce(createParent());
-
-    await createService(mocks).publishDueThreadComments();
-
-    const states = mocks.prisma.post.updateMany.mock.calls.map(
-      ([args]) => args.data.targetExecutionState,
-    );
-    expect(states).not.toContain(TargetExecutionState.FAILED);
-  });
-
-  it('gives up on a comment that has used all its attempts', async () => {
-    publishThreadChildren.mockRejectedValue(new Error('provider down'));
-    mocks.prisma.post.findMany.mockResolvedValue([
-      createChild({ retryCount: 2 }),
+    expect(linkedIn.sent.map(({ id, to }) => [id, to])).toEqual([
+      ['reply-1', 'parent-external-1'],
+      ['reply-2', 'parent-external-1'],
     ]);
-    mocks.prisma.post.findFirst.mockResolvedValueOnce(createParent());
-
-    await createService(mocks).publishDueThreadComments();
-
-    const states = mocks.prisma.post.updateMany.mock.calls.map(
-      ([args]) => args.data.targetExecutionState,
-    );
-    expect(states).toContain(TargetExecutionState.FAILED);
   });
 
-  describe('claiming a comment', () => {
-    it('does not send a comment whose claim matched nothing, nor the later ones of its thread', async () => {
-      mocks.prisma.post.findMany.mockResolvedValue([
-        createChild({ id: 'child-1', order: 1 }),
-        createChild({ id: 'child-2', order: 2 }),
-      ]);
-      mocks.prisma.post.findFirst.mockResolvedValueOnce(createParent());
-      mocks.prisma.post.updateMany.mockResolvedValue({ count: 0 });
+  it('holds a comment back while an earlier one still waits', async () => {
+    const world = createWorld();
+    world.addComment('reply-1', { order: 1, scheduledDate: ago(-MINUTE) });
+    world.addComment('reply-2', { order: 2 });
 
-      await createService(mocks).publishDueThreadComments();
+    await world.sweep();
 
-      expect(publishThreadChildren).not.toHaveBeenCalled();
-      expect(mocks.prisma.post.updateMany).toHaveBeenCalledTimes(1);
+    expect(world.sent).toEqual([]);
+  });
+
+  it('sends a shortened link and leaves the saved text alone', async () => {
+    const world = createWorld();
+    const text = 'Read https://example.com/p';
+    const comment = world.addComment('reply-1', { description: text });
+
+    await world.sweep();
+
+    expect(world.sent[0].text).toMatch(SHORTENED_TEXT);
+    expect(comment.description).toBe(text);
+  });
+
+  it('charges only the X comments that were sent', async () => {
+    const x = createWorld();
+    const refused = createWorld();
+    const linkedIn = createWorld({ platform: CredentialPlatform.LINKEDIN });
+    refused.onPublish = () => {
+      throw new Error('provider down');
+    };
+    for (const world of [x, refused, linkedIn]) {
+      world.addComment('reply-1');
+      await world.sweep();
+    }
+
+    expect(x.charges).toEqual([
+      {
+        amount: 3,
+        idempotencyKey: 'x-post-publish:reply-1',
+        organizationId: 'org-1',
+        userId: 'user-1',
+      },
+    ]);
+    expect(refused.charges).toEqual([]);
+    expect(linkedIn.charges).toEqual([]);
+  });
+
+  it.each([
+    [
+      'the channel cannot publish comments',
+      false,
+      {},
+      'twitter cannot publish comments',
+    ],
+    [
+      'its parent is a breakout thread',
+      true,
+      { breakoutOutputId: 'output-1' },
+      'Breakout thread comments publish with their parent and cannot be delayed',
+    ],
+    [
+      'its parent has no channel',
+      true,
+      { credentialId: null },
+      'Parent post has no channel',
+    ],
+  ])(
+    'fails a comment when %s',
+    async (_, canPublishComments, parent, message) => {
+      const world = createWorld(parent);
+      world.canPublishComments = canPublishComments;
+      const comment = world.addComment('reply-1');
+
+      await world.sweep();
+
+      expect(world.sent).toEqual([]);
+      expect(comment).toMatchObject({
+        targetError: { code: 'thread_comment_failed', message },
+        targetExecutionState: FAILED,
+      });
+    },
+  );
+
+  it('fails an X comment the wallet can no longer pay for, without sending it', async () => {
+    const world = createWorld();
+    world.balance = 2;
+    const comment = world.addComment('reply-1');
+
+    await world.sweep();
+
+    expect(world.sent).toEqual([]);
+    expect(world.charges).toEqual([]);
+    expect(comment).toMatchObject({
+      targetError: {
+        code: 'x_posting_insufficient_credits',
+        message: expect.stringMatching(
+          /This needs 3 credits and you have 2\..*https:\/\/app\.genfeed\.ai/s,
+        ),
+      },
+      targetExecutionState: FAILED,
     });
   });
 
-  describe('sweep lock', () => {
-    it('does nothing while another run holds the lock', async () => {
-      mocks.sweepLock.acquire.mockResolvedValue(null);
+  it('tries a comment three times, then fails it', async () => {
+    const world = createWorld();
+    world.onPublish = () => {
+      throw new Error('provider down');
+    };
+    const comment = world.addComment('reply-1');
 
-      await createService(mocks).publishDueThreadComments();
+    const states = [];
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+      comment.lastAttemptAt = null;
+      await world.sweep();
+      states.push([comment.retryCount, comment.targetExecutionState]);
+    }
 
-      expect(mocks.prisma.post.findMany).not.toHaveBeenCalled();
-      expect(publishThreadChildren).not.toHaveBeenCalled();
-      expect(mocks.sweepLease.release).not.toHaveBeenCalled();
+    expect(states).toEqual([
+      [1, SCHEDULED],
+      [2, SCHEDULED],
+      [3, FAILED],
+    ]);
+    expect(comment.targetError).toMatchObject({ message: 'provider down' });
+  });
+
+  it('stops a thread at a comment that was taken after the list was read', async () => {
+    const world = createWorld();
+    const first = world.addComment('reply-1', { order: 1 });
+    world.addComment('reply-2', { order: 2 });
+    world.onQuery = (statement) => {
+      if (statement === 'post.updateMany') first.isDeleted = true;
+    };
+
+    await world.sweep();
+
+    expect(world.sent).toEqual([]);
+  });
+
+  describe('one sweep at a time', () => {
+    it('sends nothing while another run holds the lock', async () => {
+      const world = createWorld();
+      world.addComment('reply-1');
+      world.locks.set(LOCK, 'other-run');
+
+      await world.sweep();
+
+      expect(world.sent).toEqual([]);
+      expect(world.locks.get(LOCK)).toBe('other-run');
     });
 
-    it('releases its own lock when the sweep is done, even after a failure', async () => {
-      mocks.prisma.post.findMany.mockRejectedValue(new Error('db down'));
+    it('frees the lock after a failed sweep, so the next one sends', async () => {
+      const world = createWorld();
+      world.addComment('reply-1');
+      world.onQuery = () => {
+        throw new Error('db down');
+      };
+      await world.sweep();
+      expect(world.locks.size).toBe(0);
 
-      await createService(mocks).publishDueThreadComments();
-
-      expect(mocks.sweepLock.acquire).toHaveBeenCalledWith(
-        'genfeed:lock:thread-comment-sweep',
-      );
-      expect(mocks.sweepLease.release).toHaveBeenCalledOnce();
+      world.onQuery = () => {};
+      await world.sweep();
+      expect(world.sent).toHaveLength(1);
     });
 
-    it('stops sending when the lock was lost', async () => {
-      mocks.prisma.post.findMany.mockResolvedValue([createChild()]);
-      mocks.prisma.post.findFirst.mockResolvedValueOnce(createParent());
-      mocks.sweepLease.extend.mockResolvedValue(false);
+    it('stops when another run took the lock over', async () => {
+      const world = createWorld();
+      world.addComment('reply-1');
+      world.onQuery = () => {
+        world.locks.set(LOCK, 'other-run');
+      };
 
-      await createService(mocks).publishDueThreadComments();
+      await world.sweep();
 
-      expect(publishThreadChildren).not.toHaveBeenCalled();
-      expect(mocks.sweepLease.release).toHaveBeenCalledOnce();
+      expect(world.sent).toEqual([]);
+      expect(world.locks.get(LOCK)).toBe('other-run');
     });
   });
 });

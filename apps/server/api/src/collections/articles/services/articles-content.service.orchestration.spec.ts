@@ -208,6 +208,20 @@ describe('ArticlesContentService generation orchestration', () => {
     }
   });
 
+  it('fails a run whose model returned no articles', async () => {
+    const { createArticleFn, service } = makeService({
+      generationResponse: { articles: [] },
+    });
+
+    await expect(
+      runGenerationPipeline(
+        service,
+        { count: 1, prompt: 'write about growth' } as GenerateArticlesDto,
+        createArticleFn,
+      ),
+    ).rejects.toThrow('The model returned no articles');
+  });
+
   it('orchestrates standard article prompt, model, review, tags, and persistence', async () => {
     const {
       articleContentPersistenceService,

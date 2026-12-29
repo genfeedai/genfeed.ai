@@ -16,9 +16,15 @@ import { Test } from '@nestjs/testing';
 describe('WorkflowExecutionOutputsController', () => {
   async function setup(execution: { createdAt: Date; id: string } | null) {
     const findOneSelect = vi.fn().mockResolvedValue(execution);
-    const findIngredients = vi
-      .fn()
-      .mockResolvedValue([{ category: 'VIDEO', id: 'clip-1' }]);
+    const findIngredients = vi.fn(
+      async ({ where }: { where: { isDeleted: boolean } }) => [
+        {
+          category: 'VIDEO',
+          id: where.isDeleted ? 'deleted-clip' : 'clip-1',
+          isDeleted: where.isDeleted,
+        },
+      ],
+    );
     const module = await Test.createTestingModule({
       controllers: [WorkflowExecutionOutputsController],
       providers: [
@@ -56,15 +62,23 @@ describe('WorkflowExecutionOutputsController', () => {
 
     await expect(
       controller.getOutputs(tenantReadRequest(), memberUser, 'run-1'),
-    ).resolves.toEqual({ data: [{ category: 'VIDEO', id: 'clip-1' }] });
+    ).resolves.toEqual({
+      data: [
+        { category: 'VIDEO', id: 'clip-1', isDeleted: false, nodeIds: [] },
+        { category: 'VIDEO', id: 'deleted-clip', isDeleted: true, nodeIds: [] },
+      ],
+    });
 
     const visibility = findOneSelect.mock.calls[0]?.[0];
     expect(visibility.organizationId).toBe(sessionOrganizationId);
     // Members only open customer activity and their own conversation runs.
     expect(visibility.OR).toHaveLength(2);
+    // The kept and the deleted media are both read inside the organization.
     expect(
-      fieldValues(findIngredients.mock.calls[0]?.[0], 'organizationId'),
-    ).toEqual([sessionOrganizationId]);
+      findIngredients.mock.calls.map(([query]) =>
+        fieldValues(query, 'organizationId'),
+      ),
+    ).toEqual([[sessionOrganizationId], [sessionOrganizationId]]);
   });
 
   it('keeps a superadmin inside the selected organization', async () => {

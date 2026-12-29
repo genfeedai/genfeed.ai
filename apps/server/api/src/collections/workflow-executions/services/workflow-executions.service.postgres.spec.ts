@@ -35,6 +35,7 @@ import type { WorkflowEventWebhookService } from '@api/services/webhook-client/w
 import {
   ActionOrigin,
   ActivityKey,
+  AgentFailureReason,
   WorkflowExecutionStatus as ApiStatus,
   PostVisibility,
   TargetExecutionState,
@@ -1112,6 +1113,18 @@ describe.skipIf(!connectionString)(
           expect(billingCloses).toEqual([id]);
         },
       );
+
+      it('keeps why a run was stopped', async () => {
+        const id = await seedRun();
+
+        await service.cancelExecution(
+          id,
+          owner.organizationId,
+          AgentFailureReason.TIMEOUT,
+        );
+
+        expect((await read(id)).failureReason).toBe(AgentFailureReason.TIMEOUT);
+      });
 
       it('stops a run whose generations cannot be cancelled', async () => {
         const id = await seedRun();

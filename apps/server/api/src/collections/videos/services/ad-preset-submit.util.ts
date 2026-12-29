@@ -197,16 +197,19 @@ export async function compileSubmittedAdPreset(
 }
 
 /**
- * The script to check the finished take against. Only a generation that locks
- * an audio reference has spoken audio to compare, and the member can turn the
- * check off for the request.
+ * The script of a take that locks an audio reference, kept so an operator can
+ * compare the finished take with it. Nothing compares them on its own.
  */
-export function pendingAdDialogue(
+export function uncheckedAdDialogue(
   dto: Pick<CreateVideoDto, 'adPreset' | 'audioReferences'>,
 ): GenerationAdDialogueReceipt | undefined {
   const { adPreset } = dto;
-  if (!adPreset || adPreset.isDialogueCheckEnabled === false) return undefined;
-  if (!dto.audioReferences?.length) return undefined;
+  // Without audio the request may leave `dialogue` out altogether.
+  if (!adPreset || !dto.audioReferences?.length) return undefined;
   if (!adPreset.params.dialogue.trim()) return undefined;
-  return { script: adPreset.params.dialogue, status: 'pending' };
+  return {
+    reasonCode: 'not_requested',
+    script: adPreset.params.dialogue,
+    status: 'not_checked',
+  };
 }

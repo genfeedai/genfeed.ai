@@ -1,11 +1,12 @@
 import { adaptBeatApiVideoRequest } from '@api/collections/models/utils/beatapi-video-offer.util';
 import { adaptFalHappyWanRequest } from '@api/collections/models/utils/fal-happy-wan-offer.util';
+import { mapFalImageStandbyInput } from '@api/collections/models/utils/fal-image-standby-offer.util';
 import { adaptFalKlingV3Request } from '@api/collections/models/utils/fal-kling-v3-offer.util';
 import { adaptFliqSeedanceRequest } from '@api/collections/models/utils/fliq-seedance-offer.util';
 import { adaptFliqSeedreamRequest } from '@api/collections/models/utils/fliq-seedream-offer.util';
 import { mapHeyGenVideoOffer } from '@api/collections/models/utils/heygen-video-offer.util';
 import {
-  MEDIA_OFFER_INPUTS,
+  hasMediaOfferMapping,
   mapMediaOfferInput,
 } from '@api/collections/models/utils/media-offer-input.util';
 import { adaptReplicateGptImageRequest } from '@api/collections/models/utils/replicate-gpt-image-offer.util';
@@ -99,11 +100,17 @@ export function mapProviderOfferInput(
     request = { ...request, providerInput: mapped };
   }
   if (!isRecord(schema) || !isRecord(schema.properties)) return null;
-  if (offer?.endpoint && Object.hasOwn(MEDIA_OFFER_INPUTS, offer.endpoint)) {
+  if (offer?.endpoint && hasMediaOfferMapping(offer.endpoint)) {
     const mapped = mapMediaOfferInput(offer.endpoint, request);
     if (!mapped) return null;
     request = { ...request, providerInput: mapped };
   }
+  const falImage = mapFalImageStandbyInput(
+    offer?.endpoint,
+    request.providerInput,
+  );
+  if (falImage === null) return null;
+  if (falImage) request = { ...request, providerInput: falImage };
   if (offer?.provider === 'heygen') {
     if (offer.endpoint !== HEYGEN_VIDEO_OFFER.endpoint) return null;
     const mapped = mapHeyGenVideoOffer(request.providerInput);

@@ -17,6 +17,7 @@ import { AdminOrganizationCreditsModule } from '@api/endpoints/admin/organizatio
 import { AdminOrganizationMembersModule } from '@api/endpoints/admin/organization-members/organization-members.module';
 import { AdminOrganizationsReportModule } from '@api/endpoints/admin/organizations-report/organizations-report.module';
 import { AdminOutlierLibraryModule } from '@api/endpoints/admin/outlier-library/outlier-library.module';
+import { AdminOutputChecksModule } from '@api/endpoints/admin/output-checks/output-checks.module';
 import { AdminOutputQualityModule } from '@api/endpoints/admin/output-quality/output-quality.module';
 import { AdminPlatformSettingsModule } from '@api/endpoints/admin/platform-settings/platform-settings.module';
 import { AdminPublishPipelineModule } from '@api/endpoints/admin/publish-pipeline/publish-pipeline.module';
@@ -29,6 +30,7 @@ import { AdminUnitEconomicsModule } from '@api/endpoints/admin/unit-economics/un
 import { AdminWaitlistModule } from '@api/endpoints/admin/waitlist/waitlist.module';
 import { AdminWarmupAccountsModule } from '@api/endpoints/admin/warmup-accounts/warmup-accounts.module';
 import { AdminWorkflowSyncModule } from '@api/endpoints/admin/workflow-sync/workflow-sync.module';
+import { AdminXCommentBackfillModule } from '@api/endpoints/admin/x-comment-backfill/x-comment-backfill.module';
 import { Module } from '@nestjs/common';
 
 @Module({
@@ -61,9 +63,11 @@ import { Module } from '@nestjs/common';
     AdminOrganizationMembersModule,
     AdminOrganizationsReportModule,
     AdminOutlierLibraryModule,
+    AdminOutputChecksModule,
     AdminOutputQualityModule,
     AdminPublishPipelineModule,
     AdminUnitEconomicsModule,
+    AdminXCommentBackfillModule,
   ],
 })
 export class AdminModule {}

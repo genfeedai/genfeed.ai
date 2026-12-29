@@ -187,6 +187,7 @@ export const CURATED_ACTION_CATALOG = [
   },
   {
     category: 'other',
+    mcpBrandRequiredWhenMultiple: true,
     mutationPolicy: 'direct',
     name: 'archive_knowledge_source',
     surfaces: ['agent', 'mcp', 'workflow'],
@@ -201,6 +202,7 @@ export const CURATED_ACTION_CATALOG = [
   },
   {
     category: 'other',
+    mcpBrandRequiredWhenMultiple: true,
     mutationPolicy: 'direct',
     name: 'assign_knowledge_purpose',
     surfaces: ['agent', 'mcp', 'workflow'],
@@ -239,6 +241,7 @@ export const CURATED_ACTION_CATALOG = [
     actionClass: 'brand-context',
     category: 'other',
     isOpenWorld: true,
+    mcpBrandRequiredWhenMultiple: true,
     mutationPolicy: 'direct',
     name: 'capture_knowledge',
     surfaces: ['agent', 'mcp', 'workflow'],
@@ -1033,6 +1036,7 @@ export const CURATED_ACTION_CATALOG = [
   },
   {
     category: 'other',
+    mcpBrandRequiredWhenMultiple: true,
     name: 'get_context_coverage',
     surfaces: ['agent', 'mcp'],
     toolset: 'knowledge',
@@ -1151,6 +1155,7 @@ export const CURATED_ACTION_CATALOG = [
   },
   {
     category: 'other',
+    mcpBrandRequiredWhenMultiple: true,
     name: 'get_knowledge_sources',
     surfaces: ['agent', 'mcp', 'workflow'],
     toolset: 'knowledge',
@@ -1897,6 +1902,7 @@ export const CURATED_ACTION_CATALOG = [
   {
     category: 'other',
     isReadOnly: true,
+    mcpBrandRequiredWhenMultiple: true,
     name: 'read_knowledge_source',
     surfaces: ['agent', 'mcp', 'workflow'],
     toolset: 'knowledge',
@@ -2060,6 +2066,7 @@ export const CURATED_ACTION_CATALOG = [
   },
   {
     category: 'other',
+    mcpBrandRequiredWhenMultiple: true,
     mutationPolicy: 'direct',
     name: 'retry_knowledge_ingestion',
     surfaces: ['agent', 'mcp', 'workflow'],
@@ -2216,6 +2223,7 @@ export const CURATED_ACTION_CATALOG = [
   {
     category: 'other',
     dataSource: 'provider',
+    mcpBrandRequiredWhenMultiple: true,
     name: 'search_knowledge',
     surfaces: ['agent', 'mcp', 'workflow'],
     toolset: 'knowledge',

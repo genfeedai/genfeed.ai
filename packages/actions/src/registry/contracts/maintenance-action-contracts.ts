@@ -245,7 +245,16 @@ const CONTRACTS: Readonly<Record<string, ActionContractSchemas>> = {
     ),
     RSS_SOURCE,
   ),
-  'rss.sweep.discover-sources': contract(REQUEST_INPUT, ITEMS_OUTPUT),
+  'rss.sweep.discover-sources': contract(
+    REQUEST_INPUT,
+    closedObjectSchema(
+      {
+        continuations: arraySchema(JSON_DOCUMENT_SCHEMA),
+        items: arraySchema(JSON_DOCUMENT_SCHEMA),
+      },
+      ['continuations', 'items'],
+    ),
+  ),
   'streak.organization.discover-records': contract(REQUEST_INPUT, ITEMS_OUTPUT),
   'streak.record.apply-freeze': contract(STREAK_INPUT, STREAK_EVALUATION),
   'streak.record.break': contract(STREAK_INPUT, STREAK_EVALUATION),

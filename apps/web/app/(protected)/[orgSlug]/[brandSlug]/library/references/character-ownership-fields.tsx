@@ -2,11 +2,12 @@
 
 import { ButtonVariant, PersonaAvailabilityMode } from '@genfeedai/contracts';
 import { Button } from '@ui/primitives/button';
-import { Label } from '@ui/primitives/label';
-import { RadioGroup, RadioGroupItem } from '@ui/primitives/radio-group';
+import { OptionSelect } from '@ui/primitives/option-select';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import type { CharacterOwnershipFieldsProps } from '@/props/characters/characters-page.props';
+
+import { toBrandOptions } from './character-brand-options';
 
 /**
  * Moves a shared character's owning brand to another brand it is available
@@ -43,26 +44,19 @@ export default function CharacterOwnershipFields({
           })}
         </p>
       </div>
-      <RadioGroup
-        aria-label={translate('ownership.title')}
-        disabled={isMoving}
+      <OptionSelect
+        ariaLabel={translate('ownership.title')}
+        className="w-full"
+        isCompact
+        isDisabled={isMoving}
+        noMatchLabel={translate('availability.noMatch')}
         onValueChange={setTargetBrandId}
+        options={toBrandOptions(candidates)}
+        placeholder={translate('ownership.placeholder')}
+        searchLabel={translate('availability.searchBrands')}
+        testId="character-ownership-brand"
         value={targetBrandId}
-      >
-        {candidates.map((brand) => (
-          <Label
-            className="flex items-center gap-2 text-sm font-normal leading-normal"
-            htmlFor={`character-ownership-${brand.id}`}
-            key={brand.id}
-          >
-            <RadioGroupItem
-              id={`character-ownership-${brand.id}`}
-              value={brand.id}
-            />
-            <span>{brand.label}</span>
-          </Label>
-        ))}
-      </RadioGroup>
+      />
       <div className="flex justify-end">
         <Button
           data-testid="move-ownership"

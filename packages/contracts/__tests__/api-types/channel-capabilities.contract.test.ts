@@ -186,104 +186,42 @@ describe('validateChannelTargetSettings', () => {
   });
 
   test.each([
-    ['private', undefined],
-    ['unlisted', undefined],
-    [undefined, undefined],
-    ['public', PostVisibility.PRIVATE],
-  ])(
-    'refuses to schedule a YouTube image post with privacy %s and visibility %s',
-    (privacyStatus, visibility) => {
-      const target = {
-        caption: 'Community update',
-        platform: CredentialPlatform.YOUTUBE,
-        settings: privacyStatus ? { privacyStatus } : {},
-        visibility,
-      };
-      const image = [{ id: 'asset_1', kind: 'image' as const }];
-      const publicOnly = expect.objectContaining({
-        code: 'channel_target.youtube_image_post_public_only',
-        field: 'settings.privacyStatus',
-      });
-
-      for (const publishMode of ['scheduled', 'publish_now'] as const) {
-        const result = validateChannelTargetSettings({
-          ...target,
-          media: image,
-          publishMode,
-        });
-        expect(result.valid).toBe(false);
-        expect(result.errors).toContainEqual(publicOnly);
-      }
-      expect(
-        validateChannelTargetSettings({
-          ...target,
-          media: image,
-          publishMode: 'draft',
-        }).errors,
-      ).not.toContainEqual(publicOnly);
-      expect(
-        validateChannelTargetSettings({
-          ...target,
-          media: [{ id: 'asset_1', kind: 'video' }],
-          publishMode: 'scheduled',
-        }).errors,
-      ).not.toContainEqual(publicOnly);
-    },
-  );
-
-  test('accepts a YouTube image carousel of 1-10 images and rejects 11 images or multiple videos', () => {
-    const accepted = validateChannelTargetSettings({
-      caption: 'Carousel update',
-      media: Array.from({ length: 10 }, (_, index) => ({
-        id: `asset_${index + 1}`,
-        kind: 'image' as const,
-      })),
+    ['one image', ['image']],
+    ['several images', ['image', 'image', 'image']],
+    ['a carousel', ['carousel']],
+  ] as const)('refuses %s on YouTube with one clear reason', (_name, kinds) => {
+    const result = validateChannelTargetSettings({
+      caption: 'Launch day',
+      media: kinds.map((kind, index) => ({ id: `asset_${index}`, kind })),
       platform: CredentialPlatform.YOUTUBE,
       publishMode: 'scheduled',
       settings: { privacyStatus: 'public' },
     });
-    expect(accepted.valid).toBe(true);
-    expect(accepted.errors).toEqual([]);
 
-    const tooManyImages = validateChannelTargetSettings({
-      caption: 'Too many slides',
-      media: Array.from({ length: 11 }, (_, index) => ({
-        id: `asset_${index + 1}`,
-        kind: 'image' as const,
-      })),
-      platform: CredentialPlatform.YOUTUBE,
-      publishMode: 'scheduled',
-      settings: { privacyStatus: 'public' },
-    });
-    expect(tooManyImages.valid).toBe(false);
-    expect(tooManyImages.errors).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          code: 'channel_target.too_many_media_items',
-          field: 'media',
-        }),
-      ]),
-    );
-
-    const tooManyVideos = validateChannelTargetSettings({
-      caption: 'Two videos',
-      media: [
-        { id: 'vid_1', kind: 'video' },
-        { id: 'vid_2', kind: 'video' },
+    expect(result.valid).toBe(false);
+    expect(result.errors.map(({ code, message }) => [code, message])).toEqual([
+      [
+        'channel_target.unsupported_media_kind',
+        'YouTube image posts are off until Google opens them to Genfeed. Post a video instead.',
       ],
-      platform: CredentialPlatform.YOUTUBE,
-      publishMode: 'scheduled',
-      settings: { privacyStatus: 'public' },
-    });
-    expect(tooManyVideos.valid).toBe(false);
-    expect(tooManyVideos.errors).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          code: 'channel_target.too_many_media_items',
-          field: 'media',
-        }),
-      ]),
-    );
+    ]);
+  });
+
+  test('accepts one YouTube video and refuses two', () => {
+    const validate = (count: number) =>
+      validateChannelTargetSettings({
+        caption: 'Launch day',
+        media: Array.from({ length: count }, (_, index) => ({
+          id: `asset_${index}`,
+          kind: 'video' as const,
+        })),
+        platform: CredentialPlatform.YOUTUBE,
+        publishMode: 'scheduled',
+        settings: { privacyStatus: 'public' },
+      }).errors.map(({ code }) => code);
+
+    expect(validate(1)).toEqual([]);
+    expect(validate(2)).toEqual(['channel_target.too_many_media_items']);
   });
 
   test('accepts a Discord message and rejects one over the 2000 character limit', () => {

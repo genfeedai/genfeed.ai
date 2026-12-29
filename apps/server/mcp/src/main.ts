@@ -30,6 +30,7 @@ import {
 } from '@mcp/mcp/setup-page';
 import { registerWellKnownRoutes } from '@mcp/mcp/well-known-routes';
 import { AuthService } from '@mcp/services/auth.service';
+import { logMcpFailure } from '@mcp/services/mcp-failure-log.util';
 import { RateLimitService } from '@mcp/services/rate-limit.service';
 import {
   CARD_DIRECT_ANSWER_PATH,
@@ -122,7 +123,12 @@ async function main(): Promise<void> {
     mcpAuthMiddleware,
     (req: Request, res: Response) => {
       streamableHttpService.handlePost(req, res).catch((err) => {
-        logger.error('Failed to handle MCP POST request', err);
+        logMcpFailure(
+          logger,
+          'error',
+          'Failed to handle MCP POST request',
+          err,
+        );
         if (!res.headersSent) {
           res.status(500).json({
             jsonrpc: '2.0',
@@ -147,7 +153,7 @@ async function main(): Promise<void> {
     mcpAuthMiddleware,
     (req: Request, res: Response) => {
       streamableHttpService.handleGet(req, res).catch((err) => {
-        logger.error('Failed to handle MCP GET request', err);
+        logMcpFailure(logger, 'error', 'Failed to handle MCP GET request', err);
         if (!res.headersSent) {
           res.status(500).json({ error: 'Internal server error' });
         }
@@ -161,7 +167,12 @@ async function main(): Promise<void> {
     mcpAuthMiddleware,
     (req: Request, res: Response) => {
       streamableHttpService.handleDelete(req, res).catch((err) => {
-        logger.error('Failed to handle MCP DELETE request', err);
+        logMcpFailure(
+          logger,
+          'error',
+          'Failed to handle MCP DELETE request',
+          err,
+        );
         if (!res.headersSent) {
           res.status(500).json({ error: 'Internal server error' });
         }
@@ -185,7 +196,12 @@ async function main(): Promise<void> {
           res.status(status).json(body);
         })
         .catch((err) => {
-          logger.error('Failed to handle an approval card answer', err);
+          logMcpFailure(
+            logger,
+            'error',
+            'Failed to handle an approval card answer',
+            err,
+          );
           if (!res.headersSent) {
             res.status(500).json({ error: 'Internal server error' });
           }

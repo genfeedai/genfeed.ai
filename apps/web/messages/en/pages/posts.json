@@ -149,6 +149,7 @@
       "overdueDescription": "The scheduled time has passed.",
       "pendingReviewAction": "Review",
       "pendingReviewDescription": "Awaiting review before it can publish.",
+      "qualityCheckDescription": "Check this post before it goes out",
       "title": "Needs you"
     },
     "notFound": "Post not found",

@@ -62,6 +62,7 @@ import {
   validateMcpCatalogDispatchCoverage,
 } from '@mcp/services/mcp-catalog-call.util';
 import { unavailableInConnectorMessage } from '@mcp/services/mcp-connector-message.util';
+import { logMcpFailure } from '@mcp/services/mcp-failure-log.util';
 import { firstPaymentRefusal } from '@mcp/services/mcp-first-payment-refusal.util';
 import type { McpLocalTurn } from '@mcp/services/mcp-local-turn.util';
 import { runInLocalTurnOrganization } from '@mcp/services/mcp-local-turn-organization.util';
@@ -542,7 +543,12 @@ export class ToolRegistryService implements OnModuleInit {
     // input) or the API refused with a 4xx is a handled refusal the caller
     // is told about, not a fault.
     if (isMcpToolRefusal(error)) {
-      this.logger.warn(`Tool call ${name} was refused:`, error);
+      logMcpFailure(
+        this.logger,
+        'warn',
+        `Tool call ${name} was refused`,
+        error,
+      );
     } else if (error instanceof McpUpstreamError && error.report) {
       // The API client already reported this failure as the fault. Log the
       // tool-level outcome under the same id so the two read as one failure.
@@ -551,7 +557,12 @@ export class ToolRegistryService implements OnModuleInit {
         status: error.status,
       });
     } else {
-      this.logger.error(`Error handling tool call ${name}:`, error);
+      logMcpFailure(
+        this.logger,
+        'error',
+        `Error handling tool call ${name}`,
+        error,
+      );
     }
     return mcpToolFailureResult(error);
   }
@@ -930,7 +941,7 @@ export class ToolRegistryService implements OnModuleInit {
           throw new Error(`Unknown resource: ${uri}`);
       }
     } catch (error: unknown) {
-      this.logger.error(`Error reading resource ${uri}:`, error);
+      logMcpFailure(this.logger, 'error', 'Error reading a resource', error);
       throw error;
     }
   }

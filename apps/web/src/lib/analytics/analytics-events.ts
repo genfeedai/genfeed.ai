@@ -93,9 +93,9 @@ type ExpertOnboardingAnalyticsAction = 'completed' | 'skipped';
 export type OnboardingAnalyticsStep =
   | 'channels'
   | 'context'
-  | 'desktop'
   | 'interview'
   | 'plans'
+  | 'publish'
   | 'review'
   | 'trial'
   | 'url'

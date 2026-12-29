@@ -335,6 +335,11 @@ export const OVERLAP_TOOLS: SourceTool[] = [
             'Image or video only. The id generate_media(action=brief) returned, for a version of that brief. Versions of one brief are alternates of one piece, so they are not counted as further clips. Leave it out for anything else.',
           type: 'string',
         },
+        isSeparateVideo: {
+          description:
+            'Video only. True when the person asked for a separate video, unrelated to the clips already made in this conversation. Never set it for a further clip of the same video: that needs an approved plan.',
+          type: 'boolean',
+        },
         harness: {
           description:
             'Image, video, music or voice only. Override saved prompt enhancement for this generation. False preserves the prompt text and explicit structuredPrompt slots without LLM rewriting.',

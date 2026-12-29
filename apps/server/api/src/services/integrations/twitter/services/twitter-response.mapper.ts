@@ -86,6 +86,7 @@ export interface TwitterConversationResponse {
     author_id?: string;
     created_at?: string;
     id: string;
+    in_reply_to_user_id?: string;
     public_metrics?: {
       like_count?: number;
       reply_count?: number;
@@ -235,6 +236,7 @@ export class TwitterResponseMapper {
           createdAt: tweet.created_at ? new Date(tweet.created_at) : undefined,
           id: tweet.id,
           inReplyToId: repliedTo?.id ?? rootTweetId,
+          inReplyToUserId: tweet.in_reply_to_user_id,
           metrics: tweet.public_metrics
             ? {
                 comments: tweet.public_metrics.reply_count ?? 0,

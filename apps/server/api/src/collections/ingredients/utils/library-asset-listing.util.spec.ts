@@ -2,20 +2,20 @@ import { HIDDEN_LIBRARY_ASSET_STATUSES } from '@api/collections/ingredients/cons
 import {
   buildLibraryAssetWhere,
   buildTrashStateWhere,
-  partitionEditableAssetIds,
+  partitionAssetIds,
 } from '@api/collections/ingredients/utils/library-asset-listing.util';
-import {
-  AssetScope,
-  IngredientCategory,
-  IngredientOrigin,
-} from '@genfeedai/contracts';
+import { buildVisibleMediaFilter } from '@api/collections/ingredients/utils/media-sharing.util';
+import { IngredientCategory, IngredientOrigin } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
 
 describe('buildLibraryAssetWhere', () => {
+  const viewerId = testId('viewer');
+
   it('hides unusable and training assets when no filter is given', () => {
     expect(
-      buildLibraryAssetWhere({ category: IngredientCategory.IMAGE }),
+      buildLibraryAssetWhere({ category: IngredientCategory.IMAGE, viewerId }),
     ).toEqual({
+      AND: [buildVisibleMediaFilter({ id: viewerId, userId: viewerId })],
       category: IngredientCategory.IMAGE,
       status: { notIn: [...HIDDEN_LIBRARY_ASSET_STATUSES] },
       trainingId: null,
@@ -31,6 +31,7 @@ describe('buildLibraryAssetWhere', () => {
         folderId: 'folder-1',
         labelQuery: 'launch',
         origin: IngredientOrigin.UPLOADED,
+        viewerId,
       }),
     ).toMatchObject({
       brandId,
@@ -45,42 +46,26 @@ describe('buildLibraryAssetWhere', () => {
       buildLibraryAssetWhere({
         category: IngredientCategory.IMAGE,
         folderId: null,
+        viewerId,
       }),
     ).toHaveProperty('folderId', null);
     expect(
-      buildLibraryAssetWhere({ category: IngredientCategory.IMAGE }),
+      buildLibraryAssetWhere({ category: IngredientCategory.IMAGE, viewerId }),
     ).not.toHaveProperty('folderId');
   });
 });
 
-describe('partitionEditableAssetIds', () => {
-  const userId = testId('user');
-  const brandId = testId('brand');
-
-  it('fails missing and non-editable ids and keeps the requested order', () => {
-    const rows = [
-      { brandId, id: 'brand-asset', scope: AssetScope.BRAND, userId: 'other' },
-      { brandId: null, id: 'own-asset', scope: 'USER', userId },
-      {
-        brandId: 'other-brand',
-        id: 'foreign-brand',
-        scope: AssetScope.BRAND,
-        userId: 'other',
-      },
-    ];
-
-    const result = partitionEditableAssetIds(
-      ['own-asset', 'missing', 'foreign-brand', 'brand-asset'],
-      rows,
-      { brandId, userId },
-    );
-
-    expect(result.changed).toEqual(['own-asset', 'brand-asset']);
-    expect(result.failed).toEqual(['missing', 'foreign-brand']);
-    expect([...result.permittedIds].sort()).toEqual([
-      'brand-asset',
-      'own-asset',
-    ]);
+describe('partitionAssetIds', () => {
+  it('fails missing and unmanageable ids and keeps the requested order', () => {
+    expect(
+      partitionAssetIds(
+        ['own-asset', 'missing', 'colleagues', 'shared'],
+        new Set(['shared', 'own-asset']),
+      ),
+    ).toEqual({
+      changed: ['own-asset', 'shared'],
+      failed: ['missing', 'colleagues'],
+    });
   });
 });
 

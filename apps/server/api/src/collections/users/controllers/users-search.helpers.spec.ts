@@ -168,6 +168,12 @@ describe('buildUserStandingWhere', () => {
     expect(buildUserStandingWhere(undefined, now)).toEqual({});
   });
 
+  it('lists every deletion request, whatever the standing', () => {
+    expect(buildUserStandingWhere('deletionRequested', now)).toEqual({
+      deletionRequestedAt: { not: null },
+    });
+  });
+
   it.each(rows)(
     'puts %s in exactly one standing list',
     (_label, row, expected) => {

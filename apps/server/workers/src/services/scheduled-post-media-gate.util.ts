@@ -66,6 +66,11 @@ export function toPlannedThreadChildren(
   }));
 }
 
+/** The replies and comments loaded with a post, delayed ones included. */
+export function readThreadChildren(post: PostEntity): PostDocument[] {
+  return (post.children || []) as unknown as PostDocument[];
+}
+
 /**
  * The follow-ups that go out with the parent, in the same provider operation.
  * Immediacy is decided by the configured delays alone, so planning against the
@@ -73,7 +78,7 @@ export function toPlannedThreadChildren(
  * parent's publish time is known.
  */
 function readImmediateThreadChildren(post: PostEntity): PostDocument[] {
-  const children = (post.children || []) as unknown as PostDocument[];
+  const children = readThreadChildren(post);
   if (children.length === 0) {
     return [];
   }

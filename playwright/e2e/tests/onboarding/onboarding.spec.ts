@@ -80,7 +80,7 @@ test.describe('Output-first onboarding', () => {
     expect(draftRequests).toHaveLength(0);
   });
 
-  test('finishes from the channels onto the reviewed drafts', async ({
+  test('finishes from the publish step onto the reviewed drafts', async ({
     onboardingPage: page,
   }) => {
     await setupOnboardingFirstDraftsMocks(page);
@@ -89,6 +89,18 @@ test.describe('Output-first onboarding', () => {
     await expect(page.getByText('Round 1 twitter draft')).toBeVisible();
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await expect(page.getByTestId('connect-row-twitter')).toBeVisible();
+    await page.getByRole('button', { name: 'Skip', exact: true }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Your first posts are ready' }),
+    ).toBeVisible();
+    for (const platform of ['twitter', 'instagram', 'linkedin']) {
+      const card = page.getByTestId(`onboarding-publish-${platform}`);
+      await expect(card).toContainText(`Round 1 ${platform} draft`);
+      await expect(card).toContainText('Not connected');
+      await expect(
+        card.getByRole('button', { name: /^Connect / }),
+      ).toBeVisible();
+    }
     await page.getByRole('button', { name: 'Finish', exact: true }).click();
     await expect(page).toHaveURL(
       /\/test-org\/brand-1\/publishing\/posts\?status=draft$/,

@@ -966,7 +966,7 @@ describe.skipIf(!connectionString)('characters shared with a brand', () => {
             },
           } as never);
           const params = (ids: string[]) => ({
-            editor: { brandId: brandB, userId: actors[caller].userId },
+            editor: editor(),
             ids,
             organizationId: org,
           });

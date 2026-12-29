@@ -210,6 +210,7 @@
     "videoNeeded": "{platforms} needs a video before it can be published or scheduled.",
     "mediaRequired": "Attach media before publishing or scheduling this post.",
     "videoRequired": "Attach a video before publishing or scheduling this post.",
+    "youtubeImagesOff": "YouTube image posts are off until Google opens them to Genfeed. Attach a video instead.",
     "editorsHeading": "Or write in its own editor",
     "article": "Article",
     "articleHint": "Long-form · blog or copy",
@@ -2129,5 +2130,15 @@
     "voices": "{count, plural, one {voice} other {voices}}",
     "winners": "{count, plural, one {winner} other {winners}}",
     "workflows": "{count, plural, one {workflow} other {workflows}}"
+  },
+  "mediaAccess": {
+    "failed": "Could not change who can see this. Try again.",
+    "label": "Who can see this",
+    "options": {
+      "BRAND": "Everyone on this brand",
+      "ORGANIZATION": "Everyone in the organization",
+      "PUBLIC": "Anyone",
+      "USER": "Only me"
+    }
   }
 }
