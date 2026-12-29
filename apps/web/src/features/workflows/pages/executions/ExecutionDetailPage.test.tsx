@@ -259,7 +259,9 @@ describe('ExecutionDetailPage', () => {
     ).toBeInTheDocument();
 
     resolveExecution(completedRun);
-    expect(await screen.findByText('Daily digest')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Daily digest' }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('status', { name: 'Loading run' })).toBeNull();
     expect(linksToRuns()).toEqual([]);
   });
@@ -558,7 +560,7 @@ describe('ExecutionDetailPage', () => {
       .spyOn(HTMLAnchorElement.prototype, 'click')
       .mockImplementation(() => {});
     renderRun();
-    await screen.findByText('Daily digest');
+    await screen.findByRole('heading', { name: 'Daily digest' });
 
     await userEvent.click(screen.getByRole('button', { name: /more/i }));
     await userEvent.click(
@@ -574,13 +576,17 @@ describe('ExecutionDetailPage', () => {
   it('paints a run it already loaded straight away when you come back', async () => {
     const client = createTestQueryClient();
     const firstVisit = renderRun('exec-1', client);
-    expect(await screen.findByText('Daily digest')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Daily digest' }),
+    ).toBeInTheDocument();
     firstVisit.unmount();
 
     mocks.getExecution.mockReturnValue(new Promise(() => {}));
     renderRun('exec-1', client);
 
-    expect(screen.getByText('Daily digest')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Daily digest' }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('status', { name: 'Loading run' })).toBeNull();
   });
 
