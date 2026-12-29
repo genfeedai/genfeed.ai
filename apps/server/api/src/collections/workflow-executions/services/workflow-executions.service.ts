@@ -88,6 +88,7 @@ import {
 import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-result';
 import { formatAgentError } from '@genfeedai/agent/server';
 import {
+  type AgentFailureReason,
   WorkflowExecutionStatus as SharedWorkflowExecutionStatus,
   WORKFLOW_EXECUTION_STATE_MACHINE,
 } from '@genfeedai/contracts';
@@ -733,10 +734,12 @@ export class WorkflowExecutionsService extends BaseService<
     return syncRunStrategySpend(this.prisma, this.logger, organizationId, run);
   }
 
+  /** `reason` is kept on the run, so its page can say why it stopped. */
   @HandleErrors('cancel execution', 'workflow-executions')
   async cancelExecution(
     executionId: string,
     organizationId: string,
+    reason?: AgentFailureReason,
   ): Promise<WorkflowExecutionDocument | null> {
     const existing = await this.prisma.workflowExecution.findFirst({
       where: scopedWhere(organizationId, { id: executionId }),
@@ -745,6 +748,7 @@ export class WorkflowExecutionsService extends BaseService<
     const transition = await cancelLiveExecution(this.prisma, this.credits, {
       organizationId,
       executionId,
+      reason,
       retentionPolicy: existing.retentionPolicy,
     });
     if (!transition) {
