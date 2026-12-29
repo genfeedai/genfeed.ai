@@ -137,7 +137,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/services/media-urls/media-variant-recovery.service.spec.ts',
   'apps/server/api/src/services/notifications/workflow-notifications/workflow-notification-delivery.service.spec.ts',
   'apps/server/api/src/services/research-access/research-collection-runner.service.spec.ts',
-  'apps/server/api/src/services/system-events/system-events.service.spec.ts',
   'apps/server/api/src/services/turbo-run/turbo-run-autonomous-review.spec.ts',
   'apps/server/api/src/services/turbo-run/turbo-run-creation.service.spec.ts',
   'apps/server/api/src/services/turbo-run/turbo-run-review.service.spec.ts',
