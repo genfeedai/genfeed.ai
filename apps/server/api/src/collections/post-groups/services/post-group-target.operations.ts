@@ -24,6 +24,7 @@ import type { PostGroupPersistenceService } from '@api/collections/post-groups/s
 import type { PostGroupReadinessService } from '@api/collections/post-groups/services/post-group-readiness.service';
 import {
   assertFailedRescheduleSafe,
+  assertMaySchedule,
   assertTargetAttachmentsEditable,
   isFailedReschedule,
 } from '@api/collections/post-groups/services/post-group-schedule-lock.util';
@@ -351,11 +352,13 @@ export const rescheduleFailedTarget = traced(
     userId: string,
     input: { scheduledDate: string; timezone?: string },
   ): Promise<void> => {
+    const { organizationId } = group;
+    await assertMaySchedule(tx, { organizationId, userId }, target);
     await transitionScheduledTarget(
       tx,
       {
         groupId: group.id,
-        organizationId: group.organizationId,
+        organizationId,
         scheduledDate: dependencies.contractService.parseFutureScheduleDate(
           input.scheduledDate,
         ),
@@ -391,6 +394,7 @@ async function scheduleTargetInTransaction(
   );
 
   assertRecoverySchedule(target, params.recoveryFrom);
+  await assertMaySchedule(tx, params, target);
   await transitionScheduledTarget(
     tx,
     params,
@@ -649,6 +653,8 @@ async function updateTargetInTransaction(
   );
   assertPlatformAvailable(existing.platform);
   assertTargetAttachmentsEditable(existing, input, GROUP_ACTION_STATES);
+  if (startsSchedule(input, existing.targetExecutionState))
+    await assertMaySchedule(tx, params, existing);
   const alignedInput = withPublishTime(
     existing,
     completeManualPostUpdate(

@@ -16,6 +16,7 @@ import {
   type IReviewInboxDecisionResult,
   parseReviewInboxItemId,
   readScheduledReleaseBatch,
+  SCHEDULED_RELEASE_TOOL_NAME,
 } from '@genfeedai/contracts/interfaces';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import { Traced } from '@libs/tracing/traced';
@@ -26,6 +27,21 @@ import {
   Injectable,
   Logger,
 } from '@nestjs/common';
+
+/** Creators answer the posts an agent asks to schedule; the rest is for admins. */
+function assertMayAnswerRequest(
+  access: ReviewInboxViewerAccess,
+  toolName: string,
+): void {
+  const canAnswer =
+    access.canResolveMcpApprovals ||
+    (access.canApprovePosts && toolName === SCHEDULED_RELEASE_TOOL_NAME);
+  if (!canAnswer) {
+    throw new ForbiddenException(
+      'Your role cannot answer this request. Ask an owner or admin, or also a creator when it schedules posts.',
+    );
+  }
+}
 
 /**
  * Resolves a review inbox item through the service that owns its gate. Each
@@ -113,17 +129,13 @@ export class ReviewInboxDecisionService {
     }
 
     if (parsed.kind === 'mcp_approval') {
-      if (!access.canResolveMcpApprovals) {
-        throw new ForbiddenException(
-          'Only organization owners and admins can resolve MCP approvals',
-        );
-      }
       // Past its expiry an approval is closed, not decided (#10134).
       await expireStaleMcpApprovals(this.prisma.mcpApproval, organizationId);
       const pending = await this.mcpApprovals.findOwned(
         parsed.approvalId,
         organizationId,
       );
+      assertMayAnswerRequest(access, pending.toolName);
       const isBatch =
         readScheduledReleaseBatch(pending.toolName, pending.arguments) !== null;
       // A batch is read in full before it is approved: the reviewer's own

@@ -1,3 +1,4 @@
+import { useCanApprovePosts } from '@genfeedai/contexts/user/use-can-approve-posts/use-can-approve-posts';
 import { createPublishingBatchRoute } from '@genfeedai/contracts/constants';
 import { parseReviewInboxItemId } from '@genfeedai/contracts/interfaces';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
@@ -19,7 +20,12 @@ import {
 /** One piece in full, with its decision always in reach under it. */
 export default function ReviewFocus({ piece, queue }: ReviewFocusProps) {
   const translate = useTranslations('pages.publishing.review');
+  const translateApproval = useTranslations('common.postApproval');
   const { href } = useOrgUrl();
+  const canApprove = useCanApprovePosts();
+  const approveBlockedReason = canApprove
+    ? undefined
+    : translateApproval('approverOnly');
   const { approvals, held, isActioning, pieces } = queue;
   const post = useReviewDraftPost(
     piece.kind === 'draft' ? piece.item.postId : undefined,
@@ -91,6 +97,7 @@ export default function ReviewFocus({ piece, queue }: ReviewFocusProps) {
       />
       <ReviewDecisionBar
         {...navigation}
+        approveBlockedReason={approveBlockedReason}
         canDecide={isReadyToReview(item)}
         hasFeedback
         isBusy={isBusy || isRewriting}

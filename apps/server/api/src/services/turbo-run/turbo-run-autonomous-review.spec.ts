@@ -1,3 +1,4 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
 import {
   BRAND,
   createTurboRunWorld,
@@ -7,6 +8,9 @@ import {
   type TurboRunWorld,
 } from '@api/services/turbo-run/turbo-run.world.testing';
 import {
+  ActionOrigin,
+  ApiKeyScope,
+  MemberRole,
   ReviewDecision,
   TargetExecutionState,
   TurboRunItemStatus,
@@ -305,6 +309,79 @@ describe('a decision made from a message', () => {
     await approve({ expected: SEEN });
 
     expect(post().targetExecutionState).toBe(TargetExecutionState.SCHEDULED);
+  });
+});
+
+describe('who may approve', () => {
+  const OTHER = 'user-other';
+  const approveAs = (role: MemberRole) => {
+    world.seed('role', { id: 'role-other', key: role });
+    world.seed('user', { handle: 'grace', id: OTHER });
+    world.seed('member', {
+      id: 'member-other',
+      isActive: true,
+      organizationId: ORG,
+      roleId: 'role-other',
+      userId: OTHER,
+    });
+    return world.review.approveItems('run-1', ['item-1'], ORG, OTHER);
+  };
+  const approveThroughKey = (scopes: ApiKeyScope[]) => {
+    world.seed('apiKey', {
+      id: 'key-1',
+      isRevoked: false,
+      organizationId: ORG,
+      scopes,
+      userId: MEMBER,
+    });
+    return runWithActionOrigin(
+      { actorUserId: MEMBER, apiKeyId: 'key-1', origin: ActionOrigin.API },
+      () => approve(),
+    );
+  };
+  const expectWaiting = () => {
+    expect(item().reviewDecision ?? ReviewDecision.UNSET).toBe(
+      ReviewDecision.UNSET,
+    );
+    expect(post().targetExecutionState).toBe(TargetExecutionState.DRAFT);
+    expect(grants()).toEqual([]);
+  };
+
+  it.each([MemberRole.OWNER, MemberRole.ADMIN, MemberRole.CREATOR])(
+    'lets a member with role %s approve, also their own post',
+    async (role) => {
+      post().userId = OTHER;
+
+      await approveAs(role);
+
+      expect(item().reviewDecision).toBe(ReviewDecision.APPROVED);
+      expect(grants()).toHaveLength(1);
+    },
+  );
+
+  it.each([MemberRole.USER, MemberRole.ANALYTICS, MemberRole.SUPPORT])(
+    'refuses a member with role %s and leaves the post waiting',
+    async (role) => {
+      await expect(approveAs(role)).rejects.toThrow(
+        'Your role cannot approve posts',
+      );
+
+      expectWaiting();
+    },
+  );
+
+  it('refuses an API key without the approve permission', async () => {
+    await expect(
+      approveThroughKey([ApiKeyScope.POSTS_PUBLISH]),
+    ).rejects.toThrow('this API key may not approve posts');
+
+    expectWaiting();
+  });
+
+  it('takes an API key that may approve', async () => {
+    await approveThroughKey([ApiKeyScope.POSTS_APPROVE]);
+
+    expect(item().reviewDecision).toBe(ReviewDecision.APPROVED);
   });
 });
 

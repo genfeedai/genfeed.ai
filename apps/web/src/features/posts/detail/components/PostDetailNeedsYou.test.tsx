@@ -74,8 +74,14 @@ vi.mock('next-intl', () => ({
         pendingReviewDescription: 'Awaiting review before it can publish.',
         qualityCheckDescription: 'Check this post before it goes out',
         title: 'Needs you',
+        approverOnly: 'Only an owner, admin or creator can approve posts.',
       })[key] ?? key
     ).replace(/\{(\w+)\}/g, (_match, name) => values?.[name] ?? ''),
+}));
+
+const viewer = vi.hoisted(() => ({ memberRole: 'creator' }));
+vi.mock('@genfeedai/contexts/user/user-context/user-context', () => ({
+  useOptionalUser: () => viewer,
 }));
 
 function buildPost(overrides: Partial<IPost> = {}): IPost {
@@ -91,6 +97,35 @@ function buildPost(overrides: Partial<IPost> = {}): IPost {
 }
 
 describe('PostDetailNeedsYou', () => {
+  it.each([
+    ['creator', true],
+    ['user', false],
+  ])(
+    'offers a %s to approve a paused post in review: %s',
+    (role, canApprove) => {
+      viewer.memberRole = role;
+      render(
+        <PostDetailNeedsYou
+          isPublished={false}
+          onApproveHeld={vi.fn()}
+          onReviewHref="/review"
+          post={buildPost({
+            reviewItemId: 'review-1',
+            targetExecutionState: TargetExecutionState.PAUSED,
+          })}
+        />,
+      );
+      viewer.memberRole = 'creator';
+
+      expect(
+        screen.queryAllByRole('button', { name: 'Approve and schedule' }),
+      ).toHaveLength(canApprove ? 1 : 0);
+      expect(
+        screen.queryAllByText(/Only an owner, admin or creator/),
+      ).toHaveLength(canApprove ? 0 : 1);
+    },
+  );
+
   it('explains a system pause and never retries it as a failed delivery', () => {
     render(
       <PostDetailNeedsYou
@@ -457,6 +492,28 @@ describe('PostDetailNeedsYou', () => {
         within(row).getByRole('button', { name: 'Approve and schedule' }),
       );
       expect(onApproveHeld).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows a plain member who may lift the hold instead of letting them', () => {
+      viewer.memberRole = 'user';
+      render(
+        <PostDetailNeedsYou
+          isPublished={false}
+          onApproveHeld={vi.fn()}
+          onReviewHref="/review"
+          post={heldPost()}
+        />,
+      );
+      viewer.memberRole = 'creator';
+
+      expect(
+        screen.getByText(
+          'Held for review before it can publish. Only an owner, admin or creator can approve posts.',
+        ),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Approve and schedule' }),
+      ).toBeDisabled();
     });
 
     it('offers reapproval immediately after an edit paused the schedule', () => {

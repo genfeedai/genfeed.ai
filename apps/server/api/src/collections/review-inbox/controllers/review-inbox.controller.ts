@@ -159,9 +159,9 @@ export class ReviewInboxController {
       Object.assign(req, { user }),
       scope,
     );
-    if (!access.canResolveMcpApprovals) {
+    if (!access.canApprovePosts) {
       throw new ForbiddenException(
-        'Only organization owners and admins can review MCP approvals',
+        'Only owners, admins and creators can review posts to schedule',
       );
     }
     const review = await this.scheduledBatches.getReview(

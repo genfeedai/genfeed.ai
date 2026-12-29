@@ -129,6 +129,7 @@ export async function pinApprovedDrafts(input: {
       const approval = await input.publishApprovalsService.createForCurrentPost(
         {
           actorUserId: input.createdByUserId,
+          isReviewDecision: true,
           mode: 'scheduled',
           organizationId: input.orgId,
           postId,

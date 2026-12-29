@@ -1829,6 +1829,9 @@
     "generate": "Generate draft",
     "error": "Unable to generate newsletter"
   },
+  "postApproval": {
+    "approverOnly": "Only an owner, admin or creator can approve posts."
+  },
   "turboRewrite": {
     "action": "Rewrite selected",
     "progress": "Rewriting…",

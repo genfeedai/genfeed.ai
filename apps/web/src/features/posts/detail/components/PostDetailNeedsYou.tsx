@@ -1,5 +1,6 @@
 'use client';
 
+import { useIsApproverMissing } from '@genfeedai/contexts/user/use-can-approve-posts/use-can-approve-posts';
 import {
   ButtonSize,
   ButtonVariant,
@@ -96,6 +97,8 @@ export default function PostDetailNeedsYou({
   className,
 }: PostDetailNeedsYouProps) {
   const translate = useTranslations('pages.posts.detail.needsYou');
+  const translateApproval = useTranslations('common.postApproval');
+  const isApproverMissing = useIsApproverMissing(post);
   const scheduledAt = post.scheduledDate
     ? new Date(post.scheduledDate).getTime()
     : Number.NaN;
@@ -187,19 +190,23 @@ export default function PostDetailNeedsYou({
     const isApprovedHere =
       post.targetExecutionState === TargetExecutionState.PAUSED &&
       (Boolean(reapprovalReason) || heldRules.length > 0 || isAwaitingReview) &&
-      onApproveHeld !== undefined;
+      onApproveHeld !== undefined &&
+      !(isApproverMissing && heldRules.length === 0);
     if (isApprovedHere) {
       results.push({
         action: { label: translate('heldAction'), onClick: onApproveHeld },
         detail: heldRules.join(' '),
         id: 'held',
-        message:
+        isActionDisabled: isApproverMissing,
+        message: [
           reapprovalReason ??
-          translate(
-            heldRules.length > 0
-              ? 'heldDescription'
-              : 'pendingReviewDescription',
-          ),
+            translate(
+              heldRules.length > 0
+                ? 'heldDescription'
+                : 'pendingReviewDescription',
+            ),
+          ...(isApproverMissing ? [translateApproval('approverOnly')] : []),
+        ].join(' '),
       });
     }
 
@@ -233,7 +240,12 @@ export default function PostDetailNeedsYou({
       results.push({
         action: { href: onReviewHref, label: translate('pendingReviewAction') },
         id: 'pending-review',
-        message: translate('pendingReviewDescription'),
+        message: isApproverMissing
+          ? [
+              translate('pendingReviewDescription'),
+              translateApproval('approverOnly'),
+            ].join(' ')
+          : translate('pendingReviewDescription'),
       });
     }
 
@@ -262,6 +274,7 @@ export default function PostDetailNeedsYou({
 
     return results;
   }, [
+    isApproverMissing,
     failedTargets,
     isRefused,
     showRecovery,
@@ -277,6 +290,7 @@ export default function PostDetailNeedsYou({
     post,
     retryingTargetId,
     translate,
+    translateApproval,
   ]);
 
   const failures = items.filter((item) => item.isFailure);
@@ -345,7 +359,7 @@ export default function PostDetailNeedsYou({
               data-testid={`post-needs-you-row-${item.id}`}
               description={item.detail}
               key={item.id}
-              title={item.message}
+              title={<span className="whitespace-normal">{item.message}</span>}
               trailing={renderAction(item)}
             />
           ))}

@@ -11,12 +11,19 @@ import {
 } from '@api/collections/posts/services/post-ingredient-links.util';
 import { assertPublishingPaymentAdmission } from '@api/collections/posts/services/post-publishing-payment-admission.util';
 import { bindScheduledPublishApprovals } from '@api/collections/posts/services/post-schedule-approval.util';
-import { scheduleRefusalError } from '@api/collections/posts/services/post-schedule-refusal.util';
+import {
+  type ScheduleRefusal,
+  scheduleRefusalError,
+} from '@api/collections/posts/services/post-schedule-refusal.util';
 import { assertStrategyCadenceAdmission } from '@api/collections/posts/services/post-strategy-cadence-admission.util';
 import type { ScheduledPostWorkflowQueueService } from '@api/collections/posts/services/scheduled-post-workflow-queue.service';
 import type { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
 import { EntityIdUtil } from '@api/helpers/utils/entity-id/entity-id.util';
 import { PostLifecycleService, scopedWhere } from '@api/index';
+import {
+  assertMayCloseOpenReview,
+  PostApproverRequiredException,
+} from '@api/publish-approvals/publish-approval-permission';
 import type { CacheService } from '@api/services/cache/cache.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { TimezoneUtil } from '@api/shared/utils/timezone/timezone.util';
@@ -75,7 +82,13 @@ type ExistingPost = {
   category: string;
   id: string;
   parentId: string | null;
+  policyViolations: Prisma.JsonValue;
   publishApprovalId: string | null;
+  reviewDecision: string | null;
+  reviewItemId: string | null;
+  reviewTurboRunId: string | null;
+  targetExecutionState: string;
+  userId: string;
   targetSettings: Prisma.JsonValue;
   visibility: string | null;
 };
@@ -235,6 +248,47 @@ function planBatchWrites(
 }
 
 /**
+ * The posts this person may not schedule, because that would approve them. It
+ * is asked before the posts move: a scheduled post no longer shows that a rule
+ * held it.
+ */
+async function findApproverRefusals(
+  context: Pick<PostBatchScheduleContext, 'actorUserId' | 'prisma'>,
+  organizationId: string,
+  posts: readonly ExistingPost[],
+): Promise<ScheduleRefusal[]> {
+  const roots = posts.filter((post) => !post.parentId);
+  const settled = await Promise.allSettled(
+    roots.map((post) =>
+      assertMayCloseOpenReview(context.prisma, {
+        actorUserId: context.actorUserId ?? post.userId,
+        organizationId,
+        posts: [post],
+      }),
+    ),
+  );
+  return settled.flatMap((result, index) => {
+    if (result.status === 'fulfilled') return [];
+    if (!(result.reason instanceof PostApproverRequiredException))
+      throw result.reason;
+    return [{ error: result.reason, targetId: roots[index].id }];
+  });
+}
+
+/** Adds what earlier steps refused to the list this refusal already carries. */
+function withEarlierRefusals(
+  error: unknown,
+  earlier: PostBatchScheduleResult['refusedTargets'],
+): unknown {
+  if (!(error instanceof Error)) return error;
+  const own =
+    'refusedTargets' in error && Array.isArray(error.refusedTargets)
+      ? error.refusedTargets
+      : [];
+  return Object.assign(error, { refusedTargets: [...earlier, ...own] });
+}
+
+/**
  * Schedule a batch of posts in a fixed number of round-trips.
  *
  * `patch` costs 2–4 sequential queries per post (approval context, mutability
@@ -268,16 +322,31 @@ export async function batchSchedulePosts(
       category: true,
       id: true,
       parentId: true,
+      policyViolations: true,
       publishApprovalId: true,
+      reviewDecision: true,
+      reviewItemId: true,
+      reviewTurboRunId: true,
+      targetExecutionState: true,
+      userId: true,
       targetSettings: true,
       visibility: true,
     },
     where: scopedWhere(organizationId, { id: { in: requestedIds } }),
   });
-  const existingById = new Map<string, ExistingPost>(
-    existingPosts.map((post: ExistingPost) => [post.id, post]),
+  const foundIds = new Set(existingPosts.map((post) => post.id));
+  const missingPostIds = requestedIds.filter((id) => !foundIds.has(id));
+  const approverRefusals = await findApproverRefusals(
+    context,
+    organizationId,
+    existingPosts,
   );
-  const missingPostIds = requestedIds.filter((id) => !existingById.has(id));
+  const refusedIds = new Set(approverRefusals.map(({ targetId }) => targetId));
+  const existingById = new Map<string, ExistingPost>(
+    existingPosts
+      .filter((post) => !refusedIds.has(post.id))
+      .map((post) => [post.id, post]),
+  );
   if (existingPosts.length > 0) {
     // Scheduling is a publish intent: an organization that never paid is
     // refused before anything is written.
@@ -331,6 +400,7 @@ export async function batchSchedulePosts(
         const updateIndexes: number[] = [];
         const results: unknown[] = [];
         for (const item of items) {
+          if (!existingById.has(String(item.postId))) continue;
           const current = await tx.post.findFirst({
             where: scopedWhere(organizationId, { id: String(item.postId) }),
           });
@@ -372,8 +442,23 @@ export async function batchSchedulePosts(
       );
   const { refusedTargets, updateIndexes, results } = planned;
 
-  if (results.length === 0)
+  const allRefusals = [
+    ...approverRefusals.map(({ targetId, error }) => ({
+      reason: scheduleRefusalError(error).message,
+      targetId,
+    })),
+    ...refusedTargets,
+  ];
+  // The posts this person may not approve were left as they were; say so.
+  const reportApproverRefusals = () => {
+    if (approverRefusals.length > 0)
+      throw withEarlierRefusals(approverRefusals[0].error, allRefusals);
+  };
+
+  if (results.length === 0) {
+    reportApproverRefusals();
     return { refusedTargets, missingPostIds, posts: [] };
+  }
 
   const invalidateCache = async () =>
     context.cacheService?.invalidateByTags([...context.cacheTags]);
@@ -396,7 +481,7 @@ export async function batchSchedulePosts(
   } catch (error: unknown) {
     // Refused posts were paused after the first invalidation.
     await invalidateCache();
-    throw error;
+    throw withEarlierRefusals(error, allRefusals);
   }
   context.logger.log('Batch scheduled posts', {
     invalid: refusedTargets.length,
@@ -405,6 +490,7 @@ export async function batchSchedulePosts(
     requested: requestedIds.length,
     updated: updateIndexes.length,
   });
+  reportApproverRefusals();
   return { refusedTargets, missingPostIds, posts };
 }
 

@@ -1,6 +1,7 @@
 import { useAgentApiService } from '@genfeedai/agent/components/AgentApiServiceContext';
 import type { TurboRunDraftDecisionProps } from '@genfeedai/agent/models/turbo-run-decision.model';
 import type { TurboRunItemDecision } from '@genfeedai/agent/services/agent-api.types';
+import { useCanApprovePosts } from '@genfeedai/contexts/user/use-can-approve-posts/use-can-approve-posts';
 import {
   ButtonSize,
   ButtonVariant,
@@ -33,6 +34,8 @@ export function TurboRunDraftDecision({
   turboRunId,
 }: TurboRunDraftDecisionProps): ReactElement {
   const translate = useTranslations('agent.turboRunResultCard');
+  const translateApproval = useTranslations('common.postApproval');
+  const canApprove = useCanApprovePosts();
   const apiService = useAgentApiService();
   const [step, setStep] = useState<'decide' | 'why' | 'note'>('decide');
   const [note, setNote] = useState('');
@@ -102,7 +105,7 @@ export function TurboRunDraftDecision({
                   platform: platformLabel,
                 })}
                 icon={<Check className="size-3.5" />}
-                isDisabled={isSending}
+                isDisabled={isSending || !canApprove}
                 isLoading={isSending}
                 label={translate('approve')}
                 onClick={() => void decide({ action: 'approve' })}
@@ -123,6 +126,11 @@ export function TurboRunDraftDecision({
           ) : null}
           {children}
         </div>
+      ) : null}
+      {step === 'decide' && canDecide && !canApprove ? (
+        <InlineMessage size="xs" tone="muted">
+          {translateApproval('approverOnly')}
+        </InlineMessage>
       ) : null}
 
       {step === 'why' ? (

@@ -12,6 +12,7 @@ import type { CacheService } from '@api/services/cache/cache.service';
 import { expectCloudGuardPasses } from '@api/shared/testing/cloud-guard-assertions';
 import { paidOrganization } from '@api/shared/testing/paid-organization.fixture';
 import {
+  ActionOrigin,
   CredentialPlatform,
   PostCategory,
   PostFormat,
@@ -131,6 +132,7 @@ describe('PostsService batchSchedule', () => {
         typeof writes === 'function'
           ? writes({
               ...learningDelegates,
+              member: { findFirst: vi.fn().mockResolvedValue(null) },
               post,
               credential,
               ingredient,
@@ -1322,8 +1324,14 @@ describe('PostsService batchSchedule', () => {
         category: true,
         id: true,
         parentId: true,
+        policyViolations: true,
         publishApprovalId: true,
+        reviewDecision: true,
+        reviewItemId: true,
+        reviewTurboRunId: true,
+        targetExecutionState: true,
         targetSettings: true,
+        userId: true,
         visibility: true,
       },
       where: {
@@ -1589,6 +1597,44 @@ describe('PostsService batchSchedule', () => {
       transaction: expect.anything(),
     });
     expect(postPublishQueueService.enqueue).not.toHaveBeenCalled();
+  });
+
+  it('refuses a plain member to schedule a held post by saving it', async () => {
+    const { post, publishApprovalsService, service } = makeService();
+    const organization = vi
+      .spyOn(paidOrganization, 'findFirst')
+      .mockResolvedValue(null as never);
+    post.findFirst.mockResolvedValue({
+      brandId: null,
+      category: PostCategory.TEXT,
+      credentialId: 'credential-1',
+      description: 'Held copy',
+      id: 'post-1',
+      ingredientLinks: [],
+      organizationId: 'org-1',
+      parentId: null,
+      platform: CredentialPlatform.TWITTER,
+      policyViolations: [{ detail: 'Reviewed.', rule: 'always_reviewed' }],
+      publishApprovalId: 'approval-before',
+      targetExecutionState: TargetExecutionState.PAUSED,
+      userId: 'author-1',
+    });
+
+    await expect(
+      runWithActionOrigin({ origin: ActionOrigin.UI }, () =>
+        service.patch(
+          'post-1',
+          { targetExecutionState: TargetExecutionState.SCHEDULED },
+          [],
+          undefined,
+          'plain-member',
+        ),
+      ),
+    ).rejects.toThrow('Your role cannot approve posts');
+
+    expect(post.update).not.toHaveBeenCalled();
+    expect(publishApprovalsService.createForCurrentPost).not.toHaveBeenCalled();
+    organization.mockRestore();
   });
 
   it('binds an explicit reschedule to the editor, not its author', async () => {

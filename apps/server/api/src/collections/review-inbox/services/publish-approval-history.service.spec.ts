@@ -11,6 +11,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 const ACCESS = {
   brandIds: undefined,
+  canApprovePosts: true,
   canResolveMcpApprovals: true,
   canResolveWorkflowGates: true,
 };

@@ -1,9 +1,11 @@
 import type { SchedulerPostGroup } from '@api/collections/post-groups/services/post-group.types';
 import { PostGroupContractService } from '@api/collections/post-groups/services/post-group-contract.service';
+import { OpenApprovalConflictException } from '@api/collections/post-groups/services/post-group-schedule-lock.util';
 import { PostGroupsService } from '@api/collections/post-groups/services/post-groups.service';
 import { scopedWhere } from '@api/index';
+import { PostApproverRequiredException } from '@api/publish-approvals/publish-approval-permission';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { ReleaseStatus } from '@genfeedai/contracts';
+import { ReleaseStatus, TargetExecutionState } from '@genfeedai/contracts';
 import {
   previewRecurrenceOccurrences,
   type RecurrencePreviewInput,
@@ -34,6 +36,37 @@ type StoredSeriesRow = Pick<
 >;
 
 type SeriesRow = StoredSeriesRow & { status: ReleaseStatus };
+
+const nameDates = (rows: readonly SeriesRow[]): string =>
+  rows
+    .map(({ scheduledAt, timezone }) =>
+      scheduledAt
+        ? new Intl.DateTimeFormat('en-US', {
+            day: 'numeric',
+            month: 'long',
+            timeZone: timezone,
+            year: 'numeric',
+          }).format(scheduledAt)
+        : 'no date',
+    )
+    .join('; ');
+
+/** Which dates of a series went back on schedule and which stayed paused. */
+function describeStoppedResume(
+  stopped: SeriesRow,
+  resumed: readonly SeriesRow[],
+  stillPaused: readonly SeriesRow[],
+  nextStep: string,
+): string {
+  return [
+    `The post for ${nameDates([stopped])} is waiting for approval.`,
+    resumed.length > 0
+      ? `Resumed: ${nameDates(resumed)}.`
+      : 'Nothing was resumed.',
+    `Still paused: ${nameDates(stillPaused)}.`,
+    nextStep,
+  ].join(' ');
+}
 
 @Traced()
 @Injectable()
@@ -82,9 +115,37 @@ export class PostGroupRecurrenceService {
     await this.updateRecurrenceState(organizationId, series.rows, {
       isPaused: false,
     });
-    for (const row of future) {
-      if (row.status === ReleaseStatus.PAUSED) {
-        await this.postGroupsService.resume(organizationId, userId, row.id);
+    const paused = future.filter((row) => row.status === ReleaseStatus.PAUSED);
+    const resumed: typeof paused = [];
+    for (const row of paused) {
+      try {
+        const release = await this.postGroupsService.resume(
+          organizationId,
+          userId,
+          row.id,
+        );
+        // A channel can refuse its post, which stays paused without an error.
+        const isPartlyPaused = release.targets?.some(
+          ({ executionState }) =>
+            executionState === TargetExecutionState.PAUSED,
+        );
+        if (!isPartlyPaused) resumed.push(row);
+      } catch (error: unknown) {
+        const nextStep =
+          error instanceof OpenApprovalConflictException
+            ? 'Open that post and approve it, then resume again.'
+            : error instanceof PostApproverRequiredException
+              ? error.message
+              : null;
+        if (!nextStep) throw error;
+        throw new ConflictException(
+          describeStoppedResume(
+            row,
+            resumed,
+            paused.filter((candidate) => !resumed.includes(candidate)),
+            nextStep,
+          ),
+        );
       }
     }
 

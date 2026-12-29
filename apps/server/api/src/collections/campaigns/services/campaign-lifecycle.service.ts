@@ -9,6 +9,7 @@ import { ScheduledPostWorkflowQueueService } from '@api/collections/posts/servic
 import { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { PostLifecycleService, scopedWhere } from '@api/index';
+import { assertMayCloseOpenReview } from '@api/publish-approvals/publish-approval-permission';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   ContentCampaignItemOutcomeStatus,
@@ -247,6 +248,12 @@ export class CampaignLifecycleService {
       });
     }
 
+    // Asked before the post moves: a scheduled one no longer shows its hold.
+    await assertMayCloseOpenReview(this.prisma, {
+      actorUserId: userId,
+      organizationId: campaign.organizationId,
+      posts: [post],
+    });
     const transitioned = await this.postLifecycleService.transition({
       actorId: userId,
       organizationId: campaign.organizationId,

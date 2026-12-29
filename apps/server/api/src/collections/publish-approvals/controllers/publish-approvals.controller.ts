@@ -8,8 +8,7 @@ import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decora
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
-import { PUBLISH_APPROVER_ROLES } from '@api/publish-approvals/publish-approver-roles';
-import { ApiKeyScope } from '@genfeedai/contracts';
+import { ApiKeyScope, PUBLISH_APPROVER_ROLES } from '@genfeedai/contracts';
 import { PublishApprovalSerializer } from '@genfeedai/serializers';
 import { Body, Controller, Post, Req, UseGuards } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
@@ -34,9 +33,8 @@ export class PublishApprovalsController {
   ) {
     const organization = user.organizationId;
     const actorUserId = user.userId ?? user.id;
-    await this.approvalsService.assertApproverIsNotAuthor({
+    await this.approvalsService.assertMayApprovePosts({
       actorUserId,
-      body,
       organizationId: organization,
     });
     const approval = await this.approvalsService.createForPost({

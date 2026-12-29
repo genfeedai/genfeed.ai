@@ -12,7 +12,6 @@ import {
   readProvenanceConfirmed,
   readProvenanceOrigin,
 } from '@api/publish-approvals/publish-approval-action-origin';
-import { assertApproverIsNotAuthor } from '@api/publish-approvals/publish-approval-author-check';
 import {
   assertActorPublishesBrand,
   assertApproverStillAuthorized,
@@ -42,6 +41,10 @@ import {
   withMediaWarnings,
 } from '@api/publish-approvals/publish-approval-media-gate';
 import { prepareApprovalMedia } from '@api/publish-approvals/publish-approval-media-preparer';
+import {
+  assertMayApprovePosts,
+  assertMayCloseOpenReview,
+} from '@api/publish-approvals/publish-approval-permission';
 import {
   ACTIVE_APPROVAL_STATUSES,
   renewApproval,
@@ -116,13 +119,12 @@ export class PublishApprovalsService {
     private readonly mediaPreparer?: IPublishApprovalMediaPreparer,
   ) {}
 
-  /** Refuses the post's author approving it when someone else could (#8602). */
-  assertApproverIsNotAuthor(params: {
+  /** Refuses an actor who may not approve posts. */
+  assertMayApprovePosts(params: {
     actorUserId: string;
-    body: unknown;
     organizationId: string;
   }): Promise<void> {
-    return assertApproverIsNotAuthor(this.prisma, this.contractCodec, params);
+    return assertMayApprovePosts(this.prisma, params);
   }
 
   toPublicInterface(row: unknown): IPublishApproval {
@@ -167,6 +169,13 @@ export class PublishApprovalsService {
       params.postId,
       params.transaction,
     );
+    if (!params.isReviewDecision) {
+      await assertMayCloseOpenReview(params.transaction ?? this.prisma, {
+        actorUserId: params.actorUserId,
+        organizationId: params.organizationId,
+        posts: [post],
+      });
+    }
     const scheduleIntent: IPublishScheduleIntent =
       params.mode === 'scheduled'
         ? {

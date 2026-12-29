@@ -1,4 +1,5 @@
 import { useConfirmModal } from '@genfeedai/contexts/providers/global-modals/global-modals.hooks';
+import { useCanApprovePosts } from '@genfeedai/contexts/user/use-can-approve-posts/use-can-approve-posts';
 import {
   ButtonSize,
   ButtonVariant,
@@ -6,6 +7,7 @@ import {
   TargetExecutionState,
 } from '@genfeedai/contracts';
 import type { IPost } from '@genfeedai/contracts/interfaces';
+import { takesPostApprover } from '@helpers/content/post-review.helper';
 import { getPublishingPostHref } from '@helpers/content/posts.helper';
 import { publishRecovery } from '@helpers/publisher/publish-recovery.helper';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
@@ -55,6 +57,7 @@ export function usePublishingItemActions({
   setPendingAction,
 }: PublishingItemActionsOptions) {
   const translate = useTranslations('pages.posts.list.collection');
+  const canApprove = useCanApprovePosts();
   const { href } = useOrgUrl();
   const { openConfirm } = useConfirmModal();
   const confirmPostRemoval = useConfirmPostRemoval();
@@ -198,9 +201,12 @@ export function usePublishingItemActions({
       },
     });
   // TikTok asks how a video should be delivered before it goes out, so it is
-  // published from the post page.
+  // published from the post page. Publishing a post that waits for approval, or
+  // that a rule held, approves it, so that takes an approver.
   const canPublishNow = (item: PublishingContentLibraryItem) =>
     Boolean(item.release) &&
+    (canApprove ||
+      !(item.isAwaitingReview || getItemPosts(item).some(takesPostApprover))) &&
     (item.status === 'draft' || item.status === 'scheduled') &&
     !item.release?.targets?.some(
       (target) => target.platform === CredentialPlatform.TIKTOK,

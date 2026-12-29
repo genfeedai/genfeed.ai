@@ -19,6 +19,7 @@ const user: AuthenticatedUser = {
 
 const fullAccess = {
   brandIds: undefined,
+  canApprovePosts: true,
   canResolveMcpApprovals: true,
   canResolveWorkflowGates: true,
 };
@@ -101,6 +102,40 @@ describe('ReviewInboxDecisionService', () => {
       resolvedAt: '2026-10-03T00:00:00.000Z',
       status: 'rejected',
     });
+  });
+
+  const schedulingBatch = {
+    arguments: { releases: [{ targets: [] }, { targets: [] }] },
+    toolName: 'create_scheduled_release',
+  };
+  const approveBatch = (canApprovePosts: boolean) =>
+    service.decide(
+      user,
+      { ...fullAccess, canApprovePosts, canResolveMcpApprovals: false },
+      {
+        decision: 'approve',
+        excludedIndexes: [],
+        itemId: 'mcp_approval:apr-1',
+      },
+    );
+
+  it('lets a creator approve a batch an agent asks to schedule', async () => {
+    mcpApprovals.findOwned.mockResolvedValue(schedulingBatch);
+    scheduledBatches.approve.mockResolvedValue({ resolvedAt: new Date() });
+    scheduledBatches.schedule.mockResolvedValue({ created: [{}], errors: [] });
+
+    await expect(approveBatch(true)).resolves.toMatchObject({
+      scheduled: { created: 1, failed: 0 },
+      status: 'approved',
+    });
+  });
+
+  it('refuses a plain member to approve that batch', async () => {
+    mcpApprovals.findOwned.mockResolvedValue(schedulingBatch);
+
+    await expect(approveBatch(false)).rejects.toThrow(ForbiddenException);
+
+    expect(scheduledBatches.approve).not.toHaveBeenCalled();
   });
 
   it('forbids MCP approvals below admin', async () => {

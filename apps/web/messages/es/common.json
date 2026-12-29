@@ -2277,6 +2277,9 @@
     "generate": "Generar borrador",
     "error": "No se pudo generar el boletín"
   },
+  "postApproval": {
+    "approverOnly": "Solo un propietario, administrador o creador puede aprobar publicaciones."
+  },
   "turboRewrite": {
     "action": "Reescribir la selección",
     "progress": "Reescribiendo…",

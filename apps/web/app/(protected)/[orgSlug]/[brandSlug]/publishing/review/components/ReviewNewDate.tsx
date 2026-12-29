@@ -14,6 +14,7 @@ import { getNextSameTime } from './review-schedule.helpers';
 /** Asks when a late piece goes out instead, with a date already filled in. */
 export default function ReviewNewDate({
   buttonClassName,
+  isApproveBlocked,
   isDisabled,
   onApprove,
   onCancel,
@@ -24,7 +25,7 @@ export default function ReviewNewDate({
     getNextSameTime(plannedDate),
   );
   const [askedAt] = useState(() => Date.now());
-  const canApprove = !isDisabled && date !== null;
+  const canApprove = !isDisabled && !isApproveBlocked && date !== null;
   const approve = () => {
     // The second half of a double press is not an answer to this question.
     if (!canApprove || Date.now() - askedAt < DOUBLE_PRESS_MS) return;

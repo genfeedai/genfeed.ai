@@ -6,12 +6,14 @@ import {
 } from '@genfeedai/contracts';
 import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Check, Pencil, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ReviewBulkBarProps } from '@/props/publishing/review-queue.props';
 
 /** Decides the ticked cards together. "Select all" reaches past the page. */
 export default function ReviewBulkBar({
+  approveBlockedReason,
   canRewrite,
   isDisabled,
   isRewriteDisabled,
@@ -82,13 +84,18 @@ export default function ReviewBulkBar({
         />
         <Button
           icon={<Check className="size-3.5" />}
-          isDisabled={isDisabled}
+          isDisabled={isDisabled || Boolean(approveBlockedReason)}
           label={translate('approve')}
           onClick={onApprove}
           size={ButtonSize.SM}
           withWrapper={false}
         />
       </div>
+      {approveBlockedReason ? (
+        <InlineMessage className="w-full text-right" size="xs" tone="muted">
+          {approveBlockedReason}
+        </InlineMessage>
+      ) : null}
     </Card>
   );
 }

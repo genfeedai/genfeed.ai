@@ -38,7 +38,9 @@ describe('approvalFailureReason', () => {
 
     expect(reason).toContain('needs_review');
     expect(reason).toContain('branded_receipt_held');
-    expect(reason).toContain('A member must approve it in the app');
+    expect(reason).toContain(
+      'An owner, admin or creator must approve it in the app',
+    );
   });
 
   it('tells a check that could not run from a rule the post broke', () => {

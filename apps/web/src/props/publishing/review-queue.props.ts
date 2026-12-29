@@ -149,6 +149,8 @@ export interface ReviewRequestContentProps {
 }
 
 export interface ReviewDecisionBarProps {
+  /** Why the viewer cannot approve; the button is disabled and says so. */
+  approveBlockedReason?: string;
   /** Opens this page instead of approving in place, with the link's text. */
   approveLink?: { href: string; label: string };
   /** False once decided, or when only someone else may decide. */
@@ -180,6 +182,8 @@ export interface ReviewKeyHintProps {
 
 export interface ReviewNewDateProps {
   buttonClassName: string;
+  /** The viewer may not approve; leaving the step stays possible. */
+  isApproveBlocked: boolean;
   isDisabled: boolean;
   onApprove: (scheduledDate: string) => void;
   onCancel: () => void;
@@ -200,6 +204,8 @@ export interface ReviewCardProps {
 }
 
 export interface ReviewBulkBarProps {
+  /** Why the viewer cannot approve; the button is disabled and says so. */
+  approveBlockedReason?: string;
   canRewrite: boolean;
   isDisabled: boolean;
   isRewriteDisabled: boolean;

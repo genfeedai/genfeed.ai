@@ -30,6 +30,10 @@ vi.mock('@/features/posts/detail/components/PublishedPostPerformance', () => ({
   ),
 }));
 
+const viewer = vi.hoisted(() => ({ memberRole: 'creator' }));
+vi.mock('@genfeedai/contexts/user/user-context/user-context', () => ({
+  useOptionalUser: () => viewer,
+}));
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
   return { useLocale: () => 'en', useTranslations: translateFromCatalog };
@@ -783,6 +787,26 @@ describe('PostDetail publish', () => {
     await user.click(screen.getByRole('button', { name: 'Publish now' }));
     await vi.waitFor(() => expect(handlePublishNow.mock.calls).toHaveLength(2));
   });
+
+  it.each([
+    ['creator', true],
+    ['user', false],
+  ])(
+    'lets a %s publish a post that waits for approval: %s',
+    (role, canPublish) => {
+      viewer.memberRole = role;
+      const data = buildHookData();
+      mockUsePostDetail.mockReturnValue({
+        ...data,
+        post: { ...data.post, reviewItemId: 'review-1' },
+      });
+      render(<PostDetail postId="post-1" scope={PageScope.PUBLISHING} />);
+      viewer.memberRole = 'creator';
+
+      const button = screen.getByRole('button', { name: 'Publish now' });
+      expect(button.hasAttribute('disabled')).toBe(!canPublish);
+    },
+  );
 
   it('hands the publish-blocked state to the header', () => {
     mockUsePostDetail.mockReturnValue(

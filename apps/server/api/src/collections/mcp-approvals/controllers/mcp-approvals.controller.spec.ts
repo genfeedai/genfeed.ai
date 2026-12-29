@@ -4,10 +4,12 @@ import { McpApprovalsController } from '@api/collections/mcp-approvals/controlle
 import { McpApprovalPolicyService } from '@api/collections/mcp-approvals/services/mcp-approval-policy.service';
 import { McpApprovalsService } from '@api/collections/mcp-approvals/services/mcp-approvals.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import { ROLES_KEY } from '@api/helpers/decorators/roles/roles.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import {
   ActionOrigin,
   MCP_ACTION_ORIGIN_PROOF_HEADER,
+  MemberRole,
 } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
 import { ConfigService } from '@libs/config/config.service';
@@ -51,6 +53,7 @@ describe('McpApprovalsController', () => {
     findReadable: vi.fn(),
     findLinkScope: vi.fn(),
     findOne: vi.fn(),
+    findOwned: vi.fn(),
     findStatusForActor: vi.fn(),
     findPricingForActor: vi.fn(),
     resolve: vi.fn(),
@@ -332,6 +335,44 @@ describe('McpApprovalsController', () => {
   });
 
   describe('POST /:id/resolve', () => {
+    beforeEach(() => {
+      rolesGuard.assertRoles.mockResolvedValue(true);
+      mockServiceMethods.findOwned.mockResolvedValue(fakeApproval);
+    });
+
+    it.each([
+      ['create_scheduled_release', true],
+      ['generate', false],
+    ])('lets a creator resolve %s: %s', async (toolName, isAllowed) => {
+      rolesGuard.assertRoles.mockRejectedValue(new Error('Roles - Forbidden'));
+      const approval = { ...fakeApproval, toolName };
+      mockServiceMethods.findOwned.mockResolvedValue(approval);
+      mockServiceMethods.resolve.mockResolvedValue(approval);
+
+      const answer = controller.resolve(
+        mockUser as never,
+        {} as never,
+        'approval-1',
+        { decision: 'approve' },
+      );
+
+      if (isAllowed) {
+        await expect(answer).resolves.toMatchObject({ data: { toolName } });
+      } else {
+        await expect(answer).rejects.toThrow('Only an owner or admin');
+        expect(mockServiceMethods.resolve).not.toHaveBeenCalled();
+      }
+    });
+
+    it('keeps plain members off the route', () => {
+      expect(
+        Reflect.getMetadata(
+          ROLES_KEY,
+          McpApprovalsController.prototype.resolve,
+        ),
+      ).toEqual([MemberRole.OWNER, MemberRole.ADMIN, MemberRole.CREATOR]);
+    });
+
     it('calls service.resolve with correct args and returns response', async () => {
       const resolved = {
         ...fakeApproval,
@@ -340,10 +381,15 @@ describe('McpApprovalsController', () => {
       };
       mockServiceMethods.resolve.mockResolvedValue(resolved);
 
-      const result = await controller.resolve(mockUser as never, 'approval-1', {
-        decision: 'approve',
-        result: { ok: true },
-      });
+      const result = await controller.resolve(
+        mockUser as never,
+        {} as never,
+        'approval-1',
+        {
+          decision: 'approve',
+          result: { ok: true },
+        },
+      );
 
       expect(mockServiceMethods.resolve).toHaveBeenCalledWith(
         'approval-1',
@@ -367,7 +413,7 @@ describe('McpApprovalsController', () => {
       );
 
       await expect(
-        controller.resolve(mockUser as never, 'approval-1', {
+        controller.resolve(mockUser as never, {} as never, 'approval-1', {
           decision: 'approve',
         }),
       ).rejects.toThrow(BadRequestException);
@@ -377,6 +423,7 @@ describe('McpApprovalsController', () => {
       await expect(
         controller.resolve(
           { ...mockUser, actionOrigin: ActionOrigin.MCP } as never,
+          {} as never,
           'approval-1',
           { decision: 'approve' },
         ),
@@ -396,6 +443,7 @@ describe('McpApprovalsController', () => {
 
       const result = await controller.resolve(
         { ...mockUser, actionOrigin } as never,
+        {} as never,
         'approval-1',
         { decision },
       );

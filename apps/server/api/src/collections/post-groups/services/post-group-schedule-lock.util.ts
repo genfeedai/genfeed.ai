@@ -4,6 +4,7 @@ import type {
 } from '@api/collections/post-groups/services/post-group.types';
 import { assertPublishRetry } from '@api/collections/posts/services/assert-publish-retry';
 import { reapprovalHold } from '@api/collections/posts/services/post-reapproval-hold.util';
+import { assertMayCloseOpenReview } from '@api/publish-approvals/publish-approval-permission';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
   PostProviderPublishReceiptStatus,
@@ -45,7 +46,7 @@ export function assertReleaseEditKeepsSchedule(
   }
 }
 
-const readApprovalState = traced(
+export const readApprovalState = traced(
   'readApprovalState',
   (
     tx: Pick<SchedulerTx, 'post'>,
@@ -54,11 +55,13 @@ const readApprovalState = traced(
   ) =>
     tx.post.findMany({
       select: {
+        policyViolations: true,
         publishApprovalId: true,
         reviewDecision: true,
         reviewItemId: true,
         reviewTurboRunId: true,
         targetError: true,
+        targetExecutionState: true,
       },
       where: scopedWhere(organizationId, {
         id: { in: targets.map(({ id }) => id) },
@@ -81,12 +84,21 @@ function needsReapproval(post: {
   );
 }
 
+/** A resume met a post that still waits for approval. */
+export class OpenApprovalConflictException extends ConflictException {
+  constructor() {
+    super(
+      'A post here is waiting for approval. Open it and approve it before you resume.',
+    );
+  }
+}
+
 /**
  * Resuming a whole release or series approves every post it puts back on its
  * schedule, also the ones nobody looked at. It is refused while one of them has
  * an open approval: a member approves that post by name, from its own page.
  */
-export const assertNoOpenApproval = traced(
+const assertNoOpenApproval = traced(
   'assertNoOpenApproval',
   async (
     tx: Pick<SchedulerTx, 'post'>,
@@ -104,23 +116,70 @@ export const assertNoOpenApproval = traced(
     if (
       posts.some((post) => isPostAwaitingReview(post) || needsReapproval(post))
     ) {
-      throw new ConflictException(
-        'A post here is waiting for approval. Open it and approve it before you resume.',
-      );
+      throw new OpenApprovalConflictException();
     }
   },
 );
 
 /**
+ * Whether this person may put these paused posts back on their schedule. With
+ * no post named, one open approval refuses them all.
+ */
+export const assertMayResume = traced(
+  'assertMayResume',
+  async (
+    tx: SchedulerTx,
+    actor: { actorUserId: string; organizationId: string },
+    targets: readonly Pick<
+      SchedulerPostTarget,
+      'id' | 'targetExecutionState'
+    >[],
+    targetIds?: readonly string[],
+  ): Promise<void> => {
+    if (!targetIds) {
+      await assertNoOpenApproval(tx, actor.organizationId, targets);
+    }
+    const resuming = targets.filter(
+      ({ id, targetExecutionState }) =>
+        targetExecutionState === TargetExecutionState.PAUSED &&
+        (targetIds?.includes(id) ?? true),
+    );
+    await assertMayCloseOpenReview(tx, {
+      ...actor,
+      posts: await readApprovalState(tx, actor.organizationId, resuming),
+    });
+  },
+);
+
+/**
+ * Whether this person may schedule this post. It is asked before the post
+ * moves: a scheduled post no longer shows that a rule held it.
+ */
+export const assertMaySchedule = traced(
+  'assertMaySchedule',
+  async (
+    tx: SchedulerTx,
+    actor: { organizationId: string; userId: string },
+    target: Pick<SchedulerPostTarget, 'id'>,
+  ): Promise<void> =>
+    assertMayCloseOpenReview(tx, {
+      actorUserId: actor.userId,
+      organizationId: actor.organizationId,
+      posts: await readApprovalState(tx, actor.organizationId, [target]),
+    }),
+);
+
+/**
  * Scheduling a release records the caller's own approval. A post that still
  * waits for a review decision is refused, so nobody approves it by moving it:
- * the decision belongs to Approvals, which checks who may make it.
+ * the decision belongs to Approvals, which checks who may make it. A post a
+ * rule held takes someone who may approve posts.
  */
 export const assertNotAwaitingReview = traced(
   'assertNotAwaitingReview',
   async (
-    tx: Pick<SchedulerTx, 'post'>,
-    organizationId: string,
+    tx: SchedulerTx,
+    actor: { actorUserId: string; organizationId: string },
     input: UpdateReleaseGroupInput,
     targets: readonly Pick<
       SchedulerPostTarget,
@@ -136,12 +195,13 @@ export const assertNotAwaitingReview = traced(
         targetExecutionState === TargetExecutionState.PAUSED ||
         targetExecutionState === TargetExecutionState.FAILED,
     );
-    const posts = await readApprovalState(tx, organizationId, starting);
+    const posts = await readApprovalState(tx, actor.organizationId, starting);
     if (posts.some(isPostAwaitingReview)) {
       throw new ConflictException(
         'This post is waiting for approval. Approve it before you schedule it.',
       );
     }
+    await assertMayCloseOpenReview(tx, { ...actor, posts });
   },
 );
 

@@ -26,13 +26,20 @@ vi.mock('@services/content/ingredients.service', () => ({
     getInstance: () => ({ findByIds: mocks.findByIds }),
   },
 }));
+const viewer = vi.hoisted(() => ({ memberRole: 'creator' }));
+vi.mock('@genfeedai/contexts/user/user-context/user-context', () => ({
+  useOptionalUser: () => viewer,
+}));
 vi.mock('@ui/collection/CollectionItemActions', () => ({
   default: ({
     overflow,
+    primary,
   }: {
+    primary?: ReactNode;
     overflow: Array<{ id: string; label: string; onSelect: () => void }>;
   }): ReactNode => (
     <div>
+      {primary}
       {overflow.map((action) => (
         <button key={action.id} type="button" onClick={action.onSelect}>
           {action.label}
@@ -71,6 +78,25 @@ function renderCard(
   );
   return { onReview, unmount: view.unmount };
 }
+
+describe('TurboProjectItemCard approval', () => {
+  it.each([
+    ['creator', true],
+    ['user', false],
+  ])('lets a %s approve: %s', (role, canApprove) => {
+    viewer.memberRole = role;
+    renderCard();
+    viewer.memberRole = 'creator';
+
+    const approve = screen.getByRole('button', { name: 'Approve' });
+    expect(approve.hasAttribute('disabled')).toBe(!canApprove);
+    expect(
+      screen.queryAllByText(
+        'Only an owner, admin or creator can approve posts.',
+      ),
+    ).toHaveLength(canApprove ? 0 : 1);
+  });
+});
 
 describe('TurboProjectItemCard rejection', () => {
   it('asks why before rejecting and sends the reason with the decision', () => {

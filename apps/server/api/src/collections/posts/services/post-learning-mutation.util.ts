@@ -39,6 +39,7 @@ import type { PublishApprovalsService } from '@api/collections/publish-approvals
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
 import { moveChildPosts } from '@api/post-lifecycle/child-posts.util';
+import { assertMayCloseOpenReview } from '@api/publish-approvals/publish-approval-permission';
 import type { PopulateInput } from '@api/shared/services/base/base.service';
 import { PopulatePatterns } from '@api/shared/utils/populate/populate.util';
 import { TargetExecutionState } from '@genfeedai/contracts';
@@ -711,6 +712,16 @@ export async function patchPostWithLearning(
       where: scopedWhere(plan.organizationId, { id }),
     });
     if (row) {
+      // Asked before the write: a scheduled post no longer shows its hold.
+      if (
+        needsScheduledPublishApproval(dto.targetExecutionState) &&
+        !row.parentId
+      )
+        await assertMayCloseOpenReview(tx, {
+          actorUserId: patch.actorUserId ?? dto.userId ?? row.userId,
+          organizationId: plan.organizationId,
+          posts: [row],
+        });
       await assertStrategyCadenceAdmission(tx, {
         ...row,
         ...prepared.prismaWriteData,

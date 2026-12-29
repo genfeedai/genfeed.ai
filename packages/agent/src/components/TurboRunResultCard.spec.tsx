@@ -24,6 +24,11 @@ vi.mock('@genfeedai/contexts/user/brand-context/brand-context', () => ({
   }),
 }));
 
+const viewer = vi.hoisted(() => ({ memberRole: 'creator' }));
+vi.mock('@genfeedai/contexts/user/user-context/user-context', () => ({
+  useOptionalUser: () => viewer,
+}));
+
 describe('TurboRunResultCard', () => {
   it('renders a dense metrics line without nested metric boxes', () => {
     render(
@@ -409,6 +414,23 @@ describe('TurboRunResultCard', () => {
         expect(
           screen.queryByRole('button', { name: 'Refuse this X post' }),
         ).not.toBeInTheDocument();
+      });
+
+      it('tells a plain member who can approve', async () => {
+        viewer.memberRole = 'user';
+        try {
+          renderDraft(vi.fn());
+          expect(
+            await screen.findByRole('button', { name: 'Approve this X post' }),
+          ).toBeDisabled();
+          expect(
+            screen.getByText(
+              'Only an owner, admin or creator can approve posts.',
+            ),
+          ).toBeVisible();
+        } finally {
+          viewer.memberRole = 'creator';
+        }
       });
 
       it('says that an approved draft without a date still needs one', async () => {

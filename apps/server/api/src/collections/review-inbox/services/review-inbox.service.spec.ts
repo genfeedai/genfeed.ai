@@ -27,6 +27,7 @@ const user: AuthenticatedUser = {
 
 const ownerAccess = {
   brandIds: undefined,
+  canApprovePosts: true,
   canResolveMcpApprovals: true,
   canResolveWorkflowGates: true,
 };
@@ -122,6 +123,7 @@ describe('ReviewInboxService', () => {
           { organizationId: 'org-1' },
           {
             brandIds: ['brand-1'],
+            canApprovePosts: false,
             canResolveMcpApprovals: false,
             canResolveWorkflowGates: false,
           },
@@ -137,7 +139,7 @@ describe('ReviewInboxService', () => {
       organizationId: 'org-1',
     };
 
-    it('lets creators resolve gates but not MCP approvals', async () => {
+    it('lets creators resolve gates and approve posts, but not every MCP approval', async () => {
       rolesGuard.assertRoles.mockImplementation(
         async (_request: RolesGuardRequest, roles: MemberRole[]) => {
           if (roles.includes(MemberRole.CREATOR)) return true;
@@ -160,6 +162,7 @@ describe('ReviewInboxService', () => {
           userId: 'user-1',
         },
         brandIds: ['brand-1'],
+        canApprovePosts: true,
         canResolveMcpApprovals: false,
         canResolveWorkflowGates: true,
       });
@@ -185,6 +188,7 @@ describe('ReviewInboxService', () => {
         // personal rows (agent questions) either.
         actor: undefined,
         brandIds: undefined,
+        canApprovePosts: true,
         canResolveMcpApprovals: true,
         canResolveWorkflowGates: true,
       });
@@ -528,10 +532,25 @@ describe('ReviewInboxService', () => {
       }
     });
 
-    it('never lists MCP approvals for viewers below admin', async () => {
+    it('lists for a creator only the posts an agent asks to schedule', async () => {
       await service.listPending(
         { organizationId: 'org-1' },
         { ...ownerAccess, canResolveMcpApprovals: false },
+      );
+
+      expect(prisma.mcpApproval.findMany.mock.calls[0][0].where).toMatchObject({
+        toolName: 'create_scheduled_release',
+      });
+    });
+
+    it('never lists MCP approvals for a plain member', async () => {
+      await service.listPending(
+        { organizationId: 'org-1' },
+        {
+          ...ownerAccess,
+          canApprovePosts: false,
+          canResolveMcpApprovals: false,
+        },
       );
 
       expect(prisma.mcpApproval.findMany).not.toHaveBeenCalled();
