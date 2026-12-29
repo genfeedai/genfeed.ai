@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  captureCheckoutOpened,
+  captureCheckoutRefused,
+  captureOnboardingAnswer,
+  captureOnboardingQuestion,
   captureOnboardingStep,
+  closeOpenedCheckout,
   createOnboardingStepTracker,
 } from './onboarding-step-analytics';
 
@@ -77,5 +82,56 @@ describe('createOnboardingStepTracker', () => {
     captureOnboardingStep('acme.co', 'entered');
     // @ts-expect-error an action is one of the known outcomes
     captureOnboardingStep('url', 'I sell candles');
+  });
+});
+
+describe('onboarding checkout', () => {
+  const actions = () => capture.mock.calls.map(([, { action }]) => action);
+
+  beforeEach(() => {
+    capture.mockReset();
+    sessionStorage.clear();
+  });
+
+  it('reports a return without a payment once per opened checkout', () => {
+    closeOpenedCheckout('a', true);
+    captureCheckoutOpened('a');
+    closeOpenedCheckout('a', true);
+    closeOpenedCheckout('a', true);
+    expect(actions()).toEqual(['opened', 'returned_unpaid']);
+  });
+
+  it('reports no unpaid return after a payment, nor for another account', () => {
+    captureCheckoutOpened('a');
+    closeOpenedCheckout('b', true);
+    closeOpenedCheckout('a', false);
+    closeOpenedCheckout('a', true);
+    expect(actions()).toEqual(['opened']);
+  });
+});
+
+describe('captureCheckoutRefused', () => {
+  beforeEach(() => capture.mockReset());
+
+  it.each([
+    [{ status: 400 }, 'rejected'],
+    [{ status: 403 }, 'not_allowed'],
+    [{ status: 429 }, 'rate_limited'],
+    [{ status: 503 }, 'server_error'],
+    [new Error('No price for jane@acme.co'), 'unknown'],
+  ])('groups %o as %s and sends no error text', (error, reason) => {
+    captureCheckoutRefused(error);
+    expect(capture.mock.calls.map(([, properties]) => properties)).toEqual([
+      { action: 'refused', reason },
+    ]);
+  });
+});
+
+describe('onboarding answers', () => {
+  it('takes no free text', () => {
+    // @ts-expect-error an answer is one of the known options
+    captureOnboardingAnswer('acme.co');
+    // @ts-expect-error a question is one of the known fields
+    captureOnboardingQuestion('I sell candles');
   });
 });

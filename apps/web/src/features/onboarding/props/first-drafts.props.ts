@@ -1,3 +1,4 @@
+import type { OnboardingBrandInterviewField } from '@genfeedai/contracts/constants';
 import type {
   BrandInterviewAnswerValue,
   IOnboardingCampaignImage,
@@ -9,10 +10,15 @@ import type {
   OnboardingDraftPlatform,
   SignupPrefillSummary,
 } from '@genfeedai/contracts/interfaces';
+import type { ReactNode } from 'react';
 import type {
   PlanChoice,
   PlanChoiceOption,
 } from '@/features/onboarding/props/plan-choice.props';
+import type {
+  OnboardingAnalyticsAnswer,
+  OnboardingAnalyticsAnswerOutcome,
+} from '@/lib/analytics';
 
 /**
  * The onboarding steps map onto these phases: `url` and `context` are "Your
@@ -72,8 +78,6 @@ export interface FirstDraftsUnderstood {
 export interface FirstDraftsState {
   canRetry: boolean;
   checkout: FirstDraftsCheckout | null;
-  /** Whether the top bar lets the member open this step yet. */
-  isStepOpen: (index: number) => boolean;
   /** The brand link or answers are in, so the trial step can open. */
   hasBrandInput: boolean;
   isInterview: boolean;
@@ -98,6 +102,10 @@ export interface FirstDraftsState {
   error: FirstDraftsError | null;
   isContinuing: boolean;
   isReady: boolean;
+  /** A finished member walks the flow again; nothing is generated or reported. */
+  isReplay: boolean;
+  /** The member, organization and brand this state belongs to. */
+  scope: string;
   isRestoring: boolean;
   isGenerating: boolean;
   /** The channel whose post is being written again, if any. */
@@ -111,8 +119,6 @@ export interface FirstDraftsState {
   phase: FirstDraftsPhase;
   /** The steps this member sees, in order. */
   stepIds: readonly FirstDraftsStepId[];
-  /** The top-bar step the current phase belongs to. */
-  stepIndex: number;
   result: IOnboardingFirstDraftsResult | null;
   round: number;
   scan: IOnboardingScanResult | null;
@@ -126,7 +132,6 @@ export interface FirstDraftsState {
   /** Starts the first posts again after a payment that did not start them. */
   onRetryStart: () => void;
   onRewrite: (platform: OnboardingDraftPlatform) => void;
-  onNavigate: (step: number) => void;
   onBack: () => void;
   /** Leaves onboarding from the top bar's Skip onboarding. */
   onContinue: () => void;
@@ -229,9 +234,46 @@ export interface FirstDraftsBrandKitCardProps {
   tone?: string;
 }
 
+/** The step after the first question, for the answers that need one. */
+export type OnboardingStartEntry = 'account' | 'website';
+
+export interface OnboardingFirstQuestionProps {
+  brandId: string;
+  /** Null while the question itself is on screen. */
+  entry: OnboardingStartEntry | null;
+  error: ReactNode;
+  isBusy: boolean;
+  /** The address found for this member, if any. */
+  link: string;
+  onAnswer: (
+    answer: OnboardingAnalyticsAnswer,
+    outcome?: OnboardingAnalyticsAnswerOutcome,
+  ) => void;
+  onXHandle: (handle: string) => void;
+  submitLabel: string;
+  /** The field for a website address. */
+  websiteField: ReactNode;
+}
+
+export type OnboardingAccountAnswerProps = Pick<
+  OnboardingFirstQuestionProps,
+  'brandId' | 'isBusy' | 'onAnswer' | 'onXHandle' | 'submitLabel'
+>;
+
+export interface OnboardingStartOptionProps {
+  description: string;
+  icon: ReactNode;
+  isDisabled?: boolean;
+  onClick: () => void;
+  testId: string;
+  title: string;
+}
+
 export interface FirstDraftsInterviewProps {
   initialAnswers: Record<string, BrandInterviewAnswerValue>;
   brandId: string;
+  /** Called with each question once its answer is saved. */
+  onAnswered: (question: OnboardingBrandInterviewField) => void;
   onComplete: (answers: Record<string, BrandInterviewAnswerValue>) => void;
 }
 
@@ -287,15 +329,16 @@ export interface OnboardingTrialTurnProps {
 export interface OnboardingComposerProps {
   allowEmptySubmit?: boolean;
   ariaLabel: string;
-  inputRequest:
+  inputRequest?:
     | import('@genfeedai/agent/models/agent-chat.model').AgentInputRequest
     | null;
   isBusy: boolean;
+  /** Sits in the page instead of docked under a conversation. */
+  isInline?: boolean;
   isSubmitDisabled?: boolean;
-  leadingAction?: import('react').ReactNode;
   maxLength?: number;
   onChange: (value: string) => void;
-  onOptionSubmit: (
+  onOptionSubmit?: (
     answer: string,
     optionIds?: string[],
   ) => void | Promise<void>;

@@ -172,16 +172,8 @@
   },
   "firstDrafts": {
     "url": {
-      "title": "Add your brand link",
-      "description": "Your website or social profile helps us learn what you do and how you sound.",
       "label": "Website or social profile",
-      "placeholder": "yourbrand.com or a social profile",
       "submit": "Build my campaign",
-      "connect": {
-        "open": "Connect your accounts",
-        "another": "Connect another account",
-        "connected": "{count, plural, one {# account connected.} other {# accounts connected.}} Genfeed reads your recent posts to learn your voice and build your brand kit."
-      },
       "continue": "Continue"
     },
     "working": {
@@ -265,10 +257,11 @@
       "feedback": "We couldn’t save your choice. Try again.",
       "mediaRetry": "We couldn’t create the media. Your drafts are saved. Try again.",
       "rewrite": "We couldn’t write another post. Your other posts are saved. Try again.",
-      "invalidUrl": "That doesn’t look like a web address. Try something like yourbrand.com, or skip the link.",
+      "invalidUrl": "That doesn’t look like a web address. Try something like yourbrand.com, or go back and pick another way.",
       "replay": "You already finished onboarding, so this replay shows your saved posts and doesn’t generate anything new.",
       "checkout": "Checkout did not open. Please try again.",
-      "payment": "Your payment is going through and your credits are not in yet. Try again in a moment."
+      "payment": "Your payment is going through and your credits are not in yet. Try again in a moment.",
+      "invalidHandle": "That is not an X handle. It looks like @yourbrand."
     },
     "loading": "Setting up your workspace",
     "verdict": {
@@ -387,21 +380,6 @@
       "rewriteBusy": "Wait until the current draft finishes before requesting another rewrite.",
       "rewriteUnavailable": "No rewrites left for that channel.",
       "threadLabel": "Onboarding conversation",
-      "startTitle": "Let's build your Brand Kit",
-      "examples": {
-        "title": "What you can make once your Brand Kit is ready",
-        "portraits": "Portraits",
-        "animations": "Animations",
-        "banners": "Banners",
-        "thumbnails": "Thumbnails"
-      },
-      "welcome": "Welcome to Genfeed. Drop your website URL and I'll read your site to build your Brand Kit — or tell me what you're building.",
-      "quickStartHeader": "Quick start",
-      "quickStartPrompt": "Pick how you'd like to start, or paste any website link below.",
-      "scanUrlOption": "Scan {url}",
-      "scanUrlDescription": "Read your logo, palette, and positioning from this link",
-      "noWebsiteOption": "I don't have a website yet",
-      "noWebsiteDescription": "Build your Brand Kit here in a few quick questions",
       "discoveredBrand": "Here's what I pulled for {brand}. Check the details below or edit any field inline.",
       "trialPrompt": "Add {pay} for {value} of credits ({credits} credits) — or pick a plan — and I'll generate your first X, Instagram, and LinkedIn posts with images right now.",
       "composerPlaceholderUrl": "Paste your website URL or @handle...",
@@ -479,6 +457,40 @@
             "2": "Weekly"
           }
         }
+      }
+    },
+    "start": {
+      "question": {
+        "title": "How should we get to know your brand?"
+      },
+      "example": {
+        "title": "A post made with Genfeed",
+        "caption": "Your skin drinks first. Eight hours of hydration in one step. Out Friday.",
+        "imageAlt": "A clear glass serum bottle on a peach background"
+      },
+      "website": {
+        "title": "I have a website",
+        "description": "We read it and write your first posts from it.",
+        "found": "We found {link}. You can change it.",
+        "question": "What is your website?",
+        "hint": "yourbrand.com is enough. We read the page and build your Brand Kit from it."
+      },
+      "account": {
+        "title": "Use my Instagram or X",
+        "description": "X needs only your @handle. Instagram asks you to sign in.",
+        "question": "Which account should we read?",
+        "xHint": "X: type your handle. No sign-in needed.",
+        "xLabel": "Your X handle",
+        "xPlaceholder": "@yourbrand",
+        "instagramTitle": "Sign in with Instagram",
+        "instagramDescription": "Instagram shows us your posts only after you sign in, and only for business or creator accounts. Then come five short questions.",
+        "noAccess": "I can't sign in",
+        "connected": "Instagram is connected. Your posts show us how you sound. Five short questions tell us the rest.",
+        "questions": "Answer Questions"
+      },
+      "none": {
+        "title": "I have no website",
+        "description": "Answer five short questions instead."
       }
     }
   },

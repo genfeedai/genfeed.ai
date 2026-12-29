@@ -56,7 +56,7 @@ test.describe('Provider twins — a new person starts for $5', () => {
       waitUntil: 'domcontentloaded',
     });
     const questions = page.getByTestId('agent-input-request-drawer');
-    await questions.getByRole('button', { name: /website yet/u }).click();
+    await page.getByTestId('onboarding-start-none').click();
     for (const [index, answer] of ANSWERS.entries()) {
       await expect(page.getByText(`(${index + 1}/5)`).first()).toBeVisible();
       await questions

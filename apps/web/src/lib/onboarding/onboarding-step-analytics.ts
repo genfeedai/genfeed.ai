@@ -1,11 +1,17 @@
+import type { OnboardingBrandInterviewField } from '@genfeedai/contracts/constants';
+import { getErrorStatus } from '@utils/error/json-api-status.util';
 import {
   ANALYTICS_EVENTS,
   captureAnalyticsEvent,
   type OnboardingAnalyticsAction,
+  type OnboardingAnalyticsAnswer,
+  type OnboardingAnalyticsAnswerOutcome,
+  type OnboardingAnalyticsRefusal,
   type OnboardingAnalyticsStep,
 } from '@/lib/analytics';
 
 const ONCE_PREFIX = 'genfeed.analytics.onboarding_step';
+const CHECKOUT_PREFIX = 'genfeed.analytics.onboarding_checkout';
 
 /** The way through the single-step onboarding, first screen to last. */
 const STEP_ORDER: readonly OnboardingAnalyticsStep[] = [
@@ -24,6 +30,86 @@ export function captureOnboardingStep(
   action: OnboardingAnalyticsAction,
 ): void {
   captureAnalyticsEvent(ANALYTICS_EVENTS.ONBOARDING_STEP, { action, step });
+}
+
+export function captureOnboardingAnswer(
+  answer: OnboardingAnalyticsAnswer,
+  outcome: OnboardingAnalyticsAnswerOutcome = 'chosen',
+): void {
+  captureAnalyticsEvent(ANALYTICS_EVENTS.ONBOARDING_ANSWER, {
+    answer,
+    outcome,
+  });
+}
+
+export function captureOnboardingQuestion(
+  question: OnboardingBrandInterviewField,
+): void {
+  captureAnalyticsEvent(ANALYTICS_EVENTS.ONBOARDING_QUESTION_ANSWERED, {
+    question,
+  });
+}
+
+export function capturePayPressed(): void {
+  captureAnalyticsEvent(ANALYTICS_EVENTS.ONBOARDING_CHECKOUT, {
+    action: 'pay_pressed',
+  });
+}
+
+function readRefusal(error: unknown): OnboardingAnalyticsRefusal {
+  const status = getErrorStatus(error);
+  if (status === undefined) return 'unknown';
+  if (status >= 500) return 'server_error';
+  if (status === 429) return 'rate_limited';
+  if (status === 401 || status === 403) return 'not_allowed';
+  return 'rejected';
+}
+
+/** Pay was pressed and Stripe did not open. */
+export function captureCheckoutRefused(error: unknown): void {
+  captureAnalyticsEvent(ANALYTICS_EVENTS.ONBOARDING_CHECKOUT, {
+    action: 'refused',
+    reason: readRefusal(error),
+  });
+}
+
+/** Pay was pressed, but the brand link could not be read first. */
+export function capturePayWithoutLink(): void {
+  captureAnalyticsEvent(ANALYTICS_EVENTS.ONBOARDING_CHECKOUT, {
+    action: 'refused',
+    reason: 'link_unread',
+  });
+}
+
+/** Stripe is opening. The tab remembers it, to tell a return from a reload. */
+export function captureCheckoutOpened(scope: string): void {
+  try {
+    sessionStorage.setItem(`${CHECKOUT_PREFIX}:${scope}`, '1');
+  } catch {
+    // Without session storage the return is not reported.
+  }
+  captureAnalyticsEvent(ANALYTICS_EVENTS.ONBOARDING_CHECKOUT, {
+    action: 'opened',
+  });
+}
+
+/**
+ * The onboarding is back after Stripe was opened in this tab, through its
+ * cancel link or the browser's Back. Each opened checkout is closed once, and
+ * only one left without a payment is reported.
+ */
+export function closeOpenedCheckout(scope: string, isUnpaid: boolean): void {
+  const key = `${CHECKOUT_PREFIX}:${scope}`;
+  try {
+    if (!sessionStorage.getItem(key)) return;
+    sessionStorage.removeItem(key);
+  } catch {
+    return;
+  }
+  if (isUnpaid)
+    captureAnalyticsEvent(ANALYTICS_EVENTS.ONBOARDING_CHECKOUT, {
+      action: 'returned_unpaid',
+    });
 }
 
 /**

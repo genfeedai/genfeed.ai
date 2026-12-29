@@ -10,6 +10,7 @@ test.describe('Output-first onboarding', () => {
   }) => {
     const { draftRequests } = await setupOnboardingFirstDraftsMocks(page);
     await page.reload();
+    await page.getByTestId('onboarding-start-website').click();
     const composer = page.getByTestId('onboarding-composer');
     await expect(
       composer.getByRole('textbox', { name: 'Website or social profile' }),
@@ -18,10 +19,7 @@ test.describe('Output-first onboarding', () => {
       composer.getByTestId('onboarding-brand-submit'),
     ).toHaveAccessibleName('Build my campaign');
     expect(draftRequests).toHaveLength(0);
-    await page
-      .getByTestId('agent-input-request-drawer')
-      .getByRole('button', { name: 'Scan https://genfeed.ai' })
-      .click();
+    await composer.getByTestId('onboarding-brand-submit').click();
     for (const platform of ['twitter', 'instagram', 'linkedin'])
       await expect(page.getByText(`Round 1 ${platform} draft`)).toBeVisible();
     await expect(page.getByTestId('preview-account-header')).toHaveCount(3);
@@ -54,26 +52,69 @@ test.describe('Output-first onboarding', () => {
     expect(draftRequests).toHaveLength(1);
   });
 
-  test('opens the Connect account dialog before the scan', async ({
-    onboardingPage: page,
+  for (const viewport of [
+    { height: 900, width: 1440 },
+    { height: 844, width: 390 },
+  ])
+    test(`answers the first question with one tap under a finished post at ${viewport.width}px`, async ({
+      personalEmailOnboardingPage: page,
+    }, testInfo) => {
+      await page.setViewportSize(viewport);
+      await expect(
+        page.getByRole('figure', { name: 'A post made with Genfeed' }),
+      ).toBeVisible();
+      // Every answer is in reach without scrolling.
+      for (const answer of ['website', 'account', 'none'])
+        await expect(
+          page.getByTestId(`onboarding-start-${answer}`),
+        ).toBeInViewport({ ratio: 1 });
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+      ).toBe(true);
+      await page.screenshot({ path: testInfo.outputPath('question.png') });
+      await page.getByTestId('onboarding-start-account').click();
+      await expect(
+        page.getByTestId('onboarding-start-instagram'),
+      ).toContainText('only after you sign in');
+      await page.screenshot({ path: testInfo.outputPath('account.png') });
+      await page.getByTestId('onboarding-back').click();
+      await page.getByTestId('onboarding-start-website').click();
+      await expect(
+        page.getByRole('textbox', { name: 'Website or social profile' }),
+      ).toBeVisible();
+      await page.screenshot({ path: testInfo.outputPath('website.png') });
+    });
+
+  test('drafts from an X handle alone', async ({
+    personalEmailOnboardingPage: page,
+  }) => {
+    await setupOnboardingFirstDraftsMocks(page);
+    await page.getByTestId('onboarding-start-account').click();
+    await page.getByRole('textbox', { name: 'Your X handle' }).fill('genfeed');
+    const scan = page.waitForRequest('**/v1/onboarding/brands/*/scan');
+    await page.getByTestId('onboarding-x-submit').click();
+    expect((await scan).postDataJSON()).toMatchObject({
+      url: 'https://x.com/genfeed',
+    });
+    await expect(page.getByText('Round 1 twitter draft')).toBeVisible();
+  });
+
+  test('starts the Instagram sign-in for the brand being set up', async ({
+    personalEmailOnboardingPage: page,
   }) => {
     const { draftRequests } = await setupOnboardingFirstDraftsMocks(page);
-    await page.reload();
-    await page
-      .getByTestId('onboarding-composer')
-      .getByRole('button', { name: 'Connect your accounts' })
-      .click();
-    const dialog = page.getByRole('dialog');
-    await expect(dialog).toBeVisible();
     await page.route('https://mock-oauth.example.com/**', (route) =>
       route.fulfill({ body: '<html></html>', contentType: 'text/html' }),
     );
+    await page.getByTestId('onboarding-start-account').click();
     const connectRequest = page.waitForRequest(
       (request) =>
         request.method() === 'POST' &&
-        request.url().includes('/services/twitter/connect'),
+        request.url().includes('/services/instagram/connect'),
     );
-    await dialog.getByRole('button', { name: /^X\b/ }).click();
+    await page.getByTestId('onboarding-start-instagram').click();
     expect((await connectRequest).postDataJSON()).toMatchObject({
       brandId: expect.any(String),
     });
@@ -85,6 +126,7 @@ test.describe('Output-first onboarding', () => {
   }) => {
     await setupOnboardingFirstDraftsMocks(page);
     await page.reload();
+    await page.getByTestId('onboarding-start-website').click();
     await page.getByTestId('onboarding-brand-submit').click();
     await expect(page.getByText('Round 1 twitter draft')).toBeVisible();
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
@@ -112,6 +154,7 @@ test.describe('Output-first onboarding', () => {
   }) => {
     const { draftRequests } = await setupOnboardingFirstDraftsMocks(page);
     await page.reload();
+    await page.getByTestId('onboarding-start-website').click();
     await page.getByTestId('onboarding-brand-submit').click();
     await expect(page.getByText('Round 1 twitter draft')).toBeVisible();
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
@@ -128,6 +171,7 @@ test.describe('Output-first onboarding', () => {
     personalEmailOnboardingPage: page,
   }) => {
     await setupOnboardingFirstDraftsMocks(page, { isScanFailing: true });
+    await page.getByTestId('onboarding-start-website').click();
     await page
       .getByRole('textbox', { name: 'Website or social profile' })
       .fill('https://instagram.com/brand');
@@ -195,9 +239,7 @@ test.describe('Output-first onboarding', () => {
     await expect(page.getByRole('dialog')).toContainText('better content');
     await page.getByRole('button', { name: 'Keep reviewing' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(
-      page.getByRole('textbox', { name: 'Website or social profile' }),
-    ).toBeVisible();
+    await expect(page.getByTestId('onboarding-start-none')).toBeVisible();
   });
 
   test('accepts brand context without a website', async ({
@@ -207,9 +249,7 @@ test.describe('Output-first onboarding', () => {
     const { answerRequests } = await setupOnboardingInterviewMocks(page);
     await page.reload();
     const drawer = page.getByTestId('agent-input-request-drawer');
-    await drawer
-      .getByRole('button', { name: "I don't have a website yet" })
-      .click();
+    await page.getByTestId('onboarding-start-none').click();
     const freeText = page
       .getByTestId('onboarding-composer')
       .getByRole('textbox');
@@ -239,6 +279,7 @@ test.describe('Output-first onboarding', () => {
     personalEmailOnboardingPage: page,
   }) => {
     const { draftRequests } = await setupOnboardingFirstDraftsMocks(page);
+    await page.getByTestId('onboarding-start-website').click();
     await page
       .getByRole('textbox', { name: 'Website or social profile' })
       .fill('na');

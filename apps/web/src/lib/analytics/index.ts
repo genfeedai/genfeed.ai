@@ -7,6 +7,9 @@ export {
   type ConversationShellTelemetryContext,
   type ConversationShellTransition,
   type OnboardingAnalyticsAction,
+  type OnboardingAnalyticsAnswer,
+  type OnboardingAnalyticsAnswerOutcome,
+  type OnboardingAnalyticsRefusal,
   type OnboardingAnalyticsStep,
 } from './analytics-events';
 export {

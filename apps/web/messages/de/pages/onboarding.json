@@ -172,16 +172,8 @@
   },
   "firstDrafts": {
     "url": {
-      "title": "Fügen Sie den Link Ihrer Marke hinzu",
-      "description": "Ihre Website oder Ihr Social-Profil hilft uns zu verstehen, was Sie tun und wie Sie klingen.",
       "label": "Website oder Social-Profil",
-      "placeholder": "ihremarke.de oder ein Social-Profil",
       "submit": "Meine Kampagne erstellen",
-      "connect": {
-        "open": "Ihre Konten verbinden",
-        "another": "Weiteres Konto verbinden",
-        "connected": "{count, plural, one {# Konto verbunden.} other {# Konten verbunden.}} Genfeed liest Ihre letzten Beiträge, um Ihren Ton zu lernen und Ihr Brand Kit aufzubauen."
-      },
       "continue": "Weiter"
     },
     "working": {
@@ -265,10 +257,11 @@
       "feedback": "Wir konnten Ihre Auswahl nicht speichern. Versuchen Sie es erneut.",
       "mediaRetry": "Wir konnten die Medien nicht erstellen. Ihre Entwürfe sind gespeichert. Versuchen Sie es erneut.",
       "rewrite": "Wir konnten keinen weiteren Beitrag schreiben. Ihre anderen Beiträge sind gespeichert. Versuchen Sie es erneut.",
-      "invalidUrl": "Das sieht nicht nach einer Webadresse aus. Versuchen Sie z. B. ihremarke.de oder überspringen Sie den Link.",
+      "invalidUrl": "Das sieht nicht nach einer Webadresse aus. Versuche es zum Beispiel mit deinemarke.de oder geh zurück und wähle einen anderen Weg.",
       "replay": "Sie haben das Onboarding bereits abgeschlossen, daher zeigt diese Wiederholung Ihre gespeicherten Beiträge und erzeugt nichts Neues.",
       "checkout": "Der Checkout hat sich nicht geöffnet. Bitte versuchen Sie es erneut.",
-      "payment": "Deine Zahlung läuft noch und die Credits sind noch nicht da. Versuche es gleich noch einmal."
+      "payment": "Deine Zahlung läuft noch und die Credits sind noch nicht da. Versuche es gleich noch einmal.",
+      "invalidHandle": "Das ist kein X-Handle. Er sieht so aus: @deinemarke."
     },
     "loading": "Ihr Arbeitsbereich wird eingerichtet",
     "verdict": {
@@ -387,21 +380,6 @@
       "rewriteBusy": "Warte, bis der aktuelle Entwurf fertig ist, bevor du erneut umschreibst.",
       "rewriteUnavailable": "Für diesen Kanal sind keine weiteren Umschreibungen übrig.",
       "threadLabel": "Onboarding-Unterhaltung",
-      "startTitle": "Erstellen wir dein Brand Kit",
-      "examples": {
-        "title": "Was du erstellen kannst, sobald dein Brand Kit fertig ist",
-        "portraits": "Porträts",
-        "animations": "Animationen",
-        "banners": "Banner",
-        "thumbnails": "Thumbnails"
-      },
-      "welcome": "Willkommen bei Genfeed. Gib deine Website-URL ein und ich erstelle daraus dein Brand Kit — oder beschreibe kurz, was du baust.",
-      "quickStartHeader": "Schnellstart",
-      "quickStartPrompt": "Wähle, wie du starten möchtest, oder füge unten einen Website-Link ein.",
-      "scanUrlOption": "{url} scannen",
-      "scanUrlDescription": "Logo, Farbpalette und Positionierung von diesem Link auslesen",
-      "noWebsiteOption": "Ich habe noch keine Website",
-      "noWebsiteDescription": "Erstelle dein Brand Kit hier in wenigen kurzen Fragen",
       "discoveredBrand": "Das habe ich für {brand} gefunden. Prüfe die Details unten oder bearbeite jedes Feld direkt hier.",
       "trialPrompt": "Lade {pay} für {value} Credits ({credits} Credits) auf — oder wähle einen Tarif — und ich erstelle sofort deine ersten X-, Instagram- und LinkedIn-Entwürfe mit Bildern.",
       "composerPlaceholderUrl": "Website-URL oder @handle einfügen...",
@@ -479,6 +457,40 @@
             "2": "Wöchentlich"
           }
         }
+      }
+    },
+    "start": {
+      "question": {
+        "title": "Wie sollen wir deine Marke kennenlernen?"
+      },
+      "example": {
+        "title": "Ein mit Genfeed erstellter Beitrag",
+        "caption": "Ihre Haut trinkt zuerst. Acht Stunden Feuchtigkeit in einem Schritt. Ab Freitag.",
+        "imageAlt": "Eine klare Serumflasche aus Glas vor pfirsichfarbenem Hintergrund"
+      },
+      "website": {
+        "title": "Ich habe eine Website",
+        "description": "Wir lesen sie und schreiben daraus deine ersten Beiträge.",
+        "found": "Wir haben {link} gefunden. Du kannst das ändern.",
+        "question": "Wie lautet deine Website?",
+        "hint": "deinemarke.de reicht. Wir lesen die Seite und erstellen daraus dein Brand Kit."
+      },
+      "account": {
+        "title": "Mein Instagram oder X verwenden",
+        "description": "Für X reicht dein @handle. Bei Instagram musst du dich anmelden.",
+        "question": "Welches Konto sollen wir lesen?",
+        "xHint": "X: Gib deinen Handle ein. Keine Anmeldung nötig.",
+        "xLabel": "Dein X-Handle",
+        "xPlaceholder": "@deinemarke",
+        "instagramTitle": "Mit Instagram anmelden",
+        "instagramDescription": "Instagram zeigt uns deine Beiträge erst nach der Anmeldung und nur bei Business- oder Creator-Konten. Danach folgen fünf kurze Fragen.",
+        "noAccess": "Ich kann mich nicht anmelden",
+        "connected": "Instagram ist verbunden. Deine Beiträge zeigen uns, wie du klingst. Fünf kurze Fragen verraten uns den Rest.",
+        "questions": "Fragen beantworten"
+      },
+      "none": {
+        "title": "Ich habe keine Website",
+        "description": "Beantworte stattdessen fünf kurze Fragen."
       }
     }
   },
