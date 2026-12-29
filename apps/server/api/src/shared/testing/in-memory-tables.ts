@@ -434,6 +434,15 @@ export function createInMemoryTables({
     return row;
   };
 
+  const remove = (name: string, row: Row, log: UndoLog): void => {
+    const rows = table(name);
+    const index = rows.indexOf(row);
+    rows.splice(index, 1);
+    log.push(() => {
+      rows.splice(index, 0, row);
+    });
+  };
+
   /** Writes related rows with their parent: deletes, updates, upserts, inserts. */
   const writeRelated = (
     relation: Relation,
@@ -449,14 +458,8 @@ export function createInMemoryTables({
       joined(relation, row).filter((other) =>
         matches(name, other, where as Row),
       );
-    for (const other of deleteMany ? related(deleteMany) : []) {
-      const rows = table(name);
-      const index = rows.indexOf(other);
-      rows.splice(index, 1);
-      log.push(() => {
-        rows.splice(index, 0, other);
-      });
-    }
+    for (const other of deleteMany ? related(deleteMany) : [])
+      remove(name, other, log);
     for (const { data, where } of [updateMany ?? []].flat() as Row[])
       for (const other of related(where)) write(other, data as Row, log);
     for (const { create, update, where } of [upsert ?? []].flat() as Row[]) {
@@ -579,6 +582,11 @@ export function createInMemoryTables({
         insertAll(args)
           .map((row) => project(name, row, args))
           .reverse(),
+      deleteMany: async (args: Row) => {
+        const found = find(args);
+        for (const row of found) remove(name, row, log);
+        return { count: found.length };
+      },
       findFirst,
       findFirstOrThrow: findOrThrow,
       findMany: async (args: Row) =>
@@ -655,7 +663,11 @@ export function createInMemoryPrisma(
 
   let lastTransaction: Promise<unknown> = Promise.resolve();
   return createClient({
-    $transaction: async (work: (client: unknown) => Promise<unknown>) => {
+    $transaction: async (
+      work: ((client: unknown) => Promise<unknown>) | Array<Promise<unknown>>,
+    ) => {
+      // Queries given as a list have started already; none is taken back.
+      if (Array.isArray(work)) return Promise.all(work);
       const run = lastTransaction.then(async () => {
         const log: UndoLog = [];
         try {
